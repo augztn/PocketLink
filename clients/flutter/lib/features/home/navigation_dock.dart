@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/navigation/pocketlink_navigation.dart';
+import '../../core/motion/pocketlink_motion.dart';
 import '../../core/widgets/liquid_glass_pill.dart';
 import '../media/now_playing_overlay_controller.dart';
 
@@ -123,7 +124,7 @@ class FloatingNavigationDock extends StatelessWidget {
                       children: [
                         if (activeIndex >= 0)
                           AnimatedPositioned(
-                            duration: const Duration(milliseconds: 260),
+                            duration: PocketLinkMotion.duration(context, PocketLinkMotion.settingsExpand),
                             curve: Curves.easeOutCubic,
                             left: activeIndex * slotWidth,
                             top: 0,

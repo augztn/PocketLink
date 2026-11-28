@@ -114,9 +114,9 @@ class PocketLinkAppBar extends StatelessWidget implements PreferredSizeWidget {
       shadowColor: Colors.transparent,
       titleTextStyle: theme.textTheme.titleLarge?.copyWith(
         color: foregroundColor ?? theme.colorScheme.onSurface,
-        fontSize: 26,
+        fontSize: 22,
         fontWeight: FontWeight.w700,
-        letterSpacing: -0.5,
+        letterSpacing: -0.4,
         shadows: const [
           Shadow(color: Color(0x47000000), blurRadius: 8),
         ],

@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/material.dart' as material;
 
-import '../../../core/settings/app_settings.dart';
+import '../../../core/motion/pocketlink_motion.dart';
+import '../../../core/theme/pocketlink_design_tokens.dart';
 import '../../../core/widgets/pocketlink_scaffold.dart';
 
-const Color settingsGroupColor = Color(0xFF1C1C1E);
-const Color settingsDividerColor = Color(0x0FFFFFFF);
+const Color settingsGroupColor = PocketLinkDesignTokens.surfaceElevated;
+const Color settingsDividerColor = PocketLinkDesignTokens.divider;
 
 bool _settingsMotionEnabled(BuildContext context) =>
-    AppSettings.instance.animationsEnabled && !MediaQuery.of(context).disableAnimations;
+    PocketLinkMotion.enabled(context);
 
 /// Shared uppercase section label used by every Settings category.
 class SettingsSectionHeader extends StatelessWidget {
@@ -98,7 +99,7 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
         await Scrollable.ensureVisible(
           target,
           duration: shouldAnimate
-                ? const Duration(milliseconds: 300)
+                ? PocketLinkMotion.settingsExpand
                 : Duration.zero,
           curve: Curves.easeInOutCubic,
           alignment: 0.18,
@@ -141,7 +142,7 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
           AnimatedContainer(
             key: _keyFor(index),
             duration: _settingsMotionEnabled(context)
-                ? const Duration(milliseconds: 450)
+                ? PocketLinkMotion.highlight
                 : Duration.zero,
             curve: Curves.easeOutCubic,
             decoration: BoxDecoration(
@@ -202,7 +203,7 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
           child: Material(
             color: settingsGroupColor,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(28),
+              borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsGroupRadius),
             ),
             clipBehavior: Clip.antiAlias,
             child: AnimatedSize(
@@ -338,8 +339,8 @@ class _SettingsNestedGroupState extends State<SettingsNestedGroup> {
                 ? Container(
                     margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF282830),
-                      borderRadius: BorderRadius.circular(22),
+                      color: PocketLinkDesignTokens.surfaceRaised,
+                      borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsNestedRadius),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -402,7 +403,7 @@ class SettingsIcon extends StatelessWidget {
           shape: BoxShape.circle,
         ),
         alignment: Alignment.center,
-        child: Icon(icon, color: const Color(0xFF1C1C1E), size: 16),
+        child: Icon(icon, color: PocketLinkDesignTokens.surfaceElevated, size: 16),
       );
 }
 

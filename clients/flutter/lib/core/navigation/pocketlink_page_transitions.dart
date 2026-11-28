@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../settings/app_settings.dart';
+import '../motion/pocketlink_motion.dart';
 
 /// A subtle shared-axis transition that keeps the incoming route fully opaque.
 class PocketLinkPageTransitionsBuilder extends PageTransitionsBuilder {
@@ -14,8 +15,7 @@ class PocketLinkPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    if (MediaQuery.of(context).disableAnimations ||
-        !AppSettings.instance.animationsEnabled ||
+    if (!PocketLinkMotion.enabled(context) ||
         !AppSettings.instance.pageTransitionsEnabled) {
       return child;
     }
@@ -33,11 +33,11 @@ class PocketLinkPageTransitionsBuilder extends PageTransitionsBuilder {
     // fading exposes the previous route through them during push and pop.
     return SlideTransition(
       position: Tween<Offset>(
-        begin: const Offset(0.035, 0),
+        begin: const Offset(0.045, 0),
         end: Offset.zero,
       ).animate(eased),
       child: ScaleTransition(
-        scale: Tween<double>(begin: 0.99, end: 1).animate(eased),
+        scale: Tween<double>(begin: 0.985, end: 1).animate(eased),
         child: child,
       ),
     );

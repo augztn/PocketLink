@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/network/server_api.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/settings/app_settings.dart';
+import '../../../core/motion/pocketlink_motion.dart';
+import '../../../core/theme/pocketlink_design_tokens.dart';
 import '../../../core/widgets/pocketlink_app_bar.dart';
 import '../../../core/widgets/pocketlink_scaffold.dart';
 import '../../../core/widgets/smoked_glass_popover_menu.dart';
@@ -120,7 +122,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     AppLogger.event('screen.opened', category: 'screen', component: 'discover');
     _shimmerController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1050),
+      duration: PocketLinkMotion.shimmerCycle,
     )..repeat();
     _spotlightWipeCurveController = AnimationController(
       vsync: this,
@@ -136,6 +138,23 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     unawaited(_loadSpeedDial());
   }
 
+  void _syncShimmerMotion() {
+    final shouldAnimate = _appResumed &&
+        PocketLinkMotion.enabled(context) && AppSettings.instance.discoverMotion;
+    if (shouldAnimate && !_shimmerController.isAnimating) {
+      _shimmerController.repeat();
+    } else if (!shouldAnimate && _shimmerController.isAnimating) {
+      _shimmerController.stop();
+      _shimmerController.value = 0;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncShimmerMotion();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final resumed = state == AppLifecycleState.resumed;
@@ -144,6 +163,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     if (!resumed) {
       _spotlightUserDragging = false;
       _spotlightWipeCurveController.reverse();
+      _syncShimmerMotion();
       _spotlightAutoAdvanceTimer?.cancel();
       _spotlightAutoAdvanceTimer = null;
       // MethodChannel resolution already in flight cannot be interrupted, but
@@ -156,6 +176,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         fields: {'lifecycle_state': state.name},
       );
     } else {
+      _syncShimmerMotion();
       _startSpotlightAutoAdvance();
     }
   }
@@ -311,6 +332,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       }
     }
     if (!mounted) return;
+    _syncShimmerMotion();
     if (!settings.discoverMotion && _showSkeletonOverlay) {
       _skeletonRevealTimer?.cancel();
       _showSkeletonOverlay = false;
@@ -606,7 +628,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             return;
           }
           setState(() => _skeletonOverlayFading = true);
-          _skeletonRevealTimer = Timer(const Duration(milliseconds: 400), () {
+          _skeletonRevealTimer = Timer(const Duration(milliseconds: 520), () {
             if (!mounted || !_showSkeletonOverlay) return;
             _skeletonRevealTimer = null;
             setState(() => _showSkeletonOverlay = false);
@@ -1219,7 +1241,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       builder: (context, child) {
         // Mochy's ShimmerHost uses an 800ms linear sweep with a 250ms
         // pause between sweeps and a 25/50/25 alpha shimmer profile.
-        final phase = ((_shimmerController.value * 1050 - 250) / 800)
+        final phase = ((_shimmerController.value * 2000 - 250) / 800)
             .clamp(0.0, 1.0)
             .toDouble();
         final shift = -1.4 + (phase * 2.8);
@@ -1242,7 +1264,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1A1E),
+          color: PocketLinkDesignTokens.surface,
           borderRadius: BorderRadius.circular(radius),
         ),
       ),
@@ -2111,7 +2133,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       _shelfRevealBurstCount = 0;
     }
     final step = math.min(_shelfRevealBurstCount++, 6).toInt();
-    final skeletonExitDelay = _showSkeletonOverlay ? 400 : 0;
+    final skeletonExitDelay = _showSkeletonOverlay ? 520 : 0;
     return Duration(milliseconds: skeletonExitDelay + step * 60);
   }
 
@@ -2781,7 +2803,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               child: IgnorePointer(
                 child: AnimatedOpacity(
                   opacity: _skeletonOverlayFading ? 0 : 1,
-                  duration: const Duration(milliseconds: 280),
+                  duration: PocketLinkMotion.settingsReveal,
                   curve: const Cubic(0.2, 0, 0, 1),
                   child: ColoredBox(
                     color: Theme.of(context).scaffoldBackgroundColor,

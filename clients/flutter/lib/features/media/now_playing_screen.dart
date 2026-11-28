@@ -18,6 +18,7 @@ import '../../core/navigation/pocketlink_navigation.dart';
 import '../../core/network/offline_file_cache.dart';
 import '../../core/logging/app_logger.dart';
 import '../../core/settings/app_settings.dart';
+import '../../core/motion/pocketlink_motion.dart';
 import '../../core/widgets/smoked_glass_popover_menu.dart';
 import '../../core/widgets/pocketlink_skeleton.dart';
 import '../../core/network/server_api.dart';
@@ -3036,7 +3037,7 @@ class _ArtworkTitleMarqueeState extends State<_ArtworkTitleMarquee>
             textDirection: Directionality.of(context),
           )..layout();
           final overflow = painter.width - constraints.maxWidth;
-          if (overflow <= 1) {
+          if (overflow <= 1 || !PocketLinkMotion.enabled(context)) {
             _controller.stop();
             _controller.value = 0;
             return Text(widget.text, maxLines: 1, softWrap: false, style: widget.style);
@@ -3118,6 +3119,17 @@ class _LyricsSearchingPulseState extends State<_LyricsSearchingPulse>
     vsync: this,
     duration: const Duration(milliseconds: 900),
   )..repeat(reverse: true);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (PocketLinkMotion.enabled(context)) {
+      if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
+    } else {
+      _pulse.stop();
+      _pulse.value = 0.5;
+    }
+  }
 
   @override
   void dispose() {
