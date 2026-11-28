@@ -37,6 +37,7 @@ import '../downloads/download_manager_service.dart';
 import 'lyrics/lyrics_repository.dart';
 import 'media_metadata.dart';
 import 'lyrics/lyrics_viewport.dart';
+import 'poster_cover_ring.dart';
 
 class NowPlayingScreen extends StatefulWidget {
   const NowPlayingScreen({
@@ -2005,19 +2006,88 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         ]),
       );
 
-  /// Compact Poster transport: Mochy's style keeps the cover and performed text
-  /// dominant, while retaining PocketLink's seek and transport controls.
-  Widget _posterPlayerChrome() => Padding(
-        padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _timeline(),
-            const SizedBox(height: 4),
-            _transport(),
-          ],
+  Widget _posterPill({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+    bool enabled = true,
+    Color foreground = Colors.white,
+  }) =>
+      SizedBox(
+        width: 59,
+        height: 42,
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(24),
+          child: IconButton(
+            tooltip: tooltip,
+            onPressed: enabled ? onTap : null,
+            padding: EdgeInsets.zero,
+            iconSize: 24,
+            color: foreground,
+            disabledColor: Colors.white38,
+            icon: Icon(icon),
+          ),
         ),
       );
+
+  Widget _posterTurntableControls({required bool horizontal}) =>
+      StreamBuilder<bool>(
+        stream: _player.stream.playing,
+        initialData: _player.state.playing,
+        builder: (context, snapshot) {
+          final playing = snapshot.data ?? false;
+          final canSkip = _persistent.queue.length > 1;
+          final controls = <Widget>[
+            _posterPill(
+              icon: _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              tooltip: _isFavorite ? 'Remove favorite' : 'Favorite',
+              foreground: _isFavorite ? const Color(0xFFFF6B83) : Colors.white,
+              onTap: () => unawaited(_toggleFavorite()),
+            ),
+            _posterPill(
+              icon: Icons.skip_previous_rounded,
+              tooltip: 'Previous track',
+              enabled: canSkip,
+              onTap: () => unawaited(_requestTrackSkip(-1)),
+            ),
+            _posterPill(
+              icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              tooltip: playing ? 'Pause' : 'Play',
+              onTap: _player.playOrPause,
+            ),
+            _posterPill(
+              icon: Icons.skip_next_rounded,
+              tooltip: 'Next track',
+              enabled: canSkip,
+              onTap: () => unawaited(_requestTrackSkip(1)),
+            ),
+          ];
+          if (horizontal) {
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < controls.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 11),
+                  controls[i],
+                ],
+              ],
+            );
+          }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < controls.length; i++) ...[
+                if (i > 0) const SizedBox(height: 11),
+                controls[i],
+              ],
+            ],
+          );
+        },
+      );
+
+  /// Poster seeks on the cover rim; its four controls sit beside the lyrics.
+  Widget _posterPlayerChrome() => const SizedBox.shrink();
 
   /// One persistent lower chrome instance shared by Artwork and Lyrics modes.
   Widget _playerChrome() => Padding(
@@ -2077,8 +2147,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       builder: (context, constraints) {
         final size = constraints.biggest;
         final landscape = size.width > size.height;
-        final bottomInset = MediaQuery.paddingOf(context).bottom;
-        final unit = landscape ? size.height : size.width;
+        final insets = MediaQuery.paddingOf(context);
+        final bottomInset = insets.bottom;
+        final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
+        // Mochy shrinks the poster circle on tablets/foldables so the lyric
+        // column retains usable space; phones keep the full-width composition.
+        final unit = landscape
+            ? (tablet ? math.min(size.height, size.width * 0.45) : size.height)
+            : (tablet ? math.min(size.width, size.height * 0.48) : size.width);
         final center = landscape
             ? Offset(unit * 0.04, unit * 0.30)
             : Offset(unit * 0.13, unit * 0.06);
@@ -2088,9 +2164,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ? 18.0 + 43.0 + 42.0 + 18.0
             : (unit * 1.24).clamp(0.0, size.height * 0.60).toDouble();
         final textLeft = landscape
-            ? (unit * 1.08).clamp(size.width * 0.48, size.width * 0.72).toDouble()
+            ? math.max(unit * 1.08, size.width * (tablet ? 0.48 : 0.50))
             : 28.0;
-        final textRight = landscape ? 24.0 : 22.0 + 66.0 + 16.0;
+        final textRight = landscape ? 24.0 + insets.right : 22.0 + 59.0 + 16.0;
+        final textBottom = landscape ? 20.0 : bottomInset + 36.0;
 
         return Stack(
           fit: StackFit.expand,
@@ -2172,58 +2249,42 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               ),
             ),
 
-            // Fine circular progress rim follows the same oversized cover
-            // geometry. Seeking remains available through PocketLink's
-            // existing full-width scrubber in the persistent player chrome.
+            // Mochy's touch-sensitive arc follows the visible lower/right
+            // cover edge. Seeking remains continuous with media_kit playback.
             Positioned.fill(
-              child: IgnorePointer(
-                child: StreamBuilder<Duration>(
-                  stream: _player.stream.position,
-                  initialData: _player.state.position,
-                  builder: (context, snapshot) {
-                    final position = snapshot.data ?? Duration.zero;
-                    final duration = _player.state.duration;
-                    final ringProgress = duration > Duration.zero
-                        ? (position.inMilliseconds / duration.inMilliseconds)
-                            .clamp(0.0, 1.0)
-                            .toDouble()
-                        : 0.0;
-                    return CustomPaint(
-                      painter: _PosterCoverRingPainter(
-                        center: center,
-                        radius: radius,
-                        progress: ringProgress,
-                      ),
-                    );
-                  },
+              child: StreamBuilder<Duration>(
+                stream: _player.stream.position,
+                initialData: _player.state.position,
+                builder: (context, snapshot) => PosterCoverRing(
+                  center: center,
+                  radius: radius,
+                  landscape: landscape,
+                  position: snapshot.data ?? Duration.zero,
+                  duration: _player.state.duration,
+                  onSeek: (position) => unawaited(_player.seek(position)),
                 ),
               ),
             ),
 
             Positioned(
-              top: MediaQuery.paddingOf(context).top + 16,
-              right: landscape ? 20 : 22,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _roundAction(
-                    icon: _isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-                    tooltip: _isFavorite ? 'Remove favorite' : 'Favorite',
-                    foreground: _isFavorite ? const Color(0xFFFFD66B) : Colors.white,
-                    onTap: () => unawaited(_toggleFavorite()),
-                    contentOpacity: contentOpacity,
-                  ),
-                  const SizedBox(width: 8),
-                  _moreMenuButton(contentOpacity: contentOpacity),
-                ],
-              ),
+              top: insets.top + 16,
+              right: landscape ? 20 + insets.right : 22,
+              child: _moreMenuButton(contentOpacity: contentOpacity),
+            ),
+            // The Poster uses Mochy's four tactile pills instead of a second
+            // horizontal transport row below the seek ring.
+            Positioned(
+              right: landscape ? 20 + insets.right + 43 + 8 : 22,
+              top: landscape ? 18 : null,
+              bottom: landscape ? null : textBottom,
+              child: _posterTurntableControls(horizontal: landscape),
             ),
 
             Positioned(
               left: textLeft,
               right: textRight,
               top: textTop,
-              bottom: 124 + bottomInset + (landscape ? 18 : 24),
+              bottom: textBottom,
               child: StreamBuilder<Duration>(
                 stream: _player.stream.position,
                 initialData: _player.state.position,
@@ -2672,42 +2733,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   }
 }
 
-
-class _PosterCoverRingPainter extends CustomPainter {
-  const _PosterCoverRingPainter({
-    required this.center,
-    required this.radius,
-    required this.progress,
-  });
-
-  final Offset center;
-  final double radius;
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromCircle(center: center, radius: radius);
-    final track = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..color = Colors.white.withValues(alpha: 0.24);
-    final played = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.8
-      ..strokeCap = StrokeCap.round
-      ..color = Colors.white.withValues(alpha: 0.92);
-    canvas.drawArc(rect, -math.pi / 2, math.pi * 2, false, track);
-    if (progress > 0) {
-      canvas.drawArc(rect, -math.pi / 2, math.pi * 2 * progress, false, played);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _PosterCoverRingPainter oldDelegate) =>
-      oldDelegate.center != center ||
-      oldDelegate.radius != radius ||
-      oldDelegate.progress != progress;
-}
 
 class _ArtworkTitleMarquee extends StatefulWidget {
   const _ArtworkTitleMarquee({required this.text, required this.style});
