@@ -132,8 +132,7 @@ abstract final class PocketLinkNavigation {
       return null;
     }
     if (!target.attached || !overlay.attached) {
-      _lastResolvedMediaRects.remove(key);
-      return null;
+      return _lastResolvedMediaRects[key];
     }
 
     RenderObject? ancestor = target;
@@ -167,6 +166,8 @@ abstract final class PocketLinkNavigation {
       // resolution when a route is being inserted or removed.
     } on AssertionError {
       // Keep morph geometry stable rather than failing the entire frame.
+    } on StateError {
+      // Render-tree changes can invalidate a transform between the checks.
     }
     return _lastResolvedMediaRects[key];
   }
