@@ -82,6 +82,7 @@ class HomeActivityStore extends ChangeNotifier {
       _items.where((item) =>
           item.serverUrl == serverUrl &&
           (item.volume == null ||
+              item.volume == 'internal' ||
               availableVolumeIds == null ||
               availableVolumeIds.contains(item.volume))).toList(growable: false);
 
