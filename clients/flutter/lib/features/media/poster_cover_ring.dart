@@ -321,7 +321,8 @@ class _PosterRingPainter extends CustomPainter {
       );
     }
 
-    final labelsOpacity = ((expanded - 0.3) / 0.7).clamp(0.0, 1.0);
+    final labelsOpacity =
+        ((expanded - 0.3) / 0.7).clamp(0.0, 1.0).toDouble();
     if (labelsOpacity <= 0 || duration <= Duration.zero) return;
     _drawTimeLabel(
       canvas,
