@@ -2262,14 +2262,20 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               child: StreamBuilder<Duration>(
                 stream: _player.stream.position,
                 initialData: _player.state.position,
-                builder: (context, snapshot) => PosterCoverRing(
-                  center: center,
-                  radius: radius,
-                  landscape: landscape,
-                  position: snapshot.data ?? Duration.zero,
-                  duration: _player.state.duration,
-                  onSeek: (position) => unawaited(_player.seek(position)),
-                  expansion: _posterRingExpansion,
+                builder: (context, snapshot) => StreamBuilder<bool>(
+                  stream: _player.stream.playing,
+                  initialData: _player.state.playing,
+                  builder: (context, playingSnapshot) => PosterCoverRing(
+                    center: center,
+                    radius: radius,
+                    landscape: landscape,
+                    position: snapshot.data ?? Duration.zero,
+                    duration: _player.state.duration,
+                    onSeek: (position) => unawaited(_player.seek(position)),
+                    expansion: _posterRingExpansion,
+                    isPlaying: playingSnapshot.data ?? false,
+                    trackIdentity: _trackIdentity,
+                  ),
                 ),
               ),
             ),
