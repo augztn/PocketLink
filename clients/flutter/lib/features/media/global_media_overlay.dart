@@ -1059,7 +1059,6 @@ class _MorphingMiniPlayerElementsState
 
   Widget _movingControl({
     required String sourceId,
-    required GlobalKey targetKey,
     required IconData icon,
     required double targetIconSize,
   }) {
