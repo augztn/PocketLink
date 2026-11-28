@@ -2586,17 +2586,20 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              _ArtworkTitleMarquee(
-                                text: resolveMediaArtist(
-                                  artist: _track.artist,
-                                  title: _track.title,
-                                  path: _track.path,
-                                  fallback: _folderName,
-                                ),
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.72),
-                                  fontSize: landscape ? 12 : 13,
-                                  fontWeight: FontWeight.w600,
+                              KeyedSubtree(
+                                key: PocketLinkNavigation.nowPlayingArtistKey,
+                                child: _ArtworkTitleMarquee(
+                                  text: resolveMediaArtist(
+                                    artist: _track.artist,
+                                    title: _track.title,
+                                    path: _track.path,
+                                    fallback: _folderName,
+                                  ),
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.72),
+                                    fontSize: landscape ? 12 : 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -2608,12 +2611,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                       .toDouble(),
                                   child: child,
                                 ),
-                                child: _ArtworkTitleMarquee(
-                                  text: _fileName,
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.90),
-                                    fontSize: smallTitleSize,
-                                    fontWeight: FontWeight.w800,
+                                child: KeyedSubtree(
+                                  key: PocketLinkNavigation.nowPlayingTrackTitleKey,
+                                  child: _ArtworkTitleMarquee(
+                                    text: _fileName,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.90),
+                                      fontSize: smallTitleSize,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
                               ),
