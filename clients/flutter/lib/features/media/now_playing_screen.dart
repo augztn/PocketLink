@@ -39,6 +39,7 @@ import 'lyrics/lyrics_repository.dart';
 import 'media_metadata.dart';
 import 'lyrics/lyrics_viewport.dart';
 import 'poster_cover_ring.dart';
+import 'mochy_cover_warp.dart';
 
 class NowPlayingScreen extends StatefulWidget {
   const NowPlayingScreen({
@@ -254,26 +255,30 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ),
             if (hasArtwork)
               RepaintBoundary(
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(
-                    sigmaX: 14,
-                    sigmaY: 14,
-                    tileMode: TileMode.mirror,
-                  ),
-                  child: Opacity(
-                    opacity: 0.68,
-                    child: ColorFiltered(
-                      colorFilter: const ColorFilter.matrix([
-                        1.18, -0.09, -0.09, 0, 0,
-                        -0.09, 1.18, -0.09, 0, 0,
-                        -0.09, -0.09, 1.18, 0, 0,
-                        0, 0, 0, 1, 0,
-                      ]),
-                      child: TrackArtworkView(
-                        bytes: artworkBytes,
-                        artworkUrl: item.artworkUrl,
-                        fallbackColors: palette,
-                        fit: BoxFit.cover,
+                child: MochyCoverWarp(
+                  strength: lyricsMode ? 0.012 : 0.018,
+                  enabled: PocketLinkMotion.enabled(context),
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(
+                      sigmaX: 14,
+                      sigmaY: 14,
+                      tileMode: TileMode.mirror,
+                    ),
+                    child: Opacity(
+                      opacity: 0.68,
+                      child: ColorFiltered(
+                        colorFilter: const ColorFilter.matrix([
+                          1.18, -0.09, -0.09, 0, 0,
+                          -0.09, 1.18, -0.09, 0, 0,
+                          -0.09, -0.09, 1.18, 0, 0,
+                          0, 0, 0, 1, 0,
+                        ]),
+                        child: TrackArtworkView(
+                          bytes: artworkBytes,
+                          artworkUrl: item.artworkUrl,
+                          fallbackColors: palette,
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ),
                   ),
