@@ -83,9 +83,10 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
         }
       }
       if (matchIndex < 0) return;
+      final shouldAnimate = _settingsMotionEnabled(context);
 
       // Match Mochy's page transition settling delay before revealing the selected row.
-      if (_settingsMotionEnabled(context)) {
+      if (shouldAnimate) {
         await Future<void>.delayed(const Duration(milliseconds: 320));
       }
       if (!mounted || widget.searchQuery.trim() != query) return;
@@ -95,7 +96,7 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
       if (target != null) {
         await Scrollable.ensureVisible(
           target,
-          duration: _settingsMotionEnabled(context)
+          duration: shouldAnimate
                 ? const Duration(milliseconds: 300)
                 : Duration.zero,
           curve: Curves.easeInOutCubic,
