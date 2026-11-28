@@ -68,12 +68,26 @@ class HomeActivityStore extends ChangeNotifier {
   List<HomeActivityItem> _items = const [];
   List<HomeActivityItem> _favorites = const [];
 
-  List<HomeActivityItem> favoritesForServer(String serverUrl) =>
-      _favorites.where((item) => item.serverUrl == serverUrl).toList(growable: false);
+  List<HomeActivityItem> favoritesForServer(
+    String serverUrl, {
+    Set<String>? availableVolumeIds,
+  }) =>
+      _favorites.where((item) =>
+          item.serverUrl == serverUrl &&
+          _hasAvailableVolume(item.volume, availableVolumeIds)).toList(growable: false);
 
   bool isFavorite({required String serverUrl, required String path, String? volume}) =>
       _favorites.any((item) => item.serverUrl == serverUrl && item.path == path && item.volume == volume);
   Future<void> _writeQueue = Future<void>.value();
+
+  static bool _hasAvailableVolume(
+    String? volume,
+    Set<String>? availableVolumeIds,
+  ) =>
+      volume == null ||
+      volume == 'internal' ||
+      availableVolumeIds == null ||
+      availableVolumeIds.contains(volume);
 
   List<HomeActivityItem> itemsForServer(
     String serverUrl, {
@@ -81,13 +95,61 @@ class HomeActivityStore extends ChangeNotifier {
   }) =>
       _items.where((item) =>
           item.serverUrl == serverUrl &&
-          (item.volume == null ||
-              item.volume == 'internal' ||
-              availableVolumeIds == null ||
-              availableVolumeIds.contains(item.volume))).toList(growable: false);
+          _hasAvailableVolume(item.volume, availableVolumeIds)).toList(growable: false);
 
-  Future<void> load() async {
-    await _writeQueue;
+  /// Permanently removes references to removable volumes absent from a
+  /// successful host volume snapshot. Other servers and internal entries stay.
+  Future<void> pruneUnavailableVolumes({
+    required String serverUrl,
+    required Set<String> availableVolumeIds,
+  }) {
+    final write = _writeQueue.then((_) async {
+      bool keep(String? volume) =>
+          _hasAvailableVolume(volume, availableVolumeIds);
+
+      final items = _items.where((item) =>
+          item.serverUrl != serverUrl || keep(item.volume)).toList(growable: false);
+      final favorites = _favorites.where((item) =>
+          item.serverUrl != serverUrl || keep(item.volume)).toList(growable: false);
+      final playCounts = _playCounts.where((item) =>
+          item.serverUrl != serverUrl || keep(item.volume)).toList(growable: false);
+
+      final itemsChanged = items.length != _items.length;
+      final favoritesChanged = favorites.length != _favorites.length;
+      final playCountsChanged = playCounts.length != _playCounts.length;
+      if (!itemsChanged && !favoritesChanged && !playCountsChanged) return;
+
+      final preferences = await SharedPreferences.getInstance();
+      if (itemsChanged) {
+        await preferences.setString(
+          _key,
+          jsonEncode(items.map((item) => item.toJson()).toList()),
+        );
+      }
+      if (favoritesChanged) {
+        await preferences.setString(
+          _favoritesKey,
+          jsonEncode(favorites.map((item) => item.toJson()).toList()),
+        );
+      }
+      if (playCountsChanged) {
+        await preferences.setString(
+          _playCountsKey,
+          jsonEncode(playCounts.map((item) => item.toJson()).toList()),
+        );
+      }
+
+      _items = items;
+      _favorites = favorites;
+      _playCounts = playCounts;
+      notifyListeners();
+    });
+    _writeQueue = write.catchError((_) {});
+    return write;
+  }
+
+  Future<void> load() {
+    final read = _writeQueue.then((_) async {
     _playCounts = const [];
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -115,6 +177,9 @@ class HomeActivityStore extends ChangeNotifier {
       _favorites = const [];
     }
     notifyListeners();
+    });
+    _writeQueue = read.catchError((_) {});
+    return read;
   }
 
   Future<void> toggleFavorite({
@@ -160,8 +225,13 @@ class HomeActivityStore extends ChangeNotifier {
     volume: volume, incrementPlayCount: true,
   );
 
-  List<HomeActivityPlayCount> mostPlayedForServer(String serverUrl) =>
-      _playCounts.where((item) => item.serverUrl == serverUrl).toList()
+  List<HomeActivityPlayCount> mostPlayedForServer(
+    String serverUrl, {
+    Set<String>? availableVolumeIds,
+  }) =>
+      _playCounts.where((item) =>
+          item.serverUrl == serverUrl &&
+          _hasAvailableVolume(item.volume, availableVolumeIds)).toList()
         ..sort((a, b) => b.count.compareTo(a.count));
 
   static const _playCountsKey = 'home_track_play_counts_v1';
