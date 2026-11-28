@@ -95,6 +95,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   int _trackChangeDirection = 1;
   late final AnimationController _lyricsController;
   late final AnimationController _carouselSettleController;
+  final ValueNotifier<double> _posterRingExpansion = ValueNotifier<double>(0);
   static final LyricsRepository _lyricsRepository = LyricsRepository();
   Map<String, LyricsProviderResult> _lyricsProviderStates = const {};
   LyricsDocument? _activeLyrics;
@@ -2268,6 +2269,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   position: snapshot.data ?? Duration.zero,
                   duration: _player.state.duration,
                   onSeek: (position) => unawaited(_player.seek(position)),
+                  expansion: _posterRingExpansion,
                 ),
               ),
             ),
@@ -2307,9 +2309,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   final headline = lyric?.trim().isNotEmpty == true
                       ? lyric!.trim()
                       : _fileName;
-                  final fontSize = (unit * (landscape ? 0.095 : 0.12))
-                      .clamp(landscape ? 28.0 : 34.0, landscape ? 46.0 : 56.0)
-                      .toDouble();
+                  final availableTextHeight =
+                      (size.height - textTop - textBottom)
+                          .clamp(1.0, size.height)
+                          .toDouble();
+                  final preferredFontSize =
+                      (unit * (landscape ? 0.095 : 0.12))
+                          .clamp(landscape ? 28.0 : 34.0, landscape ? 46.0 : 56.0)
+                          .toDouble();
+                  final fontSize = math.min(
+                    preferredFontSize,
+                    ((availableTextHeight - 40) / 4).clamp(28.0, 56.0),
+                  ).toDouble();
                   return GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => unawaited(_showTrackLyrics()),
@@ -2320,7 +2331,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       Expanded(
                         child: Align(
                           alignment: Alignment.bottomLeft,
-                          child: AnimatedSwitcher(
+                          child: ValueListenableBuilder<double>(
+                            valueListenable: _posterRingExpansion,
+                            builder: (context, expansion, child) =>
+                                Transform.translate(
+                              offset: landscape
+                                  ? Offset(expansion * 34, 0)
+                                  : Offset(0, expansion * 34),
+                              child: child,
+                            ),
+                            child: AnimatedSwitcher(
                             duration: const Duration(milliseconds: 820),
                             switchInCurve: Curves.easeOutCubic,
                             switchOutCurve: Curves.easeInCubic,
@@ -2347,6 +2367,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                 letterSpacing: -1.4,
                               ),
                             ),
+                          ),
                           ),
                         ),
                       ),
@@ -2744,6 +2765,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     unawaited(_playlistSubscription?.cancel());
     _lyricsController.dispose();
     _carouselSettleController.dispose();
+    _posterRingExpansion.dispose();
     super.dispose();
   }
 }
