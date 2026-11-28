@@ -29,10 +29,10 @@ class MochyCoverWarp extends StatefulWidget {
 
 class _MochyCoverWarpState extends State<MochyCoverWarp>
     with SingleTickerProviderStateMixin {
-  static Future<FragmentProgram>? _programFuture;
+  static Future<ui.FragmentProgram>? _programFuture;
 
   late final AnimationController _clock;
-  FragmentShader? _shader;
+  ui.FragmentShader? _shader;
 
   @override
   void initState() {
@@ -48,7 +48,7 @@ class _MochyCoverWarpState extends State<MochyCoverWarp>
   Future<void> _loadShader() async {
     try {
       final program = await (_programFuture ??=
-          FragmentProgram.fromAsset('shaders/mochy_cover_warp.frag'));
+          ui.FragmentProgram.fromAsset('shaders/mochy_cover_warp.frag'));
       final shader = program.fragmentShader();
       if (!mounted) {
         shader.dispose();
