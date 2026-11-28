@@ -75,8 +75,15 @@ class HomeActivityStore extends ChangeNotifier {
       _favorites.any((item) => item.serverUrl == serverUrl && item.path == path && item.volume == volume);
   Future<void> _writeQueue = Future<void>.value();
 
-  List<HomeActivityItem> itemsForServer(String serverUrl) =>
-      _items.where((item) => item.serverUrl == serverUrl).toList(growable: false);
+  List<HomeActivityItem> itemsForServer(
+    String serverUrl, {
+    Set<String>? availableVolumeIds,
+  }) =>
+      _items.where((item) =>
+          item.serverUrl == serverUrl &&
+          (item.volume == null ||
+              availableVolumeIds == null ||
+              availableVolumeIds.contains(item.volume))).toList(growable: false);
 
   Future<void> load() async {
     await _writeQueue;
