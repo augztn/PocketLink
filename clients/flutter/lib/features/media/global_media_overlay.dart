@@ -816,7 +816,7 @@ Rect _morphArtworkRect(Rect source, Rect target, double progress) {
 
 /// Moves the mini-player's text and transport controls into their expanded
 /// counterparts, following the same measured-element morph used by Mochy.
-class _MorphingMiniPlayerElements extends StatelessWidget {
+class _MorphingMiniPlayerElements extends StatefulWidget {
   const _MorphingMiniPlayerElements({
     required this.progress,
     required this.sourceRects,
@@ -830,6 +830,79 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
   final MediaQueueItem? item;
   final bool isPlaying;
   final bool posterStyle;
+
+  @override
+  State<_MorphingMiniPlayerElements> createState() =>
+      _MorphingMiniPlayerElementsState();
+}
+
+class _MorphingMiniPlayerElementsState
+    extends State<_MorphingMiniPlayerElements> {
+  Map<String, Rect> _targetRects = const {};
+  int _measurementGeneration = 0;
+
+  double get progress => widget.progress;
+  Map<String, Rect> get sourceRects => widget.sourceRects;
+  MediaQueueItem? get item => widget.item;
+  bool get isPlaying => widget.isPlaying;
+  bool get posterStyle => widget.posterStyle;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleTargetMeasurement();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _scheduleTargetMeasurement();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MorphingMiniPlayerElements oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.progress != widget.progress ||
+        oldWidget.posterStyle != widget.posterStyle) {
+      _scheduleTargetMeasurement();
+    }
+  }
+
+  void _scheduleTargetMeasurement() {
+    final generation = ++_measurementGeneration;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _measurementGeneration) return;
+      final measured = <String, Rect>{};
+      void measure(String id, GlobalKey key) {
+        final rect = PocketLinkNavigation.resolveMediaRect(key);
+        if (rect != null) measured[id] = rect;
+      }
+
+      measure('title', PocketLinkNavigation.nowPlayingTitleKey);
+      measure('artist', PocketLinkNavigation.nowPlayingArtistKey);
+      measure('posterTitle', PocketLinkNavigation.nowPlayingTrackTitleKey);
+      measure('previous', PocketLinkNavigation.nowPlayingPreviousKey);
+      measure('play', PocketLinkNavigation.nowPlayingPlayKey);
+      measure('next', PocketLinkNavigation.nowPlayingNextKey);
+
+      if (_sameTargetRects(_targetRects, measured)) return;
+      setState(() => _targetRects = measured);
+    });
+  }
+
+  bool _sameTargetRects(Map<String, Rect> a, Map<String, Rect> b) {
+    if (a.length != b.length) return false;
+    for (final entry in a.entries) {
+      if (b[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
+  @override
+  void dispose() {
+    _measurementGeneration++;
+    super.dispose();
+  }
 
   double get _opacity {
     final arrival = (progress / 0.18).clamp(0.0, 1.0).toDouble();
@@ -850,7 +923,7 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
 
   Widget _movingPosterCredit({
     required String sourceId,
-    required GlobalKey targetKey,
+    required String targetId,
     required String text,
     required double sourceFontSize,
     required double targetFontSize,
@@ -858,7 +931,7 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
     required FontWeight weight,
   }) {
     final source = sourceRects[sourceId];
-    final target = PocketLinkNavigation.resolveMediaRect(targetKey);
+    final target = _targetRects[targetId];
     if (source == null || target == null || text.trim().isEmpty) {
       return const SizedBox.shrink();
     }
@@ -908,7 +981,7 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
       children: [
         _movingPosterCredit(
           sourceId: 'artist',
-          targetKey: PocketLinkNavigation.nowPlayingArtistKey,
+          targetId: 'artist',
           text: artist,
           sourceFontSize: 8,
           targetFontSize: 13,
@@ -917,7 +990,7 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
         ),
         _movingPosterCredit(
           sourceId: 'title',
-          targetKey: PocketLinkNavigation.nowPlayingTrackTitleKey,
+          targetId: 'posterTitle',
           text: title,
           sourceFontSize: 13,
           targetFontSize: 19,
@@ -934,9 +1007,7 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
       return _movingPosterCredits(current);
     }
     final source = _textSource();
-    final target = PocketLinkNavigation.resolveMediaRect(
-      PocketLinkNavigation.nowPlayingTitleKey,
-    );
+    final target = _targetRects['title'];
     if (source == null || target == null || current == null) {
       return const SizedBox.shrink();
     }
@@ -993,7 +1064,7 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
     required double targetIconSize,
   }) {
     final source = sourceRects[sourceId];
-    final target = PocketLinkNavigation.resolveMediaRect(targetKey);
+    final target = _targetRects[sourceId];
     if (source == null || target == null) return const SizedBox.shrink();
     final rect = Rect.lerp(source, target, progress)!;
     final iconSize = 20 + (targetIconSize - 20) * progress;
@@ -1022,7 +1093,6 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
         _movingText(context),
         _movingControl(
           sourceId: 'previous',
-          targetKey: PocketLinkNavigation.nowPlayingPreviousKey,
           icon: posterStyle
               ? Icons.skip_previous_rounded
               : Icons.fast_rewind_rounded,
@@ -1030,13 +1100,11 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
         ),
         _movingControl(
           sourceId: 'play',
-          targetKey: PocketLinkNavigation.nowPlayingPlayKey,
           icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
           targetIconSize: posterStyle ? 24 : 45,
         ),
         _movingControl(
           sourceId: 'next',
-          targetKey: PocketLinkNavigation.nowPlayingNextKey,
           icon: posterStyle
               ? Icons.skip_next_rounded
               : Icons.fast_forward_rounded,
