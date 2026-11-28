@@ -247,11 +247,8 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
       if (!mounted) return null;
       final available = volumes.where((volume) => volume.available).toList();
       final ids = available.map((volume) => volume.id).toSet();
-      await HomeActivityStore.instance.pruneUnavailableVolumes(
-        serverUrl: widget.api.baseUrl,
-        availableVolumeIds: ids,
-      );
       if (!mounted) return null;
+      var selectionReset = false;
       setState(() {
         _volumes = available;
         if (_selectedVolume != null && !ids.contains(_selectedVolume)) {
@@ -259,8 +256,13 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
           _path = '';
           _listing = null;
           _pendingScrollOffset = 0;
+          selectionReset = true;
         }
       });
+      if (selectionReset) {
+        widget.onCanNavigateBackChanged?.call(false);
+        _syncBackHandler();
+      }
       _saveState(path: _path);
       return ids;
     } catch (_) {
@@ -353,11 +355,6 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
       final volumes = await widget.api.listStorageVolumes();
       if (!mounted) return;
       final available = volumes.where((volume) => volume.available).toList();
-      final availableIds = available.map((volume) => volume.id).toSet();
-      await HomeActivityStore.instance.pruneUnavailableVolumes(
-        serverUrl: widget.api.baseUrl,
-        availableVolumeIds: availableIds,
-      );
       if (!mounted) return;
       setState(() {
         _volumes = available;
