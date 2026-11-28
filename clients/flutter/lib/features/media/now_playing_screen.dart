@@ -220,6 +220,19 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         path: item.path,
       );
 
+  Widget _warpAmbientArtwork(
+    Widget child, {
+    required bool enabled,
+    required bool lyricsMode,
+  }) {
+    if (!enabled) return child;
+    return MochyCoverWarp(
+      strength: lyricsMode ? 0.012 : 0.018,
+      enabled: PocketLinkMotion.enabled(context),
+      child: child,
+    );
+  }
+
   Widget _ambientTrackLayer({
     required MediaQueueItem item,
     required List<Color> palette,
@@ -227,6 +240,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     required bool lyricsMode,
     Uint8List? artworkBytes,
     bool allowArtwork = true,
+    bool warpArtwork = false,
   }) {
     final colors = [
       Color.lerp(palette[0], const Color(0xFFB65D38), 0.22)!,
@@ -255,10 +269,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ),
             if (hasArtwork)
               RepaintBoundary(
-                child: MochyCoverWarp(
-                  strength: lyricsMode ? 0.012 : 0.018,
-                  enabled: PocketLinkMotion.enabled(context),
-                  child: ImageFiltered(
+                child: _warpAmbientArtwork(
+                  ImageFiltered(
                     imageFilter: ui.ImageFilter.blur(
                       sigmaX: 14,
                       sigmaY: 14,
@@ -282,6 +294,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       ),
                     ),
                   ),
+                  enabled: warpArtwork,
+                  lyricsMode: lyricsMode,
                 ),
               ),
             ColoredBox(
@@ -324,6 +338,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   ? _artwork
                   : null,
               allowArtwork: !isMorphing,
+              warpArtwork: !isMorphing,
             ),
             if (hasPrevious && towardPrevious > 0)
               _ambientTrackLayer(
