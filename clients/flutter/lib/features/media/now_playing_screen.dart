@@ -1,5 +1,5 @@
-import 'dart:math' as math;
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -2082,12 +2082,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             : Offset(unit * 0.13, unit * 0.06);
         final radius = unit * (landscape ? 0.953 : 1.14);
         final diameter = radius * 2;
-        final progress = _player.state.duration > Duration.zero
-            ? (_player.state.position.inMilliseconds /
-                    _player.state.duration.inMilliseconds)
-                .clamp(0.0, 1.0)
-                .toDouble()
-            : 0.0;
         final textTop = landscape
             ? 18.0 + 43.0 + 42.0 + 18.0
             : (unit * 1.24).clamp(0.0, size.height * 0.60).toDouble();
@@ -2181,12 +2175,25 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             // existing full-width scrubber in the persistent player chrome.
             Positioned.fill(
               child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _PosterCoverRingPainter(
-                    center: center,
-                    radius: radius,
-                    progress: progress,
-                  ),
+                child: StreamBuilder<Duration>(
+                  stream: _player.stream.position,
+                  initialData: _player.state.position,
+                  builder: (context, snapshot) {
+                    final position = snapshot.data ?? Duration.zero;
+                    final duration = _player.state.duration;
+                    final ringProgress = duration > Duration.zero
+                        ? (position.inMilliseconds / duration.inMilliseconds)
+                            .clamp(0.0, 1.0)
+                            .toDouble()
+                        : 0.0;
+                    return CustomPaint(
+                      painter: _PosterCoverRingPainter(
+                        center: center,
+                        radius: radius,
+                        progress: ringProgress,
+                      ),
+                    );
+                  },
                 ),
               ),
             ),
