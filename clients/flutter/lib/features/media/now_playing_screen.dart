@@ -2076,9 +2076,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             : 0.0;
         final textTop = landscape
             ? 18.0 + 43.0 + 42.0 + 18.0
-            : (unit * 1.24).clamp(0.0, size.height * 0.60);
+            : (unit * 1.24).clamp(0.0, size.height * 0.60).toDouble();
         final textLeft = landscape
-            ? (unit * 1.08).clamp(size.width * 0.48, size.width * 0.72)
+            ? (unit * 1.08).clamp(size.width * 0.48, size.width * 0.72).toDouble()
             : 28.0;
         final textRight = landscape ? 24.0 : 22.0 + 66.0 + 16.0;
 
@@ -2218,7 +2218,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       ? lyric!.trim()
                       : _fileName;
                   final fontSize = (unit * (landscape ? 0.095 : 0.12))
-                      .clamp(landscape ? 28.0 : 34.0, landscape ? 46.0 : 56.0);
+                      .clamp(landscape ? 28.0 : 34.0, landscape ? 46.0 : 56.0)
+                      .toDouble();
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.end,
