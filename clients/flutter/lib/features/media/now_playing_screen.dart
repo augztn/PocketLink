@@ -2355,6 +2355,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     preferredFontSize,
                     ((availableTextHeight - 40) / 4).clamp(28.0, 56.0),
                   ).toDouble();
+                  final smallTitleSize = landscape ? 17.0 : 19.0;
                   return GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => unawaited(_showTrackLyrics()),
@@ -2364,8 +2365,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       children: [
                         Expanded(
                           child: LayoutBuilder(
-                            builder: (context, textConstraints) {
-                              final smallTitleSize = landscape ? 17.0 : 19.0;
+                            builder: (context, _) {
                               final titleScale =
                                   (smallTitleSize / fontSize).clamp(0.28, 1.0).toDouble();
                               final titleStyle = TextStyle(
