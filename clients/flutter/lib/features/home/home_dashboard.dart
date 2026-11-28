@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import '../../core/widgets/pocketlink_content_reveal.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -1074,7 +1075,9 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
 
 
     Widget sectionTitle(String title, {String? action, VoidCallback? onAction}) {
-      return Row(
+      return PocketLinkContentReveal(
+      revealId: 'home-dashboard',
+      child: Row(
         children: [
           Expanded(
             child: Text(title, style: theme.textTheme.titleLarge?.copyWith(
@@ -1085,7 +1088,7 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
           if (action != null)
             TextButton(onPressed: onAction, child: Text(action)),
         ],
-      );
+      ));
     }
 
     final sectionBuilders = <String, Widget Function()>{

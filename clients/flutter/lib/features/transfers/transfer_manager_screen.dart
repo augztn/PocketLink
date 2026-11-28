@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/widgets/pocketlink_content_reveal.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import '../../core/widgets/pocketlink_scaffold.dart';
 
@@ -33,7 +34,9 @@ class TransferManagerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final manager = TransferManager.instance;
-    return Scaffold(
+    return PocketLinkContentReveal(
+      revealId: 'transfers-screen',
+      child: Scaffold(
       extendBodyBehindAppBar: true,
       appBar: PocketLinkAppBar(
         feathered: true,
@@ -159,6 +162,6 @@ class TransferManagerScreen extends StatelessWidget {
           );
         },
       ),
-    );
+    ));
   }
 }
