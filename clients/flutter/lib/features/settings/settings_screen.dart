@@ -20,14 +20,24 @@ import '../about/about_screen.dart';
 import '../downloads/download_manager_service.dart';
 import '../media/discover/imported_playlist_manager_screen.dart';
 
+typedef SettingsTabletCategoryCallback = void Function(String id, String? searchQuery);
+
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({this.api, this.onOpenSavedServers, this.category, this.initialSearchQuery, super.key});
+  const SettingsScreen({
+    this.api,
+    this.onOpenSavedServers,
+    this.category,
+    this.initialSearchQuery,
+    this.onOpenTabletCategory,
+    super.key,
+  });
 
   final ServerApi? api;
 
   final VoidCallback? onOpenSavedServers;
   final String? category;
   final String? initialSearchQuery;
+  final SettingsTabletCategoryCallback? onOpenTabletCategory;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -492,6 +502,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
 
   void _openCategory(String id, {String? searchQuery}) {
+    final tabletNavigator = widget.onOpenTabletCategory;
+    if (tabletNavigator != null) {
+      tabletNavigator(id, searchQuery);
+      return;
+    }
     if (widget.category == null && MediaQuery.sizeOf(context).width >= 840) {
       setState(() {
         _selectedTabletCategory = id;
@@ -1035,6 +1050,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           api: widget.api,
           onOpenSavedServers: widget.onOpenSavedServers,
           initialSearchQuery: _settingsSearchQuery,
+          onOpenTabletCategory: (nextId, query) {
+            setState(() {
+              _selectedTabletCategory = nextId;
+              if (query != null) {
+                _settingsSearchQuery = query;
+                _settingsSearchController.text = query;
+              }
+            });
+          },
           category: switch (id) {
             'appearance' => 'Appearance',
             'customization' => 'Customisation',
