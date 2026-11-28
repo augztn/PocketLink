@@ -606,7 +606,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   }
 }
 
-class _NowPlayingMorphOverlay extends StatelessWidget {
+class _NowPlayingMorphOverlay extends StatefulWidget {
   const _NowPlayingMorphOverlay({
     required this.animation,
     required this.media,
@@ -640,7 +640,69 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
   final ValueChanged<double> onDragEnd;
 
   @override
+  State<_NowPlayingMorphOverlay> createState() =>
+      _NowPlayingMorphOverlayState();
+}
+
+class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
+  Rect? _heroArtworkRect;
+  int _measurementGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleArtworkTargetMeasurement();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _scheduleArtworkTargetMeasurement();
+  }
+
+  @override
+  void didUpdateWidget(covariant _NowPlayingMorphOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.media.size != widget.media.size) {
+      _scheduleArtworkTargetMeasurement();
+    }
+  }
+
+  void _scheduleArtworkTargetMeasurement() {
+    final generation = ++_measurementGeneration;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _measurementGeneration) return;
+      final rect = PocketLinkNavigation.resolveMediaRect(
+        PocketLinkNavigation.nowPlayingArtworkKey,
+      );
+      if (rect != null && rect != _heroArtworkRect) {
+        setState(() => _heroArtworkRect = rect);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _measurementGeneration++;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final animation = widget.animation;
+    final media = widget.media;
+    final onArtworkChanged = widget.onArtworkChanged;
+    final player = widget.player;
+    final api = widget.api;
+    final onDismiss = widget.onDismiss;
+    final originRect = widget.originRect;
+    final originRadius = widget.originRadius;
+    final miniArtworkRect = widget.miniArtworkRect;
+    final miniElementOrigins = widget.miniElementOrigins;
+    final sharedArtwork = widget.sharedArtwork;
+    final onDragStart = widget.onDragStart;
+    final onDragUpdate = widget.onDragUpdate;
+    final onDragEnd = widget.onDragEnd;
     final screenHeight = media.size.height;
     return MediaQuery(
       data: media,
@@ -696,11 +758,7 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
             (curvedT / 0.30).clamp(0.0, 1.0),
           )!;
 
-          final heroArtworkRect =
-              PocketLinkNavigation.resolveMediaRect(
-                PocketLinkNavigation.nowPlayingArtworkKey,
-              ) ??
-              Rect.fromLTWH(
+          final heroArtworkRect = _heroArtworkRect ?? Rect.fromLTWH(
                 0,
                 0,
                 media.size.width,
