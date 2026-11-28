@@ -111,7 +111,7 @@ class MediaLibraryRepository {
             (item.title?.toLowerCase().contains(normalizedQuery) ?? false) ||
             (item.artist?.toLowerCase().contains(normalizedQuery) ?? false) ||
             (item.album?.toLowerCase().contains(normalizedQuery) ?? false),
-          ).toList(growable: false);
+          ).toList(growable: true);
 
     // The media index can retain records for a USB volume that has since
     // been detached. Validate removable IDs before exposing those records to
