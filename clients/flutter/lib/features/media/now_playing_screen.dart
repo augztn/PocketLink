@@ -2586,15 +2586,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                resolveMediaArtist(
+                              _ArtworkTitleMarquee(
+                                text: resolveMediaArtist(
                                   artist: _track.artist,
                                   title: _track.title,
                                   path: _track.path,
                                   fallback: _folderName,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.72),
                                   fontSize: landscape ? 12 : 13,
@@ -2610,10 +2608,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                       .toDouble(),
                                   child: child,
                                 ),
-                                child: Text(
-                                  _fileName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                child: _ArtworkTitleMarquee(
+                                  text: _fileName,
                                   style: TextStyle(
                                     color: Colors.white.withValues(alpha: 0.90),
                                     fontSize: smallTitleSize,
