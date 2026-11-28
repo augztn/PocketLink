@@ -922,6 +922,8 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
   Widget build(BuildContext context) {
     final current = item;
     if (current == null || progress >= 1) return const SizedBox.shrink();
+    final posterStyle =
+        AppSettings.instance.nowPlayingPlayerStyle == 'poster';
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -929,20 +931,24 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
         _movingControl(
           sourceId: 'previous',
           targetKey: PocketLinkNavigation.nowPlayingPreviousKey,
-          icon: Icons.fast_rewind_rounded,
-          targetIconSize: 40,
+          icon: posterStyle
+              ? Icons.skip_previous_rounded
+              : Icons.fast_rewind_rounded,
+          targetIconSize: posterStyle ? 24 : 40,
         ),
         _movingControl(
           sourceId: 'play',
           targetKey: PocketLinkNavigation.nowPlayingPlayKey,
           icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-          targetIconSize: 45,
+          targetIconSize: posterStyle ? 24 : 45,
         ),
         _movingControl(
           sourceId: 'next',
           targetKey: PocketLinkNavigation.nowPlayingNextKey,
-          icon: Icons.fast_forward_rounded,
-          targetIconSize: 42,
+          icon: posterStyle
+              ? Icons.skip_next_rounded
+              : Icons.fast_forward_rounded,
+          targetIconSize: posterStyle ? 24 : 42,
         ),
       ],
     );
