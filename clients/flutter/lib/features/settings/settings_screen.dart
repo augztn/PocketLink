@@ -703,7 +703,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           TweenAnimationBuilder<double>(
             key: ValueKey('settings-search-${entry.key}-$label'),
             tween: Tween<double>(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 160),
+            duration: _settings.animationsEnabled && !MediaQuery.of(context).disableAnimations
+              ? const Duration(milliseconds: 160)
+              : Duration.zero,
             curve: Curves.easeOutCubic,
             builder: (context, value, child) => Opacity(
               opacity: MediaQuery.of(context).disableAnimations ? 1 : value,
@@ -948,10 +950,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return TweenAnimationBuilder<double>(
       key: ValueKey('$id:$_settingsSearchQuery'),
       tween: Tween<double>(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 320),
+      duration: _settings.animationsEnabled && !MediaQuery.of(context).disableAnimations
+          ? const Duration(milliseconds: 320)
+          : Duration.zero,
       curve: Curves.easeOutCubic,
       builder: (context, value, child) {
-        final progress = MediaQuery.of(context).disableAnimations ? 1.0 : value;
+        final progress = _settings.animationsEnabled && !MediaQuery.of(context).disableAnimations ? value : 1.0;
         return Opacity(
           opacity: progress,
           child: Transform.translate(
