@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/widgets/pocketlink_content_reveal.dart';
 
 import '../../core/motion/pocketlink_motion.dart';
 import '../../core/network/server_api.dart';
@@ -589,7 +590,9 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
     final headerTop = MediaQuery.paddingOf(context).top;
     final contentTop = LayoutInsetsScope.of(context).topClearance;
 
-    return Scaffold(
+    return PocketLinkContentReveal(
+      revealId: 'photo-gallery',
+      child: Scaffold(
       extendBodyBehindAppBar: true,
       body: Stack(
         fit: StackFit.expand,
@@ -783,6 +786,7 @@ tooltip: 'Choose photo view',
               ]),
             ))
           : null,
+      ),
     );
   }
 
