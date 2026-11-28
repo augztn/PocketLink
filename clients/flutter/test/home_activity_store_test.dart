@@ -39,6 +39,34 @@ void main() {
       expect(store.itemsForServer('http://server-a:8000').length, 2);
     });
 
+    test('hides disconnected-volume recents without deleting saved history', () async {
+      final store = HomeActivityStore.instance;
+      await store.recordFolder(
+        serverUrl: 'http://server-a:8000',
+        path: 'Documents',
+      );
+      await store.recordFile(
+        serverUrl: 'http://server-a:8000',
+        title: 'USB photo.jpg',
+        path: 'Pictures/USB photo.jpg',
+        volume: 'usb-c3fd3ec2a271adaa',
+      );
+
+      final allHistory = store.itemsForServer('http://server-a:8000');
+      final whileDisconnected = store.itemsForServer(
+        'http://server-a:8000',
+        availableVolumeIds: const <String>{},
+      );
+      final afterReconnect = store.itemsForServer(
+        'http://server-a:8000',
+        availableVolumeIds: const <String>{'usb-c3fd3ec2a271adaa'},
+      );
+
+      expect(allHistory, hasLength(2));
+      expect(whileDisconnected.map((item) => item.path), ['Documents']);
+      expect(afterReconnect, hasLength(2));
+    });
+
     test('persists file and folder favorites per server and toggles them', () async {
       final store = HomeActivityStore.instance;
       await store.toggleFavorite(
