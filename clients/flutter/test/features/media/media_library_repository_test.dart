@@ -62,6 +62,54 @@ Map<String, dynamic> _page(List<Map<String, dynamic>> items) => {
 };
 
 void main() {
+  group('MediaLibraryRepository volume filtering', () {
+    const internal = IndexedFile(
+      volume: 'internal',
+      path: 'Music/internal.mp3',
+      name: 'internal.mp3',
+      type: 'file',
+      size: 100,
+      modified: '',
+      mime: 'audio/mpeg',
+    );
+    const mountedUsb = IndexedFile(
+      volume: 'usb1',
+      path: 'Music/usb.mp3',
+      name: 'usb.mp3',
+      type: 'file',
+      size: 100,
+      modified: '',
+      mime: 'audio/mpeg',
+    );
+    const detachedUsb = IndexedFile(
+      volume: 'usb-c3fd3ec2a271adaa',
+      path: 'Music/detached.mp3',
+      name: 'detached.mp3',
+      type: 'file',
+      size: 100,
+      modified: '',
+      mime: 'audio/mpeg',
+    );
+
+    test('retains internal media and only currently mounted volumes', () {
+      final result = MediaLibraryRepository.filterAvailableVolumes(
+        const [internal, mountedUsb, detachedUsb],
+        {'usb1'},
+      );
+
+      expect(result.map((item) => item.volume), ['internal', 'usb1']);
+    });
+
+    test('fails closed for removable media if volume discovery fails', () {
+      final result = MediaLibraryRepository.filterAvailableVolumes(
+        const [internal, mountedUsb, detachedUsb],
+        null,
+      );
+
+      expect(result.map((item) => item.volume), ['internal']);
+    });
+  });
+
   group('MediaLibraryRepository', () {
     test('paginates, filters, normalizes volumes and sorts indexed music', () async {
       final firstPage = List.generate(500, (index) {
