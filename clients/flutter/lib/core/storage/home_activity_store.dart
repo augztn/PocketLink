@@ -97,59 +97,8 @@ class HomeActivityStore extends ChangeNotifier {
           item.serverUrl == serverUrl &&
           _hasAvailableVolume(item.volume, availableVolumeIds)).toList(growable: false);
 
-  /// Permanently removes references to removable volumes absent from a
-  /// successful host volume snapshot. Other servers and internal entries stay.
-  Future<void> pruneUnavailableVolumes({
-    required String serverUrl,
-    required Set<String> availableVolumeIds,
-  }) {
-    final write = _writeQueue.then((_) async {
-      bool keep(String? volume) =>
-          _hasAvailableVolume(volume, availableVolumeIds);
-
-      final items = _items.where((item) =>
-          item.serverUrl != serverUrl || keep(item.volume)).toList(growable: false);
-      final favorites = _favorites.where((item) =>
-          item.serverUrl != serverUrl || keep(item.volume)).toList(growable: false);
-      final playCounts = _playCounts.where((item) =>
-          item.serverUrl != serverUrl || keep(item.volume)).toList(growable: false);
-
-      final itemsChanged = items.length != _items.length;
-      final favoritesChanged = favorites.length != _favorites.length;
-      final playCountsChanged = playCounts.length != _playCounts.length;
-      if (!itemsChanged && !favoritesChanged && !playCountsChanged) return;
-
-      final preferences = await SharedPreferences.getInstance();
-      if (itemsChanged) {
-        await preferences.setString(
-          _key,
-          jsonEncode(items.map((item) => item.toJson()).toList()),
-        );
-      }
-      if (favoritesChanged) {
-        await preferences.setString(
-          _favoritesKey,
-          jsonEncode(favorites.map((item) => item.toJson()).toList()),
-        );
-      }
-      if (playCountsChanged) {
-        await preferences.setString(
-          _playCountsKey,
-          jsonEncode(playCounts.map((item) => item.toJson()).toList()),
-        );
-      }
-
-      _items = items;
-      _favorites = favorites;
-      _playCounts = playCounts;
-      notifyListeners();
-    });
-    _writeQueue = write.catchError((_) {});
-    return write;
-  }
-
-  Future<void> load() {
-    final read = _writeQueue.then((_) async {
+  Future<void> load() async {
+    await _writeQueue;
     _playCounts = const [];
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -177,9 +126,6 @@ class HomeActivityStore extends ChangeNotifier {
       _favorites = const [];
     }
     notifyListeners();
-    });
-    _writeQueue = read.catchError((_) {});
-    return read;
   }
 
   Future<void> toggleFavorite({
