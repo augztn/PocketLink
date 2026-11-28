@@ -731,15 +731,6 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (miniElementOrigins.isNotEmpty && t < 1)
-                Positioned.fill(
-                  child: _MorphingMiniPlayerElements(
-                    progress: t,
-                    sourceRects: miniElementOrigins,
-                    item: track,
-                    isPlaying: player.player.state.playing,
-                  ),
-                ),
               Positioned.fromRect(
                 rect: rect,
                 child: ClipRRect(
@@ -767,6 +758,15 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
                   ),
                 ),
               ),
+              if (miniElementOrigins.isNotEmpty && t < 1)
+                Positioned.fill(
+                  child: _MorphingMiniPlayerElements(
+                    progress: t,
+                    sourceRects: miniElementOrigins,
+                    item: track,
+                    isPlaying: player.player.state.playing,
+                  ),
+                ),
             ],
           );
         },
