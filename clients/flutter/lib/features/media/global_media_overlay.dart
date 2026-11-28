@@ -713,6 +713,15 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
                   heroArtworkRect,
                   curvedT,
                 );
+          final posterStyle =
+              AppSettings.instance.nowPlayingPlayerStyle == 'poster';
+          final rawCoverGrowth =
+              ((curvedT - 0.7) / 0.3).clamp(0.0, 1.0).toDouble();
+          final coverGrowth =
+              rawCoverGrowth * rawCoverGrowth * (3 - 2 * rawCoverGrowth);
+          final movingArtworkRadius = posterStyle
+              ? 14 + (heroArtworkRect.shortestSide / 2 - 14) * coverGrowth
+              : AppSettings.instance.thumbnailCornerRadius * (1 - curvedT);
 
           return Stack(
             fit: StackFit.expand,
@@ -741,7 +750,7 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
                           fallbackIconSize: 92,
                           fit: BoxFit.cover,
                           borderRadius: BorderRadius.circular(
-                            AppSettings.instance.thumbnailCornerRadius * (1 - curvedT),
+                            movingArtworkRadius,
                           ),
                         ),
                       ),
