@@ -21,6 +21,22 @@ class _MediaPageAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
+    if (options.path == '/api/storage/volumes') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'items': [
+            {
+              'id': 'usb1',
+              'name': 'USB 1',
+              'available': true,
+              'writable': false,
+            },
+          ],
+        }),
+        200,
+        headers: {Headers.contentTypeHeader: ['application/json']},
+      );
+    }
     final page = pages[_nextPage++];
     return ResponseBody.fromString(
       jsonEncode(page),
@@ -159,8 +175,11 @@ void main() {
         expect(result.items.first.volume, isNull);
         expect(result.items.last.volume, 'usb1');
         expect(result.status.state, 'complete');
-        expect(adapter.requests, hasLength(2));
-        expect(adapter.requests.last.path, '/api/index/media');
+        expect(adapter.requests, hasLength(3));
+        expect(
+          adapter.requests.map((request) => request.path),
+          ['/api/index/media', '/api/index/media', '/api/storage/volumes'],
+        );
         expect(
           adapter.requests.take(2).map((request) => request.queryParameters['category']),
           everyElement('music'),
@@ -176,6 +195,40 @@ void main() {
         expect(
           adapter.requests.take(2).map((request) => request.queryParameters['offset']),
           [0, 500],
+        );
+      } finally {
+        api.close(force: true);
+      }
+    });
+
+    test('filters index entries for removable volumes that are no longer mounted', () async {
+      final adapter = _MediaPageAdapter([
+        _page([
+          _indexedFile(name: 'internal.mp3', path: 'Music/internal.mp3'),
+          _indexedFile(
+            name: 'detached.mp3',
+            path: 'Music/detached.mp3',
+            volume: 'usb-c3fd3ec2a271adaa',
+          ),
+        ]),
+      ]);
+      final api = ServerApi(
+        baseUrl: 'http://127.0.0.1:8000',
+        username: 'admin',
+        password: 'secret',
+        httpClientAdapter: adapter,
+      );
+
+      try {
+        final result = await MediaLibraryRepository(
+          api: api,
+          type: MediaLibraryType.music,
+        ).readIndexedMedia();
+
+        expect(result.items.map((item) => item.entry.name), ['internal.mp3']);
+        expect(
+          adapter.requests.map((request) => request.path),
+          ['/api/index/media', '/api/storage/volumes'],
         );
       } finally {
         api.close(force: true);
