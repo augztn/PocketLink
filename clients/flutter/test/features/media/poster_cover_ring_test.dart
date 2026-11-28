@@ -93,10 +93,11 @@ void main() {
         ),
       );
 
+      final actualSize = tester.getSize(find.byType(PosterCoverRing));
       final geometry = PosterRingGeometry(
         center: center,
         radius: radius,
-        size: size,
+        size: actualSize,
         landscape: false,
       );
       final angle = (geometry.startAngle + geometry.endAngle) / 2;
