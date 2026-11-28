@@ -624,9 +624,11 @@ class ServerApi {
     clearMediaCache();
   }
 
-  Future<List<StorageVolume>> listStorageVolumes() async {
+  Future<List<StorageVolume>> listStorageVolumes({
+    bool forceRefresh = false,
+  }) async {
     final cached = _volumesCache;
-    if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
+    if (!forceRefresh && cached != null && cached.expiresAt.isAfter(DateTime.now())) {
       return cached.value;
     }
     final existing = _volumesRequest;
