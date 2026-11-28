@@ -791,6 +791,7 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
                     sourceRects: miniElementOrigins,
                     item: track,
                     isPlaying: player.player.state.playing,
+                    posterStyle: AppSettings.instance.nowPlayingPlayerStyle == 'poster',
                   ),
                 ),
             ],
@@ -821,12 +822,14 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
     required this.sourceRects,
     required this.item,
     required this.isPlaying,
+    required this.posterStyle,
   });
 
   final double progress;
   final Map<String, Rect> sourceRects;
   final MediaQueueItem? item;
   final bool isPlaying;
+  final bool posterStyle;
 
   double get _opacity =>
       (progress / 0.18).clamp(0.0, 1.0).toDouble() *
@@ -839,7 +842,91 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
     return artist == null ? title : title.expandToInclude(artist);
   }
 
+  Widget _movingPosterCredit({
+    required String sourceId,
+    required GlobalKey targetKey,
+    required String text,
+    required double sourceFontSize,
+    required double targetFontSize,
+    required Color color,
+    required FontWeight weight,
+  }) {
+    final source = sourceRects[sourceId];
+    final target = PocketLinkNavigation.resolveMediaRect(targetKey);
+    if (source == null || target == null || text.trim().isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final rect = Rect.lerp(source, target, progress)!;
+    final fontSize = sourceFontSize +
+        (targetFontSize - sourceFontSize) * progress;
+    return Positioned.fromRect(
+      rect: rect,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: _opacity,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: fontSize,
+                fontWeight: weight,
+                height: 1.05,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _movingPosterCredits(MediaQueueItem current) {
+    final artist = resolveMediaArtist(
+      artist: current.artist,
+      title: current.title,
+      path: current.path,
+      fallback: current.sourceLabel,
+    );
+    final rawTitle = current.title.trim().isNotEmpty
+        ? current.title
+        : current.path.split('/').last;
+    final dot = rawTitle.lastIndexOf('.');
+    final title = (dot > 0 ? rawTitle.substring(0, dot) : rawTitle)
+        .replaceAll('_', ' ')
+        .trim();
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        _movingPosterCredit(
+          sourceId: 'artist',
+          targetKey: PocketLinkNavigation.nowPlayingArtistKey,
+          text: artist,
+          sourceFontSize: 8,
+          targetFontSize: 13,
+          color: Colors.white70,
+          weight: FontWeight.w600,
+        ),
+        _movingPosterCredit(
+          sourceId: 'title',
+          targetKey: PocketLinkNavigation.nowPlayingTrackTitleKey,
+          text: title,
+          sourceFontSize: 13,
+          targetFontSize: 19,
+          color: Colors.white,
+          weight: FontWeight.w800,
+        ),
+      ],
+    );
+  }
+
   Widget _movingText(BuildContext context) {
+    final current = item;
+    if (posterStyle && current != null) {
+      return _movingPosterCredits(current);
+    }
     final source = _textSource();
     final target = PocketLinkNavigation.resolveMediaRect(
       PocketLinkNavigation.nowPlayingTitleKey,
