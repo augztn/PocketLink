@@ -6,9 +6,10 @@ import 'music_shortcut_customization_screen.dart';
 import 'widgets/settings_components.dart';
 
 class NowPlayingSettingsScreen extends StatefulWidget {
-  const NowPlayingSettingsScreen({this.initialSearchQuery, super.key});
+  const NowPlayingSettingsScreen({this.initialSearchQuery, this.onOpenTabletCategory, super.key});
 
   final String? initialSearchQuery;
+  final ValueChanged<String>? onOpenTabletCategory;
 
   @override
   State<NowPlayingSettingsScreen> createState() => _NowPlayingSettingsScreenState();
@@ -209,11 +210,13 @@ class _NowPlayingSettingsScreenState extends State<NowPlayingSettingsScreen> {
                 subtitle: '${settings.musicButtonShortcuts.length} destinations · reorder and choose what appears',
                 trailing: const Icon(Icons.chevron_right_rounded),
                 enabled: settings.musicButtonLongPressEnabled,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const MusicShortcutCustomizationScreen(),
-                  ),
-                ),
+                onTap: widget.onOpenTabletCategory == null
+                    ? () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const MusicShortcutCustomizationScreen(),
+                          ),
+                        )
+                    : () => widget.onOpenTabletCategory!('music-shortcuts'),
               ),
             ]),
             const SizedBox(height: 20),
