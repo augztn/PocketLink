@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/widgets/pocketlink_content_reveal.dart';
 import 'package:provider/provider.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import '../../core/widgets/feathered_glass_header.dart';
@@ -747,7 +748,9 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
     });
 
     final embeddedTab = widget.onBackAtRoot != null;
-    return PopScope(
+    return PocketLinkContentReveal(
+      revealId: 'files-browser',
+      child: PopScope(
       // Embedded Files delegates all Back decisions to the HomeScreen shell.
       // Keep this local fallback only for standalone FileManager routes.
       canPop: embeddedTab || (!_searchExpanded && _path.isEmpty),
@@ -997,7 +1000,7 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
           ],
         )
       ),
-    );
+    ));
   }
 
 }

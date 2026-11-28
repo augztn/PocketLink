@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
+import '../../core/widgets/pocketlink_content_reveal.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import '../../core/widgets/pocketlink_scaffold.dart';
 import '../../core/widgets/compact_search_field.dart';
@@ -243,7 +244,9 @@ class _DocumentsBrowserScreenState extends State<DocumentsBrowserScreen> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final titleColor = dark ? Colors.white : const Color(0xFF0F172A);
     final filterLabels = {'all':'All Docs','pdf':'PDF','office':'Office','text':'Text & Code','archives':'Archives'};
-    return Scaffold(
+    return PocketLinkContentReveal(
+      revealId: 'documents-browser',
+      child: Scaffold(
       extendBodyBehindAppBar: true,
       appBar: PocketLinkAppBar(
         feathered: true,
@@ -405,6 +408,6 @@ tooltip: 'Filter document types',
             child: const LinearProgressIndicator(minHeight: 2),
           ),
       ]),
-    );
+    ));
 }
 }

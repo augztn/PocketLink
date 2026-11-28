@@ -12,6 +12,7 @@ import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/widgets/pocketlink_content_reveal.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -777,7 +778,9 @@ class _SearchScreenState extends State<SearchScreen> {
     final theme = Theme.of(context);
     final query = _controller.text.trim();
     final categories = const ['All','Files','Photos','Audio','Videos','Documents'];
-    return Scaffold(
+    return PocketLinkContentReveal(
+      revealId: 'search-screen',
+      child: Scaffold(
       resizeToAvoidBottomInset: true,
       extendBodyBehindAppBar: true,
       appBar: PocketLinkAppBar(
@@ -1029,6 +1032,6 @@ class _SearchScreenState extends State<SearchScreen> {
         );
       }),
 
-    );
+    ));
   }
 }
