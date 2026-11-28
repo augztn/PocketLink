@@ -1075,9 +1075,7 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
 
 
     Widget sectionTitle(String title, {String? action, VoidCallback? onAction}) {
-      return PocketLinkContentReveal(
-      revealId: 'home-dashboard',
-      child: Row(
+      return Row(
         children: [
           Expanded(
             child: Text(title, style: theme.textTheme.titleLarge?.copyWith(
@@ -1088,7 +1086,7 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
           if (action != null)
             TextButton(onPressed: onAction, child: Text(action)),
         ],
-      ));
+      );
     }
 
     final sectionBuilders = <String, Widget Function()>{
@@ -1219,7 +1217,9 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
 
 
 
-    return Scaffold(
+    return PocketLinkContentReveal(
+      revealId: 'home-dashboard',
+      child: Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -1340,6 +1340,7 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
               if (sectionBuilders.containsKey(section)) sectionBuilders[section]!(),
           ],
         ),
+      ),
       ),
     );
   }
