@@ -767,7 +767,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           final movingArtworkRect = miniArtworkRect == null
               ? null
               : _morphArtworkRect(
-                  miniArtworkRect!,
+                  miniArtworkRect,
                   heroArtworkRect,
                   curvedT,
                 );
