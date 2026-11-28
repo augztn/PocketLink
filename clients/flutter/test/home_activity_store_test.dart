@@ -67,6 +67,76 @@ void main() {
       expect(afterReconnect, hasLength(2));
     });
 
+    test('prunes stale removable-volume history for only the matching server', () async {
+      final store = HomeActivityStore.instance;
+      await store.recordFile(
+        serverUrl: 'http://server-a:8000',
+        title: 'Internal document.pdf',
+        path: 'Documents/Internal document.pdf',
+      );
+      await store.recordFile(
+        serverUrl: 'http://server-a:8000',
+        title: 'USB document.pdf',
+        path: 'Documents/USB document.pdf',
+        volume: 'usb-old',
+      );
+      await store.recordFile(
+        serverUrl: 'http://server-b:8000',
+        title: 'Other server document.pdf',
+        path: 'Documents/Other server document.pdf',
+        volume: 'usb-old',
+      );
+      await store.toggleFavorite(
+        serverUrl: 'http://server-a:8000',
+        title: 'Internal',
+        path: 'Documents',
+        isFolder: true,
+      );
+      await store.toggleFavorite(
+        serverUrl: 'http://server-a:8000',
+        title: 'USB favorite',
+        path: 'USB',
+        isFolder: true,
+        volume: 'usb-old',
+      );
+      await store.recordTrack(
+        serverUrl: 'http://server-a:8000',
+        title: 'USB track',
+        path: 'Music/USB track.flac',
+        volume: 'usb-old',
+      );
+      await store.recordTrack(
+        serverUrl: 'http://server-b:8000',
+        title: 'Other server track',
+        path: 'Music/Other server track.flac',
+        volume: 'usb-old',
+      );
+
+      await store.pruneUnavailableVolumes(
+        serverUrl: 'http://server-a:8000',
+        availableVolumeIds: const <String>{},
+      );
+
+      expect(
+        store.itemsForServer('http://server-a:8000').map((item) => item.path),
+        ['Documents/Internal document.pdf'],
+      );
+      expect(
+        store.favoritesForServer('http://server-a:8000').map((item) => item.path),
+        ['Documents'],
+      );
+      expect(store.mostPlayedForServer('http://server-a:8000'), isEmpty);
+      expect(store.itemsForServer('http://server-b:8000'), hasLength(2));
+      expect(store.mostPlayedForServer('http://server-b:8000'), hasLength(1));
+
+      await store.load();
+      expect(
+        store.itemsForServer('http://server-a:8000').map((item) => item.path),
+        ['Documents/Internal document.pdf'],
+      );
+      expect(store.favoritesForServer('http://server-a:8000'), hasLength(1));
+    });
+
     test('persists file and folder favorites per server and toggles them', () async {
       final store = HomeActivityStore.instance;
       await store.toggleFavorite(
