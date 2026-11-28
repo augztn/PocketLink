@@ -33,7 +33,7 @@ class PocketLinkPageTransitionsBuilder extends PageTransitionsBuilder {
     // fading exposes the previous route through them during push and pop.
     return SlideTransition(
       position: Tween<Offset>(
-        begin: const Offset(0.045, 0),
+        begin: const Offset(0.035, 0),
         end: Offset.zero,
       ).animate(eased),
       child: ScaleTransition(
