@@ -696,15 +696,23 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
             (curvedT / 0.30).clamp(0.0, 1.0),
           )!;
 
-          final heroArtworkRect = Rect.fromLTWH(
-            0,
-            0,
-            media.size.width,
-            media.size.height * 0.56,
-          );
+          final heroArtworkRect =
+              PocketLinkNavigation.resolveMediaRect(
+                PocketLinkNavigation.nowPlayingArtworkKey,
+              ) ??
+              Rect.fromLTWH(
+                0,
+                0,
+                media.size.width,
+                media.size.height * 0.56,
+              );
           final movingArtworkRect = miniArtworkRect == null
               ? null
-              : Rect.lerp(miniArtworkRect!, heroArtworkRect, curvedT);
+              : _morphArtworkRect(
+                  miniArtworkRect!,
+                  heroArtworkRect,
+                  curvedT,
+                );
 
           return Stack(
             fit: StackFit.expand,
@@ -784,6 +792,18 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
   }
 }
 
+Rect _morphArtworkRect(Rect source, Rect target, double progress) {
+  // Mochy's cover travels toward its destination before it grows, avoiding a
+  // thumbnail that balloons while it is still crossing the screen.
+  final travel = 1 - math.pow(1 - progress, 2).toDouble();
+  final rawGrowth = ((progress - 0.7) / 0.3).clamp(0.0, 1.0).toDouble();
+  final growth = rawGrowth * rawGrowth * (3 - 2 * rawGrowth);
+  final center = Offset.lerp(source.center, target.center, travel)!;
+  final width = source.width + (target.width - source.width) * growth;
+  final height = source.height + (target.height - source.height) * growth;
+  return Rect.fromCenter(center: center, width: width, height: height);
+}
+
 /// Moves the mini-player's text and transport controls into their expanded
 /// counterparts, following the same measured-element morph used by Mochy.
 class _MorphingMiniPlayerElements extends StatelessWidget {
@@ -800,6 +820,7 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
   final bool isPlaying;
 
   double get _opacity =>
+      (progress / 0.18).clamp(0.0, 1.0).toDouble() *
       (1 - ((progress - 0.24) / 0.58).clamp(0.0, 1.0)).toDouble();
 
   Rect? _textSource() {
