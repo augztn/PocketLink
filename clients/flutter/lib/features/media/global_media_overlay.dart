@@ -937,7 +937,6 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
     final target = PocketLinkNavigation.resolveMediaRect(
       PocketLinkNavigation.nowPlayingTitleKey,
     );
-    final current = item;
     if (source == null || target == null || current == null) {
       return const SizedBox.shrink();
     }
