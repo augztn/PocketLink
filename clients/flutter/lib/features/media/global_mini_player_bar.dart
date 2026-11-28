@@ -61,6 +61,11 @@ class GlobalMiniPlayerBar extends StatelessWidget {
   final double opacity;
   final Uint8List? artworkBytes;
   final Key? artworkKey;
+  final Key? titleKey;
+  final Key? artistKey;
+  final Key? previousKey;
+  final Key? playPauseKey;
+  final Key? nextKey;
   final VoidCallback? onExpandDragStart;
   final ValueChanged<double>? onExpandDragUpdate;
   final ValueChanged<double>? onExpandDragEnd;
@@ -177,6 +182,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                                   children: [
                                     Text(
                                       item.title,
+                                      key: titleKey,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: Theme.of(context)
@@ -188,6 +194,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                                           ),
                                     ),
                                     Text(
+                                      key: artistKey,
                                       isPlaying
                                           ? resolveMediaArtist(artist: item.artist, title: item.title, path: item.path, fallback: item.sourceLabel)
                                           : 'PAUSED',
@@ -207,6 +214,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                               ),
                             ),
                             IconButton(
+                              key: previousKey,
                               tooltip: 'Previous track',
                               visualDensity: VisualDensity.compact,
                               padding: EdgeInsets.zero,
@@ -223,6 +231,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                               ),
                             ),
                             IconButton(
+                              key: playPauseKey,
                               tooltip: isPlaying ? 'Pause' : 'Play',
                               visualDensity: VisualDensity.compact,
                               padding: EdgeInsets.zero,
@@ -255,6 +264,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                                     ),
                             ),
                             IconButton(
+                              key: nextKey,
                               tooltip: 'Next track',
                               visualDensity: VisualDensity.compact,
                               padding: EdgeInsets.zero,
