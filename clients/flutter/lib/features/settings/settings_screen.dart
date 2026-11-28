@@ -15,6 +15,7 @@ import '../../core/settings/settings_backup_service.dart';
 import 'widgets/settings_components.dart';
 import 'navigation_customization_screen.dart';
 import 'now_playing_settings_screen.dart';
+import 'music_shortcut_customization_screen.dart';
 import 'video_player_settings_screen.dart';
 import '../about/about_screen.dart';
 import '../downloads/download_manager_service.dart';
@@ -1039,7 +1040,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return NavigationCustomizationScreen(initialSearchQuery: _settingsSearchQuery);
       case 'audio':
       case 'now-playing':
-        return NowPlayingSettingsScreen(initialSearchQuery: _settingsSearchQuery);
+        return NowPlayingSettingsScreen(
+          initialSearchQuery: _settingsSearchQuery,
+          onOpenTabletCategory: (id) => setState(() => _selectedTabletCategory = id),
+        );
+      case 'music-shortcuts':
+        return const MusicShortcutCustomizationScreen();
       case 'video':
         return VideoPlayerSettingsScreen(initialSearchQuery: _settingsSearchQuery);
       case 'about':
