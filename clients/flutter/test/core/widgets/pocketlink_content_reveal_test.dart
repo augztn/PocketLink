@@ -15,6 +15,8 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
 
     await tester.pumpWidget(
       const MaterialApp(
