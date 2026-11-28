@@ -97,6 +97,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   late final AnimationController _carouselSettleController;
   late final AnimationController _posterLyricsFoundController;
   final ValueNotifier<double> _posterRingExpansion = ValueNotifier<double>(0);
+  double? _posterHoldOriginalRate;
+  String? _posterHoldRateLabel;
   static final LyricsRepository _lyricsRepository = LyricsRepository();
   Map<String, LyricsProviderResult> _lyricsProviderStates = const {};
   LyricsDocument? _activeLyrics;
@@ -2037,6 +2039,24 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         ]),
       );
 
+  void _beginPosterHoldSpeed(double factor, String label) {
+    if (_posterHoldOriginalRate != null) return;
+    final originalRate = _player.state.rate;
+    _posterHoldOriginalRate = originalRate;
+    if (mounted) setState(() => _posterHoldRateLabel = label);
+    unawaited(
+      _player.setRate((originalRate * factor).clamp(0.25, 4.0).toDouble()),
+    );
+  }
+
+  void _endPosterHoldSpeed() {
+    final originalRate = _posterHoldOriginalRate;
+    if (originalRate == null) return;
+    _posterHoldOriginalRate = null;
+    if (mounted) setState(() => _posterHoldRateLabel = null);
+    unawaited(_player.setRate(originalRate));
+  }
+
   Widget _posterPill({
     required IconData icon,
     required String tooltip,
@@ -2044,22 +2064,76 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     bool enabled = true,
     Color foreground = Colors.white,
     Key? key,
+    double? holdSpeedFactor,
+    String? holdSpeedLabel,
   }) =>
       SizedBox(
         key: key,
         width: 59,
         height: 42,
-        child: Material(
-          color: Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(24),
-          child: IconButton(
-            tooltip: tooltip,
-            onPressed: enabled ? onTap : null,
-            padding: EdgeInsets.zero,
-            iconSize: 24,
-            color: foreground,
-            disabledColor: Colors.white38,
-            icon: Icon(icon),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onLongPressStart: enabled && holdSpeedFactor != null
+              ? (_) => _beginPosterHoldSpeed(
+                    holdSpeedFactor,
+                    holdSpeedLabel ?? '${holdSpeedFactor}×',
+                  )
+              : null,
+          onLongPressEnd: enabled && holdSpeedFactor != null
+              ? (_) => _endPosterHoldSpeed()
+              : null,
+          onLongPressCancel: enabled && holdSpeedFactor != null
+              ? _endPosterHoldSpeed
+              : null,
+          child: Material(
+            color: Colors.white.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(24),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                IconButton(
+                  tooltip: holdSpeedLabel == null
+                      ? tooltip
+                      : '$tooltip · hold for $holdSpeedLabel',
+                  onPressed: enabled ? onTap : null,
+                  padding: EdgeInsets.zero,
+                  iconSize: 24,
+                  color: foreground,
+                  disabledColor: Colors.white38,
+                  icon: Icon(icon),
+                ),
+                if (_posterHoldRateLabel != null &&
+                    holdSpeedFactor != null)
+                  IgnorePointer(
+                    child: Align(
+                      alignment: Alignment.topRight,
+                      child: Transform.translate(
+                        offset: const Offset(3, -3),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF34363D),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              _posterHoldRateLabel!,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       );
@@ -2083,6 +2157,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               icon: Icons.skip_previous_rounded,
               tooltip: 'Previous track',
               enabled: canSkip,
+              holdSpeedFactor: 0.5,
+              holdSpeedLabel: '0.5×',
               onTap: () => unawaited(_requestTrackSkip(-1)),
             ),
             _posterPill(
@@ -2096,6 +2172,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               icon: Icons.skip_next_rounded,
               tooltip: 'Next track',
               enabled: canSkip,
+              holdSpeedFactor: 2.0,
+              holdSpeedLabel: '2×',
               onTap: () => unawaited(_requestTrackSkip(1)),
             ),
           ];
@@ -2906,6 +2984,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     _carouselSettleController.dispose();
     _posterLyricsFoundController.dispose();
     _posterRingExpansion.dispose();
+    _endPosterHoldSpeed();
     super.dispose();
   }
 }
