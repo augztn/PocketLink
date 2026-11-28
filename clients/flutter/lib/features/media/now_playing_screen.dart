@@ -2234,7 +2234,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   final fontSize = (unit * (landscape ? 0.095 : 0.12))
                       .clamp(landscape ? 28.0 : 34.0, landscape ? 46.0 : 56.0)
                       .toDouble();
-                  return Column(
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => unawaited(_showTrackLyrics()),
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -2299,6 +2302,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                         ),
                       ),
                     ],
+                    ),
                   );
                 },
               ),
