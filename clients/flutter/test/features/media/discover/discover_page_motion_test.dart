@@ -12,8 +12,18 @@ void main() {
         textDirection: TextDirection.ltr,
         child: Row(
           children: [
-            Expanded(child: PageView(controller: controller)),
-            Expanded(child: PageView(controller: controller)),
+            Expanded(
+              child: PageView(
+                controller: controller,
+                children: List.generate(6, (_) => const SizedBox.expand()),
+              ),
+            ),
+            Expanded(
+              child: PageView(
+                controller: controller,
+                children: List.generate(6, (_) => const SizedBox.expand()),
+              ),
+            ),
           ],
         ),
       ),
@@ -34,7 +44,10 @@ void main() {
     await tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
-        child: PageView(controller: controller),
+        child: PageView(
+          controller: controller,
+          children: List.generate(6, (_) => const SizedBox.expand()),
+        ),
       ),
     );
 
