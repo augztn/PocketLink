@@ -299,6 +299,28 @@ class _SharedReadAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _ChangingVolumesAdapter implements HttpClientAdapter {
+  int requests = 0;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests++;
+    final id = requests == 1 ? 'usb-old' : 'usb-current';
+    return ResponseBody.fromString(
+      '{"items":[{"id":"$id","name":"USB","available":true,"writable":false}]}',
+      200,
+      headers: {Headers.contentTypeHeader: ['application/json']},
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 class _MediaFailureAdapter implements HttpClientAdapter {
   final Map<String, int> requests = {};
 
@@ -458,6 +480,29 @@ void main() {
       expect(streamUri.path, '/api/storage/download');
       expect(streamUri.queryParameters['volume'], 'usb1');
       expect(streamUri.queryParameters['path'], 'Movies/clip.mp4');
+      api.close();
+    });
+
+    test('force-refreshes mounted volumes instead of reusing a stale snapshot', () async {
+      final adapter = _ChangingVolumesAdapter();
+      final api = ServerApi(
+        baseUrl: 'http://127.0.0.1:8000',
+        username: 'admin',
+        password: 'secret',
+        httpClientAdapter: adapter,
+      );
+
+      expect((await api.listStorageVolumes()).single.id, 'usb-old');
+      expect((await api.listStorageVolumes()).single.id, 'usb-old');
+      expect(adapter.requests, 1);
+
+      expect(
+        (await api.listStorageVolumes(forceRefresh: true)).single.id,
+        'usb-current',
+      );
+      expect(adapter.requests, 2);
+      expect((await api.listStorageVolumes()).single.id, 'usb-current');
+      expect(adapter.requests, 2);
       api.close();
     });
 
