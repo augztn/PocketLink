@@ -620,9 +620,10 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
   }
 
   Future<void> _openHomeActivityItem(HomeActivityItem recent) async {
-    if (recent.volume != null &&
+    final volumeId = recent.volume == 'internal' ? null : recent.volume;
+    if (volumeId != null &&
         !_volumes.any((volume) =>
-            volume.available && volume.id == recent.volume)) {
+            volume.available && volume.id == volumeId)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -636,7 +637,7 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
       final queueItem = MediaQueueItem(
         title: recent.title,
         path: recent.path,
-        volume: recent.volume,
+        volume: volumeId,
       );
       await PersistentAudioPlayer.instance.openQueue(
         api: widget.api,
@@ -649,7 +650,7 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
     }
 
     final path = recent.isFolder ? recent.path : recent.parentPath;
-    widget.onOpenFileLocation(recent.volume, path);
+    widget.onOpenFileLocation(volumeId, path);
   }
 
   Widget _buildActiveTransfersPreview(ThemeData theme, ColorScheme colors) {
