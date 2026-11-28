@@ -651,6 +651,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
   @override
   void initState() {
     super.initState();
+    widget.animation.addListener(_onMorphAnimationChanged);
     _scheduleArtworkTargetMeasurement();
   }
 
@@ -663,9 +664,18 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
   @override
   void didUpdateWidget(covariant _NowPlayingMorphOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation != widget.animation) {
+      oldWidget.animation.removeListener(_onMorphAnimationChanged);
+      widget.animation.addListener(_onMorphAnimationChanged);
+      _scheduleArtworkTargetMeasurement();
+    }
     if (oldWidget.media.size != widget.media.size) {
       _scheduleArtworkTargetMeasurement();
     }
+  }
+
+  void _onMorphAnimationChanged() {
+    _scheduleArtworkTargetMeasurement();
   }
 
   void _scheduleArtworkTargetMeasurement() {
@@ -684,6 +694,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
   @override
   void dispose() {
     _measurementGeneration++;
+    widget.animation.removeListener(_onMorphAnimationChanged);
     super.dispose();
   }
 
