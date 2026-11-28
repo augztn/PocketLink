@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -34,9 +36,15 @@ class _NavigationCustomizationScreenState
   void _clearSearch() {
     _searchController.clear();
     _searchFocusNode.unfocus();
-    setState(() => _query = '');
+    _highlightTimer?.cancel();
+    setState(() {
+      _query = '';
+      _activeHighlightId = null;
+    });
   }
   final Map<String, GlobalKey> _destinationKeys = {};
+  String? _activeHighlightId;
+  Timer? _highlightTimer;
 
   static const _details = <String, ({String label, String description, IconData icon})>{
     'home': (label: 'Home', description: 'Your dashboard', icon: Icons.home_rounded),
@@ -57,29 +65,56 @@ class _NavigationCustomizationScreenState
   }
 
   void _setQuery(String value) {
-    setState(() => _query = value);
+    _highlightTimer?.cancel();
+    setState(() {
+      _query = value;
+      _activeHighlightId = null;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToFirstMatch());
   }
 
   void _scrollToFirstMatch() {
-    if (_query.trim().isEmpty || !mounted) return;
-    for (final id in _order) {
-      if (!_matchesDestination(id)) continue;
-      final target = _destinationKeys[id]?.currentContext;
+    final query = _query.trim();
+    if (query.isEmpty || !mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || _query.trim() != query) return;
+      String? match;
+      for (final id in _order) {
+        if (_matchesDestination(id)) {
+          match = id;
+          break;
+        }
+      }
+      if (match == null) return;
+      if (_settings.animationsEnabled && !MediaQuery.of(context).disableAnimations) {
+        await Future<void>.delayed(const Duration(milliseconds: 320));
+      }
+      if (!mounted || _query.trim() != query) return;
+      setState(() => _activeHighlightId = match);
+      final target = _destinationKeys[match]?.currentContext;
       if (target != null) {
-        Scrollable.ensureVisible(
+        await Scrollable.ensureVisible(
           target,
-          duration: const Duration(milliseconds: 300),
+          duration: _settings.animationsEnabled && !MediaQuery.of(context).disableAnimations
+              ? const Duration(milliseconds: 300)
+              : Duration.zero,
           curve: Curves.easeInOutCubic,
           alignment: 0.18,
         );
       }
-      break;
-    }
+      if (!mounted || _query.trim() != query) return;
+      _highlightTimer?.cancel();
+      _highlightTimer = Timer(const Duration(milliseconds: 2400), () {
+        if (mounted && _activeHighlightId == match) {
+          setState(() => _activeHighlightId = null);
+        }
+      });
+    });
   }
 
   @override
   void dispose() {
+    _highlightTimer?.cancel();
     _searchFocusNode.removeListener(_onSearchFocusChanged);
     _searchFocusNode.dispose();
     _searchController.dispose();
@@ -235,12 +270,14 @@ class _NavigationCustomizationScreenState
                 final id = visibleOrder[index];
                 final detail = _details[id]!;
                 final visible = _visibleItems.contains(id);
-                final matches = _query.isNotEmpty && _matchesDestination(id);
+                final matches = _activeHighlightId == id;
                 return Column(
                   key: _destinationKeys.putIfAbsent(id, GlobalKey.new),
                   children: [
                     AnimatedContainer(
-                      duration: const Duration(milliseconds: 450),
+                      duration: _settings.animationsEnabled && !MediaQuery.of(context).disableAnimations
+                          ? const Duration(milliseconds: 450)
+                          : Duration.zero,
                       curve: Curves.easeOutCubic,
                       decoration: BoxDecoration(
                         color: matches ? colors.primary.withValues(alpha: 0.13) : Colors.transparent,
