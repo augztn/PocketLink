@@ -86,7 +86,9 @@ class _NavigationCustomizationScreenState
         }
       }
       if (match == null) return;
-      if (_settings.animationsEnabled && !MediaQuery.of(context).disableAnimations) {
+      final shouldAnimate = _settings.animationsEnabled &&
+          !MediaQuery.of(context).disableAnimations;
+      if (shouldAnimate) {
         await Future<void>.delayed(const Duration(milliseconds: 320));
       }
       if (!mounted || _query.trim() != query) return;
@@ -95,7 +97,7 @@ class _NavigationCustomizationScreenState
       if (target != null) {
         await Scrollable.ensureVisible(
           target,
-          duration: _settings.animationsEnabled && !MediaQuery.of(context).disableAnimations
+          duration: shouldAnimate
               ? const Duration(milliseconds: 300)
               : Duration.zero,
           curve: Curves.easeInOutCubic,
