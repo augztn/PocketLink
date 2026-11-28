@@ -23,6 +23,20 @@ class MediaLibraryRepository {
   final ServerApi api;
   final MediaLibraryType type;
 
+  /// Keeps internal media and entries whose removable volume is mounted.
+  ///
+  /// A null set means volume discovery failed, so external references are not
+  /// safe to resolve until the active volume list can be confirmed.
+  static List<IndexedFile> filterAvailableVolumes(
+    Iterable<IndexedFile> items,
+    Set<String>? availableVolumeIds,
+  ) =>
+      items
+          .where((item) =>
+              item.volume == 'internal' ||
+              (availableVolumeIds?.contains(item.volume) ?? false))
+          .toList(growable: false);
+
   Future<MediaLibraryResult> readIndexedMedia({
     String query = '',
     bool Function()? shouldContinue,
