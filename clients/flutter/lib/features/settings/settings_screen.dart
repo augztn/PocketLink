@@ -862,26 +862,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _homeSettingsChildren() => [
-    if (_categoryMatches('customization') || _categoryMatches('appearance'))
+    if (_categoryMatches('music'))
       _categoryTile(
-        id: 'customization',
-        icon: Icons.palette_rounded,
-        tint: const Color(0xFF8D72E8),
-        title: 'Customisation',
-      ),
-    if (_categoryMatches('navigation'))
-      _categoryTile(
-        id: 'navigation',
-        icon: Icons.tune_rounded,
-        tint: const Color(0xFF60A5FA),
-        title: 'Navigation',
-      ),
-    if (_categoryMatches('storage'))
-      _categoryTile(
-        id: 'storage',
-        icon: Icons.storage_rounded,
-        tint: const Color(0xFFFBBF24),
-        title: 'Storage',
+        id: 'music',
+        icon: Icons.graphic_eq_rounded,
+        tint: const Color(0xFFDB79A8),
+        title: 'Music',
       ),
     if (_categoryMatches('now-playing'))
       _categoryTile(
@@ -890,12 +876,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
         tint: const Color(0xFFDB79A8),
         title: 'Now Playing',
       ),
-    if (_categoryMatches('music'))
+    if (_categoryMatches('navigation'))
       _categoryTile(
-        id: 'music',
-        icon: Icons.graphic_eq_rounded,
-        tint: const Color(0xFFDB79A8),
-        title: 'Music',
+        id: 'navigation',
+        icon: Icons.tune_rounded,
+        tint: const Color(0xFF60A5FA),
+        title: 'Navigation',
+      ),
+    if (_categoryMatches('customization') || _categoryMatches('appearance'))
+      _categoryTile(
+        id: 'customization',
+        icon: Icons.palette_rounded,
+        tint: const Color(0xFF8D72E8),
+        title: 'Customisation',
+      ),
+    if (_categoryMatches('storage'))
+      _categoryTile(
+        id: 'storage',
+        icon: Icons.storage_rounded,
+        tint: const Color(0xFFFBBF24),
+        title: 'Storage',
       ),
     if (_categoryMatches('network'))
       _categoryTile(
