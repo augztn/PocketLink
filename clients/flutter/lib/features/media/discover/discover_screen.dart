@@ -422,11 +422,34 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final api = widget.api;
     if (api == null) return;
     final cacheKey = api.baseUrl;
+
+    // A cached media index can outlive a USB mount. Resolve local matches only
+    // against the volume IDs confirmed by the host's current volume snapshot.
+    Set<String>? availableVolumeIds;
+    try {
+      final volumes = await api.listStorageVolumes();
+      availableVolumeIds = volumes
+          .where((volume) => volume.available)
+          .map((volume) => volume.id)
+          .toSet();
+    } catch (_) {
+      // If volume discovery is unavailable, keep internal matches but do not
+      // issue requests against unverified removable-volume IDs.
+    }
+    if (!mounted) return;
+
+    List<IndexedFile> usableItems(Iterable<IndexedFile> items) =>
+        MediaLibraryRepository.filterAvailableVolumes(
+          items,
+          availableVolumeIds,
+        );
+
     final cached = _localLibraryCache[cacheKey];
     if (cached != null) {
-      _localLibrary = cached;
+      _localLibrary = usableItems(cached);
       final updated = _localLibraryCacheUpdated[cacheKey];
-      if (!forceRefresh && updated != null &&
+      if (!forceRefresh &&
+          updated != null &&
           DateTime.now().difference(updated) < const Duration(minutes: 2)) {
         return;
       }
@@ -434,9 +457,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
     final pending = _localLibraryRequest;
     if (pending != null) {
-      // The pending request already refreshes this server's snapshot. Reuse
-      // its result even when this caller requested a forced refresh.
+      // Re-apply this caller's volume snapshot after the shared request ends;
+      // the request may have started before a removable volume was detached.
       await pending;
+      if (!mounted) return;
+      final latest = _localLibraryCache[cacheKey];
+      if (latest != null) setState(() => _localLibrary = usableItems(latest));
       return;
     }
 
@@ -451,7 +477,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           api: api,
           type: MediaLibraryType.music,
         ).readIndexedMedia();
-        final items = result.items.map((item) => IndexedFile(
+        final indexedItems = result.items.map((item) => IndexedFile(
           volume: item.volume ?? 'internal',
           path: item.path,
           name: item.entry.name,
@@ -461,9 +487,13 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           mime: '',
           category: 'music',
         )).toList(growable: false);
-        _localLibraryCache[cacheKey] = items;
-        _localLibraryCacheUpdated[cacheKey] = DateTime.now();
-        _localLibrary = items;
+        if (availableVolumeIds != null) {
+          // Keep the full snapshot in memory so a quickly re-mounted volume
+          // can be reused, but never offer its entries while it is absent.
+          _localLibraryCache[cacheKey] = indexedItems;
+          _localLibraryCacheUpdated[cacheKey] = DateTime.now();
+        }
+        _localLibrary = usableItems(indexedItems);
       } catch (_) {
         // Keep a previously indexed snapshot usable during temporary outages.
       } finally {
