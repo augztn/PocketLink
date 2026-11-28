@@ -1128,6 +1128,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 const SmokedGlassPopoverMenuItem(value: 'show_folder', label: 'Show in folder', icon: Icons.folder_open_rounded),
               if (widget.api != null || _track.localPath != null)
                 const SmokedGlassPopoverMenuItem(value: 'file_info', label: 'File info', icon: Icons.info_outline_rounded),
+              const SmokedGlassPopoverMenuItem(value: 'audio_output', label: 'Audio output', icon: Icons.volume_up_rounded),
               const SmokedGlassPopoverMenuItem(value: 'sleep_timer', label: 'Sleep timer', icon: Icons.bedtime_outlined),
               if (widget.api != null)
                 const SmokedGlassPopoverMenuItem(value: 'download', label: 'Download track', icon: Icons.download_rounded),
@@ -1146,6 +1147,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 case 'add_queue': unawaited(_runOption(TrackOptionAction.addToQueue)); break;
                 case 'show_folder': unawaited(_runOption(TrackOptionAction.showInFolder)); break;
                 case 'file_info': unawaited(_runOption(TrackOptionAction.fileInfo)); break;
+                case 'audio_output': unawaited(_showAudioOutput()); break;
                 case 'sleep_timer': unawaited(_runOption(TrackOptionAction.sleepTimer)); break;
                 case 'download': unawaited(_runOption(TrackOptionAction.download)); break;
                 case 'remove_cache': unawaited(_runOption(TrackOptionAction.removeFromCache)); break;
