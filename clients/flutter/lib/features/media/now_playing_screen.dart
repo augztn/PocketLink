@@ -2984,7 +2984,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     _carouselSettleController.dispose();
     _posterLyricsFoundController.dispose();
     _posterRingExpansion.dispose();
-    _endPosterHoldSpeed();
+    final heldRate = _posterHoldOriginalRate;
+    _posterHoldOriginalRate = null;
+    if (heldRate != null) unawaited(_player.setRate(heldRate));
     super.dispose();
   }
 }
