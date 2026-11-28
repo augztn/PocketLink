@@ -40,10 +40,10 @@ void main() {
   testWidgets('respects the platform reduced-motion preference',
       (tester) async {
     await tester.pumpWidget(
-      const MediaQuery(
-        data: MediaQueryData(disableAnimations: true),
-        child: MaterialApp(
-          home: PocketLinkContentReveal(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: PocketLinkContentReveal(
             revealId: 'content-reveal-test-reduced-motion',
             child: SizedBox.expand(),
           ),
