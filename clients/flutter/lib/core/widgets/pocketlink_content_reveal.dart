@@ -37,6 +37,7 @@ class _PocketLinkContentRevealState extends State<PocketLinkContentReveal>
       vsync: this,
       duration: PocketLinkMotion.contentReveal,
     );
+    _controller.addStatusListener(_onAnimationStatus);
     AppSettings.instance.addListener(_onSettingsChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _startIfNeeded());
   }
@@ -57,6 +58,12 @@ class _PocketLinkContentRevealState extends State<PocketLinkContentReveal>
         ..stop()
         ..value = 0;
       WidgetsBinding.instance.addPostFrameCallback((_) => _startIfNeeded());
+    }
+  }
+
+  void _onAnimationStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      PocketLinkContentReveal._revealed.add(widget.revealId);
     }
   }
 
@@ -82,14 +89,13 @@ class _PocketLinkContentRevealState extends State<PocketLinkContentReveal>
       _finishImmediately();
       return;
     }
-    _controller.forward().whenComplete(() {
-      if (mounted) PocketLinkContentReveal._revealed.add(widget.revealId);
-    });
+    _controller.forward();
   }
 
   @override
   void dispose() {
     AppSettings.instance.removeListener(_onSettingsChanged);
+    _controller.removeStatusListener(_onAnimationStatus);
     _controller.dispose();
     super.dispose();
   }
