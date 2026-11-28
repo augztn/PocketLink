@@ -1252,6 +1252,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         onPrevious: () => unawaited(_requestTrackSkip(-1)),
         onPlayPause: _player.playOrPause,
         onNext: () => unawaited(_requestTrackSkip(1)),
+        previousKey: PocketLinkNavigation.nowPlayingPreviousKey,
+        playKey: PocketLinkNavigation.nowPlayingPlayKey,
+        nextKey: PocketLinkNavigation.nowPlayingNextKey,
       );
 
   Widget _bottomUtilities({bool lyricsActive = false}) => Padding(
@@ -1868,7 +1871,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               opacity: contentOpacity,
               child: AnimatedBuilder(
                 animation: _carouselSettleController,
-                builder: (context, _) => _metadataCarouselText(),
+                builder: (context, _) => KeyedSubtree(
+                  key: PocketLinkNavigation.nowPlayingTitleKey,
+                  child: _metadataCarouselText(),
+                ),
               ),
             ),
           ),
@@ -2345,30 +2351,39 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                         ),
                       ),
                       SizedBox(height: landscape ? 8 : 12),
-                      Text(
-                        resolveMediaArtist(
-                          artist: _track.artist,
-                          title: _track.title,
-                          path: _track.path,
-                          fallback: _folderName,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.72),
-                          fontSize: landscape ? 12 : 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _fileName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.90),
-                          fontSize: landscape ? 17 : 19,
-                          fontWeight: FontWeight.w800,
+                      KeyedSubtree(
+                        key: PocketLinkNavigation.nowPlayingTitleKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              resolveMediaArtist(
+                                artist: _track.artist,
+                                title: _track.title,
+                                path: _track.path,
+                                fallback: _folderName,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.72),
+                                fontSize: landscape ? 12 : 13,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              _fileName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.90),
+                                fontSize: landscape ? 17 : 19,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
