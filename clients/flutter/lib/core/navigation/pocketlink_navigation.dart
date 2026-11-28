@@ -106,6 +106,8 @@ abstract final class PocketLinkNavigation {
   static final miniPlayerNextKey = GlobalKey();
   static final nowPlayingArtworkKey = GlobalKey();
   static final nowPlayingTitleKey = GlobalKey();
+  static final nowPlayingArtistKey = GlobalKey();
+  static final nowPlayingTrackTitleKey = GlobalKey();
   static final nowPlayingPreviousKey = GlobalKey();
   static final nowPlayingPlayKey = GlobalKey();
   static final nowPlayingNextKey = GlobalKey();
