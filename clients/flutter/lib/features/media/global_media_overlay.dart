@@ -831,9 +831,15 @@ class _MorphingMiniPlayerElements extends StatelessWidget {
   final bool isPlaying;
   final bool posterStyle;
 
-  double get _opacity =>
-      (progress / 0.18).clamp(0.0, 1.0).toDouble() *
-      (1 - ((progress - 0.24) / 0.58).clamp(0.0, 1.0)).toDouble();
+  double get _opacity {
+    final arrival = (progress / 0.18).clamp(0.0, 1.0).toDouble();
+    final handoff = const Interval(
+      0.22,
+      0.62,
+      curve: Curves.easeOutCubic,
+    ).transform(progress.clamp(0.0, 1.0));
+    return arrival * (1 - handoff);
+  }
 
   Rect? _textSource() {
     final title = sourceRects['title'];
