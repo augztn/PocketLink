@@ -2003,6 +2003,20 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         ]),
       );
 
+  /// Compact Poster transport: Mochy's style keeps the cover and performed text
+  /// dominant, while retaining PocketLink's seek and transport controls.
+  Widget _posterPlayerChrome() => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _timeline(),
+            const SizedBox(height: 4),
+            _transport(),
+          ],
+        ),
+      );
+
   /// One persistent lower chrome instance shared by Artwork and Lyrics modes.
   Widget _playerChrome() => Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -2200,7 +2214,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               left: textLeft,
               right: textRight,
               top: textTop,
-              bottom: _playerChromeHeight + bottomInset + (landscape ? 18 : 24),
+              bottom: 124 + bottomInset + (landscape ? 18 : 24),
               child: StreamBuilder<Duration>(
                 stream: _player.stream.position,
                 initialData: _player.state.position,
@@ -2620,7 +2634,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   top: false,
                   child: Opacity(
                     opacity: contentOpacity,
-                    child: _playerChrome(),
+                    child: AppSettings.instance.nowPlayingPlayerStyle == 'poster'
+                        ? _posterPlayerChrome()
+                        : _playerChrome(),
                   ),
                 ),
               ),
