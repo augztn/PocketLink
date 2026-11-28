@@ -2159,9 +2159,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
         // Mochy shrinks the poster circle on tablets/foldables so the lyric
         // column retains usable space; phones keep the full-width composition.
-        final unit = landscape
-            ? (tablet ? math.min(size.height, size.width * 0.45) : size.height)
-            : (tablet ? math.min(size.width, size.height * 0.48) : size.width);
+        final unit = (landscape
+                ? (tablet ? math.min(size.height, size.width * 0.45) : size.height)
+                : (tablet ? math.min(size.width, size.height * 0.48) : size.width))
+            .toDouble();
         final center = landscape
             ? Offset(unit * 0.04, unit * 0.30)
             : Offset(unit * 0.13, unit * 0.06);
@@ -2171,7 +2172,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ? 18.0 + 43.0 + 42.0 + 18.0
             : (unit * 1.24).clamp(0.0, size.height * 0.60).toDouble();
         final textLeft = landscape
-            ? math.max(unit * 1.08, size.width * (tablet ? 0.48 : 0.50))
+            ? math.max(unit * 1.08, size.width * (tablet ? 0.48 : 0.50)).toDouble()
             : 28.0;
         final textRight = landscape ? 24.0 + insets.right : 22.0 + 59.0 + 16.0;
         final textBottom = landscape ? 20.0 : bottomInset + 36.0;
