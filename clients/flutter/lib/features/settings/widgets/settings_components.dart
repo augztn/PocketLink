@@ -418,7 +418,7 @@ String settingsSearchableText(Widget widget) {
   // checks miss widgets supplied by screens importing flutter/material.dart.
   if (widget is material.Text) return widget.data ?? '';
   if (widget is material.SwitchListTile) {
-    return '${settingsSearchableText(widget.title)} '
+    return '${settingsSearchableText(widget.title ?? const material.SizedBox.shrink())} '
         '${settingsSearchableText(widget.subtitle ?? const material.SizedBox.shrink())}';
   }
   if (widget is material.ListTile) {
