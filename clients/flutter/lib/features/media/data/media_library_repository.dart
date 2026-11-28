@@ -113,6 +113,28 @@ class MediaLibraryRepository {
             (item.album?.toLowerCase().contains(normalizedQuery) ?? false),
           ).toList(growable: false);
 
+    // The media index can retain records for a USB volume that has since
+    // been detached. Validate removable IDs before exposing those records to
+    // screens that may request their metadata, thumbnails, or file contents.
+    final indexedVolumeIds = results
+        .map((item) => item.volume)
+        .whereType<String>()
+        .toSet();
+    if (indexedVolumeIds.isNotEmpty) {
+      try {
+        final activeVolumeIds = (await api.listStorageVolumes())
+            .where((volume) => volume.available)
+            .map((volume) => volume.id)
+            .toSet();
+        results.removeWhere((item) =>
+            item.volume != null && !activeVolumeIds.contains(item.volume));
+      } catch (_) {
+        // Fail closed for removable media when the mounted-volume snapshot
+        // cannot be verified; internal media remains available.
+        results.removeWhere((item) => item.volume != null);
+      }
+    }
+
     results.sort((a, b) =>
         a.entry.name.toLowerCase().compareTo(b.entry.name.toLowerCase()));
 
