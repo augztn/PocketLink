@@ -51,6 +51,34 @@ void main() {
         tester.view.devicePixelRatio - 10, 0.5));
   });
 
+  testWidgets('returns null for targets outside the media overlay subtree',
+      (tester) async {
+    final unrelatedTarget = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Column(
+          children: [
+            Expanded(
+              child: Stack(
+                key: PocketLinkNavigation.mediaOverlayKey,
+              ),
+            ),
+            SizedBox(
+              key: unrelatedTarget,
+              width: 40,
+              height: 30,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(
+      PocketLinkNavigation.resolveMediaRect(unrelatedTarget),
+      isNull,
+    );
+  });
+
   test('identifies only the welcome-screen standalone Discover route', () {
     final observer = PocketLinkNavigationObserver();
     final discoverRoute = MaterialPageRoute<void>(
