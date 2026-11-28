@@ -196,20 +196,28 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     _miniArtworkOriginRect = useMini
         ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniArtworkKey)
         : null;
-    _miniElementOrigins = useMini
-        ? <String, Rect>{
-            if (PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerTitleKey)
-                case final rect?) 'title': rect,
-            if (PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerArtistKey)
-                case final rect?) 'artist': rect,
-            if (PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerPreviousKey)
-                case final rect?) 'previous': rect,
-            if (PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerPlayKey)
-                case final rect?) 'play': rect,
-            if (PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerNextKey)
-                case final rect?) 'next': rect,
-          }
-        : const <String, Rect>{};
+    final miniTitleRect = useMini
+        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerTitleKey)
+        : null;
+    final miniArtistRect = useMini
+        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerArtistKey)
+        : null;
+    final miniPreviousRect = useMini
+        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerPreviousKey)
+        : null;
+    final miniPlayRect = useMini
+        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerPlayKey)
+        : null;
+    final miniNextRect = useMini
+        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerNextKey)
+        : null;
+    _miniElementOrigins = <String, Rect>{
+      if (miniTitleRect != null) 'title': miniTitleRect,
+      if (miniArtistRect != null) 'artist': miniArtistRect,
+      if (miniPreviousRect != null) 'previous': miniPreviousRect,
+      if (miniPlayRect != null) 'play': miniPlayRect,
+      if (miniNextRect != null) 'next': miniNextRect,
+    };
     _nowPlayingOriginRadius =
         useMini ? 20 : _nowPlayingOriginRect!.shortestSide / 2;
   }
