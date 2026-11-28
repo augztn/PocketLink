@@ -971,7 +971,9 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
       }
       setState(() {
         _volumes = const [];
+        _recentFiles = const [];
         _volumeError = 'Could not load mounted storage from the host.';
+        _recentFilesError = 'Could not load recent files from the host.';
       });
       return;
     }
@@ -999,7 +1001,10 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
           generation == _refreshGeneration &&
           widget.isActive &&
           !requestToken.isCancelled) {
-        setState(() => _recentFilesError = 'Could not load recent files from the host.');
+        setState(() {
+          _recentFiles = const [];
+          _recentFilesError = 'Could not load recent files from the host.';
+        });
       }
     } finally {
       if (identical(_recentFilesToken, requestToken)) {
