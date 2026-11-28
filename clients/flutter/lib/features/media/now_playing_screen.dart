@@ -2019,8 +2019,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     required VoidCallback onTap,
     bool enabled = true,
     Color foreground = Colors.white,
+    Key? key,
   }) =>
       SizedBox(
+        key: key,
         width: 59,
         height: 42,
         child: Material(
@@ -2053,17 +2055,20 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               onTap: () => unawaited(_toggleFavorite()),
             ),
             _posterPill(
+              key: PocketLinkNavigation.nowPlayingPreviousKey,
               icon: Icons.skip_previous_rounded,
               tooltip: 'Previous track',
               enabled: canSkip,
               onTap: () => unawaited(_requestTrackSkip(-1)),
             ),
             _posterPill(
+              key: PocketLinkNavigation.nowPlayingPlayKey,
               icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
               tooltip: playing ? 'Pause' : 'Play',
               onTap: _player.playOrPause,
             ),
             _posterPill(
+              key: PocketLinkNavigation.nowPlayingNextKey,
               icon: Icons.skip_next_rounded,
               tooltip: 'Next track',
               enabled: canSkip,
