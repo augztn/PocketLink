@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -123,7 +124,7 @@ class _MochyCoverWarpState extends State<MochyCoverWarp>
             shader.setFloat(0, size.width);
             shader.setFloat(1, size.height);
             shader.setFloat(2, _clock.value * 2 * math.pi);
-            shader.setFloat(3, widget.strength.clamp(0.0, 0.04));
+            shader.setFloat(3, widget.strength.clamp(0.0, 0.04).toDouble());
             return ImageFiltered(
               imageFilter: ui.ImageFilter.shader(shader),
               child: child!,
