@@ -16,6 +16,7 @@ class PosterCoverRing extends StatefulWidget {
     required this.position,
     required this.duration,
     required this.onSeek,
+    required this.expansion,
     super.key,
   });
 
@@ -25,6 +26,7 @@ class PosterCoverRing extends StatefulWidget {
   final Duration position;
   final Duration duration;
   final ValueChanged<Duration> onSeek;
+  final ValueNotifier<double> expansion;
 
   @override
   State<PosterCoverRing> createState() => _PosterCoverRingState();
@@ -45,7 +47,7 @@ class _PosterCoverRingState extends State<PosterCoverRing>
       vsync: this,
       duration: const Duration(milliseconds: 260),
       reverseDuration: const Duration(milliseconds: 300),
-    );
+    )..addListener(_publishExpansion);
   }
 
   @override
@@ -63,8 +65,16 @@ class _PosterCoverRingState extends State<PosterCoverRing>
   @override
   void dispose() {
     _collapseTimer?.cancel();
-    _expandController.dispose();
+    _expandController
+      ..removeListener(_publishExpansion)
+      ..dispose();
     super.dispose();
+  }
+
+  void _publishExpansion() {
+    if (widget.expansion.value != _expandController.value) {
+      widget.expansion.value = _expandController.value;
+    }
   }
 
   void _showExpandedRing() {
