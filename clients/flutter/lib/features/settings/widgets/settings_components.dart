@@ -2,10 +2,14 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/settings/app_settings.dart';
 import '../../../core/widgets/pocketlink_scaffold.dart';
 
 const Color settingsGroupColor = Color(0xFF1C1C1E);
 const Color settingsDividerColor = Color(0x0FFFFFFF);
+
+bool _settingsMotionEnabled(BuildContext context) =>
+    AppSettings.instance.animationsEnabled && !MediaQuery.of(context).disableAnimations;
 
 /// Shared uppercase section label used by every Settings category.
 class SettingsSectionHeader extends StatelessWidget {
@@ -81,7 +85,9 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
       if (matchIndex < 0) return;
 
       // Match Mochy's page transition settling delay before revealing the selected row.
-      await Future<void>.delayed(const Duration(milliseconds: 320));
+      if (_settingsMotionEnabled(context)) {
+        await Future<void>.delayed(const Duration(milliseconds: 320));
+      }
       if (!mounted || widget.searchQuery.trim() != query) return;
       setState(() => _activeHighlightIndex = matchIndex);
 
@@ -89,7 +95,9 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
       if (target != null) {
         await Scrollable.ensureVisible(
           target,
-          duration: const Duration(milliseconds: 300),
+          duration: _settingsMotionEnabled(context)
+                ? const Duration(milliseconds: 300)
+                : Duration.zero,
           curve: Curves.easeInOutCubic,
           alignment: 0.18,
         );
@@ -130,7 +138,9 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
         for (var index = 0; index < widget.children.length; index++)
           AnimatedContainer(
             key: _keyFor(index),
-            duration: const Duration(milliseconds: 450),
+            duration: _settingsMotionEnabled(context)
+                ? const Duration(milliseconds: 450)
+                : Duration.zero,
             curve: Curves.easeOutCubic,
             decoration: BoxDecoration(
               color: _activeHighlightIndex == index && _matches(widget.children[index])
@@ -146,10 +156,12 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
             child: TweenAnimationBuilder<double>(
             key: ValueKey('settings-row-${_rowIdentity(index, widget.children[index])}'),
             tween: Tween<double>(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 300),
+            duration: _settingsMotionEnabled(context)
+                ? const Duration(milliseconds: 300)
+                : Duration.zero,
             curve: Curves.easeOutCubic,
             builder: (context, value, child) {
-              final progress = MediaQuery.of(context).disableAnimations ? 1.0 : value;
+              final progress = _settingsMotionEnabled(context) ? value : 1.0;
               return Opacity(
                 opacity: progress,
                 child: Transform.translate(
@@ -192,7 +204,9 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
             ),
             clipBehavior: Clip.antiAlias,
             child: AnimatedSize(
-              duration: const Duration(milliseconds: 300),
+              duration: _settingsMotionEnabled(context)
+                ? const Duration(milliseconds: 300)
+                : Duration.zero,
               curve: Curves.easeInOutCubic,
               alignment: Alignment.topCenter,
               child: Padding(
@@ -270,7 +284,9 @@ class _SettingsNestedGroupState extends State<SettingsNestedGroup> {
       if (target != null) {
         await Scrollable.ensureVisible(
           target,
-          duration: const Duration(milliseconds: 300),
+          duration: _settingsMotionEnabled(context)
+                ? const Duration(milliseconds: 300)
+                : Duration.zero,
           curve: Curves.easeInOutCubic,
           alignment: 0.18,
         );
@@ -311,7 +327,9 @@ class _SettingsNestedGroupState extends State<SettingsNestedGroup> {
         children: [
           widget.parent,
           AnimatedSize(
-            duration: const Duration(milliseconds: 300),
+            duration: _settingsMotionEnabled(context)
+                ? const Duration(milliseconds: 300)
+                : Duration.zero,
             curve: Curves.easeInOutCubic,
             alignment: Alignment.topCenter,
             child: widget.expanded
@@ -327,7 +345,9 @@ class _SettingsNestedGroupState extends State<SettingsNestedGroup> {
                         for (var index = 0; index < widget.children.length; index++)
                           AnimatedContainer(
                             key: _keyFor(index),
-                            duration: const Duration(milliseconds: 450),
+                            duration: _settingsMotionEnabled(context)
+                ? const Duration(milliseconds: 450)
+                : Duration.zero,
                             curve: Curves.easeOutCubic,
                             margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
@@ -339,7 +359,9 @@ class _SettingsNestedGroupState extends State<SettingsNestedGroup> {
                             child: TweenAnimationBuilder<double>(
                               key: ValueKey('nested-settings-row-${settingsSearchableText(widget.children[index])}-$index'),
                               tween: Tween<double>(begin: 0, end: 1),
-                              duration: const Duration(milliseconds: 300),
+                              duration: _settingsMotionEnabled(context)
+                ? const Duration(milliseconds: 300)
+                : Duration.zero,
                               curve: Curves.easeOutCubic,
                               builder: (context, value, child) {
                                 final progress = MediaQuery.of(context).disableAnimations ? 1.0 : value;
