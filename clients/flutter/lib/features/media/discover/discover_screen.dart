@@ -26,6 +26,7 @@ import 'imported_playlist_manager_screen.dart';
 import '../playlist_import_service.dart';
 import '../persistent_audio_player.dart';
 import 'discover_models.dart';
+import 'discover_page_motion.dart';
 import 'discover_service.dart';
 import 'discover_cache.dart';
 import 'discover_thumbnail_cache.dart';
@@ -1643,7 +1644,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             ModalRoute.of(context)?.isCurrent == false ||
             _spotlightUserDragging ||
             pageCount < 2 ||
-            !_spotlightPageController.hasClients ||
+            !hasSinglePageControllerClient(_spotlightPageController) ||
             (_scrollController.hasClients && _scrollController.offset > 48)) {
           return;
         }
@@ -1788,9 +1789,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       child: child,
       builder: (context, content) {
         if (!AppSettings.instance.discoverMotion) return content!;
-        final page = _spotlightPageController.hasClients
-            ? (_spotlightPageController.page ?? index.toDouble())
-            : index.toDouble();
+        final page = safePageControllerPage(
+          _spotlightPageController,
+          index.toDouble(),
+        );
         final distance = (index - page).clamp(-1.0, 1.0).toDouble();
         final progress = distance.abs();
         final width = MediaQuery.sizeOf(context).width;
@@ -1815,9 +1817,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       child: child,
       builder: (context, content) {
         if (!AppSettings.instance.discoverMotion) return content!;
-        final page = _spotlightPageController.hasClients
-            ? (_spotlightPageController.page ?? index.toDouble())
-            : index.toDouble();
+        final page = safePageControllerPage(
+          _spotlightPageController,
+          index.toDouble(),
+        );
         final distance = (index - page).clamp(-1.0, 1.0).toDouble();
         final progress = distance.abs();
         final width = MediaQuery.sizeOf(context).width;
@@ -1839,9 +1842,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       ]),
       child: child,
       builder: (context, content) {
-        final page = _spotlightPageController.hasClients
-            ? (_spotlightPageController.page ?? index.toDouble())
-            : index.toDouble();
+        final page = safePageControllerPage(
+          _spotlightPageController,
+          index.toDouble(),
+        );
         final distance = (index - page).clamp(-1.0, 1.0).toDouble();
         final progress = distance.abs();
         if (!AppSettings.instance.discoverMotion) return content!;
@@ -2716,11 +2720,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               )))
             else if (hasHomeContent) ...[
               if (_loading) const SliverToBoxAdapter(child: LinearProgressIndicator(minHeight: 2)),
+              if (showSpotlightHero) _spotlightHero(),
               if (_homeShelves.isNotEmpty) ...[
                 // BitChord Home order: Top Picks, Recents, then the live
                 // upstream shelves. Find Your Mood is inserted after the
                 // lead feed shelf rather than before the feed.
-                if (AppSettings.instance.discoverSpotlight) _spotlightHero(),
                 _recentlyPlayedShelf(),
                 _listeningPicksShelf(),
                 for (var index = 0; index < _homeShelves.length; index++) ...[
@@ -2742,7 +2746,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               ] else ...[
                 if (_sectionTitle == 'Top charts in India' ||
                     _sectionTitle.startsWith('Discover in ')) ...[
-                  if (AppSettings.instance.discoverSpotlight) _spotlightHero(),
                   _recentlyPlayedShelf(),
                 ],
                 _listeningPicksShelf(),
