@@ -620,6 +620,18 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
   }
 
   Future<void> _openHomeActivityItem(HomeActivityItem recent) async {
+    if (recent.volume != null &&
+        !_volumes.any((volume) =>
+            volume.available && volume.id == recent.volume)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This storage volume is not connected. Reconnect it to open this item.'),
+          ),
+        );
+      }
+      return;
+    }
     if (recent.kind == 'track') {
       final queueItem = MediaQueueItem(
         title: recent.title,
@@ -957,7 +969,10 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
       if (!mounted || generation != _refreshGeneration || !widget.isActive) {
         return;
       }
-      setState(() => _volumeError = 'Could not load mounted storage from the host.');
+      setState(() {
+        _volumes = const [];
+        _volumeError = 'Could not load mounted storage from the host.';
+      });
       return;
     }
 
@@ -1134,7 +1149,13 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
                 AnimatedBuilder(
                   animation: HomeActivityStore.instance,
                   builder: (context, _) => HomeContinueSection(
-                    items: HomeActivityStore.instance.itemsForServer(widget.api.baseUrl).take(8).toList(),
+                    items: HomeActivityStore.instance.itemsForServer(
+                      widget.api.baseUrl,
+                      availableVolumeIds: _volumes
+                          .where((volume) => volume.available)
+                          .map((volume) => volume.id)
+                          .toSet(),
+                    ).take(8).toList(),
                     cardDecoration: _dashboardCardDecoration,
                     onBrowseMedia: () => widget.onOpenExplore(ExploreCategory.music),
                     onSelectItem: _openHomeActivityItem,
