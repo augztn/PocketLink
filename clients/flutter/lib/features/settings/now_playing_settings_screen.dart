@@ -272,7 +272,7 @@ class _NowPlayingSettingsScreenState extends State<NowPlayingSettingsScreen> {
                   statsForNerds: value,
                 ),
               ),
-            ])),
+            ]),
             if (_query.isNotEmpty && !_hasAnySearchMatches())
               const Padding(
                 padding: EdgeInsets.all(20),
