@@ -17,6 +17,8 @@ class PosterCoverRing extends StatefulWidget {
     required this.duration,
     required this.onSeek,
     required this.expansion,
+    required this.isPlaying,
+    required this.trackIdentity,
     super.key,
   });
 
@@ -27,6 +29,8 @@ class PosterCoverRing extends StatefulWidget {
   final Duration duration;
   final ValueChanged<Duration> onSeek;
   final ValueNotifier<double> expansion;
+  final bool isPlaying;
+  final String trackIdentity;
 
   @override
   State<PosterCoverRing> createState() => _PosterCoverRingState();
@@ -48,6 +52,11 @@ class _PosterCoverRingState extends State<PosterCoverRing>
       duration: const Duration(milliseconds: 260),
       reverseDuration: const Duration(milliseconds: 300),
     )..addListener(_publishExpansion);
+    if (widget.isPlaying) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _peekRingFor(const Duration(seconds: 3));
+      });
+    }
   }
 
   @override
@@ -59,6 +68,10 @@ class _PosterCoverRingState extends State<PosterCoverRing>
       _dragOrigin = null;
       _scrubProgress = -1;
       _scrubbing = false;
+    }
+    if (widget.isPlaying &&
+        (!oldWidget.isPlaying || oldWidget.trackIdentity != widget.trackIdentity)) {
+      _peekRingFor(const Duration(seconds: 3));
     }
   }
 
@@ -80,6 +93,14 @@ class _PosterCoverRingState extends State<PosterCoverRing>
   void _showExpandedRing() {
     _collapseTimer?.cancel();
     _expandController.forward();
+  }
+
+  void _peekRingFor(Duration duration) {
+    _showExpandedRing();
+    _collapseTimer?.cancel();
+    _collapseTimer = Timer(duration, () {
+      if (mounted && !_scrubbing) _expandController.reverse();
+    });
   }
 
   void _collapseRingSoon() {
