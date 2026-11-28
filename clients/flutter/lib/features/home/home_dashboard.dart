@@ -621,17 +621,34 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
 
   Future<void> _openHomeActivityItem(HomeActivityItem recent) async {
     final volumeId = recent.volume == 'internal' ? null : recent.volume;
-    if (volumeId != null &&
-        !_volumes.any((volume) =>
-            volume.available && volume.id == volumeId)) {
-      if (mounted) {
+    if (volumeId != null) {
+      // A saved Continue item can outlive an OTG mount. Revalidate against a
+      // live volume snapshot before issuing any volume-scoped directory call.
+      List<StorageVolume> activeVolumes;
+      try {
+        activeVolumes = await widget.api.listStorageVolumes(forceRefresh: true);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not verify connected storage. Try again.'),
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _volumes = activeVolumes);
+      if (!activeVolumes.any(
+        (volume) => volume.available && volume.id == volumeId,
+      )) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('This storage volume is not connected. Reconnect it to open this item.'),
           ),
         );
+        return;
       }
-      return;
     }
     if (recent.kind == 'track') {
       final queueItem = MediaQueueItem(
