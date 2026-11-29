@@ -20,8 +20,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
-  pull-requests: read
+  contents: read
 
 # Keep only the newest validation for a branch/PR; stale runs waste hosted minutes.
 concurrency:
@@ -34,11 +33,13 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/testing-ground'
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: clients/flutter
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: testing-ground
       - uses: subosito/flutter-action@v2.23.0
@@ -68,12 +69,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.ref }}
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements-saf.txt
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.15.2"
           cache: pip
           cache-dependency-path: server/requirements-saf.txt
       - name: Install and validate server dependencies
@@ -93,7 +99,7 @@ jobs:
       run:
         working-directory: clients/flutter
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.ref }}
       - uses: subosito/flutter-action@v2.23.0
@@ -117,7 +123,7 @@ jobs:
       run:
         working-directory: clients/flutter
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.ref }}
       - uses: subosito/flutter-action@v2.23.0
@@ -138,7 +144,7 @@ jobs:
       run:
         working-directory: clients/flutter
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.ref }}
       - uses: subosito/flutter-action@v2.23.0
@@ -203,7 +209,7 @@ jobs:
           chmod +x appimagetool
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run "$APPDIR" "$PWD/PocketLink-x86_64.AppImage"
           chmod +x "$PWD/PocketLink-x86_64.AppImage"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: PocketLink-Linux-x86_64-AppImage
           path: clients/flutter/PocketLink-x86_64.AppImage
@@ -220,21 +226,21 @@ jobs:
       run:
         working-directory: clients/flutter
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.ref }}
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@v6.2.0
         with:
           distribution: temurin
           java-version: "25"
       - name: Cache Gradle dependencies
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@v6.4.1
       - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.1"
           cache: true
       - name: Cache Android NDK
-        uses: actions/cache@v6
+        uses: actions/cache@v6.3.0
         with:
           path: /usr/local/lib/android/sdk/ndk/28.2.13676358
           key: ${{ runner.os }}-android-ndk-28.2.13676358
@@ -485,7 +491,7 @@ jobs:
             echo "::error::Android APK build failed; not retrying a non-transient build error."
             exit "$build_status"
           done
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: PocketLink-Android-APK
           path: clients/flutter/build/app/outputs/flutter-apk/app-release.apk
