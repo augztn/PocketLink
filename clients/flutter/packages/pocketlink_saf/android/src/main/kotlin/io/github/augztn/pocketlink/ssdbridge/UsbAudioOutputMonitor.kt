@@ -78,11 +78,13 @@ internal class UsbAudioOutputMonitor(
             runCatching { manager.getAudioDevicesForAttributes(mediaAttributes).firstOrNull() }.getOrNull()
         } else null
         val usbDevice = outputs.firstOrNull { it.type in USB_TYPES }
-        val capabilityDevice = usbDevice
-            ?: expectedRoute
+        // Prefer Android's media-route prediction when available. A merely
+        // connected USB DAC must not be presented as the selected output.
+        val capabilityDevice = expectedRoute
+            ?: usbDevice
             ?: outputs.firstOrNull { it.type in WIRED_TYPES }
             ?: outputs.firstOrNull { it.type in DIGITAL_TYPES }
-            ?: outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET }
+            ?: outputs.firstOrNull { it.type in BLUETOOTH_TYPES }
             ?: outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
         val isUsb = capabilityDevice != null && capabilityDevice.type in USB_TYPES
         val mixerProfiles = if (Build.VERSION.SDK_INT >= 34 && manager != null) {
@@ -122,7 +124,7 @@ internal class UsbAudioOutputMonitor(
     private fun deviceTypeLabel(type: Int): String = when (type) {
         AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB audio output"
         AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired headphones"
-        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET -> "Bluetooth audio"
+        in BLUETOOTH_TYPES -> "Bluetooth audio"
         AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC -> "HDMI audio"
         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Built-in speaker"
         else -> "Audio output"
@@ -132,7 +134,7 @@ internal class UsbAudioOutputMonitor(
         in USB_TYPES -> "USB"
         in WIRED_TYPES -> "Wired"
         in DIGITAL_TYPES -> "Digital"
-        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET -> "Bluetooth"
+        in BLUETOOTH_TYPES -> "Bluetooth"
         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Phone speaker"
         else -> "Other"
     }
@@ -285,6 +287,12 @@ internal class UsbAudioOutputMonitor(
             AudioDeviceInfo.TYPE_LINE_DIGITAL,
             AudioDeviceInfo.TYPE_HDMI,
             AudioDeviceInfo.TYPE_HDMI_ARC
+        )
+        private val BLUETOOTH_TYPES = setOf(
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_SPEAKER
         )
     }
 }
