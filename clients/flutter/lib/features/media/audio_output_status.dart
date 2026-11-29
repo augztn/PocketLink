@@ -10,11 +10,13 @@ class AudioOutputStatus {
     required this.deviceName,
     required this.route,
     required this.isUsbDac,
+    required this.deviceId,
     required this.sampleRatesHz,
     required this.bitDepths,
     required this.encodings,
     required this.channelCounts,
     required this.bitPerfectProfiles,
+    required this.preferredMixerProfile,
     required this.systemMixerRateHz,
     required this.androidApi,
   });
@@ -25,6 +27,7 @@ class AudioOutputStatus {
   final String? deviceName;
   final String? route;
   final bool isUsbDac;
+  final int? deviceId;
   final List<int> sampleRatesHz;
   final List<int> bitDepths;
   final List<String> encodings;
@@ -33,6 +36,7 @@ class AudioOutputStatus {
   /// Null means Android is too old to expose mixer profiles; an empty list
   /// means the API is available but reports no bit-perfect profile.
   final List<AudioOutputFormat>? bitPerfectProfiles;
+  final AudioOutputFormat? preferredMixerProfile;
   final int? systemMixerRateHz;
   final int? androidApi;
 
@@ -54,22 +58,29 @@ class AudioOutputStatus {
     List<int> ints(Object? value) => value is List
         ? value.whereType<num>().map((item) => item.toInt()).where((item) => item > 0).toList()
         : const <int>[];
+    AudioOutputFormat? parseProfile(Object? raw) {
+      if (raw is! Map) return null;
+      final rate = (raw['sampleRateHz'] as num?)?.toInt();
+      final bits = (raw['bitDepth'] as num?)?.toInt();
+      if (rate == null || bits == null || rate <= 0 || bits <= 0) return null;
+      return AudioOutputFormat(
+        sampleRateHz: rate,
+        bitDepth: bits,
+        encoding: raw['encoding'] is String ? raw['encoding'] as String : null,
+        channelCount: (raw['channelCount'] as num?)?.toInt(),
+        mixerBehavior: (raw['mixerBehavior'] as num?)?.toInt(),
+      );
+    }
     final profilesRaw = map['bitPerfectProfiles'];
     final profiles = profilesRaw is List
-        ? profilesRaw.whereType<Map>().map((item) {
-            final rate = (item['sampleRateHz'] as num?)?.toInt();
-            final bits = (item['bitDepth'] as num?)?.toInt();
-            if (rate == null || bits == null || rate <= 0 || bits <= 0) {
-              return null;
-            }
-            return AudioOutputFormat(sampleRateHz: rate, bitDepth: bits);
-          }).whereType<AudioOutputFormat>().toList()
+        ? profilesRaw.map(parseProfile).whereType<AudioOutputFormat>().toList()
         : null;
     return AudioOutputStatus(
       connected: map['connected'] == true,
       deviceName: (map['deviceName'] as String?)?.trim(),
       route: (map['route'] as String?)?.trim(),
       isUsbDac: map['isUsbDac'] == true,
+      deviceId: (map['deviceId'] as num?)?.toInt(),
       sampleRatesHz: ints(map['sampleRatesHz']),
       bitDepths: ints(map['bitDepths']),
       encodings: map['encodings'] is List
@@ -77,6 +88,7 @@ class AudioOutputStatus {
           : const <String>[],
       channelCounts: ints(map['channelCounts']),
       bitPerfectProfiles: profiles,
+      preferredMixerProfile: parseProfile(map['preferredMixerProfile']),
       systemMixerRateHz: (map['systemMixerRateHz'] as num?)?.toInt(),
       androidApi: (map['androidApi'] as num?)?.toInt(),
     );
@@ -98,6 +110,71 @@ class AudioOutputStatus {
       ? 'Not reported by Android'
       : channelCounts.map((channels) => '$channels ch').join(', ');
 
+  bool get isBitPerfectPreferenceSet =>
+      preferredMixerProfile?.mixerBehavior == 1;
+
+  bool supportsBitPerfect({
+    required int sampleRateHz,
+    required String encoding,
+    required int channelCount,
+  }) =>
+      bitPerfectProfiles?.any((profile) =>
+          profile.sampleRateHz == sampleRateHz &&
+          profile.encoding == encoding &&
+          profile.channelCount == channelCount) == true;
+
+  static Future<AudioOutputModeResult> setBitPerfectPreference({
+    required int deviceId,
+    required int sampleRateHz,
+    required String encoding,
+    required int channelCount,
+  }) async {
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'setAudioBitPerfectPreference',
+        {
+          'deviceId': deviceId,
+          'sampleRateHz': sampleRateHz,
+          'encoding': encoding,
+          'channelCount': channelCount,
+        },
+      );
+      return AudioOutputModeResult.fromMap(raw ?? const {});
+    } on PlatformException catch (error) {
+      return AudioOutputModeResult(
+        success: false,
+        reason: error.message ?? 'Android rejected the audio mode request.',
+      );
+    } on MissingPluginException {
+      return const AudioOutputModeResult(
+        success: false,
+        reason: 'Native audio output control is unavailable.',
+      );
+    }
+  }
+
+  static Future<AudioOutputModeResult> clearBitPerfectPreference({
+    required int deviceId,
+  }) async {
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>(
+        'clearAudioBitPerfectPreference',
+        {'deviceId': deviceId},
+      );
+      return AudioOutputModeResult.fromMap(raw ?? const {});
+    } on PlatformException catch (error) {
+      return AudioOutputModeResult(
+        success: false,
+        reason: error.message ?? 'Could not clear the audio mode.',
+      );
+    } on MissingPluginException {
+      return const AudioOutputModeResult(
+        success: false,
+        reason: 'Native audio output control is unavailable.',
+      );
+    }
+  }
+
   String get bitPerfectProfileLabel {
     final profiles = bitPerfectProfiles;
     if (profiles == null) return 'Not exposed by this Android version';
@@ -114,8 +191,38 @@ class AudioOutputStatus {
 }
 
 class AudioOutputFormat {
-  const AudioOutputFormat({required this.sampleRateHz, required this.bitDepth});
+  const AudioOutputFormat({
+    required this.sampleRateHz,
+    required this.bitDepth,
+    this.encoding,
+    this.channelCount,
+    this.mixerBehavior,
+  });
 
   final int sampleRateHz;
   final int bitDepth;
+  final String? encoding;
+  final int? channelCount;
+  final int? mixerBehavior;
+}
+
+class AudioOutputModeResult {
+  const AudioOutputModeResult({
+    required this.success,
+    this.preferenceVerified = false,
+    this.reason = '',
+  });
+
+  final bool success;
+  final bool preferenceVerified;
+  final String reason;
+
+  factory AudioOutputModeResult.fromMap(Map<String, dynamic> map) =>
+      AudioOutputModeResult(
+        success: map['success'] == true,
+        preferenceVerified: map['preferenceVerified'] == true,
+        reason: map['reason'] is String
+            ? map['reason'] as String
+            : 'Audio output request completed.',
+      );
 }
