@@ -543,27 +543,31 @@ class MochyGesturePreview extends StatelessWidget {
                 alignment: Alignment.center,
                 clipBehavior: Clip.hardEdge,
                 children: [
-                  if (showingPrevious && leftAction == 'previous')
-                    const Positioned(
+                  if (showingPrevious && rightAction != 'none')
+                    Positioned(
                       left: 2,
                       child: _GestureActionPill(
-                        label: 'Previous',
-                        color: Color(0xFF70D7A1),
+                        label: rightAction == 'next' ? 'Next' : 'Previous',
+                        color: rightAction == 'next'
+                            ? const Color(0xFFB68CFF)
+                            : const Color(0xFF70D7A1),
                       ),
                     ),
-                  if (showingNext && rightAction == 'next')
-                    const Positioned(
+                  if (showingNext && leftAction != 'none')
+                    Positioned(
                       right: 2,
                       child: _GestureActionPill(
-                        label: 'Next',
-                        color: Color(0xFFB68CFF),
+                        label: leftAction == 'next' ? 'Next' : 'Previous',
+                        color: leftAction == 'next'
+                            ? const Color(0xFFB68CFF)
+                            : const Color(0xFF70D7A1),
                       ),
                     ),
                   Transform.translate(
                     offset: Offset(offset, 0),
                     child: SizedBox(
-                      width: 64,
-                      height: 64,
+                      width: 72,
+                      height: 80,
                       child: FloatingNavigationDock(
                         order: const ['browse'],
                         visibleItems: const {'browse'},
