@@ -833,7 +833,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         ? api.audioTrackMetadata(_track.path, volume: _track.volume)
         : Future<AudioTrackMetadata?>.value(null);
     final fileSizeFuture = _resolveFileSize();
-    final outputFuture = AudioOutputStatus.read();
+    var outputFuture = AudioOutputStatus.read();
 
     showModalBottomSheet<void>(
       context: navigatorContext,
@@ -841,7 +841,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.64),
-      builder: (sheetContext) => FutureBuilder<AudioTrackMetadata?>(
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => FutureBuilder<AudioTrackMetadata?>(
         future: metadataFuture,
         builder: (context, metadataSnapshot) {
           final metadata = metadataSnapshot.data;
@@ -963,9 +964,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     MediaInfoRow(
-                      'Candidate output device',
+                      'Connected output device',
                       output.connected
-                          ? '${output.deviceName ?? output.route ?? 'Audio device'}${output.isUsbDac ? ' (USB)' : ''}'
+                          ? '${output.deviceName ?? output.route ?? 'Audio device'}${output.isUsbDac ? ' (USB DAC; active route unverified)' : ' (active route unverified)'}'
                           : 'No external output detected',
                     ),
                     if (output.connected) ...[
@@ -975,13 +976,75 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       MediaInfoRow('Device channel counts', output.channelCountLabel),
                       MediaInfoRow('Bit-perfect mixer profiles', output.bitPerfectProfileLabel),
                     ],
+                    const MediaInfoRow(
+                      'Active playback route',
+                      'Not exposed by the current media_kit backend',
+                    ),
+                    MediaInfoRow(
+                      'Android mixer preference',
+                      output.isBitPerfectPreferenceSet
+                          ? 'Bit-perfect preference accepted'
+                          : 'Default mixer preference',
+                    ),
                     const MediaInfoRow('PocketLink transport', 'Shared Android output via media_kit'),
                     const MediaInfoRow('Negotiated DAC format', 'Not exposed by the current playback backend'),
-                    const MediaInfoRow('Bit-perfect confirmation', 'Unconfirmed'),
+                    const MediaInfoRow('Bit-perfect confirmation', 'Not verified at the active output'),
+                    if (output.isUsbDac &&
+                        output.deviceId != null &&
+                        (output.androidApi ?? 0) >= 34 &&
+                        playbackFormat.canRequestBitPerfect &&
+                        output.supportsBitPerfect(
+                          sampleRateHz: playbackFormat.decoderSampleRateHz!,
+                          encoding: playbackFormat.androidPcmEncoding!,
+                          channelCount: playbackFormat.decoderChannels!,
+                        ))
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Wrap(
+                          spacing: 8,
+                          children: [
+                            TextButton.icon(
+                              onPressed: () async {
+                                final result = await AudioOutputStatus.setBitPerfectPreference(
+                                  deviceId: output.deviceId!,
+                                  sampleRateHz: playbackFormat.decoderSampleRateHz!,
+                                  encoding: playbackFormat.androidPcmEncoding!,
+                                  channelCount: playbackFormat.decoderChannels!,
+                                );
+                                if (!sheetContext.mounted) return;
+                                ScaffoldMessenger.of(sheetContext).showSnackBar(
+                                  SnackBar(content: Text(result.reason)),
+                                );
+                                setSheetState(() {
+                                  outputFuture = AudioOutputStatus.read();
+                                });
+                              },
+                              icon: const Icon(Icons.high_quality_rounded, size: 16),
+                              label: const Text('Request Android bit-perfect'),
+                            ),
+                            if (output.isBitPerfectPreferenceSet)
+                              TextButton(
+                                onPressed: () async {
+                                  final result = await AudioOutputStatus.clearBitPerfectPreference(
+                                    deviceId: output.deviceId!,
+                                  );
+                                  if (!sheetContext.mounted) return;
+                                  ScaffoldMessenger.of(sheetContext).showSnackBar(
+                                    SnackBar(content: Text(result.reason)),
+                                  );
+                                  setSheetState(() {
+                                    outputFuture = AudioOutputStatus.read();
+                                  });
+                                },
+                                child: const Text('Use default mixer'),
+                              ),
+                          ],
+                        ),
+                      ),
                     const Padding(
                       padding: EdgeInsets.only(top: 6, bottom: 8),
                       child: Text(
-                        'Android-reported capabilities are not proof of the active route or negotiated PCM format. Exclusive USB and native Direct USB output are not implemented.',
+                        'Android mixer preference is a request for this app and USB DAC. It does not prove the active player route or delivered PCM format. Exclusive USB and native Direct USB are not implemented.',
                         style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.35),
                       ),
                     ),
@@ -1142,6 +1205,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ),
           );
         },
+      ),
       ),
     );
   }
