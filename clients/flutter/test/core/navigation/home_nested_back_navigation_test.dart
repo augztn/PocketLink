@@ -374,10 +374,10 @@ class _NestedBackHarnessState extends State<_NestedBackHarness> {
   @override
   Widget build(BuildContext context) {
     return PopScope<void>(
-      // Match HomeScreen: permit the nested handler to own Back only while
-      // Explore has a pushed route. NavigatorPopHandler then vetoes the root
-      // route pop and dispatches the event to the nested Navigator.
-      canPop: _exploreCanPop,
+      // The dashboard shell always owns the root route's Back decision.
+      // NavigatorPopHandler independently consumes Back for the active
+      // Explore Navigator when it has a route to pop.
+      canPop: false,
       child: NavigatorPopHandler<void>(
         enabled: _exploreCanPop,
         onPopWithResult: (_) => _navigatorKey.currentState?.maybePop(),
