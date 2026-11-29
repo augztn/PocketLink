@@ -1267,6 +1267,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ),
+      ],
       _visualSettingsSection(
         'Reset appearance',
         'restore defaults reset appearance',
