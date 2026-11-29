@@ -107,6 +107,7 @@ internal class NativeApiServer(
             mutateExternal = ::mutateExternal,
             deleteExternal = ::deleteExternal,
             videoMetadata = ::videoMetadata,
+            audioMetadata = ::audioMetadata,
             videoThumbnail = ::videoThumbnail
         )
     }
@@ -269,6 +270,9 @@ internal class NativeApiServer(
 
     private fun videoMetadata(volume: String?, relative: String): Response =
         mediaMetadataOperations.videoMetadata(volume, relative)
+
+    private fun audioMetadata(volume: String?, relative: String): Response =
+        mediaMetadataOperations.audioMetadata(volume, relative)
 
     private fun videoThumbnail(volume: String?, relative: String): Response =
         mediaMetadataOperations.videoThumbnail(volume, relative)
