@@ -3,7 +3,6 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:progressive_background_blur/progressive_background_blur.dart'
     as shader_blur;
 
@@ -30,7 +29,6 @@ Future<void> main() async {
   }
   DiagnosticLifecycleObserver.instance.start();
   MediaKit.ensureInitialized();
-  MpvAudioKit.ensureInitialized();
   await AppSettings.instance.load();
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
