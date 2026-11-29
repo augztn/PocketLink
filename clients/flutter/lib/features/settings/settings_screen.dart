@@ -1848,7 +1848,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ListTile(
                       leading: const SettingsIcon(Icons.graphic_eq_rounded),
                       title: const Text('Now Playing & Mini-player'),
-                      subtitle: const Text('Player style, playback gestures, shortcuts and mini-player behavior'),
+                      subtitle: const Text('Music button gestures, player style, shortcuts and mini-player behavior'),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => _openCategory('audio'),
                     ),
