@@ -597,8 +597,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'navigation': {
         'Navigation bar and dock': 'navigation dock tabs destinations visible hidden reorder',
         'Music button': 'browse music player shortcut button',
-        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',        'Floating FAB': 'floating action button fab shortcuts appearance',
-      },
+        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',        'Floating FAB': 'floating action button fab shortcuts appearance',      },
       'storage': {
         'Download location': 'download directory folder location',
         'Concurrent downloads': 'concurrency simultaneous downloads',
@@ -1197,8 +1196,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           color: Theme.of(context).dividerColor.withValues(alpha: 0.35),
         ),
         Expanded(
-          child: KeyedSubtree(
-            key: ValueKey('tablet-pane-${_selectedTabletCategory ?? 'empty'}-$_settingsSearchQuery'),
+          child: KeyedSubtree(            key: ValueKey('tablet-pane-${_selectedTabletCategory ?? 'empty'}-$_settingsSearchQuery'),
             child: _tabletCategoryPage(_selectedTabletCategory),
           ),
         ),
@@ -1282,16 +1280,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                                       child: Row(
                                         children: [
-                                          Container(
-                                            width: 32,
-                                            height: 32,
-                                            decoration: const BoxDecoration(
-                                              color: Color(0xFF333338),
-                                              shape: BoxShape.circle,
+                                          if (Navigator.of(context).canPop()) ...[
+                                            IconButton(
+                                              tooltip: 'Back',
+                                              onPressed: () => Navigator.of(context).maybePop(),
+                                              icon: const Icon(Icons.arrow_back_rounded),
+                                              style: IconButton.styleFrom(
+                                                backgroundColor: const Color(0xFF333338),
+                                                foregroundColor: Colors.white,
+                                                fixedSize: const Size(36, 36),
+                                              ),
                                             ),
-                                            child: const Icon(Icons.tune_rounded, color: Colors.white, size: 18),
-                                          ),
-                                          const SizedBox(width: 12),
+                                            const SizedBox(width: 10),
+                                          ] else ...[
+                                            Container(
+                                              width: 32,
+                                              height: 32,
+                                              decoration: const BoxDecoration(
+                                                color: Color(0xFF333338),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(Icons.tune_rounded, color: Colors.white, size: 18),
+                                            ),
+                                            const SizedBox(width: 12),
+                                          ],
                                           Text(
                                             'Settings',
                                             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
@@ -1797,8 +1809,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           const SizedBox(height: 10),
                           Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
+                            padding: const EdgeInsets.all(14),                            decoration: BoxDecoration(
                               color: _settings.amoled
                                   ? Colors.black
                                   : Theme.of(context).colorScheme.surfaceContainerHighest,
