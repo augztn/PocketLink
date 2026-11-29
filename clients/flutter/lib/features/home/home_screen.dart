@@ -97,6 +97,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _dismissMusicShortcuts() {
     if (!_musicShortcutsExpanded) return;
     setState(() => _setMusicShortcutsExpanded(false));
+    PocketLinkNavigation.quickShortcutsOpen.value = false;
   }
 
   void _openDashboardMusic() {
