@@ -9,8 +9,6 @@ import '../../core/logging/app_logger.dart';
 import '../../core/widgets/pocketlink_scaffold.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import '../../core/navigation/pocketlink_navigation.dart';
-import 'navigation_dock.dart';
-import 'music_shortcut_menu.dart';
 import 'home_navigation_drawer.dart';
 import 'network_route_classifier.dart';
 import 'explore_search_screens.dart';
@@ -54,7 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _externalDriveRequest = 0;
   int _fileLocationRequest = 0;
   int _uploadRequest = 0;
-  bool _musicShortcutsExpanded = false;
+  bool _setMusicShortcutsExpanded(false);
   bool _filesCanNavigateBack = false;
   bool _openingNowPlaying = false;
   bool _libraryOpen = false;
@@ -75,25 +73,57 @@ class _HomeScreenState extends State<HomeScreen> {
     PocketLinkNavigation.drawerOpen.value = false;
     PocketLinkNavigation.quickShortcutsOpen.value = false;
     AppSettings.instance.addListener(_navigationSettingsChanged);
+    PocketLinkNavigation.dashboardSelectedTab.value = _selectedIndex;
+    PocketLinkNavigation.dashboardDockSuppressed.value = false;
+    PocketLinkNavigation.dashboardMusicShortcutsExpanded.value = false;
+    PocketLinkNavigation.onDashboardTabSelected = _openTab;
+    PocketLinkNavigation.onDashboardMusicPressed = _openDashboardMusic;
+    PocketLinkNavigation.onDashboardMusicLongPress = _expandMusicShortcuts;
+    PocketLinkNavigation.onDashboardMusicShortcutDismissed = _dismissMusicShortcuts;
+    PocketLinkNavigation.onDashboardShortcutSelected = _openMusicShortcut;
+    PocketLinkNavigation.onDashboardMusicSwipe = (left) =>
+        _handleMusicButtonSwipe(left: left);
+  }
+
+  void _setSelectedTab(int index) {
+    _setSelectedTab(index);
+    PocketLinkNavigation.dashboardSelectedTab.value = index;
+  }
+
+  void _setMusicShortcutsExpanded(bool expanded) {
+    _musicShortcutsExpanded = expanded;
+    PocketLinkNavigation.dashboardMusicShortcutsExpanded.value = expanded;
+  }
+
+  void _dismissMusicShortcuts() {
+    if (!_musicShortcutsExpanded) return;
+    setState(() => _setMusicShortcutsExpanded(false));
+  }
+
+  void _openDashboardMusic() {
+    _closeHostSetup();
+    _openNowPlaying(PersistentAudioPlayer.instance);
   }
 
   void _openHostSetup() {
+    PocketLinkNavigation.dashboardDockSuppressed.value = true;
     setState(() {
       _libraryOpen = false;
       _libraryBackHandler = null;
       _tabBackHandler = null;
       _hostSetupInitialized = true;
       _hostSetupOpen = true;
-      _musicShortcutsExpanded = false;
+      _setMusicShortcutsExpanded(false);
       PocketLinkNavigation.quickShortcutsOpen.value = false;
     });
   }
 
   void _closeHostSetup() {
     if (!_hostSetupOpen) return;
+    PocketLinkNavigation.dashboardDockSuppressed.value = false;
     setState(() {
       _hostSetupOpen = false;
-      _musicShortcutsExpanded = false;
+      _setMusicShortcutsExpanded(false);
       PocketLinkNavigation.quickShortcutsOpen.value = false;
     });
   }
@@ -121,7 +151,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _ => 0,
     };
     if (mounted) setState(() {
-      _selectedIndex = nextIndex;
+      _setSelectedTab(nextIndex);
       _initializedTabs.add(nextIndex);
     });
   }
@@ -133,12 +163,21 @@ class _HomeScreenState extends State<HomeScreen> {
         'host_setup_open': _hostSetupOpen});
     DownloadManagerService.instance.releaseServerApi(widget.api);
     AppSettings.instance.removeListener(_navigationSettingsChanged);
+    PocketLinkNavigation.onDashboardTabSelected = null;
+    PocketLinkNavigation.onDashboardMusicPressed = null;
+    PocketLinkNavigation.onDashboardMusicLongPress = null;
+    PocketLinkNavigation.onDashboardMusicShortcutDismissed = null;
+    PocketLinkNavigation.onDashboardShortcutSelected = null;
+    PocketLinkNavigation.onDashboardMusicSwipe = null;
+    PocketLinkNavigation.dashboardDockSuppressed.value = false;
+    PocketLinkNavigation.dashboardMusicShortcutsExpanded.value = false;
     PocketLinkNavigation.drawerOpen.value = false;
     PocketLinkNavigation.quickShortcutsOpen.value = false;
     super.dispose();
   }
 
   void _openTab(int index) {
+    PocketLinkNavigation.dashboardDockSuppressed.value = false;
     AppLogger.event('navigation.tab_selected', category: 'navigation',
       component: 'home_shell',
       fields: {'tab': switch (index) { 0 => 'home', 1 => 'explore', 2 => 'files', _ => 'unknown' },
@@ -150,10 +189,10 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       _libraryOpen = false;
       _hostSetupOpen = false;
-      _musicShortcutsExpanded = false;
+      _setMusicShortcutsExpanded(false);
       PocketLinkNavigation.quickShortcutsOpen.value = false;
       _initializedTabs.add(index);
-      _selectedIndex = index;
+      _setSelectedTab(index);
     });
   }
 
@@ -173,15 +212,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openFileLocation(String? volume, String path) {
+    PocketLinkNavigation.dashboardDockSuppressed.value = false;
     setState(() {
       _libraryOpen = false;
       _libraryBackHandler = null;
       _tabBackHandler = null;
       _hostSetupOpen = false;
-      _musicShortcutsExpanded = false;
+      _setMusicShortcutsExpanded(false);
       PocketLinkNavigation.quickShortcutsOpen.value = false;
       _initializedTabs.add(2);
-      _selectedIndex = 2;
+      _setSelectedTab(2);
       _requestedVolume = volume;
       _requestedPath = path;
       _fileLocationRequest++;
@@ -189,20 +229,22 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openExternalStorage() {
+    PocketLinkNavigation.dashboardDockSuppressed.value = false;
     setState(() {
       _libraryOpen = false;
       _libraryBackHandler = null;
       _tabBackHandler = null;
       _hostSetupOpen = false;
-      _musicShortcutsExpanded = false;
+      _setMusicShortcutsExpanded(false);
       PocketLinkNavigation.quickShortcutsOpen.value = false;
       _initializedTabs.add(2);
-      _selectedIndex = 2;
+      _setSelectedTab(2);
       _externalDriveRequest++;
     });
   }
 
   void _openExplore(ExploreCategory category, {String? fileCategory}) {
+    PocketLinkNavigation.dashboardDockSuppressed.value = false;
     AppLogger.event('navigation.explore_category_selected', category: 'navigation',
       component: 'home_shell',
       fields: {'category': category.name, 'file_category': fileCategory ?? 'all'});
@@ -215,17 +257,18 @@ class _HomeScreenState extends State<HomeScreen> {
       _libraryBackHandler = null;
       _tabBackHandler = null;
       _hostSetupOpen = false;
-      _musicShortcutsExpanded = false;
+      _setMusicShortcutsExpanded(false);
       PocketLinkNavigation.quickShortcutsOpen.value = false;
       _initializedTabs.add(1);
       _exploreCategory = category;
       _fileCategory = fileCategory ?? 'All';
-      _selectedIndex = 1;
+      _setSelectedTab(1);
     });
   }
 
 
   void _openLibrary(String id) {
+    PocketLinkNavigation.dashboardDockSuppressed.value = false;
     AppLogger.event('navigation.library_opened', category: 'navigation',
       component: 'home_shell', fields: {'library': id, 'from_tab': _selectedIndex});
     _libraryBackHandler = null;
@@ -245,7 +288,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (page == null) return;
     setState(() {
       _hostSetupOpen = false;
-      _musicShortcutsExpanded = false;
+      _setMusicShortcutsExpanded(false);
       PocketLinkNavigation.quickShortcutsOpen.value = false;
       _libraryPage = page;
       _libraryOpen = true;
@@ -263,7 +306,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _openMusicShortcut(String id) {
     if (_musicShortcutsExpanded) {
       setState(() {
-          _musicShortcutsExpanded = false;
+          _setMusicShortcutsExpanded(false);
           PocketLinkNavigation.quickShortcutsOpen.value = false;
         });
     }
@@ -287,7 +330,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _libraryBackHandler = null;
           _tabBackHandler = null;
           _initializedTabs.add(2);
-          _selectedIndex = 2;
+          _setSelectedTab(2);
           _uploadRequest++;
         });
         break;
@@ -393,7 +436,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (_musicShortcutsExpanded) {
       setState(() {
-        _musicShortcutsExpanded = false;
+        _setMusicShortcutsExpanded(false);
         PocketLinkNavigation.quickShortcutsOpen.value = false;
       });
       return;
@@ -610,97 +653,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              if (!_hostSetupOpen)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    ignoring: !_musicShortcutsExpanded,
-                    child: AnimatedOpacity(
-                      opacity: _musicShortcutsExpanded ? 0.36 : 0,
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : Duration(milliseconds: _musicShortcutsExpanded ? 360 : 220),
-                      curve: Curves.easeOutCubic,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(
-                          () {
-                            _musicShortcutsExpanded = false;
-                            PocketLinkNavigation.quickShortcutsOpen.value = false;
-                          },
-                        ),
-                        child: const ColoredBox(color: Colors.black),
-                      ),
-                    ),
-                  ),
-                ),
-              if (!_hostSetupOpen)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 190,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.58),
-                            Colors.black.withValues(alpha: 0.82),
-                          ],
-                          stops: const [0, 0.58, 1],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              if (!_hostSetupOpen && _musicShortcutsExpanded)
-                Positioned(
-                  left: 14,
-                  right: 14,
-                  bottom: LayoutInsetsScope.of(context).bottomClearance + 8,
-                  child: MusicShortcutMenu(
-                    shortcuts: AppSettings.instance.musicButtonShortcuts,
-                    expanded: true,
-                    onSelect: _openMusicShortcut,
-                  ),
-                ),
-              if (!_hostSetupOpen)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: AnimatedBuilder(
-                    animation: player,
-                    builder: (context, _) => FloatingNavigationDock(
-                      order: AppSettings.instance.navigationOrder,
-                      visibleItems: AppSettings.instance.visibleNavigationItems,
-                      selectedIndex: _selectedIndex,
-                      isPlaying: player.isMusic && player.isPlaying,
-                      hasMedia: player.isActive && player.currentItem != null,
-                      isVideo: player.isActive && !player.isMusic,
-                      onSelect: _openTab,
-                      musicShortcutsExpanded: _musicShortcutsExpanded,
-                      onMusicShortcutDismissed: () {
-                        if (_musicShortcutsExpanded) {
-                          setState(() {
-                            _musicShortcutsExpanded = false;
-                            PocketLinkNavigation.quickShortcutsOpen.value = false;
-                          });
-                        }
-                      },
-                      onMusicShortcutLongPress: _expandMusicShortcuts,
-                      onBrowseSwipeLeft: () => _handleMusicButtonSwipe(left: true),
-                      onBrowseSwipeRight: () => _handleMusicButtonSwipe(left: false),
-                      onBrowsePressed: () {
-                        _closeHostSetup();
-                        _openNowPlaying(player);
-                      },
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
