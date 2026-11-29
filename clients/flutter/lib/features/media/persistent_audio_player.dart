@@ -172,6 +172,12 @@ class PersistentAudioPlayer extends ChangeNotifier {
         );
         return;
       }
+      if (error is mpv.EndFileError &&
+          error.isAudioOutputError &&
+          AppSettings.instance.audioOutputDriver == 'aaudio') {
+        unawaited(_fallbackAfterAudioOutputError());
+        return;
+      }
       AppLogger.warning(
         'Playback engine reported a file playback error',
         category: 'media',
@@ -217,6 +223,32 @@ class PersistentAudioPlayer extends ChangeNotifier {
       );
       await AppSettings.instance.setAudioOutputDriver('system');
       await _configureAudioOutputDriver('system');
+    }
+  }
+
+  Future<void> _fallbackAfterAudioOutputError() async {
+    final wasPlaying = player.state.playback.playWhenReady;
+    try {
+      await _configureAudioOutputDriver('system');
+      await AppSettings.instance.setAudioOutputDriver('system');
+      if (player.state.file.path.isNotEmpty) {
+        await player.reloadAudio();
+      }
+      if (wasPlaying && !player.state.playback.playing) {
+        await player.play();
+      }
+      AppLogger.warning(
+        'AAudio output failed during playback; switched to system output',
+        category: 'media',
+        component: 'audio_engine',
+      );
+    } catch (error) {
+      AppLogger.error(
+        'Could not recover from an AAudio playback output failure',
+        category: 'media',
+        component: 'audio_engine',
+        error: error,
+      );
     }
   }
 
