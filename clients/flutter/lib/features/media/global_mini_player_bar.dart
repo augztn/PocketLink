@@ -73,13 +73,6 @@ class GlobalMiniPlayerBar extends StatelessWidget {
   final ValueChanged<double>? onExpandDragUpdate;
   final ValueChanged<double>? onExpandDragEnd;
 
-  double get _progress {
-    if (duration <= Duration.zero) return 0;
-    return (position.inMilliseconds / duration.inMilliseconds)
-        .clamp(0.0, 1.0)
-        .toDouble();
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
@@ -115,12 +108,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
         // glass shell otherwise remains above the morph overlay as a grey box.
         child: Opacity(
           opacity: visible ? opacity.clamp(0.0, 1.0).toDouble() : 0.0,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: const Color(0xFF17181B),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: SmokedGlassSurface(
+          child: SmokedGlassSurface(
               key: surfaceKey,
               radius: BorderRadius.circular(22),
               intensity: surfaceIntensity,
@@ -282,8 +270,6 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                     ],
                   ),
               ),
-            ),
-          ),
         ),
       ),
     ),
