@@ -52,7 +52,7 @@ class NowPlayingLyricsMode extends StatelessWidget {
           final artRect = Rect.lerp(startRect, compactArtRect, progress)!;
 
           return Stack(
-            clipBehavior: Clip.none,
+            clipBehavior: Clip.hardEdge,
             children: [
               Positioned.fill(child: background),
               Positioned.fromRect(
