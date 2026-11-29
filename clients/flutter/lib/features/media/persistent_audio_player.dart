@@ -272,7 +272,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
       } catch (_) {
         // Preserve the original failure; the engine may need a new track.
       }
-      if (wasPlaying && !player.state.playback.playing) {
+      if (wasPlaying && !player.state.playback.playWhenReady) {
         await player.play();
       }
       return AudioOutputModeResult(success: false, reason: error.toString());
@@ -424,7 +424,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   bool get isMiniPlayerDismissed => _miniPlayerDismissed;
   bool get shouldShowMiniPlayer =>
       _music && _active && currentItem != null && !_miniPlayerDismissed;
-  bool get isPlaying => player.state.playback.playing;
+  bool get isPlaying => player.state.playback.playWhenReady;
   bool get hasSleepTimer => _sleepTimer?.isActive ?? false;
 
   /// Pauses playback after [duration], even if the Now Playing screen is closed.
@@ -447,7 +447,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   void _recordCurrentTrackIfNeeded() {
     final current = currentItem;
     final api = _api;
-    if (!player.state.playback.playing || !_active || !_music || api == null ||
+    if (!player.state.playback.playWhenReady || !_active || !_music || api == null ||
         current == null || current.isDiscover ||
         current.localPath != null || current.streamUrl != null) {
       return;
@@ -837,7 +837,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   }
 
   void dismissMiniPlayer() {
-    if (player.state.playback.playing || _miniPlayerDismissed) return;
+    if (player.state.playback.playWhenReady || _miniPlayerDismissed) return;
     _miniPlayerDismissed = true;
     notifyListeners();
   }
@@ -845,11 +845,11 @@ class PersistentAudioPlayer extends ChangeNotifier {
   Future<void> closePlayerScreen({required bool isVideo}) async {
     // Keep the queue and position when a player surface closes.
     // Pause video when its surface closes; audio continues in the background.
-    if (isVideo && player.state.playback.playing) await player.pause();
+    if (isVideo && player.state.playback.playWhenReady) await player.pause();
   }
 
   Future<void> togglePlayback() async {
-    if (player.state.playback.playing) {
+    if (player.state.playback.playWhenReady) {
       await player.pause();
     } else {
       await _playFromCurrentPosition();
@@ -963,7 +963,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
     final args = <String, Object>{
       'title': track.title.replaceAll(RegExp(r'\.[^.]+$'), ''),
       'artist': track.artist ?? 'PocketLink music library',
-      'playing': player.state.playback.playing,
+      'playing': player.state.playback.playWhenReady,
       'positionMs': player.state.playback.position.inMilliseconds,
       'durationMs': player.state.playback.duration.inMilliseconds,
     };
