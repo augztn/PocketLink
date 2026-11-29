@@ -49,29 +49,42 @@ internal class UsbAudioOutputMonitor(
         } catch (_: RuntimeException) {
             emptyList()
         }
-        val preferred = outputs.firstOrNull { it.type in USB_TYPES }
+        val mediaAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        val expectedRoute = if (Build.VERSION.SDK_INT >= 33 && manager != null) {
+            runCatching { manager.getAudioDevicesForAttributes(mediaAttributes).firstOrNull() }.getOrNull()
+        } else null
+        val usbDevice = outputs.firstOrNull { it.type in USB_TYPES }
+        val capabilityDevice = usbDevice
+            ?: expectedRoute
             ?: outputs.firstOrNull { it.type in WIRED_TYPES }
             ?: outputs.firstOrNull { it.type in DIGITAL_TYPES }
             ?: outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET }
             ?: outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-        val isUsb = preferred != null && preferred.type in USB_TYPES
-        val mixerProfiles = if (Build.VERSION.SDK_INT >= 34 && manager != null && preferred != null && isUsb) {
-            bitPerfectProfiles(manager, preferred)
+        val isUsb = capabilityDevice != null && capabilityDevice.type in USB_TYPES
+        val mixerProfiles = if (Build.VERSION.SDK_INT >= 34 && manager != null && usbDevice != null) {
+            bitPerfectProfiles(manager, usbDevice)
         } else null
-        val encodings = preferred?.encodings?.toList().orEmpty()
+        val encodings = capabilityDevice?.encodings?.toList().orEmpty()
         return mapOf(
-            "connected" to (preferred != null),
-            "deviceName" to (preferred?.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: if (preferred == null) null else deviceTypeLabel(preferred.type)),
-            "deviceType" to preferred?.type,
-            "deviceId" to preferred?.id,
-            "route" to preferred?.let { routeLabel(it.type) },
+            "connected" to (capabilityDevice != null),
+            "deviceName" to (capabilityDevice?.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: if (capabilityDevice == null) null else deviceTypeLabel(capabilityDevice.type)),
+            "deviceType" to capabilityDevice?.type,
+            "deviceId" to capabilityDevice?.id,
+            "route" to capabilityDevice?.let { routeLabel(it.type) },
+            "expectedDeviceName" to expectedRoute?.productName?.toString(),
+            "expectedDeviceId" to expectedRoute?.id,
+            "expectedRoute" to expectedRoute?.let { routeLabel(it.type) },
+            "expectedIsUsbDac" to (expectedRoute?.type in USB_TYPES),
             "isUsbDac" to isUsb,
-            "sampleRatesHz" to preferred?.sampleRates?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
+            "sampleRatesHz" to capabilityDevice?.sampleRates?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
             "encodings" to encodings.map(::encodingLabel).distinct().sorted(),
             "bitDepths" to encodings.mapNotNull(::bitDepthOf).distinct().sorted(),
-            "channelCounts" to preferred?.channelCounts?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
+            "channelCounts" to capabilityDevice?.channelCounts?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
             "bitPerfectProfiles" to mixerProfiles,
-            "preferredMixerProfile" to if (Build.VERSION.SDK_INT >= 34 && manager != null && preferred != null && isUsb) preferredMixerProfile(manager, preferred) else null,
+            "preferredMixerProfile" to if (Build.VERSION.SDK_INT >= 34 && manager != null && usbDevice != null) preferredMixerProfile(manager, usbDevice) else null,
             "systemMixerRateHz" to runCatching {
                 AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it > 0 }
             }.getOrNull(),
