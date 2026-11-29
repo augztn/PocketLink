@@ -756,15 +756,17 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
       widget.onBackHandlerChanged?.call(null);
       return;
     }
-    final handler = _showFilesHome
-        ? null
-        : _isSelecting
-        ? _clearSelection
-        : _searchExpanded
-        ? () => _setSearchExpanded(false)
-        : _path.isNotEmpty
-            ? () => unawaited(_goUp())
-            : null;
+    final handler = _storageMenuOpen
+        ? () => setState(() => _storageMenuOpen = false)
+        : _showFilesHome
+            ? null
+            : _isSelecting
+                ? _clearSelection
+                : _searchExpanded
+                    ? () => _setSearchExpanded(false)
+                    : _path.isNotEmpty
+                        ? () => unawaited(_goUp())
+                        : null;
     widget.onBackHandlerChanged?.call(handler);
   }
 
@@ -859,7 +861,10 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
             volumes: _volumes,
             selectedVolume: _selectedVolume,
             menuOpen: _storageMenuOpen,
-            onOpenChanged: (open) => setState(() => _storageMenuOpen = open),
+            onOpenChanged: (open) {
+              setState(() => _storageMenuOpen = open);
+              _syncBackHandler();
+            },
             onSelected: (value) {
               if (value == 'recent') {
                 _showRecentLocations();
