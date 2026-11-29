@@ -34,12 +34,18 @@ void main() {
     await tester.pump();
     expect(find.text('Swipe left'), findsOneWidget);
     expect(find.text('Swipe right'), findsNothing);
-    expect(find.text('Next track'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) => widget is Text && widget.data == 'Next track'),
+      findsOneWidget,
+    );
 
     await tester.enterText(search, 'No action');
     await tester.pump();
     expect(find.text('Swipe right'), findsOneWidget);
     expect(find.text('Swipe left'), findsNothing);
-    expect(find.text('No action'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) => widget is Text && widget.data == 'No action'),
+      findsOneWidget,
+    );
   });
 }
