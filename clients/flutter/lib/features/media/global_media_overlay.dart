@@ -365,7 +365,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
     return PopScope(
       canPop: !_nowPlayingOpen || observer.isModalRouteOnTop,
-      onPopInvoked: (didPop) {
+      onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _nowPlayingOpen && !observer.isModalRouteOnTop) {
           unawaited(_closeNowPlaying());
         }
