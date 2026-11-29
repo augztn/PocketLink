@@ -96,11 +96,14 @@ class AudioOutputNegotiation {
     // A float32 output is not an exact integer-PCM match, even when its
     // wider container can represent the source values. Do not combine that
     // recommendation with an advertised integer bit-perfect mixer profile.
-    final bitPerfect = selectedEncoding != '32-bit float PCM' &&
+    // A matching advertised mixer profile is not enough: this
+    // recommendation must itself preserve the source format exactly.
+    final bitPerfect = exact &&
+        selectedEncoding != '32-bit float PCM' &&
         output.bitPerfectProfiles?.any((profile) =>
-                profile.sampleRateHz == sourceRate &&
-                profile.bitDepth == sourceBits &&
-                profile.channelCount == sourceChannels) ==
+                profile.sampleRateHz == selectedRate &&
+                profile.bitDepth == selectedBits &&
+                profile.channelCount == selectedChannels) ==
             true;
 
     final details = <String>[];
