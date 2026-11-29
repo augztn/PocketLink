@@ -66,7 +66,8 @@ void main() {
         ),
       ),
     ));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
 
     final boundary = tester.renderObject<RenderRepaintBoundary>(
       find.byKey(const ValueKey('gacha-reel-capture')),
