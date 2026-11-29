@@ -447,6 +447,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void _handleSystemBack(double nowPlayingProgress) {
     if (PocketLinkNavigation.observer.isModalRouteOnTop) return;
 
+    if (PocketLinkNavigation.dispatchNowPlayingBack()) return;
+
     if (PocketLinkNavigation.drawerOpen.value) {
       _rootScaffoldKey.currentState?.closeDrawer();
       return;
