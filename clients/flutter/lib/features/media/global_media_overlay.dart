@@ -383,7 +383,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
           final miniPlayerOpacity =
               (1.0 - morphProgress / 0.18).clamp(0.0, 1.0).toDouble();
           final visible = shouldRenderMiniPlayer &&
-              !observer.isNowPlayingVisible &&
               !observer.isModalRouteOnTop &&
               miniPlayerOpacity > 0.01;
           final onDashboard = observer.isDashboardVisible;
