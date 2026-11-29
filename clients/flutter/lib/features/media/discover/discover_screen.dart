@@ -1893,7 +1893,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final pageCount = slides.length;
     if (pageCount == 0) return const SliverToBoxAdapter();
 
-    final activePage = ((_spotlightPage - _spotlightInitialPage) % pageCount + pageCount) % pageCount;
     const heroHeight = 430.0;
     return SliverToBoxAdapter(
       child: SizedBox(

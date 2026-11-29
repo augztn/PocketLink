@@ -19,7 +19,9 @@ void main() {
         height: 430,
         child: DiscoverHeroGachaSlide(
           tracks: _tracks,
-          onPlay: (track) async => played = track,
+          onPlay: (track) async {
+            played = track;
+          },
           onRollingChanged: rollingChanges.add,
         ),
       ),

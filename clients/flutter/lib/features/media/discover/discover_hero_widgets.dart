@@ -156,11 +156,12 @@ class DiscoverHeroSpeedDialSlide extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           ClipRect(
-            child: Transform.scale(
-              scale: 1.28,
-              child: Transform.rotate(
-                angle: -.24,
-                child: GridView.builder(
+            child: RepaintBoundary(
+              child: Transform.scale(
+                scale: 1.28,
+                child: Transform.rotate(
+                  angle: -.24,
+                  child: GridView.builder(
                 padding: const EdgeInsets.all(8),
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -172,8 +173,9 @@ class DiscoverHeroSpeedDialSlide extends StatelessWidget {
                 itemBuilder: (context, index) {
                   final track = tracks[index % tracks.length];
                   return _heroArtwork(track, radius: 16);
-                },
-              ),
+                  },
+                  ),
+                ),
               ),
             ),
           ),
@@ -341,8 +343,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
         curve: Curves.easeOutCubic,
       );
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _rolling = false);
+      if (mounted) setState(() => _rolling = false);
       widget.onRollingChanged(false);
       return;
     }
