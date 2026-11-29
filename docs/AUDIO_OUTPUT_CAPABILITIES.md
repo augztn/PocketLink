@@ -10,6 +10,18 @@ The `mpv_audio_kit` 0.8.1 API was inspected. Its `PlayerStream.pcm` is a visuali
 
 The `usbdac` SDK is under compatibility evaluation and is not yet a production dependency. Its Android AAR is distributed through GitHub Packages, which requires build-time package access; the release AAR distribution and a reproducible, credential-safe build path must be established before adding it. PocketLink's current MPV integration has not yet demonstrated a decoded-PCM handoff to the SDK. Existing MPV playback therefore remains the active music path.
 
+## Direct USB SDK compatibility findings
+
+The candidate `usbdac` release 0.2.2 supports Android API 26+ and provides two Android artifacts: the base `dev.usbdac:usbdac` SDK and the optional `dev.usbdac:usbdac-media3` sink integration. The Media3 artifact targets Media3 1.11.1 and supplies a dedicated `UsbDacAudioSink`; it must be installed through a custom `DefaultRenderersFactory.buildAudioSink`. It deliberately bypasses Media3's normal audio processor chain so integer PCM is not silently converted to float or 16-bit before USB output.
+
+The SDK's direct USB path can carry signed 16-, 24- and 32-bit PCM, but the decoder must supply continuous integer PCM in the expected interleaved layout. The SDK does not decode FLAC, ALAC, WAV or network media itself. The Android-managed 24-/32-bit PCM paths have additional platform requirements (the SDK documents Android API 31+ for these formats); API 26 is the SDK's installation floor, not a promise that every Android output mode supports every precision.
+
+PocketLink currently owns a long-lived libmpv player for music and a separate media_kit player for video. The existing Flutter `mpv_audio_kit` API does not expose the continuous decoded integer PCM required by `UsbDacAudioSink`. Its visualization PCM tap is unsuitable for playback. Therefore the Media3 sink cannot be attached to the current MPV player by changing only the Android output driver.
+
+A safe integration requires a dedicated Media3/ExoPlayer music backend behind the existing queue/playback contract, or a custom native libmpv audio-output module. The Media3 option must preserve queue ordering, enqueue/move/remove, gapless transitions and encoder delay/padding, seek, server/local stream sources and headers, playback speed, audio focus/interruption handling, background service ownership, MediaSession commands, notification/lock-screen metadata, and PocketLink's Flutter state/lyrics/mini-player synchronization. Video remains on media_kit. The first prototype must be isolated from production playback and prove direct USB plus managed fallback, unplug/error handling, and queue/session parity before any engine switch.
+
+The SDK is not yet a production dependency. GitHub Packages installation requires credentials; the release AAR path is an alternative, but its transitive dependencies and reproducible artifact verification still need to be pinned. Do not add the dependency to the production plugin until the host Gradle project, dependency delivery, and Media3 prototype are verified.
+
 ## Device capability discovery
 
 - Android output devices are enumerated and a USB output is selected as a candidate for USB mixer configuration.
