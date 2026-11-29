@@ -163,7 +163,6 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
             ],
           ]),
           const SizedBox(height: 20),
-          const SizedBox(height: 20),
           SettingsSectionHeader('Playback driver'),
           SettingsGroupCard(children: [
             RadioListTile<String>(
@@ -208,7 +207,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
                 dense: true,
               ),
           ]),
-                    SettingsSectionHeader('Android bit-perfect preference'),
+          SettingsSectionHeader('Android bit-perfect preference'),
           SettingsGroupCard(children: [
             ListTile(
               leading: const Icon(Icons.tune_rounded),
