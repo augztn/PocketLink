@@ -64,7 +64,7 @@ Volume listings return `{"items":[{"id":"...","name":"...","available":true,"wri
 
 System telemetry returns a timestamp and separate `device`, `cpu`, `memory`, `storage`, and `battery` objects. CPU utilization is sampled from `/proc/stat` counter deltas and may be unavailable on devices that restrict access; the first sample is marked `sampling`. Guest CPU counters are excluded from the total because Linux already includes them in user/nice counters. Memory and shared-storage values are reported in bytes with percentage usage. Battery state is `charging`, `not_charging`, or `unknown`. GPU utilization is not exposed through standard Android APIs and is intentionally not included.
 
-Mutation and upload success responses return `{"ok":true,"name":"..."}` (delete returns `{"ok":true}`). Video metadata returns `duration_ms`, `width`, and `height`. Audio metadata reports the encoded source track properties; bit depth and bitrate remain unavailable when Android cannot read them, and the filename extension is not treated as proof of codec.
+Mutation and upload success responses return `{"ok":true,"name":"..."}` (delete returns `{"ok":true}`). Video metadata returns `duration_ms`, `width`, and `height`. Audio metadata returns `codec`, `codec_mime`, `source_mime`, `sample_rate_hz`, `bit_depth`, `channels`, `bitrate_bps`, duration, embedded tags, and file details. Properties remain null when Android cannot read them; the filename extension is not treated as proof of codec. PCM bit depth is included only when the source track exposes its PCM encoding.
 
 ## Persistent indexing and fallback
 
