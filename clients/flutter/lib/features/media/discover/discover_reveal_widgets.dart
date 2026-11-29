@@ -96,9 +96,13 @@ class _DiscoverShelfRevealState extends State<DiscoverShelfReveal>
     // Mark before starting so a fast fling or sliver disposal never replays this reveal.
     widget.seenKeys.add(widget.revealKey);
     final delay = widget.revealDelay();
-    Future<void>.delayed(delay, () {
-      if (mounted) _controller.forward();
-    });
+    if (delay == Duration.zero) {
+      _controller.forward();
+    } else {
+      Future<void>.delayed(delay, () {
+        if (mounted) _controller.forward();
+      });
+    }
   }
 
   @override
