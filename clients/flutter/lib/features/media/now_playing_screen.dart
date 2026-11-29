@@ -1685,8 +1685,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           stream: _player.stream.buffering,
           initialData: _player.state.network.buffering,
           builder: (context, bufferingSnapshot) => StreamBuilder<bool>(
-            stream: _player.stream.playing,
-            initialData: _player.state.playback.playing,
+            stream: _player.stream.playWhenReady,
+            initialData: _player.state.playback.playWhenReady,
             builder: (context, playingSnapshot) {
               final duration = durationSnapshot.data ?? Duration.zero;
               final position = duration > Duration.zero
@@ -1712,10 +1712,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   );
 
   Widget _transport() => NowPlayingTransportControls(
-        playing: _player.stream.playing,
+        playing: _player.stream.playWhenReady,
         buffering: _player.stream.buffering,
         duration: _player.stream.duration,
-        initialPlaying: _player.state.playback.playing,
+        initialPlaying: _player.state.playback.playWhenReady,
         initialBuffering: _player.state.network.buffering,
         initialDuration: _player.state.playback.duration,
         selectionLoading: () => _persistent.isSelectionLoading,
@@ -2609,8 +2609,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   Widget _posterTurntableControls({required bool horizontal}) =>
       StreamBuilder<bool>(
-        stream: _player.stream.playing,
-        initialData: _player.state.playback.playing,
+        stream: _player.stream.playWhenReady,
+        initialData: _player.state.playback.playWhenReady,
         builder: (context, snapshot) {
           final playing = snapshot.data ?? false;
           final canSkip = _persistent.queue.length > 1;
@@ -2840,8 +2840,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 stream: _player.stream.position,
                 initialData: _player.state.playback.position,
                 builder: (context, snapshot) => StreamBuilder<bool>(
-                  stream: _player.stream.playing,
-                  initialData: _player.state.playback.playing,
+                  stream: _player.stream.playWhenReady,
+                  initialData: _player.state.playback.playWhenReady,
                   builder: (context, playingSnapshot) => PosterCoverRing(
                     center: center,
                     radius: radius,
