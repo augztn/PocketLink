@@ -93,11 +93,15 @@ class AudioOutputNegotiation {
     final exact = selectedRate == sourceRate &&
         selectedBits == sourceBits &&
         selectedChannels == sourceChannels;
-    final bitPerfect = output.bitPerfectProfiles?.any((profile) =>
-            profile.sampleRateHz == sourceRate &&
-            profile.bitDepth == sourceBits &&
-            profile.channelCount == sourceChannels) ==
-        true;
+    // A float32 output is not an exact integer-PCM match, even when its
+    // wider container can represent the source values. Do not combine that
+    // recommendation with an advertised integer bit-perfect mixer profile.
+    final bitPerfect = selectedEncoding != '32-bit float PCM' &&
+        output.bitPerfectProfiles?.any((profile) =>
+                profile.sampleRateHz == sourceRate &&
+                profile.bitDepth == sourceBits &&
+                profile.channelCount == sourceChannels) ==
+            true;
 
     final details = <String>[];
     if (selectedRate == null) {
