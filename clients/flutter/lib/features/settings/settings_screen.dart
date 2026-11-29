@@ -927,7 +927,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
 
   List<Widget> _homeSettingsChildren() => [
-    _settingsRecommendationCard(),
     if (_categoryMatches('music'))
       _categoryTile(
         id: 'music',
@@ -959,7 +958,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (_categoryMatches('storage'))
       _categoryTile(
         id: 'storage',
-        icon: Icons.storage_rounded,
+        icon: Icons.sd_storage_rounded,
         tint: const Color(0xFFFBBF24),
         title: 'Storage',
       ),
@@ -1013,6 +1012,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required Color tint,
     required String title,
   }) {
+    final subtitle = switch (id) {
+      'music' => 'Audio quality, equalizer, lossless & local library',
+      'now-playing' => 'Lyrics sync, dynamic mesh & progress bar style',
+      'navigation' => 'Bottom bar tabs, floating dock & gestures',
+      'customization' => 'Liquid Glass blur, Obsidian theme & stats overlay',
+      'storage' => 'Mounted USB volumes, cache & download paths',
+      'network' => 'Saved servers and connection settings',
+      'diagnostics' => 'Backups, logs and troubleshooting',
+      _ => '',
+    };
     return TweenAnimationBuilder<double>(
       key: ValueKey('$id:$_settingsSearchQuery'),
       tween: Tween<double>(begin: 0, end: 1),
@@ -1045,7 +1054,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             onTap: () => _openCategory(id),
             borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsBubbleRadius),
             child: SizedBox(
-              height: 68,
+              height: 82,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: Row(
@@ -1061,12 +1070,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(width: 11),
                     Expanded(
-                      child: Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
+                          if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white54, fontSize: 11.5)),
+                        ],
                       ),
                     ),
                     Icon(Icons.chevron_right_rounded, color: Colors.white54, size: 20),
