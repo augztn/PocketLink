@@ -274,7 +274,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         child: Stack(
           fit: StackFit.expand,
           children: [
-            DecoratedBox(
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 320),
+              curve: Curves.easeInOut,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
