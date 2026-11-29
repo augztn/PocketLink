@@ -525,7 +525,7 @@ class MochyGesturePreview extends StatelessWidget {
         child: Container(
           height: 84,
           margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
             color: const Color(0xFF1E1E22),
             borderRadius: BorderRadius.circular(18),
