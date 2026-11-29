@@ -74,13 +74,14 @@ void main() {
     final image = await boundary.toImage(pixelRatio: 1);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     expect(bytes, isNotNull);
+    final rgba = bytes!;
 
     // The first cover is inset 8px inside its 240px wheel slot. This
     // point sits inside that gap, where the ambient gradient must show.
     final offset = (99 * image.width + 150) * 4;
-    final red = bytes!.getUint8(offset);
-    final green = bytes.getUint8(offset + 1);
-    final blue = bytes.getUint8(offset + 2);
+    final red = rgba.getUint8(offset);
+    final green = rgba.getUint8(offset + 1);
+    final blue = rgba.getUint8(offset + 2);
     image.dispose();
 
     expect(red + green + blue, greaterThan(24));
