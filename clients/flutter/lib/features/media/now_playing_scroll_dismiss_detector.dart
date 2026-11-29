@@ -150,7 +150,7 @@ class _NowPlayingScrollDismissDetectorState
       NotificationListener<ScrollNotification>(
         onNotification: _handleScrollNotification,
         child: Listener(
-          behavior: HitTestBehavior.translucent,
+          behavior: HitTestBehavior.opaque,
           onPointerDown: _handlePointerDown,
           onPointerMove: _handlePointerMove,
           onPointerUp: _handlePointerUp,
