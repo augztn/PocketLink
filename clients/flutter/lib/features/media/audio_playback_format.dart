@@ -55,7 +55,10 @@ class AudioPlaybackFormat {
 
   bool? get isHiResSource {
     if (lossless == false) return false;
-    if (sourceBitDepth == null && sourceSampleRateHz == null) return null;
+    if (lossless != true ||
+        (sourceBitDepth == null && sourceSampleRateHz == null)) {
+      return null;
+    }
     return (sourceBitDepth ?? 0) > 16 || (sourceSampleRateHz ?? 0) > 48000;
   }
 

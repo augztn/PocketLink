@@ -931,6 +931,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ),
             MediaInfoRow('Duration', durationLabel(metadata?.durationMs)),
             MediaInfoRow('Source encoding', playbackFormat.losslessLabel),
+            MediaInfoRow(
+              'Hi-res source',
+              playbackFormat.isHiResSource == null
+                  ? 'Unverified'
+                  : playbackFormat.isHiResSource!
+                      ? 'Yes'
+                      : 'No',
+            ),
             MediaInfoRow('Decoder output', playbackFormat.decoderOutputLabel),
             MediaInfoRow('Decoder precision', playbackFormat.decoderPrecisionLabel),
             sectionTitle('Audio output'),

@@ -47,10 +47,13 @@ void main() {
       expect(mp3.lossless, isFalse);
       expect(mp3.isHiResSource, isFalse);
       expect(mp3.decoderPrecisionLabel, contains('Lossy source'));
-      expect(
-        AudioPlaybackFormat.inspect(sourceExtension: 'wav').lossless,
-        isNull,
+      final unknownWave = AudioPlaybackFormat.inspect(
+        sourceExtension: 'wav',
+        sourceBitDepth: 24,
+        sourceSampleRateHz: 96000,
       );
+      expect(unknownWave.lossless, isNull);
+      expect(unknownWave.isHiResSource, isNull);
       expect(
         AudioPlaybackFormat.inspect(sourceExtension: 'm4a').lossless,
         isNull,
