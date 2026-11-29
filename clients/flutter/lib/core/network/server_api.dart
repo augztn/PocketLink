@@ -161,6 +161,7 @@ class ServerApi {
 
   final Map<String, Future<Uint8List?>> _thumbnailCache = {};
   final Map<String, Future<VideoMetadata?>> _metadataCache = {};
+  final Map<String, Future<AudioTrackMetadata?>> _audioMetadataCache = {};
   final Map<String, Future<Uint8List?>> _musicArtworkCache = {};
 
   void clearMediaCache() {
@@ -172,6 +173,7 @@ class ServerApi {
     _metadataRequestTokens.clear();
     _thumbnailCache.clear();
     _metadataCache.clear();
+    _audioMetadataCache.clear();
     _musicArtworkCache.clear();
   }
 
@@ -279,6 +281,38 @@ class ServerApi {
     _metadataCache[key] = future;
     if (_metadataCache.length > 128) _metadataCache.remove(_metadataCache.keys.first);
     return future;
+  }
+
+  /// Reads technical source properties for one server-backed audio file.
+  /// Requests are deduplicated per path for this ServerApi session.
+  Future<AudioTrackMetadata?> audioTrackMetadata(
+    String path, {String? volume}
+  ) {
+    final key = _mediaCacheKey(path, volume);
+    final cached = _audioMetadataCache[key];
+    if (cached != null) return cached;
+    late final Future<AudioTrackMetadata?> request;
+    request = (() async {
+      try {
+        final response = await _dio.get<Map<String, dynamic>>(
+          '/api/media/audio-metadata',
+          queryParameters: {'path': path, if (volume != null) 'volume': volume},
+          options: Options(extra: {'pocketlink.priority': 'background'}),
+        );
+        return AudioTrackMetadata.fromJson(response.data ?? const {});
+      } on DioException {
+        return null;
+      } finally {
+        if (identical(_audioMetadataCache[key], request) && _closed) {
+          _audioMetadataCache.remove(key);
+        }
+      }
+    })();
+    _audioMetadataCache[key] = request;
+    if (_audioMetadataCache.length > 128) {
+      _audioMetadataCache.remove(_audioMetadataCache.keys.first);
+    }
+    return request;
   }
 
   /// Cancels all outstanding metadata reads when their owning screen closes.
