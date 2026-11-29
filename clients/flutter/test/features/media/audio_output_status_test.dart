@@ -39,7 +39,7 @@ void main() {
       expect(status.bitDepthLabel, '16-bit, 24-bit, 32-bit');
       expect(
         status.bitPerfectProfileLabel,
-        '24-bit / 96 kHz, 24-bit / 192 kHz',
+        '24-bit packed PCM / 96 kHz / 2 ch, 24-bit packed PCM / 192 kHz / 2 ch',
       );
       expect(status.systemMixerRateHz, 48000);
     });

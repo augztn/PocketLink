@@ -97,7 +97,9 @@ internal class UsbAudioOutputMonitor(
             "deviceType" to capabilityDevice?.type,
             "deviceId" to capabilityDevice?.id,
             "route" to capabilityDevice?.let { routeLabel(it.type) },
-            "expectedDeviceName" to expectedRoute?.productName?.toString(),
+            "expectedDeviceName" to expectedRoute?.let { device ->
+                device.productName.toString().trim().takeIf { it.isNotEmpty() } ?: deviceTypeLabel(device.type)
+            },
             "expectedDeviceId" to expectedRoute?.id,
             "expectedRoute" to expectedRoute?.let { routeLabel(it.type) },
             "expectedIsUsbDac" to (expectedRoute != null && expectedRoute.type in USB_TYPES),

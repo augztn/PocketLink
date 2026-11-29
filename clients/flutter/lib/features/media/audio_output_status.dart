@@ -192,7 +192,7 @@ class AudioOutputStatus {
     if (profiles == null) return 'Not exposed by this Android version';
     if (profiles.isEmpty) return 'No bit-perfect mixer profile reported';
     return profiles
-        .map((format) => '${format.bitDepth}-bit / ${_rateLabel(format.sampleRateHz)}')
+        .map((format) => '${format.encoding ?? '${format.bitDepth}-bit PCM'} / ${_rateLabel(format.sampleRateHz)}${format.channelCount == null ? '' : ' / ${format.channelCount} ch'}')
         .join(', ');
   }
 

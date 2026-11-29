@@ -127,6 +127,12 @@ class AudioPlaybackFormat {
     if (sourceSampleRateHz != decoderSampleRateHz) {
       return 'Resampled — decoder rate differs from the source';
     }
+    if (sourceChannels != null && decoderChannels == null) {
+      return 'Unverified — decoder channel layout unavailable';
+    }
+    if (sourceChannels == null && decoderChannels != null) {
+      return 'Unverified — source channel layout unavailable';
+    }
     if (sourceChannels != null &&
         decoderChannels != null &&
         sourceChannels != decoderChannels) {
@@ -149,14 +155,14 @@ class AudioPlaybackFormat {
   static bool? _losslessStatus(String codec, String extension) {
     const losslessTokens = {
       'flac', 'alac', 'ape', 'wavpack', 'wv', 'tta', 'tak', 'shorten',
-      'shn', 'trueaudio', 'pcm', 'dsd', 'dsf', 'dff', 'truehd', 'mlp', 'wma lossless',
+      'shn', 'trueaudio', 'pcm', 'audio/raw', 'dsd', 'dsf', 'dff', 'truehd', 'mlp', 'wma lossless', 'dts-hd ma', 'dts hd master audio',
     };
     const losslessExtensions = {
       'flac', 'ape', 'wv', 'tta', 'tak', 'shn', 'dsf', 'dff', 'aiff', 'aif',
     };
     const lossyTokens = {
       'mp3', 'mpeg audio layer 3', 'aac', 'he-aac', 'opus', 'vorbis',
-      'wma', 'ac3', 'eac3', 'mp2', 'amr', 'speex', 'sbc',
+      'ac3', 'eac3', 'mp2', 'amr', 'speex', 'sbc',
     };
     if (losslessTokens.any(codec.contains)) return true;
     if (lossyTokens.any(codec.contains)) return false;

@@ -66,6 +66,8 @@ void main() {
         AudioPlaybackFormat.inspect(sourceExtension: 'wma').lossless,
         isNull,
       );
+      expect(AudioPlaybackFormat.inspect(sourceCodec: 'WMA').lossless, isNull);
+      expect(AudioPlaybackFormat.inspect(sourceCodec: 'audio/raw').lossless, isTrue);
       expect(
         AudioPlaybackFormat.inspect(sourceCodec: 'ALAC').lossless,
         isTrue,
@@ -94,6 +96,11 @@ void main() {
         decoderChannels: 2,
       );
       expect(resampled.canRequestBitPerfect, isFalse);
+      final unknownChannels = AudioPlaybackFormat.inspect(
+        sourceCodec: 'FLAC', sourceBitDepth: 24, sourceSampleRateHz: 96000,
+        sourceChannels: 2, decoderSampleFormat: 's24', decoderSampleRateHz: 96000,
+      );
+      expect(unknownChannels.decoderPrecisionLabel, contains('channel layout unavailable'));
     });
 
     test('does not infer unknown source or decoder properties', () {
