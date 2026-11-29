@@ -106,6 +106,7 @@ class FloatingNavigationDock extends StatelessWidget {
             radius: BorderRadius.circular(32),
             refractive: true,
             intensity: 1.0 - dockT,
+            fillOpacity: 0.82,
             child: Padding(
               key: const ValueKey('navigation-dock-tabs-capsule'),
               padding: const EdgeInsets.all(5),
@@ -239,7 +240,7 @@ class FloatingNavigationDock extends StatelessWidget {
           : MainAxisAlignment.end,
       children: [
         for (var index = 0; index < segments.length; index++) ...[
-          if (index > 0) const SizedBox(width: 10),
+          if (index > 0) const SizedBox(width: 8),
           segments[index],
         ],
       ],
@@ -254,7 +255,7 @@ class FloatingNavigationDock extends StatelessWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
         child: content,
       ),
     );
@@ -387,6 +388,7 @@ class _MusicDockButtonState extends State<_MusicDockButton> {
             radius: BorderRadius.circular(32),
             refractive: true,
             intensity: widget.glassIntensity,
+            fillOpacity: 0.82,
             child: Material(
               color: Colors.transparent,
               shape: const CircleBorder(),
