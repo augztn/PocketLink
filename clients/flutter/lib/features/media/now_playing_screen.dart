@@ -877,16 +877,17 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
           final title = value(metadata?.title ?? _track.title);
           final artist = value(metadata?.artist ?? _track.artist);
+          final sourceTrack = _player.state.track.audio;
           final decoderParams = _player.state.audioParams;
           final pathExtension = _track.path.contains('.')
               ? _track.path.split('.').last
               : null;
           final playbackFormat = AudioPlaybackFormat.inspect(
-            sourceCodec: metadata?.codec ?? metadata?.codecMime,
+            sourceCodec: metadata?.codec ?? metadata?.codecMime ?? sourceTrack.codec,
             sourceExtension: metadata?.fileExtension ?? pathExtension,
             sourceBitDepth: metadata?.bitDepth,
-            sourceSampleRateHz: metadata?.sampleRateHz,
-            sourceChannels: metadata?.channels,
+            sourceSampleRateHz: metadata?.sampleRateHz ?? sourceTrack.samplerate,
+            sourceChannels: metadata?.channels ?? sourceTrack.channelscount ?? sourceTrack.audiochannels,
             decoderSampleFormat: decoderParams.format,
             decoderSampleRateHz: decoderParams.sampleRate,
             decoderChannels: decoderParams.channelCount,
@@ -896,7 +897,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             MediaInfoRow('Container', value(metadata?.fileExtension)),
             MediaInfoRow(
               'Codec',
-              pending ? 'Reading…' : value(metadata?.codec),
+              pending ? 'Reading…' : value(metadata?.codec ?? sourceTrack.codec),
             ),
             MediaInfoRow('Codec MIME', value(metadata?.codecMime)),
             MediaInfoRow('Source MIME', value(metadata?.sourceMime)),
@@ -910,17 +911,27 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               'Sample rate',
               pending
                   ? 'Reading…'
-                  : metadata?.sampleRateLabel ?? 'Unavailable',
+                  : metadata?.sampleRateLabel ??
+                      (sourceTrack.samplerate == null
+                          ? 'Unavailable'
+                          : sourceTrack.samplerate! >= 1000
+                              ? '${(sourceTrack.samplerate! / 1000).toStringAsFixed(sourceTrack.samplerate! % 1000 == 0 ? 0 : 1)} kHz'
+                              : '${sourceTrack.samplerate} Hz'),
             ),
             MediaInfoRow(
               'Channels',
-              metadata?.channels == null
+              (metadata?.channels ?? sourceTrack.channelscount ?? sourceTrack.audiochannels) == null
                   ? 'Unavailable'
-                  : '${metadata!.channels}',
+                  : '${metadata?.channels ?? sourceTrack.channelscount ?? sourceTrack.audiochannels}',
             ),
             MediaInfoRow(
               'Bitrate',
-              pending ? 'Reading…' : metadata?.bitrateLabel ?? 'Unavailable',
+              pending
+                  ? 'Reading…'
+                  : metadata?.bitrateLabel ??
+                      (sourceTrack.bitrate == null
+                          ? 'Unavailable'
+                          : '${(sourceTrack.bitrate! / 1000).round()} kbps'),
             ),
             MediaInfoRow('Duration', durationLabel(metadata?.durationMs)),
             MediaInfoRow('Source encoding', playbackFormat.losslessLabel),
