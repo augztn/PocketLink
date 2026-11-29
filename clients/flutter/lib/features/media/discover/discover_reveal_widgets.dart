@@ -171,9 +171,13 @@ class _DiscoverCardRevealState extends State<DiscoverCardReveal>
     );
     AppSettings.instance.addListener(_onSettingsChanged);
     if (!alreadySeen && motionEnabled) {
-      Future<void>.delayed(widget.delay, () {
-        if (mounted) _controller.forward();
-      });
+      if (widget.delay == Duration.zero) {
+        _controller.forward();
+      } else {
+        Future<void>.delayed(widget.delay, () {
+          if (mounted) _controller.forward();
+        });
+      }
     }
   }
 
