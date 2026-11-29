@@ -395,10 +395,8 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
                 physics: const NeverScrollableScrollPhysics(),
                 onSelectedItemChanged: (index) {
                   _wheelIndex = index;
-                  if (!_rolling) {
-                    final track = tracks[index % tracks.length];
-                    _setAmbient(track);
-                  }
+                  final track = tracks[index % tracks.length];
+                  _setAmbient(track);
                 },
                 childDelegate: ListWheelChildBuilderDelegate(
                   builder: (context, index) {

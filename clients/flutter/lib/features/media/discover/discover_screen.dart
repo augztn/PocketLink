@@ -1662,8 +1662,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       ));
     }
 
-    final current = PersistentAudioPlayer.instance.currentItem;
-    if (current != null && (current.artworkUrl?.isNotEmpty ?? false)) {
+    final player = PersistentAudioPlayer.instance;
+    final current = player.currentItem;
+    if (player.isActive &&
+        player.isMusic &&
+        current != null &&
+        (current.artworkUrl?.isNotEmpty ?? false)) {
       final track = DiscoverTrack(
         videoId: current.lyricsVideoId ?? current.path,
         title: current.title,
@@ -1677,7 +1681,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         queue: [track],
         label: 'NOW PLAYING',
         title: track.title,
-        ctaLabel: PersistentAudioPlayer.instance.isPlaying ? 'Pause' : 'Play',
+        ctaLabel: player.isPlaying ? 'Pause' : 'Play',
       ));
     }
 
