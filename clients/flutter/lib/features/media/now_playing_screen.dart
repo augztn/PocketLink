@@ -844,6 +844,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           final pending = metadataSnapshot.connectionState == ConnectionState.waiting;
           String value(String? item) =>
               item == null || item.trim().isEmpty ? 'Unavailable' : item;
+          String durationLabel(int? milliseconds) {
+            if (milliseconds == null || milliseconds <= 0) return 'Unavailable';
+            final duration = Duration(milliseconds: milliseconds);
+            final hours = duration.inHours;
+            final minutes = duration.inMinutes.remainder(60);
+            final seconds = duration.inSeconds.remainder(60);
+            final mm = minutes.toString().padLeft(2, '0');
+            final ss = seconds.toString().padLeft(2, '0');
+            return hours > 0 ? '$hours:$mm:$ss' : '$mm:$ss';
+          }
           return AlertDialog(
             backgroundColor: const Color(0xFF1C1C1E),
             title: const Text('Track details', style: TextStyle(color: Colors.white)),
@@ -863,12 +873,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   MediaInfoRow('Sample rate', pending ? 'Reading…' : metadata?.sampleRateLabel ?? 'Unavailable'),
                   MediaInfoRow('Channels', metadata?.channels == null ? 'Unavailable' : '${metadata!.channels}'),
                   MediaInfoRow('Bitrate', pending ? 'Reading…' : metadata?.bitrateLabel ?? 'Unavailable'),
-                  MediaInfoRow(
-                    'Duration',
-                    metadata?.durationMs == null
-                        ? 'Unavailable'
-                        : _formatDuration(Duration(milliseconds: metadata!.durationMs!)),
-                  ),
+                  MediaInfoRow('Duration', durationLabel(metadata?.durationMs)),
                   const Divider(color: Colors.white12),
                   MediaInfoRow('Album artist', value(metadata?.albumArtist)),
                   MediaInfoRow('Genre', value(metadata?.genre)),
