@@ -917,43 +917,139 @@ class MochyMiniScreenBlurPreview extends StatelessWidget {
   }
 }
 
-class MochyElementBlurDot extends StatefulWidget {
-  const MochyElementBlurDot({required this.strength, super.key});
-  final double strength;
+
+typedef _VisiblePreviewBuilder = Widget Function(BuildContext context, AnimationController controller);
+
+/// Runs looping preview motion only while its own render box intersects the
+/// nearest scroll viewport and the app is in the foreground.
+class _MochyVisibleTicker extends StatefulWidget {
+  const _MochyVisibleTicker({
+    required this.duration,
+    required this.builder,
+    this.active = true,
+    this.reverse = false,
+  });
+
+  final Duration duration;
+  final _VisiblePreviewBuilder builder;
+  final bool active;
+  final bool reverse;
 
   @override
-  State<MochyElementBlurDot> createState() => _MochyElementBlurDotState();
+  State<_MochyVisibleTicker> createState() => _MochyVisibleTickerState();
 }
 
-class _MochyElementBlurDotState extends State<MochyElementBlurDot> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+class _MochyVisibleTickerState extends State<_MochyVisibleTicker>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final AnimationController _controller = AnimationController(vsync: this, duration: widget.duration);
+  final GlobalKey _previewKey = GlobalKey();
+  ScrollPosition? _scrollPosition;
+  AppLifecycleState _lifecycleState = AppLifecycleState.resumed;
+  bool _visible = true;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _attachAndCheck());
   }
 
   @override
-  void didUpdateWidget(covariant MochyElementBlurDot oldWidget) {
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _attachAndCheck();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MochyVisibleTicker oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.strength != widget.strength) setState(() {});
+    if (oldWidget.duration != widget.duration) _controller.duration = widget.duration;
+    if (oldWidget.active != widget.active || oldWidget.reverse != widget.reverse) _updateTicker();
+  }
+
+  void _attachAndCheck() {
+    if (!mounted) return;
+    final nextPosition = Scrollable.maybeOf(context)?.position;
+    if (nextPosition != _scrollPosition) {
+      _scrollPosition?.removeListener(_scheduleCheck);
+      _scrollPosition = nextPosition;
+      _scrollPosition?.addListener(_scheduleCheck);
+    }
+    _checkVisibility();
+  }
+
+  void _scheduleCheck() {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkVisibility());
+  }
+
+  void _checkVisibility() {
+    if (!mounted) return;
+    final preview = _previewKey.currentContext?.findRenderObject();
+    final viewport = Scrollable.maybeOf(context)?.context.findRenderObject();
+    if (preview is RenderBox && viewport is RenderBox) {
+      final previewRect = preview.localToGlobal(Offset.zero) & preview.size;
+      final viewportRect = viewport.localToGlobal(Offset.zero) & viewport.size;
+      _visible = previewRect.overlaps(viewportRect);
+    } else {
+      _visible = true;
+    }
+    _updateTicker();
+  }
+
+  void _updateTicker() {
+    if (!mounted) return;
+    final shouldRun = widget.active &&
+        _visible &&
+        _lifecycleState == AppLifecycleState.resumed &&
+        TickerMode.of(context);
+    if (shouldRun && !_controller.isAnimating) {
+      _controller.repeat(reverse: widget.reverse);
+    } else if (!shouldRun && _controller.isAnimating) {
+      _controller.stop();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _lifecycleState = state;
+    _updateTicker();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _scrollPosition?.removeListener(_scheduleCheck);
     _controller.dispose();
     super.dispose();
   }
 
   @override
+  Widget build(BuildContext context) => SizedBox(
+        key: _previewKey,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) => widget.builder(context, _controller),
+        ),
+      );
+}
+
+class MochyElementBlurDot extends StatelessWidget {
+  const MochyElementBlurDot({required this.strength, super.key});
+  final double strength;
+
+  @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(color: PocketLinkDesignTokens.settingsPreviewWell, borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsPreviewRadius)),
+        decoration: BoxDecoration(
+          color: PocketLinkDesignTokens.settingsPreviewWell,
+          borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsPreviewRadius),
+        ),
         child: RepaintBoundary(
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) {
-              final blur = widget.strength.clamp(0.0, 4.0) * (1 - _controller.value) * 2;
+          child: _MochyVisibleTicker(
+            duration: const Duration(milliseconds: 1600),
+            active: strength > 0,
+            reverse: true,
+            builder: (context, controller) {
+              final blur = strength.clamp(0.0, 4.0) * (1 - controller.value) * 2;
               return Center(
                 child: ImageFiltered(
                   imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
@@ -966,56 +1062,25 @@ class _MochyElementBlurDotState extends State<MochyElementBlurDot> with SingleTi
       );
 }
 
-class MochyAnimationRail extends StatefulWidget {
+class MochyAnimationRail extends StatelessWidget {
   const MochyAnimationRail({required this.speed, required this.enabled, super.key});
   final double speed;
   final bool enabled;
 
   @override
-  State<MochyAnimationRail> createState() => _MochyAnimationRailState();
-}
-
-class _MochyAnimationRailState extends State<MochyAnimationRail> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  Duration get _duration => Duration(milliseconds: (1500 / widget.speed.clamp(0.5, 2.0)).round());
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(vsync: this, duration: _duration);
-    if (widget.enabled) _controller.repeat(reverse: true);
-  }
-
-  @override
-  void didUpdateWidget(covariant MochyAnimationRail oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.speed != widget.speed) _controller.duration = _duration;
-    if (oldWidget.enabled != widget.enabled) {
-      if (widget.enabled) {
-        _controller.repeat(reverse: true);
-      } else {
-        _controller.stop();
-        _controller.value = 0.5;
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(color: PocketLinkDesignTokens.settingsPreviewWell, borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsPreviewRadius)),
+        decoration: BoxDecoration(
+          color: PocketLinkDesignTokens.settingsPreviewWell,
+          borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsPreviewRadius),
+        ),
         child: RepaintBoundary(
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) => LayoutBuilder(
+          child: _MochyVisibleTicker(
+            duration: Duration(milliseconds: (1500 / speed.clamp(0.5, 2.0)).round()),
+            active: enabled,
+            reverse: true,
+            builder: (context, controller) => LayoutBuilder(
               builder: (context, constraints) {
-                final progress = widget.enabled ? Curves.easeInOut.transform(_controller.value) : 0.5;
+                final progress = enabled ? Curves.easeInOut.transform(controller.value) : 0.5;
                 return Stack(
                   alignment: Alignment.centerLeft,
                   children: [
