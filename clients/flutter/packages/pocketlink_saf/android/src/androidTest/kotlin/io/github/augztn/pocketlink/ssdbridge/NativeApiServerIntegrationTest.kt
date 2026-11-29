@@ -506,6 +506,66 @@ class NativeApiServerIntegrationTest {
         }
     }
 
+    @Test
+    fun audioMetadataEndpointReturnsSourceTrackProperties() {
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val context = object : ContextWrapper(appContext) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                appContext.getSharedPreferences("audio-metadata-test-$name", mode)
+        }
+        val root = File(context.cacheDir, "audio-metadata-test-${UUID.randomUUID()}").apply {
+            check(mkdirs())
+        }
+        val sampleRate = 44_100
+        val channels = 2
+        val bitsPerSample = 16
+        val pcmBytes = sampleRate * channels * (bitsPerSample / 8)
+        val header = java.nio.ByteBuffer.allocate(44)
+            .order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .apply {
+                put("RIFF".toByteArray())
+                putInt(36 + pcmBytes)
+                put("WAVE".toByteArray())
+                put("fmt ".toByteArray())
+                putInt(16)
+                putShort(1)
+                putShort(channels.toShort())
+                putInt(sampleRate)
+                putInt(sampleRate * channels * (bitsPerSample / 8))
+                putShort((channels * (bitsPerSample / 8)).toShort())
+                putShort(bitsPerSample.toShort())
+                put("data".toByteArray())
+                putInt(pcmBytes)
+            }.array()
+        File(root, "metadata-test.wav").writeBytes(header + ByteArray(pcmBytes))
+        val credentials = ServerCredentials(context)
+        val password = "audio-metadata-test-password"
+        credentials.setPassword(password)
+        val authorization = "Basic " + Base64.encodeToString(
+            "admin:$password".toByteArray(), Base64.NO_WRAP
+        )
+        val server = NativeApiServer(context, credentials, 0, "0.0.0.0", root)
+        server.start(30_000, false)
+        try {
+            val response = request(
+                server.listeningPort,
+                "/api/media/audio-metadata?path=metadata-test.wav",
+                authorization
+            )
+            assertEquals(200, response.first)
+            assertTrue(response.second.contains("\\"file_name\\":\\"metadata-test.wav\\""))
+            assertTrue(response.second.contains("\\"codec_mime\\":\\"audio/raw\\""))
+            assertTrue(response.second.contains("\\"sample_rate_hz\\":44100"))
+            assertTrue(response.second.contains("\\"channels\\":2"))
+            assertTrue(response.second.contains("\\"file_size_bytes\\":"))
+        } finally {
+            server.stop()
+            root.deleteRecursively()
+            context.getSharedPreferences("audio-metadata-test-pocketlink-auth", Context.MODE_PRIVATE)
+                .edit().clear().commit()
+        }
+    }
+
     private fun multipartBody(name: String, content: ByteArray): ByteArray {
         val prefix = (
             "--pocketlink-test-boundary\r\n" +
