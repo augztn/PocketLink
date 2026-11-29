@@ -134,6 +134,24 @@ void main() {
         ),
         isFalse,
       );
+      expect(
+        format.canRequestBitPerfectWith(
+          outputSampleFormat: 's24',
+          outputSampleRateHz: 96000,
+          outputChannels: 2,
+          playbackRate: 1.25,
+        ),
+        isFalse,
+      );
+      expect(
+        format.canRequestBitPerfectWith(
+          outputSampleFormat: 's24',
+          outputSampleRateHz: 96000,
+          outputChannels: 2,
+          playerVolume: 80,
+        ),
+        isFalse,
+      );
       final unknownChannels = AudioPlaybackFormat.inspect(
         sourceCodec: 'FLAC', sourceBitDepth: 24, sourceSampleRateHz: 96000,
         sourceChannels: 2, decoderSampleFormat: 's24', decoderSampleRateHz: 96000,

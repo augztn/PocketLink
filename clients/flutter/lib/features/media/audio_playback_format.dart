@@ -103,7 +103,17 @@ class AudioPlaybackFormat {
     required String? outputSampleFormat,
     required int? outputSampleRateHz,
     required int? outputChannels,
+    double playbackRate = 1.0,
+    double playbackPitch = 1.0,
+    double playerVolume = 100.0,
   }) {
+    if ((playbackRate - 1.0).abs() > 0.0001 ||
+        (playbackPitch - 1.0).abs() > 0.0001) {
+      return 'Playback rate or pitch processing is active';
+    }
+    if (playerVolume < 99.999) {
+      return 'Software volume scaling is active';
+    }
     if (lossless != true) {
       return lossless == false
           ? 'Lossy source — original information is already discarded'
@@ -135,7 +145,15 @@ class AudioPlaybackFormat {
     required String? outputSampleFormat,
     required int? outputSampleRateHz,
     required int? outputChannels,
+    double playbackRate = 1.0,
+    double playbackPitch = 1.0,
+    double playerVolume = 100.0,
   }) {
+    if ((playbackRate - 1.0).abs() > 0.0001 ||
+        (playbackPitch - 1.0).abs() > 0.0001 ||
+        playerVolume < 99.999) {
+      return false;
+    }
     if (lossless != true ||
         sourceBitDepth == null ||
         sourceSampleRateHz == null ||

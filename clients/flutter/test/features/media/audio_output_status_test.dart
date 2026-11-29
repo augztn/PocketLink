@@ -63,6 +63,16 @@ void main() {
       expect(status.systemMixerRateHz, 48000);
     });
 
+    test('asks for a USB DAC before reporting mixer profile availability', () {
+      final noUsb = AudioOutputStatus.fromMap({
+        'connected': true,
+        'isUsbDac': false,
+        'bitPerfectProfiles': [],
+        'androidApi': 35,
+      });
+      expect(noUsb.bitPerfectProfileLabel, 'Connect a USB DAC to inspect mixer profiles');
+    });
+
     test('distinguishes unavailable mixer API from no supported profiles', () {
       final oldAndroid = AudioOutputStatus.fromMap({
         'connected': true,
