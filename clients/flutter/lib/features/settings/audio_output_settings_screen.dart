@@ -172,7 +172,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
                 leading: const Icon(Icons.clear_rounded),
                 onTap: _requesting ? null : _clearPreference,
               ),
-            if (status?.bitPerfectProfiles == null)
+            if (status != null && status.bitPerfectProfiles == null)
               const ListTile(
                 title: Text('Unavailable on this Android version'),
                 subtitle: Text('Android does not expose preferred mixer profiles on this API level.'),
