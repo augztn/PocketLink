@@ -1512,36 +1512,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: TextField(
-                  controller: _settingsSearchController,
-
-                  focusNode: _settingsSearchFocusNode,
-                  onChanged: (value) => setState(() => _settingsSearchQuery = value),
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: 'Search settings',                    prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: _settingsSearchQuery.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: 'Clear search',
-                            onPressed: _clearSettingsSearch,
-                            icon: const Icon(Icons.close_rounded),
-                          ),
-                    filled: true,
-                    fillColor: PocketLinkDesignTokens.searchSurface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-              ),
               Expanded(
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(16, 8, 16, bottomClearance),
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: TextField(
+                        controller: _settingsSearchController,
+                        focusNode: _settingsSearchFocusNode,
+                        onChanged: (value) => setState(
+                          () => _settingsSearchQuery = value,
+                        ),
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          hintText: 'Search settings',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          suffixIcon: _settingsSearchQuery.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  onPressed: _clearSettingsSearch,
+                                  icon: const Icon(Icons.close_rounded),
+                                ),
+                          filled: true,
+                          fillColor: PocketLinkDesignTokens.searchSurface,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(18),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
                     ..._globalSearchResultTiles(),
                     if (_settingsSearchQuery.trim().isEmpty) ..._homeSettingsChildren(),
                   ],
