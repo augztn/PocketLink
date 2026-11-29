@@ -658,7 +658,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (options == null) return const [];
     if (tokens.isEmpty) return options.keys.toList(growable: false);
     const categoryTerms = <String, String>{
-      'appearance': 'appearance visual effects',
+      'appearance': 'appearance visual effects customisation customization',
       'customization': 'customization customisation appearance theme animations motion visual effects blur',
       'navigation': 'navigation bar dock dashboard home fab',
       'storage': 'storage downloads files transfers download location',
@@ -1307,10 +1307,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _categoryTile(id: 'video', icon: Icons.movie_creation_rounded, tint: const Color(0xFFDB79A8), title: 'Video Player'),
      ]),
     _section('Interface', [
-      if (_categoryMatches('navigation'))
-        _categoryTile(id: 'navigation', icon: Icons.tune_rounded, tint: const Color(0xFF60A5FA), title: 'Navigation'),
       if (_categoryMatches('appearance') || _categoryMatches('customization'))
         _categoryTile(id: 'appearance', icon: Icons.palette_rounded, tint: const Color(0xFF8D72E8), title: 'Appearance'),
+      if (_categoryMatches('navigation'))
+        _categoryTile(id: 'navigation', icon: Icons.tune_rounded, tint: const Color(0xFF60A5FA), title: 'Navigation'),
     ]),
     _section('System', [
       if (_categoryMatches('storage'))
