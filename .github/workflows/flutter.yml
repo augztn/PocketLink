@@ -262,7 +262,7 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           set -o pipefail
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37-preview"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "platforms;android-37"
       - name: Generate Android project
         run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
       - name: Update generated Android build toolchain to current stable releases
