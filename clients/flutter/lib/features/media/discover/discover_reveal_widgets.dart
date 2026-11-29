@@ -212,6 +212,7 @@ class _DiscoverCardRevealState extends State<DiscoverCardReveal>
       child: widget.child,
       builder: (context, child) {
         final progress = const Cubic(0.2, 0, 0, 1).transform(_controller.value);
+        if (_controller.isCompleted) return child!;
         return Opacity(
           opacity: progress,
           child: Transform.translate(
