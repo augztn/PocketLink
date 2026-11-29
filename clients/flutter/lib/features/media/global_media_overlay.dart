@@ -602,6 +602,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                 ),
               if (player.isMusic && player.isActive && player.currentItem != null)
                 Positioned.fill(
+                  key: const ValueKey<String>('global-now-playing-overlay'),
                   child: AnimatedBuilder(
                     animation: _nowPlayingController,
                     child: RepaintBoundary(
