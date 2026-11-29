@@ -1016,7 +1016,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'Element blur',
         'lyrics inactive line blur focus soft dot',
         MochyCustomisationIsland(
-          title: 'Element blur',
+          title: 'Lyrics element blur',
           subtitle: 'Softens inactive lyrics lines',
           height: 132,
           preview: MochyElementBlurDot(strength: inactiveBlur),
@@ -1319,6 +1319,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 MochyGesturePreview(
                   leftAction: _settings.musicButtonSwipeLeftAction,
                   rightAction: _settings.musicButtonSwipeRightAction,
+                  enabled: _settings.musicButtonSwipeEnabled,
                 ),
                 SwitchListTile(
                   dense: true,
