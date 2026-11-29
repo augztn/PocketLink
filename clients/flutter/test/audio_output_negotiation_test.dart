@@ -54,6 +54,23 @@ void main() {
       expect(result.exactSourceMatch, isTrue);
     });
 
+    test('chooses a closer higher rate instead of needlessly downsampling', () {
+      final result = AudioOutputNegotiation.recommend(
+        source: source(24, 88200),
+        output: output(bits: [24], rates: [48000, 96000]),
+      );
+      expect(result.sampleRateHz, 96000);
+      expect(result.explanation, contains('sample rate changes from 88200 Hz to 96000 Hz'));
+    });
+
+    test('prefers the higher rate when supported rates are equally distant', () {
+      final result = AudioOutputNegotiation.recommend(
+        source: source(24, 96000),
+        output: output(bits: [24], rates: [48000, 144000]),
+      );
+      expect(result.sampleRateHz, 144000);
+    });
+
     test('selects the highest available container that can retain source precision', () {
       final result = AudioOutputNegotiation.recommend(
         source: source(24, 96000),
