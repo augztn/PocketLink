@@ -26,9 +26,19 @@ internal class UsbAudioOutputMonitor(
     private val audioManager = appContext.getSystemService(AudioManager::class.java)
     private val callback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) = publish()
-        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = publish()
+        override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) {
+            if (Build.VERSION.SDK_INT >= 34) {
+                val attributes = mediaAudioAttributes()
+                removedDevices.filter { it.type in USB_TYPES }.forEach { device ->
+                    runCatching { audioManager?.clearPreferredMixerAttributes(attributes, device) }
+                    configuredBitPerfectDevices.remove(device.id)
+                }
+            }
+            publish()
+        }
     }
     private var started = false
+    private val configuredBitPerfectDevices = mutableMapOf<Int, AudioDeviceInfo>()
 
     fun start() {
         if (started) return
@@ -39,8 +49,21 @@ internal class UsbAudioOutputMonitor(
     fun close() {
         if (!started) return
         started = false
+        if (Build.VERSION.SDK_INT >= 34) {
+            val attributes = mediaAudioAttributes()
+            configuredBitPerfectDevices.values.forEach { device ->
+                runCatching { audioManager?.clearPreferredMixerAttributes(attributes, device) }
+            }
+            configuredBitPerfectDevices.clear()
+        }
         try { audioManager?.unregisterAudioDeviceCallback(callback) } catch (_: RuntimeException) { }
     }
+
+    private fun mediaAudioAttributes(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
 
     fun snapshot(): Map<String, Any?> {
         val manager = audioManager
@@ -192,10 +215,14 @@ internal class UsbAudioOutputMonitor(
         }.getOrNull()
             ?: return mapOf("success" to false, "reason" to "The USB DAC is no longer connected.")
         return runCatching {
-            val attributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build()
+            val attributes = mediaAudioAttributes()
+            val expectedRoute = manager.getAudioDevicesForAttributes(attributes)
+            if (expectedRoute.none { it.id == device.id }) {
+                return mapOf(
+                    "success" to false,
+                    "reason" to "Android does not currently expect media playback to route to this USB DAC."
+                )
+            }
             val profile = manager.getSupportedMixerAttributes(device).firstOrNull { candidate ->
                 val format = candidate.format
                 candidate.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT &&
@@ -208,6 +235,7 @@ internal class UsbAudioOutputMonitor(
             )
             val accepted = manager.setPreferredMixerAttributes(attributes, device, profile)
             val applied = manager.getPreferredMixerAttributes(attributes, device)
+            if (accepted) configuredBitPerfectDevices[device.id] = device
             mapOf(
                 "success" to accepted,
                 "preferenceVerified" to (applied == profile),
@@ -234,11 +262,8 @@ internal class UsbAudioOutputMonitor(
         }.getOrNull()
             ?: return mapOf("success" to false, "reason" to "The USB DAC is no longer connected.")
         return runCatching {
-            val attributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build()
-            manager.clearPreferredMixerAttributes(attributes, device)
+            manager.clearPreferredMixerAttributes(mediaAudioAttributes(), device)
+            configuredBitPerfectDevices.remove(device.id)
             mapOf("success" to true, "reason" to "Android's preferred mixer profile was cleared.")
         }.getOrElse { error ->
             mapOf("success" to false, "reason" to (error.message ?: "Could not clear the mixer preference."))
