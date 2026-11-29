@@ -78,7 +78,6 @@ class _ServerApiTransport {
         final queueStopwatch = Stopwatch()..start();
         final requestId = AppLogger.nextEventId('http');
         options.extra['pocketlink.requestId'] = requestId;
-        options.extra['pocketlink.queryKey'] = _diagnosticQueryKey(options);
         final priority = options.extra['pocketlink.priority'];
         final lane = priority == 'telemetry'
             ? 'telemetry'
@@ -113,7 +112,6 @@ class _ServerApiTransport {
           'route': options.uri.path,
           'method': options.method,
           'path': options.uri.path,
-          'queryKey': options.extra['pocketlink.queryKey'],
           'queueWaitMs': options.extra['pocketlink.queueWaitMs'],
           'retry': options.extra['pocketlink.retryCount'] ?? 0,
           'concurrencyLimit': lane == 'core'
@@ -140,7 +138,6 @@ class _ServerApiTransport {
           'status': response.statusCode,
           'durationMs': stopwatch?.elapsedMilliseconds,
           'queueWaitMs': options.extra['pocketlink.queueWaitMs'],
-          'queryKey': options.extra['pocketlink.queryKey'],
           'retry': options.extra['pocketlink.retryCount'] ?? 0,
         });
         handler.next(response);
@@ -177,7 +174,6 @@ class _ServerApiTransport {
             'status': error.response?.statusCode,
             'durationMs': stopwatch?.elapsedMilliseconds,
             'queueWaitMs': failedOptions.extra['pocketlink.queueWaitMs'],
-            'queryKey': failedOptions.extra['pocketlink.queryKey'],
             'retry': failedOptions.extra['pocketlink.retryCount'] ?? 0,
             'cancelled': false,
           });
@@ -249,26 +245,6 @@ class _ServerApiTransport {
 
   Dio get client => _dio;
 
-String _diagnosticQueryKey(RequestOptions options) {
-    final entries = options.queryParameters.entries.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
-    final encoded = jsonEncode(entries.map((entry) => [
-      entry.key,
-      entry.value,
-    ]).toList(growable: false));
-    final requestIdentity = '${options.uri.path}?$encoded';
-    return _stableDiagnosticHash(requestIdentity);
-  }
-
-String _stableDiagnosticHash(String value) {
-    var hash = 0x811c9dc5;
-    for (final unit in value.codeUnits) {
-      hash ^= unit;
-      hash = (hash * 0x01000193) & 0xffffffff;
-    }
-    return hash.toRadixString(16).padLeft(8, '0');
-  }
-
   Future<T> _sharedRead<T>(
     String resourceKey,
     Future<T> Function() load,
@@ -279,7 +255,6 @@ String _stableDiagnosticHash(String value) {
     if (existing != null) {
       AppLogger.info('API read joined in-flight request', category: 'network', component: 'server_api', fields: {
         'operation': 'shared_read_joined',
-        'resourceKeyHash': _stableDiagnosticHash(resourceKey),
       });
       return existing.then((value) => value as T);
     }
