@@ -1696,7 +1696,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   padding: EdgeInsets.fromLTRB(16, 8, 16, bottomClearance),
                   children: [
                     ..._globalSearchResultTiles(),
-                    if (!_isSearchActive) ..._homeSettingsChildren(),
+                    if (_settingsSearchQuery.trim().isEmpty) ..._homeSettingsChildren(),
                   ],
                 ),
               ),
@@ -1776,7 +1776,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         elevation: 0,
                         flexibleSpace: LayoutBuilder(
                           builder: (context, constraints) {
-                            final progress = ((constraints.maxHeight - kToolbarHeight) /
+                            final topInset = MediaQuery.paddingOf(context).top;
+                            final progress = ((constraints.maxHeight -
+                                        (kToolbarHeight + topInset)) /
                                     (172 - kToolbarHeight))
                                 .clamp(0.0, 1.0);
                             return Stack(
@@ -1922,7 +1924,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           widget.category == null
                               ? [
                                   ..._globalSearchResultTiles(),
-                                  if (!_isSearchActive) ..._homeSettingsChildren(),
+                                  if (_settingsSearchQuery.trim().isEmpty) ..._homeSettingsChildren(),
                                 ]
                               : [
                 if (widget.category != null)
