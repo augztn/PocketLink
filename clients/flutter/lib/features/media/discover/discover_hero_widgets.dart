@@ -299,6 +299,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
 
   @override
   void dispose() {
+    if (_rolling) widget.onRollingChanged(false);
     _wheelController.dispose();
     super.dispose();
   }
