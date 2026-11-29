@@ -127,10 +127,10 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       appBar: PocketLinkAppBar(
         title: const Text('Audio Output', style: TextStyle(fontSize: 20)),
         actions: [
-          IconButton(
-            tooltip: 'Refresh audio devices',
+          PocketLinkAppBarAction(
+            label: 'Refresh audio devices',
+            icon: Icons.refresh_rounded,
             onPressed: _loading ? null : _refresh,
-            icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
