@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -1127,6 +1128,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 const SmokedGlassPopoverMenuItem(value: 'show_folder', label: 'Show in folder', icon: Icons.folder_open_rounded),
               if (widget.api != null || _track.localPath != null)
                 const SmokedGlassPopoverMenuItem(value: 'file_info', label: 'File info', icon: Icons.info_outline_rounded),
+              const SmokedGlassPopoverMenuItem(value: 'audio_output', label: 'Audio output', icon: Icons.volume_up_rounded),
               const SmokedGlassPopoverMenuItem(value: 'sleep_timer', label: 'Sleep timer', icon: Icons.bedtime_outlined),
               if (widget.api != null)
                 const SmokedGlassPopoverMenuItem(value: 'download', label: 'Download track', icon: Icons.download_rounded),
@@ -1145,6 +1147,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 case 'add_queue': unawaited(_runOption(TrackOptionAction.addToQueue)); break;
                 case 'show_folder': unawaited(_runOption(TrackOptionAction.showInFolder)); break;
                 case 'file_info': unawaited(_runOption(TrackOptionAction.fileInfo)); break;
+                case 'audio_output': unawaited(_showAudioOutput()); break;
                 case 'sleep_timer': unawaited(_runOption(TrackOptionAction.sleepTimer)); break;
                 case 'download': unawaited(_runOption(TrackOptionAction.download)); break;
                 case 'remove_cache': unawaited(_runOption(TrackOptionAction.removeFromCache)); break;
@@ -2002,6 +2005,20 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         ]),
       );
 
+  /// Compact Poster transport: Mochy's style keeps the cover and performed text
+  /// dominant, while retaining PocketLink's seek and transport controls.
+  Widget _posterPlayerChrome() => Padding(
+        padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _timeline(),
+            const SizedBox(height: 4),
+            _transport(),
+          ],
+        ),
+      );
+
   /// One persistent lower chrome instance shared by Artwork and Lyrics modes.
   Widget _playerChrome() => Padding(
         padding: const EdgeInsets.only(bottom: 12),
@@ -2056,17 +2073,28 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   }
 
   Widget _posterPlayerLayout(double contentOpacity) {
-    final media = MediaQuery.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final available = (constraints.maxHeight - _playerChromeHeight - 220)
-            .clamp(160.0, 360.0)
-            .toDouble();
-        final artSize = media.size.width * 0.74 < available
-            ? media.size.width * 0.74
-            : available;
+        final size = constraints.biggest;
+        final landscape = size.width > size.height;
+        final bottomInset = MediaQuery.paddingOf(context).bottom;
+        final unit = landscape ? size.height : size.width;
+        final center = landscape
+            ? Offset(unit * 0.04, unit * 0.30)
+            : Offset(unit * 0.13, unit * 0.06);
+        final radius = unit * (landscape ? 0.953 : 1.14);
+        final diameter = radius * 2;
+        final textTop = landscape
+            ? 18.0 + 43.0 + 42.0 + 18.0
+            : (unit * 1.24).clamp(0.0, size.height * 0.60).toDouble();
+        final textLeft = landscape
+            ? (unit * 1.08).clamp(size.width * 0.48, size.width * 0.72).toDouble()
+            : 28.0;
+        final textRight = landscape ? 24.0 : 22.0 + 66.0 + 16.0;
+
         return Stack(
           fit: StackFit.expand,
+          clipBehavior: Clip.hardEdge,
           children: [
             Positioned.fill(child: _ambientBackground()),
             Positioned.fill(
@@ -2074,77 +2102,218 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Colors.black.withValues(alpha: 0.34), Colors.transparent, Colors.black.withValues(alpha: 0.58)],
-                      stops: const [0, 0.42, 1],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.16),
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.64),
+                      ],
+                      stops: const [0, 0.48, 1],
                     ),
                   ),
                 ),
               ),
             ),
-            SafeArea(
-              child: Column(
-                children: [
-                  const SizedBox(height: 10),
-                  Text(
-                    'POSTER',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.72),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 2.2,
+
+            // Mochy's Poster cover: an oversized disc cropped by the player
+            // viewport, rather than a centered album-art tile.
+            Positioned(
+              left: center.dx - radius,
+              top: center.dy - radius,
+              width: diameter,
+              height: diameter,
+              child: KeyedSubtree(
+                key: widget.artworkTargetKey,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 820),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: child,
+                  ),
+                  child: ClipOval(
+                    key: ValueKey(_trackIdentity),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        TrackArtworkView(
+                          bytes: _artworkKey == _trackKey ? _artwork : null,
+                          artworkUrl: _track.artworkUrl,
+                          fallbackColors: _trackPalette,
+                          fallbackIconSize: 90,
+                          fit: BoxFit.cover,
+                          borderRadius: BorderRadius.zero,
+                        ),
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(
+                              colors: [
+                                Colors.transparent,
+                                Colors.black.withValues(alpha: 0.28),
+                              ],
+                              stops: const [0.78, 1],
+                            ),
+                          ),
+                        ),
+                        if (_artworkLoading)
+                          Positioned.fill(
+                            child: PocketLinkSkeleton(
+                              child: ColoredBox(
+                                color: Colors.white.withValues(alpha: 0.10),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: Center(
-                      child: SizedBox.square(
-                        dimension: artSize,
-                        child: KeyedSubtree(
-                          key: widget.artworkTargetKey,
+                ),
+              ),
+            ),
+
+            // Fine circular progress rim follows the same oversized cover
+            // geometry. Seeking remains available through PocketLink's
+            // existing full-width scrubber in the persistent player chrome.
+            Positioned.fill(
+              child: IgnorePointer(
+                child: StreamBuilder<Duration>(
+                  stream: _player.stream.position,
+                  initialData: _player.state.position,
+                  builder: (context, snapshot) {
+                    final position = snapshot.data ?? Duration.zero;
+                    final duration = _player.state.duration;
+                    final ringProgress = duration > Duration.zero
+                        ? (position.inMilliseconds / duration.inMilliseconds)
+                            .clamp(0.0, 1.0)
+                            .toDouble()
+                        : 0.0;
+                    return CustomPaint(
+                      painter: _PosterCoverRingPainter(
+                        center: center,
+                        radius: radius,
+                        progress: ringProgress,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+
+            Positioned(
+              top: MediaQuery.paddingOf(context).top + 16,
+              right: landscape ? 20 : 22,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _roundAction(
+                    icon: _isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+                    tooltip: _isFavorite ? 'Remove favorite' : 'Favorite',
+                    foreground: _isFavorite ? const Color(0xFFFFD66B) : Colors.white,
+                    onTap: () => unawaited(_toggleFavorite()),
+                    contentOpacity: contentOpacity,
+                  ),
+                  const SizedBox(width: 8),
+                  _moreMenuButton(contentOpacity: contentOpacity),
+                ],
+              ),
+            ),
+
+            Positioned(
+              left: textLeft,
+              right: textRight,
+              top: textTop,
+              bottom: 124 + bottomInset + (landscape ? 18 : 24),
+              child: StreamBuilder<Duration>(
+                stream: _player.stream.position,
+                initialData: _player.state.position,
+                builder: (context, snapshot) {
+                  final positionMs = snapshot.data?.inMilliseconds ??
+                      _player.state.position.inMilliseconds;
+                  final lines = _activeLyrics?.synced == true
+                      ? _activeLyrics!.lines
+                      : const <LyricsLine>[];
+                  final activeIndex = lines.lastIndexWhere(
+                    (line) => line.timeMs <= positionMs,
+                  );
+                  final lyric = activeIndex >= 0 ? lines[activeIndex].text : null;
+                  final headline = lyric?.trim().isNotEmpty == true
+                      ? lyric!.trim()
+                      : _fileName;
+                  final fontSize = (unit * (landscape ? 0.095 : 0.12))
+                      .clamp(landscape ? 28.0 : 34.0, landscape ? 46.0 : 56.0)
+                      .toDouble();
+                  return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => unawaited(_showTrackLyrics()),
+                    child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.bottomLeft,
                           child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 560),
-                            switchInCurve: Curves.easeOutBack,
+                            duration: const Duration(milliseconds: 820),
+                            switchInCurve: Curves.easeOutCubic,
                             switchOutCurve: Curves.easeInCubic,
                             transitionBuilder: (child, animation) => FadeTransition(
                               opacity: animation,
-                              child: ScaleTransition(
-                                scale: Tween<double>(begin: 0.90, end: 1).animate(animation),
+                              child: SlideTransition(
+                                position: Tween<Offset>(
+                                  begin: const Offset(0, 0.12),
+                                  end: Offset.zero,
+                                ).animate(animation),
                                 child: child,
                               ),
                             ),
-                            child: ClipOval(
-                              key: ValueKey(_trackIdentity),
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  TrackArtworkView(
-                                    bytes: _artworkKey == _trackKey ? _artwork : null,
-                                    artworkUrl: _track.artworkUrl,
-                                    fallbackColors: _trackPalette,
-                                    fallbackIconSize: 72,
-                                    fit: BoxFit.cover,
-                                    borderRadius: BorderRadius.zero,
-                                  ),
-                                  if (_artworkLoading)
-                                    Positioned.fill(
-                                      child: PocketLinkSkeleton(
-                                        child: ColoredBox(color: Colors.white.withValues(alpha: 0.12)),
-                                      ),
-                                    ),
-                                ],
+                            child: Text(
+                              headline,
+                              key: ValueKey(headline),
+                              maxLines: 4,
+                              overflow: TextOverflow.fade,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: fontSize,
+                                height: 0.98,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -1.4,
                               ),
                             ),
                           ),
                         ),
                       ),
+                      SizedBox(height: landscape ? 8 : 12),
+                      Text(
+                        resolveMediaArtist(
+                          artist: _track.artist,
+                          title: _track.title,
+                          path: _track.path,
+                          fallback: _folderName,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.72),
+                          fontSize: landscape ? 12 : 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _fileName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.90),
+                          fontSize: landscape ? 17 : 19,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  _playerDetails(contentOpacity: contentOpacity),
-                  const SizedBox(height: _playerChromeHeight),
-                ],
+                  );
+                },
               ),
             ),
           ],
@@ -2478,7 +2647,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   top: false,
                   child: Opacity(
                     opacity: contentOpacity,
-                    child: _playerChrome(),
+                    child: AppSettings.instance.nowPlayingPlayerStyle == 'poster'
+                        ? _posterPlayerChrome()
+                        : _playerChrome(),
                   ),
                 ),
               ),
@@ -2501,6 +2672,42 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   }
 }
 
+
+class _PosterCoverRingPainter extends CustomPainter {
+  const _PosterCoverRingPainter({
+    required this.center,
+    required this.radius,
+    required this.progress,
+  });
+
+  final Offset center;
+  final double radius;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    final track = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..color = Colors.white.withValues(alpha: 0.24);
+    final played = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.8
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white.withValues(alpha: 0.92);
+    canvas.drawArc(rect, -math.pi / 2, math.pi * 2, false, track);
+    if (progress > 0) {
+      canvas.drawArc(rect, -math.pi / 2, math.pi * 2 * progress, false, played);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PosterCoverRingPainter oldDelegate) =>
+      oldDelegate.center != center ||
+      oldDelegate.radius != radius ||
+      oldDelegate.progress != progress;
+}
 
 class _ArtworkTitleMarquee extends StatefulWidget {
   const _ArtworkTitleMarquee({required this.text, required this.style});
