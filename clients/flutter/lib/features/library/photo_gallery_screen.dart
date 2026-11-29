@@ -290,7 +290,11 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
   );
 
   void openViewer(List<_Photo> items, int index) {
-    Navigator.push(context, MaterialPageRoute<void>(builder: (_) => _PhotoViewer(
+    Navigator.push(context, MaterialPageRoute<void>(
+      settings: const RouteSettings(
+        name: PocketLinkRouteNames.fullScreenPhotoViewer,
+      ),
+      builder: (_) => _PhotoViewer(
       photos: items, index: index, api: widget.api,
       favorite: (p) => favorites.contains(p.id),
       onFavorite: _toggleFavorite,
