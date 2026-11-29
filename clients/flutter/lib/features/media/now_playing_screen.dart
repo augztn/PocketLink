@@ -2875,7 +2875,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           // not intercept navigation until its overlay is actually expanded.
           // Lyrics consume the first back press while Now Playing is open.
           canPop: !overlayExpanded,
-          onPopInvoked: (didPop) {
+          onPopInvokedWithResult: (didPop, result) {
             if (didPop) return;
             if (_lyricsController.value > 0.001) {
               unawaited(_lyricsController.reverse());
