@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings/app_settings.dart';
@@ -167,7 +168,9 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           SettingsGroupCard(children: [
             RadioListTile<String>(
               value: 'system',
-              groupValue: AppSettings.instance.audioOutputDriver,
+              groupValue: defaultTargetPlatform == TargetPlatform.android
+                  ? AppSettings.instance.audioOutputDriver
+                  : 'system',
               onChanged: _changingDriver ? null : (value) {
                 if (value != null) _selectDriver(value);
               },
@@ -182,9 +185,12 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
               RadioListTile<String>(
                 value: 'aaudio',
                 groupValue: AppSettings.instance.audioOutputDriver,
-                onChanged: _changingDriver ? null : (value) {
-                  if (value != null) _selectDriver(value);
-                },
+                onChanged: _changingDriver ||
+                        (_status?.androidApi != null && _status!.androidApi! < 26)
+                    ? null
+                    : (value) {
+                        if (value != null) _selectDriver(value);
+                      },
                 title: const Text('AAudio · low latency'),
                 subtitle: const Text(
                   'Android 8+ native output. Low-latency and exclusive access depend on device support.',
