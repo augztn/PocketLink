@@ -597,8 +597,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'navigation': {
         'Navigation bar and dock': 'navigation dock tabs destinations visible hidden reorder',
         'Music button': 'browse music player shortcut button',
-        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',
-        'Floating FAB': 'floating action button fab shortcuts appearance',
+        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',        'Floating FAB': 'floating action button fab shortcuts appearance',
       },
       'storage': {
         'Download location': 'download directory folder location',
@@ -927,62 +926,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
 
   List<Widget> _homeSettingsChildren() => [
-    if (_categoryMatches('music'))
-      _categoryTile(
-        id: 'music',
-        icon: Icons.graphic_eq_rounded,
-        tint: const Color(0xFFDB79A8),
-        title: 'Music',
-      ),
-    if (_categoryMatches('now-playing'))
-      _categoryTile(
-        id: 'now-playing',
-        icon: Icons.album_rounded,
-        tint: const Color(0xFFDB79A8),
-        title: 'Now Playing',
-      ),
-    if (_categoryMatches('navigation'))
-      _categoryTile(
-        id: 'navigation',
-        icon: Icons.tune_rounded,
-        tint: const Color(0xFF60A5FA),
-        title: 'Navigation',
-      ),
-    if (_categoryMatches('customization') || _categoryMatches('appearance'))
-      _categoryTile(
-        id: 'customization',
-        icon: Icons.palette_rounded,
-        tint: const Color(0xFF8D72E8),
-        title: 'Customisation',
-      ),
-    if (_categoryMatches('storage'))
-      _categoryTile(
-        id: 'storage',
-        icon: Icons.sd_storage_rounded,
-        tint: const Color(0xFFFBBF24),
-        title: 'Storage',
-      ),
-    if (_categoryMatches('network'))
-      _categoryTile(
-        id: 'network',
-        icon: Icons.wifi_rounded,
-        tint: const Color(0xFF4ADE80),
-        title: 'Network',
-      ),
-    if (_categoryMatches('diagnostics'))
-      _categoryTile(
-        id: 'diagnostics',
-        icon: Icons.build_circle_outlined,
-        tint: const Color(0xFF60A5FA),
-        title: 'Diagnostics',
-      ),
-    if (_categoryMatches('about'))
-      _categoryTile(
-        id: 'about',
-        icon: Icons.info_outline_rounded,
-        tint: const Color(0xFFFBBF24),
-        title: 'About',
-      ),
+    _section('Playback & UI', [
+      if (_categoryMatches('music'))
+        _categoryTile(id: 'music', icon: Icons.graphic_eq_rounded, tint: const Color(0xFFDB79A8), title: 'Music'),
+      if (_categoryMatches('now-playing'))
+        _categoryTile(id: 'now-playing', icon: Icons.album_rounded, tint: const Color(0xFFDB79A8), title: 'Now Playing'),
+    ]),
+    _section('Interface', [
+      if (_categoryMatches('navigation'))
+        _categoryTile(id: 'navigation', icon: Icons.tune_rounded, tint: const Color(0xFF60A5FA), title: 'Navigation'),
+      if (_categoryMatches('customization') || _categoryMatches('appearance'))
+        _categoryTile(id: 'customization', icon: Icons.palette_rounded, tint: const Color(0xFF8D72E8), title: 'Customisation'),
+    ]),
+    _section('System', [
+      if (_categoryMatches('storage'))
+        _categoryTile(id: 'storage', icon: Icons.sd_storage_rounded, tint: const Color(0xFFFBBF24), title: 'Storage'),
+      if (_categoryMatches('network'))
+        _categoryTile(id: 'network', icon: Icons.wifi_rounded, tint: const Color(0xFF4ADE80), title: 'Network'),
+      if (_categoryMatches('diagnostics'))
+        _categoryTile(id: 'diagnostics', icon: Icons.build_circle_outlined, tint: const Color(0xFF60A5FA), title: 'Diagnostics'),
+      if (_categoryMatches('about'))
+        _categoryTile(id: 'about', icon: Icons.info_outline_rounded, tint: const Color(0xFFFBBF24), title: 'About'),
+    ]),
     if (!_categoryMatches('appearance') &&
         !_categoryMatches('customization') &&
         !_categoryMatches('navigation') &&
@@ -1197,8 +1162,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: (value) => setState(() => _settingsSearchQuery = value),
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'Search settings',
-                    prefixIcon: const Icon(Icons.search_rounded),
+                    hintText: 'Search settings',                    prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: _settingsSearchQuery.isEmpty
                         ? null
                         : IconButton(
@@ -1797,8 +1761,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ]),
                           Slider(
                             min: 0,
-                            max: 32,
-                            divisions: 32,
+                            max: 32,                            divisions: 32,
                             value: (_pendingGlassBlurStrength ?? _settings.glassBlurStrength).clamp(0.0, 32.0).toDouble(),
                             onChanged: _settings.useLiquidGlass
                                 ? (value) => setState(() => _pendingGlassBlurStrength = value)
