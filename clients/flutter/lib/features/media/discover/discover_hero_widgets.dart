@@ -156,10 +156,11 @@ class DiscoverHeroSpeedDialSlide extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           ClipRect(
-            child: Transform.rotate(
-              angle: -.24,
+            child: Transform.scale(
               scale: 1.28,
-              child: GridView.builder(
+              child: Transform.rotate(
+                angle: -.24,
+                child: GridView.builder(
                 padding: const EdgeInsets.all(8),
                 physics: const NeverScrollableScrollPhysics(),
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -167,11 +168,12 @@ class DiscoverHeroSpeedDialSlide extends StatelessWidget {
                   crossAxisSpacing: 9,
                   mainAxisSpacing: 9,
                 ),
-                itemCount: math.max(15, tracks.length * 3),
+                itemCount: math.max(15, tracks.length * 3).toInt(),
                 itemBuilder: (context, index) {
                   final track = tracks[index % tracks.length];
                   return _heroArtwork(track, radius: 16);
                 },
+              ),
               ),
             ),
           ),
@@ -273,6 +275,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   bool _rolling = false;
   DiscoverTrack? _landed;
   List<Color> _ambient = const [Color(0xFF7047A5), Color(0xFF241B36), Color(0xFF08080B)];
+  String? _ambientTrackId;
 
   @override
   void initState() {
@@ -304,6 +307,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
       folderName: track.artist,
       path: track.videoId,
     );
+    _ambientTrackId = track.videoId;
     if (mounted) setState(() => _ambient = _paletteCache[track.videoId] ?? fallback);
     if (!extract || track.thumbnailUrl.isEmpty || _paletteCache.containsKey(track.videoId)) return;
     final id = track.videoId;
@@ -314,7 +318,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
       final colors = await NowPlayingArtworkPalette.extract(bytes);
       if (colors == null) return;
       _paletteCache[id] = colors;
-      if (mounted && widget.tracks.any((item) => item.videoId == id)) {
+      if (mounted && _ambientTrackId == id) {
         setState(() => _ambient = colors);
       }
     }));
@@ -338,6 +342,9 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
       );
     } catch (_) {
       if (!mounted) return;
+      setState(() => _rolling = false);
+      widget.onRollingChanged(false);
+      return;
     }
     if (!mounted) return;
     _wheelIndex = target;
@@ -588,7 +595,7 @@ class _DiscoverSpeedDialSheetState extends State<DiscoverSpeedDialSheet> {
             itemCount: pageCount,
             itemBuilder: (context, page) {
               final start = page * 9;
-              final end = math.min(start + 9, widget.tracks.length);
+              final end = math.min(start + 9, widget.tracks.length).toInt();
               final pageTracks = widget.tracks.sublist(start, end);
               return GridView.builder(
                 padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
@@ -636,7 +643,10 @@ class _DiscoverSpeedDialSheetState extends State<DiscoverSpeedDialSheet> {
                                     shape: const CircleBorder(),
                                     child: InkWell(
                                       customBorder: const CircleBorder(),
-                                      onTap: _picking ? null : () => widget.onRemove(track),
+                                      onTap: _picking ? null : () {
+                                        widget.onRemove(track);
+                                        Navigator.of(context).pop();
+                                      },
                                       child: const Padding(
                                         padding: EdgeInsets.all(5),
                                         child: Icon(Icons.remove_rounded, size: 15, color: Colors.white),

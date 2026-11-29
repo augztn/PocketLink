@@ -1948,19 +1948,19 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                     );
                     break;
                   case DiscoverHeroSlideKind.editorial:
-                    final track = slide.track!;
+                    final editorialTrack = slide.track!;
                     page = DiscoverHeroEditorialSlide(
-                      track: track,
+                      track: editorialTrack,
                       label: slide.label,
                       title: slide.title,
                       ctaLabel: slide.ctaLabel,
-                      onTap: () => _play(track, queueOverride: slide.queue),
+                      onTap: () => _play(editorialTrack, queueOverride: slide.queue),
                     );
                     break;
                   case DiscoverHeroSlideKind.artist:
-                    final track = slide.track!;
+                    final artistTrack = slide.track!;
                     page = DiscoverHeroEditorialSlide(
-                      track: track,
+                      track: artistTrack,
                       label: slide.label,
                       title: slide.title,
                       ctaLabel: slide.ctaLabel,
@@ -1968,18 +1968,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                     );
                     break;
                   case DiscoverHeroSlideKind.nowPlaying:
-                    final player = PersistentAudioPlayer.instance;
-                    final track = slide.track!;
+                    final activePlayer = PersistentAudioPlayer.instance;
+                    final nowPlayingTrack = slide.track!;
                     page = DiscoverHeroEditorialSlide(
-                      track: track,
+                      track: nowPlayingTrack,
                       label: slide.label,
                       title: slide.title,
-                      ctaLabel: player.isPlaying ? 'Pause' : 'Play',
+                      ctaLabel: activePlayer.isPlaying ? 'Pause' : 'Play',
                       onTap: () {
-                        if (player.isPlaying) {
-                          player.player.pause();
+                        if (activePlayer.isPlaying) {
+                          activePlayer.player.pause();
                         } else {
-                          player.player.play();
+                          activePlayer.player.play();
                         }
                       },
                     );
