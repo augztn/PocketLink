@@ -361,14 +361,9 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     final settings = AppSettings.instance;
     final observer = PocketLinkNavigation.observer;
 
-    return PopScope(
-      canPop: !_nowPlayingOpen || observer.isModalRouteOnTop,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _nowPlayingOpen && !observer.isModalRouteOnTop) {
-          unawaited(_closeNowPlaying());
-        }
-      },
-      child: AnimatedBuilder(
+    // NowPlayingScreen owns the expanded-player and lyrics back states.
+    // A second PopScope here would dismiss the sheet while lyrics are open.
+    return AnimatedBuilder(
       animation: Listenable.merge(<Listenable>[
         player,
         settings,
@@ -630,7 +625,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
             ],
           );
         },
-      ),
       ),
     );
   }
