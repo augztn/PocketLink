@@ -27,6 +27,8 @@ void main() {
     );
     await tester.pump();
 
+    expect(find.text('Player style'), findsOneWidget);
+
     final search = find.byType(TextField);
     expect(search, findsOneWidget);
 
