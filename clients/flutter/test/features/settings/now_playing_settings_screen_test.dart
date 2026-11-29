@@ -20,7 +20,7 @@ void main() {
 
   testWidgets('Music & Player search finds swipe action values', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         theme: ThemeData.dark(),
         home: NowPlayingSettingsScreen(),
       ),
