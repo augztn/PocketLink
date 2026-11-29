@@ -117,16 +117,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   String _configuredPlayerStyle = AppSettings.instance.nowPlayingPlayerStyle;
 
   bool _handleBackRequest() {
+    final expanded = (widget.morphAnimation?.value ?? 0) > 0.001;
+    if (!expanded) return false;
+
     if (_lyricsController.value > 0.001) {
       unawaited(_lyricsController.reverse());
       return true;
     }
-    final expanded = (widget.morphAnimation?.value ?? 0) > 0.001;
-    if (expanded) {
-      widget.onDismiss();
-      return true;
-    }
-    return false;
+
+    widget.onDismiss();
+    return true;
   }
 
   void _onAppSettingsChanged() {
@@ -2879,9 +2879,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         // The morph animation object remains attached for the route's entire
         // lifetime. Only use the clipped morph artwork while the controller is
         // actually between its collapsed and fully expanded states.
-        final morphProgress = widget.morphAnimation?.value ?? 0.0;
-        final overlayExpanded = widget.morphAnimation != null &&
-            morphProgress > 0.01;
         return AnnotatedRegion<SystemUiOverlayStyle>(
             value: const SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
