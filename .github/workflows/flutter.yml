@@ -296,6 +296,23 @@ jobs:
           )
           if kotlin_plugin_count != 1:
               raise SystemExit("Could not remove the Kotlin Android plugin declaration required by AGP built-in Kotlin")
+          if "com.android.tools.build:gradle:" not in updated:
+              resolution_strategy = """    resolutionStrategy {
+                  eachPlugin {
+                      if (requested.id.id == "com.android.application" || requested.id.id == "com.android.library") {
+                          useModule("com.android.tools.build:gradle:${requested.version}")
+                      }
+                  }
+              }
+          """
+              updated, strategy_count = re.subn(
+                  r"(?m)^pluginManagement\\s*\\{",
+                  lambda match: match.group(0) + "\\n" + resolution_strategy,
+                  updated,
+                  count=1,
+              )
+              if strategy_count != 1:
+                  raise SystemExit("Could not configure direct Google Maven resolution for Android Gradle plugins")
           settings.write_text(updated)
 
           wrapper = Path("android/gradle/wrapper/gradle-wrapper.properties")
