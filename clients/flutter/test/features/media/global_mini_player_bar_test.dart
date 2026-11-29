@@ -21,8 +21,6 @@ void main() {
     VoidCallback? onTogglePlayback,
     VoidCallback? onPrevious,
     VoidCallback? onNext,
-    Duration position = const Duration(seconds: 30),
-    Duration duration = const Duration(seconds: 60),
     VoidCallback? onExpandDragStart,
     ValueChanged<double>? onExpandDragUpdate,
     ValueChanged<double>? onExpandDragEnd,
@@ -38,8 +36,6 @@ void main() {
               surfaceIntensity: visible ? 1.0 : 0.0,
               reduceMotion: true,
               isPlaying: isPlaying,
-              position: position,
-              duration: duration,
               canSkipPrevious: canSkip,
               canSkipNext: canSkip,
               onOpen: onOpen ?? () {},
@@ -359,14 +355,4 @@ void main() {
     expect(find.text('PAUSED'), findsOneWidget);
   });
 
-  testWidgets('zero duration keeps the mini-player free of a progress strip', (tester) async {
-    await pumpMiniPlayer(
-      tester,
-      position: Duration.zero,
-      duration: Duration.zero,
-    );
-
-    expect(find.byType(LinearProgressIndicator), findsNothing);
-    expect(find.byTooltip('Play'), findsOneWidget);
-  });
 }
