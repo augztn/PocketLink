@@ -1697,6 +1697,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               await _settings.setLyricsOptions(inactiveBlur: value);
                             },
                           ),
+                          MochyElementBlurPreview(
+                            strength: _pendingLyricsInactiveBlur ?? _settings.lyricsInactiveBlur,
+                          ),
                           Text(
                             'These controls affect the existing Now Playing lyrics view only.',
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
