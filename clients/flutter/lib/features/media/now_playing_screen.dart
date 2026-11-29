@@ -2493,30 +2493,103 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       );
 
   Future<void> _showAudioOutput() async {
-    final deviceName = _outputDeviceLabel;
     final navigatorContext = _rootNavigatorContext;
     if (navigatorContext == null) return;
+    final outputFuture = AudioOutputStatus.read();
+    final engineFuture = AudioEngineOutputStatus.readFromMpvPlayer(_player);
     await showModalBottomSheet<void>(
       context: navigatorContext,
       useRootNavigator: true,
       backgroundColor: const Color(0xFF171717),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 26),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Audio output', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 14),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.smartphone_rounded, color: Colors.white),
-              title: Text(deviceName, style: const TextStyle(color: Colors.white)),
-              subtitle: const Text('Current device · managed by Android', style: TextStyle(color: Colors.white54)),
-              trailing: const Icon(Icons.check_circle_rounded, color: Colors.white),
-            ),
-            const Text('To switch to Bluetooth or a cast device, use Android’s media output selector.',
-              style: TextStyle(color: Colors.white54, fontSize: 12)),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Audio output',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 14),
+              FutureBuilder<AudioOutputStatus?>(
+                future: outputFuture,
+                builder: (context, snapshot) {
+                  final output = snapshot.data;
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const MediaInfoRow('Output device', 'Detecting…');
+                  }
+                  if (output == null) {
+                    return const MediaInfoRow('Output device', 'Unavailable');
+                  }
+                  return Column(
+                    children: [
+                      MediaInfoRow(
+                        'Output device',
+                        output.expectedDeviceName ??
+                            output.deviceName ??
+                            'Android-managed output',
+                      ),
+                      MediaInfoRow(
+                        'Expected route',
+                        output.expectedRoute ?? output.route ?? 'Not reported',
+                      ),
+                      MediaInfoRow(
+                        'Advertised formats',
+                        output.encodings.isEmpty
+                            ? 'Not reported by Android'
+                            : output.encodings.join(', '),
+                      ),
+                      MediaInfoRow(
+                        'Supported sample rates',
+                        output.sampleRateLabel,
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 8),
+              FutureBuilder<AudioEngineOutputStatus>(
+                future: engineFuture,
+                builder: (context, snapshot) {
+                  final engine = snapshot.data;
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const MediaInfoRow('Player output', 'Reading…');
+                  }
+                  if (engine == null) {
+                    return const MediaInfoRow('Player output', 'Unavailable');
+                  }
+                  return Column(
+                    children: [
+                      MediaInfoRow('Output driver', engine.driver ?? 'Unavailable'),
+                      MediaInfoRow('Engine PCM format', engine.formatLabel),
+                      MediaInfoRow(
+                        'Engine output device',
+                        engine.device ?? 'Not reported',
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'PocketLink uses automatic Android route selection. Reported device capabilities are not proof of the active DAC format. Use Android’s media output selector to change Bluetooth or cast routes.',
+                style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 12,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
