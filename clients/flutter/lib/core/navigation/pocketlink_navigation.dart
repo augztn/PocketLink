@@ -157,6 +157,13 @@ abstract final class PocketLinkNavigation {
     return true;
   }
 
+  /// Uses the dashboard's one-step dispatcher when a screen is embedded in
+  /// the shell; standalone routes fall back to their owning Navigator.
+  static Future<void> requestDashboardBackOrPop(BuildContext context) async {
+    if (requestDashboardBack()) return;
+    await Navigator.of(context).maybePop();
+  }
+
   static final Map<GlobalKey, Rect> _lastResolvedMediaRects = {};
 
   /// Resolves an element in the coordinate space shared by the media overlay.
