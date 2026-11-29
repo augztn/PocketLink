@@ -674,7 +674,7 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
             child: Row(children: [
               IconButton(
                 tooltip: 'Back',
-                onPressed: () => Navigator.of(context).maybePop(),
+                onPressed: () => PocketLinkNavigation.requestDashboardBackOrPop(context),
                 icon: Icon(Icons.arrow_back_rounded, color: foreground),
               ),
               if (selecting)
