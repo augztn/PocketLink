@@ -3,12 +3,14 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:progressive_background_blur/progressive_background_blur.dart'
     as shader_blur;
 
 import 'app.dart';
 import 'core/logging/app_logger.dart';
 import 'core/logging/diagnostic_observer.dart';
+import 'core/settings/app_settings.dart';
 import 'features/media/persistent_audio_player.dart';
 
 Future<void> main() async {
@@ -28,6 +30,8 @@ Future<void> main() async {
   }
   DiagnosticLifecycleObserver.instance.start();
   MediaKit.ensureInitialized();
+  MpvAudioKit.ensureInitialized();
+  await AppSettings.instance.load();
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
     unawaited(AppLogger.error('Flutter framework error', error: details.exception, stackTrace: details.stack));
