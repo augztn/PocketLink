@@ -111,7 +111,10 @@ class _MediaPlayerScreenState extends State<MediaPlayerScreen> {
   void initState() {
     super.initState();
     _persistent = PersistentAudioPlayer.instance;
-    _player = widget.isVideo ? Player() : _persistent.player;
+    if (!widget.isVideo) {
+      throw UnsupportedError('Audio playback is handled by the persistent music engine.');
+    }
+    _player = Player();
     if (!widget.isVideo) _persistent.addListener(_onPersistentQueueChanged);
     _currentIndex = !widget.isVideo && widget.resumeExisting
         ? _persistent.currentIndex
