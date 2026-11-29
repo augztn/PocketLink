@@ -82,7 +82,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   static const double _playerChromeHeight = 292;
 
   late final PersistentAudioPlayer _persistent;
-  late final mpv.Player _player;
+  late final mpv.PlayerApi _player;
   late final StreamSubscription<mpv.Playlist> _playlistSubscription;
   Uint8List? _artwork;
   String? _artworkKey;
@@ -1721,7 +1721,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         selectionLoading: () => _persistent.isSelectionLoading,
         hasMultipleTracks: () => _persistent.queue.length > 1,
         onPrevious: () => unawaited(_requestTrackSkip(-1)),
-        onPlayPause: _player.playOrPause,
+        onPlayPause: _persistent.togglePlayback,
         onNext: () => unawaited(_requestTrackSkip(1)),
         previousKey: PocketLinkNavigation.nowPlayingPreviousKey,
         playKey: PocketLinkNavigation.nowPlayingPlayKey,
