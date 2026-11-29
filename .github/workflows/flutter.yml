@@ -35,8 +35,8 @@ jobs:
       run:
         working-directory: clients/flutter
     steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.1"
           cache: true
@@ -55,8 +55,8 @@ jobs:
       run:
         working-directory: clients/flutter
     steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.1"
           cache: true
@@ -66,14 +66,14 @@ jobs:
 
   linux-appimage:
     name: Linux AppImage Build
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
       run:
         working-directory: clients/flutter
     steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.1"
           cache: true
@@ -144,20 +144,20 @@ jobs:
 
   android-apk:
     name: Android APK Build
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
       run:
         working-directory: clients/flutter
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
       - name: Cache Gradle dependencies
         uses: gradle/actions/setup-gradle@v6
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.1"
           cache: true
@@ -168,6 +168,43 @@ jobs:
           key: ${{ runner.os }}-android-ndk-28.2.13676358
       - name: Generate Android project
         run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
+      - name: Update generated Android build toolchain to current stable releases
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          settings_candidates = [Path("android/settings.gradle"), Path("android/settings.gradle.kts")]
+          settings = next((path for path in settings_candidates if path.exists()), None)
+          if settings is None:
+              raise SystemExit("Generated Android settings.gradle was not found")
+
+          content = settings.read_text()
+          updated, count = re.subn(
+              r'(?m)(id\s*\(?\s*["\']com\.android\.application["\']\s*\)?\s+version\s*["\'])[^"\']+(["\'])',
+              r'\g<1>9.5.0\2',
+              content,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not locate generated Android Gradle Plugin version")
+          settings.write_text(updated)
+
+          wrapper = Path("android/gradle/wrapper/gradle-wrapper.properties")
+          if not wrapper.exists():
+              raise SystemExit("Generated Gradle wrapper properties were not found")
+          lines = [
+              line for line in wrapper.read_text().splitlines()
+              if not line.startswith("distributionUrl=")
+              and not line.startswith("distributionSha256Sum=")
+          ]
+          lines.extend([
+              "distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.3-bin.zip",
+              "distributionSha256Sum=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b",
+          ])
+          wrapper.write_text("\\n".join(lines) + "\\n")
+          print("Configured AGP 9.5.0 with Gradle 9.9.3")
+          PY
       - name: Add JitPack repository for NewPipeExtractor
         run: |
           python3 - <<'PY'
