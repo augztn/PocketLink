@@ -68,6 +68,11 @@ void main() {
 
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.byType(ShaderMask), findsOneWidget);
+    final glass = tester.widget<SmokedGlassSurface>(
+      find.byType(SmokedGlassSurface),
+    );
+    expect(glass.radius, BorderRadius.circular(22));
+    expect(glass.fillOpacity, 0.82);
   });
 
   testWidgets('transition opacity fades the real mini-player without removing controls', (tester) async {
@@ -131,14 +136,7 @@ void main() {
       onNext: () => next++,
     );
 
-    expect(
-      tester.widget<IconButton>(
-        find.byWidgetPredicate(
-          (widget) => widget is IconButton && widget.tooltip == 'Previous track',
-        ),
-      ).onPressed,
-      isNull,
-    );
+    expect(find.byTooltip('Previous track'), findsNothing);
     expect(
       tester.widget<IconButton>(
         find.byWidgetPredicate(
