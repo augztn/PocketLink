@@ -828,38 +828,93 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final fileName = _track.path.split('/').last;
     final navigatorContext = _rootNavigatorContext;
     if (navigatorContext == null) return;
+    final api = widget.api;
+    final isServerFile = !_track.isDiscover && _track.streamUrl == null &&
+        _track.localPath == null && api != null;
+    final metadataFuture = isServerFile
+        ? api.audioTrackMetadata(_track.path, volume: _track.volume)
+        : Future<AudioTrackMetadata?>.value(null);
     showDialog<void>(
       context: navigatorContext,
       useRootNavigator: true,
-      builder: (dialogContext) => FutureBuilder<int?>(
-        future: _resolveFileSize(),
-        builder: (context, snapshot) => AlertDialog(
-          backgroundColor: const Color(0xFF1C1C1E),
-          title: const Text('File info', style: TextStyle(color: Colors.white)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              MediaInfoRow('Filename', fileName),
-              MediaInfoRow('Format', _formatTag),
-              MediaInfoRow(
-                'Size',
-                snapshot.connectionState == ConnectionState.waiting
-                    ? 'Reading…'
-                    : snapshot.data == null
+      builder: (dialogContext) => FutureBuilder<AudioTrackMetadata?>(
+        future: metadataFuture,
+        builder: (context, metadataSnapshot) {
+          final metadata = metadataSnapshot.data;
+          final pending = metadataSnapshot.connectionState == ConnectionState.waiting;
+          String value(String? item) =>
+              item == null || item.trim().isEmpty ? 'Unavailable' : item;
+          return AlertDialog(
+            backgroundColor: const Color(0xFF1C1C1E),
+            title: const Text('Track details', style: TextStyle(color: Colors.white)),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MediaInfoRow('Title', value(metadata?.title ?? _track.title)),
+                  MediaInfoRow('Artist', value(metadata?.artist ?? _track.artist)),
+                  MediaInfoRow('Album', value(metadata?.album ?? _track.album)),
+                  const Divider(color: Colors.white12),
+                  MediaInfoRow('Container', value(metadata?.container)),
+                  MediaInfoRow('Codec', pending ? 'Reading…' : value(metadata?.codec)),
+                  MediaInfoRow('Codec MIME', value(metadata?.codecMime)),
+                  MediaInfoRow('Bit depth', pending ? 'Reading…' : metadata?.bitDepthLabel ?? 'Unavailable'),
+                  MediaInfoRow('Sample rate', pending ? 'Reading…' : metadata?.sampleRateLabel ?? 'Unavailable'),
+                  MediaInfoRow('Channels', metadata?.channels == null ? 'Unavailable' : '${metadata!.channels}'),
+                  MediaInfoRow('Bitrate', pending ? 'Reading…' : metadata?.bitrateLabel ?? 'Unavailable'),
+                  MediaInfoRow(
+                    'Duration',
+                    metadata?.durationMs == null
                         ? 'Unavailable'
-                        : _formatBytes(snapshot.data!),
+                        : _formatDuration(Duration(milliseconds: metadata!.durationMs!)),
+                  ),
+                  const Divider(color: Colors.white12),
+                  MediaInfoRow('Album artist', value(metadata?.albumArtist)),
+                  MediaInfoRow('Genre', value(metadata?.genre)),
+                  MediaInfoRow('Year', value(metadata?.year)),
+                  MediaInfoRow('Track', value(metadata?.trackNumber)),
+                  MediaInfoRow('Disc', value(metadata?.discNumber)),
+                  FutureBuilder<int?>(
+                    future: _resolveFileSize(),
+                    builder: (context, sizeSnapshot) => MediaInfoRow(
+                      'File size',
+                      sizeSnapshot.connectionState == ConnectionState.waiting
+                          ? 'Reading…'
+                          : sizeSnapshot.data == null
+                              ? 'Unavailable'
+                              : _formatBytes(sizeSnapshot.data!),
+                    ),
+                  ),
+                  MediaInfoRow('Filename', fileName),
+                  MediaInfoRow('Location', _track.path),
+                  if (!isServerFile)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        'Technical metadata is available for files on a connected PocketLink host.',
+                        style: TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                    ),
+                  if (isServerFile && !pending && metadata == null)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text(
+                        'The host could not read technical metadata for this file.',
+                        style: TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                    ),
+                ],
               ),
-              MediaInfoRow('Server path', _track.path),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Close'),
             ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
