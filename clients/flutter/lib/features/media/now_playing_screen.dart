@@ -81,7 +81,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   late final PersistentAudioPlayer _persistent;
   late final Player _player;
-  StreamSubscription<Playlist>? _playlistSubscription;
+  late final StreamSubscription<Playlist> _playlistSubscription;
   Uint8List? _artwork;
   String? _artworkKey;
   List<Color>? _artworkPalette;
@@ -3028,7 +3028,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   void dispose() {
     AppSettings.instance.removeListener(_onAppSettingsChanged);
     PocketLinkNavigation.onNowPlayingBackRequested = null;
-    unawaited(_playlistSubscription?.cancel());
+    unawaited(_playlistSubscription.cancel());
     _lyricsController.dispose();
     _carouselSettleController.dispose();
     _posterLyricsFoundController.dispose();
