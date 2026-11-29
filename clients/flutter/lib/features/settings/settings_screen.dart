@@ -1302,7 +1302,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _categoryTile(id: 'music', icon: Icons.graphic_eq_rounded, tint: const Color(0xFFDB79A8), title: 'Music'),
       if (_categoryMatches('video'))
         _categoryTile(id: 'video', icon: Icons.movie_creation_rounded, tint: const Color(0xFFDB79A8), title: 'Video Player'),
-     ]),
+    ]),
     _section('Interface', [
       if (_categoryMatches('appearance') || _categoryMatches('customization'))
         _categoryTile(id: 'appearance', icon: Icons.palette_rounded, tint: const Color(0xFF8D72E8), title: 'Appearance'),
@@ -1350,7 +1350,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }) {
     final subtitle = switch (id) {
       'music' => 'Now Playing, mini-player, Discover and playback settings',
-       'navigation' => 'Bottom bar tabs, floating dock & gestures',
+      'navigation' => 'Bottom bar tabs, floating dock & gestures',
       'appearance' => 'Themes, Liquid Glass, blur, typography and visual effects',
       'video' => 'Video controls, gestures, fullscreen and subtitles',
       'storage' => 'Mounted USB volumes, cache & download paths',
@@ -1848,7 +1848,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => _openCategory('discover'),
                     ),
-                   ]),
+                  ]),
                 if (widget.category == 'Diagnostics')
                   _section('Settings Backup', [
                     ListTile(
