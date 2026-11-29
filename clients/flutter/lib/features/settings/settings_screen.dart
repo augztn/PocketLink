@@ -832,6 +832,525 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) _message('Appearance settings restored to defaults.');
   }
 
+  bool _matchesVisualSettingsSearch(String title, String keywords) {
+    final tokens = _settingsSearchQuery
+        .toLowerCase()
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((token) => token.isNotEmpty);
+    if (tokens.isEmpty) return true;
+    final corpus = '$title $keywords'.toLowerCase();
+    return tokens.every(corpus.contains);
+  }
+
+  Widget _visualSettingsSection(String title, String keywords, Widget child) {
+    if (!_matchesVisualSettingsSearch(title, keywords)) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SettingsSectionHeader(title),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _compactVisualSwitch(String title, bool value, ValueChanged<bool> onChanged) =>
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Expanded(
+            child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11, color: Colors.white70)),
+          ),
+          Transform.scale(
+            scale: 0.78,
+            alignment: Alignment.centerRight,
+            child: Switch(value: value, onChanged: onChanged, materialTapTargetSize: MaterialTapTargetSize.shrinkWrap),
+          ),
+        ],
+      );
+
+  Widget _visualSliderGroup({
+    required String title,
+    required String valueLabel,
+    required double value,
+    required double min,
+    required double max,
+    required int divisions,
+    required ValueChanged<double> onChanged,
+    required ValueChanged<double> onChangeEnd,
+    String startLabel = 'Less',
+    String endLabel = 'More',
+    bool enabled = true,
+  }) => MochyPairedSliderCard(
+        title: title,
+        valueLabel: valueLabel,
+        value: value,
+        min: min,
+        max: max,
+        divisions: divisions,
+        startLabel: startLabel,
+        endLabel: endLabel,
+        enabled: enabled,
+        onChanged: enabled ? onChanged : null,
+        onChangeEnd: enabled ? onChangeEnd : null,
+      );
+
+  List<Widget> _buildVisualSettingsSections({required bool full}) {
+    final radius = _pendingThumbnailCornerRadius ?? _settings.thumbnailCornerRadius;
+    final blur = _pendingBlurStrength ?? _settings.blurStrength;
+    final glassBlur = _pendingGlassBlurStrength ?? _settings.glassBlurStrength;
+    final speed = _pendingAnimationSpeed ?? _settings.animationSpeed;
+    final inactiveBlur = _pendingLyricsInactiveBlur ?? _settings.lyricsInactiveBlur;
+
+    final sections = <Widget>[
+      if (full)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            'Customisation',
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: Colors.white,
+              fontSize: 32,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.8,
+            ),
+          ),
+        ),
+      _visualSettingsSection(
+        'Cover rounding',
+        'artwork album cover radius corner square rounded thumbnail',
+        Column(
+          children: [
+            MochyCustomisationIsland(
+              title: 'Cover rounding',
+              readout: '${radius.round()} dp',
+              preview: MochyCoverCornerGuide(radius: radius),
+              onReset: () => _settings.setThumbnailCornerRadius(10),
+            ),
+            _visualSliderGroup(
+              title: 'Customize it',
+              valueLabel: '${radius.round()} dp',
+              value: radius,
+              min: 0,
+              max: 45,
+              divisions: 45,
+              startLabel: 'Square',
+              endLabel: 'More rounded',
+              onChanged: (value) => setState(() => _pendingThumbnailCornerRadius = value),
+              onChangeEnd: (value) async {
+                setState(() => _pendingThumbnailCornerRadius = null);
+                await _settings.setThumbnailCornerRadius(value);
+              },
+            ),
+          ],
+        ),
+      ),
+      _visualSettingsSection(
+        'Blur & Glass',
+        'blur liquid glass progressive header glass surface strength quality',
+        Column(
+          children: [
+            MochyCustomisationIsland(
+              title: 'Blur & Glass',
+              subtitle: 'Live preview of the selected surface effects',
+              height: 184,
+              preview: MochyMiniScreenBlurPreview(
+                blurStrength: blur,
+                glassStrength: glassBlur,
+                blurEnabled: _settings.progressiveBlurEnabled,
+                glassEnabled: _settings.useLiquidGlass,
+              ),
+              onReset: () async {
+                await _settings.setBlurStrength(24);
+                await _settings.setGlassBlurStrength(20);
+                await _settings.setProgressiveBlurEnabled(true);
+                await _settings.setUseLiquidGlass(false);
+              },
+              controls: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _compactVisualSwitch('Liquid Glass UI', _settings.useLiquidGlass, _settings.setUseLiquidGlass),
+                  _compactVisualSwitch('Progressive Blur', _settings.progressiveBlurEnabled, _settings.setProgressiveBlurEnabled),
+                ],
+              ),
+            ),
+            _visualSliderGroup(
+              title: 'Blur strength',
+              valueLabel: '${blur.round()}',
+              value: blur,
+              min: 0,
+              max: 32,
+              divisions: 32,
+              startLabel: 'Off',
+              endLabel: 'Strong',
+              enabled: _settings.progressiveBlurEnabled,
+              onChanged: (value) => setState(() => _pendingBlurStrength = value),
+              onChangeEnd: (value) async {
+                setState(() => _pendingBlurStrength = null);
+                await _settings.setBlurStrength(value);
+              },
+            ),
+            _visualSliderGroup(
+              title: 'Glass surface blur',
+              valueLabel: '${glassBlur.round()}',
+              value: glassBlur,
+              min: 0,
+              max: 32,
+              divisions: 32,
+              startLabel: 'Clear',
+              endLabel: 'Frosted',
+              enabled: _settings.useLiquidGlass,
+              onChanged: (value) => setState(() => _pendingGlassBlurStrength = value),
+              onChangeEnd: (value) async {
+                setState(() => _pendingGlassBlurStrength = null);
+                await _settings.setGlassBlurStrength(value);
+              },
+            ),
+          ],
+        ),
+      ),
+      _visualSettingsSection(
+        'Element blur',
+        'lyrics inactive line blur focus soft dot',
+        MochyCustomisationIsland(
+          title: 'Element blur',
+          subtitle: 'Softens inactive lyrics lines',
+          height: 132,
+          preview: MochyElementBlurDot(strength: inactiveBlur),
+          controls: _compactVisualSwitch(
+            'Enable element blur',
+            _settings.lyricsInactiveBlur > 0,
+            (enabled) => _settings.setLyricsOptions(
+              inactiveBlur: enabled ? (_settings.lyricsInactiveBlur > 0 ? _settings.lyricsInactiveBlur : 1.7) : 0,
+            ),
+          ),
+        ),
+      ),
+      _visualSettingsSection(
+        'Animation',
+        'animations motion speed page transitions lyrics animations slower faster',
+        Column(
+          children: [
+            MochyCustomisationIsland(
+              title: 'Animation',
+              subtitle: 'PocketLink interface motion',
+              readout: '${speed.toStringAsFixed(1)}×',
+              height: 160,
+              preview: MochyAnimationRail(speed: speed, enabled: _settings.animationsEnabled),
+              controls: _compactVisualSwitch('Animations', _settings.animationsEnabled, _settings.setAnimationsEnabled),
+              onReset: () => _settings.setAnimationSpeed(1),
+            ),
+            _visualSliderGroup(
+              title: 'Animation speed',
+              valueLabel: '${speed.toStringAsFixed(1)}×',
+              value: speed,
+              min: 0.5,
+              max: 2,
+              divisions: 15,
+              startLabel: 'Slower',
+              endLabel: 'Faster',
+              enabled: _settings.animationsEnabled,
+              onChanged: (value) => setState(() => _pendingAnimationSpeed = value),
+              onChangeEnd: (value) async {
+                setState(() => _pendingAnimationSpeed = null);
+                await _settings.setAnimationSpeed(value);
+              },
+            ),
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(color: const Color(0xFF141416), borderRadius: BorderRadius.circular(20)),
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Page transitions'),
+                    value: _settings.pageTransitionsEnabled,
+                    onChanged: _settings.animationsEnabled ? _settings.setPageTransitionsEnabled : null,
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Lyrics animations'),
+                    value: _settings.lyricsAnimationsEnabled,
+                    onChanged: _settings.animationsEnabled ? _settings.setLyricsAnimationsEnabled : null,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (full) ...[
+        _visualSettingsSection(
+          'Lyrics animation',
+          'lyrics style motion legacy plain boring synced preview',
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              MochyLyricsStyleCarousel(
+                selected: _settings.lyricsMotionStyle,
+                onSelected: (value) => _settings.setLyricsOptions(motionStyle: value),
+              ),
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                decoration: BoxDecoration(color: const Color(0xFF141416), borderRadius: BorderRadius.circular(20)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      const Expanded(child: Text('Lyrics text size')),
+                      Text('${(_pendingLyricsTextSize ?? _settings.lyricsTextSize).round()} sp'),
+                    ]),
+                    Slider(
+                      min: 14, max: 44, divisions: 30,
+                      value: (_pendingLyricsTextSize ?? _settings.lyricsTextSize).clamp(14.0, 44.0).toDouble(),
+                      onChanged: (value) => setState(() => _pendingLyricsTextSize = value),
+                      onChangeEnd: (value) async {
+                        setState(() => _pendingLyricsTextSize = null);
+                        await _settings.setLyricsOptions(textSize: value);
+                      },
+                    ),
+                    Row(children: [
+                      const Expanded(child: Text('Lyrics line spacing')),
+                      Text('${(_pendingLyricsLineSpacing ?? _settings.lyricsLineSpacing).toStringAsFixed(2)}×'),
+                    ]),
+                    Slider(
+                      min: 0.8, max: 2, divisions: 12,
+                      value: (_pendingLyricsLineSpacing ?? _settings.lyricsLineSpacing).clamp(0.8, 2.0).toDouble(),
+                      onChanged: (value) => setState(() => _pendingLyricsLineSpacing = value),
+                      onChangeEnd: (value) async {
+                        setState(() => _pendingLyricsLineSpacing = null);
+                        await _settings.setLyricsOptions(lineSpacing: value);
+                      },
+                    ),
+                    Row(children: [
+                      const Expanded(child: Text('Inactive line blur')),
+                      Text('${inactiveBlur.toStringAsFixed(1)}'),
+                    ]),
+                    Slider(
+                      min: 0, max: 4, divisions: 16,
+                      value: inactiveBlur.clamp(0.0, 4.0).toDouble(),
+                      onChanged: (value) => setState(() => _pendingLyricsInactiveBlur = value),
+                      onChangeEnd: (value) async {
+                        setState(() => _pendingLyricsInactiveBlur = null);
+                        await _settings.setLyricsOptions(inactiveBlur: value);
+                      },
+                    ),
+                    SwitchListTile(
+                      dense: true, contentPadding: EdgeInsets.zero,
+                      title: const Text('Lyrics glow'),
+                      value: _settings.lyricsGlow,
+                      onChanged: (value) => _settings.setLyricsOptions(glow: value),
+                    ),
+                    SwitchListTile(
+                      dense: true, contentPadding: EdgeInsets.zero,
+                      title: const Text('Lyrics bloom'),
+                      value: _settings.lyricsBloom,
+                      onChanged: (value) => _settings.setLyricsOptions(bloom: value),
+                    ),
+                    SwitchListTile(
+                      dense: true, contentPadding: EdgeInsets.zero,
+                      title: const Text('Lyrics soft light'),
+                      value: _settings.lyricsSoftLight,
+                      onChanged: (value) => _settings.setLyricsOptions(softLight: value),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        _visualSettingsSection(
+          'Player style',
+          'now playing player layout pocketlink poster lyrics carousel',
+          MochyPlayerStyleCarousel(
+            selected: _settings.nowPlayingPlayerStyle,
+            onSelected: _settings.setNowPlayingPlayerStyle,
+          ),
+        ),
+        _visualSettingsSection(
+          'Typography',
+          'custom font typeface import restore ttf otf',
+          Container(
+            decoration: BoxDecoration(color: const Color(0xFF141416), borderRadius: BorderRadius.circular(22)),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const SettingsIcon(Icons.font_download_rounded),
+                  title: const Text('Custom font'),
+                  subtitle: Text(_settings.customFontName ?? 'PocketLink default font'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: _importCustomFont,
+                ),
+                if (_settings.customFontFamily != null)
+                  ListTile(
+                    leading: const SettingsIcon(Icons.restart_alt_rounded),
+                    title: const Text('Restore default font'),
+                    subtitle: const Text('Use PocketLink default typography'),
+                    onTap: _resetCustomFont,
+                  ),
+              ],
+            ),
+          ),
+        ),
+        _visualSettingsSection(
+          'Theme & Accent',
+          'theme mode system light dark amoled accent colour color palette',
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: const Color(0xFF141416), borderRadius: BorderRadius.circular(22)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(child: Text('Theme mode')),
+                    DropdownButton<String>(
+                      value: _settings.amoled ? 'amoled' : _settings.themeMode.name,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(value: 'system', child: Text('System')),
+                        DropdownMenuItem(value: 'light', child: Text('Light')),
+                        DropdownMenuItem(value: 'dark', child: Text('Dark')),
+                        DropdownMenuItem(value: 'amoled', child: Text('AMOLED')),
+                      ],
+                      onChanged: (value) {
+                        if (value == 'amoled') {
+                          _settings.setAmoled(true);
+                        } else if (value != null) {
+                          _settings.setThemeMode(ThemeMode.values.byName(value));
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text('Accent colour', style: TextStyle(fontSize: 12, color: Colors.white70)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  children: [
+                    for (final value in AppSettings.accentColorValues)
+                      Semantics(
+                        button: true,
+                        selected: _settings.accentColorValue == value,
+                        label: 'Accent colour',
+                        child: InkWell(
+                          onTap: () => _settings.setAccentColor(value),
+                          borderRadius: BorderRadius.circular(24),
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: _settings.accentColorValue == value ? Colors.white : Colors.transparent,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: DecoratedBox(decoration: BoxDecoration(color: Color(value), shape: BoxShape.circle)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        _visualSettingsSection(
+          'Gestures',
+          'music button swipe left right next previous none now playing close',
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: const Color(0xFF141416), borderRadius: BorderRadius.circular(22)),
+            child: Column(
+              children: [
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Swipe on Music button'),
+                  subtitle: const Text('Use the configured left and right actions'),
+                  value: _settings.musicButtonSwipeEnabled,
+                  onChanged: (value) => _settings.setMusicButtonOptions(swipeEnabled: value),
+                ),
+                Row(
+                  children: [
+                    const Expanded(child: Text('Swipe left')),
+                    DropdownButton<String>(
+                      value: _settings.musicButtonSwipeLeftAction,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(value: 'next', child: Text('Next track')),
+                        DropdownMenuItem(value: 'previous', child: Text('Previous track')),
+                        DropdownMenuItem(value: 'none', child: Text('No action')),
+                      ],
+                      onChanged: _settings.musicButtonSwipeEnabled
+                          ? (value) { if (value != null) _settings.setMusicButtonOptions(swipeLeftAction: value); }
+                          : null,
+                    ),
+                  ],
+                ),
+                Row(
+                  children: [
+                    const Expanded(child: Text('Swipe right')),
+                    DropdownButton<String>(
+                      value: _settings.musicButtonSwipeRightAction,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(value: 'next', child: Text('Next track')),
+                        DropdownMenuItem(value: 'previous', child: Text('Previous track')),
+                        DropdownMenuItem(value: 'none', child: Text('No action')),
+                      ],
+                      onChanged: _settings.musicButtonSwipeEnabled
+                          ? (value) { if (value != null) _settings.setMusicButtonOptions(swipeRightAction: value); }
+                          : null,
+                    ),
+                  ],
+                ),
+                MochyGesturePreview(
+                  leftAction: _settings.musicButtonSwipeLeftAction,
+                  rightAction: _settings.musicButtonSwipeRightAction,
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Now Playing gestures'),
+                  subtitle: const Text('Swipe down to close and sideways to change tracks'),
+                  value: _settings.enableNowPlayingGestures,
+                  onChanged: (value) => _settings.setNowPlayingOptions(gestures: value),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      _visualSettingsSection(
+        'Reset appearance',
+        'restore defaults reset appearance',
+        Container(
+          decoration: BoxDecoration(color: const Color(0xFF141416), borderRadius: BorderRadius.circular(20)),
+          child: ListTile(
+            leading: const Icon(Icons.restart_alt_rounded),
+            title: const Text('Reset appearance'),
+            subtitle: const Text('Restore default visual preferences'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _resetAppearance,
+          ),
+        ),
+      ),
+    ];
+    return sections;
+  }
+
   Widget _categoryIntro(String category) {
     final descriptions = <String, String>{
       'Appearance': 'Theme, AMOLED black mode, blur, colors and visual effects.',
@@ -1508,481 +2027,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ]),
-                if (widget.category == 'Appearance' || widget.category == 'Customisation')
-                  _section('Motion', [
-                    SettingsNestedGroup(
-                      parent: SwitchListTile(
-                        secondary: const SettingsIcon(Icons.animation_rounded),
-                        title: const Text('Animations'),
-                        subtitle: const Text('Apply motion preferences across PocketLink screens and controls'),
-                        value: _settings.animationsEnabled,
-                        onChanged: _settings.setAnimationsEnabled,
-                      ),
-                      expanded: true,
-                      searchQuery: _settingsSearchQuery,
-                      children: [
-                        SwitchListTile(
-                          secondary: const SettingsIcon(Icons.screen_share_outlined),
-                          title: const Text('Page transitions'),
-                          subtitle: const Text('Enable the shared slide and scale transition between screens'),
-                          value: _settings.pageTransitionsEnabled,
-                          onChanged: _settings.animationsEnabled ? _settings.setPageTransitionsEnabled : null,
-                        ),
-                        SwitchListTile(
-                          secondary: const SettingsIcon(Icons.lyrics_rounded),
-                          title: const Text('Lyrics animations'),
-                          subtitle: const Text('Control active-line emphasis and instrumental pulse separately'),
-                          value: _settings.lyricsAnimationsEnabled,
-                          onChanged: _settings.animationsEnabled ? _settings.setLyricsAnimationsEnabled : null,
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  const Expanded(child: Text('Animation speed')),
-                                  Text('${(_pendingAnimationSpeed ?? _settings.animationSpeed).toStringAsFixed(1)}×'),
-                                ],
-                              ),
-                              Slider(
-                                min: 0.5,
-                                max: 2.0,
-                                divisions: 15,
-                                value: (_pendingAnimationSpeed ?? _settings.animationSpeed).clamp(0.5, 2.0).toDouble(),
-                                onChanged: _settings.animationsEnabled
-                                    ? (value) => setState(() => _pendingAnimationSpeed = value)
-                                    : null,
-                                onChangeEnd: _settings.animationsEnabled
-                                    ? (value) async {
-                                        setState(() => _pendingAnimationSpeed = null);
-                                        await _settings.setAnimationSpeed(value);
-                                      }
-                                    : null,
-                              ),
-                              MochyAnimationSpeedPreview(
-                                speed: _pendingAnimationSpeed ?? _settings.animationSpeed,
-                                enabled: _settings.animationsEnabled,
-                              ),
-                              Text(
-                                '0.5× is slower · 1× is normal · 2× is faster. This scales Flutter animations throughout PocketLink.',
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ]),
-                if (widget.category == 'Customisation')
-                  _section('Typography', [
-                    ListTile(
-                      leading: const SettingsIcon(Icons.font_download_rounded),
-                      title: const Text('Custom font'),
-                      subtitle: Text(_settings.customFontName ?? 'PocketLink default font'),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: _importCustomFont,
-                    ),
-                    if (_settings.customFontFamily != null)
-                      ListTile(
-                        leading: const SettingsIcon(Icons.restart_alt_rounded),
-                        title: const Text('Restore default font'),
-                        subtitle: const Text('Remove the imported font and use PocketLink typography'),
-                        onTap: _resetCustomFont,
-                      ),
-                  ]),
-                if (widget.category == 'Customisation')
-                  _section('Lyrics', [
-                    ListTile(
-                      leading: const SettingsIcon(Icons.lyrics_rounded),
-                      title: const Text('Lyrics motion style'),
-                      subtitle: Text(switch (_settings.lyricsMotionStyle) {
-                        'motion' => 'Motion · Fade and scale emphasis',
-                        'legacy' => 'Legacy · Fade emphasis',
-                        'boring' => 'Boring · Instant emphasis',
-                        _ => 'Plain · Minimal emphasis',
-                      }),
-                      trailing: DropdownButton<String>(
-                        value: _settings.lyricsMotionStyle,
-                        underline: const SizedBox.shrink(),
-                        items: const [
-                          DropdownMenuItem(value: 'motion', child: Text('Motion')),
-                          DropdownMenuItem(value: 'legacy', child: Text('Legacy')),
-                          DropdownMenuItem(value: 'boring', child: Text('Boring')),
-                          DropdownMenuItem(value: 'plain', child: Text('Plain')),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) _settings.setLyricsOptions(motionStyle: value);
-                        },
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: MochyLyricsStyleCarousel(
-                        selected: _settings.lyricsMotionStyle,
-                        onSelected: (value) => _settings.setLyricsOptions(motionStyle: value),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [
-                            const Expanded(child: Text('Lyrics text size')),
-                            Text('${(_pendingLyricsTextSize ?? _settings.lyricsTextSize).round()} sp'),
-                          ]),
-                          Slider(
-                            min: 14,
-                            max: 44,
-                            divisions: 30,
-                            value: (_pendingLyricsTextSize ?? _settings.lyricsTextSize).clamp(14.0, 44.0).toDouble(),
-                            onChanged: (value) => setState(() => _pendingLyricsTextSize = value),
-                            onChangeEnd: (value) async {
-                              setState(() => _pendingLyricsTextSize = null);
-                              await _settings.setLyricsOptions(textSize: value);
-                            },
-                          ),
-                          Row(children: [
-                            const Expanded(child: Text('Lyrics line spacing')),
-                            Text('${(_pendingLyricsLineSpacing ?? _settings.lyricsLineSpacing).toStringAsFixed(2)}×'),
-                          ]),
-                          Slider(
-                            min: 0.8,
-                            max: 2.0,
-                            divisions: 12,
-                            value: (_pendingLyricsLineSpacing ?? _settings.lyricsLineSpacing).clamp(0.8, 2.0).toDouble(),
-                            onChanged: (value) => setState(() => _pendingLyricsLineSpacing = value),
-                            onChangeEnd: (value) async {
-                              setState(() => _pendingLyricsLineSpacing = null);
-                              await _settings.setLyricsOptions(lineSpacing: value);
-                            },
-                          ),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Lyrics glow'),
-                            subtitle: const Text('Accent-colour halo on the active line'),
-                            value: _settings.lyricsGlow,
-                            onChanged: (value) => _settings.setLyricsOptions(glow: value),
-                          ),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Lyrics bloom'),
-                            subtitle: const Text('Soft white bloom around the active line'),
-                            value: _settings.lyricsBloom,
-                            onChanged: (value) => _settings.setLyricsOptions(bloom: value),
-                          ),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text('Lyrics soft light'),
-                            subtitle: const Text('Softer active-line white and subtle halo'),
-                            value: _settings.lyricsSoftLight,
-                            onChanged: (value) => _settings.setLyricsOptions(softLight: value),
-                          ),
-                          Row(children: [
-                            const Expanded(child: Text('Inactive line blur')),
-                            Text('${(_pendingLyricsInactiveBlur ?? _settings.lyricsInactiveBlur).toStringAsFixed(1)}'),
-                          ]),
-                          Slider(
-                            min: 0,
-                            max: 4,
-                            divisions: 16,
-                            value: (_pendingLyricsInactiveBlur ?? _settings.lyricsInactiveBlur).clamp(0.0, 4.0).toDouble(),
-                            onChanged: (value) => setState(() => _pendingLyricsInactiveBlur = value),
-                            onChangeEnd: (value) async {
-                              setState(() => _pendingLyricsInactiveBlur = null);
-                              await _settings.setLyricsOptions(inactiveBlur: value);
-                            },
-                          ),
-                          MochyElementBlurPreview(
-                            strength: _pendingLyricsInactiveBlur ?? _settings.lyricsInactiveBlur,
-                          ),
-                          Text(
-                            'These controls affect the existing Now Playing lyrics view only.',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ]),
-                if (widget.category == 'Appearance' || widget.category == 'Customisation')
-                  _section('Appearance & Theme', [
-                    ListTile(
-                      leading: const SettingsIcon(Icons.palette_rounded),
-                      title: const Text('Theme mode'),
-                      subtitle: Text(
-                        _settings.amoled
-                            ? 'AMOLED black'
-                            : switch (_settings.themeMode) {
-                                ThemeMode.light => 'Light',
-                                ThemeMode.dark => 'Dark',
-                                ThemeMode.system => 'System default',
-                              },
-                      ),
-                      trailing: DropdownButton<String>(
-                        value: _settings.amoled ? 'amoled' : _settings.themeMode.name,
-                        underline: const SizedBox.shrink(),
-                        items: const [
-                          DropdownMenuItem(value: 'system', child: Text('System')),
-                          DropdownMenuItem(value: 'light', child: Text('Light')),
-                          DropdownMenuItem(value: 'dark', child: Text('Dark')),
-                          DropdownMenuItem(value: 'amoled', child: Text('AMOLED')),
-                        ],
-                        onChanged: (value) {
-                          if (value == 'amoled') {
-                            _settings.setAmoled(true);
-                          } else if (value != null) {
-                            _settings.setThemeMode(ThemeMode.values.byName(value));
-                          }
-                        },
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      secondary: const SettingsIcon(Icons.blur_on_rounded),
-                      title: const Text('Liquid Glass UI'),
-                      subtitle: const Text(
-                        'Frosted blur, glass reflections and refined floating surfaces',
-                      ),
-                      value: _settings.useLiquidGlass,
-                      onChanged: _settings.setUseLiquidGlass,
-                    ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      secondary: const SettingsIcon(Icons.blur_circular_rounded),
-                      title: const Text('Progressive Blur'),
-                      subtitle: const Text(
-                        'Enable the continuous blur fade behind shared screen headers',
-                      ),
-                      value: _settings.progressiveBlurEnabled,
-                      onChanged: _settings.setProgressiveBlurEnabled,
-                    ),
-                    const Divider(height: 1),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Expanded(child: Text('Blur strength')),
-                              Text('${(_pendingBlurStrength ?? _settings.blurStrength).round()}'),
-                            ],
-                          ),
-                          Slider(
-                            min: 0,
-                            max: 32,
-                            divisions: 32,
-                            value: (_pendingBlurStrength ?? _settings.blurStrength).clamp(0.0, 32.0).toDouble(),
-                            onChanged: _settings.progressiveBlurEnabled
-                                ? (value) => setState(() => _pendingBlurStrength = value)
-                                : null,
-                            onChangeEnd: _settings.progressiveBlurEnabled
-                                ? (value) async {
-                                    setState(() => _pendingBlurStrength = null);
-                                    await _settings.setBlurStrength(value);
-                                  }
-                                : null,
-                          ),
-                          MochyBlurPreview(
-                            strength: _pendingBlurStrength ?? _settings.blurStrength,
-                            enabled: _settings.progressiveBlurEnabled,
-                          ),
-                          Text(
-                            'Adjusts the shared header blur. Set to 0 for no blur.',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(children: [
-                            const Expanded(child: Text('Glass surface blur')),
-                            Text('${(_pendingGlassBlurStrength ?? _settings.glassBlurStrength).round()}'),
-                          ]),
-                          Slider(
-                            min: 0,
-                            max: 32,                            divisions: 32,
-                            value: (_pendingGlassBlurStrength ?? _settings.glassBlurStrength).clamp(0.0, 32.0).toDouble(),
-                            onChanged: _settings.useLiquidGlass
-                                ? (value) => setState(() => _pendingGlassBlurStrength = value)
-                                : null,
-                            onChangeEnd: _settings.useLiquidGlass
-                                ? (value) async {
-                                    setState(() => _pendingGlassBlurStrength = null);
-                                    await _settings.setGlassBlurStrength(value);
-                                  }
-                                : null,
-                          ),
-                          Text(
-                            'Controls blur on Liquid Glass surfaces. Enable Liquid Glass to adjust it; 0 removes the blur while keeping the surface.',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Divider(height: 1),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),                      child: Column(                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Live appearance preview',
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(14),                            decoration: BoxDecoration(
-                              color: _settings.amoled
-                                  ? Colors.black
-                                  : Theme.of(context).colorScheme.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: Theme.of(context).colorScheme.outlineVariant,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 38,
-                                  height: 38,
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context).colorScheme.primaryContainer,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Icon(
-                                    Icons.palette_rounded,
-                                    color: Theme.of(context).colorScheme.onPrimaryContainer,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      const Text('PocketLink', style: TextStyle(fontWeight: FontWeight.w700)),
-                                      Text(
-                                        '${_settings.amoled ? 'AMOLED black' : _settings.themeMode.name[0].toUpperCase() + _settings.themeMode.name.substring(1)} · Glass ${_settings.useLiquidGlass ? 'On' : 'Off'} · Blur ${_settings.progressiveBlurEnabled ? 'On' : 'Off'}',
-                                        style: Theme.of(context).textTheme.bodySmall,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const Icon(Icons.chevron_right_rounded),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Accent colour',
-                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            children: [
-                              for (final value in AppSettings.accentColorValues)
-                                Semantics(
-                                  button: true,
-                                  selected: _settings.accentColorValue == value,
-                                  label: 'Accent colour',
-                                  child: InkWell(
-                                    onTap: () => _settings.setAccentColor(value),
-                                    borderRadius: BorderRadius.circular(24),
-                                    child: Container(
-                                      width: 44,
-                                      height: 44,
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: _settings.accentColorValue == value
-                                              ? Theme.of(context).colorScheme.primary
-                                              : Colors.transparent,
-                                          width: 2,
-                                        ),
-                                      ),
-                                      child: DecoratedBox(
-                                        decoration: BoxDecoration(
-                                          color: Color(value),
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Expanded(child: Text('Artwork corner radius')),
-                              Text('${(_pendingThumbnailCornerRadius ?? _settings.thumbnailCornerRadius).round()} dp'),
-                            ],
-                          ),
-                          Slider(
-                            min: 0,
-                            max: 45,
-                            divisions: 45,
-                            value: (_pendingThumbnailCornerRadius ?? _settings.thumbnailCornerRadius).clamp(0.0, 45.0).toDouble(),
-                            onChanged: (value) => setState(() => _pendingThumbnailCornerRadius = value),
-                            onChangeEnd: (value) async {
-                              setState(() => _pendingThumbnailCornerRadius = null);
-                              await _settings.setThumbnailCornerRadius(value);
-                            },
-                          ),
-                          MochyCoverRadiusPreview(
-                            radius: _pendingThumbnailCornerRadius ?? _settings.thumbnailCornerRadius,
-                          ),
-                          Text(
-                            'Applies to music lists, mini-player and Now Playing artwork.',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    ListTile(
-                      leading: const SettingsIcon(Icons.restart_alt_rounded),
-                      title: const Text('Reset appearance'),
-                      subtitle: const Text('Restore default theme and visual effects'),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: _resetAppearance,
-                    ),
-                  ]),
+                if (widget.category == 'Appearance') ..._buildVisualSettingsSections(full: false),
+                if (widget.category == 'Customisation') ..._buildVisualSettingsSections(full: true),
                 if (widget.category == 'Dashboard & Shortcuts')
                   _section('Dashboard & Shortcuts', [
                     SwitchListTile(
