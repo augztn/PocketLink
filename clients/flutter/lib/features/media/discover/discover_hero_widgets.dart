@@ -445,7 +445,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
                       },
                       childCount: null,
                     ),
-                    ),
+                  ),
                 ),
               ),
             ),
