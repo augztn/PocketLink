@@ -16,7 +16,10 @@ void main() {
           child: SizedBox(
             height: 300,
             child: SingleChildScrollView(
-              child: SizedBox(height: 700, child: const Text('Scrollable content')),
+              child: SizedBox(
+                height: 700,
+                child: const Text('Scrollable content'),
+              ),
             ),
           ),
         ),
@@ -24,7 +27,8 @@ void main() {
     );
   }
 
-  testWidgets('downward swipe at scroll origin dismisses Now Playing', (tester) async {
+  testWidgets('downward swipe at scroll origin dismisses Now Playing',
+      (tester) async {
     var dismissals = 0;
     await tester.pumpWidget(buildSubject(onDismiss: () => dismissals++));
 
@@ -32,6 +36,80 @@ void main() {
     await tester.pump();
 
     expect(dismissals, 1);
+  });
+
+  testWidgets('direction is locked only after 16 px of downward movement',
+      (tester) async {
+    var starts = 0;
+    var ends = 0;
+    final updates = <double>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NowPlayingScrollDismissDetector(
+            onDismissDragStart: () => starts++,
+            onDismissDragUpdate: updates.add,
+            onDismissDragEnd: (_) => ends++,
+            child: const SizedBox(
+              height: 300,
+              child: SingleChildScrollView(
+                child: SizedBox(height: 700, child: Text('Scrollable content')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(SingleChildScrollView)),
+    );
+    await gesture.moveBy(const Offset(0, 12));
+    await tester.pump();
+    expect(starts, 0);
+    expect(updates, isEmpty);
+
+    await gesture.moveBy(const Offset(0, 8));
+    await tester.pump();
+    expect(starts, 1);
+    expect(updates.fold<double>(0, (sum, value) => sum + value), 20);
+
+    await gesture.up();
+    await tester.pump();
+    expect(ends, 1);
+  });
+
+  testWidgets('movement below 16 px does not start dismissal on release',
+      (tester) async {
+    var starts = 0;
+    var ends = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NowPlayingScrollDismissDetector(
+            onDismissDragStart: () => starts++,
+            onDismissDragUpdate: (_) {},
+            onDismissDragEnd: (_) => ends++,
+            child: const SizedBox(
+              height: 300,
+              child: SingleChildScrollView(
+                child: SizedBox(height: 700),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(SingleChildScrollView)),
+    );
+    await gesture.moveBy(const Offset(0, 12));
+    await gesture.up();
+    await tester.pump();
+
+    expect(starts, 0);
+    expect(ends, 0);
   });
 
   testWidgets('downward drag follows the finger before release', (tester) async {
@@ -72,7 +150,8 @@ void main() {
     expect(ends, 1);
   });
 
-  testWidgets('downward swipe while content is scrolled preserves scrolling', (tester) async {
+  testWidgets('downward swipe while content is scrolled preserves scrolling',
+      (tester) async {
     var dismissals = 0;
     await tester.pumpWidget(buildSubject(onDismiss: () => dismissals++));
 
