@@ -123,7 +123,7 @@ class _NowPlayingSettingsScreenState extends State<NowPlayingSettingsScreen> {
           if (!didPop && _isSearchActive) _clearSearch();
         },
         child: Scaffold(
-        appBar: PocketLinkAppBar(title: const Text('Music & Player', style: TextStyle(fontSize: 20))),
+        appBar: PocketLinkAppBar(title: const Text('Now Playing & Mini-player', style: TextStyle(fontSize: 20))),
         body: ListView(
           padding: settingsListPadding(context),
           children: [
@@ -133,7 +133,7 @@ class _NowPlayingSettingsScreenState extends State<NowPlayingSettingsScreen> {
               onChanged: (value) => setState(() => _query = value),
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Search in Music & Player',
+                hintText: 'Search in Now Playing & Mini-player',
                 prefixIcon: const Icon(Icons.search_rounded),
                 suffixIcon: _query.isEmpty
                     ? null
