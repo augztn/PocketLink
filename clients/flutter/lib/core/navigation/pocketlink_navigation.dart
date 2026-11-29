@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 abstract final class PocketLinkRouteNames {
   static const dashboard = '/pocketlink-dashboard';
   static const nowPlaying = '/pocketlink-now-playing';
+  static const fullScreenMedia = '/pocketlink-fullscreen-media';
+  static const fullScreenPhotoViewer = '/pocketlink-fullscreen-photo-viewer';
   static const standaloneDiscover = '/pocketlink-standalone-discover';
   static const settings = '/pocketlink-settings';
   static const diagnostics = '/pocketlink-diagnostics';
@@ -32,6 +34,24 @@ class PocketLinkNavigationObserver extends NavigatorObserver {
 
   bool get isNowPlayingVisible =>
       currentPageRoute?.settings.name == PocketLinkRouteNames.nowPlaying;
+
+  bool get hasDashboardInStack => _routes.any(
+        (route) => route.settings.name == PocketLinkRouteNames.dashboard,
+      );
+
+  /// Immersive media routes suppress persistent app chrome for their lifetime,
+  /// including when a secondary route is pushed above them.
+  bool get hasImmersiveRouteInStack => _routes.any((route) {
+        final name = route.settings.name;
+        return name == PocketLinkRouteNames.nowPlaying ||
+            name == PocketLinkRouteNames.fullScreenMedia ||
+            name == PocketLinkRouteNames.fullScreenPhotoViewer;
+      });
+
+  bool get shouldShowPersistentChrome =>
+      hasDashboardInStack &&
+      !hasImmersiveRouteInStack &&
+      !isModalRouteOnTop;
 
   bool get isStandaloneDiscoverFlow {
     final discoverIndex = _routes.lastIndexWhere(
@@ -115,6 +135,16 @@ abstract final class PocketLinkNavigation {
   static final drawerOpen = ValueNotifier<bool>(false);
   static final quickShortcutsOpen = ValueNotifier<bool>(false);
   static final discoverSearchVisible = ValueNotifier<bool>(false);
+  static final dashboardSelectedTab = ValueNotifier<int>(0);
+  static final dashboardDockSuppressed = ValueNotifier<bool>(false);
+  static final dashboardMusicShortcutsExpanded = ValueNotifier<bool>(false);
+
+  static ValueChanged<int>? onDashboardTabSelected;
+  static VoidCallback? onDashboardMusicPressed;
+  static VoidCallback? onDashboardMusicLongPress;
+  static VoidCallback? onDashboardMusicShortcutDismissed;
+  static ValueChanged<String>? onDashboardShortcutSelected;
+  static ValueChanged<bool>? onDashboardMusicSwipe;
   static final observer = PocketLinkNavigationObserver();
 
   static final Map<GlobalKey, Rect> _lastResolvedMediaRects = {};
