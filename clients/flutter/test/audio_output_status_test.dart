@@ -26,7 +26,7 @@ void main() {
       expect(status.bitDepthLabel, '16-bit, 24-bit, 32-bit');
       expect(status.encodingLabel, '16-bit PCM, 24-bit packed PCM, 32-bit float PCM');
       expect(status.channelCountLabel, '2 ch, 6 ch');
-      expect(status.bitPerfectProfileLabel, '24-bit / 96 kHz');
+      expect(status.bitPerfectProfileLabel, '24-bit PCM / 96 kHz');
     });
 
     test('keeps unavailable mixer profiles distinct from an empty profile list', () {

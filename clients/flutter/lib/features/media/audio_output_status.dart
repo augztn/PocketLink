@@ -191,9 +191,11 @@ class AudioOutputStatus {
     final profiles = bitPerfectProfiles;
     if (profiles == null) return 'Not exposed by this Android version';
     if (profiles.isEmpty) return 'No bit-perfect mixer profile reported';
-    return profiles
-        .map((format) => '${format.encoding ?? '${format.bitDepth}-bit PCM'} / ${_rateLabel(format.sampleRateHz)}${format.channelCount == null ? '' : ' / ${format.channelCount} ch'}')
-        .join(', ');
+    return profiles.map((format) {
+      final encoding = format.encoding ?? '${format.bitDepth}-bit PCM';
+      final channels = format.channelCount == null ? '' : ' / ${format.channelCount} ch';
+      return '$encoding / ${_rateLabel(format.sampleRateHz)}$channels';
+    }).join(', ');
   }
 
   static String _rateLabel(int hz) =>
