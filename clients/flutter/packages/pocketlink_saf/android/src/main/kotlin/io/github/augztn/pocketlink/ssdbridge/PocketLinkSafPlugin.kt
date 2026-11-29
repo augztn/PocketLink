@@ -31,6 +31,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     private var binding: ActivityPluginBinding? = null
     private var pendingVolumeId: String? = null
     private var originalVideoBrightness: Float? = null
+    private var audioOutputMonitor: UsbAudioOutputMonitor? = null
     private var volumeReceiverRegistered = false
     private val audioManager by lazy {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -66,6 +67,9 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         )
         channel = MethodChannel(binding.binaryMessenger, "pocketlink/saf")
         mediaChannel = MethodChannel(binding.binaryMessenger, "pocketlink/media")
+        audioOutputMonitor = UsbAudioOutputMonitor(context) { status ->
+            mediaChannel.invokeMethod("audioOutputChanged", status)
+        }.also { it.start() }
         channel.setMethodCallHandler(this)
         mediaChannel.setMethodCallHandler(this)
         try {
@@ -241,6 +245,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 context.stopService(Intent(context, MediaPlaybackService::class.java))
                 result.success(true)
             }
+            "getAudioOutputStatus" -> result.success(audioOutputMonitor?.snapshot() ?: mapOf("connected" to false, "androidApi" to Build.VERSION.SDK_INT))
             "getSystemMediaVolume" -> result.success(systemMediaVolume())
             "setSystemMediaVolume" -> {
                 val requested = call.argument<Number>("volume")?.toDouble()
@@ -633,6 +638,8 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             message = "Native plugin detached from Flutter engine"
         )
         MediaPlaybackBridge.commandHandler = null
+        audioOutputMonitor?.close()
+        audioOutputMonitor = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try { storageManager?.unregisterStorageVolumeCallback(volumeCallback) } catch (_: RuntimeException) { }
         }
