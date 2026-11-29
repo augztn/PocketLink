@@ -126,6 +126,21 @@ void main() {
     expect(calls, 1);
   });
 
+  test('Now Playing back handler consumes only its registered state', () {
+    var calls = 0;
+    PocketLinkNavigation.onNowPlayingBackRequested = () {
+      calls++;
+      return true;
+    };
+
+    expect(PocketLinkNavigation.dispatchNowPlayingBack(), isTrue);
+    expect(calls, 1);
+
+    PocketLinkNavigation.onNowPlayingBackRequested = null;
+    expect(PocketLinkNavigation.dispatchNowPlayingBack(), isFalse);
+    expect(calls, 1);
+  });
+
   test('nested Back handling is enabled only for the active tab', () {
     expect(
       PocketLinkNavigation.shouldHandleNestedBack(
