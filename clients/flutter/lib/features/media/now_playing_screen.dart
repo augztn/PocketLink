@@ -829,24 +829,33 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final navigatorContext = _rootNavigatorContext;
     if (navigatorContext == null) return;
     final api = widget.api;
-    final isServerFile = !_track.isDiscover && _track.streamUrl == null &&
-        _track.localPath == null && api != null;
-    final metadataFuture = api != null && !_track.isDiscover &&
-            _track.streamUrl == null && _track.localPath == null
+    final isServerFile = !_track.isDiscover &&
+        _track.streamUrl == null &&
+        api != null;
+    // A cached copy can still have a server-backed source path. Prefer the
+    // host's original-file metadata whenever that source is reachable.
+    final metadataFuture = isServerFile
         ? api.audioTrackMetadata(_track.path, volume: _track.volume)
         : Future<AudioTrackMetadata?>.value(null);
-    showDialog<void>(
+
+    showModalBottomSheet<void>(
       context: navigatorContext,
       useRootNavigator: true,
-      builder: (dialogContext) => FutureBuilder<AudioTrackMetadata?>(
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.64),
+      builder: (sheetContext) => FutureBuilder<AudioTrackMetadata?>(
         future: metadataFuture,
         builder: (context, metadataSnapshot) {
           final metadata = metadataSnapshot.data;
-          final pending = metadataSnapshot.connectionState == ConnectionState.waiting;
+          final pending =
+              metadataSnapshot.connectionState == ConnectionState.waiting;
           String value(String? item) =>
               item == null || item.trim().isEmpty ? 'Unavailable' : item;
           String durationLabel(int? milliseconds) {
-            if (milliseconds == null || milliseconds <= 0) return 'Unavailable';
+            if (milliseconds == null || milliseconds <= 0) {
+              return 'Unavailable';
+            }
             final duration = Duration(milliseconds: milliseconds);
             final hours = duration.inHours;
             final minutes = duration.inMinutes.remainder(60);
@@ -855,71 +864,205 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             final ss = seconds.toString().padLeft(2, '0');
             return hours > 0 ? '$hours:$mm:$ss' : '$mm:$ss';
           }
-          return AlertDialog(
-            backgroundColor: const Color(0xFF1C1C1E),
-            title: const Text('Track details', style: TextStyle(color: Colors.white)),
-            content: SingleChildScrollView(
+
+          Widget sectionTitle(String title) => Padding(
+                padding: const EdgeInsets.fromLTRB(2, 18, 2, 8),
+                child: Text(
+                  title.toUpperCase(),
+                  style: const TextStyle(
+                    color: Colors.white54,
+                    fontSize: 10,
+                    letterSpacing: 1.15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              );
+
+          final title = value(metadata?.title ?? _track.title);
+          final artist = value(metadata?.artist ?? _track.artist);
+          final details = <Widget>[
+            sectionTitle('Audio properties'),
+            MediaInfoRow('Container', value(metadata?.fileExtension)),
+            MediaInfoRow(
+              'Codec',
+              pending ? 'Reading…' : value(metadata?.codec),
+            ),
+            MediaInfoRow('Codec MIME', value(metadata?.codecMime)),
+            MediaInfoRow('Source MIME', value(metadata?.sourceMime)),
+            MediaInfoRow(
+              'Bit depth',
+              pending
+                  ? 'Reading…'
+                  : metadata?.bitDepthLabel ?? 'Unavailable',
+            ),
+            MediaInfoRow(
+              'Sample rate',
+              pending
+                  ? 'Reading…'
+                  : metadata?.sampleRateLabel ?? 'Unavailable',
+            ),
+            MediaInfoRow(
+              'Channels',
+              metadata?.channels == null
+                  ? 'Unavailable'
+                  : '${metadata!.channels}',
+            ),
+            MediaInfoRow(
+              'Bitrate',
+              pending ? 'Reading…' : metadata?.bitrateLabel ?? 'Unavailable',
+            ),
+            MediaInfoRow('Duration', durationLabel(metadata?.durationMs)),
+            sectionTitle('Tags'),
+            MediaInfoRow('Album', value(metadata?.album ?? _track.album)),
+            MediaInfoRow('Album artist', value(metadata?.albumArtist)),
+            MediaInfoRow('Genre', value(metadata?.genre)),
+            MediaInfoRow('Year', value(metadata?.year)),
+            MediaInfoRow('Track', value(metadata?.trackNumber)),
+            MediaInfoRow('Disc', value(metadata?.discNumber)),
+            sectionTitle('File'),
+            FutureBuilder<int?>(
+              future: _resolveFileSize(),
+              builder: (context, sizeSnapshot) => MediaInfoRow(
+                'File size',
+                metadata?.fileSizeBytes != null
+                    ? _formatBytes(metadata!.fileSizeBytes!)
+                    : sizeSnapshot.connectionState == ConnectionState.waiting
+                        ? 'Reading…'
+                        : sizeSnapshot.data == null
+                            ? 'Unavailable'
+                            : _formatBytes(sizeSnapshot.data!),
+              ),
+            ),
+            MediaInfoRow('Filename', fileName),
+            MediaInfoRow('Location', _track.path),
+            if (!isServerFile)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  'Technical metadata is available for files on a connected PocketLink host.',
+                  style: TextStyle(color: Colors.white54, fontSize: 11),
+                ),
+              ),
+            if (isServerFile && !pending && metadata == null)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: Text(
+                  'The host could not read technical metadata for this file.',
+                  style: TextStyle(color: Colors.white54, fontSize: 11),
+                ),
+              ),
+          ];
+
+          return SafeArea(
+            top: false,
+            child: Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.88,
+              ),
+              decoration: const BoxDecoration(
+                color: Color(0xFF1C1C1E),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                border: Border(
+                  top: BorderSide(color: Color(0x20FFFFFF)),
+                ),
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  MediaInfoRow('Title', value(metadata?.title ?? _track.title)),
-                  MediaInfoRow('Artist', value(metadata?.artist ?? _track.artist)),
-                  MediaInfoRow('Album', value(metadata?.album ?? _track.album)),
-                  const Divider(color: Colors.white12),
-                  MediaInfoRow('Extension', value(metadata?.fileExtension)),
-                  MediaInfoRow('Codec', pending ? 'Reading…' : value(metadata?.codec)),
-                  MediaInfoRow('Codec MIME', value(metadata?.codecMime)),
-                  MediaInfoRow('Source MIME', value(metadata?.sourceMime)),
-                  MediaInfoRow('Bit depth', pending ? 'Reading…' : metadata?.bitDepthLabel ?? 'Unavailable'),
-                  MediaInfoRow('Sample rate', pending ? 'Reading…' : metadata?.sampleRateLabel ?? 'Unavailable'),
-                  MediaInfoRow('Channels', metadata?.channels == null ? 'Unavailable' : '${metadata!.channels}'),
-                  MediaInfoRow('Bitrate', pending ? 'Reading…' : metadata?.bitrateLabel ?? 'Unavailable'),
-                  MediaInfoRow('Duration', durationLabel(metadata?.durationMs)),
-                  const Divider(color: Colors.white12),
-                  MediaInfoRow('Album artist', value(metadata?.albumArtist)),
-                  MediaInfoRow('Genre', value(metadata?.genre)),
-                  MediaInfoRow('Year', value(metadata?.year)),
-                  MediaInfoRow('Track', value(metadata?.trackNumber)),
-                  MediaInfoRow('Disc', value(metadata?.discNumber)),
-                  FutureBuilder<int?>(
-                    future: _resolveFileSize(),
-                    builder: (context, sizeSnapshot) => MediaInfoRow(
-                      'File size',
-                      sizeSnapshot.connectionState == ConnectionState.waiting
-                          ? 'Reading…'
-                          : sizeSnapshot.data == null
-                              ? 'Unavailable'
-                              : _formatBytes(sizeSnapshot.data!),
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white30,
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
-                  MediaInfoRow('Filename', fileName),
-                  MediaInfoRow('Location', _track.path),
-                  if (!isServerFile)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'Technical metadata is available for files on a connected PocketLink host.',
-                        style: TextStyle(color: Colors.white54, fontSize: 11),
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 18, 12, 14),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: SizedBox(
+                            width: 64,
+                            height: 64,
+                            child: _artwork != null
+                                ? Image.memory(
+                                    _artwork!,
+                                    fit: BoxFit.cover,
+                                    gaplessPlayback: true,
+                                  )
+                                : Container(
+                                    color: const Color(0xFF292B31),
+                                    alignment: Alignment.center,
+                                    child: const Icon(
+                                      Icons.music_note_rounded,
+                                      color: Colors.white54,
+                                      size: 28,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Track details',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white60,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.pop(sheetContext),
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ],
                     ),
-                  if (isServerFile && !pending && metadata == null)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'The host could not read technical metadata for this file.',
-                        style: TextStyle(color: Colors.white54, fontSize: 11),
-                      ),
+                  ),
+                  const Divider(height: 1, color: Colors.white12),
+                  Flexible(
+                    child: ListView(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(18, 2, 18, 24),
+                      children: details,
                     ),
+                  ),
                 ],
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Close'),
-              ),
-            ],
           );
         },
       ),
