@@ -922,7 +922,7 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
           automaticallyImplyLeading: false,
           leading: IconButton(
             tooltip: 'Back',
-            onPressed: () => Navigator.of(context).maybePop(),
+            onPressed: () => PocketLinkNavigation.requestDashboardBackOrPop(context),
             icon: const Icon(Icons.arrow_back_rounded),
           ),
           leadingWidth: 56,
