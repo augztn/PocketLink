@@ -894,7 +894,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           );
           final details = <Widget>[
             sectionTitle('Audio properties'),
-            MediaInfoRow('Container', value(metadata?.fileExtension)),
+            MediaInfoRow('Container', value(metadata?.fileExtension ?? pathExtension)),
             MediaInfoRow(
               'Codec',
               pending ? 'Reading…' : value(metadata?.codec ?? sourceTrack.codec),
@@ -933,7 +933,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                           ? 'Unavailable'
                           : '${(sourceTrack.bitrate! / 1000).round()} kbps'),
             ),
-            MediaInfoRow('Duration', durationLabel(metadata?.durationMs)),
+            MediaInfoRow(
+              'Duration',
+              durationLabel(metadata?.durationMs ?? _player.state.duration.inMilliseconds),
+            ),
             MediaInfoRow('Source encoding', playbackFormat.losslessLabel),
             MediaInfoRow(
               'Hi-res source',
