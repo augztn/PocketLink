@@ -45,7 +45,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     final status = _status;
     final deviceId = status?.expectedDeviceId;
     final encoding = profile.encoding;
-    if (status == null || deviceId == null || encoding == null) {
+    if (status == null || deviceId == null || encoding == null || profile.channelCount == null) {
       setState(() => _message = 'Android did not provide enough information to request this profile.');
       return;
     }
@@ -57,7 +57,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       deviceId: deviceId,
       sampleRateHz: profile.sampleRateHz,
       encoding: encoding,
-      channelCount: profile.channelCount ?? 2,
+      channelCount: profile.channelCount!,
     );
     if (!mounted) return;
     setState(() {
@@ -161,7 +161,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
                   trailing: _requesting
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.chevron_right_rounded),
-                  onTap: _requesting || !expectedUsb || profile.encoding == null
+                  onTap: _requesting || !expectedUsb || profile.encoding == null || profile.channelCount == null
                       ? null
                       : () => _requestProfile(profile),
                 ),
