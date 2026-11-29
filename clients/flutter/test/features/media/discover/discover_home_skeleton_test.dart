@@ -11,10 +11,13 @@ void main() {
     addTearDown(shimmer.dispose);
 
     await tester.pumpWidget(MaterialApp(
-      home: SizedBox(
-        width: 400,
-        height: 900,
-        child: DiscoverHomeSkeleton(shimmerAnimation: shimmer),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: SizedBox(
+            width: 400,
+            child: DiscoverHomeSkeleton(shimmerAnimation: shimmer),
+          ),
+        ),
       ),
     ));
 
