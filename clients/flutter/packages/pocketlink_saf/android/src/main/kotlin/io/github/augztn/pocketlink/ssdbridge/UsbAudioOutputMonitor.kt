@@ -90,9 +90,7 @@ internal class UsbAudioOutputMonitor(
         // Mixer profiles belong to the selected media route, not merely to
         // any USB DAC plugged into the phone. Otherwise a connected-but-
         // unselected DAC can make the active route look bit-perfect capable.
-        val selectedUsbDevice = usbDevice?.takeIf {
-            isUsb && capabilityDevice?.id == it.id
-        }
+        val selectedUsbDevice = capabilityDevice?.takeIf { it.type in USB_TYPES }
         val mixerProfiles = if (Build.VERSION.SDK_INT >= 34 && manager != null) {
             selectedUsbDevice?.let { bitPerfectProfiles(manager, it) } ?: emptyList()
         } else null
