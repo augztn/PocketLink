@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:media_kit/media_kit.dart';
 
 /// Snapshot of Android's connected audio-output capabilities.
 ///
@@ -202,6 +203,73 @@ class AudioOutputStatus {
       hz >= 1000 && hz % 1000 == 0
           ? '${hz ~/ 1000} kHz'
           : '${(hz / 1000).toStringAsFixed(1)} kHz';
+}
+
+/// Actual PCM parameters reported by mpv's audio output stage.
+///
+/// This is the format sent by the selected audio-output driver. It is not a
+/// claim about the USB DAC's post-HAL negotiated hardware format.
+class AudioEngineOutputStatus {
+  const AudioEngineOutputStatus({
+    this.driver,
+    this.device,
+    this.sampleFormat,
+    this.sampleRateHz,
+    this.channelCount,
+  });
+
+  final String? driver;
+  final String? device;
+  final String? sampleFormat;
+  final int? sampleRateHz;
+  final int? channelCount;
+
+  String get formatLabel {
+    if (sampleFormat == null && sampleRateHz == null && channelCount == null) {
+      return 'Unavailable';
+    }
+    final parts = <String>[
+      if (sampleFormat != null) sampleFormat!,
+      if (sampleRateHz != null)
+        sampleRateHz! >= 1000
+            ? '${(sampleRateHz! / 1000).toStringAsFixed(sampleRateHz! % 1000 == 0 ? 0 : 1)} kHz'
+            : '${sampleRateHz} Hz',
+      if (channelCount != null) '${channelCount} ch',
+    ];
+    return parts.join(' / ');
+  }
+
+  static Future<AudioEngineOutputStatus> readFromPlayer(Player player) async {
+    final dynamic platform = player.platform;
+    Future<String?> read(String property) async {
+      try {
+        final dynamic value = await platform.getProperty(property);
+        final text = value?.toString().trim();
+        return text == null || text.isEmpty ? null : text;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final values = await Future.wait<String?>([
+      read('current-ao'),
+      read('audio-device'),
+      read('audio-out-params/format'),
+      read('audio-out-params/samplerate'),
+      read('audio-out-params/channel-count'),
+    ]);
+    return AudioEngineOutputStatus(
+      driver: values[0],
+      device: values[1],
+      sampleFormat: values[2],
+      sampleRateHz: int.tryParse(values[3] ?? '')?.takeIfPositive,
+      channelCount: int.tryParse(values[4] ?? '')?.takeIfPositive,
+    );
+  }
+}
+
+extension on int? {
+  int? get takeIfPositive => this != null && this! > 0 ? this : null;
 }
 
 class AudioOutputFormat {
