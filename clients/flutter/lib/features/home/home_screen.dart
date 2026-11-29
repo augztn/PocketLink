@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 
 import '../../core/settings/app_settings.dart';
 import '../../core/logging/app_logger.dart';
-import '../../core/widgets/pocketlink_scaffold.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import '../../core/navigation/pocketlink_navigation.dart';
 import 'home_navigation_drawer.dart';
@@ -52,7 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _externalDriveRequest = 0;
   int _fileLocationRequest = 0;
   int _uploadRequest = 0;
-  bool _setMusicShortcutsExpanded(false);
+  bool _musicShortcutsExpanded = false;
   bool _filesCanNavigateBack = false;
   bool _openingNowPlaying = false;
   bool _libraryOpen = false;
@@ -86,7 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _setSelectedTab(int index) {
-    _setSelectedTab(index);
+    _selectedIndex = index;
     PocketLinkNavigation.dashboardSelectedTab.value = index;
   }
 
@@ -131,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _navigationSettingsChanged() {
     final settings = AppSettings.instance;
     if (!settings.musicButtonLongPressEnabled && _musicShortcutsExpanded) {
-      setState(() => _musicShortcutsExpanded = false);
+      setState(() => _setMusicShortcutsExpanded(false));
       PocketLinkNavigation.quickShortcutsOpen.value = false;
     }
     final selectedId = switch (_selectedIndex) {
