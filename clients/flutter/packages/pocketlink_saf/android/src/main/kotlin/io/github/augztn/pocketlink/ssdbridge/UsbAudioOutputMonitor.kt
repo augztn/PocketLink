@@ -77,7 +77,7 @@ internal class UsbAudioOutputMonitor(
             "expectedDeviceName" to expectedRoute?.productName?.toString(),
             "expectedDeviceId" to expectedRoute?.id,
             "expectedRoute" to expectedRoute?.let { routeLabel(it.type) },
-            "expectedIsUsbDac" to (expectedRoute?.type in USB_TYPES),
+            "expectedIsUsbDac" to (expectedRoute != null && expectedRoute.type in USB_TYPES),
             "isUsbDac" to isUsb,
             "sampleRatesHz" to capabilityDevice?.sampleRates?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
             "encodings" to encodings.map(::encodingLabel).distinct().sorted(),

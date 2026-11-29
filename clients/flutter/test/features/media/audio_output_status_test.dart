@@ -10,6 +10,10 @@ void main() {
         'route': 'USB',
         'isUsbDac': true,
         'deviceId': 12,
+        'expectedDeviceName': 'USB DAC',
+        'expectedDeviceId': 12,
+        'expectedRoute': 'USB',
+        'expectedIsUsbDac': true,
         'sampleRatesHz': [44100, 48000, 96000, 192000],
         'bitDepths': [16, 24, 32],
         'bitPerfectProfiles': [
@@ -24,6 +28,9 @@ void main() {
       expect(status.connected, isTrue);
       expect(status.isUsbDac, isTrue);
       expect(status.deviceId, 12);
+      expect(status.expectedDeviceName, 'USB DAC');
+      expect(status.expectedDeviceId, 12);
+      expect(status.expectedIsUsbDac, isTrue);
       expect(status.isBitPerfectPreferenceSet, isTrue);
       expect(status.supportsBitPerfect(sampleRateHz: 96000, encoding: '24-bit packed PCM', channelCount: 2), isTrue);
       expect(status.supportsBitPerfect(sampleRateHz: 44100, encoding: '24-bit packed PCM', channelCount: 2), isFalse);

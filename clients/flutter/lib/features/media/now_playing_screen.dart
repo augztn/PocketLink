@@ -976,6 +976,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       MediaInfoRow('Device channel counts', output.channelCountLabel),
                       MediaInfoRow('Bit-perfect mixer profiles', output.bitPerfectProfileLabel),
                     ],
+                    MediaInfoRow(
+                      'Android expected route',
+                      output.expectedDeviceName == null
+                          ? 'Unavailable'
+                          : '${output.expectedDeviceName}${output.expectedRoute == null ? '' : ' (${output.expectedRoute})'}',
+                    ),
                     const MediaInfoRow(
                       'Active playback route',
                       'Not exposed by the current media_kit backend',
@@ -990,6 +996,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     const MediaInfoRow('Negotiated DAC format', 'Not exposed by the current playback backend'),
                     const MediaInfoRow('Bit-perfect confirmation', 'Not verified at the active output'),
                     if (output.isUsbDac &&
+                        output.expectedIsUsbDac &&
+                        output.expectedDeviceId == output.deviceId &&
                         output.deviceId != null &&
                         (output.androidApi ?? 0) >= 34 &&
                         playbackFormat.canRequestBitPerfect &&

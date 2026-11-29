@@ -10,7 +10,7 @@ PocketLink reports Android output-device capabilities separately from the route 
 - The current preferred mixer attributes are reported separately from supported profiles.
 - The system mixer rate is only a system reference value.
 
-A connected USB device is not proof that media_kit is routed to it. The active route and AudioTrack negotiated format are not exposed by the current media_kit/libmpv integration.
+A connected USB device is not proof that media_kit is routed to it. Android 13+ can report the expected route for media AudioAttributes, but that is still a routing-policy prediction rather than the active AudioTrack route. The active route and AudioTrack negotiated format are not exposed by the current media_kit/libmpv integration.
 
 ## Android bit-perfect mixer preference
 

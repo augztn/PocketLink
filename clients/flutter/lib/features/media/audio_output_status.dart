@@ -11,6 +11,10 @@ class AudioOutputStatus {
     required this.route,
     required this.isUsbDac,
     required this.deviceId,
+    required this.expectedDeviceName,
+    required this.expectedDeviceId,
+    required this.expectedRoute,
+    required this.expectedIsUsbDac,
     required this.sampleRatesHz,
     required this.bitDepths,
     required this.encodings,
@@ -28,6 +32,10 @@ class AudioOutputStatus {
   final String? route;
   final bool isUsbDac;
   final int? deviceId;
+  final String? expectedDeviceName;
+  final int? expectedDeviceId;
+  final String? expectedRoute;
+  final bool expectedIsUsbDac;
   final List<int> sampleRatesHz;
   final List<int> bitDepths;
   final List<String> encodings;
@@ -81,6 +89,10 @@ class AudioOutputStatus {
       route: (map['route'] as String?)?.trim(),
       isUsbDac: map['isUsbDac'] == true,
       deviceId: (map['deviceId'] as num?)?.toInt(),
+      expectedDeviceName: (map['expectedDeviceName'] as String?)?.trim(),
+      expectedDeviceId: (map['expectedDeviceId'] as num?)?.toInt(),
+      expectedRoute: (map['expectedRoute'] as String?)?.trim(),
+      expectedIsUsbDac: map['expectedIsUsbDac'] == true,
       sampleRatesHz: ints(map['sampleRatesHz']),
       bitDepths: ints(map['bitDepths']),
       encodings: map['encodings'] is List
