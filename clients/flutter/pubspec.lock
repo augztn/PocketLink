@@ -161,6 +161,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.1.2"
+  fftea:
+    dependency: transitive
+    description:
+      name: fftea
+      sha256: fede501db039de9737d527a28b1f5ede8f68342f2c4e53459dfa372bd271ed6c
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.5.0+1"
   file:
     dependency: transitive
     description:
@@ -509,6 +517,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.0"
+  mpv_audio_kit:
+    dependency: "direct main"
+    description:
+      name: mpv_audio_kit
+      sha256: "80fe3fcd2ec5e67f4c4b9133f3ae17fa76ddc11ec7972706e0d6f761cda4263e"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.8.1"
   nested:
     dependency: transitive
     description:
