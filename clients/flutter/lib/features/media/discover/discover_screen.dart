@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'dart:ui' as ui show Gradient;
 import 'dart:ui' show ImageFilter;
 
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
