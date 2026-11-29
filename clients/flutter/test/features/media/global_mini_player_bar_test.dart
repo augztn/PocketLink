@@ -57,20 +57,17 @@ void main() {
     );
   }
 
-  testWidgets('shows track, transport controls and playback progress', (tester) async {
+  testWidgets('shows track with the simplified two-control mini player', (tester) async {
     await pumpMiniPlayer(tester);
 
     expect(find.text('A long song title.mp3'), findsOneWidget);
     expect(find.text('Anirudh Ravichander'), findsOneWidget);
     expect(find.text('NOW PLAYING · SWIPE TO SKIP'), findsNothing);
-    expect(find.byTooltip('Previous track'), findsOneWidget);
     expect(find.byTooltip('Pause'), findsOneWidget);
     expect(find.byTooltip('Next track'), findsOneWidget);
 
-    final progress = tester.widget<LinearProgressIndicator>(
-      find.byType(LinearProgressIndicator),
-    );
-    expect(progress.value, 0.5);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(ShaderMask), findsOneWidget);
   });
 
   testWidgets('transition opacity fades the real mini-player without removing controls', (tester) async {
@@ -82,7 +79,6 @@ void main() {
     ).first;
     expect(tester.widget<Opacity>(opacityFinder).opacity, 0.5);
     expect(find.text('A long song title.mp3'), findsOneWidget);
-    expect(find.byTooltip('Previous track'), findsOneWidget);
     expect(find.byTooltip('Pause'), findsOneWidget);
     expect(find.byTooltip('Next track'), findsOneWidget);
   });
@@ -98,11 +94,10 @@ void main() {
       onNext: () => next++,
     );
 
-    await tester.tap(find.byTooltip('Previous track'));
     await tester.tap(find.byTooltip('Pause'));
     await tester.tap(find.byTooltip('Next track'));
 
-    expect(previous, 1);
+    expect(previous, 0);
     expect(toggled, 1);
     expect(next, 1);
   });
@@ -366,16 +361,14 @@ void main() {
     expect(find.text('PAUSED'), findsOneWidget);
   });
 
-  testWidgets('zero duration renders an empty progress indicator', (tester) async {
+  testWidgets('zero duration keeps the mini-player free of a progress strip', (tester) async {
     await pumpMiniPlayer(
       tester,
       position: Duration.zero,
       duration: Duration.zero,
     );
 
-    final progress = tester.widget<LinearProgressIndicator>(
-      find.byType(LinearProgressIndicator),
-    );
-    expect(progress.value, 0);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byTooltip('Play'), findsOneWidget);
   });
 }
