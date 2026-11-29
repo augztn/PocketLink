@@ -837,6 +837,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final metadataFuture = isServerFile
         ? api.audioTrackMetadata(_track.path, volume: _track.volume)
         : Future<AudioTrackMetadata?>.value(null);
+    final fileSizeFuture = _resolveFileSize();
 
     showModalBottomSheet<void>(
       context: navigatorContext,
@@ -921,7 +922,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             MediaInfoRow('Disc', value(metadata?.discNumber)),
             sectionTitle('File'),
             FutureBuilder<int?>(
-              future: _resolveFileSize(),
+              future: fileSizeFuture,
               builder: (context, sizeSnapshot) => MediaInfoRow(
                 'File size',
                 metadata?.fileSizeBytes != null
