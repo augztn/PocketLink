@@ -56,7 +56,8 @@ class _VideoPlayerSettingsScreenState extends State<VideoPlayerSettingsScreen> {
       if (child.subtitle is Text) text.add((child.subtitle as Text).data ?? '');
     }
     if (child is ListTile && child.title is Text) text.add((child.title as Text).data ?? '');
-    final corpus = text.join(' ').toLowerCase();
+    final corpus = text.join(' ').toLowerCase().replaceAll('subtitle', 'subtitles');
+    if (tokens.every((token) => const {'video', 'player'}.contains(token))) return true;
     return tokens.every(corpus.contains);
   }
 
@@ -67,6 +68,7 @@ class _VideoPlayerSettingsScreenState extends State<VideoPlayerSettingsScreen> {
         .where((token) => token.isNotEmpty);
     if (tokens.isEmpty) return true;
     const searchable = [
+      'video player playback controls fullscreen subtitles scaling',
       'controls auto-hide timer timeout seconds',
       'double-tap seek video fast forward rewind',
       'default playback speed rate',
@@ -76,7 +78,7 @@ class _VideoPlayerSettingsScreenState extends State<VideoPlayerSettingsScreen> {
       'open videos in fullscreen automatic start',
       'fullscreen orientation portrait landscape auto rotate',
       'video scaling fit contain cover crop stretch fill',
-      'subtitle text size captions font',
+      'subtitle subtitles text size captions font',
       'subtitle background captions translucent',
     ];
     return searchable.any((entry) => tokens.every(entry.contains));
