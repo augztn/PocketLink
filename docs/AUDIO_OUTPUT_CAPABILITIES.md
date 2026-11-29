@@ -6,6 +6,8 @@ PocketLink reports Android output-device capabilities separately from the route 
 
 PocketLink's Android native plugin now declares Android 8.0 (API 26) as its minimum platform. This is required by the candidate `usbdac` Android SDK. The Flutter host application must also use `minSdk 26`; Android builds that still declare a lower application minimum must fail manifest merging rather than silently package an incompatible SDK. API 26+ is only the platform floor: it does not guarantee that a particular phone, USB host controller or DAC supports direct USB playback.
 
+The `mpv_audio_kit` 0.8.1 API was inspected. Its `PlayerStream.pcm` is a visualization tap that emits overlapping Float32 windows at the configured spectrum interval (about 30 Hz by default), after the player's DSP; it is not a continuous, source-precision PCM sink. Its `PcmSource` API feeds PCM *into* libmpv and does not expose decoded file/stream PCM out. Neither API is suitable for a lossless direct-USB writer loop. PocketLink must therefore use a decoder/output integration that supplies continuous integer PCM, or add a native libmpv audio-output module; passing the visualization tap into the DAC would silently lose precision and samples.
+
 The `usbdac` SDK is under compatibility evaluation and is not yet a production dependency. Its Android AAR is distributed through GitHub Packages, which requires build-time package access; the release AAR distribution and a reproducible, credential-safe build path must be established before adding it. PocketLink's current MPV integration has not yet demonstrated a decoded-PCM handoff to the SDK. Existing MPV playback therefore remains the active music path.
 
 ## Device capability discovery
