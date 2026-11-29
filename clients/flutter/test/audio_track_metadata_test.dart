@@ -6,7 +6,7 @@ void main() {
     test('parses technical properties and embedded tags', () {
       final metadata = AudioTrackMetadata.fromJson({
         'file_name': 'Reference.flac',
-        'container': 'FLAC',
+        'file_extension': 'FLAC',
         'codec': 'FLAC',
         'codec_mime': 'audio/flac',
         'bit_depth': 24,
