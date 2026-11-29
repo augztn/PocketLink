@@ -94,6 +94,28 @@ void main() {
       expect(result.formatLabel, '32-bit float PCM / 96 kHz / 2 ch');
     });
 
+    test('does not claim integer bit-perfect support for float32 fallback', () {
+      final result = AudioOutputNegotiation.recommend(
+        source: source(24, 96000),
+        output: output(
+          bits: [16],
+          rates: [96000],
+          encodings: ['16-bit PCM', '32-bit float PCM'],
+          profiles: const [
+            AudioOutputFormat(
+              sampleRateHz: 96000,
+              bitDepth: 24,
+              channelCount: 2,
+              encoding: '24-bit packed PCM',
+            ),
+          ],
+        ),
+      );
+      expect(result.encoding, '32-bit float PCM');
+      expect(result.exactSourceMatch, isFalse);
+      expect(result.exactBitPerfectProfile, isFalse);
+    });
+
     test('reports required reduction when DAC cannot match source', () {
       final result = AudioOutputNegotiation.recommend(
         source: source(32, 192000),
