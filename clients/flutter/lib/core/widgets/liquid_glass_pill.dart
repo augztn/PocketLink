@@ -37,7 +37,7 @@ class LiquidGlassSurface extends StatelessWidget {
         }
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final fill = isDark
-            ? const Color(0xFF141518).withValues(alpha: fillOpacity * value)
+            ? const Color(0xFF141416).withValues(alpha: fillOpacity * value)
             : Colors.white.withValues(alpha: fillOpacity * value);
         final decoration = BoxDecoration(
           color: enabled
@@ -134,7 +134,7 @@ class _MatteGlassRimPainter extends CustomPainter {
     final rect = Offset.zero & size;
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.85
+      ..strokeWidth = 1.0
       ..isAntiAlias = true
       ..shader = const LinearGradient(
         begin: Alignment.topCenter,
