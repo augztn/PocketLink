@@ -831,7 +831,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final api = widget.api;
     final isServerFile = !_track.isDiscover && _track.streamUrl == null &&
         _track.localPath == null && api != null;
-    final metadataFuture = isServerFile
+    final metadataFuture = api != null && !_track.isDiscover &&
+            _track.streamUrl == null && _track.localPath == null
         ? api.audioTrackMetadata(_track.path, volume: _track.volume)
         : Future<AudioTrackMetadata?>.value(null);
     showDialog<void>(
