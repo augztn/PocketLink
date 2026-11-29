@@ -1733,6 +1733,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               },
               child: KeyedSubtree(key: ValueKey(key), child: child),
             ),
+          ),
+        ),
       },
     );
   }
