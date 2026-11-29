@@ -38,8 +38,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.ref }}
-        with:
           ref: testing-ground
       - uses: subosito/flutter-action@v2.23.0
         with:
