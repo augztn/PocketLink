@@ -145,6 +145,11 @@ void main() {
   });
 
   testWidgets('Speed Dial sheet renders a three-column track grid', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: SizedBox(
