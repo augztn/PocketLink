@@ -783,3 +783,254 @@ class MochyAnimationRail extends StatelessWidget {
         ),
       );
 }
+
+
+/// Shared live-preview surface used by the visual Settings customisation cards.
+class MochyCustomisationIsland extends StatelessWidget {
+  const MochyCustomisationIsland({
+    required this.title,
+    this.subtitle,
+    this.readout,
+    this.height = 148,
+    required this.preview,
+    this.controls,
+    this.onReset,
+    super.key,
+  });
+
+  final String title;
+  final String? subtitle;
+  final String? readout;
+  final double height;
+  final Widget preview;
+  final Widget? controls;
+  final VoidCallback? onReset;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1E2025),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white)),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 3),
+                        Text(subtitle!, style: const TextStyle(fontSize: 11, color: Colors.white60)),
+                      ],
+                    ],
+                  ),
+                ),
+                if (readout != null)
+                  Text(readout!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white70)),
+                if (onReset != null)
+                  IconButton(
+                    tooltip: 'Reset',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onReset,
+                    icon: const Icon(Icons.refresh_rounded, size: 18, color: Colors.white60),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(height: height, width: double.infinity, child: ClipRRect(borderRadius: BorderRadius.circular(14), child: preview)),
+            if (controls != null) ...[
+              const SizedBox(height: 10),
+              controls!,
+            ],
+          ],
+        ),
+      );
+}
+
+/// Compact paired value/slider control for Settings previews.
+class MochyPairedSliderCard extends StatelessWidget {
+  const MochyPairedSliderCard({
+    required this.title,
+    required this.valueLabel,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.startLabel,
+    required this.endLabel,
+    required this.enabled,
+    required this.onChanged,
+    required this.onChangeEnd,
+    super.key,
+  });
+
+  final String title;
+  final String valueLabel;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final String startLabel;
+  final String endLabel;
+  final bool enabled;
+  final ValueChanged<double>? onChanged;
+  final ValueChanged<double>? onChangeEnd;
+
+  @override
+  Widget build(BuildContext context) {
+    final safeValue = value.clamp(min, max).toDouble();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E2025),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white))),
+              Text(valueLabel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white70)),
+            ],
+          ),
+          Slider(
+            value: safeValue,
+            min: min,
+            max: max,
+            divisions: divisions > 0 ? divisions : null,
+            onChanged: enabled ? onChanged : null,
+            onChangeEnd: enabled ? onChangeEnd : null,
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(startLabel, style: const TextStyle(fontSize: 10, color: Colors.white54)),
+              Text(endLabel, style: const TextStyle(fontSize: 10, color: Colors.white54)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Preview of the actual corner-radius setting, without a duplicate slider.
+class MochyCoverCornerGuide extends StatelessWidget {
+  const MochyCoverCornerGuide({required this.radius, super.key});
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        color: const Color(0xFF111216),
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 86,
+              height: 86,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFB56B9B), Color(0xFF5B78B8), Color(0xFFDBA46C)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(radius.clamp(0.0, 45.0)),
+              ),
+              child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 32),
+            ),
+            const SizedBox(width: 18),
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Album artwork', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 5),
+                Text('${radius.round()} dp corner radius', style: const TextStyle(color: Colors.white60, fontSize: 11)),
+              ],
+            ),
+          ],
+        ),
+      );
+}
+
+/// Live surface preview driven by the current blur and glass settings.
+class MochyMiniScreenBlurPreview extends StatelessWidget {
+  const MochyMiniScreenBlurPreview({
+    required this.blurStrength,
+    required this.glassStrength,
+    required this.blurEnabled,
+    required this.glassEnabled,
+    super.key,
+  });
+
+  final double blurStrength;
+  final double glassStrength;
+  final bool blurEnabled;
+  final bool glassEnabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final blur = blurEnabled ? blurStrength.clamp(0.0, 32.0) : 0.0;
+    final glass = glassEnabled ? glassStrength.clamp(0.0, 32.0) : 0.0;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Color(0xFF263B55), Color(0xFF674A70), Color(0xFFB47B68)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
+        Positioned(
+          left: 18,
+          top: 18,
+          child: Container(width: 54, height: 54, decoration: const BoxDecoration(color: Colors.white24, shape: BoxShape.circle)),
+        ),
+        Positioned(
+          right: 22,
+          bottom: 16,
+          child: Container(width: 82, height: 82, decoration: const BoxDecoration(color: Colors.white24, shape: BoxShape.circle)),
+        ),
+        Center(
+          child: ImageFiltered(
+            imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            child: Container(
+              width: 220,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: glassEnabled ? 0.12 + (glass / 32 * 0.22) : 0.12),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
+              ),
+              child: const Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('PocketLink', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                  SizedBox(height: 5),
+                  Text('Preview surface', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                  SizedBox(height: 12),
+                  LinearProgressIndicator(value: 0.62, minHeight: 3),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
