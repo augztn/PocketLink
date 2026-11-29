@@ -208,7 +208,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   ) async {
     final cached = _artworkPaletteCache[trackKey];
     if (cached != null) return cached;
-    final palette = await _extractArtworkPalette(bytes, key);
+    final palette = await NowPlayingArtworkPalette.extract(bytes);
     if (palette == null) return null;
     _artworkPaletteCache[trackKey] = palette;
     if (_artworkPaletteCache.length > 64) {
