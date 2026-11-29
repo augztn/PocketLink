@@ -11,6 +11,7 @@ on:
     paths:
       - "clients/flutter/**"
       - ".github/workflows/flutter.yml"
+      - "server/requirements-saf.txt"
   pull_request:
     paths:
       - "clients/flutter/**"
@@ -60,6 +61,26 @@ jobs:
           git add pubspec.yaml pubspec.lock
           git commit -m "chore(deps): refresh Flutter dependencies"
           git push origin HEAD:testing-ground
+
+  server-dependencies:
+    name: Validate server Python dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: server/requirements-saf.txt
+      - name: Install and validate server dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r server/requirements-saf.txt
+          python -m pip check
+          python -c "import httpx; print('HTTPX', httpx.__version__); assert httpx.__version__ >= '0.29.0'"
 
   analyze:
     needs: refresh-pub-dependencies
