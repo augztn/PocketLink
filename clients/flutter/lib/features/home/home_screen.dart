@@ -350,7 +350,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _expandMusicShortcuts() {
     if (!AppSettings.instance.musicButtonLongPressEnabled) return;
     HapticFeedback.lightImpact();
-    setState(() => _musicShortcutsExpanded = true);
+    setState(() => _setMusicShortcutsExpanded(true));
     PocketLinkNavigation.quickShortcutsOpen.value = true;
   }
 
@@ -593,7 +593,7 @@ class _HomeScreenState extends State<HomeScreen> {
             PocketLinkNavigation.drawerOpen.value = opened;
             if (mounted) setState(() {});
             if (opened && _musicShortcutsExpanded) {
-              setState(() => _musicShortcutsExpanded = false);
+              setState(() => _setMusicShortcutsExpanded(false));
               PocketLinkNavigation.quickShortcutsOpen.value = false;
             }
           },
