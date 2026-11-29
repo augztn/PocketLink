@@ -1764,6 +1764,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _buildTabletSettingsPane(bodyContext, bottomClearance),
                 if (!isWideSettings)
                   CustomScrollView(
+                  clipBehavior: Clip.hardEdge,
                   slivers: [
                     if (widget.category == null)
                       SliverAppBar(
