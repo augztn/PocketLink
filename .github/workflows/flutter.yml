@@ -31,7 +31,7 @@ jobs:
   refresh-pub-dependencies:
     name: Refresh and validate Flutter dependencies
     if: github.event_name == 'push' && github.ref == 'refs/heads/testing-ground'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 35
     permissions:
       contents: write
@@ -66,7 +66,7 @@ jobs:
 
   server-dependencies:
     name: Validate server Python dependencies (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -92,7 +92,7 @@ jobs:
     needs: refresh-pub-dependencies
     if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Flutter Code Analysis
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     defaults:
       run:
@@ -112,7 +112,7 @@ jobs:
     needs: refresh-pub-dependencies
     if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Flutter Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -137,7 +137,7 @@ jobs:
     needs: refresh-pub-dependencies
     if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Linux AppImage Build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     defaults:
       run:
@@ -153,7 +153,7 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libmpv-dev mpv wget appstream
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-16-dev libmpv-dev mpv wget appstream
       - name: Generate Linux desktop project
         run: flutter create --platforms=linux --project-name pocketlink .
       - run: flutter pub get --enforce-lockfile
@@ -219,7 +219,7 @@ jobs:
     needs: refresh-pub-dependencies
     if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Android APK Build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     defaults:
       run:
