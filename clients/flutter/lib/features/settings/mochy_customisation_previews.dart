@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../../core/theme/pocketlink_design_tokens.dart';
+import '../home/navigation_dock.dart';
 
 /// Small, real Flutter previews driven by the same values as PocketLink settings.
 class MochyCoverRadiusPreview extends StatelessWidget {
@@ -508,99 +509,114 @@ class _MochyPlayerStyleCarouselState extends State<MochyPlayerStyleCarousel> {
 
 
 class MochyGesturePreview extends StatelessWidget {
-  const MochyGesturePreview({required this.leftAction, required this.rightAction, this.enabled = true, super.key});
+  const MochyGesturePreview({
+    required this.leftAction,
+    required this.rightAction,
+    this.enabled = true,
+    super.key,
+  });
 
   final String leftAction;
   final String rightAction;
   final bool enabled;
 
-  String _label(String value) => switch (value) {
-        'next' => 'Next track',
-        'previous' => 'Previous track',
-        _ => 'No action',
-      };
-
   @override
-  Widget build(BuildContext context) => _PreviewWell(
-        title: 'Swipe gesture preview',
-        subtitle: 'The track row loops to demonstrate the configured actions',
-        child: _MochyGestureTrackPreview(
-          leftLabel: _label(leftAction),
-          rightLabel: _label(rightAction),
-          enabled: enabled,
-        ),
-      );
-}
-
-class _MochyGestureTrackPreview extends StatefulWidget {
-  const _MochyGestureTrackPreview({required this.leftLabel, required this.rightLabel, required this.enabled});
-  final String leftLabel;
-  final String rightLabel;
-  final bool enabled;
-
-  @override
-  State<_MochyGestureTrackPreview> createState() => _MochyGestureTrackPreviewState();
-}
-
-class _MochyGestureTrackPreviewState extends State<_MochyGestureTrackPreview> {
-  double _drag = 0;
-
-  @override
-  Widget build(BuildContext context) => _MochyVisibleTicker(
-        duration: const Duration(milliseconds: 1800),
-        reverse: true,
-        active: widget.enabled,
-        builder: (context, controller) {
-          final automaticOffset = (controller.value - 0.5) * 72;
-          final offset = _drag == 0 ? automaticOffset : _drag;
-          return GestureDetector(
-            onHorizontalDragStart: (_) => controller.stop(),
-            onHorizontalDragUpdate: (details) => setState(() => _drag = (_drag + details.delta.dx).clamp(-100.0, 100.0).toDouble()),
-            onHorizontalDragEnd: (_) {
-              setState(() => _drag = 0);
-              controller.repeat(reverse: true);
-            },
-            onHorizontalDragCancel: () {
-              setState(() => _drag = 0);
-              controller.repeat(reverse: true);
-            },
-            child: SizedBox(
-              height: 62,
-              child: Stack(
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: Container(
+          height: 84,
+          margin: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1E1E22),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.white.withValues(alpha: .07)),
+          ),
+          clipBehavior: Clip.hardEdge,
+          child: _MochyVisibleTicker(
+            duration: const Duration(milliseconds: 2400),
+            active: enabled,
+            builder: (context, controller) {
+              final offset = _gesturePreviewOffset(controller.value);
+              final showingNext = offset < -5;
+              final showingPrevious = offset > 5;
+              return Stack(
                 alignment: Alignment.center,
+                clipBehavior: Clip.hardEdge,
                 children: [
-                  Positioned(
-                    left: 0,
-                    child: Text(widget.leftLabel, style: const TextStyle(color: Color(0xFFB68CFF), fontSize: 10, fontWeight: FontWeight.w700)),
-                  ),
-                  Positioned(
-                    right: 0,
-                    child: Text(widget.rightLabel, style: const TextStyle(color: Color(0xFF70D7A1), fontSize: 10, fontWeight: FontWeight.w700)),
-                  ),
-                  AnimatedPositioned(
-                    duration: const Duration(milliseconds: 100),
-                    curve: Curves.easeOut,
-                    left: 38 + offset,
-                    right: 38 - offset,
-                    child: Container(
-                      height: 48,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(color: const Color(0xFF303036), borderRadius: BorderRadius.circular(14)),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.music_note_rounded, color: Colors.white70, size: 20),
-                          const SizedBox(width: 9),
-                          const Expanded(child: Text('PocketLink track', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
-                          Icon(Icons.drag_handle_rounded, color: Colors.white.withValues(alpha: 0.55)),
-                        ],
+                  if (showingPrevious && leftAction == 'previous')
+                    const Positioned(
+                      left: 2,
+                      child: _GestureActionPill(
+                        label: 'Previous',
+                        color: Color(0xFF70D7A1),
+                      ),
+                    ),
+                  if (showingNext && rightAction == 'next')
+                    const Positioned(
+                      right: 2,
+                      child: _GestureActionPill(
+                        label: 'Next',
+                        color: Color(0xFFB68CFF),
+                      ),
+                    ),
+                  Transform.translate(
+                    offset: Offset(offset, 0),
+                    child: SizedBox(
+                      width: 64,
+                      height: 64,
+                      child: FloatingNavigationDock(
+                        order: const ['browse'],
+                        visibleItems: const {'browse'},
+                        selectedIndex: -1,
+                        onSelect: (_) {},
+                        onBrowsePressed: () {},
+                        preview: true,
+                        showNavigationTabs: false,
                       ),
                     ),
                   ),
                 ],
-              ),
-            ),
-          );
-        },
+              );
+            },
+          ),
+        ),
+      );
+
+  static double _gesturePreviewOffset(double phase) {
+    double segment(double start, double end, double from, double to) {
+      final t = ((phase - start) / (end - start)).clamp(0.0, 1.0);
+      return from + (to - from) * Curves.easeInOutCubic.transform(t);
+    }
+
+    if (phase < .18) return 0;
+    if (phase < .38) return segment(.18, .38, 0, -46);
+    if (phase < .52) return -46;
+    if (phase < .72) return segment(.52, .72, -46, 46);
+    if (phase < .86) return 46;
+    return segment(.86, 1, 46, 0);
+  }
+}
+
+class _GestureActionPill extends StatelessWidget {
+  const _GestureActionPill({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .18),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: .65)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+          child: Text(
+            label,
+            style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
+          ),
+        ),
       );
 }
 
