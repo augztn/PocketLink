@@ -127,7 +127,8 @@ class _NavigationCustomizationScreenState
     final query = _query.toLowerCase();
     if (query.isEmpty) return true;
     final detail = _details[id]!;
-    final corpus = '${detail.label} ${detail.description} destination $id'.toLowerCase();
+    final aliases = id == 'browse' ? 'music button dock button' : '';
+    final corpus = '${detail.label} ${detail.description} destination $id $aliases'.toLowerCase();
     return query.split(RegExp(r'[^a-z0-9]+')).where((token) => token.isNotEmpty).every(corpus.contains);
   }
 
