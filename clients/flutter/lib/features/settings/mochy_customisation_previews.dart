@@ -534,3 +534,54 @@ class _MochyGesturePreviewState extends State<MochyGesturePreview> {
         ),
       );
 }
+
+
+class MochyElementBlurPreview extends StatefulWidget {
+  const MochyElementBlurPreview({required this.strength, super.key});
+
+  final double strength;
+
+  @override
+  State<MochyElementBlurPreview> createState() => _MochyElementBlurPreviewState();
+}
+
+class _MochyElementBlurPreviewState extends State<MochyElementBlurPreview> with SingleTickerProviderStateMixin {
+  late final AnimationController _focus;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _PreviewWell(
+        title: 'Element blur preview',
+        subtitle: 'A moving element shifts between focused and softened states',
+        child: AnimatedBuilder(
+          animation: _focus,
+          builder: (context, _) {
+            final sigma = widget.strength.clamp(0.0, 4.0).toDouble() * (1 - _focus.value);
+            return SizedBox(
+              height: 54,
+              child: Center(
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: sigma * 2, sigmaY: sigma * 2),
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+}
