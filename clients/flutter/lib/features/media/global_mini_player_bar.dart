@@ -141,7 +141,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                               height: 42,
                               clipBehavior: Clip.antiAlias,
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: BorderRadius.circular(12),
                               ),
                               child: TrackArtworkView(
                                 bytes: artworkBytes,
