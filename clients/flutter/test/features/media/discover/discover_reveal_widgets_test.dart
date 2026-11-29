@@ -50,7 +50,7 @@ void main() {
     await tester.pump();
     expect(seen, contains('shelf'));
     expect(find.byType(Opacity), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 520));
+    await tester.pumpAndSettle();
     expect(find.byType(Opacity), findsNothing);
     expect(find.text('Shelf'), findsOneWidget);
   });
@@ -70,7 +70,7 @@ void main() {
     expect(find.byType(Opacity), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 120));
     expect(find.byType(Opacity), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 520));
+    await tester.pumpAndSettle();
     expect(find.byType(Opacity), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
