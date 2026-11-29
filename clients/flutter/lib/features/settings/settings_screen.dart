@@ -597,12 +597,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'navigation': {
         'Navigation bar and dock': 'navigation dock tabs destinations visible hidden reorder',
         'Music button': 'browse music player shortcut button',
-        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',
-        'Floating FAB': 'floating action button fab shortcuts appearance',
-      },
-      'storage': {
-        'Download location': 'download directory folder location',
-        'Concurrent downloads': 'concurrency simultaneous downloads',
+        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',        'Floating FAB': 'floating action button fab shortcuts appearance',      },      'storage': {        'Download location': 'download directory folder location',        'Concurrent downloads': 'concurrency simultaneous downloads',
         'Wi-Fi only': 'wifi mobile data network',
         'Auto-resume': 'resume unfinished downloads launch',
         'Clear cache': 'temporary files image cache clear',
@@ -927,63 +922,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
 
   List<Widget> _homeSettingsChildren() => [
-    _settingsRecommendationCard(),
-    if (_categoryMatches('music'))
-      _categoryTile(
-        id: 'music',
-        icon: Icons.graphic_eq_rounded,
-        tint: const Color(0xFFDB79A8),
-        title: 'Music',
-      ),
-    if (_categoryMatches('now-playing'))
-      _categoryTile(
-        id: 'now-playing',
-        icon: Icons.album_rounded,
-        tint: const Color(0xFFDB79A8),
-        title: 'Now Playing',
-      ),
-    if (_categoryMatches('navigation'))
-      _categoryTile(
-        id: 'navigation',
-        icon: Icons.tune_rounded,
-        tint: const Color(0xFF60A5FA),
-        title: 'Navigation',
-      ),
-    if (_categoryMatches('customization') || _categoryMatches('appearance'))
-      _categoryTile(
-        id: 'customization',
-        icon: Icons.palette_rounded,
-        tint: const Color(0xFF8D72E8),
-        title: 'Customisation',
-      ),
-    if (_categoryMatches('storage'))
-      _categoryTile(
-        id: 'storage',
-        icon: Icons.storage_rounded,
-        tint: const Color(0xFFFBBF24),
-        title: 'Storage',
-      ),
-    if (_categoryMatches('network'))
-      _categoryTile(
-        id: 'network',
-        icon: Icons.wifi_rounded,
-        tint: const Color(0xFF4ADE80),
-        title: 'Network',
-      ),
-    if (_categoryMatches('diagnostics'))
-      _categoryTile(
-        id: 'diagnostics',
-        icon: Icons.build_circle_outlined,
-        tint: const Color(0xFF60A5FA),
-        title: 'Diagnostics',
-      ),
-    if (_categoryMatches('about'))
-      _categoryTile(
-        id: 'about',
-        icon: Icons.info_outline_rounded,
-        tint: const Color(0xFFFBBF24),
-        title: 'About',
-      ),
+    _section('Playback & UI', [
+      if (_categoryMatches('music'))
+        _categoryTile(id: 'music', icon: Icons.graphic_eq_rounded, tint: const Color(0xFFDB79A8), title: 'Music'),
+      if (_categoryMatches('now-playing'))
+        _categoryTile(id: 'now-playing', icon: Icons.album_rounded, tint: const Color(0xFFDB79A8), title: 'Now Playing'),
+    ]),
+    _section('Interface', [
+      if (_categoryMatches('navigation'))
+        _categoryTile(id: 'navigation', icon: Icons.tune_rounded, tint: const Color(0xFF60A5FA), title: 'Navigation'),
+      if (_categoryMatches('customization') || _categoryMatches('appearance'))
+        _categoryTile(id: 'customization', icon: Icons.palette_rounded, tint: const Color(0xFF8D72E8), title: 'Customisation'),
+    ]),
+    _section('System', [
+      if (_categoryMatches('storage'))
+        _categoryTile(id: 'storage', icon: Icons.sd_storage_rounded, tint: const Color(0xFFFBBF24), title: 'Storage'),
+      if (_categoryMatches('network'))
+        _categoryTile(id: 'network', icon: Icons.wifi_rounded, tint: const Color(0xFF4ADE80), title: 'Network'),
+      if (_categoryMatches('diagnostics'))
+        _categoryTile(id: 'diagnostics', icon: Icons.build_circle_outlined, tint: const Color(0xFF60A5FA), title: 'Diagnostics'),
+      if (_categoryMatches('about'))
+        _categoryTile(id: 'about', icon: Icons.info_outline_rounded, tint: const Color(0xFFFBBF24), title: 'About'),
+    ]),
     if (!_categoryMatches('appearance') &&
         !_categoryMatches('customization') &&
         !_categoryMatches('navigation') &&
@@ -1013,6 +973,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required Color tint,
     required String title,
   }) {
+    final subtitle = switch (id) {
+      'music' => 'Audio quality, equalizer, lossless & local library',
+      'now-playing' => 'Lyrics sync, dynamic mesh & progress bar style',
+      'navigation' => 'Bottom bar tabs, floating dock & gestures',
+      'customization' => 'Liquid Glass blur, Obsidian theme & stats overlay',
+      'storage' => 'Mounted USB volumes, cache & download paths',
+      'network' => 'Saved servers and connection settings',
+      'diagnostics' => 'Backups, logs and troubleshooting',
+      _ => '',
+    };
     return TweenAnimationBuilder<double>(
       key: ValueKey('$id:$_settingsSearchQuery'),
       tween: Tween<double>(begin: 0, end: 1),
@@ -1031,21 +1001,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
       },
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Material(
+      child: Material(
           color: widget.category == null &&
                   MediaQuery.sizeOf(context).width >= 840 &&
                   _selectedTabletCategory == id
               ? PocketLinkDesignTokens.surfaceSelected
-              : PocketLinkDesignTokens.surfaceElevated,
-          borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsBubbleRadius),
-          clipBehavior: Clip.antiAlias,
+              : Colors.transparent,
           child: InkWell(
             onTap: () => _openCategory(id),
-            borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsBubbleRadius),
             child: SizedBox(
-              height: 68,
+              height: 82,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: Row(
@@ -1061,12 +1026,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const SizedBox(width: 11),
                     Expanded(
-                      child: Text(
-                        title,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                        ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
+                          if (subtitle.isNotEmpty) Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white54, fontSize: 11.5)),
+                        ],
                       ),
                     ),
                     Icon(Icons.chevron_right_rounded, color: Colors.white54, size: 20),
@@ -1076,7 +1042,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ),
-      ),
     );
   }
 
@@ -1187,8 +1152,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: (value) => setState(() => _settingsSearchQuery = value),
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'Search settings',
-                    prefixIcon: const Icon(Icons.search_rounded),
+                    hintText: 'Search settings',                    prefixIcon: const Icon(Icons.search_rounded),
                     suffixIcon: _settingsSearchQuery.isEmpty
                         ? null
                         : IconButton(
@@ -1223,19 +1187,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
           color: Theme.of(context).dividerColor.withValues(alpha: 0.35),
         ),
         Expanded(
-          child: KeyedSubtree(
-            key: ValueKey('tablet-pane-${_selectedTabletCategory ?? 'empty'}-$_settingsSearchQuery'),
-            child: _tabletCategoryPage(_selectedTabletCategory),
-          ),
-        ),
-      ],
+          child: KeyedSubtree(            key: ValueKey('tablet-pane-${_selectedTabletCategory ?? 'empty'}-$_settingsSearchQuery'),
+            child: _tabletCategoryPage(_selectedTabletCategory),          ),
+        ),      ],
     );
   }
 
   @override
   void dispose() {
-    _settingsSearchFocusNode.removeListener(_onSettingsSearchFocusChanged);
-    _settingsSearchFocusNode.dispose();
+    _settingsSearchFocusNode.removeListener(_onSettingsSearchFocusChanged);    _settingsSearchFocusNode.dispose();
     _settingsSearchController.dispose();
     super.dispose();
   }
@@ -1288,14 +1248,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         pinned: true,
                         floating: false,
                         automaticallyImplyLeading: false,
-                        expandedHeight: 148,
+                        expandedHeight: 116,
                         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                         surfaceTintColor: Colors.transparent,
                         elevation: 0,
                         flexibleSpace: LayoutBuilder(
                           builder: (context, constraints) {
                             final progress = ((constraints.maxHeight - kToolbarHeight) /
-                                    (148 - kToolbarHeight))
+                                    (116 - kToolbarHeight))
                                 .clamp(0.0, 1.0);
                             return Stack(
                               fit: StackFit.expand,
@@ -1308,16 +1268,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                                       child: Row(
                                         children: [
-                                          Container(
-                                            width: 32,
-                                            height: 32,
-                                            decoration: const BoxDecoration(
-                                              color: Color(0xFF333338),
-                                              shape: BoxShape.circle,
+                                          if (Navigator.of(context).canPop()) ...[
+                                            IconButton(
+                                              tooltip: 'Back',
+                                              onPressed: () => Navigator.of(context).maybePop(),
+                                              icon: const Icon(Icons.arrow_back_rounded),
+                                              style: IconButton.styleFrom(
+                                                backgroundColor: const Color(0xFF333338),
+                                                foregroundColor: Colors.white,
+                                                fixedSize: const Size(36, 36),
+                                              ),
                                             ),
-                                            child: const Icon(Icons.tune_rounded, color: Colors.white, size: 18),
-                                          ),
-                                          const SizedBox(width: 12),
+                                            const SizedBox(width: 10),
+                                          ] else ...[
+                                            Container(
+                                              width: 32,
+                                              height: 32,
+                                              decoration: const BoxDecoration(
+                                                color: Color(0xFF333338),
+                                                shape: BoxShape.circle,
+                                              ),
+                                              child: const Icon(Icons.tune_rounded, color: Colors.white, size: 18),
+                                            ),
+                                            const SizedBox(width: 12),
+                                          ],
                                           Text(
                                             'Settings',
                                             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
@@ -1335,11 +1309,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   alignment: Alignment.centerLeft,
                                   child: Opacity(
                                     opacity: 1 - progress,
-                                    child: const Padding(
-                                      padding: EdgeInsets.only(left: 20),
-                                      child: Text(
-                                        'Settings',
-                                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(left: 8),
+                                      child: Row(
+                                        children: [
+                                          if (Navigator.of(context).canPop())
+                                            IconButton(
+                                              tooltip: 'Back',
+                                              onPressed: () => Navigator.of(context).maybePop(),
+                                              icon: const Icon(Icons.arrow_back_rounded),
+                                            ),
+                                          const SizedBox(width: 8),
+                                          const Text(
+                                            'Settings',
+                                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -1787,8 +1772,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ]),
                           Slider(
                             min: 0,
-                            max: 32,
-                            divisions: 32,
+                            max: 32,                            divisions: 32,
                             value: (_pendingGlassBlurStrength ?? _settings.glassBlurStrength).clamp(0.0, 32.0).toDouble(),
                             onChanged: _settings.useLiquidGlass
                                 ? (value) => setState(() => _pendingGlassBlurStrength = value)
@@ -1803,17 +1787,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Text(
                             'Controls blur on Liquid Glass surfaces. Enable Liquid Glass to adjust it; 0 removes the blur while keeping the surface.',
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,                            ),
                           ),
                         ],
                       ),
                     ),
                     const Divider(height: 1),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),                      child: Column(                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Live appearance preview',
@@ -1824,8 +1805,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           const SizedBox(height: 10),
                           Container(
                             width: double.infinity,
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
+                            padding: const EdgeInsets.all(14),                            decoration: BoxDecoration(
                               color: _settings.amoled
                                   ? Colors.black
                                   : Theme.of(context).colorScheme.surfaceContainerHighest,
