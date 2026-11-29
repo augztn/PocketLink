@@ -866,7 +866,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   MediaInfoRow('Artist', value(metadata?.artist ?? _track.artist)),
                   MediaInfoRow('Album', value(metadata?.album ?? _track.album)),
                   const Divider(color: Colors.white12),
-                  MediaInfoRow('Container', value(metadata?.container)),
+                  MediaInfoRow('Extension', value(metadata?.fileExtension)),
                   MediaInfoRow('Codec', pending ? 'Reading…' : value(metadata?.codec)),
                   MediaInfoRow('Codec MIME', value(metadata?.codecMime)),
                   MediaInfoRow('Bit depth', pending ? 'Reading…' : metadata?.bitDepthLabel ?? 'Unavailable'),
