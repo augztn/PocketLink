@@ -36,7 +36,6 @@ class GlobalMiniPlayerBar extends StatelessWidget {
     this.artworkKey,
     this.titleKey,
     this.artistKey,
-    this.previousKey,
     this.playPauseKey,
     this.nextKey,
     this.onExpandDragStart,
@@ -68,7 +67,6 @@ class GlobalMiniPlayerBar extends StatelessWidget {
   final Key? artworkKey;
   final Key? titleKey;
   final Key? artistKey;
-  final Key? previousKey;
   final Key? playPauseKey;
   final Key? nextKey;
   final VoidCallback? onExpandDragStart;
@@ -120,12 +118,13 @@ class GlobalMiniPlayerBar extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: const Color(0xFF17181B),
-              borderRadius: BorderRadius.circular(34),
+              borderRadius: BorderRadius.circular(22),
             ),
             child: SmokedGlassSurface(
               key: surfaceKey,
-              radius: BorderRadius.circular(34),
+              radius: BorderRadius.circular(22),
               intensity: surfaceIntensity,
+              fillOpacity: 0.82,
               child: _MiniPlayerGestureSurface(
               onTap: onOpen,
               onDismiss: onDismiss,
@@ -139,7 +138,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
               onExpandDragEnd: onExpandDragEnd,
               child: Material(
                   type: MaterialType.transparency,
-                borderRadius: BorderRadius.circular(34),
+                borderRadius: BorderRadius.circular(22),
                 child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -180,7 +179,15 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                                     child: child,
                                   ),
                                 ),
-                                child: Column(
+                                child: ShaderMask(
+                                  blendMode: BlendMode.dstIn,
+                                  shaderCallback: (bounds) => const LinearGradient(
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                    colors: [Colors.white, Colors.white, Colors.transparent],
+                                    stops: [0, 0.78, 1],
+                                  ).createShader(bounds),
+                                  child: Column(
                                   key: ValueKey('${item.volume}:${item.path}:${item.title}'),
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,7 +196,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                                       item.title,
                                       key: titleKey,
                                       maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                      overflow: TextOverflow.clip,
                                       style: Theme.of(context)
                                           .textTheme
                                           .labelLarge
@@ -215,24 +222,8 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                                           ),
                                     ),
                                   ],
+                                  ),
                                 ),
-                              ),
-                            ),
-                            IconButton(
-                              key: previousKey,
-                              tooltip: 'Previous track',
-                              visualDensity: VisualDensity.compact,
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints.tightFor(
-                                width: 32,
-                                height: 40,
-                              ),
-                              onPressed:
-                                  canSkipPrevious ? onSkipPrevious : null,
-                              color: foreground,
-                              icon: const Icon(
-                                Icons.skip_previous_rounded,
-                                size: 20,
                               ),
                             ),
                             IconButton(
@@ -241,8 +232,8 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                               visualDensity: VisualDensity.compact,
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints.tightFor(
-                                width: 34,
-                                height: 40,
+                                width: 42,
+                                height: 44,
                               ),
                               onPressed: isLoading ? null : onTogglePlayback,
                               color: foreground,
@@ -264,7 +255,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                                       child: Icon(
                                         isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                                         key: ValueKey(isPlaying),
-                                        size: 22,
+                                        size: 25,
                                       ),
                                     ),
                             ),
@@ -274,33 +265,18 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                               visualDensity: VisualDensity.compact,
                               padding: EdgeInsets.zero,
                               constraints: const BoxConstraints.tightFor(
-                                width: 32,
-                                height: 40,
+                                width: 42,
+                                height: 44,
                               ),
                               onPressed: canSkipNext ? onSkipNext : null,
                               color: foreground,
                               icon: const Icon(
                                 Icons.skip_next_rounded,
-                                size: 20,
+                                size: 24,
                               ),
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 8),
                           ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 0, 24, 5),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(2),
-                          child: LinearProgressIndicator(
-                            value: _progress,
-                            minHeight: 2.5,
-                            backgroundColor:
-                                colors.onSurface.withValues(alpha: 0.07),
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              colors.primary.withValues(alpha: 0.92),
-                            ),
-                          ),
                         ),
                       ),
                     ],
