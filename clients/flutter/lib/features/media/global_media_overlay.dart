@@ -11,6 +11,8 @@ import '../../core/navigation/pocketlink_navigation.dart';
 import '../../core/network/server_api.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/widgets/pocketlink_scaffold.dart';
+import '../home/navigation_dock.dart';
+import '../home/music_shortcut_menu.dart';
 import 'global_mini_player_bar.dart';
 import 'now_playing_screen.dart';
 import 'now_playing_artwork_palette.dart';
@@ -373,6 +375,9 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
         PocketLinkNavigation.drawerOpen,
         PocketLinkNavigation.quickShortcutsOpen,
         PocketLinkNavigation.discoverSearchVisible,
+        PocketLinkNavigation.dashboardSelectedTab,
+        PocketLinkNavigation.dashboardDockSuppressed,
+        PocketLinkNavigation.dashboardMusicShortcutsExpanded,
       ]),
       builder: (context, _) => ValueListenableBuilder<List<Route<dynamic>>>(
         valueListenable: observer.routeStack,
@@ -382,10 +387,15 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
               !drawerOpen &&
               !PocketLinkNavigation.quickShortcutsOpen.value;
           final shouldRenderMiniPlayer = miniPlayerAvailable &&
-              (_nowPlayingOpen ||
-                  (!observer.isNowPlayingVisible &&
-                      !observer.isModalRouteOnTop));
-          final onDashboard = observer.isDashboardVisible;
+              (observer.hasDashboardInStack || standaloneDiscover) &&
+              !observer.hasImmersiveRouteInStack &&
+              !observer.isModalRouteOnTop;
+          final showPersistentDock =
+              observer.shouldShowPersistentChrome &&
+              !PocketLinkNavigation.dashboardDockSuppressed.value;
+          final shortcutsExpanded =
+              PocketLinkNavigation.dashboardMusicShortcutsExpanded.value;
+          final onDashboard = showPersistentDock;
           final compactDiscoverControls =
               PocketLinkNavigation.discoverSearchVisible.value && onDashboard;
           final media = MediaQuery.of(context);
@@ -454,6 +464,89 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                         ),
                       ),
                     ),
+                  ),
+                ),
+              if (showPersistentDock && shortcutsExpanded)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: AnimatedOpacity(
+                      opacity: 0.36,
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () =>
+                            PocketLinkNavigation.onDashboardMusicShortcutDismissed?.call(),
+                        child: const ColoredBox(color: Colors.black),
+                      ),
+                    ),
+                  ),
+                ),
+              if (showPersistentDock)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 190,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.58),
+                            Colors.black.withValues(alpha: 0.82),
+                          ],
+                          stops: const [0, 0.58, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (showPersistentDock && shortcutsExpanded)
+                Positioned(
+                  left: 14,
+                  right: 14,
+                  bottom: bottomInset +
+                      82 +
+                      (shouldRenderMiniPlayer ? _miniPlayerHeight + 24 : 0) +
+                      8,
+                  child: MusicShortcutMenu(
+                    shortcuts: settings.musicButtonShortcuts,
+                    expanded: true,
+                    onSelect: (id) =>
+                        PocketLinkNavigation.onDashboardShortcutSelected?.call(id),
+                  ),
+                ),
+              if (showPersistentDock)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: FloatingNavigationDock(
+                    order: settings.navigationOrder,
+                    visibleItems: settings.visibleNavigationItems,
+                    selectedIndex:
+                        PocketLinkNavigation.dashboardSelectedTab.value,
+                    isPlaying: player.isMusic && player.isPlaying,
+                    hasMedia: player.isActive && player.currentItem != null,
+                    isVideo: player.isActive && !player.isMusic,
+                    musicShortcutsExpanded: shortcutsExpanded,
+                    onSelect: (index) =>
+                        PocketLinkNavigation.onDashboardTabSelected?.call(index),
+                    onMusicShortcutDismissed: () =>
+                        PocketLinkNavigation.onDashboardMusicShortcutDismissed?.call(),
+                    onMusicShortcutLongPress: () =>
+                        PocketLinkNavigation.onDashboardMusicLongPress?.call(),
+                    onBrowseSwipeLeft: () =>
+                        PocketLinkNavigation.onDashboardMusicSwipe?.call(true),
+                    onBrowseSwipeRight: () =>
+                        PocketLinkNavigation.onDashboardMusicSwipe?.call(false),
+                    onBrowsePressed: () =>
+                        PocketLinkNavigation.onDashboardMusicPressed?.call(),
                   ),
                 ),
               if (shouldRenderMiniPlayer)
