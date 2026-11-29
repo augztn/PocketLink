@@ -595,7 +595,7 @@ class MochyGesturePreview extends StatelessWidget {
 
   static double _gesturePreviewOffset(double phase) {
     double segment(double start, double end, double from, double to) {
-      final t = ((phase - start) / (end - start)).clamp(0.0, 1.0);
+      final t = ((phase - start) / (end - start)).clamp(0.0, 1.0).toDouble();
       return from + (to - from) * Curves.easeInOutCubic.transform(t);
     }
 
