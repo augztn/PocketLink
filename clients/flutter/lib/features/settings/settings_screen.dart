@@ -604,11 +604,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'Auto-resume': 'resume unfinished downloads launch',
         'Clear cache': 'temporary files image cache clear',
       },
-      'now-playing': {
-        'Player style': 'now playing player layout poster pocketlink lyrics artwork',
-        'Mini-player': 'mini player compact pill artwork playback controls',
-        'Playback gestures': 'swipe dismiss change tracks seek',
-      },
       'video': {
         'Controls auto-hide': 'video player controls hide timeout never seconds',
         'Double-tap seek': 'video seek seconds fast forward rewind',
@@ -662,8 +657,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'customization': 'customization customisation appearance theme animations motion visual effects blur',
       'navigation': 'navigation bar dock dashboard home fab',
       'storage': 'storage downloads files transfers download location',
-      'music': 'music audio playback discover video lyrics playlists',
-      'now-playing': 'now playing player mini-player poster lyrics playback',
+      'music': 'music audio playback discover',
       'video': 'video player playback controls fullscreen subtitles scaling',
       'navigation-customize': 'navigation dock destinations home explore files music reorder',
       'network': 'network connectivity connection server',
