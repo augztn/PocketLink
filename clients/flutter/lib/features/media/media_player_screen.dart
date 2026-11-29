@@ -44,6 +44,7 @@ class MediaPlayerScreen extends StatefulWidget {
 class _MediaPlayerScreenState extends State<MediaPlayerScreen> {
   late final PersistentAudioPlayer _persistent;
   late final Player _player;
+  VideoController? _videoController;
   String? _openError;
   int _currentIndex = 0;
   bool _shuffle = false;
@@ -69,11 +70,27 @@ class _MediaPlayerScreenState extends State<MediaPlayerScreen> {
   static const MethodChannel _videoControlChannel = MethodChannel('pocketlink/media');
   final TransformationController _videoTransformController = TransformationController();
 
-  List<MediaQueueItem> get _queue => widget.resumeExisting && _persistent.queue.isNotEmpty
+  List<MediaQueueItem> get _queue => !widget.isVideo && widget.resumeExisting && _persistent.queue.isNotEmpty
       ? _persistent.queue
       : widget.queue.isEmpty
           ? [MediaQueueItem(title: widget.title, path: widget.path, volume: widget.volume)]
           : widget.queue;
+
+  Future<void> _skipPrevious() async {
+    if (widget.isVideo) {
+      await _player.previous();
+    } else {
+      await _persistent.skipToPrevious();
+    }
+  }
+
+  Future<void> _skipNext() async {
+    if (widget.isVideo) {
+      await _player.next();
+    } else {
+      await _persistent.skipToNext();
+    }
+  }
 
   void _onPersistentQueueChanged() {
     if (!mounted || !widget.resumeExisting || _queue.isEmpty) return;
@@ -94,9 +111,9 @@ class _MediaPlayerScreenState extends State<MediaPlayerScreen> {
   void initState() {
     super.initState();
     _persistent = PersistentAudioPlayer.instance;
-    _player = _persistent.player;
-    _persistent.addListener(_onPersistentQueueChanged);
-    _currentIndex = widget.resumeExisting
+    _player = widget.isVideo ? Player() : _persistent.player;
+    if (!widget.isVideo) _persistent.addListener(_onPersistentQueueChanged);
+    _currentIndex = !widget.isVideo && widget.resumeExisting
         ? _persistent.currentIndex
         : widget.initialIndex.clamp(0, _queue.length - 1).toInt();
     if (widget.isVideo) _playbackRate = AppSettings.instance.videoDefaultSpeed;
@@ -134,12 +151,25 @@ class _MediaPlayerScreenState extends State<MediaPlayerScreen> {
 
   Future<void> _open() async {
     try {
-      await _persistent.openQueue(
-        api: widget.api,
-        queue: _queue,
-        initialIndex: _currentIndex,
-        isMusic: !widget.isVideo,
-      );
+      if (widget.isVideo) {
+        final media = _queue.map((item) => Media(
+          item.localPath ?? item.streamUrl ?? widget.api.mediaStreamUrl(item.path, volume: item.volume),
+          httpHeaders: item.localPath != null
+              ? const {}
+              : item.streamUrl != null
+                  ? item.httpHeaders
+                  : widget.api.mediaHeaders,
+          extras: {'title': item.title, if (item.artist != null) 'artist': item.artist},
+        )).toList(growable: false);
+        await _player.open(Playlist(media, index: _currentIndex));
+      } else {
+        await _persistent.openQueue(
+          api: widget.api,
+          queue: _queue,
+          initialIndex: _currentIndex,
+          isMusic: true,
+        );
+      }
       if (widget.isVideo) {
         await _player.setRate(_playbackRate);
         if (AppSettings.instance.videoAutoFullscreen && mounted) {
@@ -552,12 +582,16 @@ class _MediaPlayerScreenState extends State<MediaPlayerScreen> {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
       unawaited(SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]));
     }
-    _persistent.removeListener(_onPersistentQueueChanged);
+    if (!widget.isVideo) _persistent.removeListener(_onPersistentQueueChanged);
     unawaited(_playlistSubscription?.cancel());
     unawaited(_playingSubscription?.cancel());
     unawaited(_tracksSubscription?.cancel());
     unawaited(_trackSubscription?.cancel());
-    unawaited(_persistent.closePlayerScreen(isVideo: widget.isVideo));
+    if (widget.isVideo) {
+      unawaited(_player.dispose());
+    } else {
+      unawaited(_persistent.closePlayerScreen(isVideo: false));
+    }
     super.dispose();
   }
 
@@ -726,7 +760,7 @@ class _MediaPlayerScreenState extends State<MediaPlayerScreen> {
                 fit: StackFit.expand,
                 children: [
                   Video(
-                    controller: _persistent.videoController,
+                    controller: _videoController ??= VideoController(_player),
                     controls: NoVideoControls,
                     fit: switch (AppSettings.instance.videoFitMode) {
                       'cover' => BoxFit.cover,
@@ -985,7 +1019,7 @@ class _MediaPlayerScreenState extends State<MediaPlayerScreen> {
                             VideoTransportButton(
                               tooltip: 'Previous video',
                               icon: Icons.skip_previous_rounded,
-                              onPressed: _queue.length > 1 ? _persistent.skipToPrevious : null,
+                              onPressed: _queue.length > 1 ? _skipPrevious : null,
                             ),
                             const SizedBox(width: 16),
                             VideoTransportButton(
@@ -1020,7 +1054,7 @@ class _MediaPlayerScreenState extends State<MediaPlayerScreen> {
                             VideoTransportButton(
                               tooltip: 'Next video',
                               icon: Icons.skip_next_rounded,
-                              onPressed: _queue.length > 1 ? _persistent.skipToNext : null,
+                              onPressed: _queue.length > 1 ? _skipNext : null,
                             ),
                           ],
                         );
@@ -1284,7 +1318,7 @@ class _MediaPlayerScreenState extends State<MediaPlayerScreen> {
           children: [
             IconButton(
               tooltip: 'Previous track',
-              onPressed: _queue.length > 1 ? _persistent.skipToPrevious : null,
+              onPressed: _queue.length > 1 ? _skipPrevious : null,
               icon: const Icon(Icons.skip_previous_rounded, color: Colors.white, size: 34),
             ),
             IconButton.filled(
@@ -1300,7 +1334,7 @@ class _MediaPlayerScreenState extends State<MediaPlayerScreen> {
             ),
             IconButton(
               tooltip: 'Next track',
-              onPressed: _queue.length > 1 ? _persistent.skipToNext : null,
+              onPressed: _queue.length > 1 ? _skipNext : null,
               icon: const Icon(Icons.skip_next_rounded, color: Colors.white, size: 34),
             ),
           ],
