@@ -838,6 +838,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         .split(RegExp(r'[^a-z0-9]+'))
         .where((token) => token.isNotEmpty);
     if (tokens.isEmpty) return true;
+    if (tokens.every((token) => const {'appearance', 'customisation', 'customization'}.contains(token))) {
+      return true;
+    }
     final corpus = '$title $keywords'.toLowerCase();
     return tokens.every(corpus.contains);
   }
