@@ -2,6 +2,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketlink_client/features/media/audio_output_status.dart';
 
 void main() {
+  group('AudioEngineOutputStatus', () {
+    test('reports the PCM format sent by the audio output driver', () {
+      const output = AudioEngineOutputStatus(
+        driver: 'audiotrack',
+        device: 'auto',
+        sampleFormat: 'flt',
+        sampleRateHz: 48000,
+        channelCount: 2,
+      );
+      expect(output.driver, 'audiotrack');
+      expect(output.formatLabel, 'flt / 48 kHz / 2 ch');
+    });
+
+    test('reports unavailable output properties without inventing a format', () {
+      const output = AudioEngineOutputStatus();
+      expect(output.formatLabel, 'Unavailable');
+    });
+  });
+
   group('AudioOutputStatus', () {
     test('parses USB DAC capabilities and bit-perfect mixer profiles', () {
       final status = AudioOutputStatus.fromMap({

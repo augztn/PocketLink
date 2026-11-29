@@ -258,18 +258,19 @@ class AudioEngineOutputStatus {
       read('audio-out-params/samplerate'),
       read('audio-out-params/channel-count'),
     ]);
+    int? positiveInt(String? value) {
+      final parsed = int.tryParse(value ?? '');
+      return parsed != null && parsed > 0 ? parsed : null;
+    }
+
     return AudioEngineOutputStatus(
       driver: values[0],
       device: values[1],
       sampleFormat: values[2],
-      sampleRateHz: int.tryParse(values[3] ?? '')?.takeIfPositive,
-      channelCount: int.tryParse(values[4] ?? '')?.takeIfPositive,
+      sampleRateHz: positiveInt(values[3]),
+      channelCount: positiveInt(values[4]),
     );
   }
-}
-
-extension on int? {
-  int? get takeIfPositive => this != null && this! > 0 ? this : null;
 }
 
 class AudioOutputFormat {
