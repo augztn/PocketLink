@@ -319,8 +319,8 @@ jobs:
           plugin_management = updated[:plugin_management_end]
           if "google()" not in plugin_management:
               updated, repository_count = re.subn(
-                  r"(?s)(pluginManagement\\s*\\{.*?repositories\\s*\\{)",
-                  r"\\1\\n        google()\\n        mavenCentral()",
+                  r"(?s)(pluginManagement\s*\{.*?repositories\s*\{)",
+                  r"\1\n        google()\n        mavenCentral()",
                   updated,
                   count=1,
               )
