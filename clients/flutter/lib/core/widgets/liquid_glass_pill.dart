@@ -38,7 +38,7 @@ class LiquidGlassSurface extends StatelessWidget {
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final fill = isDark
             ? const Color(0xFF141518).withValues(alpha: fillOpacity * value)
-            : Colors.white.withValues(alpha: 0.68 * value);
+            : Colors.white.withValues(alpha: fillOpacity * value);
         final decoration = BoxDecoration(
           color: enabled
               ? fill
@@ -115,6 +115,7 @@ class SmokedGlassSurface extends StatelessWidget {
       radius: radius,
       refractive: refractive,
       intensity: intensity,
+      fillOpacity: fillOpacity,
     );
   }
 }
@@ -139,7 +140,7 @@ class _MatteGlassRimPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          Color(0x23FFFFFF),
+          Color(0x1AFFFFFF),
           Color(0x12FFFFFF),
           Color(0x0AFFFFFF),
         ],
