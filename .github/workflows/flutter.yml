@@ -241,8 +241,8 @@ jobs:
       - name: Cache Android NDK
         uses: actions/cache@v6.1.0
         with:
-          path: /usr/local/lib/android/sdk/ndk/28.2.13676358
-          key: ${{ runner.os }}-android-ndk-28.2.13676358
+          path: /usr/local/lib/android/sdk/ndk/30.0.16248370
+          key: ${{ runner.os }}-android-ndk-30.0.16248370
       - name: Generate Android project
         run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
       - name: Update generated Android build toolchain to current stable releases
@@ -415,6 +415,14 @@ jobs:
           )
           if min_sdk_count != 1:
               raise SystemExit("Could not set Android minSdk to API 24")
+          updated, ndk_count = re.subn(
+              r"(?m)^(\\s*)ndkVersion\\s*(?:=\\s*)?flutter\\.ndkVersion",
+              r'\\g<1>ndkVersion = "30.0.16248370"' if gradle.suffix == ".kts" else r'\\g<1>ndkVersion "30.0.16248370"',
+              updated,
+              count=1,
+          )
+          if ndk_count != 1:
+              raise SystemExit("Could not set Android NDK to 30.0.16248370")
           gradle.write_text(updated)
           print(f"Configured {gradle} for compileSdk 36 and minSdk 24 (Android 7.0+)")
           PY
@@ -484,7 +492,7 @@ jobs:
             fi
             if [ "$attempt" -eq 1 ] && grep -Eiq 'NDK at .*did not have a source\\.properties|failed to install.*NDK|NDK.*(download|install).*(failed|error)' /tmp/pocketlink-apk-build.log; then
               echo "Detected an incomplete NDK installation; clearing it and retrying once."
-              rm -rf "$SDK_ROOT/ndk/28.2.13676358" "$SDK_ROOT/.temp"
+              rm -rf "$SDK_ROOT/ndk/30.0.16248370" "$SDK_ROOT/.temp"
               continue
             fi
             echo "::error::Android APK build failed; not retrying a non-transient build error."
@@ -510,7 +518,7 @@ jobs:
       - name: Run native Android integration tests
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
-          api-level: 34
+          api-level: 36
           target: google_apis
           arch: x86_64
           profile: pixel_2
