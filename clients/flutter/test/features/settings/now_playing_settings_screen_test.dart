@@ -25,19 +25,19 @@ void main() {
         home: NowPlayingSettingsScreen(),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     final search = find.byType(TextField);
     expect(search, findsOneWidget);
 
     await tester.enterText(search, 'Next track');
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('Swipe left'), findsOneWidget);
     expect(find.text('Swipe right'), findsNothing);
     expect(find.text('Next track'), findsOneWidget);
 
     await tester.enterText(search, 'No action');
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(find.text('Swipe right'), findsOneWidget);
     expect(find.text('Swipe left'), findsNothing);
     expect(find.text('No action'), findsOneWidget);
