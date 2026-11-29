@@ -1,6 +1,17 @@
 part of 'app_settings.dart';
 
 extension AppSettingsMedia on AppSettings {
+  Future<void> setAudioOutputDriver(String value) async {
+    if (!const {'system', 'aaudio'}.contains(value)) {
+      throw ArgumentError.value(value, 'value');
+    }
+    if (_audioOutputDriver == value) return;
+    _audioOutputDriver = value;
+    _notifySettingsChanged();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(AppSettings._audioOutputDriverKey, value);
+  }
+
   Future<void> setDiscoverMotionSpeed(String value) async {
     if (!const {'fast', 'normal', 'slow'}.contains(value)) {
       throw ArgumentError.value(value, 'value');
