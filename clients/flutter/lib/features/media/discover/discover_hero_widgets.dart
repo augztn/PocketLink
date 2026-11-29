@@ -402,50 +402,50 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
                 key: const ValueKey('discover-gacha-reel'),
                 child: RepaintBoundary(
                   child: ListWheelScrollView.useDelegate(
-                  controller: _wheelController,
-                  itemExtent: coverSize + 16,
-                  perspective: .0022,
-                  diameterRatio: 1.9,
-                  offAxisFraction: 0,
-                  squeeze: 1,
-                  physics: const NeverScrollableScrollPhysics(),
-                  onSelectedItemChanged: (index) {
-                    _wheelIndex = index;
-                    final track = tracks[index % tracks.length];
-                    _setAmbient(track);
-                  },
-                  childDelegate: ListWheelChildBuilderDelegate(
-                    builder: (context, index) {
+                    controller: _wheelController,
+                    itemExtent: coverSize + 16,
+                    perspective: .0022,
+                    diameterRatio: 1.9,
+                    offAxisFraction: 0,
+                    squeeze: 1,
+                    physics: const NeverScrollableScrollPhysics(),
+                    onSelectedItemChanged: (index) {
+                      _wheelIndex = index;
                       final track = tracks[index % tracks.length];
-                      final selected = index == _wheelIndex;
-                      return Center(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          width: coverSize,
-                          height: coverSize,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(24),
-                            border: selected
-                                ? Border.all(color: Colors.white.withValues(alpha: .9), width: 2)
-                                : null,
-                            boxShadow: selected
-                                ? const [
-                                    BoxShadow(
-                                      color: Colors.black54,
-                                      blurRadius: 28,
-                                      offset: Offset(0, 9),
-                                    ),
-                                  ]
-                                : const [],
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: _heroArtwork(track, radius: 0),
-                        ),
-                      );
+                      _setAmbient(track);
                     },
-                    childCount: null,
-                  ),
-                  ),
+                    childDelegate: ListWheelChildBuilderDelegate(
+                      builder: (context, index) {
+                        final track = tracks[index % tracks.length];
+                        final selected = index == _wheelIndex;
+                        return Center(
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            width: coverSize,
+                            height: coverSize,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(24),
+                              border: selected
+                                  ? Border.all(color: Colors.white.withValues(alpha: .9), width: 2)
+                                  : null,
+                              boxShadow: selected
+                                  ? const [
+                                      BoxShadow(
+                                        color: Colors.black54,
+                                        blurRadius: 28,
+                                        offset: Offset(0, 9),
+                                      ),
+                                    ]
+                                  : const [],
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: _heroArtwork(track, radius: 0),
+                          ),
+                        );
+                      },
+                      childCount: null,
+                    ),
+                    ),
                 ),
               ),
             ),
