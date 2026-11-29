@@ -2,6 +2,8 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import '../../core/theme/pocketlink_design_tokens.dart';
+
 /// Small, real Flutter previews driven by the same values as PocketLink settings.
 class MochyCoverRadiusPreview extends StatelessWidget {
   const MochyCoverRadiusPreview({required this.radius, super.key});
@@ -270,12 +272,8 @@ class _MochyLyricsStyleCarouselState extends State<MochyLyricsStyleCarousel> {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(left: 4, top: 10, bottom: 8),
-            child: Text('Lyrics animation style', style: TextStyle(fontWeight: FontWeight.w700)),
-          ),
           SizedBox(
-            height: 178,
+            height: 148,
             child: PageView.builder(
               controller: _pages,
               itemCount: _styles.length,
@@ -283,35 +281,75 @@ class _MochyLyricsStyleCarouselState extends State<MochyLyricsStyleCarousel> {
               itemBuilder: (context, index) {
                 final style = _styles[index];
                 final selected = style == widget.selected;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-                  padding: const EdgeInsets.all(15),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF161618),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: selected ? Colors.white : const Color(0xFF343438), width: selected ? 1.5 : 1),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(child: Text(_styleTitle(style), style: const TextStyle(fontWeight: FontWeight.w700))),
-                          if (selected) const Icon(Icons.check_circle_rounded, size: 18, color: Colors.white),
-                        ],
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    widget.onSelected(style);
+                    _pages.animateToPage(index, duration: const Duration(milliseconds: 200), curve: Curves.easeOutCubic);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      color: PocketLinkDesignTokens.settingsIsland,
+                      borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsIslandRadius),
+                      border: Border.all(
+                        color: selected ? Colors.white : PocketLinkDesignTokens.settingsInactiveBorder,
+                        width: selected ? PocketLinkDesignTokens.settingsActiveBorderWidth : 1,
                       ),
-                      const Spacer(),
-                      Text('I keep the lights on', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: style == 'plain' ? 0.85 : 1))),
-                      const SizedBox(height: 7),
-                      Text('until you find your way home', style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: style == 'boring' ? 0.5 : 0.68))),
-                      const SizedBox(height: 12),
-                      Text('Swipe to preview · tap or swipe to select', style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.48))),
-                    ],
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text('Lyrics animation', style: TextStyle(fontSize: 11, color: Colors.white60)),
+                              const SizedBox(height: 7),
+                              Text(_styleTitle(style), style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: Colors.white)),
+                              const SizedBox(height: 8),
+                              Text(selected ? 'Selected style' : 'Tap to use', style: const TextStyle(fontSize: 10, color: Colors.white54)),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 6,
+                          child: Container(
+                            height: 112,
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: PocketLinkDesignTokens.settingsPreviewWell,
+                              borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsPreviewRadius),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('I keep the lights on', maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: style == 'plain' ? 0.8 : 1))),
+                                const SizedBox(height: 7),
+                                Text('until you find your way', maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: style == 'boring' ? 0.42 : 0.7))),
+                                const SizedBox(height: 7),
+                                Text('home again', style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: style == 'legacy' ? 0.45 : 0.28))),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },
             ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 5, left: 4),
+            child: Text('Swipe, then tap one to use it', style: TextStyle(fontSize: 10, color: Colors.white54)),
           ),
           Center(
             child: Row(
@@ -320,7 +358,7 @@ class _MochyLyricsStyleCarouselState extends State<MochyLyricsStyleCarousel> {
                 for (final style in _styles)
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 160),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
                     width: widget.selected == style ? 18 : 5,
                     height: 5,
                     decoration: BoxDecoration(color: widget.selected == style ? Colors.white : Colors.white30, borderRadius: BorderRadius.circular(5)),
@@ -382,7 +420,7 @@ class _MochyPlayerStyleCarouselState extends State<MochyPlayerStyleCarousel> {
             child: Text('Swipe to preview player styles', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
           SizedBox(
-            height: 194,
+            height: 158,
             child: PageView.builder(
               controller: _pages,
               itemCount: _styles.length,
@@ -616,8 +654,8 @@ class MochyCustomisationIsland extends StatelessWidget {
         height: height,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF141416),
-          borderRadius: BorderRadius.circular(24),
+          color: PocketLinkDesignTokens.settingsIsland,
+          borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsIslandRadius),
         ),
         child: Row(
           children: [
@@ -704,8 +742,8 @@ class MochyPairedSliderCard extends StatelessWidget {
         margin: const EdgeInsets.only(top: 8),
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF141416),
-          borderRadius: BorderRadius.circular(20),
+          color: PocketLinkDesignTokens.settingsIsland,
+          borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsSliderRadius),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -910,7 +948,7 @@ class _MochyElementBlurDotState extends State<MochyElementBlurDot> with SingleTi
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(color: const Color(0xFF1E1E22), borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: PocketLinkDesignTokens.settingsPreviewWell, borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsPreviewRadius)),
         child: RepaintBoundary(
           child: AnimatedBuilder(
             animation: _controller,
@@ -971,7 +1009,7 @@ class _MochyAnimationRailState extends State<MochyAnimationRail> with SingleTick
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(color: const Color(0xFF1E1E22), borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: PocketLinkDesignTokens.settingsPreviewWell, borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsPreviewRadius)),
         child: RepaintBoundary(
           child: AnimatedBuilder(
             animation: _controller,
