@@ -282,7 +282,7 @@ jobs:
           content = settings.read_text()
           updated, count = re.subn(
               r'(?m)(id\s*\(?\s*["\']com\.android\.application["\']\s*\)?\s+version\s*["\'])[^"\']+(["\'])',
-              r'\g<1>9.6.0\2',
+              r'\g<1>9.5.1\2',
               content,
               count=1,
           )
@@ -300,7 +300,7 @@ jobs:
               resolution_strategy = """    resolutionStrategy {
                   eachPlugin {
                       if (requested.id.id == "com.android.application" || requested.id.id == "com.android.library") {
-                          useModule("com.android.tools.build:gradle:9.6.0")
+                          useModule("com.android.tools.build:gradle:9.5.1")
                       }
                   }
               }
@@ -341,7 +341,7 @@ jobs:
               "distributionSha256Sum=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b",
           ])
           wrapper.write_text("\n".join(lines) + "\n")
-          print("Configured AGP 9.6.0 with Gradle 9.9.3")
+          print("Configured AGP 9.5.1 with Gradle 9.9.3")
           PY
       - name: Add JitPack repository for NewPipeExtractor
         run: |
