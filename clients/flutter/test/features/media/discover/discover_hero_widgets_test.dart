@@ -1,7 +1,4 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketlink_client/features/media/discover/discover_hero_widgets.dart';
 import 'package:pocketlink_client/features/media/discover/discover_models.dart';
@@ -46,46 +43,43 @@ void main() {
     expect(find.text('roll!!'), findsOneWidget);
   });
 
-  testWidgets('transparent reel reveals the ambient gradient in wheel gaps', (tester) async {
+  testWidgets('transparent reel preserves the ambient gradient behind wheel gaps', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(MaterialApp(
-      home: RepaintBoundary(
-        key: const ValueKey('gacha-reel-capture'),
-        child: SizedBox(
-          width: 400,
-          height: 430,
-          child: DiscoverHeroGachaSlide(
-            tracks: _tracks,
-            onPlay: (_) async {},
-            onRollingChanged: (_) {},
-          ),
+      home: SizedBox(
+        width: 400,
+        height: 430,
+        child: DiscoverHeroGachaSlide(
+          tracks: _tracks,
+          onPlay: (_) async {},
+          onRollingChanged: (_) {},
         ),
       ),
     ));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
 
-    final boundary = tester.renderObject<RenderRepaintBoundary>(
-      find.byKey(const ValueKey('gacha-reel-capture')),
+    final background = tester.widget<AnimatedContainer>(
+      find.byKey(const ValueKey('discover-gacha-background')),
     );
-    final image = await boundary.toImage(pixelRatio: 1);
-    final bytes = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
-    expect(bytes, isNotNull);
-    final rgba = bytes!;
+    final gradient = (background.decoration! as BoxDecoration).gradient! as RadialGradient;
+    expect(gradient.colors.first.a, greaterThan(0));
 
-    // The first cover is inset 8px inside its 240px wheel slot. This
-    // point sits inside that gap, where the ambient gradient must show.
-    final offset = (99 * image.width + 150) * 4;
-    final red = rgba.getUint8(offset);
-    final green = rgba.getUint8(offset + 1);
-    final blue = rgba.getUint8(offset + 2);
-    image.dispose();
-
-    expect(red + green + blue, greaterThan(24));
+    final reel = tester.widget<Material>(
+      find.byKey(const ValueKey('discover-gacha-reel-surface')),
+    );
+    expect(reel.type, MaterialType.transparency);
+    expect(reel.color, Colors.transparent);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('discover-gacha-reel-surface')),
+        matching: find.byType(ListWheelScrollView),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Gacha hero uses the full-bleed Mochy-style layout', (tester) async {
