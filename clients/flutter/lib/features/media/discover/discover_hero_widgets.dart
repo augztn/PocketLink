@@ -365,107 +365,150 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
     if (tracks.isEmpty) return const SizedBox.shrink();
     final active = _landed ?? tracks[_wheelIndex % tracks.length];
     final screenWidth = MediaQuery.sizeOf(context).width;
+    final coverSize = screenWidth * .56;
+
     return Material(
-      color: const Color(0xFF08080B),
+      color: const Color(0xFF000000),
       child: Stack(
+        clipBehavior: Clip.hardEdge,
         fit: StackFit.expand,
         children: [
           AnimatedContainer(
+            key: const ValueKey('discover-gacha-background'),
             duration: const Duration(milliseconds: 420),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [_ambient[0].withValues(alpha: .74), _ambient[1], _ambient[2]],
+              gradient: RadialGradient(
+                center: const Alignment(-.35, -.15),
+                radius: 1.18,
+                colors: [
+                  _ambient[0].withValues(alpha: .88),
+                  _ambient[1].withValues(alpha: .72),
+                  const Color(0xFF000000),
+                ],
+                stops: const [0, .62, 1],
               ),
             ),
           ),
           Positioned(
             top: 0,
             bottom: 0,
-            right: 0,
-            width: screenWidth * .57,
-            child: RepaintBoundary(
-              child: ListWheelScrollView.useDelegate(
-                controller: _wheelController,
-                itemExtent: 118,
-                perspective: .0028,
-                diameterRatio: 2.2,
-                offAxisFraction: .42,
-                squeeze: .92,
-                physics: const NeverScrollableScrollPhysics(),
-                onSelectedItemChanged: (index) {
-                  _wheelIndex = index;
-                  final track = tracks[index % tracks.length];
-                  _setAmbient(track);
-                },
-                childDelegate: ListWheelChildBuilderDelegate(
-                  builder: (context, index) {
+            right: -28,
+            width: coverSize,
+            child: ClipRect(
+              key: const ValueKey('discover-gacha-reel'),
+              child: RepaintBoundary(
+                child: ListWheelScrollView.useDelegate(
+                  controller: _wheelController,
+                  itemExtent: coverSize + 16,
+                  perspective: .0022,
+                  diameterRatio: 1.9,
+                  offAxisFraction: 0,
+                  squeeze: 1,
+                  physics: const NeverScrollableScrollPhysics(),
+                  onSelectedItemChanged: (index) {
+                    _wheelIndex = index;
                     final track = tracks[index % tracks.length];
-                    final selected = index == _wheelIndex;
-                    return Center(
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: selected ? 112 : 88,
-                        height: selected ? 112 : 88,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: selected ? Colors.white.withValues(alpha: .9) : Colors.white.withValues(alpha: .14),
-                            width: selected ? 2 : 1,
-                          ),
-                          boxShadow: selected
-                              ? const [BoxShadow(color: Colors.black54, blurRadius: 24, offset: Offset(0, 8))]
-                              : const [],
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: _heroArtwork(track, radius: 0),
-                      ),
-                    );
+                    _setAmbient(track);
                   },
-                  childCount: null,
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: screenWidth * .49,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [_ambient[2].withValues(alpha: .05), _ambient[2].withValues(alpha: .92)],
+                  childDelegate: ListWheelChildBuilderDelegate(
+                    builder: (context, index) {
+                      final track = tracks[index % tracks.length];
+                      final selected = index == _wheelIndex;
+                      return Center(
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: coverSize,
+                          height: coverSize,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(24),
+                            border: selected
+                                ? Border.all(color: Colors.white.withValues(alpha: .9), width: 2)
+                                : null,
+                            boxShadow: selected
+                                ? const [
+                                    BoxShadow(
+                                      color: Colors.black54,
+                                      blurRadius: 28,
+                                      offset: Offset(0, 9),
+                                    ),
+                                  ]
+                                : const [],
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: _heroArtwork(track, radius: 0),
+                        ),
+                      );
+                    },
+                    childCount: null,
                   ),
                 ),
               ),
             ),
           ),
           Positioned(
-            left: screenWidth * .405,
-            top: 176,
-            child: const Icon(Icons.play_arrow_rounded, size: 54, color: Color(0xFFFF6B78)),
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 150,
+            child: IgnorePointer(
+              child: SizedBox(
+                key: const ValueKey('discover-gacha-bottom-scrim'),
+                width: double.infinity,
+                height: 150,
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color(0x00000000),
+                        Color(0xD9000000),
+                        Color(0xFF000000),
+                      ],
+                      stops: [0, .85, 1],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 56,
+            top: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: Center(
+                child: SizedBox(
+                  key: const ValueKey('discover-gacha-play-pointer'),
+                  width: 68,
+                  height: 68,
+                  child: const Icon(
+                    Icons.play_arrow_rounded,
+                    size: 68,
+                    color: Color(0xFFF28B82),
+                  ),
+                ),
+              ),
+            ),
           ),
           Positioned(
             left: 20,
-            right: screenWidth * .52,
+            right: screenWidth * .50,
             bottom: 42,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _rolling ? 'GACHA HERE!' : _landed == null ? 'GACHA HERE!' : 'NOW PLAYING',
+                  _landed == null ? 'Gacha here!' : 'NOW PLAYING',
+                  key: const ValueKey('discover-gacha-heading'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: Colors.white.withValues(alpha: .72),
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.0,
+                    color: Colors.white.withValues(alpha: .70),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -480,12 +523,17 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
                 _HeroPill(
+                  key: const ValueKey('discover-gacha-roll-pill'),
                   label: _rolling ? 'rolling!!' : 'roll!!',
                   icon: Icons.casino_rounded,
                   onTap: _roll,
                   enabled: !_rolling,
+                  backgroundColor: const Color(0xFFCFCFD4),
+                  foregroundColor: const Color(0xFF25252A),
+                  height: 38,
+                  horizontalPadding: 16,
                 ),
               ],
             ),
@@ -722,33 +770,46 @@ class _HeroPill extends StatelessWidget {
     required this.icon,
     required this.onTap,
     this.enabled = true,
+    this.backgroundColor,
+    this.foregroundColor = const Color(0xFF19191C),
+    this.height = 36,
+    this.horizontalPadding = 18,
+    super.key,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onTap;
   final bool enabled;
+  final Color? backgroundColor;
+  final Color foregroundColor;
+  final double height;
+  final double horizontalPadding;
 
   @override
   Widget build(BuildContext context) {
+    final contentColor = foregroundColor;
     return Material(
-      color: Colors.white.withValues(alpha: .86),
+      color: backgroundColor ?? Colors.white.withValues(alpha: .86),
       borderRadius: BorderRadius.circular(30),
       child: InkWell(
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(30),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 17, color: const Color(0xFF19191C)),
-              const SizedBox(width: 7),
-              Text(
-                label,
-                style: const TextStyle(color: Color(0xFF19191C), fontWeight: FontWeight.w800, fontSize: 13),
-              ),
-            ],
+        child: SizedBox(
+          height: height,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 17, color: contentColor),
+                const SizedBox(width: 7),
+                Text(
+                  label,
+                  style: TextStyle(color: contentColor, fontWeight: FontWeight.w800, fontSize: 13),
+                ),
+              ],
+            ),
           ),
         ),
       ),
