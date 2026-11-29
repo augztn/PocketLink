@@ -10,7 +10,7 @@ void main() {
     await AppSettings.instance.setDiscoverMotion(true);
   });
 
-  testWidgets('shelf reveals only after entering the viewport', (tester) async {
+  testWidgets('shelf waits until it enters the viewport', (tester) async {
     final controller = ScrollController();
     final seen = <String>{};
     addTearDown(controller.dispose);
@@ -21,6 +21,7 @@ void main() {
         child: CustomScrollView(
           controller: controller,
           slivers: [
+            const SliverToBoxAdapter(child: SizedBox(height: 400)),
             SliverToBoxAdapter(
               child: DiscoverShelfReveal(
                 revealKey: 'shelf',
@@ -36,6 +37,10 @@ void main() {
       ),
     ));
 
+    await tester.pump();
+    expect(seen, isEmpty);
+    controller.jumpTo(400);
+    await tester.pump();
     await tester.pump();
     expect(seen, contains('shelf'));
     expect(find.byType(Opacity), findsOneWidget);
