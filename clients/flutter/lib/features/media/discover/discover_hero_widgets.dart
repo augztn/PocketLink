@@ -394,10 +394,14 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
             bottom: 0,
             right: -28,
             width: coverSize,
-            child: ClipRect(
-              key: const ValueKey('discover-gacha-reel'),
-              child: RepaintBoundary(
-                child: ListWheelScrollView.useDelegate(
+            child: Material(
+              key: const ValueKey('discover-gacha-reel-surface'),
+              type: MaterialType.transparency,
+              color: Colors.transparent,
+              child: ClipRect(
+                key: const ValueKey('discover-gacha-reel'),
+                child: RepaintBoundary(
+                  child: ListWheelScrollView.useDelegate(
                   controller: _wheelController,
                   itemExtent: coverSize + 16,
                   perspective: .0022,
@@ -440,6 +444,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
                       );
                     },
                     childCount: null,
+                  ),
                   ),
                 ),
               ),
