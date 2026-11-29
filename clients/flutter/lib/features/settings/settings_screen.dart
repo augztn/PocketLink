@@ -597,8 +597,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'navigation': {
         'Navigation bar and dock': 'navigation dock tabs destinations visible hidden reorder',
         'Music button': 'browse music player shortcut button',
-        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',        'Floating FAB': 'floating action button fab shortcuts appearance',      },      'storage': {        'Download location': 'download directory folder location',
-        'Concurrent downloads': 'concurrency simultaneous downloads',
+        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',        'Floating FAB': 'floating action button fab shortcuts appearance',      },      'storage': {        'Download location': 'download directory folder location',        'Concurrent downloads': 'concurrency simultaneous downloads',
         'Wi-Fi only': 'wifi mobile data network',
         'Auto-resume': 'resume unfinished downloads launch',
         'Clear cache': 'temporary files image cache clear',
@@ -1043,7 +1042,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
         ),
-      ),
     );
   }
 
@@ -1197,8 +1195,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   void dispose() {
-    _settingsSearchFocusNode.removeListener(_onSettingsSearchFocusChanged);
-    _settingsSearchFocusNode.dispose();
+    _settingsSearchFocusNode.removeListener(_onSettingsSearchFocusChanged);    _settingsSearchFocusNode.dispose();
     _settingsSearchController.dispose();
     super.dispose();
   }
@@ -1797,8 +1794,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     const Divider(height: 1),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                      child: Column(                        crossAxisAlignment: CrossAxisAlignment.start,
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),                      child: Column(                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Live appearance preview',
