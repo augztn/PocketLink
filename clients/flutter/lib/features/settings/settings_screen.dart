@@ -1513,24 +1513,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(Icons.tune_rounded, size: 32, color: Colors.white),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Settings',
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontSize: 34,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.7,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: TextField(
                   controller: _settingsSearchController,
@@ -1599,20 +1581,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Scaffold(
         extendBodyBehindAppBar: true,
         appBar: widget.category == null
-            ? null
+            ? PocketLinkAppBar(
+                title: const Text('Settings'),
+                leading: Navigator.of(context).canPop()
+                    ? IconButton(
+                        tooltip: 'Back',
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      )
+                    : null,
+                leadingWidth: 56,
+                automaticallyImplyLeading: false,
+                actionsBeforeHome: [
+                  IconButton(
+                    tooltip: 'Search settings',
+                    onPressed: () => _settingsSearchFocusNode.requestFocus(),
+                    icon: const Icon(Icons.search_rounded),
+                  ),
+                ],
+                showMoreMenu: false,
+              )
             : PocketLinkAppBar(
-          title: Text(_pageTitle(widget.category), style: const TextStyle(fontSize: 20)),
-          actions: [
-            PocketLinkAppBarAction(
-              label: 'Return to Home',
-              icon: Icons.home_rounded,
-              onPressed: () => PocketLinkAppBar.goToDashboard(context),
-            ),
-          ],
-          showHome: false,
-          showMoreMenu: true,
-          feathered: true,
-        ),
+                title: Text(
+                  _pageTitle(widget.category),
+                  style: const TextStyle(fontSize: 20),
+                ),
+                actions: [
+                  PocketLinkAppBarAction(
+                    label: 'Return to Home',
+                    icon: Icons.home_rounded,
+                    onPressed: () => PocketLinkAppBar.goToDashboard(context),
+                  ),
+                ],
+                showHome: false,
+                showMoreMenu: true,
+                feathered: true,
+              ),
         body: Builder(
           builder: (bodyContext) {
             final layoutInsets = LayoutInsetsScope.of(bodyContext);
@@ -1631,157 +1635,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   CustomScrollView(
                   clipBehavior: Clip.hardEdge,
                   slivers: [
-                    if (widget.category == null)
-                      SliverAppBar(
-                        pinned: true,
-                        floating: false,
-                        automaticallyImplyLeading: false,
-                        expandedHeight: 172,
-                        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                        surfaceTintColor: Colors.transparent,
-                        elevation: 0,
-                        flexibleSpace: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final topInset = MediaQuery.paddingOf(context).top;
-                            final progress = ((constraints.maxHeight -
-                                        (kToolbarHeight + topInset)) /
-                                    (172 - kToolbarHeight))
-                                .clamp(0.0, 1.0);
-                            return Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                Align(
-                                  alignment: Alignment.bottomLeft,
-                                  child: Opacity(
-                                    opacity: progress,
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 72),
-                                      child: Row(
-                                        children: [
-                                          if (Navigator.of(context).canPop()) ...[
-                                            IconButton(
-                                              tooltip: 'Back',
-                                              onPressed: () => Navigator.of(context).maybePop(),
-                                              icon: const Icon(Icons.arrow_back_rounded),
-                                              style: IconButton.styleFrom(
-                                                backgroundColor: const Color(0xFF333338),
-                                                foregroundColor: Colors.white,
-                                                fixedSize: const Size(36, 36),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 10),
-                                          ] else ...[
-                                            Container(
-                                              width: 32,
-                                              height: 32,
-                                              decoration: const BoxDecoration(
-                                                color: Color(0xFF333338),
-                                                shape: BoxShape.circle,
-                                              ),
-                                              child: const Icon(Icons.tune_rounded, color: Colors.white, size: 18),
-                                            ),
-                                            const SizedBox(width: 12),
-                                          ],
-                                          Text(
-                                            'Settings',
-                                            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              fontSize: 34,
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: -0.7,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Opacity(
-                                    opacity: 1 - progress,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(left: 8),
-                                      child: Row(
-                                        children: [
-                                          if (Navigator.of(context).canPop())
-                                            IconButton(
-                                              tooltip: 'Back',
-                                              onPressed: () => Navigator.of(context).maybePop(),
-                                              icon: const Icon(Icons.arrow_back_rounded),
-                                            ),
-                                          const SizedBox(width: 8),
-                                          const Text(
-                                            'Settings',
-                                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  left: 16,
-                                  right: 16,
-                                  bottom: 8,
-                                  child: Opacity(
-                                    opacity: progress,
-                                    child: IgnorePointer(
-                                      ignoring: progress < 0.05,
-                                      child: TextField(
-                                        controller: _settingsSearchController,
-                                        focusNode: _settingsSearchFocusNode,
-                                        onChanged: (value) => setState(() => _settingsSearchQuery = value),
-                                        textInputAction: TextInputAction.search,
-                                        decoration: InputDecoration(
-                                          hintText: 'Search settings',
-                                          prefixIcon: const Icon(Icons.search_rounded),
-                                          suffixIcon: _settingsSearchQuery.isEmpty
-                                              ? null
-                                              : IconButton(
-                                                  tooltip: 'Clear search',
-                                                  onPressed: _clearSettingsSearch,
-                                                  icon: const Icon(Icons.close_rounded),
-                                                ),
-                                          filled: true,
-                                          fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
-                                          border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(24),
-                                            borderSide: BorderSide.none,
-                                          ),
-                                          contentPadding: const EdgeInsets.symmetric(vertical: 11),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: MediaQuery.paddingOf(context).top + 4,
-                                  right: 12,
-                                  child: Opacity(
-                                    opacity: 1 - progress,
-                                    child: IgnorePointer(
-                                      ignoring: progress > 0.95,
-                                      child: IconButton.filledTonal(
-                                        tooltip: 'Search settings',
-                                        onPressed: () => _settingsSearchFocusNode.requestFocus(),
-                                        icon: const Icon(Icons.search_rounded),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
-                        bottom: PreferredSize(
-                          preferredSize: const Size.fromHeight(0),
-                          child: const SizedBox.shrink(),
-                        ),
-                      ),
                     SliverPadding(
                       padding: EdgeInsets.fromLTRB(
                         16,
-                        widget.category == null ? 12 : topClearance,
+                        topClearance,
                         16,
                         bottomClearance,
                       ),
@@ -1789,6 +1646,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         delegate: SliverChildListDelegate(
                           widget.category == null
                               ? [
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    child: TextField(
+                                      controller: _settingsSearchController,
+                                      focusNode: _settingsSearchFocusNode,
+                                      onChanged: (value) => setState(
+                                        () => _settingsSearchQuery = value,
+                                      ),
+                                      textInputAction: TextInputAction.search,
+                                      decoration: InputDecoration(
+                                        hintText: 'Search settings',
+                                        prefixIcon: const Icon(Icons.search_rounded),
+                                        suffixIcon: _settingsSearchQuery.isEmpty
+                                            ? null
+                                            : IconButton(
+                                                tooltip: 'Clear search',
+                                                onPressed: _clearSettingsSearch,
+                                                icon: const Icon(Icons.close_rounded),
+                                              ),
+                                        filled: true,
+                                        fillColor: PocketLinkDesignTokens.searchSurface,
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(18),
+                                          borderSide: BorderSide.none,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                   ..._globalSearchResultTiles(),
                                   if (_settingsSearchQuery.trim().isEmpty) ..._homeSettingsChildren(),
                                 ]
