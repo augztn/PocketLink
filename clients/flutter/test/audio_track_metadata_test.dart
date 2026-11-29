@@ -27,6 +27,7 @@ void main() {
       });
 
       expect(metadata.codec, 'FLAC');
+      expect(metadata.fileExtension, 'FLAC');
       expect(metadata.bitDepthLabel, '24-bit');
       expect(metadata.sampleRateLabel, '96 kHz');
       expect(metadata.bitrateLabel, '2304 kbps');
