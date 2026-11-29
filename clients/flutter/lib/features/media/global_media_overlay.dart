@@ -296,7 +296,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   void _endMiniPlayerDrag(double velocity) {
     if (!_nowPlayingOpen) {
-      if (!_player.player.state.playback.playing && velocity > 300) {
+      if (!_player.player.state.playback.playWhenReady && velocity > 300) {
         _player.dismissMiniPlayer();
       }
       return;
@@ -893,7 +893,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                     progress: t,
                     sourceRects: miniElementOrigins,
                     item: track,
-                    isPlaying: player.player.state.playback.playing,
+                    isPlaying: player.player.state.playback.playWhenReady,
                     posterStyle: AppSettings.instance.nowPlayingPlayerStyle == 'poster',
                   ),
                 ),
@@ -1249,8 +1249,8 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
     return ValueListenableBuilder<Uint8List?>(
       valueListenable: artworkBytes,
       builder: (context, artwork, _) => StreamBuilder<bool>(
-        stream: player.player.stream.playing,
-        initialData: player.player.state.playback.playing,
+        stream: player.player.stream.playWhenReady,
+        initialData: player.player.state.playback.playWhenReady,
         builder: (context, playingSnapshot) => StreamBuilder<Duration>(
           stream: player.player.stream.duration,
             initialData: player.player.state.playback.duration,
