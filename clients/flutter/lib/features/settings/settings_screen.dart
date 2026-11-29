@@ -1620,6 +1620,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: MochyLyricsStyleCarousel(
+                        selected: _settings.lyricsMotionStyle,
+                        onSelected: (value) => _settings.setLyricsOptions(motionStyle: value),
+                      ),
+                    ),
+                    Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
