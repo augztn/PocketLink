@@ -203,13 +203,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     return _track.volume == null ? 'Internal storage' : 'External storage';
   }
 
-  String get _formatTag {
-    final name = _track.path.split('/').last;
-    final dot = name.lastIndexOf('.');
-    if (dot < 0 || dot == name.length - 1) return 'AUDIO';
-    return name.substring(dot + 1).toUpperCase();
-  }
-
   List<Color> get _trackPalette => _artworkPalette ??
       const <Color>[
         Color(0xFF252832),
