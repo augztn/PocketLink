@@ -49,6 +49,7 @@ This document describes the native Android implementation in `clients/flutter/pa
 | POST | `/api/storage/rename` | JSON: `{volume, path, new_name}` | Rename external item |
 | DELETE | `/api/storage/item` | Query: `volume`, `path` | Delete external item |
 | GET | `/api/media/metadata` | Query: `path`; optional `volume` | Read video duration, width, and height |
+| GET | `/api/media/audio-metadata` | Query: `path`; optional `volume` | Read source audio codec, sample rate, bit depth when exposed, channels, bitrate, tags, and file details without decoding the track |
 | GET | `/api/media/thumbnail` | Query: `path`; optional `volume` | Generate a JPEG video preview thumbnail |
 | GET | `/api/index/status` | — | Start the first background index scan if needed and return scan/index status |
 | POST | `/api/index/scan` | — | Request a full index refresh |
@@ -63,7 +64,7 @@ Volume listings return `{"items":[{"id":"...","name":"...","available":true,"wri
 
 System telemetry returns a timestamp and separate `device`, `cpu`, `memory`, `storage`, and `battery` objects. CPU utilization is sampled from `/proc/stat` counter deltas and may be unavailable on devices that restrict access; the first sample is marked `sampling`. Guest CPU counters are excluded from the total because Linux already includes them in user/nice counters. Memory and shared-storage values are reported in bytes with percentage usage. Battery state is `charging`, `not_charging`, or `unknown`. GPU utilization is not exposed through standard Android APIs and is intentionally not included.
 
-Mutation and upload success responses return `{"ok":true,"name":"..."}` (delete returns `{"ok":true}`). Video metadata returns `duration_ms`, `width`, and `height`.
+Mutation and upload success responses return `{"ok":true,"name":"..."}` (delete returns `{"ok":true}`). Video metadata returns `duration_ms`, `width`, and `height`. Audio metadata reports the encoded source track properties; bit depth and bitrate remain unavailable when Android cannot read them, and the filename extension is not treated as proof of codec.
 
 ## Persistent indexing and fallback
 
