@@ -2722,7 +2722,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ),
             builder: (context, artwork) {
               final progress = widget.morphAnimation?.value ?? 1.0;
-              final opacity = widget.useSharedArtwork
+              // Only hand off the in-screen artwork when the shared
+              // morph layer has the actual decoded image. If artwork is
+              // still loading or unavailable, keep this mounted fallback
+              // visible rather than fading to an empty/flat morph surface.
+              final hasDecodedSharedArtwork =
+                  widget.useSharedArtwork &&
+                  _artwork != null &&
+                  _artworkKey == _trackKey;
+              final opacity = hasDecodedSharedArtwork
                   ? ((progress - 0.75) / 0.25)
                       .clamp(0.0, 1.0)
                       .toDouble()
