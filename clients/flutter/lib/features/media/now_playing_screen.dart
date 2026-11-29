@@ -870,6 +870,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   MediaInfoRow('Extension', value(metadata?.fileExtension)),
                   MediaInfoRow('Codec', pending ? 'Reading…' : value(metadata?.codec)),
                   MediaInfoRow('Codec MIME', value(metadata?.codecMime)),
+                  MediaInfoRow('Source MIME', value(metadata?.sourceMime)),
                   MediaInfoRow('Bit depth', pending ? 'Reading…' : metadata?.bitDepthLabel ?? 'Unavailable'),
                   MediaInfoRow('Sample rate', pending ? 'Reading…' : metadata?.sampleRateLabel ?? 'Unavailable'),
                   MediaInfoRow('Channels', metadata?.channels == null ? 'Unavailable' : '${metadata!.channels}'),
