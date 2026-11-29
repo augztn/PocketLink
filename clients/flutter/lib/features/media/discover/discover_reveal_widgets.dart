@@ -36,6 +36,7 @@ class _DiscoverShelfRevealState extends State<DiscoverShelfReveal>
       duration: Duration(milliseconds: AppSettings.instance.discoverShelfDurationMs),
       value: widget.seenKeys.contains(widget.revealKey) ? 1 : 0,
     );
+    _controller.addStatusListener(_onRevealStatusChanged);
     widget.scrollController.addListener(_scheduleVisibilityCheck);
     AppSettings.instance.addListener(_onSettingsChanged);
     _scheduleVisibilityCheck();
@@ -51,6 +52,10 @@ class _DiscoverShelfRevealState extends State<DiscoverShelfReveal>
     _controller.duration =
         Duration(milliseconds: AppSettings.instance.discoverShelfDurationMs);
     _scheduleVisibilityCheck();
+  }
+
+  void _onRevealStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted) setState(() {});
   }
 
   void _onSettingsChanged() {
@@ -131,6 +136,7 @@ class _DiscoverShelfRevealState extends State<DiscoverShelfReveal>
   void dispose() {
     widget.scrollController.removeListener(_scheduleVisibilityCheck);
     AppSettings.instance.removeListener(_onSettingsChanged);
+    _controller.removeStatusListener(_onRevealStatusChanged);
     _controller.dispose();
     super.dispose();
   }
@@ -169,6 +175,7 @@ class _DiscoverCardRevealState extends State<DiscoverCardReveal>
       duration: Duration(milliseconds: AppSettings.instance.discoverShelfDurationMs),
       value: alreadySeen || !motionEnabled ? 1 : 0,
     );
+    _controller.addStatusListener(_onRevealStatusChanged);
     AppSettings.instance.addListener(_onSettingsChanged);
     if (!alreadySeen && motionEnabled) {
       if (widget.delay == Duration.zero) {
@@ -179,6 +186,10 @@ class _DiscoverCardRevealState extends State<DiscoverCardReveal>
         });
       }
     }
+  }
+
+  void _onRevealStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted) setState(() {});
   }
 
   void _onSettingsChanged() {
@@ -215,6 +226,7 @@ class _DiscoverCardRevealState extends State<DiscoverCardReveal>
   @override
   void dispose() {
     AppSettings.instance.removeListener(_onSettingsChanged);
+    _controller.removeStatusListener(_onRevealStatusChanged);
     _controller.dispose();
     super.dispose();
   }
