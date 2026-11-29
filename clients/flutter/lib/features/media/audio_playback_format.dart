@@ -1,6 +1,6 @@
 /// Source, decoder and output-format diagnostics for the active audio track.
 ///
-/// Decoder output is reported by media_kit's AudioParams. It is not the
+/// Decoder output is reported by the active mpv audio engine's AudioParams. It is not the
 /// negotiated Android AudioTrack/DAC format; that requires backend support.
 class AudioPlaybackFormat {
   const AudioPlaybackFormat._({
