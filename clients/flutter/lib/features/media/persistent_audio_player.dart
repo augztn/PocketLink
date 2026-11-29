@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
+import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
+
+import 'audio_output_status.dart';
 
 import '../../core/logging/app_logger.dart';
 import '../../core/network/server_api.dart';
@@ -80,7 +81,9 @@ class MediaQueueItem {
 /// Screens may come and go; the Player remains alive until the app process ends.
 class PersistentAudioPlayer extends ChangeNotifier {
   PersistentAudioPlayer._() {
-    player = Player();
+    mpv.MpvAudioKit.ensureInitialized();
+    player = mpv.Player();
+    _engineReady = _initializeEngine();
     if (defaultTargetPlatform == TargetPlatform.android) {
       _mediaChannel.setMethodCallHandler(_handleMediaCommand);
       unawaited(refreshSystemMediaVolume());
@@ -98,7 +101,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
           });
         }
       }
-      final signature = playlist.medias.map((media) => media.uri).join('\\u0000');
+      final signature = playlist.items.map((media) => media.uri).join('\\u0000');
       if (_lastPlaylistSignature != null &&
           signature == _lastPlaylistSignature &&
           _lastPlaylistIndex != null &&
@@ -155,11 +158,11 @@ class PersistentAudioPlayer extends ChangeNotifier {
       notifyListeners();
       unawaited(_syncMediaSession());
     });
-    _errorSubscription = player.stream.error.listen((message) {
+    _errorSubscription = player.stream.error.listen((error) {
       AppLogger.warning('Playback engine reported an error', category: 'media',
         component: 'persistent_player',
-        fields: {'error_present': message.isNotEmpty, 'queue_index': _currentIndex});
-      unawaited(_handlePlaybackError(message));
+        fields: {'error_present': error.message.isNotEmpty, 'queue_index': _currentIndex});
+      unawaited(_handlePlaybackError(error.message));
     });
     // Do not publish every decoder position/duration tick over the platform
     // channel. Android's media session extrapolates position from playback
@@ -174,11 +177,107 @@ class PersistentAudioPlayer extends ChangeNotifier {
   double _systemMediaVolume = 100;
   int _systemMediaVolumeRequest = 0;
 
-  late final Player player;
+  late final mpv.Player player;
+  late final Future<void> _engineReady;
 
   double get systemMediaVolume => _systemMediaVolume;
   Stream<double> get systemMediaVolumeStream =>
       _systemMediaVolumeController.stream;
+
+
+  Future<void> _initializeEngine() async {
+    final requested = AppSettings.instance.audioOutputDriver;
+    try {
+      await _configureAudioOutputDriver(requested);
+    } catch (error) {
+      AppLogger.warning(
+        'Saved audio output driver could not be initialized; using system output',
+        category: 'media',
+        component: 'audio_engine',
+        fields: {'requested_driver': requested, 'error': error.toString()},
+      );
+      await _configureAudioOutputDriver('system');
+    }
+  }
+
+  Future<void> _configureAudioOutputDriver(String mode) async {
+    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
+    if (mode == 'aaudio' && isAndroid) {
+      await player.setAudioDriver('aaudio');
+      await player.setRawProperty('aaudio-performance-mode', 'low-latency');
+      final output = await AudioOutputStatus.read();
+      await player.setAudioExclusive((output?.androidApi ?? 0) >= 27);
+    } else {
+      await player.setAudioExclusive(false);
+      await player.setAudioDriver(isAndroid ? 'audiotrack' : 'auto');
+    }
+    await player.setAudioMediaRole(true);
+  }
+
+  Future<AudioOutputModeResult> setAudioOutputDriver(String mode) async {
+    if (!const {'system', 'aaudio'}.contains(mode)) {
+      return const AudioOutputModeResult(
+        success: false,
+        reason: 'Unsupported audio output mode.',
+      );
+    }
+    if (mode == 'aaudio' &&
+        defaultTargetPlatform != TargetPlatform.android) {
+      return const AudioOutputModeResult(
+        success: false,
+        reason: 'AAudio is available only on Android.',
+      );
+    }
+    final previous = AppSettings.instance.audioOutputDriver;
+    final output = mode == 'aaudio' ? await AudioOutputStatus.read() : null;
+    if (mode == 'aaudio' &&
+        output?.androidApi != null &&
+        output!.androidApi! < 26) {
+      return const AudioOutputModeResult(
+        success: false,
+        reason: 'AAudio requires Android 8.0 (API 26) or later.',
+      );
+    }
+    await _engineReady;
+    final wasPlaying = player.state.playback.playing;
+    try {
+      await _configureAudioOutputDriver(mode);
+      if (player.state.file.path.isNotEmpty) {
+        await player.reloadAudio();
+        if (mode == 'aaudio' &&
+            player.state.output.currentAo != 'aaudio') {
+          throw StateError(
+            'Android did not activate the AAudio output driver.',
+          );
+        }
+      }
+      await AppSettings.instance.setAudioOutputDriver(mode);
+      if (wasPlaying && !player.state.playback.playing) {
+        await player.play();
+      }
+      return AudioOutputModeResult(
+        success: true,
+        reason: player.state.file.path.isEmpty
+            ? 'Mode saved. It will be applied when the next track starts.'
+            : mode == 'aaudio'
+                ? 'AAudio output is active. Exclusive low-latency access remains device-dependent.'
+                : 'Android AudioTrack output selected.',
+      );
+    } catch (error) {
+      try {
+        await _configureAudioOutputDriver(previous);
+        if (player.state.file.path.isNotEmpty) {
+          await player.reloadAudio();
+        }
+      } catch (_) {
+        // Preserve the original failure; the engine may need a new track.
+      }
+      if (wasPlaying && !player.state.playback.playing) {
+        await player.play();
+      }
+      return AudioOutputModeResult(success: false, reason: error.toString());
+    }
+  }
 
   Future<void> refreshSystemMediaVolume() async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
@@ -228,16 +327,10 @@ class PersistentAudioPlayer extends ChangeNotifier {
       _systemMediaVolumeController.add(_systemMediaVolume);
     }
   }
-  VideoController? _videoController;
-
-  /// Reuse one video output for the lifetime of the app-scoped Player.
-  /// media_kit_video releases its controller when the Player is disposed.
-  VideoController get videoController =>
-      _videoController ??= VideoController(player);
-  StreamSubscription<Playlist>? _playlistSubscription;
+  StreamSubscription<mpv.Playlist>? _playlistSubscription;
   StreamSubscription<bool>? _playingSubscription;
   StreamSubscription<bool>? _completedSubscription;
-  StreamSubscription<String>? _errorSubscription;
+  StreamSubscription<mpv.PlayerError>? _errorSubscription;
   bool _nativeSessionStarted = false;
   Timer? _sleepTimer;
 
@@ -331,7 +424,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   bool get isMiniPlayerDismissed => _miniPlayerDismissed;
   bool get shouldShowMiniPlayer =>
       _music && _active && currentItem != null && !_miniPlayerDismissed;
-  bool get isPlaying => player.state.playing;
+  bool get isPlaying => player.state.playback.playing;
   bool get hasSleepTimer => _sleepTimer?.isActive ?? false;
 
   /// Pauses playback after [duration], even if the Now Playing screen is closed.
@@ -354,7 +447,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   void _recordCurrentTrackIfNeeded() {
     final current = currentItem;
     final api = _api;
-    if (!player.state.playing || !_active || !_music || api == null ||
+    if (!player.state.playback.playing || !_active || !_music || api == null ||
         current == null || current.isDiscover ||
         current.localPath != null || current.streamUrl != null) {
       return;
@@ -404,7 +497,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
     _selectionLoading = true;
     notifyListeners();
 
-    final tracks = _queue.map((item) => Media(
+    final tracks = _queue.map((item) => mpv.Media(
       item.localPath ?? item.streamUrl ?? api!.mediaStreamUrl(item.path, volume: item.volume),
       httpHeaders: item.localPath != null
           ? const {}
@@ -416,7 +509,8 @@ class PersistentAudioPlayer extends ChangeNotifier {
     try {
       await _serializeQueueMutation(() async {
         if (session != _queueSession) return;
-        await player.open(Playlist(tracks, index: _currentIndex));
+        await _engineReady;
+        await player.openAll(tracks, index: _currentIndex, play: true);
       });
     } catch (_) {
       if (session == _queueSession) {
@@ -566,7 +660,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         _queue = List.unmodifiable(updated);
         _currentIndex = retryIndex;
         final api = _api;
-        final media = _queue.map((queued) => Media(
+        final media = _queue.map((queued) => mpv.Media(
           queued.localPath ?? queued.streamUrl ??
               api!.mediaStreamUrl(queued.path, volume: queued.volume),
           httpHeaders: queued.localPath != null
@@ -579,7 +673,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
             if (queued.artist != null) 'artist': queued.artist,
           },
         )).toList(growable: false);
-        await player.open(Playlist(media, index: retryIndex));
+        await player.openAll(media, index: retryIndex, play: true);
       });
       if (session != _queueSession) return;
       if (retryIndex < 0) {
@@ -637,7 +731,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
     }
 
     _refreshingStoragePlayback = true;
-    final position = player.state.position;
+    final position = player.state.playback.position;
     try {
       final replacementId = await api.resolveStorageVolumeId(item.volume!);
       if (session != _queueSession || index != _currentIndex) return false;
@@ -656,7 +750,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         final updated = _queue.toList();
         updated[index] = replacement;
         _queue = List.unmodifiable(updated);
-        final media = _queue.map((queued) => Media(
+        final media = _queue.map((queued) => mpv.Media(
           queued.localPath ?? queued.streamUrl ??
               api.mediaStreamUrl(queued.path, volume: queued.volume),
           httpHeaders: queued.localPath != null
@@ -669,7 +763,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
             if (queued.artist != null) 'artist': queued.artist,
           },
         )).toList(growable: false);
-        await player.open(Playlist(media, index: index));
+        await player.openAll(media, index: index, play: true);
         if (position > Duration.zero) await player.seek(position);
         await player.play();
       });
@@ -713,7 +807,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
       }
       final api = _api;
       final session = requestedSession;
-      final media = Media(
+      final media = mpv.Media(
         item.localPath ?? item.streamUrl ?? api!.mediaStreamUrl(item.path, volume: item.volume),
         httpHeaders: item.localPath != null
             ? const {}
@@ -743,7 +837,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   }
 
   void dismissMiniPlayer() {
-    if (player.state.playing || _miniPlayerDismissed) return;
+    if (player.state.playback.playing || _miniPlayerDismissed) return;
     _miniPlayerDismissed = true;
     notifyListeners();
   }
@@ -751,11 +845,11 @@ class PersistentAudioPlayer extends ChangeNotifier {
   Future<void> closePlayerScreen({required bool isVideo}) async {
     // Keep the queue and position when a player surface closes.
     // Pause video when its surface closes; audio continues in the background.
-    if (isVideo && player.state.playing) await player.pause();
+    if (isVideo && player.state.playback.playing) await player.pause();
   }
 
   Future<void> togglePlayback() async {
-    if (player.state.playing) {
+    if (player.state.playback.playing) {
       await player.pause();
     } else {
       await _playFromCurrentPosition();
@@ -869,9 +963,9 @@ class PersistentAudioPlayer extends ChangeNotifier {
     final args = <String, Object>{
       'title': track.title.replaceAll(RegExp(r'\.[^.]+$'), ''),
       'artist': track.artist ?? 'PocketLink music library',
-      'playing': player.state.playing,
-      'positionMs': player.state.position.inMilliseconds,
-      'durationMs': player.state.duration.inMilliseconds,
+      'playing': player.state.playback.playing,
+      'positionMs': player.state.playback.position.inMilliseconds,
+      'durationMs': player.state.playback.duration.inMilliseconds,
     };
     try {
       await _mediaChannel.invokeMethod<void>(
