@@ -19,6 +19,7 @@ import 'mochy_customisation_previews.dart';
 import 'mochy_customisation_controls.dart' as mochy_controls;
 import 'navigation_customization_screen.dart';
 import 'now_playing_settings_screen.dart';
+import 'audio_output_settings_screen.dart';
 import 'music_shortcut_customization_screen.dart';
 import 'video_player_settings_screen.dart';
 import '../about/about_screen.dart';
@@ -527,6 +528,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           id,
           (_) => NavigationCustomizationScreen(initialSearchQuery: searchQuery),
         ),
+      'audio-output' => _categoryRoute(
+          id,
+          (_) => const AudioOutputSettingsScreen(),
+        ),
       'audio' || 'now-playing' => _categoryRoute(
           id,
           (_) => NowPlayingSettingsScreen(initialSearchQuery: searchQuery),
@@ -627,6 +632,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'Browse / Music destination': 'browse music player shortcut music button navigation tab',
       },
       'music': {
+        'Audio Output': 'audio output dac usb dac hi res hi-res bit perfect bit-perfect sample rate bit depth pcm',
         'Now Playing & Mini-player': 'now playing player style mini player music button playback gestures shortcuts',
       },
       'discover': {
@@ -1458,6 +1464,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     switch (id) {
       case 'navigation-customize':
         return NavigationCustomizationScreen(initialSearchQuery: _settingsSearchQuery);
+      case 'audio-output':
+        return const AudioOutputSettingsScreen();
       case 'audio':
       case 'now-playing':
         return NowPlayingSettingsScreen(
@@ -1732,6 +1740,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ]),
                 if (widget.category == 'Music')
                   _section('Music', [
+                    ListTile(
+                      leading: const SettingsIcon(Icons.headphones_rounded),
+                      title: const Text('Audio Output'),
+                      subtitle: const Text('DAC capabilities, PCM formats and Android bit-perfect preference'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => _openCategory('audio-output'),
+                    ),
+                    const Divider(height: 1),
                     ListTile(
                       leading: const SettingsIcon(Icons.graphic_eq_rounded),
                       title: const Text('Now Playing & Mini-player'),
