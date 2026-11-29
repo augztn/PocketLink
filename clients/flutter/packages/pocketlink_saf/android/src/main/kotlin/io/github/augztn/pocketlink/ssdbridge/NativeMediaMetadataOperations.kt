@@ -108,19 +108,19 @@ internal class NativeMediaMetadataOperations(
             } catch (_: Exception) { null }
             val codecMime = format?.getString(MediaFormat.KEY_MIME)
             val sampleRate = formatInt(MediaFormat.KEY_SAMPLE_RATE)
-                ?: tag(26)?.toIntOrNull()?.takeIf { it > 0 }
+                ?: tag(38)?.toIntOrNull()?.takeIf { it > 0 }
             val channels = formatInt(MediaFormat.KEY_CHANNEL_COUNT)
             val bitRate = formatInt(MediaFormat.KEY_BIT_RATE)
                 ?: tag(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull()?.takeIf { it > 0 }
             // Only expose bit depth when the platform supplies an explicit value.
-            val bitDepth = tag(25)?.toIntOrNull()?.takeIf { it in setOf(8, 16, 20, 24, 32) }
+            val bitDepth = tag(39)?.toIntOrNull()?.takeIf { it in setOf(8, 16, 20, 24, 32) }
                 ?: formatInt("bits-per-sample")?.takeIf { it in setOf(8, 16, 20, 24, 32) }
             val duration = tag(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0L }
             val mime = codecMime ?: tag(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
             val codec = mime?.removePrefix("audio/")?.replace('-', ' ')?.uppercase(Locale.ROOT)
             json(JSONObject()
                 .put("file_name", fileName)
-                .put("container", fileName.substringAfterLast('.', "").uppercase(Locale.ROOT).ifBlank { JSONObject.NULL })
+                .put("file_extension", fileName.substringAfterLast('.', "").uppercase(Locale.ROOT).takeIf { it.isNotBlank() } ?: JSONObject.NULL)
                 .put("codec", codec ?: JSONObject.NULL)
                 .put("codec_mime", mime ?: JSONObject.NULL)
                 .put("bit_depth", bitDepth ?: JSONObject.NULL)
