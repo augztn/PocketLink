@@ -245,10 +245,17 @@ jobs:
           key: ${{ runner.os }}-android-ndk-30.0.16248370
       - name: Install Android 17 SDK platform and build tools
         run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::Android SDK command-line tools (sdkmanager) were not found under $SDK_ROOT"
+            exit 1
+          fi
+          echo "Using SDK manager: $SDKMANAGER"
           set +o pipefail
-          yes | sdkmanager --licenses
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           set -o pipefail
-          sdkmanager "platforms;android-37" "build-tools;37.0.0"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-37" "build-tools;37.0.0"
       - name: Generate Android project
         run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
       - name: Update generated Android build toolchain to current stable releases
