@@ -114,7 +114,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
       notifyListeners();
       unawaited(_syncMediaSession());
     });
-    _playingSubscription = player.stream.playing.listen((playing) {
+    _playingSubscription = player.stream.playWhenReady.listen((playing) {
       final playbackKey = _currentPlaybackKey;
       if (playing && playbackKey != null &&
           _lastCompletedPlaybackKey == playbackKey) {
@@ -239,7 +239,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
       );
     }
     await _engineReady;
-    final wasPlaying = player.state.playback.playing;
+    final wasPlaying = player.state.playback.playWhenReady;
     try {
       await _configureAudioOutputDriver(mode);
       if (player.state.file.path.isNotEmpty) {
