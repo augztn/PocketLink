@@ -153,7 +153,7 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-16-dev libmpv-dev mpv wget appstream
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-16-dev libsecret-1-dev libmpv-dev mpv wget appstream
       - name: Generate Linux desktop project
         run: flutter create --platforms=linux --project-name pocketlink .
       - run: flutter pub get --enforce-lockfile
@@ -243,6 +243,10 @@ jobs:
         with:
           path: /usr/local/lib/android/sdk/ndk/30.0.16248370
           key: ${{ runner.os }}-android-ndk-30.0.16248370
+      - name: Install Android 17 SDK platform and build tools
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-37" "build-tools;37.0.0"
       - name: Generate Android project
         run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
       - name: Update generated Android build toolchain to current stable releases
@@ -409,12 +413,12 @@ jobs:
                   )
           updated, count = re.subn(
               r"compileSdk\s*(?:=)?\s*flutter\.compileSdkVersion",
-              "compileSdk = 36" if gradle.suffix == ".kts" else "compileSdkVersion 36",
+              "compileSdk = 37" if gradle.suffix == ".kts" else "compileSdkVersion 37",
               content,
               count=1,
           )
           if count != 1:
-              raise SystemExit("Could not set Android compileSdk to 36")
+              raise SystemExit("Could not set Android compileSdk to 37")
           updated, min_sdk_count = re.subn(
               r"(?m)^(\s*)minSdk(?:Version)?\s*(?:=\s*)?flutter\.minSdkVersion",
               r"\g<1>minSdk = 24" if gradle.suffix == ".kts" else r"\g<1>minSdkVersion 24",
@@ -432,7 +436,7 @@ jobs:
           if ndk_count != 1:
               raise SystemExit("Could not set Android NDK to 30.0.16248370")
           gradle.write_text(updated)
-          print(f"Configured {gradle} for compileSdk 36 and minSdk 24 (Android 7.0+)")
+          print(f"Configured {gradle} for compileSdk 37 and minSdk 24 (Android 7.0+)")
           PY
           python3 - <<'PY'
           from pathlib import Path
