@@ -246,6 +246,29 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 result.success(true)
             }
             "getAudioOutputStatus" -> result.success(audioOutputMonitor?.snapshot() ?: mapOf("connected" to false, "androidApi" to Build.VERSION.SDK_INT))
+            "setAudioBitPerfectPreference" -> {
+                val deviceId = call.argument<Number>("deviceId")?.toInt()
+                val sampleRateHz = call.argument<Number>("sampleRateHz")?.toInt()
+                val channelCount = call.argument<Number>("channelCount")?.toInt()
+                val encoding = call.argument<String>("encoding")
+                if (deviceId == null || sampleRateHz == null || sampleRateHz <= 0 ||
+                    channelCount == null || channelCount <= 0 || encoding.isNullOrBlank()) {
+                    result.error("INVALID_AUDIO_PROFILE", "A valid USB device and PCM profile are required.", null)
+                    return
+                }
+                result.success(audioOutputMonitor?.setBitPerfectPreference(
+                    deviceId, sampleRateHz, encoding, channelCount
+                ) ?: mapOf("success" to false, "reason" to "Audio output monitor is unavailable."))
+            }
+            "clearAudioBitPerfectPreference" -> {
+                val deviceId = call.argument<Number>("deviceId")?.toInt()
+                if (deviceId == null) {
+                    result.error("INVALID_AUDIO_DEVICE", "A USB audio device is required.", null)
+                    return
+                }
+                result.success(audioOutputMonitor?.clearBitPerfectPreference(deviceId)
+                    ?: mapOf("success" to false, "reason" to "Audio output monitor is unavailable."))
+            }
             "getSystemMediaVolume" -> result.success(systemMediaVolume())
             "setSystemMediaVolume" -> {
                 val requested = call.argument<Number>("volume")?.toDouble()

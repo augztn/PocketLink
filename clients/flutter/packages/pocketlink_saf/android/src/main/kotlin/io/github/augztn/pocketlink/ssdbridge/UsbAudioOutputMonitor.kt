@@ -62,13 +62,15 @@ internal class UsbAudioOutputMonitor(
             "connected" to (preferred != null),
             "deviceName" to (preferred?.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: if (preferred == null) null else deviceTypeLabel(preferred.type)),
             "deviceType" to preferred?.type,
+            "deviceId" to preferred?.id,
             "route" to preferred?.let { routeLabel(it.type) },
             "isUsbDac" to isUsb,
             "sampleRatesHz" to preferred?.sampleRates?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
             "encodings" to encodings.map(::encodingLabel).distinct().sorted(),
             "bitDepths" to encodings.mapNotNull(::bitDepthOf).distinct().sorted(),
             "channelCounts" to preferred?.channelCounts?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
-            "bitPerfectProfiles" to mixerProfiles?.map { mapOf("sampleRateHz" to it.first, "bitDepth" to it.second) },
+            "bitPerfectProfiles" to mixerProfiles,
+            "preferredMixerProfile" to if (Build.VERSION.SDK_INT >= 34 && manager != null && preferred != null && isUsb) preferredMixerProfile(manager, preferred) else null,
             "systemMixerRateHz" to runCatching {
                 AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it > 0 }
             }.getOrNull(),
@@ -116,18 +118,118 @@ internal class UsbAudioOutputMonitor(
     }
 
     @RequiresApi(34)
-    private fun bitPerfectProfiles(manager: AudioManager, device: AudioDeviceInfo): List<Pair<Int, Int>> =
+    private fun bitPerfectProfiles(manager: AudioManager, device: AudioDeviceInfo): List<Map<String, Any?>> =
         runCatching {
             manager.getSupportedMixerAttributes(device)
                 .filter { it.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT }
                 .mapNotNull { attributes ->
-                    val bits = bitDepthOf(attributes.format.encoding) ?: return@mapNotNull null
-                    val rate = attributes.format.sampleRate
-                    if (rate > 0) rate to bits else null
+                    val format = attributes.format
+                    val bits = bitDepthOf(format.encoding) ?: return@mapNotNull null
+                    if (format.sampleRate <= 0 || format.channelCount <= 0) return@mapNotNull null
+                    mapOf(
+                        "sampleRateHz" to format.sampleRate,
+                        "bitDepth" to bits,
+                        "encoding" to encodingLabel(format.encoding),
+                        "channelCount" to format.channelCount
+                    )
                 }
                 .distinct()
-                .sortedWith(compareBy<Pair<Int, Int>>({ it.second }, { it.first }))
+                .sortedWith(compareBy<Map<String, Any?>>(
+                    { it["bitDepth"] as Int },
+                    { it["sampleRateHz"] as Int },
+                    { it["channelCount"] as Int }
+                ))
         }.getOrDefault(emptyList())
+
+    @RequiresApi(34)
+    private fun preferredMixerProfile(
+        manager: AudioManager,
+        device: AudioDeviceInfo
+    ): Map<String, Any?>? = runCatching {
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        val preferred = manager.getPreferredMixerAttributes(attributes, device) ?: return null
+        val format = preferred.format
+        mapOf(
+            "sampleRateHz" to format.sampleRate,
+            "bitDepth" to (bitDepthOf(format.encoding) ?: 0),
+            "encoding" to encodingLabel(format.encoding),
+            "channelCount" to format.channelCount,
+            "mixerBehavior" to preferred.mixerBehavior
+        )
+    }.getOrNull()
+
+    fun setBitPerfectPreference(
+        deviceId: Int,
+        sampleRateHz: Int,
+        requestedEncoding: String,
+        channelCount: Int
+    ): Map<String, Any?> {
+        if (Build.VERSION.SDK_INT < 34) {
+            return mapOf("success" to false, "reason" to "Android 14 or newer is required.")
+        }
+        val manager = audioManager
+            ?: return mapOf("success" to false, "reason" to "Android audio service is unavailable.")
+        val device = runCatching {
+            manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .firstOrNull { it.id == deviceId && it.isSink && it.type in USB_TYPES }
+        }.getOrNull()
+            ?: return mapOf("success" to false, "reason" to "The USB DAC is no longer connected.")
+        return runCatching {
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            val profile = manager.getSupportedMixerAttributes(device).firstOrNull { candidate ->
+                val format = candidate.format
+                candidate.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT &&
+                    format.sampleRate == sampleRateHz &&
+                    format.channelCount == channelCount &&
+                    encodingLabel(format.encoding) == requestedEncoding
+            } ?: return mapOf(
+                "success" to false,
+                "reason" to "The DAC does not advertise a matching bit-perfect PCM profile."
+            )
+            val accepted = manager.setPreferredMixerAttributes(attributes, device, profile)
+            val applied = manager.getPreferredMixerAttributes(attributes, device)
+            mapOf(
+                "success" to accepted,
+                "preferenceVerified" to (applied == profile),
+                "reason" to if (accepted) {
+                    "Android accepted the bit-perfect mixer preference. Active routing and PCM delivery are not verified."
+                } else {
+                    "Android rejected the bit-perfect mixer preference."
+                }
+            )
+        }.getOrElse { error ->
+            mapOf("success" to false, "reason" to (error.message ?: "Android could not configure the USB mixer."))
+        }
+    }
+
+    fun clearBitPerfectPreference(deviceId: Int): Map<String, Any?> {
+        if (Build.VERSION.SDK_INT < 34) {
+            return mapOf("success" to false, "reason" to "Android 14 or newer is required.")
+        }
+        val manager = audioManager
+            ?: return mapOf("success" to false, "reason" to "Android audio service is unavailable.")
+        val device = runCatching {
+            manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .firstOrNull { it.id == deviceId && it.isSink && it.type in USB_TYPES }
+        }.getOrNull()
+            ?: return mapOf("success" to false, "reason" to "The USB DAC is no longer connected.")
+        return runCatching {
+            val attributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+            manager.clearPreferredMixerAttributes(attributes, device)
+            mapOf("success" to true, "reason" to "Android's preferred mixer profile was cleared.")
+        }.getOrElse { error ->
+            mapOf("success" to false, "reason" to (error.message ?: "Could not clear the mixer preference."))
+        }
+    }
 
     companion object {
         private val USB_TYPES = setOf(
