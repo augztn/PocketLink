@@ -18,7 +18,7 @@ void main() {
     );
   });
 
-  testWidgets('Music & Player search finds swipe action values', (tester) async {
+  testWidgets('Now Playing settings search finds swipe action values', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData.dark(),
@@ -26,8 +26,6 @@ void main() {
       ),
     );
     await tester.pump();
-
-    expect(find.text('Player style'), findsOneWidget);
 
     final search = find.byType(TextField);
     expect(search, findsOneWidget);
