@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -27,6 +29,7 @@ class _DiscoverShelfRevealState extends State<DiscoverShelfReveal>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   bool _visibilityCheckScheduled = false;
+  Timer? _revealTimer;
 
   @override
   void initState() {
@@ -104,7 +107,7 @@ class _DiscoverShelfRevealState extends State<DiscoverShelfReveal>
     if (delay == Duration.zero) {
       _controller.forward();
     } else {
-      Future<void>.delayed(delay, () {
+      _revealTimer = Timer(delay, () {
         if (mounted) _controller.forward();
       });
     }
@@ -134,6 +137,7 @@ class _DiscoverShelfRevealState extends State<DiscoverShelfReveal>
 
   @override
   void dispose() {
+    _revealTimer?.cancel();
     widget.scrollController.removeListener(_scheduleVisibilityCheck);
     AppSettings.instance.removeListener(_onSettingsChanged);
     _controller.removeStatusListener(_onRevealStatusChanged);
@@ -163,6 +167,7 @@ class DiscoverCardReveal extends StatefulWidget {
 class _DiscoverCardRevealState extends State<DiscoverCardReveal>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  Timer? _revealTimer;
 
   @override
   void initState() {
@@ -181,7 +186,7 @@ class _DiscoverCardRevealState extends State<DiscoverCardReveal>
       if (widget.delay == Duration.zero) {
         _controller.forward();
       } else {
-        Future<void>.delayed(widget.delay, () {
+        _revealTimer = Timer(widget.delay, () {
           if (mounted) _controller.forward();
         });
       }
@@ -198,7 +203,9 @@ class _DiscoverCardRevealState extends State<DiscoverCardReveal>
         Duration(milliseconds: AppSettings.instance.discoverShelfDurationMs);
     if (!AppSettings.instance.discoverMotion) {
       widget.seenKeys.add(widget.revealKey);
+      _revealTimer?.cancel();
       _controller.value = 1;
+      setState(() {});
     }
   }
 
@@ -226,6 +233,7 @@ class _DiscoverCardRevealState extends State<DiscoverCardReveal>
 
   @override
   void dispose() {
+    _revealTimer?.cancel();
     AppSettings.instance.removeListener(_onSettingsChanged);
     _controller.removeStatusListener(_onRevealStatusChanged);
     _controller.dispose();
