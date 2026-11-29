@@ -318,7 +318,9 @@ class _SwipeActionTile extends SettingsTile {
           ),
           trailing: _RoundedChoiceButton(
             title: title,
-            value: value,
+            value: _NowPlayingSettingsScreenState._swipeActions.containsKey(value)
+                ? value
+                : 'none',
             options: _NowPlayingSettingsScreenState._swipeActions,
             onChanged: onChanged,
           ),
