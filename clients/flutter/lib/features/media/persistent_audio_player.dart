@@ -226,6 +226,18 @@ class PersistentAudioPlayer extends ChangeNotifier {
     }
   }
 
+  Future<String> _waitForAudioDriver(String expected) async {
+    final current = player.state.output.currentAo;
+    if (current == expected) return current;
+    try {
+      return await player.stream.currentAo
+          .firstWhere((driver) => driver == expected)
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {
+      return player.state.output.currentAo;
+    }
+  }
+
   Future<void> _fallbackAfterAudioOutputError() async {
     final wasPlaying = player.state.playback.playWhenReady;
     try {
@@ -342,7 +354,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
       if (player.state.file.path.isNotEmpty) {
         await player.reloadAudio();
         if (mode == 'aaudio' &&
-            player.state.output.currentAo != 'aaudio') {
+            await _waitForAudioDriver('aaudio') != 'aaudio') {
           throw StateError(
             'Android did not activate the AAudio output driver.',
           );
