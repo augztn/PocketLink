@@ -67,6 +67,7 @@ internal class UsbAudioOutputMonitor(
             "sampleRatesHz" to preferred?.sampleRates?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
             "encodings" to encodings,
             "bitDepths" to encodings.mapNotNull(::bitDepthOf).distinct().sorted(),
+            "channelCounts" to preferred?.channelCounts?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
             "bitPerfectProfiles" to mixerProfiles?.map { mapOf("sampleRateHz" to it.first, "bitDepth" to it.second) },
             "systemMixerRateHz" to runCatching {
                 AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it > 0 }

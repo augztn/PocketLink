@@ -1,0 +1,66 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketlink_client/features/media/audio_playback_format.dart';
+
+void main() {
+  group('AudioPlaybackFormat', () {
+    test('recognizes lossless hi-res source and retained 24-bit float decode', () {
+      final format = AudioPlaybackFormat.inspect(
+        sourceCodec: 'FLAC',
+        sourceExtension: 'flac',
+        sourceBitDepth: 24,
+        sourceSampleRateHz: 96000,
+        sourceChannels: 2,
+        decoderSampleFormat: 'flt',
+        decoderSampleRateHz: 96000,
+        decoderChannels: 2,
+      );
+
+      expect(format.lossless, isTrue);
+      expect(format.isHiResSource, isTrue);
+      expect(format.decoderPrecisionBits, 24);
+      expect(format.losslessLabel, 'Lossless source');
+      expect(format.decoderPrecisionLabel, 'Source precision retained by the decoder');
+    });
+
+    test('reports precision reduction and resampling instead of bit-perfect claims', () {
+      final format = AudioPlaybackFormat.inspect(
+        sourceCodec: 'FLAC',
+        sourceBitDepth: 24,
+        sourceSampleRateHz: 96000,
+        sourceChannels: 2,
+        decoderSampleFormat: 's16',
+        decoderSampleRateHz: 48000,
+        decoderChannels: 2,
+      );
+
+      expect(format.decoderPrecisionLabel, contains('Reduced'));
+    });
+
+    test('recognizes lossy codecs and leaves ambiguous containers unknown', () {
+      expect(
+        AudioPlaybackFormat.inspect(sourceCodec: 'MP3').lossless,
+        isFalse,
+      );
+      expect(
+        AudioPlaybackFormat.inspect(sourceExtension: 'wav').lossless,
+        isNull,
+      );
+      expect(
+        AudioPlaybackFormat.inspect(sourceExtension: 'm4a').lossless,
+        isNull,
+      );
+    });
+
+    test('does not infer unknown source or decoder properties', () {
+      final format = AudioPlaybackFormat.inspect(
+        sourceExtension: 'unknown',
+        decoderSampleFormat: 'unknown',
+      );
+
+      expect(format.lossless, isNull);
+      expect(format.isHiResSource, isNull);
+      expect(format.decoderPrecisionBits, isNull);
+      expect(format.decoderPrecisionLabel, contains('Unverified'));
+    });
+  });
+}

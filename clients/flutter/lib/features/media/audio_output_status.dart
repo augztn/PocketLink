@@ -12,6 +12,7 @@ class AudioOutputStatus {
     required this.isUsbDac,
     required this.sampleRatesHz,
     required this.bitDepths,
+    required this.channelCounts,
     required this.bitPerfectProfiles,
     required this.systemMixerRateHz,
     required this.androidApi,
@@ -25,6 +26,7 @@ class AudioOutputStatus {
   final bool isUsbDac;
   final List<int> sampleRatesHz;
   final List<int> bitDepths;
+  final List<int> channelCounts;
 
   /// Null means Android is too old to expose mixer profiles; an empty list
   /// means the API is available but reports no bit-perfect profile.
@@ -68,6 +70,7 @@ class AudioOutputStatus {
       isUsbDac: map['isUsbDac'] == true,
       sampleRatesHz: ints(map['sampleRatesHz']),
       bitDepths: ints(map['bitDepths']),
+      channelCounts: ints(map['channelCounts']),
       bitPerfectProfiles: profiles,
       systemMixerRateHz: (map['systemMixerRateHz'] as num?)?.toInt(),
       androidApi: (map['androidApi'] as num?)?.toInt(),
@@ -81,6 +84,10 @@ class AudioOutputStatus {
   String get bitDepthLabel => bitDepths.isEmpty
       ? 'Not reported by Android'
       : bitDepths.map((bits) => '$bits-bit').join(', ');
+
+  String get channelCountLabel => channelCounts.isEmpty
+      ? 'Not reported by Android'
+      : channelCounts.map((channels) => '$channels ch').join(', ');
 
   String get bitPerfectProfileLabel {
     final profiles = bitPerfectProfiles;

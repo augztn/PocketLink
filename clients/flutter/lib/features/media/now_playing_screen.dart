@@ -38,6 +38,7 @@ import '../downloads/download_manager_service.dart';
 import 'lyrics/lyrics_repository.dart';
 import 'media_metadata.dart';
 import 'audio_output_status.dart';
+import 'audio_playback_format.dart';
 import 'lyrics/lyrics_viewport.dart';
 import 'poster_cover_ring.dart';
 import 'mochy_cover_warp.dart';
@@ -883,6 +884,20 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
           final title = value(metadata?.title ?? _track.title);
           final artist = value(metadata?.artist ?? _track.artist);
+          final decoderParams = _player.state.audioParams;
+          final pathExtension = _track.path.contains('.')
+              ? _track.path.split('.').last
+              : null;
+          final playbackFormat = AudioPlaybackFormat.inspect(
+            sourceCodec: metadata?.codec ?? metadata?.codecMime,
+            sourceExtension: metadata?.fileExtension ?? pathExtension,
+            sourceBitDepth: metadata?.bitDepth,
+            sourceSampleRateHz: metadata?.sampleRateHz,
+            sourceChannels: metadata?.channels,
+            decoderSampleFormat: decoderParams.format,
+            decoderSampleRateHz: decoderParams.sampleRate,
+            decoderChannels: decoderParams.channelCount,
+          );
           final details = <Widget>[
             sectionTitle('Audio properties'),
             MediaInfoRow('Container', value(metadata?.fileExtension)),
@@ -915,6 +930,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               pending ? 'Reading…' : metadata?.bitrateLabel ?? 'Unavailable',
             ),
             MediaInfoRow('Duration', durationLabel(metadata?.durationMs)),
+            MediaInfoRow('Source encoding', playbackFormat.losslessLabel),
+            MediaInfoRow('Decoder output', playbackFormat.decoderOutputLabel),
+            MediaInfoRow('Decoder precision', playbackFormat.decoderPrecisionLabel),
             sectionTitle('Audio output'),
             FutureBuilder<AudioOutputStatus?>(
               future: outputFuture,
@@ -930,7 +948,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     MediaInfoRow(
-                      'Detected device',
+                      'Candidate output device',
                       output.connected
                           ? '${output.deviceName ?? output.route ?? 'Audio device'}${output.isUsbDac ? ' (USB)' : ''}'
                           : 'No external output detected',
@@ -938,13 +956,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     if (output.connected) ...[
                       MediaInfoRow('Device sample rates', output.sampleRateLabel),
                       MediaInfoRow('Device bit depths', output.bitDepthLabel),
+                      MediaInfoRow('Device channel counts', output.channelCountLabel),
                       MediaInfoRow('Bit-perfect mixer profiles', output.bitPerfectProfileLabel),
                     ],
-                    const MediaInfoRow('PocketLink transport', 'Standard media_kit / Android audio path'),
+                    const MediaInfoRow('PocketLink transport', 'Shared Android output via media_kit'),
+                    const MediaInfoRow('Negotiated DAC format', 'Not exposed by the current playback backend'),
+                    const MediaInfoRow('Bit-perfect confirmation', 'Unconfirmed'),
                     const Padding(
                       padding: EdgeInsets.only(top: 6, bottom: 8),
                       child: Text(
-                        'These are device capabilities, not the format currently reaching the DAC. Exclusive USB output and active bit-perfect playback are not yet implemented.',
+                        'Android-reported capabilities are not proof of the active route or negotiated PCM format. Exclusive USB and native Direct USB output are not implemented.',
                         style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.35),
                       ),
                     ),
