@@ -85,7 +85,7 @@ class MochyBlurPreview extends StatelessWidget {
                 ),
               ),
               ImageFiltered(
-                imageFilter: ColorFilter.mode(Colors.transparent, BlendMode.srcOver).toImageFilter(sigma),
+                imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Row(
@@ -229,10 +229,6 @@ class _PreviewWell extends StatelessWidget {
           ],
         ),
       );
-}
-
-extension on ColorFilter {
-  ImageFilter toImageFilter(double sigma) => ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
 }
 
 
