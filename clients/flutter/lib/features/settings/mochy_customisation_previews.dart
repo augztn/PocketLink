@@ -232,3 +232,236 @@ class _PreviewWell extends StatelessWidget {
 extension on ColorFilter {
   ImageFilter toImageFilter(double sigma) => ImageFilter.blur(sigmaX: sigma, sigmaY: sigma);
 }
+
+
+class MochyLyricsStyleCarousel extends StatefulWidget {
+  const MochyLyricsStyleCarousel({required this.selected, required this.onSelected, super.key});
+
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  State<MochyLyricsStyleCarousel> createState() => _MochyLyricsStyleCarouselState();
+}
+
+class _MochyLyricsStyleCarouselState extends State<MochyLyricsStyleCarousel> {
+  static const _styles = ['motion', 'legacy', 'plain', 'boring'];
+  late final PageController _pages = PageController(
+    initialPage: _styles.indexOf(widget.selected).clamp(0, _styles.length - 1),
+    viewportFraction: 0.88,
+  );
+
+  @override
+  void didUpdateWidget(covariant MochyLyricsStyleCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) {
+      final index = _styles.indexOf(widget.selected);
+      if (index >= 0 && _pages.hasClients) _pages.animateToPage(index, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(left: 4, top: 10, bottom: 8),
+            child: Text('Lyrics animation style', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          SizedBox(
+            height: 178,
+            child: PageView.builder(
+              controller: _pages,
+              itemCount: _styles.length,
+              onPageChanged: (index) => widget.onSelected(_styles[index]),
+              itemBuilder: (context, index) {
+                final style = _styles[index];
+                final selected = style == widget.selected;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF161618),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: selected ? Colors.white : const Color(0xFF343438), width: selected ? 1.5 : 1),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(_styleTitle(style), style: const TextStyle(fontWeight: FontWeight.w700))),
+                          if (selected) const Icon(Icons.check_circle_rounded, size: 18, color: Colors.white),
+                        ],
+                      ),
+                      const Spacer(),
+                      Text('I keep the lights on', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: style == 'plain' ? 0.85 : 1))),
+                      const SizedBox(height: 7),
+                      Text('until you find your way home', style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: style == 'boring' ? 0.5 : 0.68))),
+                      const SizedBox(height: 12),
+                      Text('Swipe to preview · tap or swipe to select', style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.48))),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final style in _styles)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: widget.selected == style ? 18 : 5,
+                    height: 5,
+                    decoration: BoxDecoration(color: widget.selected == style ? Colors.white : Colors.white30, borderRadius: BorderRadius.circular(5)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+
+  String _styleTitle(String style) => switch (style) {
+        'motion' => 'Motion',
+        'legacy' => 'Legacy',
+        'plain' => 'Plain',
+        _ => 'Boring',
+      };
+}
+
+class MochyPlayerStyleCarousel extends StatefulWidget {
+  const MochyPlayerStyleCarousel({required this.selected, required this.onSelected, super.key});
+
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  State<MochyPlayerStyleCarousel> createState() => _MochyPlayerStyleCarouselState();
+}
+
+class _MochyPlayerStyleCarouselState extends State<MochyPlayerStyleCarousel> {
+  static const _styles = ['pocketlink', 'poster', 'lyrics'];
+  late final PageController _pages = PageController(
+    initialPage: _styles.indexOf(widget.selected).clamp(0, _styles.length - 1),
+    viewportFraction: 0.88,
+  );
+
+  @override
+  void didUpdateWidget(covariant MochyPlayerStyleCarousel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected != widget.selected) {
+      final index = _styles.indexOf(widget.selected);
+      if (index >= 0 && _pages.hasClients) _pages.animateToPage(index, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(left: 4, top: 8, bottom: 8),
+            child: Text('Swipe to preview player styles', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          SizedBox(
+            height: 194,
+            child: PageView.builder(
+              controller: _pages,
+              itemCount: _styles.length,
+              onPageChanged: (index) => widget.onSelected(_styles[index]),
+              itemBuilder: (context, index) {
+                final style = _styles[index];
+                final selected = style == widget.selected;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF161618),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: selected ? Colors.white : const Color(0xFF343438), width: selected ? 1.5 : 1),
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(_playerTitle(style), style: const TextStyle(fontWeight: FontWeight.w700))),
+                          if (selected) const Icon(Icons.check_circle_rounded, size: 18, color: Colors.white),
+                        ],
+                      ),
+                      const Spacer(),
+                      Row(
+                        children: [
+                          Container(
+                            width: style == 'poster' ? 88 : 58,
+                            height: style == 'poster' ? 88 : 58,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(colors: [Color(0xFFB56B9B), Color(0xFF5B78B8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                              shape: style == 'poster' ? BoxShape.circle : BoxShape.rectangle,
+                              borderRadius: style == 'poster' ? null : BorderRadius.circular(12),
+                            ),
+                            child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 28),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('PocketLink preview', style: TextStyle(fontWeight: FontWeight.w700, fontSize: style == 'poster' ? 16 : 14)),
+                                const SizedBox(height: 5),
+                                const Text('Now Playing', style: TextStyle(color: Colors.white60, fontSize: 12)),
+                                const SizedBox(height: 10),
+                                ClipRRect(borderRadius: BorderRadius.circular(4), child: const LinearProgressIndicator(value: 0.62, minHeight: 3)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Spacer(),
+                      Text('Selects the existing PocketLink player layout', style: TextStyle(fontSize: 10, color: Colors.white.withValues(alpha: 0.48))),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final style in _styles)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: widget.selected == style ? 18 : 5,
+                    height: 5,
+                    decoration: BoxDecoration(color: widget.selected == style ? Colors.white : Colors.white30, borderRadius: BorderRadius.circular(5)),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+
+  String _playerTitle(String style) => switch (style) {
+        'poster' => 'Poster',
+        'lyrics' => 'Lyrics',
+        _ => 'PocketLink',
+      };
+}
