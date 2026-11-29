@@ -487,9 +487,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   String _pageTitle(String? category) => switch (category) {
         'Appearance' => 'Appearance',
-        'Customisation' => 'Customisation',
+        'Customisation' => 'Appearance',
         'Navigation' => 'Navigation',
-        'Music' => 'Music & Playback',
+        'Music' => 'Music',
         'Dashboard & Shortcuts' => 'Dashboard',
         'Network' => 'Network',
         'Diagnostics' => 'Diagnostics',
@@ -544,7 +544,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             initialSearchQuery: searchQuery,
             category: switch (id) {
               'appearance' => 'Appearance',
-              'customization' => 'Customisation',
+              'customization' => 'Appearance',
               'navigation' => 'Navigation',
               'dashboard' => 'Dashboard & Shortcuts',
               'music' => 'Music',
@@ -629,14 +629,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'Browse / Music destination': 'browse music player shortcut navigation tab',
       },
       'music': {
-        'Music button and mini-player': 'audio now playing gestures shortcuts mini player',
+        'Now Playing & Mini-player': 'now playing player music button gestures shortcuts mini player audio playback',
         'Playback gestures': 'swipe dismiss change tracks seek',
         'Scrubber and player theme': 'progress bar waveform appearance glass blur gradient',
         'Discover': 'music discovery explore recommendations',
         'Lossless matching': 'flac alac wav matching',
         'Lyrics and artwork': 'synced plain lyrics thumbnails images artwork',
-        'Video player': 'video playback controls scaling subtitles',
-        'Playlist import and export': 'import export playlists spotify csv m3u',
+         'Playlist import and export': 'import export playlists spotify csv m3u',
         'Audio quality and resolver': 'best available balanced data saver bitrate newpipe player api stream resolver',
         'Content region': 'region catalogue country',
       },
@@ -653,7 +652,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'Licenses': 'licenses acknowledgements architecture',
       },
     };
-    final options = entries[id];
+    final options = id == 'appearance'
+        ? <String, String>{...entries['appearance']!, ...entries['customization']!}
+        : entries[id];
     if (options == null) return const [];
     if (tokens.isEmpty) return options.keys.toList(growable: false);
     const categoryTerms = <String, String>{
@@ -684,11 +685,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (_settingsSearchQuery.trim().isEmpty) return const [];
     const categories = <String, String>{
       'appearance': 'Appearance',
-      'customization': 'Customisation',
-      'navigation': 'Navigation',
+       'navigation': 'Navigation',
       'storage': 'Storage',
-      'now-playing': 'Now Playing',
-      'video': 'Video Player',
+       'video': 'Video Player',
       'navigation-customize': 'Navigation',
       'music': 'Music',
       'network': 'Network',
@@ -907,20 +906,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final inactiveBlur = _pendingLyricsInactiveBlur ?? _settings.lyricsInactiveBlur;
 
     final sections = <Widget>[
-      if (full)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Text(
-            'Customisation',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              color: Colors.white,
-              fontSize: 32,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.8,
-            ),
-          ),
-        ),
-      _visualSettingsSection(
+       _visualSettingsSection(
         'Cover rounding',
         'artwork album cover radius corner square rounded thumbnail',
         Column(
@@ -1292,7 +1278,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'Appearance': 'Theme, AMOLED black mode, blur, colors and visual effects.',
       'Customisation': 'Control PocketLink-wide motion, animation speed, theme and visual effects.',
       'Navigation': 'Dock, destinations, dashboard sections and floating shortcuts.',
-      'Music': 'Music library, playback, Discover, lyrics and video preferences.',
+      'Music': 'Music player, Now Playing, mini-player, Discover and playback preferences.',
+      'Video Player': 'Video controls, gestures, fullscreen, scaling and subtitle preferences.',
       'Storage': 'Download location, download behavior and temporary cache.',
       'Network': 'Manage saved PocketLink servers and connection switching.',
       'Diagnostics': 'Back up settings, restore preferences and export diagnostic logs.',
@@ -1313,17 +1300,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   List<Widget> _homeSettingsChildren() => [
-    _section('Playback & UI', [
+    _section('Media & Playback', [
       if (_categoryMatches('music'))
         _categoryTile(id: 'music', icon: Icons.graphic_eq_rounded, tint: const Color(0xFFDB79A8), title: 'Music'),
-      if (_categoryMatches('now-playing'))
-        _categoryTile(id: 'now-playing', icon: Icons.album_rounded, tint: const Color(0xFFDB79A8), title: 'Now Playing'),
-    ]),
+      if (_categoryMatches('video'))
+        _categoryTile(id: 'video', icon: Icons.movie_creation_rounded, tint: const Color(0xFFDB79A8), title: 'Video Player'),
+     ]),
     _section('Interface', [
       if (_categoryMatches('navigation'))
         _categoryTile(id: 'navigation', icon: Icons.tune_rounded, tint: const Color(0xFF60A5FA), title: 'Navigation'),
-      if (_categoryMatches('customization') || _categoryMatches('appearance'))
-        _categoryTile(id: 'customization', icon: Icons.palette_rounded, tint: const Color(0xFF8D72E8), title: 'Customisation'),
+      if (_categoryMatches('appearance') || _categoryMatches('customization'))
+        _categoryTile(id: 'appearance', icon: Icons.palette_rounded, tint: const Color(0xFF8D72E8), title: 'Appearance'),
     ]),
     _section('System', [
       if (_categoryMatches('storage'))
@@ -1340,7 +1327,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         !_categoryMatches('navigation') &&
         !_categoryMatches('storage') &&
         !_categoryMatches('music') &&
-        !_categoryMatches('now-playing') &&
+        !_categoryMatches('video') &&
         !_categoryMatches('network') &&
         !_categoryMatches('diagnostics') &&
         !_categoryMatches('about'))
@@ -1366,9 +1353,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }) {
     final subtitle = switch (id) {
       'music' => 'Audio quality, equalizer, lossless & local library',
-      'now-playing' => 'Lyrics sync, dynamic mesh & progress bar style',
-      'navigation' => 'Bottom bar tabs, floating dock & gestures',
-      'customization' => 'Liquid Glass blur, Obsidian theme & stats overlay',
+       'navigation' => 'Bottom bar tabs, floating dock & gestures',
+      'appearance' => 'Themes, Liquid Glass, blur, typography and visual effects',
+      'video' => 'Video controls, gestures, fullscreen and subtitles',
       'storage' => 'Mounted USB volumes, cache & download paths',
       'network' => 'Saved servers and connection settings',
       'diagnostics' => 'Backups, logs and troubleshooting',
@@ -1491,7 +1478,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           },
           category: switch (id) {
             'appearance' => 'Appearance',
-            'customization' => 'Customisation',
+            'customization' => 'Appearance',
             'navigation' => 'Navigation',
             'dashboard' => 'Dashboard & Shortcuts',
             'music' => 'Music',
@@ -1848,11 +1835,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ]),
                 if (widget.category == 'Music')
-                  _section('Music & Playback', [
+                  _section('Music', [
                     ListTile(
                       leading: const SettingsIcon(Icons.graphic_eq_rounded),
-                      title: const Text('Audio & Now Playing'),
-                      subtitle: const Text('Music button gestures, shortcuts and mini-player'),
+                      title: const Text('Now Playing & Mini-player'),
+                      subtitle: const Text('Music button gestures, shortcuts and mini-player behavior'),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => _openCategory('audio'),
                     ),
@@ -1864,15 +1851,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => _openCategory('discover'),
                     ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: const SettingsIcon(Icons.movie_creation_rounded),
-                      title: const Text('Video Player'),
-                      subtitle: const Text('Playback gestures, controls, scaling and subtitles'),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => _openCategory('video'),
-                    ),
-                  ]),
+                   ]),
                 if (widget.category == 'Diagnostics')
                   _section('Settings Backup', [
                     ListTile(
@@ -1901,8 +1880,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ]),
-                if (widget.category == 'Appearance') ..._buildVisualSettingsSections(full: false),
-                if (widget.category == 'Customisation') ..._buildVisualSettingsSections(full: true),
+                if (widget.category == 'Appearance' || widget.category == 'Customisation')
+                  ..._buildVisualSettingsSections(full: true),
                 if (widget.category == 'Dashboard & Shortcuts')
                   _section('Dashboard & Shortcuts', [
                     SwitchListTile(
