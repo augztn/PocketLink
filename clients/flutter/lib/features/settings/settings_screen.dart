@@ -688,7 +688,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
        'navigation': 'Navigation',
       'storage': 'Storage',
        'video': 'Video Player',
-      'navigation-customize': 'Navigation',
+      'navigation-customize': 'Dock destinations',
       'music': 'Music',
       'network': 'Network',
       'diagnostics': 'Diagnostics',
@@ -1943,7 +1943,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ]),
                 if (widget.category == 'Discover')
-                  _section('Discover Customisation', [
+                  _section('Discover', [
                     SwitchListTile(
                       secondary: const SettingsIcon(Icons.explore_rounded),
                       title: const Text('Enable Discover'),
