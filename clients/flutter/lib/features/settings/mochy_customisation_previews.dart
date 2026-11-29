@@ -508,10 +508,11 @@ class _MochyPlayerStyleCarouselState extends State<MochyPlayerStyleCarousel> {
 
 
 class MochyGesturePreview extends StatelessWidget {
-  const MochyGesturePreview({required this.leftAction, required this.rightAction, super.key});
+  const MochyGesturePreview({required this.leftAction, required this.rightAction, this.enabled = true, super.key});
 
   final String leftAction;
   final String rightAction;
+  final bool enabled;
 
   String _label(String value) => switch (value) {
         'next' => 'Next track',
@@ -526,14 +527,16 @@ class MochyGesturePreview extends StatelessWidget {
         child: _MochyGestureTrackPreview(
           leftLabel: _label(leftAction),
           rightLabel: _label(rightAction),
+          enabled: enabled,
         ),
       );
 }
 
 class _MochyGestureTrackPreview extends StatefulWidget {
-  const _MochyGestureTrackPreview({required this.leftLabel, required this.rightLabel});
+  const _MochyGestureTrackPreview({required this.leftLabel, required this.rightLabel, required this.enabled});
   final String leftLabel;
   final String rightLabel;
+  final bool enabled;
 
   @override
   State<_MochyGestureTrackPreview> createState() => _MochyGestureTrackPreviewState();
@@ -546,6 +549,7 @@ class _MochyGestureTrackPreviewState extends State<_MochyGestureTrackPreview> {
   Widget build(BuildContext context) => _MochyVisibleTicker(
         duration: const Duration(milliseconds: 1800),
         reverse: true,
+        active: enabled,
         builder: (context, controller) {
           final automaticOffset = (controller.value - 0.5) * 72;
           final offset = _drag == 0 ? automaticOffset : _drag;
