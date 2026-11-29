@@ -194,6 +194,10 @@ class _NowPlayingSettingsScreenState extends State<NowPlayingSettingsScreen> {
                       swipeRightAction: value,
                     ),
                   ),
+                  MochyGesturePreview(
+                    leftAction: settings.musicButtonSwipeLeftAction,
+                    rightAction: settings.musicButtonSwipeRightAction,
+                  ),
                 ],
               ),
               SwitchListTile(
