@@ -43,6 +43,57 @@ void main() {
     expect(find.text('roll!!'), findsOneWidget);
   });
 
+  testWidgets('Gacha hero uses the full-bleed Mochy-style layout', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: SizedBox(
+        height: 430,
+        child: DiscoverHeroGachaSlide(
+          tracks: _tracks,
+          onPlay: (_) async {},
+          onRollingChanged: (_) {},
+        ),
+      ),
+    ));
+
+    expect(find.text('Gacha here!'), findsOneWidget);
+    expect(find.text('Random plays'), findsOneWidget);
+
+    final background = tester.widget<AnimatedContainer>(
+      find.byKey(const ValueKey('discover-gacha-background')),
+    );
+    final gradient = (background.decoration! as BoxDecoration).gradient! as RadialGradient;
+    expect(gradient.center, const Alignment(-.35, -.15));
+
+    expect(
+      tester.getSize(find.byKey(const ValueKey('discover-gacha-reel'))).width,
+      closeTo(224, .01),
+    );
+    expect(
+      tester.getSize(find.byKey(const ValueKey('discover-gacha-bottom-scrim'))).height,
+      150,
+    );
+    expect(
+      tester.getSize(find.byKey(const ValueKey('discover-gacha-play-pointer'))),
+      const Size(68, 68),
+    );
+    expect(
+      tester.getSize(find.byKey(const ValueKey('discover-gacha-roll-pill'))).height,
+      38,
+    );
+    final pillMaterial = tester.widget<Material>(
+      find.descendant(
+        of: find.byKey(const ValueKey('discover-gacha-roll-pill')),
+        matching: find.byType(Material),
+      ),
+    );
+    expect(pillMaterial.color, const Color(0xFFCFCFD4));
+  });
+
   testWidgets('Speed Dial sheet renders a three-column track grid', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
