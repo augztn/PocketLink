@@ -2,6 +2,12 @@
 
 PocketLink reports Android output-device capabilities separately from the route and format used by the active music engine. Music uses mpv_audio_kit/libmpv; video remains on media_kit.
 
+## Android platform baseline
+
+PocketLink's Android native plugin now declares Android 8.0 (API 26) as its minimum platform. This is required by the candidate `usbdac` Android SDK. The Flutter host application must also use `minSdk 26`; Android builds that still declare a lower application minimum must fail manifest merging rather than silently package an incompatible SDK. API 26+ is only the platform floor: it does not guarantee that a particular phone, USB host controller or DAC supports direct USB playback.
+
+The `usbdac` SDK is under compatibility evaluation and is not yet a production dependency. Its Android AAR is distributed through GitHub Packages, which requires build-time package access; the release AAR distribution and a reproducible, credential-safe build path must be established before adding it. PocketLink's current MPV integration has not yet demonstrated a decoded-PCM handoff to the SDK. Existing MPV playback therefore remains the active music path.
+
 ## Device capability discovery
 
 - Android output devices are enumerated and a USB output is selected as a candidate for USB mixer configuration.
