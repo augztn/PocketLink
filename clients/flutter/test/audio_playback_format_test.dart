@@ -85,7 +85,14 @@ void main() {
         decoderChannels: 2,
       );
       expect(format.androidPcmEncoding, '24-bit packed PCM');
-      expect(format.canRequestBitPerfect, isTrue);
+      expect(
+        format.canRequestBitPerfectWith(
+          outputSampleFormat: 's24',
+          outputSampleRateHz: 96000,
+          outputChannels: 2,
+        ),
+        isTrue,
+      );
       final resampled = AudioPlaybackFormat.inspect(
         sourceCodec: 'FLAC',
         sourceBitDepth: 24,
@@ -95,7 +102,22 @@ void main() {
         decoderSampleRateHz: 48000,
         decoderChannels: 2,
       );
-      expect(resampled.canRequestBitPerfect, isFalse);
+      expect(
+        resampled.canRequestBitPerfectWith(
+          outputSampleFormat: 's24',
+          outputSampleRateHz: 48000,
+          outputChannels: 2,
+        ),
+        isFalse,
+      );
+      expect(
+        format.canRequestBitPerfectWith(
+          outputSampleFormat: 'flt',
+          outputSampleRateHz: 96000,
+          outputChannels: 2,
+        ),
+        isFalse,
+      );
       final unknownChannels = AudioPlaybackFormat.inspect(
         sourceCodec: 'FLAC', sourceBitDepth: 24, sourceSampleRateHz: 96000,
         sourceChannels: 2, decoderSampleFormat: 's24', decoderSampleRateHz: 96000,

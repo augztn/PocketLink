@@ -83,8 +83,11 @@ class AudioPlaybackFormat {
     return parts.join(' · ');
   }
 
-  String? get androidPcmEncoding {
-    final normalized = _normalize(decoderSampleFormat);
+  String? get androidPcmEncoding =>
+      androidPcmEncodingFor(decoderSampleFormat);
+
+  static String? androidPcmEncodingFor(String? sampleFormat) {
+    final normalized = _normalize(sampleFormat);
     final pcm = RegExp(r'^[su](8|16|24|32)(?:p|le|be)?$').firstMatch(normalized);
     if (pcm == null) return null;
     return switch (pcm.group(1)) {
@@ -96,15 +99,29 @@ class AudioPlaybackFormat {
     };
   }
 
-  bool get canRequestBitPerfect =>
-      lossless == true &&
-      sourceBitDepth != null &&
-      decoderPrecisionBits == sourceBitDepth &&
-      sourceSampleRateHz != null &&
-      sourceSampleRateHz == decoderSampleRateHz &&
-      sourceChannels != null &&
-      sourceChannels == decoderChannels &&
-      androidPcmEncoding != null;
+  bool canRequestBitPerfectWith({
+    required String? outputSampleFormat,
+    required int? outputSampleRateHz,
+    required int? outputChannels,
+  }) {
+    if (lossless != true ||
+        sourceBitDepth == null ||
+        sourceSampleRateHz == null ||
+        sourceChannels == null) {
+      return false;
+    }
+    if (decoderPrecisionBits != sourceBitDepth ||
+        decoderSampleRateHz != sourceSampleRateHz ||
+        decoderChannels != sourceChannels) {
+      return false;
+    }
+    if (_decoderPrecision(outputSampleFormat) != sourceBitDepth ||
+        outputSampleRateHz != sourceSampleRateHz ||
+        outputChannels != sourceChannels) {
+      return false;
+    }
+    return androidPcmEncodingFor(outputSampleFormat) != null;
+  }
 
   String get decoderPrecisionLabel {
     if (lossless == false) {
