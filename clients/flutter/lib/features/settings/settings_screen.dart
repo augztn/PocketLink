@@ -16,6 +16,7 @@ import '../../core/theme/pocketlink_design_tokens.dart';
 import '../../core/settings/settings_backup_service.dart';
 import 'widgets/settings_components.dart';
 import 'mochy_customisation_previews.dart';
+import 'mochy_customisation_controls.dart';
 import 'navigation_customization_screen.dart';
 import 'now_playing_settings_screen.dart';
 import 'music_shortcut_customization_screen.dart';
