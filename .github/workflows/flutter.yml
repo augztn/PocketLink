@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pull-requests: read
 
 # Keep only the newest validation for a branch/PR; stale runs waste hosted minutes.
@@ -27,7 +27,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  refresh-pub-dependencies:
+    name: Refresh and validate Flutter dependencies
+    if: github.event_name == 'push' && github.ref == 'refs/heads/testing-ground'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: clients/flutter
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+        with:
+          ref: testing-ground
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: "3.50.1"
+          cache: true
+      - name: Resolve latest compatible stable Flutter dependencies
+        run: flutter pub upgrade --major-versions
+      - name: Validate updated dependencies
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
+      - name: Commit refreshed Pub manifest and lockfile to the existing working branch
+        run: |
+          if git diff --quiet -- pubspec.yaml pubspec.lock; then
+            echo "Flutter dependencies are already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pubspec.yaml pubspec.lock
+          git commit -m "chore(deps): refresh Flutter dependencies"
+          git push origin HEAD:testing-ground
+
   analyze:
+    needs: refresh-pub-dependencies
+    if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Flutter Code Analysis
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -36,6 +74,8 @@ jobs:
         working-directory: clients/flutter
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
       - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.1"
@@ -44,6 +84,8 @@ jobs:
       - run: flutter analyze --no-fatal-infos
 
   test:
+    needs: refresh-pub-dependencies
+    if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Flutter Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -56,6 +98,8 @@ jobs:
         working-directory: clients/flutter
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
       - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.1"
@@ -65,6 +109,8 @@ jobs:
         run: flutter test --total-shards=3 --shard-index=${{ matrix.shard }}
 
   linux-appimage:
+    needs: refresh-pub-dependencies
+    if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Linux AppImage Build
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -73,6 +119,8 @@ jobs:
         working-directory: clients/flutter
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
       - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.1"
@@ -143,6 +191,8 @@ jobs:
           retention-days: 14
 
   android-apk:
+    needs: refresh-pub-dependencies
+    if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Android APK Build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -151,6 +201,8 @@ jobs:
         working-directory: clients/flutter
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
