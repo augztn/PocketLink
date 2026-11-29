@@ -82,7 +82,7 @@ internal class NativeMediaMetadataOperations(
                 fileSize = file.length()
                 modified = file.lastModified()
                 retriever.setDataSource(file.absolutePath)
-                extractor.setDataSource(file.absolutePath)
+                try { extractor.setDataSource(file.absolutePath) } catch (_: Exception) { }
             } else {
                 val root = externalStorage.root(volume) ?: return notFound("Storage permission not granted")
                 val document = externalStorage.resolveDocument(root, relative) ?: return notFound("Audio file not found")
@@ -91,17 +91,15 @@ internal class NativeMediaMetadataOperations(
                 fileSize = document.length()
                 modified = document.lastModified()
                 retriever.setDataSource(context, document.uri)
-                extractor.setDataSource(context, document.uri, null)
+                try { extractor.setDataSource(context, document.uri, null) } catch (_: Exception) { }
             }
 
-            var audioFormat: MediaFormat? = null
-            for (index in 0 until extractor.trackCount) {
-                val candidate = extractor.getTrackFormat(index)
-                if (candidate.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
-                    audioFormat = candidate
-                    break
-                }
-            }
+            val audioFormat = try {
+                (0 until extractor.trackCount)
+                    .asSequence()
+                    .map { extractor.getTrackFormat(it) }
+                    .firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
+            } catch (_: Exception) { null }
             val format = audioFormat
             fun tag(key: Int): String? = retriever.extractMetadata(key)?.trim()?.takeIf { it.isNotEmpty() }
             fun formatInt(key: String): Int? = try {
@@ -128,13 +126,14 @@ internal class NativeMediaMetadataOperations(
             val bitDepth = reportedBitDepth ?: pcmBitDepth
                 ?: formatInt("bits-per-sample")?.takeIf { it in setOf(8, 16, 20, 24, 32) }
             val duration = tag(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0L }
-            val mime = codecMime ?: tag(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
-            val codec = mime?.removePrefix("audio/")?.replace('-', ' ')?.uppercase(Locale.ROOT)
+            val sourceMime = tag(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
+            val codec = codecMime?.removePrefix("audio/")?.replace('-', ' ')?.uppercase(Locale.ROOT)
             json(JSONObject()
                 .put("file_name", fileName)
                 .put("file_extension", fileName.substringAfterLast('.', "").uppercase(Locale.ROOT).takeIf { it.isNotBlank() } ?: JSONObject.NULL)
                 .put("codec", codec ?: JSONObject.NULL)
-                .put("codec_mime", mime ?: JSONObject.NULL)
+                .put("codec_mime", codecMime ?: JSONObject.NULL)
+                .put("source_mime", sourceMime ?: JSONObject.NULL)
                 .put("bit_depth", bitDepth ?: JSONObject.NULL)
                 .put("sample_rate_hz", sampleRate ?: JSONObject.NULL)
                 .put("channels", channels ?: JSONObject.NULL)
