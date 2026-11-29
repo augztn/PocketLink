@@ -306,8 +306,8 @@ jobs:
               }
           """
               updated, strategy_count = re.subn(
-                  r"(?m)^pluginManagement\\s*\\{",
-                  lambda match: match.group(0) + "\\n" + resolution_strategy,
+                  r"(?m)^pluginManagement\s*\{",
+                  lambda match: match.group(0) + "\n" + resolution_strategy,
                   updated,
                   count=1,
               )
