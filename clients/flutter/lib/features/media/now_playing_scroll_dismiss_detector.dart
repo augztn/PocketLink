@@ -1,8 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Mirrors a downward drag from the top of scrollable Now Playing content
-/// without competing with the scrollable's gesture recognizer.
+/// Observes downward drags without competing with the scrollable's recognizer.
 class NowPlayingScrollDismissDetector extends StatefulWidget {
   const NowPlayingScrollDismissDetector({
     required this.child,
@@ -28,7 +27,10 @@ class NowPlayingScrollDismissDetector extends StatefulWidget {
 
 class _NowPlayingScrollDismissDetectorState
     extends State<NowPlayingScrollDismissDetector> {
-  static const double _touchSlop = 8;
+  // Wait for a clear 16 px directional movement before treating the pointer
+  // as a dismissal drag. This observes direction without stealing the
+  // gesture arena from the nested scrollable.
+  static const double _directionLockDistance = 16;
   static const double _minimumDismissVelocity = 350;
 
   double _scrollOffset = 0;
@@ -47,7 +49,8 @@ class _NowPlayingScrollDismissDetectorState
     if (key != null) {
       final renderObject = key.currentContext?.findRenderObject();
       if (renderObject is RenderBox && renderObject.hasSize) {
-        final bounds = renderObject.localToGlobal(Offset.zero) & renderObject.size;
+        final bounds =
+            renderObject.localToGlobal(Offset.zero) & renderObject.size;
         if (!bounds.contains(event.position)) _scrollOffsetAtPointerDown = 0;
       } else {
         _scrollOffsetAtPointerDown = 0;
@@ -67,7 +70,8 @@ class _NowPlayingScrollDismissDetectorState
   void _applyPointerPosition(Offset position) {
     final start = _pointerStart;
     final previous = _lastPointerPosition;
-    if (start == null || previous == null ||
+    if (start == null ||
+        previous == null ||
         _scrollOffsetAtPointerDown > 0.5) {
       _lastPointerPosition = position;
       return;
@@ -75,7 +79,7 @@ class _NowPlayingScrollDismissDetectorState
 
     final total = position - start;
     if (!_dismissDragStarted) {
-      if (total.distance < _touchSlop ||
+      if (total.distance < _directionLockDistance ||
           total.dy <= 0 ||
           total.dy <= total.dx.abs() * 1.15) {
         return;
@@ -105,6 +109,7 @@ class _NowPlayingScrollDismissDetectorState
 
     if (!_dismissDragStarted &&
         _scrollOffsetAtPointerDown <= 0.5 &&
+        total.distance >= _directionLockDistance &&
         total.dy > 0 &&
         total.dy > total.dx.abs() * 1.15 &&
         (total.dy >= MediaQuery.sizeOf(context).height * 0.20 ||
@@ -141,7 +146,8 @@ class _NowPlayingScrollDismissDetectorState
   }
 
   @override
-  Widget build(BuildContext context) => NotificationListener<ScrollNotification>(
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollNotification>(
         onNotification: _handleScrollNotification,
         child: Listener(
           behavior: HitTestBehavior.translucent,
