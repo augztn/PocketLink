@@ -202,7 +202,7 @@ jobs:
               "distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.3-bin.zip",
               "distributionSha256Sum=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b",
           ])
-          wrapper.write_text("\\n".join(lines) + "\\n")
+          wrapper.write_text("\n".join(lines) + "\n")
           print("Configured AGP 9.5.0 with Gradle 9.9.3")
           PY
       - name: Add JitPack repository for NewPipeExtractor
