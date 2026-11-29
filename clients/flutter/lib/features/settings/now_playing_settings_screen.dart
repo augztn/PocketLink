@@ -163,44 +163,40 @@ class _NowPlayingSettingsScreenState extends State<NowPlayingSettingsScreen> {
             ),
             _group('Music dock button', [
               const ListTile(
-                leading: Icon(Icons.touch_app_rounded),
+                leading: SettingsIcon(Icons.touch_app_rounded),
                 title: Text('Tap'),
                 subtitle: Text('Open the current Now Playing screen'),
               ),
-              SettingsNestedGroup(
-                parent: SwitchListTile(
-                  secondary: const SettingsIcon(Icons.swipe_rounded),
-                  title: const Text('Swipe to change tracks'),
-                  subtitle: const Text('Swipe left or right on the Music button'),
-                  value: settings.musicButtonSwipeEnabled,
+              SwitchListTile(
+                secondary: const SettingsIcon(Icons.swipe_rounded),
+                title: const Text('Swipe to change tracks'),
+                subtitle: const Text('Swipe left or right on the Music button'),
+                value: settings.musicButtonSwipeEnabled,
+                onChanged: (value) => settings.setMusicButtonOptions(
+                  swipeEnabled: value,
+                ),
+              ),
+              if (settings.musicButtonSwipeEnabled || _query.isNotEmpty) ...[
+                _SwipeActionTile(
+                  title: 'Swipe left',
+                  value: settings.musicButtonSwipeLeftAction,
                   onChanged: (value) => settings.setMusicButtonOptions(
-                    swipeEnabled: value,
+                    swipeLeftAction: value,
                   ),
                 ),
-                expanded: settings.musicButtonSwipeEnabled || _query.isNotEmpty,
-                searchQuery: _query,
-                children: [
-                  _SwipeActionTile(
-                    title: 'Swipe left',
-                    value: settings.musicButtonSwipeLeftAction,
-                    onChanged: (value) => settings.setMusicButtonOptions(
-                      swipeLeftAction: value,
-                    ),
+                _SwipeActionTile(
+                  title: 'Swipe right',
+                  value: settings.musicButtonSwipeRightAction,
+                  onChanged: (value) => settings.setMusicButtonOptions(
+                    swipeRightAction: value,
                   ),
-                  _SwipeActionTile(
-                    title: 'Swipe right',
-                    value: settings.musicButtonSwipeRightAction,
-                    onChanged: (value) => settings.setMusicButtonOptions(
-                      swipeRightAction: value,
-                    ),
-                  ),
-                  MochyGesturePreview(
-                    leftAction: settings.musicButtonSwipeLeftAction,
-                    rightAction: settings.musicButtonSwipeRightAction,
-                    enabled: settings.musicButtonSwipeEnabled,
-                  ),
-                ],
-              ),
+                ),
+                MochyGesturePreview(
+                  leftAction: settings.musicButtonSwipeLeftAction,
+                  rightAction: settings.musicButtonSwipeRightAction,
+                  enabled: settings.musicButtonSwipeEnabled,
+                ),
+              ],
               SwitchListTile(
                 secondary: const SettingsIcon(Icons.touch_app_outlined),
                 title: const Text('Hold for shortcuts'),
@@ -235,17 +231,15 @@ class _NowPlayingSettingsScreenState extends State<NowPlayingSettingsScreen> {
                   'lyrics' => 'Lyrics · open the existing synced-lyrics view by default',
                   _ => 'PocketLink · original player design',
                 },
-                trailing: DropdownButton<String>(
+                trailing: _RoundedChoiceButton(
+                  title: 'Player style',
                   value: settings.nowPlayingPlayerStyle,
-                  underline: const SizedBox.shrink(),
-                  items: const [
-                    DropdownMenuItem(value: 'pocketlink', child: Text('PocketLink')),
-                    DropdownMenuItem(value: 'poster', child: Text('Poster')),
-                    DropdownMenuItem(value: 'lyrics', child: Text('Lyrics')),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) settings.setNowPlayingPlayerStyle(value);
+                  options: const {
+                    'pocketlink': 'PocketLink',
+                    'poster': 'Poster',
+                    'lyrics': 'Lyrics',
                   },
+                  onChanged: settings.setNowPlayingPlayerStyle,
                 ),
               ),
               Padding(
@@ -315,24 +309,118 @@ class _NowPlayingSettingsScreenState extends State<NowPlayingSettingsScreen> {
 class _SwipeActionTile extends SettingsTile {
   _SwipeActionTile({
     required String title,
-    required String value,
+    required this.value,
     required ValueChanged<String> onChanged,
   }) : super(
           title: title,
-          trailing: DropdownButton<String>(
-            value: _NowPlayingSettingsScreenState._swipeActions.containsKey(value)
-                ? value
-                : 'none',
-            underline: const SizedBox.shrink(),
-            items: _NowPlayingSettingsScreenState._swipeActions.entries.map(
-              (entry) => DropdownMenuItem<String>(
-                value: entry.key,
-                child: Text(entry.value),
-              ),
-            ).toList(),
-            onChanged: (next) {
-              if (next != null) onChanged(next);
-            },
+          leading: SettingsIcon(
+            title == 'Swipe left' ? Icons.swipe_left_rounded : Icons.swipe_right_rounded,
+          ),
+          trailing: _RoundedChoiceButton(
+            title: title,
+            value: value,
+            options: _NowPlayingSettingsScreenState._swipeActions,
+            onChanged: onChanged,
           ),
         );
+
+  final String value;
+}
+
+class _RoundedChoiceButton extends StatelessWidget {
+  const _RoundedChoiceButton({
+    required this.title,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String value;
+  final Map<String, String> options;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = options[value] ?? options.values.first;
+    return Material(
+      color: const Color(0xFF29292F),
+      borderRadius: BorderRadius.circular(24),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          backgroundColor: Colors.transparent,
+          builder: (sheetContext) => SafeArea(
+            top: false,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              decoration: const BoxDecoration(
+                color: Color(0xFF1E1E22),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                border: Border(top: BorderSide(color: Color(0xFF39393F))),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white30,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(title, style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 9,
+                    runSpacing: 9,
+                    children: [
+                      for (final entry in options.entries)
+                        ChoiceChip(
+                          label: Text(entry.value),
+                          selected: entry.key == value,
+                          showCheckmark: false,
+                          onSelected: (_) {
+                            onChanged(entry.key);
+                            Navigator.of(sheetContext).pop();
+                          },
+                          backgroundColor: const Color(0xFF29292F),
+                          selectedColor: const Color(0xFF45404F),
+                          side: BorderSide(
+                            color: entry.key == value ? const Color(0xFFB68CFF) : Colors.white12,
+                          ),
+                          labelStyle: TextStyle(
+                            color: entry.key == value ? Colors.white : Colors.white70,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          shape: const StadiumBorder(),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(selected, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(width: 5),
+              const Icon(Icons.expand_more_rounded, size: 17, color: Colors.white70),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
