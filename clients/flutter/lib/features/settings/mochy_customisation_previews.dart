@@ -507,18 +507,11 @@ class _MochyPlayerStyleCarouselState extends State<MochyPlayerStyleCarousel> {
 }
 
 
-class MochyGesturePreview extends StatefulWidget {
+class MochyGesturePreview extends StatelessWidget {
   const MochyGesturePreview({required this.leftAction, required this.rightAction, super.key});
 
   final String leftAction;
   final String rightAction;
-
-  @override
-  State<MochyGesturePreview> createState() => _MochyGesturePreviewState();
-}
-
-class _MochyGesturePreviewState extends State<MochyGesturePreview> {
-  double _drag = 0;
 
   String _label(String value) => switch (value) {
         'next' => 'Next track',
@@ -529,394 +522,83 @@ class _MochyGesturePreviewState extends State<MochyGesturePreview> {
   @override
   Widget build(BuildContext context) => _PreviewWell(
         title: 'Swipe gesture preview',
-        subtitle: 'Drag the track row to reveal your configured action',
-        child: GestureDetector(
-          onHorizontalDragUpdate: (details) => setState(() => _drag = (_drag + details.delta.dx).clamp(-100.0, 100.0).toDouble()),
-          onHorizontalDragEnd: (_) => setState(() => _drag = 0),
-          onHorizontalDragCancel: () => setState(() => _drag = 0),
-          child: SizedBox(
-            height: 62,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned(
-                  left: 0,
-                  child: Text(_label(widget.leftAction), style: const TextStyle(color: Color(0xFFB68CFF), fontSize: 11, fontWeight: FontWeight.w700)),
-                ),
-                Positioned(
-                  right: 0,
-                  child: Text(_label(widget.rightAction), style: const TextStyle(color: Color(0xFF70D7A1), fontSize: 11, fontWeight: FontWeight.w700)),
-                ),
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 100),
-                  curve: Curves.easeOut,
-                  left: 38 + _drag,
-                  right: 38 - _drag,
-                  child: Container(
-                    height: 48,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(color: const Color(0xFF303036), borderRadius: BorderRadius.circular(14)),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.music_note_rounded, color: Colors.white70, size: 20),
-                        const SizedBox(width: 9),
-                        const Expanded(child: Text('PocketLink track', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
-                        Icon(Icons.drag_handle_rounded, color: Colors.white.withValues(alpha: 0.55)),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        subtitle: 'The track row loops to demonstrate the configured actions',
+        child: _MochyGestureTrackPreview(
+          leftLabel: _label(leftAction),
+          rightLabel: _label(rightAction),
         ),
       );
 }
 
-
-class MochyElementBlurPreview extends StatefulWidget {
-  const MochyElementBlurPreview({required this.strength, super.key});
-
-  final double strength;
+class _MochyGestureTrackPreview extends StatefulWidget {
+  const _MochyGestureTrackPreview({required this.leftLabel, required this.rightLabel});
+  final String leftLabel;
+  final String rightLabel;
 
   @override
-  State<MochyElementBlurPreview> createState() => _MochyElementBlurPreviewState();
+  State<_MochyGestureTrackPreview> createState() => _MochyGestureTrackPreviewState();
 }
 
-class _MochyElementBlurPreviewState extends State<MochyElementBlurPreview> with SingleTickerProviderStateMixin {
-  late final AnimationController _focus;
+class _MochyGestureTrackPreviewState extends State<_MochyGestureTrackPreview> {
+  double _drag = 0;
 
   @override
-  void initState() {
-    super.initState();
-    _focus = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => _PreviewWell(
-        title: 'Element blur preview',
-        subtitle: 'A moving element shifts between focused and softened states',
-        child: AnimatedBuilder(
-          animation: _focus,
-          builder: (context, _) {
-            final sigma = widget.strength.clamp(0.0, 4.0).toDouble() * (1 - _focus.value);
-            return SizedBox(
-              height: 54,
-              child: Center(
-                child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: sigma * 2, sigmaY: sigma * 2),
-                  child: Container(
-                    width: 26,
-                    height: 26,
-                    decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      );
-}
-
-
-/// Shared compact card used by the Customisation page. Controls stay connected
-/// to AppSettings; this widget only owns the visual layout.
-class MochyCustomisationIsland extends StatelessWidget {
-  const MochyCustomisationIsland({
-    required this.title,
-    required this.preview,
-    this.subtitle,
-    this.readout,
-    this.controls,
-    this.trailing,
-    this.onReset,
-    this.height = 164,
-    super.key,
-  });
-
-  final String title;
-  final String? subtitle;
-  final String? readout;
-  final Widget preview;
-  final Widget? controls;
-  final Widget? trailing;
-  final VoidCallback? onReset;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        height: height,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: PocketLinkDesignTokens.settingsIsland,
-          borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsIslandRadius),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget build(BuildContext context) => _MochyVisibleTicker(
+        duration: const Duration(milliseconds: 1800),
+        reverse: true,
+        builder: (context, controller) {
+          final automaticOffset = (controller.value - 0.5) * 72;
+          final offset = _drag == 0 ? automaticOffset : _drag;
+          return GestureDetector(
+            onHorizontalDragStart: (_) => controller.stop(),
+            onHorizontalDragUpdate: (details) => setState(() => _drag = (_drag + details.delta.dx).clamp(-100.0, 100.0).toDouble()),
+            onHorizontalDragEnd: (_) {
+              setState(() => _drag = 0);
+              controller.repeat(reverse: true);
+            },
+            onHorizontalDragCancel: () {
+              setState(() => _drag = 0);
+              controller.repeat(reverse: true);
+            },
+            child: SizedBox(
+              height: 62,
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Colors.white),
-                        ),
+                  Positioned(
+                    left: 0,
+                    child: Text(widget.leftLabel, style: const TextStyle(color: Color(0xFFB68CFF), fontSize: 10, fontWeight: FontWeight.w700)),
+                  ),
+                  Positioned(
+                    right: 0,
+                    child: Text(widget.rightLabel, style: const TextStyle(color: Color(0xFF70D7A1), fontSize: 10, fontWeight: FontWeight.w700)),
+                  ),
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 100),
+                    curve: Curves.easeOut,
+                    left: 38 + offset,
+                    right: 38 - offset,
+                    child: Container(
+                      height: 48,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(color: const Color(0xFF303036), borderRadius: BorderRadius.circular(14)),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.music_note_rounded, color: Colors.white70, size: 20),
+                          const SizedBox(width: 9),
+                          const Expanded(child: Text('PocketLink track', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+                          Icon(Icons.drag_handle_rounded, color: Colors.white.withValues(alpha: 0.55)),
+                        ],
                       ),
-                      if (onReset != null)
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-                          padding: EdgeInsets.zero,
-                          tooltip: 'Reset $title',
-                          onPressed: onReset,
-                          icon: const Icon(Icons.refresh_rounded, size: 18, color: Colors.white70),
-                        ),
-                      if (trailing != null) trailing!,
-                    ],
+                    ),
                   ),
-                  if (subtitle != null)
-                    Text(
-                      subtitle!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10, height: 1.25, color: Colors.white54),
-                    ),
-                  if (readout != null)
-                    Text(
-                      readout!,
-                      style: const TextStyle(fontSize: 30, height: 1.05, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -1),
-                    ),
-                  if (controls != null) controls!,
                 ],
               ),
             ),
-            const SizedBox(width: 10),
-            SizedBox(width: 124, height: 128, child: RepaintBoundary(child: preview)),
-          ],
-        ),
+          );
+        },
       );
 }
-
-class MochyPairedSliderCard extends StatelessWidget {
-  const MochyPairedSliderCard({
-    required this.title,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.startLabel,
-    required this.endLabel,
-    required this.onChanged,
-    this.onChangeEnd,
-    this.enabled = true,
-    this.divisions,
-    this.valueLabel,
-    super.key,
-  });
-
-  final String title;
-  final double value;
-  final double min;
-  final double max;
-  final String startLabel;
-  final String endLabel;
-  final ValueChanged<double>? onChanged;
-  final ValueChanged<double>? onChangeEnd;
-  final bool enabled;
-  final int? divisions;
-  final String? valueLabel;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(top: 8),
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-        decoration: BoxDecoration(
-          color: PocketLinkDesignTokens.settingsIsland,
-          borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsSliderRadius),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600))),
-                if (valueLabel != null)
-                  Text(valueLabel!, style: const TextStyle(fontSize: 12, color: Colors.white70, fontWeight: FontWeight.w700)),
-              ],
-            ),
-            Slider(
-              min: min,
-              max: max,
-              divisions: divisions,
-              value: value.clamp(min, max).toDouble(),
-              onChanged: enabled ? onChanged : null,
-              onChangeEnd: enabled ? onChangeEnd : null,
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(startLabel, style: const TextStyle(fontSize: 10, color: Colors.white54)),
-                Text(endLabel, style: const TextStyle(fontSize: 10, color: Colors.white54)),
-              ],
-            ),
-          ],
-        ),
-      );
-}
-
-class MochyCoverCornerGuide extends StatelessWidget {
-  const MochyCoverCornerGuide({required this.radius, super.key});
-  final double radius;
-
-  @override
-  Widget build(BuildContext context) {
-    final r = radius.clamp(0.0, 45.0).toDouble();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        color: const Color(0xFF1E1E22),
-        alignment: Alignment.center,
-        child: SizedBox(
-          width: 108,
-          height: 108,
-          child: Stack(
-            children: [
-              Positioned(
-                left: 12,
-                top: 4,
-                child: Container(
-                  width: 92,
-                  height: 100,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFE2E2E4), Color(0xFF85858A)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.only(bottomLeft: Radius.circular(r)),
-                  ),
-                ),
-              ),
-              Positioned.fill(
-                child: CustomPaint(painter: _MochyRadiusGuidePainter(radius: r)),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MochyRadiusGuidePainter extends CustomPainter {
-  const _MochyRadiusGuidePainter({required this.radius});
-  final double radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = radius.clamp(0.0, 45.0).toDouble();
-    final paint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final path = Path()
-      ..moveTo(10, size.height - 8 - r)
-      ..quadraticBezierTo(10, size.height - 8, 10 + r, size.height - 8);
-    canvas.drawPath(path, paint);
-    canvas.drawLine(10, size.height - 8 - r - 8, 10, size.height - 8 - r, paint);
-    canvas.drawLine(10 + r, size.height - 8, 10 + r + 8, size.height - 8, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _MochyRadiusGuidePainter oldDelegate) => oldDelegate.radius != radius;
-}
-
-class MochyMiniScreenBlurPreview extends StatelessWidget {
-  const MochyMiniScreenBlurPreview({
-    required this.blurStrength,
-    required this.glassStrength,
-    required this.blurEnabled,
-    required this.glassEnabled,
-    super.key,
-  });
-
-  final double blurStrength;
-  final double glassStrength;
-  final bool blurEnabled;
-  final bool glassEnabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final sigma = blurEnabled ? blurStrength.clamp(0.0, 32.0) / 4 : 0.0;
-    final glassSigma = glassEnabled ? glassStrength.clamp(0.0, 32.0) / 5 : 0.0;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [Color(0xFF2A394D), Color(0xFF72516E), Color(0xFF9A7956)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-            ),
-          ),
-          ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-            child: Padding(
-              padding: const EdgeInsets.all(9),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(height: 5, width: 46, decoration: BoxDecoration(color: Colors.white70, borderRadius: BorderRadius.circular(4))),
-                  const SizedBox(height: 9),
-                  Row(children: [
-                    Container(width: 31, height: 31, decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(7))),
-                    const SizedBox(width: 7),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Container(height: 5, width: 49, color: Colors.white),
-                      const SizedBox(height: 5),
-                      Container(height: 4, width: 34, color: Colors.white54),
-                    ])),
-                  ]),
-                  const Spacer(),
-                  Container(height: 4, width: double.infinity, color: Colors.white38),
-                  const SizedBox(height: 6),
-                  Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-                    const Icon(Icons.skip_previous_rounded, color: Colors.white, size: 15),
-                    const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 19),
-                    const Icon(Icons.skip_next_rounded, color: Colors.white, size: 15),
-                  ]),
-                ],
-              ),
-            ),
-          ),
-          if (glassEnabled)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: 24,
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: glassSigma, sigmaY: glassSigma),
-                child: Container(color: Colors.white.withValues(alpha: 0.22)),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 
 typedef _VisiblePreviewBuilder = Widget Function(BuildContext context, AnimationController controller);
 
