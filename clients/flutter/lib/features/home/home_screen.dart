@@ -633,6 +633,29 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                 ),
+              if (!_hostSetupOpen)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 190,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.58),
+                            Colors.black.withValues(alpha: 0.82),
+                          ],
+                          stops: const [0, 0.58, 1],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (!_hostSetupOpen && _musicShortcutsExpanded)
                 Positioned(
                   left: 14,
