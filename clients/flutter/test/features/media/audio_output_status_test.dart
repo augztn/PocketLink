@@ -81,6 +81,7 @@ void main() {
       });
       final noProfiles = AudioOutputStatus.fromMap({
         'connected': true,
+        'isUsbDac': true,
         'bitPerfectProfiles': [],
         'androidApi': 35,
       });
