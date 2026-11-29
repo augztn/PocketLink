@@ -1256,7 +1256,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         flexibleSpace: LayoutBuilder(
                           builder: (context, constraints) {
                             final progress = ((constraints.maxHeight - kToolbarHeight) /
-                                    (116 - kToolbarHeight))
+                                    (172 - kToolbarHeight))
                                 .clamp(0.0, 1.0);
                             return Stack(
                               fit: StackFit.expand,
