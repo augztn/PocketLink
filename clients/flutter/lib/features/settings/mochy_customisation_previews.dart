@@ -8,7 +8,7 @@ class MochyCoverRadiusPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = radius.clamp(0.0, 45.0);
+    final value = radius.clamp(0.0, 45.0).toDouble();
     return _PreviewWell(
       title: 'Live corner preview',
       subtitle: 'The artwork corner updates with the slider',
@@ -61,7 +61,7 @@ class MochyBlurPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sigma = enabled ? strength.clamp(0.0, 32.0) / 3.2 : 0.0;
+    final sigma = enabled ? strength.clamp(0.0, 32.0).toDouble() / 3.2 : 0.0;
     return _PreviewWell(
       title: 'Live blur preview',
       subtitle: 'Shows the selected blur strength',
