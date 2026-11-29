@@ -105,6 +105,14 @@ class _HomeScreenState extends State<HomeScreen> {
     _openNowPlaying(PersistentAudioPlayer.instance);
   }
 
+  void _returnToDashboardRoute() {
+    final observer = PocketLinkNavigation.observer;
+    if (!observer.hasDashboardInStack || observer.isDashboardVisible) return;
+    PocketLinkNavigation.navigatorKey.currentState?.popUntil(
+      (route) => route.settings.name == PocketLinkRouteNames.dashboard,
+    );
+  }
+
   void _openHostSetup() {
     PocketLinkNavigation.dashboardDockSuppressed.value = true;
     setState(() {
@@ -177,6 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openTab(int index) {
+    _returnToDashboardRoute();
     PocketLinkNavigation.dashboardDockSuppressed.value = false;
     AppLogger.event('navigation.tab_selected', category: 'navigation',
       component: 'home_shell',
@@ -212,6 +221,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openFileLocation(String? volume, String path) {
+    _returnToDashboardRoute();
     PocketLinkNavigation.dashboardDockSuppressed.value = false;
     setState(() {
       _libraryOpen = false;
@@ -229,6 +239,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openExternalStorage() {
+    _returnToDashboardRoute();
     PocketLinkNavigation.dashboardDockSuppressed.value = false;
     setState(() {
       _libraryOpen = false;
@@ -244,6 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openExplore(ExploreCategory category, {String? fileCategory}) {
+    _returnToDashboardRoute();
     PocketLinkNavigation.dashboardDockSuppressed.value = false;
     AppLogger.event('navigation.explore_category_selected', category: 'navigation',
       component: 'home_shell',
@@ -268,6 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
 
   void _openLibrary(String id) {
+    _returnToDashboardRoute();
     PocketLinkNavigation.dashboardDockSuppressed.value = false;
     AppLogger.event('navigation.library_opened', category: 'navigation',
       component: 'home_shell', fields: {'library': id, 'from_tab': _selectedIndex});
@@ -304,6 +317,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openMusicShortcut(String id) {
+    _returnToDashboardRoute();
     if (_musicShortcutsExpanded) {
       setState(() {
           _setMusicShortcutsExpanded(false);
