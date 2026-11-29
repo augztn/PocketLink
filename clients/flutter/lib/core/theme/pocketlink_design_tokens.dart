@@ -16,6 +16,9 @@ abstract final class PocketLinkDesignTokens {
   static const Color mutedText = Color(0xFF6F7078);
   static const Color divider = Color(0x0FFFFFFF);
   static const Color outline = Color(0xFF343438);
+  static const Color settingsIsland = Color(0xFF141416);
+  static const Color settingsPreviewWell = Color(0xFF1E1E22);
+  static const Color settingsInactiveBorder = Color(0xFF2A2A2E);
 
   static const double pageHorizontalPadding = 20;
   static const double settingsSearchHeight = 52;
@@ -25,4 +28,10 @@ abstract final class PocketLinkDesignTokens {
   static const double settingsIconWellSize = 32;
   static const double settingsBackButtonSize = 40;
   static const double settingsHeaderHeight = 88;
+  static const double settingsIslandRadius = 24;
+  static const double settingsPreviewRadius = 16;
+  static const double settingsSliderRadius = 20;
+  static const double settingsSectionGap = 12;
+  static const double settingsPairedSliderGap = 8;
+  static const double settingsActiveBorderWidth = 1.5;
 }
