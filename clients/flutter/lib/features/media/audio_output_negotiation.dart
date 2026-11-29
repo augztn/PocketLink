@@ -8,6 +8,7 @@ class AudioOutputNegotiation {
     required this.available,
     required this.sampleRateHz,
     required this.bitDepth,
+    required this.encoding,
     required this.channelCount,
     required this.exactSourceMatch,
     required this.exactBitPerfectProfile,
@@ -17,6 +18,7 @@ class AudioOutputNegotiation {
   final bool available;
   final int? sampleRateHz;
   final int? bitDepth;
+  final String? encoding;
   final int? channelCount;
   final bool exactSourceMatch;
   final bool exactBitPerfectProfile;
@@ -24,7 +26,7 @@ class AudioOutputNegotiation {
 
   String get formatLabel {
     if (!available) return explanation;
-    final bits = bitDepth == null ? 'precision unknown' : '$bitDepth-bit PCM';
+    final bits = encoding ?? (bitDepth == null ? 'precision unknown' : '$bitDepth-bit PCM');
     final rate = sampleRateHz == null
         ? 'sample rate unknown'
         : sampleRateHz! >= 1000
@@ -43,6 +45,7 @@ class AudioOutputNegotiation {
         available: false,
         sampleRateHz: null,
         bitDepth: null,
+        encoding: null,
         channelCount: null,
         exactSourceMatch: false,
         exactBitPerfectProfile: false,
@@ -70,7 +73,14 @@ class AudioOutputNegotiation {
     final channels = output.channelCounts.toSet().toList()..sort();
 
     final selectedRate = _nearestWithoutUnnecessaryUpsampling(sourceRate, rates);
-    final selectedBits = _nearestWithoutUnnecessaryExpansion(sourceBits, depths);
+    var selectedBits = _nearestWithoutUnnecessaryExpansion(sourceBits, depths);
+    var selectedEncoding = selectedBits == null ? null : '${selectedBits}-bit PCM';
+    final hasFloat32 = output.encodings.contains('32-bit float PCM');
+    if (hasFloat32 && sourceBits <= 24 &&
+        (selectedBits == null || selectedBits < sourceBits)) {
+      selectedBits = 32;
+      selectedEncoding = '32-bit float PCM';
+    }
     final selectedChannels = channels.contains(sourceChannels)
         ? sourceChannels
         : channels.contains(2)
@@ -112,6 +122,7 @@ class AudioOutputNegotiation {
       available: selectedRate != null || selectedBits != null || selectedChannels != null,
       sampleRateHz: selectedRate,
       bitDepth: selectedBits,
+      encoding: selectedEncoding,
       channelCount: selectedChannels,
       exactSourceMatch: exact,
       exactBitPerfectProfile: bitPerfect,
