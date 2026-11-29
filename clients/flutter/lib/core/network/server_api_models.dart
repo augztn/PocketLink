@@ -61,6 +61,52 @@ class RecentFile {
       DateTime.tryParse(file.modified)?.toLocal() ?? DateTime(1970);
 }
 
+class AudioTrackMetadata {
+  const AudioTrackMetadata({
+    this.fileName, this.container, this.codec, this.codecMime, this.bitDepth,
+    this.sampleRateHz, this.channels, this.bitrateBps, this.durationMs,
+    this.title, this.artist, this.album, this.albumArtist, this.genre, this.year,
+    this.trackNumber, this.discNumber, this.fileSizeBytes, this.modifiedAtMs,
+  });
+
+  final String? fileName, container, codec, codecMime, title, artist, album;
+  final String? albumArtist, genre, year, trackNumber, discNumber;
+  final int? bitDepth, sampleRateHz, channels, bitrateBps, durationMs;
+  final int? fileSizeBytes, modifiedAtMs;
+
+  factory AudioTrackMetadata.fromJson(Map<String, dynamic> json) {
+    String? text(String key) {
+      final value = json[key]?.toString().trim();
+      return value == null || value.isEmpty || value == 'null' ? null : value;
+    }
+    int? number(String key) => (json[key] as num?)?.toInt();
+    return AudioTrackMetadata(
+      fileName: text('file_name'), container: text('container'),
+      codec: text('codec'), codecMime: text('codec_mime'),
+      bitDepth: number('bit_depth'), sampleRateHz: number('sample_rate_hz'),
+      channels: number('channels'), bitrateBps: number('bitrate_bps'),
+      durationMs: number('duration_ms'), title: text('title'),
+      artist: text('artist'), album: text('album'),
+      albumArtist: text('album_artist'), genre: text('genre'),
+      year: text('year'), trackNumber: text('track_number'),
+      discNumber: text('disc_number'), fileSizeBytes: number('file_size_bytes'),
+      modifiedAtMs: number('modified_at_ms'),
+    );
+  }
+
+  String get sampleRateLabel => sampleRateHz == null
+      ? 'Unavailable'
+      : sampleRateHz! >= 1000
+          ? '${(sampleRateHz! / 1000).toStringAsFixed(sampleRateHz! % 1000 == 0 ? 0 : 1)} kHz'
+          : '$sampleRateHz Hz';
+
+  String get bitrateLabel => bitrateBps == null
+      ? 'Unavailable'
+      : '${(bitrateBps! / 1000).round()} kbps';
+
+  String get bitDepthLabel => bitDepth == null ? 'Unavailable' : '$bitDepth-bit';
+}
+
 class VideoMetadata {
   const VideoMetadata({required this.durationMs, required this.width, required this.height});
 
