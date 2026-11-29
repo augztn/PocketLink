@@ -329,12 +329,16 @@ class PersistentAudioPlayer extends ChangeNotifier {
     }
     await _engineReady;
     final wasPlaying = player.state.playback.playWhenReady;
+    final previousOutputDriver = player.state.output.currentAo;
     try {
       await _configureAudioOutputDriver(mode);
       if (player.state.file.path.isNotEmpty) {
         await player.reloadAudio();
         if (mode == 'aaudio' &&
-            await _waitForAudioDriver('aaudio') != 'aaudio') {
+            await _waitForAudioDriver(
+              'aaudio',
+              previousDriver: previousOutputDriver,
+            ) != 'aaudio') {
           throw StateError(
             'Android did not activate the AAudio output driver.',
           );
