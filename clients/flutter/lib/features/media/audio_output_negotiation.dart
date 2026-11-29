@@ -130,8 +130,8 @@ class AudioOutputNegotiation {
   static int? _nearestWithoutUnnecessaryExpansion(int source, List<int> supported) {
     if (supported.isEmpty) return null;
     if (supported.contains(source)) return source;
-    final lower = supported.where((bits) => bits < source).toList();
-    if (lower.isNotEmpty) return lower.last;
-    return supported.first;
+    final higher = supported.where((bits) => bits > source).toList();
+    if (higher.isNotEmpty) return higher.first;
+    return supported.last;
   }
 }
