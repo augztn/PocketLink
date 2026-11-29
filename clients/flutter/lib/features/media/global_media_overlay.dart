@@ -31,7 +31,7 @@ class GlobalMediaOverlay extends StatefulWidget {
 }
 
 class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   static const double _miniPlayerHeight = 68;
   static const double _homeDockHeight = 82;
 
@@ -52,6 +52,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _lastTrack = _player.currentItem;
     _nowPlayingController = AnimationController(
       vsync: this,
@@ -68,12 +69,21 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _player.removeListener(_onPlayerChanged);
     NowPlayingOverlayController.unregister();
     _nowPlayingController.stop();
     _sharedArtwork.dispose();
     _nowPlayingController.dispose();
     super.dispose();
+  }
+
+  @override
+  Future<bool> didPopRoute() async {
+    // Modal routes own their own first dismissal. Otherwise the global
+    // Now Playing surface must close before a route beneath it can pop.
+    if (PocketLinkNavigation.observer.isModalRouteOnTop) return false;
+    return PocketLinkNavigation.dispatchNowPlayingBack();
   }
 
   void _publishSharedArtwork(Uint8List? bytes) {
