@@ -112,6 +112,7 @@ void main() {
     var next = 0;
     await pumpMiniPlayer(
       tester,
+      surfaceKey: surfaceKey,
       onPrevious: () => previous++,
       onNext: () => next++,
     );
