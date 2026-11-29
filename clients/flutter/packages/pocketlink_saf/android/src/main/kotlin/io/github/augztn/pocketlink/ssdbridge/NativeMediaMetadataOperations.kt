@@ -3,6 +3,8 @@ package io.github.augztn.pocketlink.ssdbridge
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import fi.iki.elonen.NanoHTTPD
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -62,6 +64,89 @@ internal class NativeMediaMetadataOperations(
                 .put("width", if (rotation == 90 || rotation == 270) height else width)
                 .put("height", if (rotation == 90 || rotation == 270) width else height))
         }
+
+    /** Extracts source-track properties without decoding or buffering the audio payload. */
+    fun audioMetadata(volume: String?, relative: String): NanoHTTPD.Response {
+        if (relative.isBlank()) return bad("Media path is required")
+        val retriever = MediaMetadataRetriever()
+        val extractor = MediaExtractor()
+        var fileSize = 0L
+        var modified = 0L
+        var fileName = relative.substringAfterLast('/')
+        return try {
+            if (volume.isNullOrBlank()) {
+                val file = internalFile(relative) ?: return notFound("Audio file not found")
+                if (!file.isFile || !file.canRead() || !isAudioFile(file.name)) return bad("Not a readable audio file")
+                fileName = file.name
+                fileSize = file.length()
+                modified = file.lastModified()
+                retriever.setDataSource(file.absolutePath)
+                extractor.setDataSource(file.absolutePath)
+            } else {
+                val root = externalStorage.root(volume) ?: return notFound("Storage permission not granted")
+                val document = externalStorage.resolveDocument(root, relative) ?: return notFound("Audio file not found")
+                fileName = document.name.orEmpty()
+                if (!document.isFile || !isAudioFile(fileName)) return bad("Unsupported audio file")
+                fileSize = document.length()
+                modified = document.lastModified()
+                retriever.setDataSource(context, document.uri)
+                extractor.setDataSource(context, document.uri, null)
+            }
+
+            var audioFormat: MediaFormat? = null
+            for (index in 0 until extractor.trackCount) {
+                val candidate = extractor.getTrackFormat(index)
+                if (candidate.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
+                    audioFormat = candidate
+                    break
+                }
+            }
+            val format = audioFormat
+            fun tag(key: Int): String? = retriever.extractMetadata(key)?.trim()?.takeIf { it.isNotEmpty() }
+            fun formatInt(key: String): Int? = try {
+                if (format != null && format.containsKey(key)) format.getInteger(key).takeIf { it > 0 } else null
+            } catch (_: Exception) { null }
+            val codecMime = format?.getString(MediaFormat.KEY_MIME)
+            val sampleRate = formatInt(MediaFormat.KEY_SAMPLE_RATE)
+                ?: tag(26)?.toIntOrNull()?.takeIf { it > 0 }
+            val channels = formatInt(MediaFormat.KEY_CHANNEL_COUNT)
+            val bitRate = formatInt(MediaFormat.KEY_BIT_RATE)
+                ?: tag(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull()?.takeIf { it > 0 }
+            // Only expose bit depth when the platform supplies an explicit value.
+            val bitDepth = tag(25)?.toIntOrNull()?.takeIf { it in setOf(8, 16, 20, 24, 32) }
+                ?: formatInt("bits-per-sample")?.takeIf { it in setOf(8, 16, 20, 24, 32) }
+            val duration = tag(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0L }
+            val mime = codecMime ?: tag(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
+            val codec = mime?.removePrefix("audio/")?.replace('-', ' ')?.uppercase(Locale.ROOT)
+            json(JSONObject()
+                .put("file_name", fileName)
+                .put("container", fileName.substringAfterLast('.', "").uppercase(Locale.ROOT).ifBlank { JSONObject.NULL })
+                .put("codec", codec ?: JSONObject.NULL)
+                .put("codec_mime", mime ?: JSONObject.NULL)
+                .put("bit_depth", bitDepth ?: JSONObject.NULL)
+                .put("sample_rate_hz", sampleRate ?: JSONObject.NULL)
+                .put("channels", channels ?: JSONObject.NULL)
+                .put("bitrate_bps", bitRate ?: JSONObject.NULL)
+                .put("duration_ms", duration ?: JSONObject.NULL)
+                .put("title", tag(MediaMetadataRetriever.METADATA_KEY_TITLE) ?: JSONObject.NULL)
+                .put("artist", tag(MediaMetadataRetriever.METADATA_KEY_ARTIST) ?: JSONObject.NULL)
+                .put("album", tag(MediaMetadataRetriever.METADATA_KEY_ALBUM) ?: JSONObject.NULL)
+                .put("album_artist", tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST) ?: JSONObject.NULL)
+                .put("genre", tag(MediaMetadataRetriever.METADATA_KEY_GENRE) ?: JSONObject.NULL)
+                .put("year", tag(MediaMetadataRetriever.METADATA_KEY_YEAR) ?: JSONObject.NULL)
+                .put("track_number", tag(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER) ?: JSONObject.NULL)
+                .put("disc_number", tag(MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER) ?: JSONObject.NULL)
+                .put("file_size_bytes", fileSize)
+                .put("modified_at_ms", modified))
+        } catch (_: SecurityException) {
+            error(NanoHTTPD.Response.Status.FORBIDDEN, "Storage permission was revoked")
+        } catch (_: Exception) {
+            notFound("Audio metadata is unavailable")
+        } finally {
+            try { extractor.release() } catch (_: Exception) { }
+            try { retriever.release() } catch (_: Exception) { }
+        }
+    }
 
     fun videoThumbnail(volume: String?, relative: String): NanoHTTPD.Response =
         withMediaSource(volume, relative) { retriever ->
