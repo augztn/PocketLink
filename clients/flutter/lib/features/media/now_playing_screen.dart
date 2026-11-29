@@ -116,6 +116,19 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   final GlobalKey _lyricsViewportKey = GlobalKey();
   String _configuredPlayerStyle = AppSettings.instance.nowPlayingPlayerStyle;
 
+  bool _handleBackRequest() {
+    if (_lyricsController.value > 0.001) {
+      unawaited(_lyricsController.reverse());
+      return true;
+    }
+    final expanded = (widget.morphAnimation?.value ?? 0) > 0.001;
+    if (expanded) {
+      widget.onDismiss();
+      return true;
+    }
+    return false;
+  }
+
   void _onAppSettingsChanged() {
     final next = AppSettings.instance.nowPlayingPlayerStyle;
     if (next == _configuredPlayerStyle) return;
@@ -382,6 +395,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   void initState() {
     super.initState();
     _lyricsController = AnimationController(vsync: this, duration: const Duration(milliseconds: 350), reverseDuration: const Duration(milliseconds: 350));
+    PocketLinkNavigation.onNowPlayingBackRequested = _handleBackRequest;
     _carouselSettleController = AnimationController.unbounded(vsync: this, value: 0);
     _posterLyricsFoundController = AnimationController(
       vsync: this,
@@ -1719,8 +1733,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               },
               child: KeyedSubtree(key: ValueKey(key), child: child),
             ),
-          ),
-        );
       },
     );
   }
@@ -2870,20 +2882,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         final morphProgress = widget.morphAnimation?.value ?? 0.0;
         final overlayExpanded = widget.morphAnimation != null &&
             morphProgress > 0.01;
-        return PopScope(
-          // The persistent screen remains mounted while collapsed, so it must
-          // not intercept navigation until its overlay is actually expanded.
-          // Lyrics consume the first back press while Now Playing is open.
-          canPop: !overlayExpanded,
-          onPopInvokedWithResult: (didPop, result) {
-            if (didPop) return;
-            if (_lyricsController.value > 0.001) {
-              unawaited(_lyricsController.reverse());
-            } else if (overlayExpanded) {
-              widget.onDismiss();
-            }
-          },
-          child: AnnotatedRegion<SystemUiOverlayStyle>(
+        return AnnotatedRegion<SystemUiOverlayStyle>(
             value: const SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
             statusBarIconBrightness: Brightness.light,
@@ -3030,6 +3029,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   @override
   void dispose() {
     AppSettings.instance.removeListener(_onAppSettingsChanged);
+    PocketLinkNavigation.onNowPlayingBackRequested = null;
     unawaited(_playlistSubscription?.cancel());
     _lyricsController.dispose();
     _carouselSettleController.dispose();
