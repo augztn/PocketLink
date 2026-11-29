@@ -254,7 +254,9 @@ class _MochyLyricsStyleCarouselState extends State<MochyLyricsStyleCarousel> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selected != widget.selected) {
       final index = _styles.indexOf(widget.selected);
-      if (index >= 0 && _pages.hasClients) _pages.animateToPage(index, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+      if (index >= 0 && _pages.hasClients && (_pages.page?.round() != index)) {
+        _pages.animateToPage(index, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+      }
     }
   }
 
@@ -359,7 +361,9 @@ class _MochyPlayerStyleCarouselState extends State<MochyPlayerStyleCarousel> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selected != widget.selected) {
       final index = _styles.indexOf(widget.selected);
-      if (index >= 0 && _pages.hasClients) _pages.animateToPage(index, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+      if (index >= 0 && _pages.hasClients && (_pages.page?.round() != index)) {
+        _pages.animateToPage(index, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+      }
     }
   }
 
