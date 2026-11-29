@@ -12,6 +12,11 @@ void main() {
   });
 
   testWidgets('shelf waits until it enters the viewport', (tester) async {
+    tester.view.physicalSize = const Size(400, 300);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     final controller = ScrollController();
     final seen = <String>{};
     addTearDown(controller.dispose);
