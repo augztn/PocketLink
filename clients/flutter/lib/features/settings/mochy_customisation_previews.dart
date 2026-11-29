@@ -467,3 +467,70 @@ class _MochyPlayerStyleCarouselState extends State<MochyPlayerStyleCarousel> {
         _ => 'PocketLink',
       };
 }
+
+
+class MochyGesturePreview extends StatefulWidget {
+  const MochyGesturePreview({required this.leftAction, required this.rightAction, super.key});
+
+  final String leftAction;
+  final String rightAction;
+
+  @override
+  State<MochyGesturePreview> createState() => _MochyGesturePreviewState();
+}
+
+class _MochyGesturePreviewState extends State<MochyGesturePreview> {
+  double _drag = 0;
+
+  String _label(String value) => switch (value) {
+        'next' => 'Next track',
+        'previous' => 'Previous track',
+        _ => 'No action',
+      };
+
+  @override
+  Widget build(BuildContext context) => _PreviewWell(
+        title: 'Swipe gesture preview',
+        subtitle: 'Drag the track row to reveal your configured action',
+        child: GestureDetector(
+          onHorizontalDragUpdate: (details) => setState(() => _drag = (_drag + details.delta.dx).clamp(-100.0, 100.0).toDouble()),
+          onHorizontalDragEnd: (_) => setState(() => _drag = 0),
+          onHorizontalDragCancel: () => setState(() => _drag = 0),
+          child: SizedBox(
+            height: 62,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned(
+                  left: 0,
+                  child: Text(_label(widget.leftAction), style: const TextStyle(color: Color(0xFFB68CFF), fontSize: 11, fontWeight: FontWeight.w700)),
+                ),
+                Positioned(
+                  right: 0,
+                  child: Text(_label(widget.rightAction), style: const TextStyle(color: Color(0xFF70D7A1), fontSize: 11, fontWeight: FontWeight.w700)),
+                ),
+                AnimatedPositioned(
+                  duration: const Duration(milliseconds: 100),
+                  curve: Curves.easeOut,
+                  left: 38 + _drag,
+                  right: 38 - _drag,
+                  child: Container(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(color: const Color(0xFF303036), borderRadius: BorderRadius.circular(14)),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.music_note_rounded, color: Colors.white70, size: 20),
+                        const SizedBox(width: 9),
+                        const Expanded(child: Text('PocketLink track', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+                        Icon(Icons.drag_handle_rounded, color: Colors.white.withValues(alpha: 0.55)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+}
