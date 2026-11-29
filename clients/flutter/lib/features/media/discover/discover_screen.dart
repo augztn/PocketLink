@@ -1250,7 +1250,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                       ? const Center(child: Text('No matching lyrics were found.'))
                       : StreamBuilder<Duration>(
                           stream: PersistentAudioPlayer.instance.player.stream.position,
-                          initialData: PersistentAudioPlayer.instance.player.state.position,
+                          initialData: PersistentAudioPlayer.instance.player.state.playback.position,
                           builder: (context, snapshot) {
                             final positionMs = snapshot.data?.inMilliseconds ?? 0;
                             var activeIndex = -1;
