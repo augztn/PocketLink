@@ -265,6 +265,14 @@ jobs:
           )
           if count != 1:
               raise SystemExit("Could not locate generated Android Gradle Plugin version")
+          updated, kotlin_plugin_count = re.subn(
+              r'(?m)^\\s*id\\s*\\(?\\s*["\\']org\\.jetbrains\\.kotlin\\.android["\\']\\s*\\)?\\s+version\\s+["\\'][^"\\']+["\\']\\s+apply\\s+false\\s*\\n?',
+              "",
+              updated,
+              count=1,
+          )
+          if kotlin_plugin_count != 1:
+              raise SystemExit("Could not remove the Kotlin Android plugin declaration required by AGP built-in Kotlin")
           settings.write_text(updated)
 
           wrapper = Path("android/gradle/wrapper/gradle-wrapper.properties")
