@@ -502,6 +502,9 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
       } else {
         await Navigator.of(context, rootNavigator: true).push<void>(
           MaterialPageRoute<void>(
+            settings: const RouteSettings(
+              name: PocketLinkRouteNames.fullScreenMedia,
+            ),
             builder: (_) => MediaPlayerScreen(
               api: widget.api,
               title: media.entry.name,
