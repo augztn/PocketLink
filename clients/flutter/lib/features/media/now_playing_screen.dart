@@ -171,10 +171,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   bool get _isFavorite => _favorites.contains(_favoriteId);
 
-  String get _outputDeviceLabel {
-    final host = Platform.localHostname.trim();
-    return host.isEmpty || host.toLowerCase() == 'localhost' ? 'This device' : host;
-  }
+  String get _outputDeviceLabel => 'Audio output';
 
   String get _fileName {
     final pathName = _track.path.split('/').last;
