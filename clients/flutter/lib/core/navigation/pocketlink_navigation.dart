@@ -117,18 +117,59 @@ abstract final class PocketLinkNavigation {
   static final discoverSearchVisible = ValueNotifier<bool>(false);
   static final observer = PocketLinkNavigationObserver();
 
+  static final Map<GlobalKey, Rect> _lastResolvedMediaRects = {};
+
   /// Resolves an element in the coordinate space shared by the media overlay.
+  ///
+  /// A target can be attached before its first layout, and an ancestor
+  /// RenderTransform can also be temporarily unlaid-out during the player
+  /// sheet handoff. Keep the last valid geometry until the next layout pass.
   static Rect? resolveMediaRect(GlobalKey key) {
     final target = key.currentContext?.findRenderObject();
     final overlay = mediaOverlayKey.currentContext?.findRenderObject();
-    if (target is! RenderBox ||
-        overlay is! RenderBox ||
-        !target.attached ||
-        !overlay.attached ||
-        !target.hasSize) {
+    if (target is! RenderBox || overlay is! RenderBox) {
+      _lastResolvedMediaRects.remove(key);
       return null;
     }
-    return target.localToGlobal(Offset.zero, ancestor: overlay) & target.size;
+    if (!target.attached || !overlay.attached) {
+      return _lastResolvedMediaRects[key];
+    }
+
+    RenderObject? ancestor = target;
+    while (ancestor != null && ancestor != overlay) {
+      if (!ancestor.attached ||
+          (ancestor is RenderBox && !ancestor.hasSize)) {
+        return _lastResolvedMediaRects[key];
+      }
+      ancestor = ancestor.parent;
+    }
+    if (ancestor != overlay) {
+      _lastResolvedMediaRects.remove(key);
+      return null;
+    }
+    if (!target.hasSize || !overlay.hasSize) {
+      return _lastResolvedMediaRects[key];
+    }
+
+    try {
+      final rect =
+          target.localToGlobal(Offset.zero, ancestor: overlay) & target.size;
+      if (rect.left.isFinite &&
+          rect.top.isFinite &&
+          rect.width.isFinite &&
+          rect.height.isFinite) {
+        _lastResolvedMediaRects[key] = rect;
+        return rect;
+      }
+    } on FlutterError {
+      // A transform can become unavailable between the size check and matrix
+      // resolution when a route is being inserted or removed.
+    } on AssertionError {
+      // Keep morph geometry stable rather than failing the entire frame.
+    } on StateError {
+      // Render-tree changes can invalidate a transform between the checks.
+    }
+    return _lastResolvedMediaRects[key];
   }
 
   /// Applies a vertical drag to the shared expand controller in 1:1 screen-space.

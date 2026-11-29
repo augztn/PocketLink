@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import '../../core/widgets/pocketlink_content_reveal.dart';
+
+import '../../core/motion/pocketlink_motion.dart';
 import '../../core/network/server_api.dart';
 import 'photo_favorites_store.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
@@ -587,7 +590,9 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
     final headerTop = MediaQuery.paddingOf(context).top;
     final contentTop = LayoutInsetsScope.of(context).topClearance;
 
-    return Scaffold(
+    return PocketLinkContentReveal(
+      revealId: 'photo-gallery',
+      child: Scaffold(
       extendBodyBehindAppBar: true,
       body: Stack(
         fit: StackFit.expand,
@@ -633,7 +638,7 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
                           ),
                         )
                       : AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 220),
+                          duration: PocketLinkMotion.duration(context, PocketLinkMotion.settingsExpand),
                           switchInCurve: Curves.easeOutCubic,
                           switchOutCurve: Curves.easeOutCubic,
                           transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
@@ -781,6 +786,7 @@ tooltip: 'Choose photo view',
               ]),
             ))
           : null,
+      ),
     );
   }
 

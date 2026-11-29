@@ -11,6 +11,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/network/server_api.dart';
 import '../../../core/logging/app_logger.dart';
 import '../../../core/settings/app_settings.dart';
+import '../../../core/motion/pocketlink_motion.dart';
+import '../../../core/theme/pocketlink_design_tokens.dart';
 import '../../../core/widgets/pocketlink_app_bar.dart';
 import '../../../core/widgets/pocketlink_scaffold.dart';
 import '../../../core/widgets/smoked_glass_popover_menu.dart';
@@ -24,6 +26,7 @@ import 'imported_playlist_manager_screen.dart';
 import '../playlist_import_service.dart';
 import '../persistent_audio_player.dart';
 import 'discover_models.dart';
+import 'discover_page_motion.dart';
 import 'discover_service.dart';
 import 'discover_cache.dart';
 import 'discover_thumbnail_cache.dart';
@@ -120,7 +123,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     AppLogger.event('screen.opened', category: 'screen', component: 'discover');
     _shimmerController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1050),
+      duration: PocketLinkMotion.shimmerCycle,
     )..repeat();
     _spotlightWipeCurveController = AnimationController(
       vsync: this,
@@ -136,6 +139,23 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     unawaited(_loadSpeedDial());
   }
 
+  void _syncShimmerMotion() {
+    final shouldAnimate = _appResumed &&
+        PocketLinkMotion.enabled(context) && AppSettings.instance.discoverMotion;
+    if (shouldAnimate && !_shimmerController.isAnimating) {
+      _shimmerController.repeat();
+    } else if (!shouldAnimate && _shimmerController.isAnimating) {
+      _shimmerController.stop();
+      _shimmerController.value = 0;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncShimmerMotion();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final resumed = state == AppLifecycleState.resumed;
@@ -144,6 +164,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     if (!resumed) {
       _spotlightUserDragging = false;
       _spotlightWipeCurveController.reverse();
+      _syncShimmerMotion();
       _spotlightAutoAdvanceTimer?.cancel();
       _spotlightAutoAdvanceTimer = null;
       // MethodChannel resolution already in flight cannot be interrupted, but
@@ -156,6 +177,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         fields: {'lifecycle_state': state.name},
       );
     } else {
+      _syncShimmerMotion();
       _startSpotlightAutoAdvance();
     }
   }
@@ -311,6 +333,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       }
     }
     if (!mounted) return;
+    _syncShimmerMotion();
     if (!settings.discoverMotion && _showSkeletonOverlay) {
       _skeletonRevealTimer?.cancel();
       _showSkeletonOverlay = false;
@@ -399,11 +422,34 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final api = widget.api;
     if (api == null) return;
     final cacheKey = api.baseUrl;
+
+    // A cached media index can outlive a USB mount. Resolve local matches only
+    // against the volume IDs confirmed by the host's current volume snapshot.
+    Set<String>? availableVolumeIds;
+    try {
+      final volumes = await api.listStorageVolumes();
+      availableVolumeIds = volumes
+          .where((volume) => volume.available)
+          .map((volume) => volume.id)
+          .toSet();
+    } catch (_) {
+      // If volume discovery is unavailable, keep internal matches but do not
+      // issue requests against unverified removable-volume IDs.
+    }
+    if (!mounted) return;
+
+    List<IndexedFile> usableItems(Iterable<IndexedFile> items) =>
+        MediaLibraryRepository.filterAvailableVolumes(
+          items,
+          availableVolumeIds,
+        );
+
     final cached = _localLibraryCache[cacheKey];
     if (cached != null) {
-      _localLibrary = cached;
+      _localLibrary = usableItems(cached);
       final updated = _localLibraryCacheUpdated[cacheKey];
-      if (!forceRefresh && updated != null &&
+      if (!forceRefresh &&
+          updated != null &&
           DateTime.now().difference(updated) < const Duration(minutes: 2)) {
         return;
       }
@@ -411,9 +457,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
     final pending = _localLibraryRequest;
     if (pending != null) {
-      // The pending request already refreshes this server's snapshot. Reuse
-      // its result even when this caller requested a forced refresh.
+      // Re-apply this caller's volume snapshot after the shared request ends;
+      // the request may have started before a removable volume was detached.
       await pending;
+      if (!mounted) return;
+      final latest = _localLibraryCache[cacheKey];
+      if (latest != null) setState(() => _localLibrary = usableItems(latest));
       return;
     }
 
@@ -428,7 +477,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           api: api,
           type: MediaLibraryType.music,
         ).readIndexedMedia();
-        final items = result.items.map((item) => IndexedFile(
+        final indexedItems = result.items.map((item) => IndexedFile(
           volume: item.volume ?? 'internal',
           path: item.path,
           name: item.entry.name,
@@ -438,9 +487,13 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           mime: '',
           category: 'music',
         )).toList(growable: false);
-        _localLibraryCache[cacheKey] = items;
-        _localLibraryCacheUpdated[cacheKey] = DateTime.now();
-        _localLibrary = items;
+        if (availableVolumeIds != null) {
+          // Keep the full snapshot in memory so a quickly re-mounted volume
+          // can be reused, but never offer its entries while it is absent.
+          _localLibraryCache[cacheKey] = indexedItems;
+          _localLibraryCacheUpdated[cacheKey] = DateTime.now();
+        }
+        _localLibrary = usableItems(indexedItems);
       } catch (_) {
         // Keep a previously indexed snapshot usable during temporary outages.
       } finally {
@@ -606,7 +659,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             return;
           }
           setState(() => _skeletonOverlayFading = true);
-          _skeletonRevealTimer = Timer(const Duration(milliseconds: 400), () {
+          _skeletonRevealTimer = Timer(const Duration(milliseconds: 520), () {
             if (!mounted || !_showSkeletonOverlay) return;
             _skeletonRevealTimer = null;
             setState(() => _showSkeletonOverlay = false);
@@ -1219,7 +1272,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       builder: (context, child) {
         // Mochy's ShimmerHost uses an 800ms linear sweep with a 250ms
         // pause between sweeps and a 25/50/25 alpha shimmer profile.
-        final phase = ((_shimmerController.value * 1050 - 250) / 800)
+        final phase = ((_shimmerController.value * 2000 - 250) / 800)
             .clamp(0.0, 1.0)
             .toDouble();
         final shift = -1.4 + (phase * 2.8);
@@ -1242,7 +1295,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1A1E),
+          color: PocketLinkDesignTokens.surface,
           borderRadius: BorderRadius.circular(radius),
         ),
       ),
@@ -1621,7 +1674,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             ModalRoute.of(context)?.isCurrent == false ||
             _spotlightUserDragging ||
             pageCount < 2 ||
-            !_spotlightPageController.hasClients ||
+            !hasSinglePageControllerClient(_spotlightPageController) ||
             (_scrollController.hasClients && _scrollController.offset > 48)) {
           return;
         }
@@ -1766,9 +1819,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       child: child,
       builder: (context, content) {
         if (!AppSettings.instance.discoverMotion) return content!;
-        final page = _spotlightPageController.hasClients
-            ? (_spotlightPageController.page ?? index.toDouble())
-            : index.toDouble();
+        final page = safePageControllerPage(
+          _spotlightPageController,
+          index.toDouble(),
+        );
         final distance = (index - page).clamp(-1.0, 1.0).toDouble();
         final progress = distance.abs();
         final width = MediaQuery.sizeOf(context).width;
@@ -1793,9 +1847,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       child: child,
       builder: (context, content) {
         if (!AppSettings.instance.discoverMotion) return content!;
-        final page = _spotlightPageController.hasClients
-            ? (_spotlightPageController.page ?? index.toDouble())
-            : index.toDouble();
+        final page = safePageControllerPage(
+          _spotlightPageController,
+          index.toDouble(),
+        );
         final distance = (index - page).clamp(-1.0, 1.0).toDouble();
         final progress = distance.abs();
         final width = MediaQuery.sizeOf(context).width;
@@ -1817,9 +1872,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       ]),
       child: child,
       builder: (context, content) {
-        final page = _spotlightPageController.hasClients
-            ? (_spotlightPageController.page ?? index.toDouble())
-            : index.toDouble();
+        final page = safePageControllerPage(
+          _spotlightPageController,
+          index.toDouble(),
+        );
         final distance = (index - page).clamp(-1.0, 1.0).toDouble();
         final progress = distance.abs();
         if (!AppSettings.instance.discoverMotion) return content!;
@@ -2111,7 +2167,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       _shelfRevealBurstCount = 0;
     }
     final step = math.min(_shelfRevealBurstCount++, 6).toInt();
-    final skeletonExitDelay = _showSkeletonOverlay ? 400 : 0;
+    final skeletonExitDelay = _showSkeletonOverlay ? 520 : 0;
     return Duration(milliseconds: skeletonExitDelay + step * 60);
   }
 
@@ -2694,11 +2750,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               )))
             else if (hasHomeContent) ...[
               if (_loading) const SliverToBoxAdapter(child: LinearProgressIndicator(minHeight: 2)),
+              if (showSpotlightHero) _spotlightHero(),
               if (_homeShelves.isNotEmpty) ...[
                 // BitChord Home order: Top Picks, Recents, then the live
                 // upstream shelves. Find Your Mood is inserted after the
                 // lead feed shelf rather than before the feed.
-                if (AppSettings.instance.discoverSpotlight) _spotlightHero(),
                 _recentlyPlayedShelf(),
                 _listeningPicksShelf(),
                 for (var index = 0; index < _homeShelves.length; index++) ...[
@@ -2720,7 +2776,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               ] else ...[
                 if (_sectionTitle == 'Top charts in India' ||
                     _sectionTitle.startsWith('Discover in ')) ...[
-                  if (AppSettings.instance.discoverSpotlight) _spotlightHero(),
                   _recentlyPlayedShelf(),
                 ],
                 _listeningPicksShelf(),
@@ -2781,7 +2836,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               child: IgnorePointer(
                 child: AnimatedOpacity(
                   opacity: _skeletonOverlayFading ? 0 : 1,
-                  duration: const Duration(milliseconds: 280),
+                  duration: PocketLinkMotion.settingsReveal,
                   curve: const Cubic(0.2, 0, 0, 1),
                   child: ColoredBox(
                     color: Theme.of(context).scaffoldBackgroundColor,

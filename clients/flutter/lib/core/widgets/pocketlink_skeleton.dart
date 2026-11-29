@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/pocketlink_motion.dart';
+import '../theme/pocketlink_design_tokens.dart';
+
 /// Shared PocketLink skeleton layouts with the same restrained shimmer used
 /// by Discover. Callers choose geometry that matches the screen being loaded.
 class PocketLinkSkeleton extends StatefulWidget {
@@ -208,7 +211,7 @@ class _PocketLinkSkeletonState extends State<PocketLinkSkeleton>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 800),
+      duration: PocketLinkMotion.shimmerCycle,
     )..repeat();
     unawaited(Future<void>.delayed(const Duration(milliseconds: 250), () {
       if (mounted) setState(() => _visible = true);
@@ -250,9 +253,9 @@ class _PocketLinkSkeletonState extends State<PocketLinkSkeleton>
           begin: Alignment(-1.4 + shift, 0),
           end: Alignment(-.4 + shift, 0),
           colors: const [
-            Color(0xFF1A1A1E),
-            Color(0xFF2A2A30),
-            Color(0xFF1A1A1E),
+            PocketLinkDesignTokens.surface,
+            PocketLinkDesignTokens.surfaceRaised,
+            PocketLinkDesignTokens.surface,
           ],
           stops: const [0.1, 0.5, 0.9],
         ).createShader(bounds),
@@ -281,7 +284,7 @@ class PocketLinkSkeletonBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     final block = DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFF1A1A1E),
+        color: PocketLinkDesignTokens.surface,
         borderRadius: BorderRadius.circular(radius),
       ),
     );

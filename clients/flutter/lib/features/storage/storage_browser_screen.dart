@@ -6,6 +6,7 @@ import '../../core/widgets/pocketlink_skeleton.dart';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/widgets/pocketlink_content_reveal.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -373,7 +374,9 @@ class _StorageBrowserScreenState extends State<StorageBrowserScreen> {
       ],
     );
 
-    return PopScope(
+    return PocketLinkContentReveal(
+      revealId: 'external-storage-browser',
+      child: PopScope(
       canPop: _path.isEmpty,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && _path.isNotEmpty) _goUp();
@@ -619,7 +622,7 @@ class _StorageBrowserScreenState extends State<StorageBrowserScreen> {
           ),
         ]),
       ),
-    );
+    ));
   }
 
   String _formatSize(int bytes) {

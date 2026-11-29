@@ -11,6 +11,8 @@ import '../../core/logging/app_logger.dart';
 import '../../core/network/server_api.dart';
 import '../../core/navigation/pocketlink_navigation.dart';
 import '../../core/settings/app_settings.dart';
+import '../../core/motion/pocketlink_motion.dart';
+import '../../core/theme/pocketlink_design_tokens.dart';
 import '../../core/settings/settings_backup_service.dart';
 import 'widgets/settings_components.dart';
 import 'navigation_customization_screen.dart';
@@ -703,9 +705,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           TweenAnimationBuilder<double>(
             key: ValueKey('settings-search-${entry.key}-$label'),
             tween: Tween<double>(begin: 0, end: 1),
-            duration: _settings.animationsEnabled && !MediaQuery.of(context).disableAnimations
-              ? const Duration(milliseconds: 160)
-              : Duration.zero,
+            duration: PocketLinkMotion.duration(context, const Duration(milliseconds: 160)),
             curve: Curves.easeOutCubic,
             builder: (context, value, child) => Opacity(
               opacity: MediaQuery.of(context).disableAnimations ? 1 : value,
@@ -715,8 +715,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             child: Material(
-              color: const Color(0xFF1C1C1E),
-              borderRadius: BorderRadius.circular(20),
+              color: PocketLinkDesignTokens.surface,
+              borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsBubbleRadius),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => _openCategory(entry.key, searchQuery: _settingsSearchQuery),
@@ -861,7 +861,73 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _settingsRecommendationCard() => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Material(
+          color: PocketLinkDesignTokens.surface,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _openCategory('customization'),
+            borderRadius: BorderRadius.circular(22),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: PocketLinkDesignTokens.surfaceSelected,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: Color(0xFFE5E5EA),
+                      size: 21,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'RECOMMENDED',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.0,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          'Personalise PocketLink',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Tune appearance, motion and player preferences',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.arrow_forward_ios_rounded, size: 15),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
   List<Widget> _homeSettingsChildren() => [
+    _settingsRecommendationCard(),
     if (_categoryMatches('music'))
       _categoryTile(
         id: 'music',
@@ -950,12 +1016,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return TweenAnimationBuilder<double>(
       key: ValueKey('$id:$_settingsSearchQuery'),
       tween: Tween<double>(begin: 0, end: 1),
-      duration: _settings.animationsEnabled && !MediaQuery.of(context).disableAnimations
-          ? const Duration(milliseconds: 320)
-          : Duration.zero,
+      duration: PocketLinkMotion.duration(context, PocketLinkMotion.settingsExpand),
       curve: Curves.easeOutCubic,
       builder: (context, value, child) {
-        final progress = _settings.animationsEnabled && !MediaQuery.of(context).disableAnimations ? value : 1.0;
+        final progress = PocketLinkMotion.enabled(context) ? value : 1.0;
         return Opacity(
           opacity: progress,
           child: Transform.translate(
@@ -973,17 +1037,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           color: widget.category == null &&
                   MediaQuery.sizeOf(context).width >= 840 &&
                   _selectedTabletCategory == id
-              ? const Color(0xFF3A3A3E)
-              : const Color(0xFF1C1C1E),
-          borderRadius: BorderRadius.circular(20),
+              ? PocketLinkDesignTokens.surfaceSelected
+              : PocketLinkDesignTokens.surfaceElevated,
+          borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsBubbleRadius),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => _openCategory(id),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsBubbleRadius),
             child: SizedBox(
-              height: 66,
+              height: 68,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: Row(
                   children: [
                     Container(
@@ -1133,7 +1197,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             icon: const Icon(Icons.close_rounded),
                           ),
                     filled: true,
-                    fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
+                    fillColor: PocketLinkDesignTokens.searchSurface,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(18),
                       borderSide: BorderSide.none,

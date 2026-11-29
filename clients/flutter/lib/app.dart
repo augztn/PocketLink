@@ -7,6 +7,7 @@ import 'features/files/file_browser_state_store.dart';
 import 'features/media/media_browser_state_store.dart';
 
 import 'core/settings/app_settings.dart';
+import 'core/theme/pocketlink_design_tokens.dart';
 import 'core/logging/diagnostic_observer.dart';
 import 'core/widgets/persistent_overlay_host.dart';
 import 'core/navigation/pocketlink_navigation.dart';
@@ -61,16 +62,16 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
             onTertiary: Colors.white,
             tertiaryContainer: const Color(0xFF2D2452),
             onTertiaryContainer: const Color(0xFFE9DDFF),
-            surface: const Color(0xFF0A0B0E),
+            surface: PocketLinkDesignTokens.background,
             onSurface: const Color(0xFFF3F5FA),
             onSurfaceVariant: const Color(0xFFA0A7BA),
-            surfaceContainerLowest: Colors.black,
-            surfaceContainerLow: const Color(0xFF1E2025),
-            surfaceContainer: const Color(0xFF161618),
+            surfaceContainerLowest: PocketLinkDesignTokens.background,
+            surfaceContainerLow: PocketLinkDesignTokens.surfaceElevated,
+            surfaceContainer: PocketLinkDesignTokens.surface,
             surfaceContainerHigh: const Color(0xFF22252C),
             surfaceContainerHighest: const Color(0xFF2A2D36),
             outline: const Color(0xFF343844),
-            outlineVariant: const Color(0xFF252832),
+            outlineVariant: PocketLinkDesignTokens.outline,
             error: const Color(0xFFFF6B6B),
           )
         : seed.copyWith(
@@ -101,10 +102,10 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
           );
     final effectiveScheme = amoled && isDark
         ? scheme.copyWith(
-            surface: Colors.black,
-            surfaceContainerLowest: Colors.black,
-            surfaceContainerLow: const Color(0xFF0C0D10),
-            surfaceContainer: const Color(0xFF121316),
+            surface: PocketLinkDesignTokens.background,
+            surfaceContainerLowest: PocketLinkDesignTokens.background,
+            surfaceContainerLow: PocketLinkDesignTokens.surface,
+            surfaceContainer: PocketLinkDesignTokens.surfaceElevated,
             surfaceContainerHigh: const Color(0xFF18191E),
             surfaceContainerHighest: const Color(0xFF22242B),
           )
@@ -120,7 +121,11 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
       scaffoldBackgroundColor: isDark
           ? Colors.black
           : const Color(0xFFF8FAFC),
-      textTheme: baseTextTheme.apply(fontFamily: _settings.customFontFamily),
+      textTheme: baseTextTheme.apply(
+        fontFamily: _settings.customFontFamily,
+        bodyColor: effectiveScheme.onSurface,
+        displayColor: effectiveScheme.onSurface,
+      ),
       fontFamily: _settings.customFontFamily,
       useMaterial3: true,
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -133,12 +138,65 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
         },
       ),
       visualDensity: VisualDensity.standard,
+      appBarTheme: AppBarTheme(
+        backgroundColor: effectiveScheme.surface,
+        foregroundColor: effectiveScheme.onSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleTextStyle: baseTextTheme.titleLarge?.copyWith(
+          color: effectiveScheme.onSurface,
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.45,
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: effectiveScheme.surfaceContainerLow,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(
+            color: effectiveScheme.outlineVariant.withValues(alpha: 0.48),
+          ),
+        ),
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: effectiveScheme.onSurfaceVariant,
+        textColor: effectiveScheme.onSurface,
+        minLeadingWidth: 32,
+        horizontalTitleGap: 14,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+      ),
+      switchTheme: SwitchThemeData(
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.transparent
+              : effectiveScheme.outlineVariant,
+        ),
+      ),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: effectiveScheme.primary,
+        inactiveTrackColor: effectiveScheme.surfaceContainerHighest,
+        trackHeight: 3,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 18),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: effectiveScheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(28),
+        ),
+      ),
       dividerColor: effectiveScheme.outlineVariant.withValues(alpha: 0.7),
       inputDecorationTheme: InputDecorationTheme(
+        constraints: const BoxConstraints(minHeight: 52),
         filled: true,
         fillColor: effectiveScheme.surfaceContainerLow,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
@@ -159,7 +217,7 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
         backgroundColor: effectiveScheme.surfaceContainerLow,
         modalBackgroundColor: effectiveScheme.surfaceContainerLow,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
       snackBarTheme: const SnackBarThemeData(
@@ -201,8 +259,12 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
             statusBarColor: Colors.transparent,
             statusBarIconBrightness: isLight ? Brightness.dark : Brightness.light,
             statusBarBrightness: isLight ? Brightness.light : Brightness.dark,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarDividerColor: Colors.transparent,
             systemNavigationBarIconBrightness:
                 isLight ? Brightness.dark : Brightness.light,
+            systemStatusBarContrastEnforced: false,
+            systemNavigationBarContrastEnforced: false,
           ),
           child: MediaQuery(
             data: media.copyWith(disableAnimations: reduceMotion),

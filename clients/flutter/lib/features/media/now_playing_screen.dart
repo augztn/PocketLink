@@ -18,6 +18,7 @@ import '../../core/navigation/pocketlink_navigation.dart';
 import '../../core/network/offline_file_cache.dart';
 import '../../core/logging/app_logger.dart';
 import '../../core/settings/app_settings.dart';
+import '../../core/motion/pocketlink_motion.dart';
 import '../../core/widgets/smoked_glass_popover_menu.dart';
 import '../../core/widgets/pocketlink_skeleton.dart';
 import '../../core/network/server_api.dart';
@@ -38,6 +39,7 @@ import 'lyrics/lyrics_repository.dart';
 import 'media_metadata.dart';
 import 'lyrics/lyrics_viewport.dart';
 import 'poster_cover_ring.dart';
+import 'mochy_cover_warp.dart';
 
 class NowPlayingScreen extends StatefulWidget {
   const NowPlayingScreen({
@@ -218,6 +220,19 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         path: item.path,
       );
 
+  Widget _warpAmbientArtwork(
+    Widget child, {
+    required bool enabled,
+    required bool lyricsMode,
+  }) {
+    if (!enabled) return child;
+    return MochyCoverWarp(
+      strength: lyricsMode ? 0.012 : 0.018,
+      enabled: PocketLinkMotion.enabled(context),
+      child: child,
+    );
+  }
+
   Widget _ambientTrackLayer({
     required MediaQueueItem item,
     required List<Color> palette,
@@ -225,6 +240,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     required bool lyricsMode,
     Uint8List? artworkBytes,
     bool allowArtwork = true,
+    bool warpArtwork = false,
   }) {
     final colors = [
       Color.lerp(palette[0], const Color(0xFFB65D38), 0.22)!,
@@ -253,29 +269,33 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ),
             if (hasArtwork)
               RepaintBoundary(
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(
-                    sigmaX: 14,
-                    sigmaY: 14,
-                    tileMode: TileMode.mirror,
-                  ),
-                  child: Opacity(
-                    opacity: 0.68,
-                    child: ColorFiltered(
-                      colorFilter: const ColorFilter.matrix([
-                        1.18, -0.09, -0.09, 0, 0,
-                        -0.09, 1.18, -0.09, 0, 0,
-                        -0.09, -0.09, 1.18, 0, 0,
-                        0, 0, 0, 1, 0,
-                      ]),
-                      child: TrackArtworkView(
-                        bytes: artworkBytes,
-                        artworkUrl: item.artworkUrl,
-                        fallbackColors: palette,
-                        fit: BoxFit.cover,
+                child: _warpAmbientArtwork(
+                  ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(
+                      sigmaX: 14,
+                      sigmaY: 14,
+                      tileMode: TileMode.mirror,
+                    ),
+                    child: Opacity(
+                      opacity: 0.68,
+                      child: ColorFiltered(
+                        colorFilter: const ColorFilter.matrix([
+                          1.18, -0.09, -0.09, 0, 0,
+                          -0.09, 1.18, -0.09, 0, 0,
+                          -0.09, -0.09, 1.18, 0, 0,
+                          0, 0, 0, 1, 0,
+                        ]),
+                        child: TrackArtworkView(
+                          bytes: artworkBytes,
+                          artworkUrl: item.artworkUrl,
+                          fallbackColors: palette,
+                          fit: BoxFit.cover,
+                        ),
                       ),
                     ),
                   ),
+                  enabled: warpArtwork,
+                  lyricsMode: lyricsMode,
                 ),
               ),
             ColoredBox(
@@ -318,6 +338,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   ? _artwork
                   : null,
               allowArtwork: !isMorphing,
+              warpArtwork: !isMorphing,
             ),
             if (hasPrevious && towardPrevious > 0)
               _ambientTrackLayer(
@@ -3036,7 +3057,7 @@ class _ArtworkTitleMarqueeState extends State<_ArtworkTitleMarquee>
             textDirection: Directionality.of(context),
           )..layout();
           final overflow = painter.width - constraints.maxWidth;
-          if (overflow <= 1) {
+          if (overflow <= 1 || !PocketLinkMotion.enabled(context)) {
             _controller.stop();
             _controller.value = 0;
             return Text(widget.text, maxLines: 1, softWrap: false, style: widget.style);
@@ -3118,6 +3139,17 @@ class _LyricsSearchingPulseState extends State<_LyricsSearchingPulse>
     vsync: this,
     duration: const Duration(milliseconds: 900),
   )..repeat(reverse: true);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (PocketLinkMotion.enabled(context)) {
+      if (!_pulse.isAnimating) _pulse.repeat(reverse: true);
+    } else {
+      _pulse.stop();
+      _pulse.value = 0.5;
+    }
+  }
 
   @override
   void dispose() {

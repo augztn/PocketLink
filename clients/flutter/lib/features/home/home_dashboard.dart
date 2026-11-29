@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
+import '../../core/widgets/pocketlink_content_reveal.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -620,11 +621,41 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
   }
 
   Future<void> _openHomeActivityItem(HomeActivityItem recent) async {
+    final volumeId = recent.volume == 'internal' ? null : recent.volume;
+    if (volumeId != null) {
+      // A saved Continue item can outlive an OTG mount. Revalidate against a
+      // live volume snapshot before issuing any volume-scoped directory call.
+      List<StorageVolume> activeVolumes;
+      try {
+        activeVolumes = await widget.api.listStorageVolumes(forceRefresh: true);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not verify connected storage. Try again.'),
+            ),
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _volumes = activeVolumes);
+      if (!activeVolumes.any(
+        (volume) => volume.available && volume.id == volumeId,
+      )) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('This storage volume is not connected. Reconnect it to open this item.'),
+          ),
+        );
+        return;
+      }
+    }
     if (recent.kind == 'track') {
       final queueItem = MediaQueueItem(
         title: recent.title,
         path: recent.path,
-        volume: recent.volume,
+        volume: volumeId,
       );
       await PersistentAudioPlayer.instance.openQueue(
         api: widget.api,
@@ -637,7 +668,7 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
     }
 
     final path = recent.isFolder ? recent.path : recent.parentPath;
-    widget.onOpenFileLocation(recent.volume, path);
+    widget.onOpenFileLocation(volumeId, path);
   }
 
   Widget _buildActiveTransfersPreview(ThemeData theme, ColorScheme colors) {
@@ -957,7 +988,12 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
       if (!mounted || generation != _refreshGeneration || !widget.isActive) {
         return;
       }
-      setState(() => _volumeError = 'Could not load mounted storage from the host.');
+      setState(() {
+        _volumes = const [];
+        _recentFiles = const [];
+        _volumeError = 'Could not load mounted storage from the host.';
+        _recentFilesError = 'Could not load recent files from the host.';
+      });
       return;
     }
 
@@ -984,7 +1020,10 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
           generation == _refreshGeneration &&
           widget.isActive &&
           !requestToken.isCancelled) {
-        setState(() => _recentFilesError = 'Could not load recent files from the host.');
+        setState(() {
+          _recentFiles = const [];
+          _recentFilesError = 'Could not load recent files from the host.';
+        });
       }
     } finally {
       if (identical(_recentFilesToken, requestToken)) {
@@ -1134,7 +1173,13 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
                 AnimatedBuilder(
                   animation: HomeActivityStore.instance,
                   builder: (context, _) => HomeContinueSection(
-                    items: HomeActivityStore.instance.itemsForServer(widget.api.baseUrl).take(8).toList(),
+                    items: HomeActivityStore.instance.itemsForServer(
+                      widget.api.baseUrl,
+                      availableVolumeIds: _volumes
+                          .where((volume) => volume.available)
+                          .map((volume) => volume.id)
+                          .toSet(),
+                    ).take(8).toList(),
                     cardDecoration: _dashboardCardDecoration,
                     onBrowseMedia: () => widget.onOpenExplore(ExploreCategory.music),
                     onSelectItem: _openHomeActivityItem,
@@ -1172,7 +1217,9 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
 
 
 
-    return Scaffold(
+    return PocketLinkContentReveal(
+      revealId: 'home-dashboard',
+      child: Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -1293,6 +1340,7 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
               if (sectionBuilders.containsKey(section)) sectionBuilders[section]!(),
           ],
         ),
+      ),
       ),
     );
   }

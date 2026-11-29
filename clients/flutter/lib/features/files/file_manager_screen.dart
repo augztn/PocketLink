@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/widgets/pocketlink_content_reveal.dart';
 import 'package:provider/provider.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import '../../core/widgets/feathered_glass_header.dart';
@@ -235,6 +236,59 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
     if (mounted) setState(() {});
   }
 
+  Set<String> get _availableVolumeIds => _volumes
+      .where((volume) => volume.available)
+      .map((volume) => volume.id)
+      .toSet();
+
+  Future<Set<String>?> _refreshAvailableVolumeSnapshot() async {
+    try {
+      final volumes = await widget.api.listStorageVolumes();
+      if (!mounted) return null;
+      final available = volumes.where((volume) => volume.available).toList();
+      final ids = available.map((volume) => volume.id).toSet();
+      if (!mounted) return null;
+      var selectionReset = false;
+      setState(() {
+        _volumes = available;
+        if (_selectedVolume != null && !ids.contains(_selectedVolume)) {
+          _selectedVolume = null;
+          _path = '';
+          _listing = null;
+          _pendingScrollOffset = 0;
+          selectionReset = true;
+        }
+      });
+      if (selectionReset) {
+        widget.onCanNavigateBackChanged?.call(false);
+        _syncBackHandler();
+      }
+      _saveState(path: _path);
+      return ids;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _openSavedLocation({
+    required String? volume,
+    required String path,
+  }) async {
+    final normalizedVolume = volume == 'internal' ? null : volume;
+    if (normalizedVolume != null) {
+      final availableIds = await _refreshAvailableVolumeSnapshot();
+      if (!mounted) return;
+      if (availableIds == null || !availableIds.contains(normalizedVolume)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('That storage drive is no longer mounted.')),
+        );
+        return;
+      }
+    }
+    await _selectPartition(normalizedVolume);
+    if (mounted) await _load(path);
+  }
+
   Future<void> _navigateToRequestedLocation() async {
     final volume = widget.requestedVolume;
     try {
@@ -301,6 +355,7 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
       final volumes = await widget.api.listStorageVolumes();
       if (!mounted) return;
       final available = volumes.where((volume) => volume.available).toList();
+      if (!mounted) return;
       setState(() {
         _volumes = available;
         if (selectFirstExternal && available.isNotEmpty) {
@@ -407,14 +462,18 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
 
 
   Future<void> _showRecentLocations() async {
+    final availableIds = await _refreshAvailableVolumeSnapshot();
     await HomeActivityStore.instance.load();
     if (!mounted) return;
     await showFileBrowserRecentLocations(
       context: context,
-      recent: HomeActivityStore.instance.itemsForServer(widget.api.baseUrl),
+      recent: HomeActivityStore.instance.itemsForServer(
+        widget.api.baseUrl,
+        availableVolumeIds: availableIds ?? const <String>{},
+      ),
       onSelected: (item) {
         final parent = item.isFolder ? item.path : item.parentPath;
-        _selectPartition(item.volume).then((_) => _load(parent));
+        unawaited(_openSavedLocation(volume: item.volume, path: parent));
       },
     );
   }
@@ -747,7 +806,9 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
     });
 
     final embeddedTab = widget.onBackAtRoot != null;
-    return PopScope(
+    return PocketLinkContentReveal(
+      revealId: 'files-browser',
+      child: PopScope(
       // Embedded Files delegates all Back decisions to the HomeScreen shell.
       // Keep this local fallback only for standalone FileManager routes.
       canPop: embeddedTab || (!_searchExpanded && _path.isEmpty),
@@ -848,9 +909,14 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
                   topInset: LayoutInsetsScope.of(context).topClearance,
                   bottomInset: LayoutInsetsScope.of(context).bottomClearance,
                   volumes: _volumes,
-                  recent: HomeActivityStore.instance.itemsForServer(widget.api.baseUrl)
-                      .where((item) => item.kind != 'track').take(5).toList(growable: false),
-                  favorites: HomeActivityStore.instance.favoritesForServer(widget.api.baseUrl),
+                  recent: HomeActivityStore.instance.itemsForServer(
+                    widget.api.baseUrl,
+                    availableVolumeIds: _availableVolumeIds,
+                  ).where((item) => item.kind != 'track').take(5).toList(growable: false),
+                  favorites: HomeActivityStore.instance.favoritesForServer(
+                    widget.api.baseUrl,
+                    availableVolumeIds: _availableVolumeIds,
+                  ),
                   lastPath: _browserState.stateFor(_stateKey).path,
                   lastVolume: _browserState.stateFor(_stateKey).selectedVolume,
                   onOpenInternal: () => _selectPartition(null),
@@ -858,15 +924,18 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
                   onOpenVolume: (volume) => _selectPartition(volume),
                   onOpenLastLocation: () {
                     final saved = _browserState.stateFor(_stateKey);
-                    _selectPartition(saved.selectedVolume).then((_) => _load(saved.path));
+                    unawaited(_openSavedLocation(
+                      volume: saved.selectedVolume,
+                      path: saved.path,
+                    ));
                   },
                   onOpenRecent: (item) {
                     final parent = item.isFolder ? item.path : item.parentPath;
-                    _selectPartition(item.volume).then((_) => _load(parent));
+                    unawaited(_openSavedLocation(volume: item.volume, path: parent));
                   },
                   onOpenFavorite: (item) {
                     final parent = item.isFolder ? item.path : item.parentPath;
-                    _selectPartition(item.volume).then((_) => _load(parent));
+                    unawaited(_openSavedLocation(volume: item.volume, path: parent));
                   },
                   onBrowseCategory: (category) {
                     setState(() => _category = category);
@@ -997,7 +1066,7 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
           ],
         )
       ),
-    );
+    ));
   }
 
 }

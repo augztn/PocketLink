@@ -39,6 +39,84 @@ void main() {
       expect(store.itemsForServer('http://server-a:8000').length, 2);
     });
 
+    test('hides disconnected-volume recents without deleting saved history', () async {
+      final store = HomeActivityStore.instance;
+      await store.recordFolder(
+        serverUrl: 'http://server-a:8000',
+        path: 'Documents',
+      );
+      await store.recordFile(
+        serverUrl: 'http://server-a:8000',
+        title: 'USB photo.jpg',
+        path: 'Pictures/USB photo.jpg',
+        volume: 'usb-c3fd3ec2a271adaa',
+      );
+
+      final allHistory = store.itemsForServer('http://server-a:8000');
+      final whileDisconnected = store.itemsForServer(
+        'http://server-a:8000',
+        availableVolumeIds: const <String>{},
+      );
+      final afterReconnect = store.itemsForServer(
+        'http://server-a:8000',
+        availableVolumeIds: const <String>{'usb-c3fd3ec2a271adaa'},
+      );
+
+      expect(allHistory, hasLength(2));
+      expect(whileDisconnected.map((item) => item.path), ['Documents']);
+      expect(afterReconnect, hasLength(2));
+    });
+
+    test('filters disconnected-volume favorites and play counts without deleting history', () async {
+      final store = HomeActivityStore.instance;
+      await store.toggleFavorite(
+        serverUrl: 'http://server-a:8000',
+        title: 'USB folder',
+        path: 'Music',
+        isFolder: true,
+        volume: 'usb-old',
+      );
+      await store.recordTrack(
+        serverUrl: 'http://server-a:8000',
+        title: 'USB track',
+        path: 'Music/USB track.flac',
+        volume: 'usb-old',
+      );
+
+      expect(
+        store.favoritesForServer(
+          'http://server-a:8000',
+          availableVolumeIds: const <String>{},
+        ),
+        isEmpty,
+      );
+      expect(
+        store.mostPlayedForServer(
+          'http://server-a:8000',
+          availableVolumeIds: const <String>{},
+        ),
+        isEmpty,
+      );
+      expect(
+        store.favoritesForServer(
+          'http://server-a:8000',
+          availableVolumeIds: const <String>{'usb-old'},
+        ),
+        hasLength(1),
+      );
+      expect(
+        store.mostPlayedForServer(
+          'http://server-a:8000',
+          availableVolumeIds: const <String>{'usb-old'},
+        ),
+        hasLength(1),
+      );
+
+      await store.load();
+      expect(store.favoritesForServer('http://server-a:8000'), hasLength(1));
+      expect(store.mostPlayedForServer('http://server-a:8000'), hasLength(1));
+    });
+
     test('persists file and folder favorites per server and toggles them', () async {
       final store = HomeActivityStore.instance;
       await store.toggleFavorite(

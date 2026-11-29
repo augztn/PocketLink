@@ -68,15 +68,34 @@ class HomeActivityStore extends ChangeNotifier {
   List<HomeActivityItem> _items = const [];
   List<HomeActivityItem> _favorites = const [];
 
-  List<HomeActivityItem> favoritesForServer(String serverUrl) =>
-      _favorites.where((item) => item.serverUrl == serverUrl).toList(growable: false);
+  List<HomeActivityItem> favoritesForServer(
+    String serverUrl, {
+    Set<String>? availableVolumeIds,
+  }) =>
+      _favorites.where((item) =>
+          item.serverUrl == serverUrl &&
+          _hasAvailableVolume(item.volume, availableVolumeIds)).toList(growable: false);
 
   bool isFavorite({required String serverUrl, required String path, String? volume}) =>
       _favorites.any((item) => item.serverUrl == serverUrl && item.path == path && item.volume == volume);
   Future<void> _writeQueue = Future<void>.value();
 
-  List<HomeActivityItem> itemsForServer(String serverUrl) =>
-      _items.where((item) => item.serverUrl == serverUrl).toList(growable: false);
+  static bool _hasAvailableVolume(
+    String? volume,
+    Set<String>? availableVolumeIds,
+  ) =>
+      volume == null ||
+      volume == 'internal' ||
+      availableVolumeIds == null ||
+      availableVolumeIds.contains(volume);
+
+  List<HomeActivityItem> itemsForServer(
+    String serverUrl, {
+    Set<String>? availableVolumeIds,
+  }) =>
+      _items.where((item) =>
+          item.serverUrl == serverUrl &&
+          _hasAvailableVolume(item.volume, availableVolumeIds)).toList(growable: false);
 
   Future<void> load() async {
     await _writeQueue;
@@ -152,8 +171,13 @@ class HomeActivityStore extends ChangeNotifier {
     volume: volume, incrementPlayCount: true,
   );
 
-  List<HomeActivityPlayCount> mostPlayedForServer(String serverUrl) =>
-      _playCounts.where((item) => item.serverUrl == serverUrl).toList()
+  List<HomeActivityPlayCount> mostPlayedForServer(
+    String serverUrl, {
+    Set<String>? availableVolumeIds,
+  }) =>
+      _playCounts.where((item) =>
+          item.serverUrl == serverUrl &&
+          _hasAvailableVolume(item.volume, availableVolumeIds)).toList()
         ..sort((a, b) => b.count.compareTo(a.count));
 
   static const _playCountsKey = 'home_track_play_counts_v1';
