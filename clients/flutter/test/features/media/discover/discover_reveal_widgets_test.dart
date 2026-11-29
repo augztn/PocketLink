@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pocketlink_client/core/settings/app_settings.dart';
 import 'package:pocketlink_client/features/media/discover/discover_reveal_widgets.dart';
 
 void main() {
-  setUp(() {
-    AppSettings.instance.setDiscoverMotion(true);
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.instance.setDiscoverMotion(true);
   });
 
   testWidgets('shelf reveals only after entering the viewport', (tester) async {
