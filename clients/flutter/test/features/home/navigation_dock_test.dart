@@ -6,6 +6,38 @@ import 'package:pocketlink_client/features/home/navigation_dock.dart';
 import 'package:pocketlink_client/features/media/now_playing_overlay_controller.dart';
 
 void main() {
+
+  test('persistent chrome follows dashboard routes and hides for immersive media flows', () {
+    final observer = PocketLinkNavigationObserver();
+    final dashboard = MaterialPageRoute<void>(
+      settings: const RouteSettings(name: PocketLinkRouteNames.dashboard),
+      builder: (_) => const SizedBox.shrink(),
+    );
+    final settings = MaterialPageRoute<void>(
+      settings: const RouteSettings(name: PocketLinkRouteNames.settings),
+      builder: (_) => const SizedBox.shrink(),
+    );
+    final photoViewer = MaterialPageRoute<void>(
+      settings: const RouteSettings(
+        name: PocketLinkRouteNames.fullScreenPhotoViewer,
+      ),
+      builder: (_) => const SizedBox.shrink(),
+    );
+
+    observer.didPush(dashboard, null);
+    expect(observer.shouldShowPersistentChrome, isTrue);
+
+    observer.didPush(settings, dashboard);
+    expect(observer.shouldShowPersistentChrome, isTrue);
+
+    observer.didPush(photoViewer, settings);
+    expect(observer.hasImmersiveRouteInStack, isTrue);
+    expect(observer.shouldShowPersistentChrome, isFalse);
+
+    observer.didPop(photoViewer, settings);
+    expect(observer.shouldShowPersistentChrome, isTrue);
+  });
+
   testWidgets(
     'three navigation tabs are centered in equal slots with one active lens',
     (tester) async {
