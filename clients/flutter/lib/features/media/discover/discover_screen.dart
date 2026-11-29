@@ -34,6 +34,7 @@ import 'discover_recently_played_store.dart';
 import 'discover_speed_dial_store.dart';
 import 'discover_home_feed_store.dart';
 import 'discover_moods_screen.dart';
+import 'discover_hero_widgets.dart';
 
 class _DiscoverShelf {
   const _DiscoverShelf(this.title, this.tracks, {this.items = const []});
@@ -111,6 +112,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   Timer? _spotlightAutoAdvanceTimer;
   final ValueNotifier<double> _heroScrollProgress = ValueNotifier(0);
   int _spotlightPage = _spotlightInitialPage;
+  bool _gachaRolling = false;
   late String _lastRegion;
   late bool _lastLocalLossless;
 
@@ -136,10 +138,15 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _lastLocalLossless = AppSettings.instance.discoverLocalLossless;
     _scrollController.addListener(_onDiscoverScroll);
     AppSettings.instance.addListener(_onSettingsChanged);
+    PersistentAudioPlayer.instance.addListener(_onPersistentPlayerChanged);
     _loadHome();
     _startSpotlightAutoAdvance();
     unawaited(_loadRecentlyPlayed());
     unawaited(_loadSpeedDial());
+  }
+
+  void _onPersistentPlayerChanged() {
+    if (mounted) setState(() {});
   }
 
   void _syncShimmerMotion() {
@@ -438,6 +445,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     WidgetsBinding.instance.removeObserver(this);
     _resolverGeneration++;
     AppSettings.instance.removeListener(_onSettingsChanged);
+    PersistentAudioPlayer.instance.removeListener(_onPersistentPlayerChanged);
     _scrollController.removeListener(_onDiscoverScroll);
     _scrollController.dispose();
     _spotlightAutoAdvanceTimer?.cancel();
@@ -1621,20 +1629,121 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     );
   }
 
-  void _playRandomSpotlight() {
-    final tracks = _spotlightTracks;
-    if (tracks.isEmpty) return;
-    final selected = tracks[math.Random().nextInt(tracks.length)];
-    _play(selected, queueOverride: tracks);
+  List<DiscoverTrack> get _gachaTracks {
+    final candidates = <DiscoverTrack>[
+      ..._spotlightTracks,
+      ..._recentlyPlayed,
+      ..._listeningPicks,
+      ..._speedDial,
+    ];
+    final seen = <String>{};
+    return candidates
+        .where((track) =>
+            track.videoId.isNotEmpty &&
+            track.thumbnailUrl.isNotEmpty &&
+            seen.add(track.videoId))
+        .take(24)
+        .toList(growable: false);
   }
 
-  int get _spotlightPageCount =>
-      _spotlightTracks.length + (_speedDial.isEmpty ? 0 : 1);
+  List<DiscoverHeroSlideData> get _spotlightSlides {
+    final slides = <DiscoverHeroSlideData>[];
+    if (_speedDial.isNotEmpty) {
+      slides.add(DiscoverHeroSlideData(
+        kind: DiscoverHeroSlideKind.speedDial,
+        queue: _speedDial,
+      ));
+    }
+    final gacha = _gachaTracks;
+    if (gacha.isNotEmpty) {
+      slides.add(DiscoverHeroSlideData(
+        kind: DiscoverHeroSlideKind.gacha,
+        queue: gacha,
+      ));
+    }
 
-  void _playRandomSpeedDial() {
-    if (_speedDial.isEmpty) return;
-    final selected = _speedDial[math.Random().nextInt(_speedDial.length)];
-    _play(selected, queueOverride: _speedDial);
+    final current = PersistentAudioPlayer.instance.currentItem;
+    if (current != null && (current.artworkUrl?.isNotEmpty ?? false)) {
+      final track = DiscoverTrack(
+        videoId: current.lyricsVideoId ?? current.path,
+        title: current.title,
+        artist: current.artist ?? 'Now Playing',
+        durationText: current.durationText,
+        thumbnailUrl: current.artworkUrl!,
+      );
+      slides.add(DiscoverHeroSlideData(
+        kind: DiscoverHeroSlideKind.nowPlaying,
+        track: track,
+        queue: [track],
+        label: 'NOW PLAYING',
+        title: track.title,
+        ctaLabel: PersistentAudioPlayer.instance.isPlaying ? 'Pause' : 'Play',
+      ));
+    }
+
+    for (final track in _listeningPicks.take(2)) {
+      slides.add(DiscoverHeroSlideData(
+        kind: DiscoverHeroSlideKind.editorial,
+        track: track,
+        queue: _listeningPicks,
+        label: 'BECAUSE YOU LISTEN TO ' + track.artist.toUpperCase(),
+        title: track.title,
+        ctaLabel: 'Play',
+      ));
+    }
+
+    for (final shelf in _homeShelves) {
+      DiscoverHomeItem? artist;
+      for (final item in shelf.items) {
+        if (item.type == DiscoverHomeItemType.artist &&
+            item.browseId.isNotEmpty &&
+            item.thumbnailUrl.isNotEmpty) {
+          artist = item;
+          break;
+        }
+      }
+      if (artist != null) {
+        slides.add(DiscoverHeroSlideData(
+          kind: DiscoverHeroSlideKind.artist,
+          track: DiscoverTrack(
+            videoId: artist.videoId,
+            title: artist.title,
+            artist: artist.subtitle.isEmpty ? 'Artist' : artist.subtitle,
+            thumbnailUrl: artist.thumbnailUrl,
+          ),
+          label: 'ARTIST SPOTLIGHT',
+          title: artist.title,
+          ctaLabel: 'View',
+          artistItem: artist,
+          artistItems: shelf.items,
+        ));
+        break;
+      }
+    }
+
+    if (slides.isEmpty && _spotlightTracks.isNotEmpty) {
+      final track = _spotlightTracks.first;
+      slides.add(DiscoverHeroSlideData(
+        kind: DiscoverHeroSlideKind.editorial,
+        track: track,
+        queue: _spotlightTracks,
+        label: 'CONTINUE LISTENING',
+        title: track.title,
+      ));
+    }
+    return slides;
+  }
+
+  int get _spotlightPageCount => _spotlightSlides.length;
+
+  void _onGachaRollingChanged(bool rolling) {
+    _gachaRolling = rolling;
+    if (rolling) {
+      _spotlightAutoAdvanceTimer?.cancel();
+      _spotlightAutoAdvanceTimer = null;
+    } else {
+      _startSpotlightAutoAdvance();
+    }
   }
 
   void _openSpeedDialSheet() {
@@ -1646,85 +1755,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) => DraggableScrollableSheet(
-        initialChildSize: .84,
-        minChildSize: .5,
-        maxChildSize: .95,
+        initialChildSize: .88,
+        minChildSize: .58,
+        maxChildSize: .96,
         expand: false,
         builder: (context, scrollController) => Material(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          color: const Color(0xFF0E0E10),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           clipBehavior: Clip.antiAlias,
-          child: Column(
-            children: [
-              Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(top: 12, bottom: 14),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: .35),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 0, 16, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Speed Dial',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      '${tracks.length} saved',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      tooltip: 'Shuffle Speed Dial',
-                      onPressed: () {
-                        Navigator.of(sheetContext).pop();
-                        _playRandomSpeedDial();
-                      },
-                      icon: const Icon(Icons.shuffle_rounded),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: ListView.separated(
-                  controller: scrollController,
-                  padding: const EdgeInsets.only(bottom: 24),
-                  itemCount: tracks.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, indent: 78),
-                  itemBuilder: (context, index) {
-                    final track = tracks[index];
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
-                      leading: _art(track, size: 48, radius: 10),
-                      title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(track.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        _play(track, queueOverride: tracks);
-                      },
-                      trailing: IconButton(
-                        tooltip: 'Remove from Speed Dial',
-                        onPressed: () {
-                          _toggleSpeedDial(track);
-                          Navigator.of(sheetContext).pop();
-                        },
-                        icon: const Icon(Icons.remove_circle_outline_rounded),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
+          child: DiscoverSpeedDialSheet(
+            tracks: tracks,
+            onPlay: (track) async => _play(track, queueOverride: tracks),
+            onRemove: _toggleSpeedDial,
           ),
         ),
       ),
@@ -1737,13 +1779,14 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _spotlightAutoAdvanceTimer?.cancel();
     if (!mounted || !_appResumed) return;
     _spotlightAutoAdvanceTimer = Timer.periodic(
-      const Duration(milliseconds: 5000),
+      const Duration(milliseconds: 6000),
       (_) {
         final pageCount = _spotlightPageCount;
         if (!mounted ||
             !_appResumed ||
             ModalRoute.of(context)?.isCurrent == false ||
             _spotlightUserDragging ||
+            _gachaRolling ||
             pageCount < 2 ||
             !hasSinglePageControllerClient(_spotlightPageController) ||
             (_scrollController.hasClients && _scrollController.offset > 48)) {
@@ -1754,181 +1797,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           next,
           duration: Duration(milliseconds: AppSettings.instance.discoverMotionDurationMs),
           curve: const Cubic(0.32, 0, 0.15, 1),
-        );
-      },
-    );
-  }
-
-  Widget _speedDialHeroPage() {
-    final tracks = _speedDial;
-    final cover = tracks.first;
-    return Material(
-      color: const Color(0xFF08090C),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          _art(cover, size: double.infinity, radius: 0, fit: BoxFit.cover),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0xB8000000),
-                  Color(0x20000000),
-                  Color(0x3A000000),
-                  Color(0xF0000000),
-                ],
-                stops: [0, .30, .52, 1],
-              ),
-            ),
-          ),
-          Positioned(
-            top: 84,
-            right: 30,
-            child: Row(
-              children: [
-                for (final track in tracks.take(3))
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.white.withValues(alpha: .7), width: 1.2),
-                        boxShadow: const [
-                          BoxShadow(color: Colors.black45, blurRadius: 14, offset: Offset(0, 5)),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: _art(track, size: 58, radius: 0, fit: BoxFit.cover),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Positioned(
-            left: 36,
-            right: 28,
-            bottom: 62,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'YOUR SPEED DIAL',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: Colors.white.withValues(alpha: .72),
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.35,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Your saved tracks',
-                  maxLines: 2,
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    height: 1.04,
-                    letterSpacing: -.7,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  '${tracks.length} pinned songs, ready when you are',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.white.withValues(alpha: .68),
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                const SizedBox(height: 15),
-                Row(
-                  children: [
-                    FilledButton.icon(
-                      onPressed: _openSpeedDialSheet,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: .88),
-                        foregroundColor: const Color(0xFF202124),
-                        minimumSize: const Size(0, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        shape: const StadiumBorder(),
-                      ),
-                      icon: const Icon(Icons.queue_music_rounded, size: 18),
-                      label: const Text('Open Speed Dial', style: TextStyle(fontWeight: FontWeight.w700)),
-                    ),
-                    const SizedBox(width: 10),
-                    IconButton(
-                      tooltip: 'Shuffle Speed Dial',
-                      onPressed: _playRandomSpeedDial,
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: .16),
-                        foregroundColor: Colors.white,
-                        fixedSize: const Size(38, 38),
-                      ),
-                      icon: const Icon(Icons.shuffle_rounded, size: 18),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _spotlightMediaMotion(int index, Widget child) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([
-        _spotlightPageController,
-        AppSettings.instance,
-      ]),
-      child: child,
-      builder: (context, content) {
-        if (!AppSettings.instance.discoverMotion) return content!;
-        final page = safePageControllerPage(
-          _spotlightPageController,
-          index.toDouble(),
-        );
-        final distance = (index - page).clamp(-1.0, 1.0).toDouble();
-        final progress = distance.abs();
-        final width = MediaQuery.sizeOf(context).width;
-        return Transform.translate(
-          offset: Offset(distance * width * .18, 0),
-          child: Transform.scale(
-            alignment: Alignment.center,
-            scale: 1 + progress * .36,
-            child: content,
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _spotlightTextMotion(int index, Widget child) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([
-        _spotlightPageController,
-        AppSettings.instance,
-      ]),
-      child: child,
-      builder: (context, content) {
-        if (!AppSettings.instance.discoverMotion) return content!;
-        final page = safePageControllerPage(
-          _spotlightPageController,
-          index.toDouble(),
-        );
-        final distance = (index - page).clamp(-1.0, 1.0).toDouble();
-        final progress = distance.abs();
-        final width = MediaQuery.sizeOf(context).width;
-        final opacity = (1 - progress * 1.9).clamp(0.0, 1.0).toDouble();
-        return Transform.translate(
-          offset: Offset(distance * width * .60, 0),
-          child: Opacity(opacity: opacity, child: content),
         );
       },
     );
@@ -2021,14 +1889,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   Widget _spotlightHero() {
-    final tracks = _spotlightTracks;
-    final pageCount = _spotlightPageCount;
+    final slides = _spotlightSlides;
+    final pageCount = slides.length;
     if (pageCount == 0) return const SliverToBoxAdapter();
 
     final activePage = ((_spotlightPage - _spotlightInitialPage) % pageCount + pageCount) % pageCount;
-    final heroHeight = (MediaQuery.sizeOf(context).height * .60)
-        .clamp(420.0, 460.0)
-        .toDouble();
+    const heroHeight = 430.0;
     return SliverToBoxAdapter(
       child: SizedBox(
         height: heroHeight,
@@ -2051,160 +1917,76 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               return false;
             },
             child: PageView.builder(
-            controller: _spotlightPageController,
-            physics: pageCount <= 1
-                ? const NeverScrollableScrollPhysics()
-                : const PageScrollPhysics(),
-            onPageChanged: (index) {
-              if (!mounted) return;
-              if (index != _spotlightPage) {
-                setState(() => _spotlightPage = index);
-              }
-              if (!_spotlightUserDragging) _startSpotlightAutoAdvance();
-            },
-            itemBuilder: (context, index) {
-              final pageIndex =
-                  ((index - _spotlightInitialPage) % pageCount + pageCount) % pageCount;
-              if (_speedDial.isNotEmpty && pageIndex == tracks.length) {
-                return _spotlightPageMotion(index, _speedDialHeroPage());
-              }
-              final track = tracks[pageIndex];
-              return _spotlightPageMotion(index, Material(
-                color: const Color(0xFF08090C),
-                child: InkWell(
-                  onTap: () => _play(track, queueOverride: tracks),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      _spotlightMediaMotion(
-                        index,
-                        _art(
-                          track,
-                          size: double.infinity,
-                          radius: 0,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Color(0xB8000000),
-                              Color(0x17000000),
-                              Color(0x28000000),
-                              Color(0xF0000000),
-                            ],
-                            stops: [0, .30, .52, 1],
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        left: 36,
-                        right: 28,
-                        bottom: 62,
-                        child: _spotlightTextMotion(
-                          index,
-                          Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'CONTINUE LISTENING',
-                              maxLines: 1,
-                              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                color: Colors.white.withValues(alpha: .72),
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.35,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              track.title,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                height: 1.04,
-                                letterSpacing: -.7,
-                              ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              track.artist,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Colors.white.withValues(alpha: .68),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 15),
-                            Row(
-                              children: [
-                                FilledButton.icon(
-                                  onPressed: () => _play(track, queueOverride: tracks),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: Colors.white.withValues(alpha: .88),
-                                    foregroundColor: const Color(0xFF202124),
-                                    minimumSize: const Size(0, 36),
-                                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                                    shape: const StadiumBorder(),
-                                  ),
-                                  icon: const Icon(Icons.play_arrow_rounded, size: 19),
-                                  label: const Text(
-                                    'Play',
-                                    style: TextStyle(fontWeight: FontWeight.w700),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                if (tracks.length > 1)
-                                  IconButton(
-                                    tooltip: 'Shuffle featured tracks',
-                                    onPressed: _playRandomSpotlight,
-                                    style: IconButton.styleFrom(
-                                      backgroundColor: Colors.white.withValues(alpha: .16),
-                                      foregroundColor: Colors.white,
-                                      fixedSize: const Size(38, 38),
-                                    ),
-                                    icon: const Icon(Icons.shuffle_rounded, size: 18),
-                                  ),
-                              ],
-                            ),
-                          ],
-                          ),
-                        ),
-                      ),
-                      if (pageCount > 1)
-                        Positioned(
-                          top: 18,
-                          right: 20,
-                          child: Row(
-                            children: List.generate(pageCount, (dotIndex) {
-                              final selected = dotIndex == activePage;
-                              return AnimatedContainer(
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeOutCubic,
-                                margin: const EdgeInsets.only(left: 4),
-                                width: selected ? 18 : 5,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? Colors.white.withValues(alpha: .9)
-                                      : Colors.white.withValues(alpha: .38),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                              );
-                            }),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                ));
-            },
+              controller: _spotlightPageController,
+              physics: pageCount <= 1
+                  ? const NeverScrollableScrollPhysics()
+                  : const PageScrollPhysics(),
+              onPageChanged: (index) {
+                if (!mounted) return;
+                if (index != _spotlightPage) {
+                  setState(() => _spotlightPage = index);
+                }
+                if (!_spotlightUserDragging) _startSpotlightAutoAdvance();
+              },
+              itemBuilder: (context, index) {
+                final pageIndex =
+                    ((index - _spotlightInitialPage) % pageCount + pageCount) % pageCount;
+                final slide = slides[pageIndex];
+                Widget page;
+                switch (slide.kind) {
+                  case DiscoverHeroSlideKind.speedDial:
+                    page = DiscoverHeroSpeedDialSlide(
+                      tracks: slide.queue,
+                      onSummon: _openSpeedDialSheet,
+                    );
+                    break;
+                  case DiscoverHeroSlideKind.gacha:
+                    page = DiscoverHeroGachaSlide(
+                      tracks: slide.queue,
+                      onRollingChanged: _onGachaRollingChanged,
+                      onPlay: (track) => _play(track, queueOverride: slide.queue),
+                    );
+                    break;
+                  case DiscoverHeroSlideKind.editorial:
+                    final track = slide.track!;
+                    page = DiscoverHeroEditorialSlide(
+                      track: track,
+                      label: slide.label,
+                      title: slide.title,
+                      ctaLabel: slide.ctaLabel,
+                      onTap: () => _play(track, queueOverride: slide.queue),
+                    );
+                    break;
+                  case DiscoverHeroSlideKind.artist:
+                    final track = slide.track!;
+                    page = DiscoverHeroEditorialSlide(
+                      track: track,
+                      label: slide.label,
+                      title: slide.title,
+                      ctaLabel: slide.ctaLabel,
+                      onTap: () => _openHomeItem(slide.artistItem!, slide.artistItems),
+                    );
+                    break;
+                  case DiscoverHeroSlideKind.nowPlaying:
+                    final player = PersistentAudioPlayer.instance;
+                    final track = slide.track!;
+                    page = DiscoverHeroEditorialSlide(
+                      track: track,
+                      label: slide.label,
+                      title: slide.title,
+                      ctaLabel: player.isPlaying ? 'Pause' : 'Play',
+                      onTap: () {
+                        if (player.isPlaying) {
+                          player.player.pause();
+                        } else {
+                          player.player.play();
+                        }
+                      },
+                    );
+                    break;
+                }
+                return _spotlightPageMotion(index, page);
+              },
             ),
           ),
           builder: (context, progress, child) {
@@ -2734,7 +2516,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         _listeningPicks.isNotEmpty;
     final hasHomeContent = hasTracks || _homeShelves.isNotEmpty || hasPersonalContent;
     final showSpotlightHero = AppSettings.instance.discoverSpotlight &&
-        (_spotlightTracks.isNotEmpty || _speedDial.isNotEmpty) &&
+        _spotlightSlides.isNotEmpty &&
         (_homeShelves.isNotEmpty ||
             _sectionTitle == 'Top charts in India' ||
             _sectionTitle.startsWith('Discover in '));

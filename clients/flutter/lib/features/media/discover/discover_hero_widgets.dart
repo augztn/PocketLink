@@ -1,0 +1,747 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../now_playing_artwork_palette.dart';
+import 'discover_models.dart';
+import 'discover_thumbnail_cache.dart';
+
+enum DiscoverHeroSlideKind { speedDial, gacha, editorial, artist, nowPlaying }
+
+class DiscoverHeroSlideData {
+  const DiscoverHeroSlideData({
+    required this.kind,
+    this.track,
+    this.queue = const [],
+    this.label = '',
+    this.title = '',
+    this.ctaLabel = 'Play',
+    this.artistItem,
+    this.artistItems = const [],
+  });
+
+  final DiscoverHeroSlideKind kind;
+  final DiscoverTrack? track;
+  final List<DiscoverTrack> queue;
+  final String label;
+  final String title;
+  final String ctaLabel;
+  final DiscoverHomeItem? artistItem;
+  final List<DiscoverHomeItem> artistItems;
+}
+
+Widget _heroArtwork(DiscoverTrack track, {double radius = 16, BoxFit fit = BoxFit.cover}) {
+  final url = track.thumbnailUrl.trim();
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(radius),
+    child: url.isEmpty
+        ? const ColoredBox(
+            color: Color(0xFF25262B),
+            child: Center(child: Icon(Icons.music_note_rounded, color: Colors.white54)),
+          )
+        : DiscoverThumbnail(
+            url: DiscoverThumbnailCache.urlForSize(url, 544),
+            cacheWidth: 544,
+            fit: fit,
+            fallback: const ColoredBox(color: Color(0xFF25262B)),
+            errorFallback: const ColoredBox(
+              color: Color(0xFF25262B),
+              child: Center(child: Icon(Icons.music_note_rounded, color: Colors.white54)),
+            ),
+          ),
+  );
+}
+
+class DiscoverHeroEditorialSlide extends StatelessWidget {
+  const DiscoverHeroEditorialSlide({
+    required this.track,
+    required this.label,
+    required this.title,
+    required this.ctaLabel,
+    required this.onTap,
+    super.key,
+  });
+
+  final DiscoverTrack track;
+  final String label;
+  final String title;
+  final String ctaLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFF000000),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _heroArtwork(track, radius: 0),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xA6000000),
+                  Color(0x12000000),
+                  Color(0x26000000),
+                  Color(0xFF000000),
+                ],
+                stops: [0, .28, .58, 1],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 42,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: Colors.white.withValues(alpha: .72),
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.05,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
+                    fontSize: 24,
+                    height: 1.04,
+                    letterSpacing: -.55,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _HeroPill(label: ctaLabel, icon: ctaLabel.toLowerCase().contains('pause')
+                    ? Icons.pause_rounded
+                    : ctaLabel.toLowerCase().contains('view')
+                        ? Icons.arrow_forward_rounded
+                        : Icons.play_arrow_rounded, onTap: onTap),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class DiscoverHeroSpeedDialSlide extends StatelessWidget {
+  const DiscoverHeroSpeedDialSlide({
+    required this.tracks,
+    required this.onSummon,
+    super.key,
+  });
+
+  final List<DiscoverTrack> tracks;
+  final VoidCallback onSummon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFF08090C),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRect(
+            child: Transform.rotate(
+              angle: -.24,
+              scale: 1.28,
+              child: GridView.builder(
+                padding: const EdgeInsets.all(8),
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 9,
+                  mainAxisSpacing: 9,
+                ),
+                itemCount: math.max(15, tracks.length * 3),
+                itemBuilder: (context, index) {
+                  final track = tracks[index % tracks.length];
+                  return _heroArtwork(track, radius: 16);
+                },
+              ),
+            ),
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment.topRight,
+                radius: 1.2,
+                colors: [Color(0x30000000), Color(0xB8000000), Color(0xFF000000)],
+                stops: [0, .58, 1],
+              ),
+            ),
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x45000000), Color(0x18000000), Color(0xFF000000)],
+                stops: [0, .38, 1],
+              ),
+            ),
+          ),
+          Positioned(
+            right: 16,
+            top: 185,
+            child: IgnorePointer(
+              child: Text(
+                '››',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .28),
+                  fontSize: 28,
+                  fontWeight: FontWeight.w300,
+                  letterSpacing: -5,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 42,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'YOUR MUSIC, ONE TAP AWAY',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: Colors.white.withValues(alpha: .72),
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.05,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Summon speed dial',
+                  maxLines: 2,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
+                    fontSize: 26,
+                    height: 1.04,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.6,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _HeroPill(label: 'Summon', icon: Icons.arrow_forward_rounded, onTap: onSummon),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class DiscoverHeroGachaSlide extends StatefulWidget {
+  const DiscoverHeroGachaSlide({
+    required this.tracks,
+    required this.onPlay,
+    required this.onRollingChanged,
+    super.key,
+  });
+
+  final List<DiscoverTrack> tracks;
+  final Future<void> Function(DiscoverTrack track) onPlay;
+  final ValueChanged<bool> onRollingChanged;
+
+  @override
+  State<DiscoverHeroGachaSlide> createState() => _DiscoverHeroGachaSlideState();
+}
+
+class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
+  late final FixedExtentScrollController _wheelController;
+  final math.Random _random = math.Random();
+  final Map<String, List<Color>> _paletteCache = {};
+  int _wheelIndex = 0;
+  bool _rolling = false;
+  DiscoverTrack? _landed;
+  List<Color> _ambient = const [Color(0xFF7047A5), Color(0xFF241B36), Color(0xFF08080B)];
+
+  @override
+  void initState() {
+    super.initState();
+    _wheelController = FixedExtentScrollController();
+    if (widget.tracks.isNotEmpty) _setAmbient(widget.tracks.first, extract: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant DiscoverHeroGachaSlide oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.tracks.isNotEmpty &&
+        widget.tracks.isNotEmpty &&
+        oldWidget.tracks.first.videoId != widget.tracks.first.videoId) {
+      _landed = null;
+      _setAmbient(widget.tracks.first, extract: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _wheelController.dispose();
+    super.dispose();
+  }
+
+  void _setAmbient(DiscoverTrack track, {bool extract = false}) {
+    final fallback = NowPlayingArtworkPalette.fallback(
+      title: track.title,
+      folderName: track.artist,
+      path: track.videoId,
+    );
+    if (mounted) setState(() => _ambient = _paletteCache[track.videoId] ?? fallback);
+    if (!extract || track.thumbnailUrl.isEmpty || _paletteCache.containsKey(track.videoId)) return;
+    final id = track.videoId;
+    unawaited(DiscoverThumbnailCache.load(
+      DiscoverThumbnailCache.urlForSize(track.thumbnailUrl, 160),
+    ).then((bytes) async {
+      if (bytes == null) return;
+      final colors = await NowPlayingArtworkPalette.extract(bytes);
+      if (colors == null) return;
+      _paletteCache[id] = colors;
+      if (mounted && widget.tracks.any((item) => item.videoId == id)) {
+        setState(() => _ambient = colors);
+      }
+    }));
+  }
+
+  Future<void> _roll() async {
+    if (_rolling || widget.tracks.isEmpty) return;
+    setState(() {
+      _rolling = true;
+      _landed = null;
+    });
+    widget.onRollingChanged(true);
+    final current = _wheelController.hasClients ? _wheelController.selectedItem : _wheelIndex;
+    final target = current + 12 + _random.nextInt(5);
+    final selected = widget.tracks[target % widget.tracks.length];
+    try {
+      await _wheelController.animateToItem(
+        target,
+        duration: const Duration(milliseconds: 2200),
+        curve: Curves.easeOutCubic,
+      );
+    } catch (_) {
+      if (!mounted) return;
+    }
+    if (!mounted) return;
+    _wheelIndex = target;
+    setState(() {
+      _rolling = false;
+      _landed = selected;
+    });
+    widget.onRollingChanged(false);
+    _setAmbient(selected, extract: true);
+    await widget.onPlay(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tracks = widget.tracks;
+    if (tracks.isEmpty) return const SizedBox.shrink();
+    final active = _landed ?? tracks[_wheelIndex % tracks.length];
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    return Material(
+      color: const Color(0xFF08080B),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 420),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [_ambient[0].withValues(alpha: .74), _ambient[1], _ambient[2]],
+              ),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            bottom: 0,
+            right: 0,
+            width: screenWidth * .57,
+            child: RepaintBoundary(
+              child: ListWheelScrollView.useDelegate(
+                controller: _wheelController,
+                itemExtent: 118,
+                perspective: .0028,
+                diameterRatio: 2.2,
+                offAxisFraction: .42,
+                squeeze: .92,
+                physics: const NeverScrollableScrollPhysics(),
+                onSelectedItemChanged: (index) {
+                  _wheelIndex = index;
+                  if (!_rolling) {
+                    final track = tracks[index % tracks.length];
+                    _setAmbient(track);
+                  }
+                },
+                childDelegate: ListWheelChildBuilderDelegate(
+                  builder: (context, index) {
+                    final track = tracks[index % tracks.length];
+                    final selected = index == _wheelIndex;
+                    return Center(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: selected ? 112 : 88,
+                        height: selected ? 112 : 88,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: selected ? Colors.white.withValues(alpha: .9) : Colors.white.withValues(alpha: .14),
+                            width: selected ? 2 : 1,
+                          ),
+                          boxShadow: selected
+                              ? const [BoxShadow(color: Colors.black54, blurRadius: 24, offset: Offset(0, 8))]
+                              : const [],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: _heroArtwork(track, radius: 0),
+                      ),
+                    );
+                  },
+                  childCount: null,
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: screenWidth * .49,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [_ambient[2].withValues(alpha: .05), _ambient[2].withValues(alpha: .92)],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: screenWidth * .405,
+            top: 176,
+            child: const Icon(Icons.play_arrow_rounded, size: 54, color: Color(0xFFFF6B78)),
+          ),
+          Positioned(
+            left: 20,
+            right: screenWidth * .52,
+            bottom: 42,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _rolling ? 'GACHA HERE!' : _landed == null ? 'GACHA HERE!' : 'NOW PLAYING',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: Colors.white.withValues(alpha: .72),
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  _rolling || _landed == null ? 'Random plays' : active.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: Colors.white,
+                    fontSize: 24,
+                    height: 1.04,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _HeroPill(
+                  label: _rolling ? 'rolling!!' : 'roll!!',
+                  icon: Icons.casino_rounded,
+                  onTap: _roll,
+                  enabled: !_rolling,
+                ),
+              ],
+            ),
+          ),
+          if (_landed != null && !_rolling)
+            Positioned(
+              top: 18,
+              left: 20,
+              child: Text(
+                active.artist,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.white70),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class DiscoverSpeedDialSheet extends StatefulWidget {
+  const DiscoverSpeedDialSheet({
+    required this.tracks,
+    required this.onPlay,
+    required this.onRemove,
+    super.key,
+  });
+
+  final List<DiscoverTrack> tracks;
+  final Future<void> Function(DiscoverTrack track) onPlay;
+  final ValueChanged<DiscoverTrack> onRemove;
+
+  @override
+  State<DiscoverSpeedDialSheet> createState() => _DiscoverSpeedDialSheetState();
+}
+
+class _DiscoverSpeedDialSheetState extends State<DiscoverSpeedDialSheet> {
+  final PageController _pageController = PageController();
+  final math.Random _random = math.Random();
+  int? _highlighted;
+  bool _picking = false;
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickRandom() async {
+    if (_picking || widget.tracks.isEmpty) return;
+    setState(() => _picking = true);
+    final selected = _random.nextInt(widget.tracks.length);
+    for (var step = 0; step < 7; step++) {
+      if (!mounted) return;
+      final index = step == 6 ? selected : _random.nextInt(widget.tracks.length);
+      setState(() => _highlighted = index);
+      final page = index ~/ 9;
+      if (_pageController.hasClients) {
+        await _pageController.animateToPage(
+          page,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+        );
+      }
+      await Future<void>.delayed(Duration(milliseconds: 75 + step * 22));
+    }
+    if (!mounted) return;
+    await widget.onPlay(widget.tracks[selected]);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pageCount = (widget.tracks.length / 9).ceil();
+    return Column(
+      children: [
+        Container(
+          width: 36,
+          height: 4,
+          margin: const EdgeInsets.only(top: 12, bottom: 16),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .3),
+            borderRadius: BorderRadius.circular(8),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 16, 12),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Your Speed Dial',
+                  style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800),
+                ),
+              ),
+              Text(
+                widget.tracks.length.toString() + ' saved',
+                style: const TextStyle(color: Colors.white60, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: PageView.builder(
+            controller: _pageController,
+            itemCount: pageCount,
+            itemBuilder: (context, page) {
+              final start = page * 9;
+              final end = math.min(start + 9, widget.tracks.length);
+              final pageTracks = widget.tracks.sublist(start, end);
+              return GridView.builder(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: .78,
+                ),
+                itemCount: pageTracks.length,
+                itemBuilder: (context, cell) {
+                  final index = start + cell;
+                  final track = pageTracks[cell];
+                  final highlighted = _highlighted == index;
+                  return AnimatedOpacity(
+                    duration: const Duration(milliseconds: 100),
+                    opacity: _highlighted == null || highlighted ? 1 : .28,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: _picking ? null : () async {
+                        await widget.onPlay(track);
+                        if (context.mounted) Navigator.of(context).pop();
+                      },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                _heroArtwork(track, radius: 14),
+                                if (highlighted)
+                                  DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(color: Colors.white, width: 2),
+                                    ),
+                                  ),
+                                Positioned(
+                                  right: 3,
+                                  top: 3,
+                                  child: Material(
+                                    color: Colors.black54,
+                                    shape: const CircleBorder(),
+                                    child: InkWell(
+                                      customBorder: const CircleBorder(),
+                                      onTap: _picking ? null : () => widget.onRemove(track),
+                                      child: const Padding(
+                                        padding: EdgeInsets.all(5),
+                                        child: Icon(Icons.remove_rounded, size: 15, color: Colors.white),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            track.artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white60, fontSize: 10),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (pageCount > 1)
+                Row(
+                  children: List.generate(pageCount, (index) => Container(
+                    width: 5,
+                    height: 5,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .5),
+                      shape: BoxShape.circle,
+                    ),
+                  )),
+                ),
+              if (pageCount > 1) const SizedBox(width: 14),
+              FilledButton.icon(
+                onPressed: _picking ? null : _pickRandom,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF17171A),
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                ),
+                icon: const Icon(Icons.casino_rounded, size: 18),
+                label: Text(_picking ? 'Picking...' : 'Random', style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeroPill extends StatelessWidget {
+  const _HeroPill({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.enabled = true,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: .86),
+      borderRadius: BorderRadius.circular(30),
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(30),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 17, color: const Color(0xFF19191C)),
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: const TextStyle(color: Color(0xFF19191C), fontWeight: FontWeight.w800, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
