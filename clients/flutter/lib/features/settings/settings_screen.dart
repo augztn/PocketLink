@@ -1013,7 +1013,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
       _visualSettingsSection(
-        'Element blur',
+        'Lyrics element blur',
         'lyrics inactive line blur focus soft dot',
         MochyCustomisationIsland(
           title: 'Lyrics element blur',
