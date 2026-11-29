@@ -597,8 +597,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'navigation': {
         'Navigation bar and dock': 'navigation dock tabs destinations visible hidden reorder',
         'Music button': 'browse music player shortcut button',
-        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',        'Floating FAB': 'floating action button fab shortcuts appearance',      },
-      'storage': {
+        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',        'Floating FAB': 'floating action button fab shortcuts appearance',      },      'storage': {
         'Download location': 'download directory folder location',
         'Concurrent downloads': 'concurrency simultaneous downloads',
         'Wi-Fi only': 'wifi mobile data network',
@@ -1197,8 +1196,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         Expanded(
           child: KeyedSubtree(            key: ValueKey('tablet-pane-${_selectedTabletCategory ?? 'empty'}-$_settingsSearchQuery'),
-            child: _tabletCategoryPage(_selectedTabletCategory),
-          ),
+            child: _tabletCategoryPage(_selectedTabletCategory),          ),
         ),
       ],
     );
@@ -1321,11 +1319,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   alignment: Alignment.centerLeft,
                                   child: Opacity(
                                     opacity: 1 - progress,
-                                    child: const Padding(
-                                      padding: EdgeInsets.only(left: 20),
-                                      child: Text(
-                                        'Settings',
-                                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(left: 8),
+                                      child: Row(
+                                        children: [
+                                          if (Navigator.of(context).canPop())
+                                            IconButton(
+                                              tooltip: 'Back',
+                                              onPressed: () => Navigator.of(context).maybePop(),
+                                              icon: const Icon(Icons.arrow_back_rounded),
+                                            ),
+                                          const SizedBox(width: 8),
+                                          const Text(
+                                            'Settings',
+                                            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -1797,8 +1806,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const Divider(height: 1),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      child: Column(                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Live appearance preview',
