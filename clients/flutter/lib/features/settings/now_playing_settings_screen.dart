@@ -4,6 +4,7 @@ import '../../core/settings/app_settings.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import 'music_shortcut_customization_screen.dart';
 import 'widgets/settings_components.dart';
+import 'mochy_customisation_previews.dart';
 
 class NowPlayingSettingsScreen extends StatefulWidget {
   const NowPlayingSettingsScreen({this.initialSearchQuery, this.onOpenTabletCategory, super.key});
@@ -240,6 +241,13 @@ class _NowPlayingSettingsScreenState extends State<NowPlayingSettingsScreen> {
                   onChanged: (value) {
                     if (value != null) settings.setNowPlayingPlayerStyle(value);
                   },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: MochyPlayerStyleCarousel(
+                  selected: settings.nowPlayingPlayerStyle,
+                  onSelected: settings.setNowPlayingPlayerStyle,
                 ),
               ),
             ]),
