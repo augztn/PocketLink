@@ -484,16 +484,19 @@ class SettingsTile extends StatelessWidget {
       );
 }
 
-/// Settings pages sit above the app-level mini-player, not the home dock.
+/// Keeps the final Settings row scrollable above the persistent dock and mini-player.
 double settingsListBottomPadding(
   BuildContext context, {
   bool? miniPlayerVisible,
 }) {
   final media = MediaQuery.of(context);
-  final visible = miniPlayerVisible ??
-      LayoutInsetsScope.maybeOf(context)?.hasActiveMiniPlayer ??
-      false;
-  return media.padding.bottom + (visible ? pocketLinkMiniPlayerHeight + 24.0 : 24.0);
+  final layoutInsets = LayoutInsetsScope.maybeOf(context);
+  if (layoutInsets != null) return layoutInsets.bottomClearance + 16.0;
+
+  final visible = miniPlayerVisible ?? false;
+  return media.padding.bottom +
+      98.0 +
+      (visible ? pocketLinkMiniPlayerHeight + 24.0 : 0.0);
 }
 
 EdgeInsets settingsListPadding(
