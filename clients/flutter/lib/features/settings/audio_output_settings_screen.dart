@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/settings/app_settings.dart';
+
 import '../../core/widgets/pocketlink_app_bar.dart';
 import '../media/audio_output_status.dart';
 import '../media/persistent_audio_player.dart';
@@ -19,6 +21,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   AudioEngineOutputStatus? _engine;
   bool _loading = true;
   bool _requesting = false;
+  bool _changingDriver = false;
   String? _message;
 
   @override
@@ -31,7 +34,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     if (mounted) setState(() => _loading = true);
     final results = await Future.wait<Object?>([
       AudioOutputStatus.read(),
-      AudioEngineOutputStatus.readFromPlayer(PersistentAudioPlayer.instance.player),
+      AudioEngineOutputStatus.readFromMpvPlayer(PersistentAudioPlayer.instance.player),
     ]);
     if (!mounted) return;
     setState(() {
@@ -39,6 +42,21 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       _engine = results[1] as AudioEngineOutputStatus;
       _loading = false;
     });
+  }
+
+  Future<void> _selectDriver(String mode) async {
+    if (_changingDriver) return;
+    setState(() {
+      _changingDriver = true;
+      _message = null;
+    });
+    final result = await PersistentAudioPlayer.instance.setAudioOutputDriver(mode);
+    if (!mounted) return;
+    setState(() {
+      _changingDriver = false;
+      _message = result.reason;
+    });
+    await _refresh();
   }
 
   Future<void> _requestProfile(AudioOutputFormat profile) async {
@@ -144,7 +162,47 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
             ],
           ]),
           const SizedBox(height: 20),
-          SettingsSectionHeader('Android bit-perfect preference'),
+          const SizedBox(height: 20),
+          SettingsSectionHeader('Playback driver'),
+          SettingsGroupCard(children: [
+            RadioListTile<String>(
+              value: 'system',
+              groupValue: AppSettings.instance.audioOutputDriver,
+              onChanged: _changingDriver ? null : (value) {
+                if (value != null) _selectDriver(value);
+              },
+              title: const Text('System output'),
+              subtitle: Text(
+                defaultTargetPlatform == TargetPlatform.android
+                    ? 'Android AudioTrack · system-managed routing'
+                    : 'Automatic platform output driver',
+              ),
+            ),
+            if (defaultTargetPlatform == TargetPlatform.android)
+              RadioListTile<String>(
+                value: 'aaudio',
+                groupValue: AppSettings.instance.audioOutputDriver,
+                onChanged: _changingDriver ? null : (value) {
+                  if (value != null) _selectDriver(value);
+                },
+                title: const Text('AAudio · low latency'),
+                subtitle: const Text(
+                  'Android 8+ native output. Low-latency and exclusive access depend on device support.',
+                ),
+              ),
+            if (_changingDriver)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: LinearProgressIndicator(),
+              ),
+            if (_engine?.driver != null)
+              ListTile(
+                title: const Text('Active engine driver'),
+                subtitle: Text(_engine!.driver!),
+                dense: true,
+              ),
+          ]),
+                    SettingsSectionHeader('Android bit-perfect preference'),
           SettingsGroupCard(children: [
             ListTile(
               leading: const Icon(Icons.tune_rounded),
@@ -161,11 +219,16 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
                   trailing: _requesting
                       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.chevron_right_rounded),
-                  onTap: _requesting || !expectedUsb || profile.encoding == null || profile.channelCount == null
+                  onTap: _requesting || _changingDriver || _engine?.driver == 'aaudio' || !expectedUsb || profile.encoding == null || profile.channelCount == null
                       ? null
                       : () => _requestProfile(profile),
                 ),
             ],
+            if (_engine?.driver == 'aaudio')
+              const ListTile(
+                title: Text('AudioTrack mixer profile not applied'),
+                subtitle: Text('Android preferred mixer attributes target the AudioTrack path, not the AAudio driver.'),
+              ),
             if (preferred)
               ListTile(
                 title: const Text('Clear mixer preference'),
@@ -196,7 +259,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           ]),
           const SizedBox(height: 12),
           Text(
-            'The engine format is measured before Android’s audio HAL. Android’s device list and mixer preference describe advertised capabilities and a requested preference; PocketLink cannot currently verify the active AudioTrack route or the final DAC hardware format. Direct USB and AAudio output are not available yet.',
+            'The engine format is measured before Android’s audio HAL. AAudio is an optional Android output driver; low-latency or exclusive access is device-dependent. Android’s mixer preference applies to the AudioTrack path. PocketLink cannot verify the final DAC hardware format. Native Direct USB output is not available yet.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
