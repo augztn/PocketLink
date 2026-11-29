@@ -272,7 +272,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
       } catch (_) {
         // Preserve the original failure; the engine may need a new track.
       }
-      if (wasPlaying && !player.state.playback.playWhenReady) {
+      if (wasPlaying && !player.state.playback.playing) {
         await player.play();
       }
       return AudioOutputModeResult(success: false, reason: error.toString());
