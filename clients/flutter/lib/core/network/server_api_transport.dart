@@ -256,18 +256,8 @@ String _diagnosticQueryKey(RequestOptions options) {
       entry.key,
       entry.value,
     ]).toList(growable: false));
-    var hash = 0x811c9dc5;
-    for (final unit in encoded.codeUnits) {
-      hash ^= unit;
-      hash = (hash * 0x01000193) & 0xffffffff;
-    }
     final requestIdentity = '${options.uri.path}?$encoded';
-    hash = 0x811c9dc5;
-    for (final unit in requestIdentity.codeUnits) {
-      hash ^= unit;
-      hash = (hash * 0x01000193) & 0xffffffff;
-    }
-    return hash.toRadixString(16).padLeft(8, '0');
+    return _stableDiagnosticHash(requestIdentity);
   }
 
 String _stableDiagnosticHash(String value) {
