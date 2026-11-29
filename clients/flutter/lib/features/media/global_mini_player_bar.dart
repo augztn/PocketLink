@@ -18,8 +18,6 @@ class GlobalMiniPlayerBar extends StatelessWidget {
     required this.reduceMotion,
     required this.isPlaying,
     this.isLoading = false,
-    required this.position,
-    required this.duration,
     required this.canSkipPrevious,
     required this.canSkipNext,
     required this.onOpen,
@@ -49,8 +47,6 @@ class GlobalMiniPlayerBar extends StatelessWidget {
   final bool reduceMotion;
   final bool isPlaying;
   final bool isLoading;
-  final Duration position;
-  final Duration duration;
   final bool canSkipPrevious;
   final bool canSkipNext;
   final VoidCallback onOpen;
