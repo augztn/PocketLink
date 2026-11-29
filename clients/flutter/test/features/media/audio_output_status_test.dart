@@ -1,0 +1,72 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketlink_client/features/media/audio_output_status.dart';
+
+void main() {
+  group('AudioOutputStatus', () {
+    test('parses USB DAC capabilities and bit-perfect mixer profiles', () {
+      final status = AudioOutputStatus.fromMap({
+        'connected': true,
+        'deviceName': 'USB DAC',
+        'route': 'USB',
+        'isUsbDac': true,
+        'sampleRatesHz': [44100, 48000, 96000, 192000],
+        'bitDepths': [16, 24, 32],
+        'bitPerfectProfiles': [
+          {'sampleRateHz': 96000, 'bitDepth': 24},
+          {'sampleRateHz': 192000, 'bitDepth': 24},
+        ],
+        'systemMixerRateHz': 48000,
+        'androidApi': 35,
+      });
+
+      expect(status.connected, isTrue);
+      expect(status.isUsbDac, isTrue);
+      expect(status.deviceName, 'USB DAC');
+      expect(status.sampleRateLabel, '44.1 kHz, 48 kHz, 96 kHz, 192 kHz');
+      expect(status.bitDepthLabel, '16-bit, 24-bit, 32-bit');
+      expect(
+        status.bitPerfectProfileLabel,
+        '24-bit / 96 kHz, 24-bit / 192 kHz',
+      );
+      expect(status.systemMixerRateHz, 48000);
+    });
+
+    test('distinguishes unavailable mixer API from no supported profiles', () {
+      final oldAndroid = AudioOutputStatus.fromMap({
+        'connected': true,
+        'bitPerfectProfiles': null,
+        'androidApi': 33,
+      });
+      final noProfiles = AudioOutputStatus.fromMap({
+        'connected': true,
+        'bitPerfectProfiles': [],
+        'androidApi': 35,
+      });
+
+      expect(
+        oldAndroid.bitPerfectProfileLabel,
+        'Not exposed by this Android version',
+      );
+      expect(
+        noProfiles.bitPerfectProfileLabel,
+        'No bit-perfect mixer profile reported',
+      );
+    });
+
+    test('ignores invalid capability entries', () {
+      final status = AudioOutputStatus.fromMap({
+        'connected': true,
+        'sampleRatesHz': [44100, -1, '96000'],
+        'bitDepths': [16, 0, '24'],
+        'bitPerfectProfiles': [
+          {'sampleRateHz': 96000, 'bitDepth': 24},
+          {'sampleRateHz': 0, 'bitDepth': 16},
+        ],
+      });
+
+      expect(status.sampleRatesHz, [44100]);
+      expect(status.bitDepths, [16]);
+      expect(status.bitPerfectProfiles, hasLength(1));
+    });
+  });
+}
