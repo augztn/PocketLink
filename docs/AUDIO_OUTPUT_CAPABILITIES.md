@@ -12,6 +12,14 @@ PocketLink reports Android output-device capabilities separately from the route 
 
 A connected USB device is not proof that the music engine is routed to it. Android 13+ can report the expected route for media AudioAttributes, but that is still a routing-policy prediction rather than the active hardware route. PocketLink reads the music engine's `current-ao` and `audio-out-params` state to report the driver and PCM format emitted before Android's audio HAL. The active physical route and post-HAL DAC format remain unavailable.
 
+## Source-aware format recommendation
+
+Track Details now computes a conservative recommendation from the current source bit depth, sample rate and channel count plus Android's advertised output capabilities. It prefers an exact source match, avoids unnecessary sample-rate upconversion, and can use 32-bit float as a container for sources up to 24-bit when the reported integer formats would otherwise reduce precision.
+
+This is a capability estimate, not an applied engine format. Android reports sample rates, encodings and channel counts as separate device properties; those lists do not prove every combination is supported simultaneously. The recommendation therefore must not be described as a negotiated DAC format. The active mpv output PCM remains reported separately, and the post-HAL format remains unverified.
+
+The native monitor prefers Android's media-route prediction over a merely connected USB device when identifying the expected output. It also recognizes Bluetooth A2DP, SCO and BLE headset/speaker device types. Bluetooth output remains Android-managed and codec-limited; it is not treated as a direct USB or bit-perfect PCM path.
+
 ## Android bit-perfect mixer preference
 
 On Android 14+, PocketLink can request a supported bit-perfect mixer profile for the media usage and a connected USB device. The request is enabled only when the known lossless source format, decoder PCM format, sample rate and channel count match an advertised profile.
