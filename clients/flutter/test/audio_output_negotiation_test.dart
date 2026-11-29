@@ -146,6 +146,27 @@ void main() {
       expect(result.exactBitPerfectProfile, isTrue);
     });
 
+    test('does not claim bit-perfect when recommendation changes sample rate', () {
+      final result = AudioOutputNegotiation.recommend(
+        source: source(24, 88200),
+        output: output(
+          bits: [24],
+          rates: [96000],
+          profiles: const [
+            AudioOutputFormat(
+              sampleRateHz: 88200,
+              bitDepth: 24,
+              channelCount: 2,
+              encoding: '24-bit packed PCM',
+            ),
+          ],
+        ),
+      );
+      expect(result.sampleRateHz, 96000);
+      expect(result.exactSourceMatch, isFalse);
+      expect(result.exactBitPerfectProfile, isFalse);
+    });
+
     test('does not invent a recommendation when source format is unknown', () {
       final result = AudioOutputNegotiation.recommend(
         source: AudioPlaybackFormat.inspect(sourceCodec: 'FLAC'),
