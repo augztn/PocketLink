@@ -1249,7 +1249,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         pinned: true,
                         floating: false,
                         automaticallyImplyLeading: false,
-                        expandedHeight: 116,
+                        expandedHeight: 172,
                         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                         surfaceTintColor: Colors.transparent,
                         elevation: 0,
@@ -1266,7 +1266,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   child: Opacity(
                                     opacity: progress,
                                     child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 72),
                                       child: Row(
                                         children: [
                                           if (Navigator.of(context).canPop()) ...[
@@ -1330,40 +1330,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     ),
                                   ),
                                 ),
+                                Positioned(
+                                  left: 16,
+                                  right: 16,
+                                  bottom: 8,
+                                  child: Opacity(
+                                    opacity: progress,
+                                    child: IgnorePointer(
+                                      ignoring: progress < 0.05,
+                                      child: TextField(
+                                        controller: _settingsSearchController,
+                                        focusNode: _settingsSearchFocusNode,
+                                        onChanged: (value) => setState(() => _settingsSearchQuery = value),
+                                        textInputAction: TextInputAction.search,
+                                        decoration: InputDecoration(
+                                          hintText: 'Search settings',
+                                          prefixIcon: const Icon(Icons.search_rounded),
+                                          suffixIcon: _settingsSearchQuery.isEmpty
+                                              ? null
+                                              : IconButton(
+                                                  tooltip: 'Clear search',
+                                                  onPressed: _clearSettingsSearch,
+                                                  icon: const Icon(Icons.close_rounded),
+                                                ),
+                                          filled: true,
+                                          fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(24),
+                                            borderSide: BorderSide.none,
+                                          ),
+                                          contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: MediaQuery.paddingOf(context).top + 4,
+                                  right: 12,
+                                  child: Opacity(
+                                    opacity: 1 - progress,
+                                    child: IgnorePointer(
+                                      ignoring: progress > 0.95,
+                                      child: IconButton.filledTonal(
+                                        tooltip: 'Search settings',
+                                        onPressed: () => _settingsSearchFocusNode.requestFocus(),
+                                        icon: const Icon(Icons.search_rounded),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ],
                             );
                           },
                         ),
                         bottom: PreferredSize(
-                          preferredSize: const Size.fromHeight(64),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                            child: TextField(
-                              controller: _settingsSearchController,
-
-                              focusNode: _settingsSearchFocusNode,
-                              onChanged: (value) => setState(() => _settingsSearchQuery = value),
-                              textInputAction: TextInputAction.search,
-                              decoration: InputDecoration(
-                                hintText: 'Search settings',
-                                prefixIcon: const Icon(Icons.search_rounded),
-                                suffixIcon: _settingsSearchQuery.isEmpty
-                                    ? null
-                                    : IconButton(
-                                        tooltip: 'Clear search',
-                                        onPressed: _clearSettingsSearch,
-                                        icon: const Icon(Icons.close_rounded),
-                                      ),
-                                filled: true,
-                                fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(18),
-                                  borderSide: BorderSide.none,
-                                ),
-                                contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                              ),
-                            ),
-                          ),
+                          preferredSize: const Size.fromHeight(0),
+                          child: const SizedBox.shrink(),
                         ),
                       ),
                     SliverPadding(
