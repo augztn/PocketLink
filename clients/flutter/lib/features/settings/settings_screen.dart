@@ -15,6 +15,7 @@ import '../../core/motion/pocketlink_motion.dart';
 import '../../core/theme/pocketlink_design_tokens.dart';
 import '../../core/settings/settings_backup_service.dart';
 import 'widgets/settings_components.dart';
+import 'mochy_customisation_previews.dart';
 import 'navigation_customization_screen.dart';
 import 'now_playing_settings_screen.dart';
 import 'music_shortcut_customization_screen.dart';
@@ -1537,6 +1538,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       }
                                     : null,
                               ),
+                              MochyAnimationSpeedPreview(
+                                speed: _pendingAnimationSpeed ?? _settings.animationSpeed,
+                                enabled: _settings.animationsEnabled,
+                              ),
                               Text(
                                 '0.5× is slower · 1× is normal · 2× is faster. This scales Flutter animations throughout PocketLink.',
                                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -1751,6 +1756,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   }
                                 : null,
                           ),
+                          MochyBlurPreview(
+                            strength: _pendingBlurStrength ?? _settings.blurStrength,
+                            enabled: _settings.progressiveBlurEnabled,
+                          ),
                           Text(
                             'Adjusts the shared header blur. Set to 0 for no blur.',
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -1920,6 +1929,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               setState(() => _pendingThumbnailCornerRadius = null);
                               await _settings.setThumbnailCornerRadius(value);
                             },
+                          ),
+                          MochyCoverRadiusPreview(
+                            radius: _pendingThumbnailCornerRadius ?? _settings.thumbnailCornerRadius,
                           ),
                           Text(
                             'Applies to music lists, mini-player and Now Playing artwork.',
