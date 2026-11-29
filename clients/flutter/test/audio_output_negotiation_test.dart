@@ -1,0 +1,104 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketlink_client/features/media/audio_output_negotiation.dart';
+import 'package:pocketlink_client/features/media/audio_output_status.dart';
+import 'package:pocketlink_client/features/media/audio_playback_format.dart';
+
+void main() {
+  AudioPlaybackFormat source(int bits, int rate) => AudioPlaybackFormat.inspect(
+        sourceCodec: 'FLAC',
+        sourceBitDepth: bits,
+        sourceSampleRateHz: rate,
+        sourceChannels: 2,
+      );
+
+  AudioOutputStatus output({
+    required List<int> bits,
+    required List<int> rates,
+    List<int> channels = const [2],
+    List<AudioOutputFormat>? profiles,
+  }) =>
+      AudioOutputStatus.fromMap({
+        'connected': true,
+        'bitDepths': bits,
+        'sampleRatesHz': rates,
+        'channelCounts': channels,
+        if (profiles != null)
+          'bitPerfectProfiles': profiles
+              .map((profile) => {
+                    'bitDepth': profile.bitDepth,
+                    'sampleRateHz': profile.sampleRateHz,
+                    'channelCount': profile.channelCount,
+                    'encoding': profile.encoding,
+                  })
+              .toList(),
+      });
+
+  group('AudioOutputNegotiation', () {
+    test('preserves 16-bit 44.1 kHz source on a higher-capability DAC', () {
+      final result = AudioOutputNegotiation.recommend(
+        source: source(16, 44100),
+        output: output(bits: [16, 24, 32], rates: [44100, 96000, 192000]),
+      );
+      expect(result.formatLabel, '16-bit PCM / 44.1 kHz / 2 ch');
+      expect(result.exactSourceMatch, isTrue);
+    });
+
+    test('preserves 24-bit 96 kHz rather than upconverting to DAC maximum', () {
+      final result = AudioOutputNegotiation.recommend(
+        source: source(24, 96000),
+        output: output(bits: [16, 24, 32], rates: [44100, 96000, 192000]),
+      );
+      expect(result.formatLabel, '24-bit PCM / 96 kHz / 2 ch');
+      expect(result.exactSourceMatch, isTrue);
+    });
+
+    test('selects the highest available container that can retain source precision', () {
+      final result = AudioOutputNegotiation.recommend(
+        source: source(24, 96000),
+        output: output(bits: [16, 32], rates: [96000]),
+      );
+      expect(result.bitDepth, 32);
+      expect(result.exactSourceMatch, isFalse);
+      expect(result.explanation, contains('source precision remains 24-bit'));
+    });
+
+    test('reports required reduction when DAC cannot match source', () {
+      final result = AudioOutputNegotiation.recommend(
+        source: source(32, 192000),
+        output: output(bits: [16, 24], rates: [44100, 96000]),
+      );
+      expect(result.bitDepth, 24);
+      expect(result.sampleRateHz, 96000);
+      expect(result.explanation, contains('precision is reduced'));
+      expect(result.explanation, contains('sample rate changes'));
+    });
+
+    test('only marks exact bit-perfect support for an exact advertised profile', () {
+      final result = AudioOutputNegotiation.recommend(
+        source: source(24, 96000),
+        output: output(
+          bits: [16, 24, 32],
+          rates: [44100, 96000, 192000],
+          profiles: const [
+            AudioOutputFormat(
+              sampleRateHz: 96000,
+              bitDepth: 24,
+              channelCount: 2,
+              encoding: '24-bit packed PCM',
+            ),
+          ],
+        ),
+      );
+      expect(result.exactBitPerfectProfile, isTrue);
+    });
+
+    test('does not invent a recommendation when source format is unknown', () {
+      final result = AudioOutputNegotiation.recommend(
+        source: AudioPlaybackFormat.inspect(sourceCodec: 'FLAC'),
+        output: output(bits: [16, 24], rates: [44100, 96000]),
+      );
+      expect(result.available, isFalse);
+      expect(result.explanation, contains('unknown'));
+    });
+  });
+}
