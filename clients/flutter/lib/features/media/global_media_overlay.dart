@@ -366,7 +366,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
         PocketLinkNavigation.drawerOpen,
         PocketLinkNavigation.quickShortcutsOpen,
         PocketLinkNavigation.discoverSearchVisible,
-        _nowPlayingController,
       ]),
       builder: (context, _) => ValueListenableBuilder<List<Route<dynamic>>>(
         valueListenable: observer.routeStack,
@@ -379,13 +378,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
               (_nowPlayingOpen ||
                   (!observer.isNowPlayingVisible &&
                       !observer.isModalRouteOnTop));
-          final morphProgress =
-              _nowPlayingController.value.clamp(0.0, 1.0).toDouble();
-          final miniPlayerOpacity =
-              (1.0 - morphProgress / 0.18).clamp(0.0, 1.0).toDouble();
-          final visible = shouldRenderMiniPlayer &&
-              !observer.isModalRouteOnTop &&
-              miniPlayerOpacity > 0.01;
           final onDashboard = observer.isDashboardVisible;
           final compactDiscoverControls =
               PocketLinkNavigation.discoverSearchVisible.value && onDashboard;
@@ -463,30 +455,42 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                   right: compactDiscoverControls ? 88 : 0,
                   bottom: bottomInset +
                       (onDashboard && !compactDiscoverControls ? _homeDockHeight : 10),
-                  child: IgnorePointer(
-                    ignoring: morphProgress > 0.05 || !visible,
-                    child: AnimatedSlide(
-                      offset: visible ? Offset.zero : const Offset(0, 0.12),
-                      duration: reduceMotion || drawerOpen
-                          ? Duration.zero
-                          : const Duration(milliseconds: 280),
-                      curve: Curves.easeOutCubic,
-                      child: _GlobalMiniPlayerBar(
-                        compact: compactDiscoverControls,
-                        visible: visible,
-                        hasFloatingNavBar: onDashboard,
-                        reduceMotion: reduceMotion || _nowPlayingOpen,
-                        player: player,
-                        artworkBytes: _sharedArtwork,
-                        surfaceIntensity: _nowPlayingOpen ? 0.0 : 1.0,
-                        opacity: visible ? miniPlayerOpacity : 0.0,
-                        onOpen: _openNowPlaying,
-                        onDismiss: player.dismissMiniPlayer,
-                        onExpandDragStart: _onMiniPlayerDragStart,
-                        onExpandDragUpdate: _updateMiniPlayerDrag,
-                        onExpandDragEnd: _endMiniPlayerDrag,
-                      ),
-                    ),
+                  child: AnimatedBuilder(
+                    animation: _nowPlayingController,
+                    builder: (context, _) {
+                      final morphProgress = _nowPlayingController.value
+                          .clamp(0.0, 1.0)
+                          .toDouble();
+                      final miniPlayerOpacity =
+                          (1.0 - morphProgress / 0.18).clamp(0.0, 1.0).toDouble();
+                      final visible = !observer.isModalRouteOnTop &&
+                          miniPlayerOpacity > 0.01;
+                      return IgnorePointer(
+                        ignoring: morphProgress > 0.05 || !visible,
+                        child: AnimatedSlide(
+                          offset: visible ? Offset.zero : const Offset(0, 0.12),
+                          duration: reduceMotion || drawerOpen
+                              ? Duration.zero
+                              : const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                          child: _GlobalMiniPlayerBar(
+                            compact: compactDiscoverControls,
+                            visible: visible,
+                            hasFloatingNavBar: onDashboard,
+                            reduceMotion: reduceMotion || _nowPlayingOpen,
+                            player: player,
+                            artworkBytes: _sharedArtwork,
+                            surfaceIntensity: _nowPlayingOpen ? 0.0 : 1.0,
+                            opacity: visible ? miniPlayerOpacity : 0.0,
+                            onOpen: _openNowPlaying,
+                            onDismiss: player.dismissMiniPlayer,
+                            onExpandDragStart: _onMiniPlayerDragStart,
+                            onExpandDragUpdate: _updateMiniPlayerDrag,
+                            onExpandDragEnd: _endMiniPlayerDrag,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               if (player.isMusic && player.isActive && player.currentItem != null)
