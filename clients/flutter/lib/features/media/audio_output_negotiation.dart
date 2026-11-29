@@ -75,7 +75,7 @@ class AudioOutputNegotiation {
 
     final selectedRate = _nearestSupportedSampleRate(sourceRate, rates);
     var selectedBits = _nearestWithoutUnnecessaryExpansion(sourceBits, depths);
-    var selectedEncoding = selectedBits == null ? null : '${selectedBits}-bit PCM';
+    var selectedEncoding = _integerPcmEncoding(selectedBits);
     final hasFloat32 = output.encodings.contains('32-bit float PCM');
     if (hasFloat32 && sourceBits <= 24 &&
         (selectedBits == null || selectedBits < sourceBits)) {
@@ -103,6 +103,7 @@ class AudioOutputNegotiation {
         output.bitPerfectProfiles?.any((profile) =>
                 profile.sampleRateHz == selectedRate &&
                 profile.bitDepth == selectedBits &&
+                profile.encoding == selectedEncoding &&
                 profile.channelCount == selectedChannels) ==
             true;
 
@@ -137,6 +138,14 @@ class AudioOutputNegotiation {
       explanation: 'Capability estimate only: ${details.join('; ')}. Android may still resample or convert the stream.',
     );
   }
+
+  static String? _integerPcmEncoding(int? bits) => switch (bits) {
+        8 => '8-bit PCM',
+        16 => '16-bit PCM',
+        24 => '24-bit packed PCM',
+        32 => '32-bit PCM',
+        _ => null,
+      };
 
   static int? _nearestSupportedSampleRate(int source, List<int> supported) {
     if (supported.isEmpty) return null;
