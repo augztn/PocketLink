@@ -500,7 +500,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final player = PersistentAudioPlayer.instance;
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     final parsedServerHost = Uri.tryParse(widget.api.baseUrl)?.host;
     final serverHost = parsedServerHost == null || parsedServerHost.isEmpty
