@@ -15,6 +15,7 @@ void main() {
     required List<int> bits,
     required List<int> rates,
     List<int> channels = const [2],
+    List<String> encodings = const [],
     List<AudioOutputFormat>? profiles,
   }) =>
       AudioOutputStatus.fromMap({
@@ -22,6 +23,7 @@ void main() {
         'bitDepths': bits,
         'sampleRatesHz': rates,
         'channelCounts': channels,
+        'encodings': encodings,
         if (profiles != null)
           'bitPerfectProfiles': profiles
               .map((profile) => {
@@ -60,6 +62,19 @@ void main() {
       expect(result.bitDepth, 32);
       expect(result.exactSourceMatch, isFalse);
       expect(result.explanation, contains('source precision remains 24-bit'));
+    });
+
+    test('uses 32-bit float when it can preserve 24-bit source better than 16-bit PCM', () {
+      final result = AudioOutputNegotiation.recommend(
+        source: source(24, 96000),
+        output: output(
+          bits: [16],
+          rates: [96000],
+          encodings: ['16-bit PCM', '32-bit float PCM'],
+        ),
+      );
+      expect(result.encoding, '32-bit float PCM');
+      expect(result.formatLabel, '32-bit float PCM / 96 kHz / 2 ch');
     });
 
     test('reports required reduction when DAC cannot match source', () {
