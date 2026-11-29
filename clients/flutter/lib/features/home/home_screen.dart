@@ -684,11 +684,6 @@ class _HomeScreenState extends State<HomeScreen> {
           canPop: false,
           onPopInvokedWithResult: (didPop, result) {
             if (didPop) return;
-            if (nowPlayingProgress.value > 0.5) {
-              _handleSystemBack(nowPlayingProgress.value);
-              return;
-            }
-            if (nowPlayingProgress.value > 0.001) return;
             _handleSystemBack(nowPlayingProgress.value);
           },
           child: child!,
