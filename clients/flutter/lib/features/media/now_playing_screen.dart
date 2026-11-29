@@ -2834,7 +2834,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ),
 
             // Mochy's touch-sensitive arc follows the visible lower/right
-            // cover edge. Seeking remains continuous with media_kit playback.
+            // cover edge. Seeking remains continuous with the persistent music engine.
             Positioned.fill(
               child: StreamBuilder<Duration>(
                 stream: _player.stream.position,
