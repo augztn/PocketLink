@@ -20,6 +20,7 @@ internal class NativeFileStorageApiRoutes(
     private val mutateExternal: (NanoHTTPD.IHTTPSession, String) -> NanoHTTPD.Response,
     private val deleteExternal: (String?, String) -> NanoHTTPD.Response,
     private val videoMetadata: (String?, String) -> NanoHTTPD.Response,
+    private val audioMetadata: (String?, String) -> NanoHTTPD.Response,
     private val videoThumbnail: (String?, String) -> NanoHTTPD.Response
 ) {
     fun serve(
@@ -56,6 +57,8 @@ internal class NativeFileStorageApiRoutes(
             deleteExternal(query["volume"], path)
         session.uri == "/api/media/metadata" && session.method == NanoHTTPD.Method.GET ->
             videoMetadata(query["volume"], path)
+        session.uri == "/api/media/audio-metadata" && session.method == NanoHTTPD.Method.GET ->
+            audioMetadata(query["volume"], path)
         session.uri == "/api/media/thumbnail" && session.method == NanoHTTPD.Method.GET ->
             videoThumbnail(query["volume"], path)
         else -> null
