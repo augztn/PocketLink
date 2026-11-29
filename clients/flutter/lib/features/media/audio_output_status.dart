@@ -4,7 +4,7 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 /// Snapshot of Android's connected audio-output capabilities.
 ///
 /// These are device capabilities, not proof of the format currently emitted
-/// by media_kit or of a bit-perfect active playback route.
+/// by mpv_audio_kit or of a bit-perfect active playback route.
 class AudioOutputStatus {
   const AudioOutputStatus({
     required this.connected,
