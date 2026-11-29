@@ -881,6 +881,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           final artist = value(metadata?.artist ?? _track.artist);
           final sourceTrack = _player.state.file.currentAudioTrack;
           final decoderParams = _player.state.file.audioParams;
+          final sourceSampleRateHz = sourceTrack?.sampleRate;
+          final sourceBitrate = sourceTrack?.demuxBitrate;
           final pathExtension = _track.path.contains('.')
               ? _track.path.split('.').last
               : null;
@@ -2634,7 +2636,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               key: PocketLinkNavigation.nowPlayingPlayKey,
               icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
               tooltip: playing ? 'Pause' : 'Play',
-              onTap: _player.playOrPause,
+              onTap: _persistent.togglePlayback,
             ),
             _posterPill(
               key: PocketLinkNavigation.nowPlayingNextKey,
