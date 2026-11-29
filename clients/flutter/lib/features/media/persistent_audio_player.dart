@@ -159,9 +159,28 @@ class PersistentAudioPlayer extends ChangeNotifier {
       unawaited(_syncMediaSession());
     });
     _errorSubscription = player.stream.error.listen((error) {
-      AppLogger.warning('Playback engine reported an error', category: 'media',
+      if (error is mpv.LogError) {
+        AppLogger.warning(
+          'Playback engine emitted an mpv log error',
+          category: 'media',
+          component: 'persistent_player',
+          fields: {
+            'prefix': error.prefix,
+            'level': error.level.toString(),
+            'queue_index': _currentIndex,
+          },
+        );
+        return;
+      }
+      AppLogger.warning(
+        'Playback engine reported a file playback error',
+        category: 'media',
         component: 'persistent_player',
-        fields: {'error_present': error.message.isNotEmpty, 'queue_index': _currentIndex});
+        fields: {
+          'error_present': error.message.isNotEmpty,
+          'queue_index': _currentIndex,
+        },
+      );
       unawaited(_handlePlaybackError(error.message));
     });
     // Do not publish every decoder position/duration tick over the platform
