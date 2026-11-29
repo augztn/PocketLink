@@ -30,7 +30,7 @@ class GlobalMediaOverlay extends StatefulWidget {
 
 class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     with TickerProviderStateMixin {
-  static const double _miniPlayerHeight = 74;
+  static const double _miniPlayerHeight = 68;
   static const double _homeDockHeight = 82;
 
   bool _openingNowPlaying = false;
@@ -116,7 +116,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     final fallback = useMini
         ? Rect.fromLTWH(
             16,
-            overlaySize.height - safeBottom - _homeDockHeight - _miniPlayerHeight,
+            overlaySize.height - safeBottom - _homeDockHeight - 8 - _miniPlayerHeight,
             math.max(1.0, overlaySize.width - 32).toDouble(),
             _miniPlayerHeight,
           )
@@ -144,9 +144,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     final miniArtistRect = useMini
         ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerArtistKey)
         : null;
-    final miniPreviousRect = useMini
-        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerPreviousKey)
-        : null;
     final miniPlayRect = useMini
         ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerPlayKey)
         : null;
@@ -156,7 +153,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     _miniElementOrigins = <String, Rect>{
       if (miniTitleRect != null) 'title': miniTitleRect,
       if (miniArtistRect != null) 'artist': miniArtistRect,
-      if (miniPreviousRect != null) 'previous': miniPreviousRect,
       if (miniPlayRect != null) 'play': miniPlayRect,
       if (miniNextRect != null) 'next': miniNextRect,
     };
@@ -465,7 +461,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                   left: compactDiscoverControls ? 14 : 0,
                   right: compactDiscoverControls ? 88 : 0,
                   bottom: bottomInset +
-                      (onDashboard && !compactDiscoverControls ? _homeDockHeight : 10),
+                      (onDashboard && !compactDiscoverControls ? _homeDockHeight + 8 : 10),
                   child: AnimatedBuilder(
                     animation: _nowPlayingController,
                     builder: (context, _) {
@@ -1098,13 +1094,6 @@ class _MorphingMiniPlayerElementsState
       children: [
         _movingText(context),
         _movingControl(
-          sourceId: 'previous',
-          icon: posterStyle
-              ? Icons.skip_previous_rounded
-              : Icons.fast_rewind_rounded,
-          targetIconSize: posterStyle ? 24 : 40,
-        ),
-        _movingControl(
           sourceId: 'play',
           icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
           targetIconSize: posterStyle ? 24 : 45,
@@ -1194,7 +1183,6 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
               artworkKey: PocketLinkNavigation.miniArtworkKey,
               titleKey: PocketLinkNavigation.miniPlayerTitleKey,
               artistKey: PocketLinkNavigation.miniPlayerArtistKey,
-              previousKey: PocketLinkNavigation.miniPlayerPreviousKey,
               playPauseKey: PocketLinkNavigation.miniPlayerPlayKey,
               nextKey: PocketLinkNavigation.miniPlayerNextKey,
               onExpandDragStart: onExpandDragStart,
