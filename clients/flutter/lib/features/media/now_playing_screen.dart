@@ -1854,9 +1854,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               style: titleStyle,
             ),
           const SizedBox(height: 2),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final painter = TextPainter(
+          Padding(
+            padding: const EdgeInsets.only(left: 6),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final painter = TextPainter(
                 text: TextSpan(text: artist, style: artistStyle),
                 maxLines: 1,
                 textDirection: Directionality.of(context),
@@ -1886,7 +1888,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 ).createShader(bounds),
                 child: text,
               );
-            },
+              },
+            ),
           ),
         ],
       ),
@@ -2902,12 +2905,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                         ).transform(_lyricsController.value),
                         child: GestureDetector(
                   behavior: HitTestBehavior.translucent,
-                  onVerticalDragStart: AppSettings.instance.enableNowPlayingGestures
-                      ? (_) => widget.onDismissDragStart()
-                      : null,
-                  onVerticalDragUpdate: AppSettings.instance.enableNowPlayingGestures
-                      ? (details) => widget.onDismissDragUpdate(details.primaryDelta ?? 0)
-                      : null,
                   onHorizontalDragStart: AppSettings.instance.enableNowPlayingGestures
                       ? (_) {
                           if (_carouselSkipInFlight) return;
@@ -2932,12 +2929,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                 .toDouble();
                           });
                         }
-                      : null,
-                  onVerticalDragEnd: AppSettings.instance.enableNowPlayingGestures
-                      ? (details) => widget.onDismissDragEnd(details.primaryVelocity ?? 0)
-                      : null,
-                  onVerticalDragCancel: AppSettings.instance.enableNowPlayingGestures
-                      ? () => widget.onDismissDragEnd(0)
                       : null,
                   onHorizontalDragEnd: AppSettings.instance.enableNowPlayingGestures
                       ? (details) {
@@ -2972,7 +2963,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       : null,
                   // The artwork remains edge-to-edge; only player controls
                   // are inset by SafeArea inside _playerLayout.
-                  child: _playerLayout(contentOpacity),
+                  child: NowPlayingScrollDismissDetector(
+                    enabled: AppSettings.instance.enableNowPlayingGestures,
+                    onDismissDragStart: widget.onDismissDragStart,
+                    onDismissDragUpdate: widget.onDismissDragUpdate,
+                    onDismissDragEnd: widget.onDismissDragEnd,
+                    child: _playerLayout(contentOpacity),
+                  ),
                     ),
                       ),
                     ),
