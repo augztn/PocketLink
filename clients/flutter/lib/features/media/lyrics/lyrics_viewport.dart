@@ -151,7 +151,7 @@ class _LyricsViewportState extends State<LyricsViewport> {
               child: ListView.builder(
               controller: _scroll,
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(24, 42, 24, 112),
+              padding: const EdgeInsets.fromLTRB(18, 42, 18, 112),
               itemCount: doc.lines.length,
               itemBuilder: (context, index) {
                 final line = doc.lines[index];
@@ -173,7 +173,7 @@ class _LyricsViewportState extends State<LyricsViewport> {
                   color: settings.lyricsSoftLight && active
                       ? const Color(0xFFF5F0FF)
                       : Colors.white,
-                  fontSize: active ? settings.lyricsTextSize : settings.lyricsTextSize * (27 / 31),
+                  fontSize: active ? settings.lyricsTextSize * 0.96 : settings.lyricsTextSize * (26 / 31),
                   height: settings.lyricsLineSpacing,
                   fontWeight: FontWeight.w700,
                   shadows: lyricShadows.isEmpty ? null : lyricShadows,
