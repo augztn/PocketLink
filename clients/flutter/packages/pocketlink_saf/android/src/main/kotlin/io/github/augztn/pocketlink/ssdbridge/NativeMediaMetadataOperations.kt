@@ -179,6 +179,6 @@ internal class NativeMediaMetadataOperations(
 
     private fun isAudioFile(name: String): Boolean =
         name.substringAfterLast(".", "").lowercase(Locale.ROOT) in setOf(
-            "mp3", "flac", "m4a", "wav", "ogg", "aac", "opus", "wma", "aiff", "alac", "amr"
+            "mp3", "flac", "m4a", "wav", "ogg", "aac", "opus", "wma", "aiff", "aif", "alac", "amr", "ape", "wv", "dsf", "dff"
         )
 }
