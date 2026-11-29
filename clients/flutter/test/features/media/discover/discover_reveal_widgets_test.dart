@@ -7,6 +7,7 @@ import 'package:pocketlink_client/features/media/discover/discover_reveal_widget
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    await AppSettings.instance.reloadPreferences();
     await AppSettings.instance.setDiscoverMotion(true);
   });
 
