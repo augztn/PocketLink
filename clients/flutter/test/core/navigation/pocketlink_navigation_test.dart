@@ -223,14 +223,28 @@ void main() {
     expect(
       PocketLinkNavigation.shouldCollapseNowPlaying(
         progress: 0.9,
-        downwardVelocity: 281,
+        downwardVelocity: 351,
+      ),
+      isTrue,
+    );
+    expect(
+      PocketLinkNavigation.shouldCollapseNowPlaying(
+        progress: 0.74,
+        downwardVelocity: 0,
       ),
       isTrue,
     );
     expect(
       PocketLinkNavigation.shouldCollapseNowPlaying(
         progress: 0.75,
-        downwardVelocity: 280,
+        downwardVelocity: 350,
+      ),
+      isFalse,
+    );
+    expect(
+      PocketLinkNavigation.shouldCollapseNowPlaying(
+        progress: 0.751,
+        downwardVelocity: 0,
       ),
       isFalse,
     );
