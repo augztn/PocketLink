@@ -201,7 +201,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
     }
   }
 
-  Future<void> _verifyAudioOutputDriver() async {
+  Future<void> _verifyAudioOutputDriver({String? previousDriver}) async {
     if (defaultTargetPlatform != TargetPlatform.android ||
         AppSettings.instance.audioOutputDriver != 'aaudio') {
       return;
@@ -210,7 +210,9 @@ class PersistentAudioPlayer extends ChangeNotifier {
     if (activeDriver.isEmpty) {
       try {
         activeDriver = await player.stream.currentAo
-            .firstWhere((driver) => driver.isNotEmpty)
+            .firstWhere((driver) =>
+                driver.isNotEmpty &&
+                (driver == 'aaudio' || driver != previousDriver))
             .timeout(const Duration(seconds: 4));
       } catch (_) {
         activeDriver = player.state.output.currentAo;
@@ -554,9 +556,10 @@ class PersistentAudioPlayer extends ChangeNotifier {
       await _serializeQueueMutation(() async {
         if (session != _queueSession) return;
         await _engineReady;
+        final previousOutputDriver = player.state.output.currentAo;
         await player.openAll(tracks, index: _currentIndex, play: true);
+        await _verifyAudioOutputDriver(previousDriver: previousOutputDriver);
       });
-      await _verifyAudioOutputDriver();
     } catch (_) {
       if (session == _queueSession) {
         _selectionLoading = false;
