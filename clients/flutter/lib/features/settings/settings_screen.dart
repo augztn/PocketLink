@@ -597,8 +597,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'navigation': {
         'Navigation bar and dock': 'navigation dock tabs destinations visible hidden reorder',
         'Music button': 'browse music player shortcut button',
-        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',        'Floating FAB': 'floating action button fab shortcuts appearance',      },      'storage': {
-        'Download location': 'download directory folder location',
+        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',        'Floating FAB': 'floating action button fab shortcuts appearance',      },      'storage': {        'Download location': 'download directory folder location',
         'Concurrent downloads': 'concurrency simultaneous downloads',
         'Wi-Fi only': 'wifi mobile data network',
         'Auto-resume': 'resume unfinished downloads launch',
@@ -1003,19 +1002,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
       },
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Material(
+      child: Material(
           color: widget.category == null &&
                   MediaQuery.sizeOf(context).width >= 840 &&
                   _selectedTabletCategory == id
               ? PocketLinkDesignTokens.surfaceSelected
-              : PocketLinkDesignTokens.surfaceElevated,
-          borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsBubbleRadius),
-          clipBehavior: Clip.antiAlias,
+              : Colors.transparent,
           child: InkWell(
             onTap: () => _openCategory(id),
-            borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsBubbleRadius),
             child: SizedBox(
               height: 82,
               child: Padding(
@@ -1197,8 +1191,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Expanded(
           child: KeyedSubtree(            key: ValueKey('tablet-pane-${_selectedTabletCategory ?? 'empty'}-$_settingsSearchQuery'),
             child: _tabletCategoryPage(_selectedTabletCategory),          ),
-        ),
-      ],
+        ),      ],
     );
   }
 
@@ -1797,8 +1790,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           Text(
                             'Controls blur on Liquid Glass surfaces. Enable Liquid Glass to adjust it; 0 removes the blur while keeping the surface.',
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                            ),
+                              color: Theme.of(context).colorScheme.onSurfaceVariant,                            ),
                           ),
                         ],
                       ),
