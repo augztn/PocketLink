@@ -16,7 +16,7 @@ import '../../core/theme/pocketlink_design_tokens.dart';
 import '../../core/settings/settings_backup_service.dart';
 import 'widgets/settings_components.dart';
 import 'mochy_customisation_previews.dart';
-import 'mochy_customisation_controls.dart';
+import 'mochy_customisation_controls.dart' as mochy_controls;
 import 'navigation_customization_screen.dart';
 import 'now_playing_settings_screen.dart';
 import 'music_shortcut_customization_screen.dart';
@@ -885,7 +885,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     String startLabel = 'Less',
     String endLabel = 'More',
     bool enabled = true,
-  }) => MochyPairedSliderCard(
+  }) => mochy_controls.MochyPairedSliderCard(
         title: title,
         valueLabel: valueLabel,
         value: value,
@@ -925,10 +925,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'artwork album cover radius corner square rounded thumbnail',
         Column(
           children: [
-            MochyCustomisationIsland(
+            mochy_controls.MochyCustomisationIsland(
               title: 'Cover rounding',
               readout: '${radius.round()} dp',
-              preview: MochyCoverCornerGuide(radius: radius),
+              preview: mochy_controls.MochyCoverCornerGuide(radius: radius),
               onReset: () => _settings.setThumbnailCornerRadius(10),
             ),
             _visualSliderGroup(
@@ -954,11 +954,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'blur liquid glass progressive header glass surface strength quality',
         Column(
           children: [
-            MochyCustomisationIsland(
+            mochy_controls.MochyCustomisationIsland(
               title: 'Blur & Glass',
               subtitle: 'Live preview of the selected surface effects',
               height: 184,
-              preview: MochyMiniScreenBlurPreview(
+              preview: mochy_controls.MochyMiniScreenBlurPreview(
                 blurStrength: blur,
                 glassStrength: glassBlur,
                 blurEnabled: _settings.progressiveBlurEnabled,
@@ -1016,7 +1016,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _visualSettingsSection(
         'Lyrics element blur',
         'lyrics inactive line blur focus soft dot',
-        MochyCustomisationIsland(
+        mochy_controls.MochyCustomisationIsland(
           title: 'Lyrics element blur',
           subtitle: 'Softens inactive lyrics lines',
           height: 132,
@@ -1035,7 +1035,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'animations motion speed page transitions lyrics animations slower faster',
         Column(
           children: [
-            MochyCustomisationIsland(
+            mochy_controls.MochyCustomisationIsland(
               title: 'Animation',
               subtitle: 'PocketLink interface motion',
               readout: '${speed.toStringAsFixed(1)}×',
