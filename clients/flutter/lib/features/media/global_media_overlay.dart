@@ -31,7 +31,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     with TickerProviderStateMixin {
   static const double _miniPlayerHeight = 62;
   static const double _homeDockHeight = 82;
-  static const Duration _trackPopupDuration = Duration(milliseconds: 2300);
 
   bool _openingNowPlaying = false;
   bool _nowPlayingOpen = false;
@@ -44,10 +43,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   late final AnimationController _nowPlayingController;
   MediaQueueItem? _lastTrack;
   int _lastTrackIndex = 0;
-  MediaQueueItem? _trackPopup;
-  int _trackDirection = 1;
-  Offset? _trackPopupOffset;
-  Timer? _trackPopupTimer;
 
   PersistentAudioPlayer get _player => PersistentAudioPlayer.instance;
 
@@ -72,7 +67,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   @override
   void dispose() {
     _player.removeListener(_onPlayerChanged);
-    _trackPopupTimer?.cancel();
     NowPlayingOverlayController.unregister();
     _nowPlayingController.stop();
     _sharedArtwork.dispose();
@@ -86,60 +80,10 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   void _onPlayerChanged() {
     final current = _player.currentItem;
-    final previous = _lastTrack;
-    final changed = current?.stableTrackId != previous?.stableTrackId;
-    final currentIndex = _player.currentIndex;
-    final previousIndex = _lastTrackIndex;
+    final changed = current?.stableTrackId != _lastTrack?.stableTrackId;
     _lastTrack = current;
-    _lastTrackIndex = currentIndex;
+    _lastTrackIndex = _player.currentIndex;
     if (changed) _sharedArtwork.value = null;
-    if (!changed || previous == null || current == null || !_player.isMusic) {
-      return;
-    }
-
-    final queueLength = _player.queue.length;
-    final requestedDirection = _player.takePendingTrackDirection();
-    final wrappedBackward = queueLength > 1 &&
-        previousIndex == 0 &&
-        currentIndex == queueLength - 1;
-    final movedForward = requestedDirection != null
-        ? requestedDirection > 0
-        : !wrappedBackward &&
-            (currentIndex > previousIndex ||
-                (previousIndex == queueLength - 1 && currentIndex == 0));
-    _trackPopupTimer?.cancel();
-    setState(() {
-      _trackDirection = movedForward ? 1 : -1;
-      _trackPopup = current;
-      _trackPopupOffset = null;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _positionTrackPopup());
-    _trackPopupTimer = Timer(_trackPopupDuration, () {
-      if (mounted) setState(() => _trackPopup = null);
-    });
-  }
-
-  void _positionTrackPopup() {
-    if (!mounted || _trackPopup == null) return;
-    final buttonContext = PocketLinkNavigation.musicButtonKey.currentContext;
-    final button = buttonContext?.findRenderObject();
-    final overlay = PocketLinkNavigation.mediaOverlayKey.currentContext
-        ?.findRenderObject();
-    if (button is! RenderBox || overlay is! RenderBox ||
-        !button.attached || !overlay.attached) {
-      return;
-    }
-
-    final buttonPosition = button.localToGlobal(Offset.zero, ancestor: overlay);
-    final size = overlay.size;
-    const popupWidth = 184.0;
-    const popupHeight = 44.0;
-    final left = 14.0.clamp(0.0, math.max(0.0, size.width - popupWidth)).toDouble();
-    final miniPlayerOffset = _shouldShowMiniPlayer() ? _miniPlayerHeight : 0.0;
-    final top = (buttonPosition.dy - popupHeight - 8 - miniPlayerOffset)
-        .clamp(8.0, math.max(8.0, size.height - popupHeight - 8))
-        .toDouble();
-    if (mounted) setState(() => _trackPopupOffset = Offset(left, top));
   }
 
   bool _shouldShowMiniPlayer() {
@@ -423,14 +367,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
           final onDashboard = observer.isDashboardVisible;
           final compactDiscoverControls =
               PocketLinkNavigation.discoverSearchVisible.value && onDashboard;
-          final showTrackPopup = _trackPopup != null &&
-              _trackPopupOffset != null &&
-              onDashboard &&
-              !_shouldShowMiniPlayer() &&
-              !drawerOpen &&
-              !_nowPlayingOpen &&
-              !observer.isNowPlayingVisible &&
-              !observer.isModalRouteOnTop;
           final media = MediaQuery.of(context);
           final reduceMotion = media.disableAnimations;
           final bottomInset = media.padding.bottom;
@@ -536,42 +472,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                     ),
                   ),
                 ),
-              Positioned(
-                left: _trackPopupOffset?.dx ?? 0,
-                top: _trackPopupOffset?.dy ?? 0,
-                child: IgnorePointer(
-                  child: AnimatedSwitcher(
-                    duration: reduceMotion || drawerOpen
-                        ? Duration.zero
-                        : const Duration(milliseconds: 260),
-                    reverseDuration: reduceMotion || drawerOpen
-                        ? Duration.zero
-                        : const Duration(milliseconds: 180),
-                    switchInCurve: Curves.easeOutBack,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0, 0.16),
-                          end: Offset.zero,
-                        ).animate(animation),
-                        child: ScaleTransition(
-                          scale: Tween<double>(begin: 0.92, end: 1).animate(animation),
-                          child: child,
-                        ),
-                      ),
-                    ),
-                    child: showTrackPopup
-                        ? _TrackChangePopup(
-                            key: ValueKey('${_trackPopup!.volume}:${_trackPopup!.path}'),
-                            item: _trackPopup!,
-                            direction: _trackDirection,
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-                ),
-              ),
+
             ],
           );
         },
@@ -743,99 +644,6 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
       ),
     );
   }
-}
-
-class _TrackChangePopup extends StatelessWidget {
-  const _TrackChangePopup({required this.item, required this.direction, super.key});
-
-  final MediaQueueItem item;
-  final int direction;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      elevation: 6,
-      color: colors.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(15),
-      child: Container(
-        width: 184,
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 9),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: Icon(Icons.graphic_eq_rounded, color: colors.primary, size: 17),
-            ),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 10.5),
-                  ),
-                  Text(
-                    'NOW PLAYING',
-                    style: TextStyle(
-                      color: colors.onSurfaceVariant,
-                      fontSize: 8,
-                      letterSpacing: 0.9,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 5),
-            _AnimatedTrackDirection(direction: direction, color: colors.primary),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AnimatedTrackDirection extends StatelessWidget {
-  const _AnimatedTrackDirection({required this.direction, required this.color});
-
-  final int direction;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-        duration: const Duration(milliseconds: 220),
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: Offset(direction > 0 ? -0.45 : 0.45, 0),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
-          ),
-        ),
-        child: Icon(
-          direction > 0 ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded,
-          key: ValueKey(direction),
-          color: color,
-          size: 19,
-        ),
-      );
 }
 
 class _GlobalMiniPlayerBar extends StatelessWidget {
