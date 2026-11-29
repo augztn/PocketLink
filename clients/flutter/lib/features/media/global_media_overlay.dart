@@ -363,7 +363,14 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     final settings = AppSettings.instance;
     final observer = PocketLinkNavigation.observer;
 
-    return AnimatedBuilder(
+    return PopScope(
+      canPop: !_nowPlayingOpen || observer.isModalRouteOnTop,
+      onPopInvoked: (didPop) {
+        if (!didPop && _nowPlayingOpen && !observer.isModalRouteOnTop) {
+          unawaited(_closeNowPlaying());
+        }
+      },
+      child: AnimatedBuilder(
       animation: Listenable.merge(<Listenable>[
         player,
         settings,
@@ -532,6 +539,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
             ],
           );
         },
+      ),
       ),
     );
   }
