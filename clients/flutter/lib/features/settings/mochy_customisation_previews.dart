@@ -247,7 +247,7 @@ class MochyLyricsStyleCarousel extends StatefulWidget {
 class _MochyLyricsStyleCarouselState extends State<MochyLyricsStyleCarousel> {
   static const _styles = ['motion', 'legacy', 'plain', 'boring'];
   late final PageController _pages = PageController(
-    initialPage: _styles.indexOf(widget.selected).clamp(0, _styles.length - 1),
+    initialPage: _styles.indexOf(widget.selected).clamp(0, _styles.length - 1).toInt(),
     viewportFraction: 0.88,
   );
 
