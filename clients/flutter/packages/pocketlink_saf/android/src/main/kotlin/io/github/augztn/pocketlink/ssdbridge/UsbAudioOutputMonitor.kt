@@ -62,7 +62,6 @@ internal class UsbAudioOutputMonitor(
     private fun mediaAudioAttributes(): AudioAttributes =
         AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
 
     fun snapshot(): Map<String, Any?> {
@@ -74,7 +73,6 @@ internal class UsbAudioOutputMonitor(
         }
         val mediaAttributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
         val expectedRoute = if (Build.VERSION.SDK_INT >= 33 && manager != null) {
             runCatching { manager.getAudioDevicesForAttributes(mediaAttributes).firstOrNull() }.getOrNull()
@@ -187,7 +185,6 @@ internal class UsbAudioOutputMonitor(
     ): Map<String, Any?>? = runCatching {
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
         val preferred = manager.getPreferredMixerAttributes(attributes, device) ?: return null
         val format = preferred.format
