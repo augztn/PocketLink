@@ -459,12 +459,7 @@ jobs:
           from pathlib import Path
           import re
 
-          plugin_patterns = (
-              "android_file_picker-*/android",
-              "file_picker-*/android",
-              "package_info_plus-*/android",
-              "share_plus-*/android",
-          )
+          plugin_patterns = ("*/android",)
           plugin_dirs = sorted({
               path
               for pattern in plugin_patterns
@@ -481,14 +476,14 @@ jobs:
                   content = gradle.read_text()
                   updated, count = re.subn(
                       r"(?m)^(\s*compileSdk(?:Version)?\s*(?:=\s*)?)(?:flutter\.compileSdkVersion|\d+)",
-                      r"\g<1>36",
+                      r"\g<1>37",
                       content,
                       count=1,
                   )
                   if count:
                       gradle.write_text(updated)
                       patched.append(str(gradle))
-          print("Checked Android plugin compile SDK; updated: " + (", ".join(patched) if patched else "no overrides needed"))
+          print("Aligned all Android plugin compile SDKs to API 37; updated: " + (", ".join(patched) if patched else "no overrides needed"))
           PY
       - name: Build Android APK (retry only transient NDK setup failures)
         run: |
