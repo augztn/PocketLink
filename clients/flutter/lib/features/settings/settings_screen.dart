@@ -690,9 +690,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (_settingsSearchQuery.trim().isEmpty) return const [];
     const categories = <String, String>{
       'appearance': 'Appearance',
-       'navigation': 'Navigation',
+      'navigation': 'Navigation',
       'storage': 'Storage',
-       'video': 'Video Player',
+      'video': 'Video Player',
       'navigation-customize': 'Dock destinations',
       'music': 'Music',
       'discover': 'Discover',
