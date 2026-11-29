@@ -99,6 +99,7 @@ class AppSettings extends ChangeNotifier {
   static const _discoverMotionKey = 'settings_discover_motion';
   static const _discoverMotionSpeedKey = 'settings_discover_motion_speed';
   static const _discoverAudioQualityKey = 'settings_discover_audio_quality';
+  static const _audioOutputDriverKey = 'settings_audio_output_driver';
   static const _discoverResolverProfileKey = 'settings_discover_resolver_profile';
   static const _discoverRegionKey = 'settings_discover_region';
   static const discoverRegions = <String, String>{
@@ -210,6 +211,7 @@ class AppSettings extends ChangeNotifier {
   bool _discoverMotion = true;
   String _discoverMotionSpeed = 'normal';
   String _discoverAudioQuality = 'best_available';
+  String _audioOutputDriver = 'system';
   String _discoverResolverProfile = 'automatic';
   String _discoverRegion = 'IN';
 
@@ -288,6 +290,7 @@ class AppSettings extends ChangeNotifier {
   int get discoverShelfDurationMs =>
       (520 * discoverMotionDurationMs / 1150).round();
   String get discoverAudioQuality => _discoverAudioQuality;
+  String get audioOutputDriver => _audioOutputDriver;
   String get discoverResolverProfile => _discoverResolverProfile;
   String get discoverRegion => _discoverRegion;
 
@@ -376,6 +379,10 @@ class AppSettings extends ChangeNotifier {
           : 'pocketlink';
       _enableNowPlayingGestures = preferences.getBool(_nowPlayingGesturesKey) ?? true;
       _showStatsForNerds = preferences.getBool(_nowPlayingStatsForNerdsKey) ?? true;
+      _audioOutputDriver = const {'system', 'aaudio'}
+          .contains(preferences.getString(_audioOutputDriverKey))
+          ? preferences.getString(_audioOutputDriverKey)!
+          : 'system';
       _downloadConcurrency = const {1, 2, 3, 5}.contains(preferences.getInt(_downloadConcurrencyKey))
           ? preferences.getInt(_downloadConcurrencyKey)!
           : 2;
