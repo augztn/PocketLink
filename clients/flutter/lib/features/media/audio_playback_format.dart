@@ -175,6 +175,29 @@ class AudioPlaybackFormat {
       sourceChannels == decoderChannels &&
       androidPcmEncoding != null;
 
+  String? get androidPcmEncoding {
+    final normalized = _normalize(decoderSampleFormat);
+    final pcm = RegExp(r'^[su](8|16|24|32)(?:p|le|be)?$').firstMatch(normalized);
+    if (pcm == null) return null;
+    return switch (pcm.group(1)) {
+      '8' => '8-bit PCM',
+      '16' => '16-bit PCM',
+      '24' => '24-bit packed PCM',
+      '32' => '32-bit PCM',
+      _ => null,
+    };
+  }
+
+  bool get canRequestBitPerfect =>
+      lossless == true &&
+      sourceBitDepth != null &&
+      decoderPrecisionBits == sourceBitDepth &&
+      sourceSampleRateHz != null &&
+      sourceSampleRateHz == decoderSampleRateHz &&
+      sourceChannels != null &&
+      sourceChannels == decoderChannels &&
+      androidPcmEncoding != null;
+
   String get decoderPrecisionLabel {
     if (lossless == false) {
       return 'Lossy source — decoding cannot restore discarded information';
