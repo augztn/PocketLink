@@ -470,6 +470,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
               if (showPersistentDock && shortcutsExpanded)
                 Positioned.fill(
                   child: IgnorePointer(
+                    ignoring: false,
                     child: AnimatedOpacity(
                       opacity: 0.36,
                       duration: reduceMotion
