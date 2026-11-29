@@ -1,0 +1,208 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/widgets/pocketlink_app_bar.dart';
+import '../media/audio_output_status.dart';
+import '../media/persistent_audio_player.dart';
+import 'widgets/settings_components.dart';
+
+class AudioOutputSettingsScreen extends StatefulWidget {
+  const AudioOutputSettingsScreen({super.key});
+
+  @override
+  State<AudioOutputSettingsScreen> createState() => _AudioOutputSettingsScreenState();
+}
+
+class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
+  AudioOutputStatus? _status;
+  AudioEngineOutputStatus? _engine;
+  bool _loading = true;
+  bool _requesting = false;
+  String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_refresh());
+  }
+
+  Future<void> _refresh() async {
+    if (mounted) setState(() => _loading = true);
+    final results = await Future.wait<Object?>([
+      AudioOutputStatus.read(),
+      AudioEngineOutputStatus.readFromPlayer(PersistentAudioPlayer.instance.player),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _status = results[0] as AudioOutputStatus?;
+      _engine = results[1] as AudioEngineOutputStatus;
+      _loading = false;
+    });
+  }
+
+  Future<void> _requestProfile(AudioOutputFormat profile) async {
+    final status = _status;
+    final deviceId = status?.expectedDeviceId;
+    final encoding = profile.encoding;
+    if (status == null || deviceId == null || encoding == null) {
+      setState(() => _message = 'Android did not provide enough information to request this profile.');
+      return;
+    }
+    setState(() {
+      _requesting = true;
+      _message = null;
+    });
+    final result = await AudioOutputStatus.setBitPerfectPreference(
+      deviceId: deviceId,
+      sampleRateHz: profile.sampleRateHz,
+      encoding: encoding,
+      channelCount: profile.channelCount ?? 2,
+    );
+    if (!mounted) return;
+    setState(() {
+      _requesting = false;
+      _message = result.success
+          ? 'Android accepted the mixer preference. This does not verify the physical DAC output.'
+          : result.reason;
+    });
+    await _refresh();
+  }
+
+  Future<void> _clearPreference() async {
+    final deviceId = _status?.expectedDeviceId;
+    if (deviceId == null) return;
+    setState(() {
+      _requesting = true;
+      _message = null;
+    });
+    final result = await AudioOutputStatus.clearBitPerfectPreference(deviceId: deviceId);
+    if (!mounted) return;
+    setState(() {
+      _requesting = false;
+      _message = result.success ? 'Android mixer preference cleared.' : result.reason;
+    });
+    await _refresh();
+  }
+
+  String _format(AudioOutputFormat format) {
+    final rate = format.sampleRateHz % 1000 == 0
+        ? '${format.sampleRateHz ~/ 1000} kHz'
+        : '${(format.sampleRateHz / 1000).toStringAsFixed(1)} kHz';
+    return '${format.encoding ?? '${format.bitDepth}-bit PCM'} · $rate · ${format.channelCount ?? '—'} ch';
+  }
+
+  Widget _value(String title, String value) => ListTile(
+        title: Text(title),
+        subtitle: Text(value),
+        dense: true,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _status;
+    final profiles = status?.bitPerfectProfiles ?? const <AudioOutputFormat>[];
+    final expectedUsb = status?.expectedIsUsbDac == true;
+    final preferred = status?.isBitPerfectPreferenceSet == true;
+    return Scaffold(
+      appBar: PocketLinkAppBar(
+        title: const Text('Audio Output', style: TextStyle(fontSize: 20)),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh audio devices',
+            onPressed: _loading ? null : _refresh,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: settingsListPadding(context),
+        children: [
+          const Text(
+            'Output device and format capabilities reported by Android. A supported or requested mode is not proof of bit-perfect playback.',
+          ),
+          const SizedBox(height: 18),
+          SettingsSectionHeader('Output device'),
+          SettingsGroupCard(children: [
+            ListTile(
+              leading: Icon(
+                expectedUsb ? Icons.usb_rounded : Icons.headphones_rounded,
+                color: expectedUsb ? Theme.of(context).colorScheme.primary : null,
+              ),
+              title: Text(_loading ? 'Checking connected devices…' : (status?.expectedDeviceName ?? 'No external USB DAC detected')),
+              subtitle: Text(status?.expectedRoute ?? 'Android audio route unavailable'),
+              trailing: _loading
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(expectedUsb ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded),
+            ),
+            if (status != null) ...[
+              const Divider(height: 1),
+              _value('Supported sample rates', status.sampleRateLabel),
+              _value('Supported bit depths', status.bitDepthLabel),
+              _value('PCM encodings', status.encodingLabel),
+              _value('Channel counts', status.channelCountLabel),
+            ],
+          ]),
+          const SizedBox(height: 20),
+          SettingsSectionHeader('Android bit-perfect preference'),
+          SettingsGroupCard(children: [
+            ListTile(
+              leading: const Icon(Icons.tune_rounded),
+              title: Text(preferred ? 'Mixer preference requested' : 'No bit-perfect preference requested'),
+              subtitle: Text(status?.bitPerfectProfileLabel ?? 'Android audio capability information unavailable'),
+              trailing: preferred ? const Icon(Icons.check_circle_outline_rounded) : null,
+            ),
+            if (profiles.isNotEmpty) ...[
+              const Divider(height: 1),
+              for (final profile in profiles)
+                ListTile(
+                  title: Text(_format(profile)),
+                  subtitle: const Text('Android-reported bit-perfect mixer profile'),
+                  trailing: _requesting
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.chevron_right_rounded),
+                  onTap: _requesting || !expectedUsb || profile.encoding == null
+                      ? null
+                      : () => _requestProfile(profile),
+                ),
+            ],
+            if (preferred)
+              ListTile(
+                title: const Text('Clear mixer preference'),
+                leading: const Icon(Icons.clear_rounded),
+                onTap: _requesting ? null : _clearPreference,
+              ),
+            if (status?.bitPerfectProfiles == null)
+              const ListTile(
+                title: Text('Unavailable on this Android version'),
+                subtitle: Text('Android does not expose preferred mixer profiles on this API level.'),
+              ),
+            if (status?.bitPerfectProfiles?.isEmpty == true)
+              const ListTile(
+                title: Text('No compatible profile reported'),
+                subtitle: Text('Android did not advertise a bit-perfect mixer profile for this output.'),
+              ),
+          ]),
+          if (_message != null) ...[
+            const SizedBox(height: 12),
+            Text(_message!, style: Theme.of(context).textTheme.bodyMedium),
+          ],
+          const SizedBox(height: 20),
+          SettingsSectionHeader('Playback engine output'),
+          SettingsGroupCard(children: [
+            _value('Output driver', _engine?.driver ?? 'Unavailable'),
+            _value('Engine device', _engine?.device ?? 'Unavailable'),
+            _value('PCM format', _engine?.formatLabel ?? 'Unavailable'),
+          ]),
+          const SizedBox(height: 12),
+          Text(
+            'The engine format is measured before Android’s audio HAL. Android’s device list and mixer preference describe advertised capabilities and a requested preference; PocketLink cannot currently verify the active AudioTrack route or the final DAC hardware format. Direct USB and AAudio output are not available yet.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
