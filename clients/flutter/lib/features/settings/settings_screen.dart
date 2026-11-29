@@ -493,7 +493,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'Dashboard & Shortcuts' => 'Dashboard',
         'Network' => 'Network',
         'Diagnostics' => 'Diagnostics',
-        'Music / Now Playing Button' => 'Music & Player',
+        'Music / Now Playing Button' => 'Now Playing & Mini-player',
         'Customize Navigation Bar' => 'Navigation',
         _ => category ?? 'Settings',
       };
@@ -598,7 +598,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
       'navigation': {
         'Navigation bar and dock': 'navigation dock tabs destinations visible hidden reorder',
-        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview',
+        'Dashboard sections': 'dashboard home quick actions continue browsing recent files global search transfers storage overview floating shortcuts',
       },
       'storage': {
         'Download location': 'download directory folder location',
@@ -1284,7 +1284,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _categoryIntro(String category) {
     if (category == 'Customisation') return const SizedBox.shrink();
     final descriptions = <String, String>{
-      'Appearance': 'Theme, AMOLED black mode, blur, colors and visual effects.',
+      'Appearance': 'Themes, AMOLED black mode, Liquid Glass, blur, typography, cover rounding, lyrics styling and animations.',
       'Customisation': 'Control PocketLink-wide motion, animation speed, theme and visual effects.',
       'Navigation': 'Dock, destinations, dashboard sections and floating shortcuts.',
       'Music': 'Music player, Now Playing, mini-player, Discover and playback preferences.',
