@@ -390,7 +390,7 @@ class MochyPlayerStyleCarousel extends StatefulWidget {
 class _MochyPlayerStyleCarouselState extends State<MochyPlayerStyleCarousel> {
   static const _styles = ['pocketlink', 'poster', 'lyrics'];
   late final PageController _pages = PageController(
-    initialPage: _styles.indexOf(widget.selected).clamp(0, _styles.length - 1),
+    initialPage: _styles.indexOf(widget.selected).clamp(0, _styles.length - 1).toInt(),
     viewportFraction: 0.88,
   );
 
@@ -1021,7 +1021,7 @@ class _MochyAnimationRailState extends State<MochyAnimationRail> with SingleTick
                   children: [
                     Positioned(left: 12, right: 12, child: Container(height: 1, color: Colors.white24)),
                     Positioned(
-                      left: 12 + (constraints.maxWidth - 36).clamp(0.0, double.infinity) * progress,
+                      left: 12 + (constraints.maxWidth - 36).clamp(0.0, double.infinity).toDouble() * progress,
                       child: Container(width: 13, height: 13, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle)),
                     ),
                   ],
