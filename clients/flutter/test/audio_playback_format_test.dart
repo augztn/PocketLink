@@ -49,6 +49,18 @@ void main() {
         AudioPlaybackFormat.inspect(sourceExtension: 'm4a').lossless,
         isNull,
       );
+      expect(
+        AudioPlaybackFormat.inspect(sourceExtension: 'ogg').lossless,
+        isNull,
+      );
+      expect(
+        AudioPlaybackFormat.inspect(sourceExtension: 'wma').lossless,
+        isNull,
+      );
+      expect(
+        AudioPlaybackFormat.inspect(sourceCodec: 'ALAC').lossless,
+        isTrue,
+      );
     });
 
     test('does not infer unknown source or decoder properties', () {

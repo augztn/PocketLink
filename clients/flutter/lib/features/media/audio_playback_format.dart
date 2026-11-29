@@ -108,31 +108,30 @@ class AudioPlaybackFormat {
     final pcm = RegExp(r'^[su](8|16|24|32|64)(?:p|le|be)?$').firstMatch(normalized);
     if (pcm != null) return int.tryParse(pcm.group(1)!);
     // IEEE float mantissas carry 24 / 53 bits of significand precision.
-    if (normalized == 'flt' || normalized == 'float' || normalized == 'float32') return 24;
-    if (normalized == 'dbl' || normalized == 'double' || normalized == 'float64') return 53;
+    if (normalized == 'flt' || normalized == 'fltp' || normalized == 'float' || normalized == 'float32') return 24;
+    if (normalized == 'dbl' || normalized == 'dblp' || normalized == 'double' || normalized == 'float64') return 53;
     return null;
   }
 
   static bool? _losslessStatus(String codec, String extension) {
     const losslessTokens = {
       'flac', 'alac', 'ape', 'wavpack', 'wv', 'tta', 'tak', 'shorten',
-      'shn', 'trueaudio', 'pcm', 'dsd', 'dsf', 'dff',
+      'shn', 'trueaudio', 'pcm', 'dsd', 'dsf', 'dff', 'truehd', 'mlp', 'wma lossless',
     };
     const losslessExtensions = {
       'flac', 'ape', 'wv', 'tta', 'tak', 'shn', 'dsf', 'dff', 'aiff', 'aif',
     };
     const lossyTokens = {
       'mp3', 'mpeg audio layer 3', 'aac', 'he-aac', 'opus', 'vorbis',
-      'wma', 'ac3', 'eac3', 'mp2', 'amr', 'speex', 'sbc', 'aptx',
+      'wma', 'ac3', 'eac3', 'mp2', 'amr', 'speex', 'sbc',
     };
     if (losslessTokens.any(codec.contains)) return true;
     if (lossyTokens.any(codec.contains)) return false;
     if (losslessExtensions.contains(extension)) return true;
-    if (extension == 'mp3' || extension == 'aac' || extension == 'ogg' ||
-        extension == 'opus' || extension == 'wma' || extension == 'm4a') {
+    if (extension == 'mp3' || extension == 'aac' || extension == 'opus') {
       return false;
     }
-    // WAV and M4A are containers and can hold either lossless or lossy audio.
+    // WAV, OGG, WMA and M4A are containers and may hold either type.
     return null;
   }
 
