@@ -1352,6 +1352,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _categoryIntro(String category) {
+    if (category == 'Customisation') return const SizedBox.shrink();
     final descriptions = <String, String>{
       'Appearance': 'Theme, AMOLED black mode, blur, colors and visual effects.',
       'Customisation': 'Control PocketLink-wide motion, animation speed, theme and visual effects.',
