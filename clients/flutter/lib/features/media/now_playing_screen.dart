@@ -1036,6 +1036,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                         builder: (context, engineSnapshot) {
                           final engine = engineSnapshot.data;
                           if (engine == null ||
+                              engine.driver == 'aaudio' ||
                               !playbackFormat.canRequestBitPerfectWith(
                                 outputSampleFormat: engine.sampleFormat,
                                 outputSampleRateHz: engine.sampleRateHz,
