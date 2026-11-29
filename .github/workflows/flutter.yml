@@ -198,7 +198,14 @@ jobs:
             <project_license>MIT</project_license>
             <name>PocketLink</name>
             <summary>Manage your private PocketLink server</summary>
-            <description><p>Browse and manage files on your personal PocketLink server.</p></description>
+            <description>
+              <p>PocketLink connects to your personal server so you can browse, organize, and manage files and access media stored on your own devices.</p>
+            </description>
+            <url type="homepage">https://github.com/augztn/PocketLink</url>
+            <developer id="io.github.augztn">
+              <name>augztn</name>
+            </developer>
+            <content_rating type="oars-1.1"/>
             <launchable type="desktop-id">pocketlink.desktop</launchable>
             <provides><binary>pocketlink</binary></provides>
           </component>
