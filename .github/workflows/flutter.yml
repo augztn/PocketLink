@@ -416,8 +416,8 @@ jobs:
           if min_sdk_count != 1:
               raise SystemExit("Could not set Android minSdk to API 24")
           updated, ndk_count = re.subn(
-              r"(?m)^(\\s*)ndkVersion\\s*(?:=\\s*)?flutter\\.ndkVersion",
-              r'\\g<1>ndkVersion = "30.0.16248370"' if gradle.suffix == ".kts" else r'\\g<1>ndkVersion "30.0.16248370"',
+              r"(?m)^(\s*)ndkVersion\s*(?:=\s*)?flutter\.ndkVersion",
+              r'\g<1>ndkVersion = "30.0.16248370"' if gradle.suffix == ".kts" else r'\g<1>ndkVersion "30.0.16248370"',
               updated,
               count=1,
           )
