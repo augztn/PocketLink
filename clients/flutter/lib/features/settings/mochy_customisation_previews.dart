@@ -945,7 +945,7 @@ class MochyCoverCornerGuide extends StatelessWidget {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(radius.clamp(0.0, 45.0)),
+                borderRadius: BorderRadius.circular(radius.clamp(0.0, 45.0).toDouble()),
               ),
               child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 32),
             ),
@@ -981,8 +981,8 @@ class MochyMiniScreenBlurPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final blur = blurEnabled ? blurStrength.clamp(0.0, 32.0) : 0.0;
-    final glass = glassEnabled ? glassStrength.clamp(0.0, 32.0) : 0.0;
+    final blur = blurEnabled ? blurStrength.clamp(0.0, 32.0).toDouble() : 0.0;
+    final glass = glassEnabled ? glassStrength.clamp(0.0, 32.0).toDouble() : 0.0;
     return Stack(
       fit: StackFit.expand,
       children: [
