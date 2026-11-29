@@ -50,7 +50,7 @@ void main() {
         source: source(24, 96000),
         output: output(bits: [16, 24, 32], rates: [44100, 96000, 192000]),
       );
-      expect(result.formatLabel, '24-bit PCM / 96 kHz / 2 ch');
+      expect(result.formatLabel, '24-bit packed PCM / 96 kHz / 2 ch');
       expect(result.exactSourceMatch, isTrue);
     });
 
@@ -144,6 +144,26 @@ void main() {
         ),
       );
       expect(result.exactBitPerfectProfile, isTrue);
+    });
+
+    test('does not claim bit-perfect when the advertised encoding differs', () {
+      final result = AudioOutputNegotiation.recommend(
+        source: source(24, 96000),
+        output: output(
+          bits: [24],
+          rates: [96000],
+          profiles: const [
+            AudioOutputFormat(
+              sampleRateHz: 96000,
+              bitDepth: 24,
+              channelCount: 2,
+              encoding: '32-bit PCM',
+            ),
+          ],
+        ),
+      );
+      expect(result.exactSourceMatch, isTrue);
+      expect(result.exactBitPerfectProfile, isFalse);
     });
 
     test('does not claim bit-perfect when recommendation changes sample rate', () {
