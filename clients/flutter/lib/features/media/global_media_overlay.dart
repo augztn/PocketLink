@@ -15,6 +15,7 @@ import 'global_mini_player_bar.dart';
 import 'now_playing_screen.dart';
 import 'now_playing_artwork_palette.dart';
 import 'track_artwork_view.dart';
+import 'media_metadata.dart';
 import 'persistent_audio_player.dart';
 import 'now_playing_overlay_controller.dart';
 
@@ -38,6 +39,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   bool _closingNowPlaying = false;
   Rect? _nowPlayingOriginRect;
   Rect? _miniArtworkOriginRect;
+  Map<String, Rect> _miniElementOrigins = const <String, Rect>{};
   double _nowPlayingOriginRadius = 20;
   bool _nowPlayingUsesMiniAnchor = true;
   final ValueNotifier<Uint8List?> _sharedArtwork = ValueNotifier(null);
@@ -195,6 +197,28 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     _miniArtworkOriginRect = useMini
         ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniArtworkKey)
         : null;
+    final miniTitleRect = useMini
+        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerTitleKey)
+        : null;
+    final miniArtistRect = useMini
+        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerArtistKey)
+        : null;
+    final miniPreviousRect = useMini
+        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerPreviousKey)
+        : null;
+    final miniPlayRect = useMini
+        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerPlayKey)
+        : null;
+    final miniNextRect = useMini
+        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerNextKey)
+        : null;
+    _miniElementOrigins = <String, Rect>{
+      if (miniTitleRect != null) 'title': miniTitleRect,
+      if (miniArtistRect != null) 'artist': miniArtistRect,
+      if (miniPreviousRect != null) 'previous': miniPreviousRect,
+      if (miniPlayRect != null) 'play': miniPlayRect,
+      if (miniNextRect != null) 'next': miniNextRect,
+    };
     _nowPlayingOriginRadius =
         useMini ? 20 : _nowPlayingOriginRect!.shortestSide / 2;
   }
@@ -286,6 +310,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     _closingNowPlaying = false;
     _nowPlayingOriginRect = null;
     _miniArtworkOriginRect = null;
+    _miniElementOrigins = const <String, Rect>{};
     setState(() => _nowPlayingOpen = false);
   }
 
@@ -521,6 +546,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                         originRect: _nowPlayingOriginRect,
                         originRadius: _nowPlayingOriginRadius,
                         miniArtworkRect: _miniArtworkOriginRect,
+                        miniElementOrigins: _miniElementOrigins,
                         sharedArtwork: _sharedArtwork,
                         onDragStart: _onNowPlayingDragStart,
                         onDragUpdate: _updateNowPlayingDrag,
@@ -591,6 +617,7 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
     required this.originRect,
     required this.originRadius,
     required this.miniArtworkRect,
+    required this.miniElementOrigins,
     required this.sharedArtwork,
     required this.onDragStart,
     required this.onDragUpdate,
@@ -606,6 +633,7 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
   final Rect? originRect;
   final double originRadius;
   final Rect? miniArtworkRect;
+  final Map<String, Rect> miniElementOrigins;
   final ValueListenable<Uint8List?> sharedArtwork;
   final VoidCallback onDragStart;
   final ValueChanged<double> onDragUpdate;
@@ -668,15 +696,32 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
             (curvedT / 0.30).clamp(0.0, 1.0),
           )!;
 
-          final heroArtworkRect = Rect.fromLTWH(
-            0,
-            0,
-            media.size.width,
-            media.size.height * 0.56,
-          );
+          final heroArtworkRect =
+              PocketLinkNavigation.resolveMediaRect(
+                PocketLinkNavigation.nowPlayingArtworkKey,
+              ) ??
+              Rect.fromLTWH(
+                0,
+                0,
+                media.size.width,
+                media.size.height * 0.56,
+              );
           final movingArtworkRect = miniArtworkRect == null
               ? null
-              : Rect.lerp(miniArtworkRect!, heroArtworkRect, curvedT);
+              : _morphArtworkRect(
+                  miniArtworkRect!,
+                  heroArtworkRect,
+                  curvedT,
+                );
+          final posterStyle =
+              AppSettings.instance.nowPlayingPlayerStyle == 'poster';
+          final rawCoverGrowth =
+              ((curvedT - 0.7) / 0.3).clamp(0.0, 1.0).toDouble();
+          final coverGrowth =
+              rawCoverGrowth * rawCoverGrowth * (3 - 2 * rawCoverGrowth);
+          final movingArtworkRadius = posterStyle
+              ? 14 + (heroArtworkRect.shortestSide / 2 - 14) * coverGrowth
+              : AppSettings.instance.thumbnailCornerRadius * (1 - curvedT);
 
           return Stack(
             fit: StackFit.expand,
@@ -705,7 +750,7 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
                           fallbackIconSize: 92,
                           fit: BoxFit.cover,
                           borderRadius: BorderRadius.circular(
-                            AppSettings.instance.thumbnailCornerRadius * (1 - curvedT),
+                            movingArtworkRadius,
                           ),
                         ),
                       ),
@@ -739,10 +784,265 @@ class _NowPlayingMorphOverlay extends StatelessWidget {
                   ),
                 ),
               ),
+              if (miniElementOrigins.isNotEmpty && t < 1)
+                Positioned.fill(
+                  child: _MorphingMiniPlayerElements(
+                    progress: t,
+                    sourceRects: miniElementOrigins,
+                    item: track,
+                    isPlaying: player.player.state.playing,
+                    posterStyle: AppSettings.instance.nowPlayingPlayerStyle == 'poster',
+                  ),
+                ),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+Rect _morphArtworkRect(Rect source, Rect target, double progress) {
+  // Mochy's cover travels toward its destination before it grows, avoiding a
+  // thumbnail that balloons while it is still crossing the screen.
+  final travel = 1 - math.pow(1 - progress, 2).toDouble();
+  final rawGrowth = ((progress - 0.7) / 0.3).clamp(0.0, 1.0).toDouble();
+  final growth = rawGrowth * rawGrowth * (3 - 2 * rawGrowth);
+  final center = Offset.lerp(source.center, target.center, travel)!;
+  final width = source.width + (target.width - source.width) * growth;
+  final height = source.height + (target.height - source.height) * growth;
+  return Rect.fromCenter(center: center, width: width, height: height);
+}
+
+/// Moves the mini-player's text and transport controls into their expanded
+/// counterparts, following the same measured-element morph used by Mochy.
+class _MorphingMiniPlayerElements extends StatelessWidget {
+  const _MorphingMiniPlayerElements({
+    required this.progress,
+    required this.sourceRects,
+    required this.item,
+    required this.isPlaying,
+    required this.posterStyle,
+  });
+
+  final double progress;
+  final Map<String, Rect> sourceRects;
+  final MediaQueueItem? item;
+  final bool isPlaying;
+  final bool posterStyle;
+
+  double get _opacity {
+    final arrival = (progress / 0.18).clamp(0.0, 1.0).toDouble();
+    final handoff = const Interval(
+      0.22,
+      0.62,
+      curve: Curves.easeOutCubic,
+    ).transform(progress.clamp(0.0, 1.0));
+    return arrival * (1 - handoff);
+  }
+
+  Rect? _textSource() {
+    final title = sourceRects['title'];
+    final artist = sourceRects['artist'];
+    if (title == null) return artist;
+    return artist == null ? title : title.expandToInclude(artist);
+  }
+
+  Widget _movingPosterCredit({
+    required String sourceId,
+    required GlobalKey targetKey,
+    required String text,
+    required double sourceFontSize,
+    required double targetFontSize,
+    required Color color,
+    required FontWeight weight,
+  }) {
+    final source = sourceRects[sourceId];
+    final target = PocketLinkNavigation.resolveMediaRect(targetKey);
+    if (source == null || target == null || text.trim().isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final rect = Rect.lerp(source, target, progress)!;
+    final fontSize = sourceFontSize +
+        (targetFontSize - sourceFontSize) * progress;
+    return Positioned.fromRect(
+      rect: rect,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: _opacity,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: fontSize,
+                fontWeight: weight,
+                height: 1.05,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _movingPosterCredits(MediaQueueItem current) {
+    final artist = resolveMediaArtist(
+      artist: current.artist,
+      title: current.title,
+      path: current.path,
+      fallback: current.sourceLabel,
+    );
+    final rawTitle = current.title.trim().isNotEmpty
+        ? current.title
+        : current.path.split('/').last;
+    final dot = rawTitle.lastIndexOf('.');
+    final title = (dot > 0 ? rawTitle.substring(0, dot) : rawTitle)
+        .replaceAll('_', ' ')
+        .trim();
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        _movingPosterCredit(
+          sourceId: 'artist',
+          targetKey: PocketLinkNavigation.nowPlayingArtistKey,
+          text: artist,
+          sourceFontSize: 8,
+          targetFontSize: 13,
+          color: Colors.white70,
+          weight: FontWeight.w600,
+        ),
+        _movingPosterCredit(
+          sourceId: 'title',
+          targetKey: PocketLinkNavigation.nowPlayingTrackTitleKey,
+          text: title,
+          sourceFontSize: 13,
+          targetFontSize: 19,
+          color: Colors.white,
+          weight: FontWeight.w800,
+        ),
+      ],
+    );
+  }
+
+  Widget _movingText(BuildContext context) {
+    final current = item;
+    if (posterStyle && current != null) {
+      return _movingPosterCredits(current);
+    }
+    final source = _textSource();
+    final target = PocketLinkNavigation.resolveMediaRect(
+      PocketLinkNavigation.nowPlayingTitleKey,
+    );
+    if (source == null || target == null || current == null) {
+      return const SizedBox.shrink();
+    }
+    final rect = Rect.lerp(source, target, progress)!;
+    final titleSize = 13 + 5 * progress;
+    final artistSize = 8 + 4 * progress;
+    return Positioned.fromRect(
+      rect: rect,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: _opacity,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                current.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: titleSize,
+                  fontWeight: FontWeight.w800,
+                  height: 1.05,
+                ),
+              ),
+              Text(
+                resolveMediaArtist(
+                  artist: current.artist,
+                  title: current.title,
+                  path: current.path,
+                  fallback: current.sourceLabel,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: artistSize,
+                  fontWeight: FontWeight.w600,
+                  height: 1.1,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _movingControl({
+    required String sourceId,
+    required GlobalKey targetKey,
+    required IconData icon,
+    required double targetIconSize,
+  }) {
+    final source = sourceRects[sourceId];
+    final target = PocketLinkNavigation.resolveMediaRect(targetKey);
+    if (source == null || target == null) return const SizedBox.shrink();
+    final rect = Rect.lerp(source, target, progress)!;
+    final iconSize = 20 + (targetIconSize - 20) * progress;
+    return Positioned.fromRect(
+      rect: rect,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: _opacity,
+          child: Center(
+            child: Icon(icon, color: Colors.white, size: iconSize),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = item;
+    if (current == null || progress >= 1) return const SizedBox.shrink();
+    final posterStyle =
+        AppSettings.instance.nowPlayingPlayerStyle == 'poster';
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        _movingText(context),
+        _movingControl(
+          sourceId: 'previous',
+          targetKey: PocketLinkNavigation.nowPlayingPreviousKey,
+          icon: posterStyle
+              ? Icons.skip_previous_rounded
+              : Icons.fast_rewind_rounded,
+          targetIconSize: posterStyle ? 24 : 40,
+        ),
+        _movingControl(
+          sourceId: 'play',
+          targetKey: PocketLinkNavigation.nowPlayingPlayKey,
+          icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+          targetIconSize: posterStyle ? 24 : 45,
+        ),
+        _movingControl(
+          sourceId: 'next',
+          targetKey: PocketLinkNavigation.nowPlayingNextKey,
+          icon: posterStyle
+              ? Icons.skip_next_rounded
+              : Icons.fast_forward_rounded,
+          targetIconSize: posterStyle ? 24 : 42,
+        ),
+      ],
     );
   }
 }
@@ -911,6 +1211,11 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
               surfaceIntensity: surfaceIntensity,
               artworkBytes: artwork,
               artworkKey: PocketLinkNavigation.miniArtworkKey,
+              titleKey: PocketLinkNavigation.miniPlayerTitleKey,
+              artistKey: PocketLinkNavigation.miniPlayerArtistKey,
+              previousKey: PocketLinkNavigation.miniPlayerPreviousKey,
+              playPauseKey: PocketLinkNavigation.miniPlayerPlayKey,
+              nextKey: PocketLinkNavigation.miniPlayerNextKey,
               onExpandDragStart: onExpandDragStart,
               onExpandDragUpdate: onExpandDragUpdate,
               onExpandDragEnd: onExpandDragEnd,

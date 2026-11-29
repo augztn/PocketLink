@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart' as material;
 
 import '../../../core/settings/app_settings.dart';
 import '../../../core/widgets/pocketlink_scaffold.dart';
@@ -412,14 +413,17 @@ String settingsSearchableText(Widget widget) {
         '${widget.children.map(settingsSearchableText).join(' ')}';
   }
   if (widget is SettingsTile) return '${widget.title} ${widget.subtitle ?? ''}';
-  if (widget is Text) return widget.data ?? '';
-  if (widget is ListTile) {
-    return '${settingsSearchableText(widget.title ?? const SizedBox.shrink())} '
-        '${settingsSearchableText(widget.subtitle ?? const SizedBox.shrink())}';
+  // Use Flutter's canonical Material types explicitly. The material_ui barrel also
+  // exposes similarly named primitives, which can otherwise make these runtime
+  // checks miss widgets supplied by screens importing flutter/material.dart.
+  if (widget is material.Text) return widget.data ?? '';
+  if (widget is material.SwitchListTile) {
+    return '${settingsSearchableText(widget.title ?? const material.SizedBox.shrink())} '
+        '${settingsSearchableText(widget.subtitle ?? const material.SizedBox.shrink())}';
   }
-  if (widget is SwitchListTile) {
-    return '${settingsSearchableText(widget.title ?? const SizedBox.shrink())} '
-        '${settingsSearchableText(widget.subtitle ?? const SizedBox.shrink())}';
+  if (widget is material.ListTile) {
+    return '${settingsSearchableText(widget.title ?? const material.SizedBox.shrink())} '
+        '${settingsSearchableText(widget.subtitle ?? const material.SizedBox.shrink())}';
   }
   if (widget is Padding && widget.child != null) return settingsSearchableText(widget.child!);
   if (widget is Container && widget.child != null) return settingsSearchableText(widget.child!);

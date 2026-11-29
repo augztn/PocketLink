@@ -37,6 +37,7 @@ import '../downloads/download_manager_service.dart';
 import 'lyrics/lyrics_repository.dart';
 import 'media_metadata.dart';
 import 'lyrics/lyrics_viewport.dart';
+import 'poster_cover_ring.dart';
 
 class NowPlayingScreen extends StatefulWidget {
   const NowPlayingScreen({
@@ -94,6 +95,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   int _trackChangeDirection = 1;
   late final AnimationController _lyricsController;
   late final AnimationController _carouselSettleController;
+  late final AnimationController _posterLyricsFoundController;
+  final ValueNotifier<double> _posterRingExpansion = ValueNotifier<double>(0);
+  double? _posterHoldOriginalRate;
+  String? _posterHoldRateLabel;
   static final LyricsRepository _lyricsRepository = LyricsRepository();
   Map<String, LyricsProviderResult> _lyricsProviderStates = const {};
   LyricsDocument? _activeLyrics;
@@ -339,6 +344,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     super.initState();
     _lyricsController = AnimationController(vsync: this, duration: const Duration(milliseconds: 350), reverseDuration: const Duration(milliseconds: 350));
     _carouselSettleController = AnimationController.unbounded(vsync: this, value: 0);
+    _posterLyricsFoundController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 820),
+      reverseDuration: const Duration(milliseconds: 820),
+    );
     AppSettings.instance.addListener(_onAppSettingsChanged);
     if (_configuredPlayerStyle == 'lyrics') _lyricsController.value = 1;
     unawaited(_loadLyricsPreference());
@@ -505,6 +515,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       unawaited(_settleCarousel());
     }
     if (identityChanged) {
+      _syncPosterLyricsAnimation();
       widget.onArtworkChanged?.call(null);
       unawaited(_loadTrackLyrics());
       await Future.wait([
@@ -1251,6 +1262,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         onPrevious: () => unawaited(_requestTrackSkip(-1)),
         onPlayPause: _player.playOrPause,
         onNext: () => unawaited(_requestTrackSkip(1)),
+        previousKey: PocketLinkNavigation.nowPlayingPreviousKey,
+        playKey: PocketLinkNavigation.nowPlayingPlayKey,
+        nextKey: PocketLinkNavigation.nowPlayingNextKey,
       );
 
   Widget _bottomUtilities({bool lyricsActive = false}) => Padding(
@@ -1341,6 +1355,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     } catch (_) {}
   }
 
+  void _syncPosterLyricsAnimation() {
+    final hasSyncedLyrics =
+        _activeLyrics?.synced == true && _activeLyrics!.lines.isNotEmpty;
+    if (hasSyncedLyrics) {
+      _posterLyricsFoundController.forward();
+    } else {
+      _posterLyricsFoundController.reverse();
+    }
+  }
+
   Future<void> _loadTrackLyrics({bool retry = false}) async {
     final query = LyricsTrackQuery(track: _track, api: widget.api);
     if (retry) {
@@ -1352,6 +1376,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           _lyricsLoading = false;
         });
       }
+      _syncPosterLyricsAnimation();
     }
     if (_lyricsQueryKey == query.key &&
         (_lyricsLoading || _activeLyrics != null || _lyricsProviderStates.isNotEmpty)) {
@@ -1376,6 +1401,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         };
       }
     });
+    _syncPosterLyricsAnimation();
     try {
       final states = await _lyricsRepository.lookup(query, onUpdate: (next) {
         if (!mounted || _lyricsQueryKey != query.key) return;
@@ -1384,6 +1410,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           _lyricsProviderStates = next;
           if (active != null) _activeLyrics = active;
         });
+        _syncPosterLyricsAnimation();
       });
       if (!mounted || _lyricsQueryKey != query.key) return;
       setState(() {
@@ -1391,6 +1418,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         _activeLyrics = _lyricsRepository.current(query.key);
         _lyricsLoading = false;
       });
+      _syncPosterLyricsAnimation();
     } catch (_) {
       if (mounted && _lyricsQueryKey == query.key) {
         setState(() => _lyricsLoading = false);
@@ -1410,7 +1438,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     );
     if (selected == null || !mounted) return;
     final document = _lyricsRepository.select(key, selected);
-    if (document != null) setState(() => _activeLyrics = document);
+    if (document != null) {
+      setState(() => _activeLyrics = document);
+      _syncPosterLyricsAnimation();
+    }
   }
 
   Future<void> _toggleLyricsTranslation() async {
@@ -1867,7 +1898,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               opacity: contentOpacity,
               child: AnimatedBuilder(
                 animation: _carouselSettleController,
-                builder: (context, _) => _metadataCarouselText(),
+                builder: (context, _) => KeyedSubtree(
+                  key: PocketLinkNavigation.nowPlayingTitleKey,
+                  child: _metadataCarouselText(),
+                ),
               ),
             ),
           ),
@@ -2005,19 +2039,169 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         ]),
       );
 
-  /// Compact Poster transport: Mochy's style keeps the cover and performed text
-  /// dominant, while retaining PocketLink's seek and transport controls.
-  Widget _posterPlayerChrome() => Padding(
-        padding: const EdgeInsets.fromLTRB(22, 8, 22, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _timeline(),
-            const SizedBox(height: 4),
-            _transport(),
-          ],
+  void _beginPosterHoldSpeed(double factor, String label) {
+    if (_posterHoldOriginalRate != null) return;
+    final originalRate = _player.state.rate;
+    _posterHoldOriginalRate = originalRate;
+    if (mounted) setState(() => _posterHoldRateLabel = label);
+    unawaited(
+      _player.setRate((originalRate * factor).clamp(0.25, 4.0).toDouble()),
+    );
+  }
+
+  void _endPosterHoldSpeed() {
+    final originalRate = _posterHoldOriginalRate;
+    if (originalRate == null) return;
+    _posterHoldOriginalRate = null;
+    if (mounted) setState(() => _posterHoldRateLabel = null);
+    unawaited(_player.setRate(originalRate));
+  }
+
+  Widget _posterPill({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+    bool enabled = true,
+    Color foreground = Colors.white,
+    Key? key,
+    double? holdSpeedFactor,
+    String? holdSpeedLabel,
+  }) =>
+      SizedBox(
+        key: key,
+        width: 59,
+        height: 42,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onLongPressStart: enabled && holdSpeedFactor != null
+              ? (_) => _beginPosterHoldSpeed(
+                    holdSpeedFactor,
+                    holdSpeedLabel ?? '${holdSpeedFactor}×',
+                  )
+              : null,
+          onLongPressEnd: enabled && holdSpeedFactor != null
+              ? (_) => _endPosterHoldSpeed()
+              : null,
+          onLongPressCancel: enabled && holdSpeedFactor != null
+              ? _endPosterHoldSpeed
+              : null,
+          child: Material(
+            color: Colors.white.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(24),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                IconButton(
+                  tooltip: holdSpeedLabel == null
+                      ? tooltip
+                      : '$tooltip · hold for $holdSpeedLabel',
+                  onPressed: enabled ? onTap : null,
+                  padding: EdgeInsets.zero,
+                  iconSize: 24,
+                  color: foreground,
+                  disabledColor: Colors.white38,
+                  icon: Icon(icon),
+                ),
+                if (_posterHoldRateLabel != null &&
+                    holdSpeedFactor != null)
+                  IgnorePointer(
+                    child: Align(
+                      alignment: Alignment.topRight,
+                      child: Transform.translate(
+                        offset: const Offset(3, -3),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF34363D),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              _posterHoldRateLabel!,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       );
+
+  Widget _posterTurntableControls({required bool horizontal}) =>
+      StreamBuilder<bool>(
+        stream: _player.stream.playing,
+        initialData: _player.state.playing,
+        builder: (context, snapshot) {
+          final playing = snapshot.data ?? false;
+          final canSkip = _persistent.queue.length > 1;
+          final controls = <Widget>[
+            _posterPill(
+              icon: _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              tooltip: _isFavorite ? 'Remove favorite' : 'Favorite',
+              foreground: _isFavorite ? const Color(0xFFFF6B83) : Colors.white,
+              onTap: () => unawaited(_toggleFavorite()),
+            ),
+            _posterPill(
+              key: PocketLinkNavigation.nowPlayingPreviousKey,
+              icon: Icons.skip_previous_rounded,
+              tooltip: 'Previous track',
+              enabled: canSkip,
+              holdSpeedFactor: 0.5,
+              holdSpeedLabel: '0.5×',
+              onTap: () => unawaited(_requestTrackSkip(-1)),
+            ),
+            _posterPill(
+              key: PocketLinkNavigation.nowPlayingPlayKey,
+              icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              tooltip: playing ? 'Pause' : 'Play',
+              onTap: _player.playOrPause,
+            ),
+            _posterPill(
+              key: PocketLinkNavigation.nowPlayingNextKey,
+              icon: Icons.skip_next_rounded,
+              tooltip: 'Next track',
+              enabled: canSkip,
+              holdSpeedFactor: 2.0,
+              holdSpeedLabel: '2×',
+              onTap: () => unawaited(_requestTrackSkip(1)),
+            ),
+          ];
+          if (horizontal) {
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < controls.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 11),
+                  controls[i],
+                ],
+              ],
+            );
+          }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < controls.length; i++) ...[
+                if (i > 0) const SizedBox(height: 11),
+                controls[i],
+              ],
+            ],
+          );
+        },
+      );
+
+  /// Poster seeks on the cover rim; its four controls sit beside the lyrics.
+  Widget _posterPlayerChrome() => const SizedBox.shrink();
 
   /// One persistent lower chrome instance shared by Artwork and Lyrics modes.
   Widget _playerChrome() => Padding(
@@ -2077,8 +2261,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       builder: (context, constraints) {
         final size = constraints.biggest;
         final landscape = size.width > size.height;
-        final bottomInset = MediaQuery.paddingOf(context).bottom;
-        final unit = landscape ? size.height : size.width;
+        final insets = MediaQuery.paddingOf(context);
+        final bottomInset = insets.bottom;
+        final tablet = MediaQuery.sizeOf(context).shortestSide >= 600;
+        // Mochy shrinks the poster circle on tablets/foldables so the lyric
+        // column retains usable space; phones keep the full-width composition.
+        final unit = (landscape
+                ? (tablet ? math.min(size.height, size.width * 0.45) : size.height)
+                : (tablet ? math.min(size.width, size.height * 0.48) : size.width))
+            .toDouble();
         final center = landscape
             ? Offset(unit * 0.04, unit * 0.30)
             : Offset(unit * 0.13, unit * 0.06);
@@ -2088,9 +2279,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ? 18.0 + 43.0 + 42.0 + 18.0
             : (unit * 1.24).clamp(0.0, size.height * 0.60).toDouble();
         final textLeft = landscape
-            ? (unit * 1.08).clamp(size.width * 0.48, size.width * 0.72).toDouble()
+            ? math.max(unit * 1.08, size.width * (tablet ? 0.48 : 0.50)).toDouble()
             : 28.0;
-        final textRight = landscape ? 24.0 : 22.0 + 66.0 + 16.0;
+        final textRight = landscape ? 24.0 + insets.right : 22.0 + 59.0 + 16.0;
+        final textBottom = landscape ? 20.0 : bottomInset + 36.0;
 
         return Stack(
           fit: StackFit.expand,
@@ -2172,58 +2364,49 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               ),
             ),
 
-            // Fine circular progress rim follows the same oversized cover
-            // geometry. Seeking remains available through PocketLink's
-            // existing full-width scrubber in the persistent player chrome.
+            // Mochy's touch-sensitive arc follows the visible lower/right
+            // cover edge. Seeking remains continuous with media_kit playback.
             Positioned.fill(
-              child: IgnorePointer(
-                child: StreamBuilder<Duration>(
-                  stream: _player.stream.position,
-                  initialData: _player.state.position,
-                  builder: (context, snapshot) {
-                    final position = snapshot.data ?? Duration.zero;
-                    final duration = _player.state.duration;
-                    final ringProgress = duration > Duration.zero
-                        ? (position.inMilliseconds / duration.inMilliseconds)
-                            .clamp(0.0, 1.0)
-                            .toDouble()
-                        : 0.0;
-                    return CustomPaint(
-                      painter: _PosterCoverRingPainter(
-                        center: center,
-                        radius: radius,
-                        progress: ringProgress,
-                      ),
-                    );
-                  },
+              child: StreamBuilder<Duration>(
+                stream: _player.stream.position,
+                initialData: _player.state.position,
+                builder: (context, snapshot) => StreamBuilder<bool>(
+                  stream: _player.stream.playing,
+                  initialData: _player.state.playing,
+                  builder: (context, playingSnapshot) => PosterCoverRing(
+                    center: center,
+                    radius: radius,
+                    landscape: landscape,
+                    position: snapshot.data ?? Duration.zero,
+                    duration: _player.state.duration,
+                    onSeek: (position) => unawaited(_player.seek(position)),
+                    expansion: _posterRingExpansion,
+                    isPlaying: playingSnapshot.data ?? false,
+                    trackIdentity: _trackIdentity,
+                  ),
                 ),
               ),
             ),
 
             Positioned(
-              top: MediaQuery.paddingOf(context).top + 16,
-              right: landscape ? 20 : 22,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _roundAction(
-                    icon: _isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-                    tooltip: _isFavorite ? 'Remove favorite' : 'Favorite',
-                    foreground: _isFavorite ? const Color(0xFFFFD66B) : Colors.white,
-                    onTap: () => unawaited(_toggleFavorite()),
-                    contentOpacity: contentOpacity,
-                  ),
-                  const SizedBox(width: 8),
-                  _moreMenuButton(contentOpacity: contentOpacity),
-                ],
-              ),
+              top: insets.top + 16,
+              right: landscape ? 20 + insets.right : 22,
+              child: _moreMenuButton(contentOpacity: contentOpacity),
+            ),
+            // The Poster uses Mochy's four tactile pills instead of a second
+            // horizontal transport row below the seek ring.
+            Positioned(
+              right: landscape ? 20 + insets.right + 43 + 8 : 22,
+              top: landscape ? 18 : null,
+              bottom: landscape ? null : textBottom,
+              child: _posterTurntableControls(horizontal: landscape),
             ),
 
             Positioned(
               left: textLeft,
               right: textRight,
               top: textTop,
-              bottom: 124 + bottomInset + (landscape ? 18 : 24),
+              bottom: textBottom,
               child: StreamBuilder<Duration>(
                 stream: _player.stream.position,
                 initialData: _player.state.position,
@@ -2236,81 +2419,214 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   final activeIndex = lines.lastIndexWhere(
                     (line) => line.timeMs <= positionMs,
                   );
-                  final lyric = activeIndex >= 0 ? lines[activeIndex].text : null;
-                  final headline = lyric?.trim().isNotEmpty == true
-                      ? lyric!.trim()
-                      : _fileName;
-                  final fontSize = (unit * (landscape ? 0.095 : 0.12))
-                      .clamp(landscape ? 28.0 : 34.0, landscape ? 46.0 : 56.0)
-                      .toDouble();
+                  final activeLine =
+                      activeIndex >= 0 ? lines[activeIndex] : null;
+                                    final availableTextHeight =
+                      (size.height - textTop - textBottom)
+                          .clamp(1.0, size.height)
+                          .toDouble();
+                  final preferredFontSize =
+                      (unit * (landscape ? 0.095 : 0.12))
+                          .clamp(landscape ? 28.0 : 34.0, landscape ? 46.0 : 56.0)
+                          .toDouble();
+                  final fontSize = math.min(
+                    preferredFontSize,
+                    ((availableTextHeight - 40) / 4).clamp(28.0, 56.0),
+                  ).toDouble();
+                  final smallTitleSize = landscape ? 17.0 : 19.0;
                   return GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: () => unawaited(_showTrackLyrics()),
                     child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.bottomLeft,
-                          child: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 820),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (child, animation) => FadeTransition(
-                              opacity: animation,
-                              child: SlideTransition(
-                                position: Tween<Offset>(
-                                  begin: const Offset(0, 0.12),
-                                  end: Offset.zero,
-                                ).animate(animation),
-                                child: child,
-                              ),
-                            ),
-                            child: Text(
-                              headline,
-                              key: ValueKey(headline),
-                              maxLines: 4,
-                              overflow: TextOverflow.fade,
-                              style: TextStyle(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, _) {
+                              final titleScale =
+                                  (smallTitleSize / fontSize).clamp(0.28, 1.0).toDouble();
+                              final titleStyle = TextStyle(
                                 color: Colors.white,
                                 fontSize: fontSize,
                                 height: 0.98,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -1.4,
-                              ),
-                            ),
+                              );
+                              Widget lyricContent;
+                              if (activeLine == null) {
+                                lyricContent = const SizedBox.shrink();
+                              } else if (activeLine.words.isNotEmpty) {
+                                final words = activeLine.words;
+                                final activeWordIndex = words.lastIndexWhere(
+                                  (word) =>
+                                      positionMs >= word.startMs &&
+                                      positionMs < word.endMs,
+                                );
+                                final completedWordIndex = activeWordIndex >= 0
+                                    ? activeWordIndex - 1
+                                    : words.lastIndexWhere(
+                                        (word) => positionMs >= word.endMs,
+                                      );
+                                lyricContent = Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      for (var i = 0; i < words.length; i++)
+                                        TextSpan(
+                                          text: words[i].text,
+                                          style: TextStyle(
+                                            color: i == activeWordIndex
+                                                ? Colors.white
+                                                : i <= completedWordIndex
+                                                    ? Colors.white.withValues(alpha: 0.68)
+                                                    : Colors.white.withValues(alpha: 0.38),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  maxLines: 4,
+                                  overflow: TextOverflow.fade,
+                                  style: titleStyle,
+                                );
+                              } else {
+                                lyricContent = Text(
+                                  activeLine.text,
+                                  maxLines: 4,
+                                  overflow: TextOverflow.fade,
+                                  style: titleStyle,
+                                );
+                              }
+
+                              return Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Positioned.fill(
+                                    child: AnimatedBuilder(
+                                      animation: _posterLyricsFoundController,
+                                      builder: (context, _) {
+                                        final found =
+                                            _posterLyricsFoundController.value;
+                                        final opacity =
+                                            ((found - 0.25) / 0.75)
+                                                .clamp(0.0, 1.0)
+                                                .toDouble();
+                                        return Opacity(
+                                          opacity: opacity,
+                                          child: Align(
+                                            alignment: Alignment.bottomLeft,
+                                            child: AnimatedSwitcher(
+                                              duration: const Duration(milliseconds: 360),
+                                              switchInCurve: Curves.easeOutCubic,
+                                              switchOutCurve: Curves.easeInCubic,
+                                              transitionBuilder: (child, animation) =>
+                                                  FadeTransition(
+                                                opacity: animation,
+                                                child: SlideTransition(
+                                                  position: Tween<Offset>(
+                                                    begin: const Offset(0, 0.08),
+                                                    end: Offset.zero,
+                                                  ).animate(animation),
+                                                  child: child,
+                                                ),
+                                              ),
+                                              child: KeyedSubtree(
+                                                key: ValueKey(activeLine?.timeMs ?? -1),
+                                                child: lyricContent,
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  AnimatedBuilder(
+                                    animation: _posterLyricsFoundController,
+                                    builder: (context, _) {
+                                      final found =
+                                          _posterLyricsFoundController.value;
+                                      final opacity =
+                                          (1 - ((found - 0.6) / 0.35)
+                                              .clamp(0.0, 1.0))
+                                              .toDouble();
+                                      return Positioned(
+                                        left: 0,
+                                        right: 0,
+                                        bottom: 0,
+                                        child: Opacity(
+                                          opacity: opacity,
+                                          child: Transform.translate(
+                                            offset: Offset(
+                                              0,
+                                              (landscape ? 15 : 18) * found,
+                                            ),
+                                            child: Transform.scale(
+                                              alignment: Alignment.bottomLeft,
+                                              scale: 1 + (titleScale - 1) * found,
+                                              child: Text(
+                                                _fileName,
+                                                maxLines: 4,
+                                                overflow: TextOverflow.fade,
+                                                style: titleStyle,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                         ),
-                      ),
-                      SizedBox(height: landscape ? 8 : 12),
-                      Text(
-                        resolveMediaArtist(
-                          artist: _track.artist,
-                          title: _track.title,
-                          path: _track.path,
-                          fallback: _folderName,
+                        SizedBox(height: landscape ? 8 : 12),
+                        KeyedSubtree(
+                          key: PocketLinkNavigation.nowPlayingTitleKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              KeyedSubtree(
+                                key: PocketLinkNavigation.nowPlayingArtistKey,
+                                child: _ArtworkTitleMarquee(
+                                  text: resolveMediaArtist(
+                                    artist: _track.artist,
+                                    title: _track.title,
+                                    path: _track.path,
+                                    fallback: _folderName,
+                                  ),
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.72),
+                                    fontSize: landscape ? 12 : 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              AnimatedBuilder(
+                                animation: _posterLyricsFoundController,
+                                builder: (context, child) => Opacity(
+                                  opacity: ((_posterLyricsFoundController.value - 0.6) / 0.4)
+                                      .clamp(0.0, 1.0)
+                                      .toDouble(),
+                                  child: child,
+                                ),
+                                child: KeyedSubtree(
+                                  key: PocketLinkNavigation.nowPlayingTrackTitleKey,
+                                  child: _ArtworkTitleMarquee(
+                                    text: _fileName,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(alpha: 0.90),
+                                      fontSize: smallTitleSize,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.72),
-                          fontSize: landscape ? 12 : 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _fileName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.90),
-                          fontSize: landscape ? 17 : 19,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
+                      ],
                     ),
                   );
                 },
@@ -2668,46 +2984,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     unawaited(_playlistSubscription?.cancel());
     _lyricsController.dispose();
     _carouselSettleController.dispose();
+    _posterLyricsFoundController.dispose();
+    _posterRingExpansion.dispose();
+    final heldRate = _posterHoldOriginalRate;
+    _posterHoldOriginalRate = null;
+    if (heldRate != null) unawaited(_player.setRate(heldRate));
     super.dispose();
   }
 }
 
-
-class _PosterCoverRingPainter extends CustomPainter {
-  const _PosterCoverRingPainter({
-    required this.center,
-    required this.radius,
-    required this.progress,
-  });
-
-  final Offset center;
-  final double radius;
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromCircle(center: center, radius: radius);
-    final track = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..color = Colors.white.withValues(alpha: 0.24);
-    final played = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.8
-      ..strokeCap = StrokeCap.round
-      ..color = Colors.white.withValues(alpha: 0.92);
-    canvas.drawArc(rect, -math.pi / 2, math.pi * 2, false, track);
-    if (progress > 0) {
-      canvas.drawArc(rect, -math.pi / 2, math.pi * 2 * progress, false, played);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _PosterCoverRingPainter oldDelegate) =>
-      oldDelegate.center != center ||
-      oldDelegate.radius != radius ||
-      oldDelegate.progress != progress;
-}
 
 class _ArtworkTitleMarquee extends StatefulWidget {
   const _ArtworkTitleMarquee({required this.text, required this.style});

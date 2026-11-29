@@ -16,6 +16,9 @@ class NowPlayingTransportControls extends StatelessWidget {
     required this.onPrevious,
     required this.onPlayPause,
     required this.onNext,
+    this.previousKey,
+    this.playKey,
+    this.nextKey,
     super.key,
   });
 
@@ -30,6 +33,9 @@ class NowPlayingTransportControls extends StatelessWidget {
   final VoidCallback onPrevious;
   final VoidCallback onPlayPause;
   final VoidCallback onNext;
+  final Key? previousKey;
+  final Key? playKey;
+  final Key? nextKey;
 
   @override
   Widget build(BuildContext context) => StreamBuilder<bool>(
@@ -50,6 +56,7 @@ class NowPlayingTransportControls extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   _TransportGlyph(
+                    key: previousKey,
                     tooltip: 'Previous track',
                     icon: Icons.fast_rewind_rounded,
                     size: 40,
@@ -60,6 +67,7 @@ class NowPlayingTransportControls extends StatelessWidget {
                     loading: loading,
                     size: 78,
                     child: _TransportGlyph(
+                      key: playKey,
                       tooltip: isPlaying ? 'Pause' : 'Play',
                       icon: isPlaying
                           ? Icons.pause_rounded
@@ -70,6 +78,7 @@ class NowPlayingTransportControls extends StatelessWidget {
                     ),
                   ),
                   _TransportGlyph(
+                    key: nextKey,
                     tooltip: 'Next track',
                     icon: Icons.fast_forward_rounded,
                     size: 42,
@@ -86,6 +95,7 @@ class NowPlayingTransportControls extends StatelessWidget {
 
 class _TransportGlyph extends StatefulWidget {
   const _TransportGlyph({
+    super.key,
     required this.tooltip,
     required this.icon,
     required this.size,
