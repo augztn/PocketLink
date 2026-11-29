@@ -9,6 +9,7 @@ void main() {
         'file_extension': 'FLAC',
         'codec': 'FLAC',
         'codec_mime': 'audio/flac',
+        'source_mime': 'audio/flac',
         'bit_depth': 24,
         'sample_rate_hz': 96000,
         'channels': 2,
@@ -28,6 +29,7 @@ void main() {
 
       expect(metadata.codec, 'FLAC');
       expect(metadata.fileExtension, 'FLAC');
+      expect(metadata.sourceMime, 'audio/flac');
       expect(metadata.bitDepthLabel, '24-bit');
       expect(metadata.sampleRateLabel, '96 kHz');
       expect(metadata.bitrateLabel, '2304 kbps');
