@@ -383,6 +383,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
         valueListenable: observer.routeStack,
         builder: (context, routes, __) {
           final drawerOpen = PocketLinkNavigation.drawerOpen.value;
+          final standaloneDiscover = observer.isStandaloneDiscoverFlow;
           final miniPlayerAvailable = _shouldShowMiniPlayer() &&
               !drawerOpen &&
               !PocketLinkNavigation.quickShortcutsOpen.value;
