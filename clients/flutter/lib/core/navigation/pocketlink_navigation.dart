@@ -145,7 +145,17 @@ abstract final class PocketLinkNavigation {
   static VoidCallback? onDashboardMusicShortcutDismissed;
   static ValueChanged<String>? onDashboardShortcutSelected;
   static ValueChanged<bool>? onDashboardMusicSwipe;
+  static VoidCallback? onDashboardBackRequested;
   static final observer = PocketLinkNavigationObserver();
+
+  /// Requests one back step from the active dashboard context.
+  /// The shell resolves overlays, tab routes and local tab state in priority order.
+  static bool requestDashboardBack() {
+    final handler = onDashboardBackRequested;
+    if (handler == null) return false;
+    handler();
+    return true;
+  }
 
   static final Map<GlobalKey, Rect> _lastResolvedMediaRects = {};
 
