@@ -42,7 +42,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   final ValueNotifier<Uint8List?> _sharedArtwork = ValueNotifier(null);
   late final AnimationController _nowPlayingController;
   MediaQueueItem? _lastTrack;
-  int _lastTrackIndex = 0;
 
   PersistentAudioPlayer get _player => PersistentAudioPlayer.instance;
 
@@ -50,7 +49,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   void initState() {
     super.initState();
     _lastTrack = _player.currentItem;
-    _lastTrackIndex = _player.currentIndex;
     _nowPlayingController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 360),
@@ -82,7 +80,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     final current = _player.currentItem;
     final changed = current?.stableTrackId != _lastTrack?.stableTrackId;
     _lastTrack = current;
-    _lastTrackIndex = _player.currentIndex;
     if (changed) _sharedArtwork.value = null;
   }
 
