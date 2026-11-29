@@ -270,9 +270,10 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                     ],
                   ),
               ),
+            ),
+          ),
         ),
       ),
-    ),
     );
   }
 }
