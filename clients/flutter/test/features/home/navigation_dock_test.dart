@@ -17,6 +17,15 @@ void main() {
       settings: const RouteSettings(name: PocketLinkRouteNames.settings),
       builder: (_) => const SizedBox.shrink(),
     );
+    final videoPlayer = MaterialPageRoute<void>(
+      settings: const RouteSettings(
+        name: PocketLinkRouteNames.fullScreenMedia,
+      ),
+      builder: (_) => const SizedBox.shrink(),
+    );
+    final playerSettings = MaterialPageRoute<void>(
+      builder: (_) => const SizedBox.shrink(),
+    );
     final photoViewer = MaterialPageRoute<void>(
       settings: const RouteSettings(
         name: PocketLinkRouteNames.fullScreenPhotoViewer,
@@ -28,6 +37,16 @@ void main() {
     expect(observer.shouldShowPersistentChrome, isTrue);
 
     observer.didPush(settings, dashboard);
+    expect(observer.shouldShowPersistentChrome, isTrue);
+
+    observer.didPush(videoPlayer, settings);
+    expect(observer.hasImmersiveRouteInStack, isTrue);
+    expect(observer.shouldShowPersistentChrome, isFalse);
+
+    observer.didPush(playerSettings, videoPlayer);
+    expect(observer.shouldShowPersistentChrome, isFalse);
+    observer.didPop(playerSettings, videoPlayer);
+    observer.didPop(videoPlayer, settings);
     expect(observer.shouldShowPersistentChrome, isTrue);
 
     observer.didPush(photoViewer, settings);
