@@ -54,6 +54,7 @@ class AudioPlaybackFormat {
   }
 
   bool? get isHiResSource {
+    if (lossless == false) return false;
     if (sourceBitDepth == null && sourceSampleRateHz == null) return null;
     return (sourceBitDepth ?? 0) > 16 || (sourceSampleRateHz ?? 0) > 48000;
   }
@@ -80,6 +81,12 @@ class AudioPlaybackFormat {
   }
 
   String get decoderPrecisionLabel {
+    if (lossless == false) {
+      return 'Lossy source — decoding cannot restore discarded information';
+    }
+    if (lossless == null) {
+      return 'Unverified — source lossless status is unknown';
+    }
     final sourceBits = sourceBitDepth;
     final decoderBits = decoderPrecisionBits;
     if (sourceBits == null || decoderBits == null) {

@@ -37,10 +37,16 @@ void main() {
     });
 
     test('recognizes lossy codecs and leaves ambiguous containers unknown', () {
-      expect(
-        AudioPlaybackFormat.inspect(sourceCodec: 'MP3').lossless,
-        isFalse,
+      final mp3 = AudioPlaybackFormat.inspect(
+        sourceCodec: 'MP3',
+        sourceBitDepth: 24,
+        sourceSampleRateHz: 96000,
+        decoderSampleFormat: 'flt',
+        decoderSampleRateHz: 96000,
       );
+      expect(mp3.lossless, isFalse);
+      expect(mp3.isHiResSource, isFalse);
+      expect(mp3.decoderPrecisionLabel, contains('Lossy source'));
       expect(
         AudioPlaybackFormat.inspect(sourceExtension: 'wav').lossless,
         isNull,
