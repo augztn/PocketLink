@@ -189,6 +189,7 @@ class ServerApi {
     }
     _thumbnailCache.remove(key);
     _metadataCache.remove(key);
+    _audioMetadataCache.remove(key);
   }
 
   void _rememberFailedMediaKey(Set<String> failures, String key) {
@@ -292,6 +293,7 @@ class ServerApi {
     final cached = _audioMetadataCache[key];
     if (cached != null) return cached;
     late final Future<AudioTrackMetadata?> request;
+    var succeeded = false;
     request = (() async {
       try {
         final response = await _dio.get<Map<String, dynamic>>(
@@ -299,11 +301,12 @@ class ServerApi {
           queryParameters: {'path': path, if (volume != null) 'volume': volume},
           options: Options(extra: {'pocketlink.priority': 'background'}),
         );
+        succeeded = true;
         return AudioTrackMetadata.fromJson(response.data ?? const {});
       } on DioException {
         return null;
       } finally {
-        if (identical(_audioMetadataCache[key], request) && _closed) {
+        if (!succeeded && identical(_audioMetadataCache[key], request)) {
           _audioMetadataCache.remove(key);
         }
       }
