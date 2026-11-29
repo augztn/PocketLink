@@ -215,8 +215,8 @@ class MochyMiniScreenBlurPreview extends StatelessWidget {
             ),
           ),
           if (blur > 0)
-            ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
               child: const SizedBox.expand(),
             ),
           Center(
