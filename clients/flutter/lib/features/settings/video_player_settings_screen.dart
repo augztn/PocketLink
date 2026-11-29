@@ -56,7 +56,7 @@ class _VideoPlayerSettingsScreenState extends State<VideoPlayerSettingsScreen> {
       if (child.subtitle is Text) text.add((child.subtitle as Text).data ?? '');
     }
     if (child is ListTile && child.title is Text) text.add((child.title as Text).data ?? '');
-    final corpus = text.join(' ').toLowerCase().replaceAll('subtitle', 'subtitles');
+    final corpus = 'video player ${text.join(' ')}'.toLowerCase().replaceAll('subtitle', 'subtitles');
     if (tokens.every((token) => const {'video', 'player'}.contains(token))) return true;
     return tokens.every(corpus.contains);
   }
