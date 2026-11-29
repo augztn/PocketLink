@@ -73,6 +73,11 @@ void main() {
       tester.getSize(find.byKey(const ValueKey('discover-gacha-reel'))).width,
       closeTo(224, .01),
     );
+    final reelSurface = tester.widget<Material>(
+      find.byKey(const ValueKey('discover-gacha-reel-surface')),
+    );
+    expect(reelSurface.type, MaterialType.transparency);
+    expect(reelSurface.color, Colors.transparent);
     expect(
       tester.getSize(find.byKey(const ValueKey('discover-gacha-bottom-scrim'))).height,
       150,
