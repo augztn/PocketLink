@@ -841,7 +841,7 @@ class _FileManagerScreenState extends State<FileManagerScreen> {
                       child: GlassCircleButton(
                         tooltip: 'Back',
                         onPressed: _path.isEmpty
-                            ? () => Navigator.of(context).maybePop()
+                            ? () => PocketLinkNavigation.requestDashboardBackOrPop(context)
                             : _goUp,
                         child: const Icon(Icons.arrow_back_rounded, size: 18),
                       ),
