@@ -491,11 +491,11 @@ double settingsListBottomPadding(
 }) {
   final media = MediaQuery.of(context);
   final layoutInsets = LayoutInsetsScope.maybeOf(context);
-  if (layoutInsets != null) return layoutInsets.bottomClearance + 16.0;
+  if (layoutInsets != null) return layoutInsets.bottomClearance + 38.0;
 
   final visible = miniPlayerVisible ?? false;
   return media.padding.bottom +
-      98.0 +
+      120.0 +
       (visible ? pocketLinkMiniPlayerHeight + 24.0 : 0.0);
 }
 
