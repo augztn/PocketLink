@@ -1041,7 +1041,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       },
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: 8),
         child: Material(
           color: widget.category == null &&
                   MediaQuery.sizeOf(context).width >= 840 &&
@@ -1298,14 +1298,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         pinned: true,
                         floating: false,
                         automaticallyImplyLeading: false,
-                        expandedHeight: 148,
+                        expandedHeight: 116,
                         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                         surfaceTintColor: Colors.transparent,
                         elevation: 0,
                         flexibleSpace: LayoutBuilder(
                           builder: (context, constraints) {
                             final progress = ((constraints.maxHeight - kToolbarHeight) /
-                                    (148 - kToolbarHeight))
+                                    (116 - kToolbarHeight))
                                 .clamp(0.0, 1.0);
                             return Stack(
                               fit: StackFit.expand,
