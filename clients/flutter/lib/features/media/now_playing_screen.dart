@@ -1022,23 +1022,28 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                               icon: const Icon(Icons.high_quality_rounded, size: 16),
                               label: const Text('Request Android bit-perfect'),
                             ),
-                            if (output.isBitPerfectPreferenceSet)
-                              TextButton(
-                                onPressed: () async {
-                                  final result = await AudioOutputStatus.clearBitPerfectPreference(
-                                    deviceId: output.deviceId!,
-                                  );
-                                  if (!sheetContext.mounted) return;
-                                  ScaffoldMessenger.of(sheetContext).showSnackBar(
-                                    SnackBar(content: Text(result.reason)),
-                                  );
-                                  setSheetState(() {
-                                    outputFuture = AudioOutputStatus.read();
-                                  });
-                                },
-                                child: const Text('Use default mixer'),
-                              ),
                           ],
+                        ),
+                      ),
+                    if (output.isUsbDac &&
+                        output.deviceId != null &&
+                        output.isBitPerfectPreferenceSet)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: () async {
+                            final result = await AudioOutputStatus.clearBitPerfectPreference(
+                              deviceId: output.deviceId!,
+                            );
+                            if (!sheetContext.mounted) return;
+                            ScaffoldMessenger.of(sheetContext).showSnackBar(
+                              SnackBar(content: Text(result.reason)),
+                            );
+                            setSheetState(() {
+                              outputFuture = AudioOutputStatus.read();
+                            });
+                          },
+                          child: const Text('Use default mixer'),
                         ),
                       ),
                     const Padding(

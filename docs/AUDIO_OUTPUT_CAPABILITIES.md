@@ -1,25 +1,35 @@
 # Audio output capabilities
 
-PocketLink reads Android audio-output capabilities through the native SAF plugin and exposes the snapshot in the Music track-details sheet.
+PocketLink reports Android output-device capabilities separately from the route and format used by the active media_kit playback session.
 
-## What is reported
+## Device capability discovery
 
-- The first available output selected by a USB-first preference order, its Android device name/type, and whether Android identifies it as USB audio.
-- Sample rates and PCM encodings advertised by that `AudioDeviceInfo`.
-- PCM bit depths derived only from Android-reported encodings.
-- Android 14+ mixer profiles explicitly marked `MIXER_BEHAVIOR_BIT_PERFECT` for a detected USB output.
-- Android's native music output sample rate as a system reference value.
+- Android output devices are enumerated and a USB output is selected as a candidate for USB mixer configuration.
+- Each selected device's sample rates, PCM encodings, integer PCM bit depths and channel counts are read from AudioDeviceInfo.
+- Android 14+ bit-perfect mixer profiles are read from AudioManager.getSupportedMixerAttributes, including sample rate, encoding and channel count.
+- The current preferred mixer attributes are reported separately from supported profiles.
+- The system mixer rate is only a system reference value.
 
-The snapshot is refreshed when Track details is opened. The native monitor also observes output-device add/remove callbacks and sends an update over the media method channel.
+A connected USB device is not proof that media_kit is routed to it. The active route and AudioTrack negotiated format are not exposed by the current media_kit/libmpv integration.
 
-## Important semantics
+## Android bit-perfect mixer preference
 
-These values describe connected-device capabilities, not the output format of the current PocketLink playback session. Android's device list is not proof that a particular device is the active route. The system mixer rate is a reference value, not the measured rate sent to a DAC.
+On Android 14+, PocketLink can request a supported bit-perfect mixer profile for the media usage and a connected USB device. The request is enabled only when the known lossless source format, decoder PCM format, sample rate and channel count match an advertised profile.
 
-A reported bit-perfect mixer profile means Android advertises that profile for the device. It does not mean PocketLink has opened an output using that profile.
+Android's API accepts a preference for the app UID and device. It does not force media_kit to route to that device, and the API's accepted preference is not proof that the active track uses that profile. The UI therefore reports the preference separately and never marks bit-perfect delivery as confirmed.
 
-PocketLink's current player remains `media_kit`/libmpv using its standard Android audio path. This change does not add exclusive USB access, direct USB PCM transport, sample-rate switching, or a verified bit-perfect signal path. Do not advertise those capabilities as implemented.
+The default mixer preference can be restored from Track Details. Device removal, unsupported profiles, unsupported Android versions and failed requests leave normal playback available.
 
-## Follow-up architecture
+## Not implemented by the current backend
 
-A genuine direct/bit-perfect path requires a playback-engine integration that owns decoded PCM and the output sink. It must negotiate a supported format, open the direct or bit-perfect route, handle USB detach/reconnect and focus changes, preserve seeking and queue transitions, and expose the actual sink format and route. It must also fall back cleanly to the existing media_kit path when the device or format is unsupported.
+The player remains media_kit/libmpv using its standard Android output backend. The following require a playback engine that owns the PCM sink and can expose its active route and negotiated format:
+
+- Exclusive USB AudioTrack output with per-track route selection.
+- Native Direct USB transport using USB host permissions, interface/alternate-setting negotiation, isochronous packet scheduling and DAC clock handling.
+- Verified active-route, negotiated-DAC-format and end-to-end bit-perfect confirmation.
+
+Android's public USB audio stack normally handles USB Audio Class routing automatically. A native direct USB backend must explicitly handle device-specific UAC descriptors, permission, detach/reconnect, sample-rate/format negotiation, power constraints and safe fallback. It must not be represented as complete merely because a USB DAC is connected.
+
+## Verification requirements
+
+A successful future output backend must report source codec/container and precision, decoder PCM format, selected output route, negotiated sink format and actual backend mode. Bit-perfect may be confirmed only when the backend can verify the exact PCM format delivered to a bit-perfect-capable route and no resampling, gain, DSP, channel remapping or other sample modification occurred.

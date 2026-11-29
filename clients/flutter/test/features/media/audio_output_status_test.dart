@@ -9,18 +9,24 @@ void main() {
         'deviceName': 'USB DAC',
         'route': 'USB',
         'isUsbDac': true,
+        'deviceId': 12,
         'sampleRatesHz': [44100, 48000, 96000, 192000],
         'bitDepths': [16, 24, 32],
         'bitPerfectProfiles': [
-          {'sampleRateHz': 96000, 'bitDepth': 24},
-          {'sampleRateHz': 192000, 'bitDepth': 24},
+          {'sampleRateHz': 96000, 'bitDepth': 24, 'encoding': '24-bit packed PCM', 'channelCount': 2},
+          {'sampleRateHz': 192000, 'bitDepth': 24, 'encoding': '24-bit packed PCM', 'channelCount': 2},
         ],
+        'preferredMixerProfile': {'sampleRateHz': 96000, 'bitDepth': 24, 'encoding': '24-bit packed PCM', 'channelCount': 2, 'mixerBehavior': 1},
         'systemMixerRateHz': 48000,
         'androidApi': 35,
       });
 
       expect(status.connected, isTrue);
       expect(status.isUsbDac, isTrue);
+      expect(status.deviceId, 12);
+      expect(status.isBitPerfectPreferenceSet, isTrue);
+      expect(status.supportsBitPerfect(sampleRateHz: 96000, encoding: '24-bit packed PCM', channelCount: 2), isTrue);
+      expect(status.supportsBitPerfect(sampleRateHz: 44100, encoding: '24-bit packed PCM', channelCount: 2), isFalse);
       expect(status.deviceName, 'USB DAC');
       expect(status.sampleRateLabel, '44.1 kHz, 48 kHz, 96 kHz, 192 kHz');
       expect(status.bitDepthLabel, '16-bit, 24-bit, 32-bit');

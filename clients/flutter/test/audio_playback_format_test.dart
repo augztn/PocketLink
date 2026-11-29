@@ -72,6 +72,30 @@ void main() {
       );
     });
 
+    test('allows Android bit-perfect request only for matching lossless integer PCM', () {
+      final format = AudioPlaybackFormat.inspect(
+        sourceCodec: 'FLAC',
+        sourceBitDepth: 24,
+        sourceSampleRateHz: 96000,
+        sourceChannels: 2,
+        decoderSampleFormat: 's24',
+        decoderSampleRateHz: 96000,
+        decoderChannels: 2,
+      );
+      expect(format.androidPcmEncoding, '24-bit packed PCM');
+      expect(format.canRequestBitPerfect, isTrue);
+      final resampled = AudioPlaybackFormat.inspect(
+        sourceCodec: 'FLAC',
+        sourceBitDepth: 24,
+        sourceSampleRateHz: 96000,
+        sourceChannels: 2,
+        decoderSampleFormat: 's24',
+        decoderSampleRateHz: 48000,
+        decoderChannels: 2,
+      );
+      expect(resampled.canRequestBitPerfect, isFalse);
+    });
+
     test('does not infer unknown source or decoder properties', () {
       final format = AudioPlaybackFormat.inspect(
         sourceExtension: 'unknown',
