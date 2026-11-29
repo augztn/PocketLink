@@ -84,12 +84,13 @@ class _DiscoverShelfRevealState extends State<DiscoverShelfReveal>
     if (viewport == null) return;
 
     if (viewport is! RenderBox) return;
+    final viewportBox = viewport as RenderBox;
     final top = renderObject.localToGlobal(
       Offset.zero,
-      ancestor: viewport,
+      ancestor: viewportBox,
     ).dy;
     final bottom = top + renderObject.size.height;
-    final visible = bottom > 0 && top < viewport.size.height;
+    final visible = bottom > 0 && top < viewportBox.size.height;
     if (!visible) return;
 
     // Mark before starting so a fast fling or sliver disposal never replays this reveal.
