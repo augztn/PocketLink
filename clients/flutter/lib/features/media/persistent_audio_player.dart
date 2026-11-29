@@ -177,7 +177,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   double _systemMediaVolume = 100;
   int _systemMediaVolumeRequest = 0;
 
-  late final mpv.Player player;
+  late final mpv.PlayerApi player;
   late final Future<void> _engineReady;
 
   double get systemMediaVolume => _systemMediaVolume;
