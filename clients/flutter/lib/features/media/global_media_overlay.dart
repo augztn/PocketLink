@@ -1152,10 +1152,7 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
         stream: player.player.stream.playing,
         initialData: player.player.state.playing,
         builder: (context, playingSnapshot) => StreamBuilder<Duration>(
-          stream: player.player.stream.position,
-          initialData: player.player.state.position,
-          builder: (context, positionSnapshot) => StreamBuilder<Duration>(
-            stream: player.player.stream.duration,
+          stream: player.player.stream.duration,
             initialData: player.player.state.duration,
             builder: (context, durationSnapshot) => GlobalMiniPlayerBar(
               item: item,
@@ -1166,8 +1163,6 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
               isLoading: player.isSelectionLoading ||
                   player.player.state.buffering ||
                   (durationSnapshot.data ?? Duration.zero) <= Duration.zero,
-              position: positionSnapshot.data ?? Duration.zero,
-              duration: durationSnapshot.data ?? Duration.zero,
               canSkipPrevious: player.queue.length > 1,
               canSkipNext: player.queue.length > 1,
               onOpen: onOpen,
@@ -1190,7 +1185,6 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
               onExpandDragEnd: onExpandDragEnd,
             ),
           ),
-        ),
       ),
     );
   }
