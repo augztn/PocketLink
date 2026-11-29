@@ -114,6 +114,18 @@ void main() {
     expect(observer.isStandaloneDiscoverFlow, isFalse);
   });
 
+  test('dashboard back dispatcher invokes one active-shell handler', () {
+    var calls = 0;
+    PocketLinkNavigation.onDashboardBackRequested = () => calls++;
+
+    expect(PocketLinkNavigation.requestDashboardBack(), isTrue);
+    expect(calls, 1);
+
+    PocketLinkNavigation.onDashboardBackRequested = null;
+    expect(PocketLinkNavigation.requestDashboardBack(), isFalse);
+    expect(calls, 1);
+  });
+
   test('nested Back handling is enabled only for the active tab', () {
     expect(
       PocketLinkNavigation.shouldHandleNestedBack(
