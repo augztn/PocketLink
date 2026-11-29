@@ -53,7 +53,7 @@ internal class UsbAudioOutputMonitor(
             ?: outputs.firstOrNull { it.type in DIGITAL_TYPES }
             ?: outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET }
             ?: outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-        val isUsb = preferred?.type in USB_TYPES
+        val isUsb = preferred != null && preferred.type in USB_TYPES
         val mixerProfiles = if (Build.VERSION.SDK_INT >= 34 && manager != null && preferred != null && isUsb) {
             bitPerfectProfiles(manager, preferred)
         } else null
