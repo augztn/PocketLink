@@ -1355,7 +1355,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required String title,
   }) {
     final subtitle = switch (id) {
-      'music' => 'Audio quality, equalizer, lossless & local library',
+      'music' => 'Now Playing, mini-player, Discover and playback settings',
        'navigation' => 'Bottom bar tabs, floating dock & gestures',
       'appearance' => 'Themes, Liquid Glass, blur, typography and visual effects',
       'video' => 'Video controls, gestures, fullscreen and subtitles',
