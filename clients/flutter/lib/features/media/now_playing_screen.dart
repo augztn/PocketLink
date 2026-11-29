@@ -11,7 +11,7 @@ import 'package:flutter/scheduler.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:media_kit/media_kit.dart';
+import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/navigation/pocketlink_navigation.dart';
@@ -82,8 +82,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   static const double _playerChromeHeight = 292;
 
   late final PersistentAudioPlayer _persistent;
-  late final Player _player;
-  late final StreamSubscription<Playlist> _playlistSubscription;
+  late final mpv.Player _player;
+  late final StreamSubscription<mpv.Playlist> _playlistSubscription;
   Uint8List? _artwork;
   String? _artworkKey;
   List<Color>? _artworkPalette;
@@ -834,7 +834,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         : Future<AudioTrackMetadata?>.value(null);
     final fileSizeFuture = _resolveFileSize();
     var outputFuture = AudioOutputStatus.read();
-    final engineOutputFuture = AudioEngineOutputStatus.readFromPlayer(_player);
+    final engineOutputFuture = AudioEngineOutputStatus.readFromMpvPlayer(_player);
 
     showModalBottomSheet<void>(
       context: navigatorContext,
@@ -879,18 +879,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
           final title = value(metadata?.title ?? _track.title);
           final artist = value(metadata?.artist ?? _track.artist);
-          final sourceTrack = _player.state.track.audio;
-          final decoderParams = _player.state.audioParams;
+          final sourceTrack = _player.state.file.currentAudioTrack;
+          final decoderParams = _player.state.file.audioParams;
           final pathExtension = _track.path.contains('.')
               ? _track.path.split('.').last
               : null;
           final playbackFormat = AudioPlaybackFormat.inspect(
-            sourceCodec: metadata?.codec ?? metadata?.codecMime ?? sourceTrack.codec,
+            sourceCodec: metadata?.codec ?? metadata?.codecMime ?? sourceTrack?.codec,
             sourceExtension: metadata?.fileExtension ?? pathExtension,
             sourceBitDepth: metadata?.bitDepth,
-            sourceSampleRateHz: metadata?.sampleRateHz ?? sourceTrack.samplerate,
-            sourceChannels: metadata?.channels ?? sourceTrack.channelscount ?? sourceTrack.audiochannels,
-            decoderSampleFormat: decoderParams.format,
+            sourceSampleRateHz: metadata?.sampleRateHz ?? sourceTrack?.sampleRate,
+            sourceChannels: metadata?.channels ?? sourceTrack?.channelCount,
+            decoderSampleFormat: decoderParams.format?.mpvValue,
             decoderSampleRateHz: decoderParams.sampleRate,
             decoderChannels: decoderParams.channelCount,
           );
@@ -899,7 +899,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             MediaInfoRow('Container', value(metadata?.fileExtension ?? pathExtension)),
             MediaInfoRow(
               'Codec',
-              pending ? 'Reading…' : value(metadata?.codec ?? sourceTrack.codec),
+              pending ? 'Reading…' : value(metadata?.codec ?? sourceTrack?.codec),
             ),
             MediaInfoRow('Codec MIME', value(metadata?.codecMime)),
             MediaInfoRow('Source MIME', value(metadata?.sourceMime)),
@@ -914,30 +914,30 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               pending
                   ? 'Reading…'
                   : metadata?.sampleRateLabel ??
-                      (sourceTrack.samplerate == null
+                      (sourceTrack?.sampleRate == null
                           ? 'Unavailable'
-                          : sourceTrack.samplerate! >= 1000
-                              ? '${(sourceTrack.samplerate! / 1000).toStringAsFixed(sourceTrack.samplerate! % 1000 == 0 ? 0 : 1)} kHz'
-                              : '${sourceTrack.samplerate} Hz'),
+                          : sourceTrack?.sampleRate! >= 1000
+                              ? '${(sourceTrack?.sampleRate! / 1000).toStringAsFixed(sourceTrack?.sampleRate! % 1000 == 0 ? 0 : 1)} kHz'
+                              : '${sourceTrack?.sampleRate} Hz'),
             ),
             MediaInfoRow(
               'Channels',
-              (metadata?.channels ?? sourceTrack.channelscount ?? sourceTrack.audiochannels) == null
+              (metadata?.channels ?? sourceTrack?.channelCount) == null
                   ? 'Unavailable'
-                  : '${metadata?.channels ?? sourceTrack.channelscount ?? sourceTrack.audiochannels}',
+                  : '${metadata?.channels ?? sourceTrack?.channelCount}',
             ),
             MediaInfoRow(
               'Bitrate',
               pending
                   ? 'Reading…'
                   : metadata?.bitrateLabel ??
-                      (sourceTrack.bitrate == null
+                      (sourceTrack?.demuxBitrate == null
                           ? 'Unavailable'
-                          : '${(sourceTrack.bitrate! / 1000).round()} kbps'),
+                          : '${(sourceTrack?.demuxBitrate! / 1000).round()} kbps'),
             ),
             MediaInfoRow(
               'Duration',
-              durationLabel(metadata?.durationMs ?? _player.state.duration.inMilliseconds),
+              durationLabel(metadata?.durationMs ?? _player.state.playback.duration.inMilliseconds),
             ),
             MediaInfoRow('Source encoding', playbackFormat.losslessLabel),
             MediaInfoRow(
@@ -970,9 +970,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                         outputSampleFormat: engine.sampleFormat,
                         outputSampleRateHz: engine.sampleRateHz,
                         outputChannels: engine.channelCount,
-                        playbackRate: _player.state.rate,
-                        playbackPitch: _player.state.pitch,
-                        playerVolume: _player.state.volume,
+                        playbackRate: _player.state.settings.rate,
+                        playbackPitch: _player.state.settings.pitch,
+                        playerVolume: _player.state.settings.volume,
                       ),
                     ),
                     MediaInfoRow('Engine output device', value(engine.device)),
@@ -1015,7 +1015,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     ),
                     const MediaInfoRow(
                       'Active playback route',
-                      'Not exposed by the current media_kit backend',
+                      'Not exposed by the current audio engine',
                     ),
                     MediaInfoRow(
                       'Android mixer preference',
@@ -1023,7 +1023,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                           ? 'Bit-perfect preference accepted'
                           : 'Default mixer preference',
                     ),
-                    const MediaInfoRow('Playback backend', 'media_kit / libmpv'),
+                    const MediaInfoRow('Playback backend', 'mpv_audio_kit / libmpv'),
                     const MediaInfoRow('Negotiated DAC format', 'Not exposed beyond the Android audio HAL'),
                     const MediaInfoRow('Bit-perfect confirmation', 'Not verified at the active output'),
                     if (output.isUsbDac &&
@@ -1040,9 +1040,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                 outputSampleFormat: engine.sampleFormat,
                                 outputSampleRateHz: engine.sampleRateHz,
                                 outputChannels: engine.channelCount,
-                        playbackRate: _player.state.rate,
-                        playbackPitch: _player.state.pitch,
-                        playerVolume: _player.state.volume,
+                        playbackRate: _player.state.settings.rate,
+                        playbackPitch: _player.state.settings.pitch,
+                        playerVolume: _player.state.settings.volume,
                               )) {
                             return const SizedBox.shrink();
                           }
@@ -1106,7 +1106,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     const Padding(
                       padding: EdgeInsets.only(top: 6, bottom: 8),
                       child: Text(
-                        'Android mixer preference is a request for this app and USB DAC. It does not prove the active player route or delivered PCM format. Exclusive USB and native Direct USB are not implemented.',
+                        'Android mixer preference is a request for this app and USB DAC. It does not prove the active player route or delivered PCM format. AAudio output is available as an optional Android driver; native Direct USB is not implemented.',
                         style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.35),
                       ),
                     ),
@@ -1335,20 +1335,20 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   Future<void> _toggleShuffle() async {
     try {
-      await _player.setShuffle(!_player.state.shuffle);
+      await _player.setShuffle(!_player.state.playback.shuffle);
     } catch (_) {
       _message('Could not change shuffle mode.');
     }
   }
 
   Future<void> _cycleRepeat() async {
-    final next = switch (_player.state.playlistMode) {
-      PlaylistMode.none => PlaylistMode.loop,
-      PlaylistMode.loop => PlaylistMode.single,
-      PlaylistMode.single => PlaylistMode.none,
+    final next = switch (_player.state.playback.loop) {
+      mpv.Loop.off => mpv.Loop.playlist,
+      mpv.Loop.playlist => mpv.Loop.file,
+      mpv.Loop.file => mpv.Loop.off,
     };
     try {
-      await _player.setPlaylistMode(next);
+      await _player.setLoop(next);
     } catch (_) {
       _message('Could not change repeat mode.');
     }
@@ -1447,38 +1447,37 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 ],
               ),
               const SizedBox(height: 18),
-              StreamBuilder<Track>(
-                stream: _player.stream.track,
-                initialData: _player.state.track,
+              StreamBuilder<mpv.MpvTrack?>(
+                stream: _player.stream.currentAudioTrack,
+                initialData: _player.state.file.currentAudioTrack,
                 builder: (context, trackSnapshot) {
-                  final audioTrack =
-                      (trackSnapshot.data ?? _player.state.track).audio;
+                  final audioTrack = trackSnapshot.data ?? _player.state.file.currentAudioTrack;
                   return StreamBuilder<double?>(
                     stream: _player.stream.audioBitrate,
-                    initialData: _player.state.audioBitrate,
+                    initialData: _player.state.file.audioBitrate,
                     builder: (context, bitrateSnapshot) =>
-                        StreamBuilder<AudioParams>(
+                        StreamBuilder<mpv.AudioParams>(
                       stream: _player.stream.audioParams,
-                      initialData: _player.state.audioParams,
+                      initialData: _player.state.file.audioParams,
                       builder: (context, paramsSnapshot) {
-                        final trackBitrate = audioTrack.bitrate;
+                        final trackBitrate = audioTrack?.demuxBitrate;
                         final streamBitrate = bitrateSnapshot.data ??
-                            _player.state.audioBitrate;
+                            _player.state.file.audioBitrate;
                         final bitrate = _formatBitrate(
                           trackBitrate != null && trackBitrate > 0
                               ? trackBitrate.toDouble()
                               : streamBitrate,
                         );
-                        final sourceSampleRate = audioTrack.samplerate;
+                        final sourceSampleRate = audioTrack?.sampleRate;
                         final outputSampleRate = paramsSnapshot.data?.sampleRate ??
-                            _player.state.audioParams.sampleRate;
+                            _player.state.file.audioParams.sampleRate;
                         final sampleRate = sourceSampleRate != null &&
                                 sourceSampleRate > 0
                             ? _formatSampleRate(sourceSampleRate)
                             : outputSampleRate != null && outputSampleRate > 0
                                 ? '${_formatSampleRate(outputSampleRate)} (output)'
                                 : 'Not available';
-                        final rawCodec = audioTrack.codec?.trim();
+                        final rawCodec = audioTrack?.codec?.trim();
                         final codec = rawCodec == null || rawCodec.isEmpty
                             ? 'Not available'
                             : rawCodec.toUpperCase();
@@ -1674,19 +1673,19 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   Widget _timeline() => StreamBuilder<Duration>(
     stream: _player.stream.position,
-    initialData: _player.state.position,
+    initialData: _player.state.playback.position,
     builder: (context, positionSnapshot) => StreamBuilder<Duration>(
       stream: _player.stream.duration,
-      initialData: _player.state.duration,
+      initialData: _player.state.playback.duration,
       builder: (context, durationSnapshot) => StreamBuilder<Duration>(
         stream: _player.stream.buffer,
-        initialData: _player.state.buffer,
+        initialData: _player.state.network.buffer,
         builder: (context, bufferSnapshot) => StreamBuilder<bool>(
           stream: _player.stream.buffering,
-          initialData: _player.state.buffering,
+          initialData: _player.state.network.buffering,
           builder: (context, bufferingSnapshot) => StreamBuilder<bool>(
             stream: _player.stream.playing,
-            initialData: _player.state.playing,
+            initialData: _player.state.playback.playing,
             builder: (context, playingSnapshot) {
               final duration = durationSnapshot.data ?? Duration.zero;
               final position = duration > Duration.zero
@@ -1715,9 +1714,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         playing: _player.stream.playing,
         buffering: _player.stream.buffering,
         duration: _player.stream.duration,
-        initialPlaying: _player.state.playing,
-        initialBuffering: _player.state.buffering,
-        initialDuration: _player.state.duration,
+        initialPlaying: _player.state.playback.playing,
+        initialBuffering: _player.state.network.buffering,
+        initialDuration: _player.state.playback.duration,
         selectionLoading: () => _persistent.isSelectionLoading,
         hasMultipleTracks: () => _persistent.queue.length > 1,
         onPrevious: () => unawaited(_requestTrackSkip(-1)),
@@ -1974,7 +1973,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       onClose: () => unawaited(_showTrackLyrics()),
       lyricsContent: StreamBuilder<Duration>(
         stream: _player.stream.position,
-        initialData: _player.state.position,
+        initialData: _player.state.playback.position,
         builder: (context, snapshot) => LyricsViewport(
           key: _lyricsViewportKey,
           document: _activeLyrics,
@@ -2390,7 +2389,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   Widget _lyricPreview() => StreamBuilder<Duration>(
         stream: _player.stream.position,
-        initialData: _player.state.position,
+        initialData: _player.state.playback.position,
         builder: (context, snapshot) {
           final lines = _activeLyrics?.lines ?? const <LyricsLine>[];
           final position = snapshot.data?.inMilliseconds ?? 0;
@@ -2510,7 +2509,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   void _beginPosterHoldSpeed(double factor, String label) {
     if (_posterHoldOriginalRate != null) return;
-    final originalRate = _player.state.rate;
+    final originalRate = _player.state.settings.rate;
     _posterHoldOriginalRate = originalRate;
     if (mounted) setState(() => _posterHoldRateLabel = label);
     unawaited(
@@ -2610,7 +2609,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   Widget _posterTurntableControls({required bool horizontal}) =>
       StreamBuilder<bool>(
         stream: _player.stream.playing,
-        initialData: _player.state.playing,
+        initialData: _player.state.playback.playing,
         builder: (context, snapshot) {
           final playing = snapshot.data ?? false;
           final canSkip = _persistent.queue.length > 1;
@@ -2838,16 +2837,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             Positioned.fill(
               child: StreamBuilder<Duration>(
                 stream: _player.stream.position,
-                initialData: _player.state.position,
+                initialData: _player.state.playback.position,
                 builder: (context, snapshot) => StreamBuilder<bool>(
                   stream: _player.stream.playing,
-                  initialData: _player.state.playing,
+                  initialData: _player.state.playback.playing,
                   builder: (context, playingSnapshot) => PosterCoverRing(
                     center: center,
                     radius: radius,
                     landscape: landscape,
                     position: snapshot.data ?? Duration.zero,
-                    duration: _player.state.duration,
+                    duration: _player.state.playback.duration,
                     onSeek: (position) => unawaited(_player.seek(position)),
                     expansion: _posterRingExpansion,
                     isPlaying: playingSnapshot.data ?? false,
@@ -2878,10 +2877,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               bottom: textBottom,
               child: StreamBuilder<Duration>(
                 stream: _player.stream.position,
-                initialData: _player.state.position,
+                initialData: _player.state.playback.position,
                 builder: (context, snapshot) {
                   final positionMs = snapshot.data?.inMilliseconds ??
-                      _player.state.position.inMilliseconds;
+                      _player.state.playback.position.inMilliseconds;
                   final lines = _activeLyrics?.synced == true
                       ? _activeLyrics!.lines
                       : const <LyricsLine>[];
