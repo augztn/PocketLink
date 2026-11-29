@@ -1758,12 +1758,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) => DraggableScrollableSheet(
-        initialChildSize: .88,
-        minChildSize: .58,
-        maxChildSize: .96,
-        expand: false,
-        builder: (context, scrollController) => Material(
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.sizeOf(sheetContext).height * .84,
+        child: Material(
           color: const Color(0xFF0E0E10),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           clipBehavior: Clip.antiAlias,
