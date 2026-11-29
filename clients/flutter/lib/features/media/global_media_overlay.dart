@@ -480,7 +480,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                             reduceMotion: reduceMotion || _nowPlayingOpen,
                             player: player,
                             artworkBytes: _sharedArtwork,
-                            surfaceIntensity: _nowPlayingOpen ? 0.0 : 1.0,
+                            surfaceIntensity: miniPlayerOpacity,
                             opacity: visible ? miniPlayerOpacity : 0.0,
                             onOpen: _openNowPlaying,
                             onDismiss: player.dismissMiniPlayer,
