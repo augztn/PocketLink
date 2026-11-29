@@ -245,7 +245,9 @@ jobs:
           key: ${{ runner.os }}-android-ndk-30.0.16248370
       - name: Install Android 17 SDK platform and build tools
         run: |
+          set +o pipefail
           yes | sdkmanager --licenses
+          set -o pipefail
           sdkmanager "platforms;android-37" "build-tools;37.0.0"
       - name: Generate Android project
         run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
