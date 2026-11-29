@@ -973,6 +973,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                         playbackRate: _player.state.rate,
                         playbackPitch: _player.state.pitch,
                         playerVolume: _player.state.volume,
+                        playbackRate: _player.state.rate,
+                        playbackPitch: _player.state.pitch,
+                        playerVolume: _player.state.volume,
                       ),
                     ),
                     MediaInfoRow('Engine output device', value(engine.device)),
@@ -1040,6 +1043,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                 outputSampleFormat: engine.sampleFormat,
                                 outputSampleRateHz: engine.sampleRateHz,
                                 outputChannels: engine.channelCount,
+                        playbackRate: _player.state.rate,
+                        playbackPitch: _player.state.pitch,
+                        playerVolume: _player.state.volume,
                               )) {
                             return const SizedBox.shrink();
                           }
