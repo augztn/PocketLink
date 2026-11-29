@@ -196,7 +196,51 @@ class PersistentAudioPlayer extends ChangeNotifier {
         component: 'audio_engine',
         fields: {'requested_driver': requested, 'error': error.toString()},
       );
+      await AppSettings.instance.setAudioOutputDriver('system');
       await _configureAudioOutputDriver('system');
+    }
+  }
+
+  Future<void> _verifyAudioOutputDriver() async {
+    if (defaultTargetPlatform != TargetPlatform.android ||
+        AppSettings.instance.audioOutputDriver != 'aaudio') {
+      return;
+    }
+    var activeDriver = player.state.output.currentAo;
+    if (activeDriver.isEmpty) {
+      try {
+        activeDriver = await player.stream.currentAo
+            .firstWhere((driver) => driver.isNotEmpty)
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {
+        activeDriver = player.state.output.currentAo;
+      }
+    }
+    if (activeDriver == 'aaudio') return;
+
+    try {
+      await _configureAudioOutputDriver('system');
+      await AppSettings.instance.setAudioOutputDriver('system');
+      if (player.state.file.path.isNotEmpty) {
+        await player.reloadAudio();
+      }
+      if (player.state.playback.playWhenReady &&
+          !player.state.playback.playing) {
+        await player.play();
+      }
+      AppLogger.warning(
+        'AAudio did not become the active output; reverted to Android AudioTrack',
+        category: 'media',
+        component: 'audio_engine',
+        fields: {'active_driver': activeDriver.isEmpty ? 'unknown' : activeDriver},
+      );
+    } catch (error) {
+      AppLogger.error(
+        'Could not recover from an unavailable AAudio output',
+        category: 'media',
+        component: 'audio_engine',
+        error: error,
+      );
     }
   }
 
@@ -512,6 +556,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         await _engineReady;
         await player.openAll(tracks, index: _currentIndex, play: true);
       });
+      await _verifyAudioOutputDriver();
     } catch (_) {
       if (session == _queueSession) {
         _selectionLoading = false;
