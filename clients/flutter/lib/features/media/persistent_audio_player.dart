@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
 import 'audio_output_status.dart';
+import 'audio_engine_adapter.dart';
 
 import '../../core/logging/app_logger.dart';
 import '../../core/network/server_api.dart';
@@ -81,8 +82,8 @@ class MediaQueueItem {
 /// Screens may come and go; the Player remains alive until the app process ends.
 class PersistentAudioPlayer extends ChangeNotifier {
   PersistentAudioPlayer._() {
-    mpv.MpvAudioKit.ensureInitialized();
-    player = mpv.Player();
+    _engine = MpvAudioEngineAdapter();
+    player = _engine.player;
     _engineReady = _initializeEngine();
     if (defaultTargetPlatform == TargetPlatform.android) {
       _mediaChannel.setMethodCallHandler(_handleMediaCommand);
@@ -202,6 +203,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   double _systemMediaVolume = 100;
   int _systemMediaVolumeRequest = 0;
 
+  late final AudioEngineAdapter _engine;
   late final mpv.PlayerApi player;
   late final Future<void> _engineReady;
 
@@ -226,17 +228,14 @@ class PersistentAudioPlayer extends ChangeNotifier {
     }
   }
 
-  Future<String> _waitForAudioDriver(String expected) async {
-    final current = player.state.output.currentAo;
-    if (current == expected) return current;
-    try {
-      return await player.stream.currentAo
-          .firstWhere((driver) => driver == expected)
-          .timeout(const Duration(seconds: 4));
-    } catch (_) {
-      return player.state.output.currentAo;
-    }
-  }
+  Future<String> _waitForAudioDriver(
+    String expected, {
+    String? previousDriver,
+  }) =>
+      _engine.waitForOutputDriver(
+        expected: expected,
+        previousDriver: previousDriver,
+      );
 
   Future<void> _fallbackAfterAudioOutputError() async {
     final wasPlaying = player.state.playback.playWhenReady;
@@ -269,18 +268,10 @@ class PersistentAudioPlayer extends ChangeNotifier {
         AppSettings.instance.audioOutputDriver != 'aaudio') {
       return;
     }
-    var activeDriver = player.state.output.currentAo;
-    if (activeDriver.isEmpty) {
-      try {
-        activeDriver = await player.stream.currentAo
-            .firstWhere((driver) =>
-                driver.isNotEmpty &&
-                (driver == 'aaudio' || driver != previousDriver))
-            .timeout(const Duration(seconds: 4));
-      } catch (_) {
-        activeDriver = player.state.output.currentAo;
-      }
-    }
+    final activeDriver = await _waitForAudioDriver(
+      'aaudio',
+      previousDriver: previousDriver,
+    );
     if (activeDriver == 'aaudio') return;
 
     try {
@@ -309,19 +300,8 @@ class PersistentAudioPlayer extends ChangeNotifier {
     }
   }
 
-  Future<void> _configureAudioOutputDriver(String mode) async {
-    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-    if (mode == 'aaudio' && isAndroid) {
-      await player.setAudioDriver('aaudio');
-      await player.setRawProperty('aaudio-performance-mode', 'low-latency');
-      final output = await AudioOutputStatus.read();
-      await player.setAudioExclusive((output?.androidApi ?? 0) >= 27);
-    } else {
-      await player.setAudioExclusive(false);
-      await player.setAudioDriver(isAndroid ? 'audiotrack' : 'auto');
-    }
-    await player.setAudioMediaRole(true);
-  }
+  Future<void> _configureAudioOutputDriver(String mode) =>
+      _engine.configureOutputDriver(mode);
 
   Future<AudioOutputModeResult> setAudioOutputDriver(String mode) async {
     if (!const {'system', 'aaudio'}.contains(mode)) {
