@@ -296,7 +296,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   void _endMiniPlayerDrag(double velocity) {
     if (!_nowPlayingOpen) {
-      if (!_player.player.state.playing && velocity > 300) {
+      if (!_player.player.state.playback.playing && velocity > 300) {
         _player.dismissMiniPlayer();
       }
       return;
@@ -893,7 +893,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                     progress: t,
                     sourceRects: miniElementOrigins,
                     item: track,
-                    isPlaying: player.player.state.playing,
+                    isPlaying: player.player.state.playback.playing,
                     posterStyle: AppSettings.instance.nowPlayingPlayerStyle == 'poster',
                   ),
                 ),
@@ -1250,10 +1250,10 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
       valueListenable: artworkBytes,
       builder: (context, artwork, _) => StreamBuilder<bool>(
         stream: player.player.stream.playing,
-        initialData: player.player.state.playing,
+        initialData: player.player.state.playback.playing,
         builder: (context, playingSnapshot) => StreamBuilder<Duration>(
           stream: player.player.stream.duration,
-            initialData: player.player.state.duration,
+            initialData: player.player.state.playback.duration,
             builder: (context, durationSnapshot) => GlobalMiniPlayerBar(
               item: item,
               visible: visible,
@@ -1261,7 +1261,7 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
               reduceMotion: reduceMotion,
               isPlaying: playingSnapshot.data ?? false,
               isLoading: player.isSelectionLoading ||
-                  player.player.state.buffering ||
+                  player.player.state.network.buffering ||
                   (durationSnapshot.data ?? Duration.zero) <= Duration.zero,
               canSkipPrevious: player.queue.length > 1,
               canSkipNext: player.queue.length > 1,
