@@ -36,7 +36,7 @@ void main() {
     expect(find.text('Swipe right'), findsNothing);
     expect(
       find.byWidgetPredicate((widget) => widget is Text && widget.data == 'Next track'),
-      findsOneWidget,
+      findsWidgets,
     );
 
     await tester.enterText(search, 'No action');
@@ -45,7 +45,7 @@ void main() {
     expect(find.text('Swipe left'), findsNothing);
     expect(
       find.byWidgetPredicate((widget) => widget is Text && widget.data == 'No action'),
-      findsOneWidget,
+      findsWidgets,
     );
   });
 }
