@@ -12,6 +12,7 @@ class AudioOutputStatus {
     required this.isUsbDac,
     required this.sampleRatesHz,
     required this.bitDepths,
+    required this.encodings,
     required this.channelCounts,
     required this.bitPerfectProfiles,
     required this.systemMixerRateHz,
@@ -26,6 +27,7 @@ class AudioOutputStatus {
   final bool isUsbDac;
   final List<int> sampleRatesHz;
   final List<int> bitDepths;
+  final List<String> encodings;
   final List<int> channelCounts;
 
   /// Null means Android is too old to expose mixer profiles; an empty list
@@ -70,6 +72,9 @@ class AudioOutputStatus {
       isUsbDac: map['isUsbDac'] == true,
       sampleRatesHz: ints(map['sampleRatesHz']),
       bitDepths: ints(map['bitDepths']),
+      encodings: map['encodings'] is List
+          ? (map['encodings'] as List).whereType<String>().toList()
+          : const <String>[],
       channelCounts: ints(map['channelCounts']),
       bitPerfectProfiles: profiles,
       systemMixerRateHz: (map['systemMixerRateHz'] as num?)?.toInt(),
@@ -84,6 +89,10 @@ class AudioOutputStatus {
   String get bitDepthLabel => bitDepths.isEmpty
       ? 'Not reported by Android'
       : bitDepths.map((bits) => '$bits-bit').join(', ');
+
+  String get encodingLabel => encodings.isEmpty
+      ? 'Not reported by Android'
+      : encodings.join(', ');
 
   String get channelCountLabel => channelCounts.isEmpty
       ? 'Not reported by Android'

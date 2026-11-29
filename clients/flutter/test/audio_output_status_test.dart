@@ -11,6 +11,7 @@ void main() {
         'isUsbDac': true,
         'sampleRatesHz': [44100, 96000],
         'bitDepths': [16, 24, 32],
+        'encodings': ['16-bit PCM', '24-bit packed PCM', '32-bit float PCM'],
         'channelCounts': [2, 6],
         'bitPerfectProfiles': [
           {'sampleRateHz': 96000, 'bitDepth': 24},
@@ -23,6 +24,7 @@ void main() {
       expect(status.isUsbDac, isTrue);
       expect(status.sampleRateLabel, '44.1 kHz, 96 kHz');
       expect(status.bitDepthLabel, '16-bit, 24-bit, 32-bit');
+      expect(status.encodingLabel, '16-bit PCM, 24-bit packed PCM, 32-bit float PCM');
       expect(status.channelCountLabel, '2 ch, 6 ch');
       expect(status.bitPerfectProfileLabel, '24-bit / 96 kHz');
     });

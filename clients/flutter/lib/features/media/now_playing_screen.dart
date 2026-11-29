@@ -956,6 +956,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     if (output.connected) ...[
                       MediaInfoRow('Device sample rates', output.sampleRateLabel),
                       MediaInfoRow('Device bit depths', output.bitDepthLabel),
+                      MediaInfoRow('Device encodings', output.encodingLabel),
                       MediaInfoRow('Device channel counts', output.channelCountLabel),
                       MediaInfoRow('Bit-perfect mixer profiles', output.bitPerfectProfileLabel),
                     ],

@@ -65,7 +65,7 @@ internal class UsbAudioOutputMonitor(
             "route" to preferred?.let { routeLabel(it.type) },
             "isUsbDac" to isUsb,
             "sampleRatesHz" to preferred?.sampleRates?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
-            "encodings" to encodings,
+            "encodings" to encodings.map(::encodingLabel).distinct().sorted(),
             "bitDepths" to encodings.mapNotNull(::bitDepthOf).distinct().sorted(),
             "channelCounts" to preferred?.channelCounts?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
             "bitPerfectProfiles" to mixerProfiles?.map { mapOf("sampleRateHz" to it.first, "bitDepth" to it.second) },
@@ -98,11 +98,20 @@ internal class UsbAudioOutputMonitor(
         else -> "Other"
     }
 
+    private fun encodingLabel(encoding: Int): String = when (encoding) {
+        AudioFormat.ENCODING_PCM_8BIT -> "8-bit PCM"
+        AudioFormat.ENCODING_PCM_16BIT -> "16-bit PCM"
+        AudioFormat.ENCODING_PCM_24BIT_PACKED -> "24-bit packed PCM"
+        AudioFormat.ENCODING_PCM_32BIT -> "32-bit PCM"
+        AudioFormat.ENCODING_PCM_FLOAT -> "32-bit float PCM"
+        else -> "Encoding $encoding"
+    }
+
     private fun bitDepthOf(encoding: Int): Int? = when (encoding) {
         AudioFormat.ENCODING_PCM_8BIT -> 8
         AudioFormat.ENCODING_PCM_16BIT -> 16
         AudioFormat.ENCODING_PCM_24BIT_PACKED -> 24
-        AudioFormat.ENCODING_PCM_32BIT, AudioFormat.ENCODING_PCM_FLOAT -> 32
+        AudioFormat.ENCODING_PCM_32BIT -> 32
         else -> null
     }
 
