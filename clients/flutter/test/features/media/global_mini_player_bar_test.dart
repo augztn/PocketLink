@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pocketlink_client/core/widgets/liquid_glass_pill.dart';
 import 'package:pocketlink_client/features/media/global_mini_player_bar.dart';
 import 'package:pocketlink_client/features/media/persistent_audio_player.dart';
 
 void main() {
+  const surfaceKey = ValueKey('mini-player-surface');
   const item = MediaQueueItem(
     title: 'A long song title.mp3',
     path: '/music/song.mp3',
@@ -16,6 +18,7 @@ void main() {
     bool canSkip = true,
     bool visible = true,
     double opacity = 1.0,
+    Key? surfaceKey,
     VoidCallback? onOpen,
     VoidCallback? onDismiss,
     VoidCallback? onTogglePlayback,
@@ -34,6 +37,7 @@ void main() {
               visible: visible,
               opacity: opacity,
               surfaceIntensity: visible ? 1.0 : 0.0,
+              surfaceKey: surfaceKey,
               reduceMotion: true,
               isPlaying: isPlaying,
               canSkipPrevious: canSkip,
@@ -112,10 +116,9 @@ void main() {
       onNext: () => next++,
     );
 
-    final bar = find.byType(GlobalMiniPlayerBar);
-    await tester.fling(bar, const Offset(-120, 0), 1000);
+    await tester.fling(find.byKey(surfaceKey), const Offset(-120, 0), 1000);
     await tester.pump();
-    await tester.fling(bar, const Offset(120, 0), 1000);
+    await tester.fling(find.byKey(surfaceKey), const Offset(120, 0), 1000);
     await tester.pump();
 
     expect(next, 1);
@@ -158,12 +161,13 @@ void main() {
     double? releaseVelocity;
     await pumpMiniPlayer(
       tester,
+      surfaceKey: surfaceKey,
       onExpandDragUpdate: dragDeltas.add,
       onExpandDragEnd: (velocity) => releaseVelocity = velocity,
     );
 
     await tester.fling(
-      find.byType(GlobalMiniPlayerBar),
+      find.byKey(surfaceKey),
       const Offset(0, -140),
       1000,
     );
@@ -226,8 +230,6 @@ void main() {
                 visible: true,
                 reduceMotion: true,
                 isPlaying: true,
-                position: const Duration(seconds: 30),
-                duration: const Duration(seconds: 60),
                 canSkipPrevious: true,
                 canSkipNext: true,
                 onOpen: () {},
