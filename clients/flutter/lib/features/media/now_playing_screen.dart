@@ -834,6 +834,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         : Future<AudioTrackMetadata?>.value(null);
     final fileSizeFuture = _resolveFileSize();
     var outputFuture = AudioOutputStatus.read();
+    final engineOutputFuture = AudioEngineOutputStatus.readFromPlayer(_player);
 
     showModalBottomSheet<void>(
       context: navigatorContext,
@@ -949,6 +950,25 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ),
             MediaInfoRow('Decoder output', playbackFormat.decoderOutputLabel),
             MediaInfoRow('Decoder precision', playbackFormat.decoderPrecisionLabel),
+            FutureBuilder<AudioEngineOutputStatus>(
+              future: engineOutputFuture,
+              builder: (context, snapshot) {
+                final engine = snapshot.data;
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const MediaInfoRow('Engine output PCM', 'Reading…');
+                }
+                if (engine == null) {
+                  return const MediaInfoRow('Engine output PCM', 'Unavailable');
+                }
+                return Column(
+                  children: [
+                    MediaInfoRow('Audio output driver', value(engine.driver)),
+                    MediaInfoRow('Engine output PCM', engine.formatLabel),
+                    MediaInfoRow('Engine output device', value(engine.device)),
+                  ],
+                );
+              },
+            ),
             sectionTitle('Audio output'),
             FutureBuilder<AudioOutputStatus?>(
               future: outputFuture,
@@ -992,32 +1012,47 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                           ? 'Bit-perfect preference accepted'
                           : 'Default mixer preference',
                     ),
-                    const MediaInfoRow('PocketLink transport', 'Shared Android output via media_kit'),
-                    const MediaInfoRow('Negotiated DAC format', 'Not exposed by the current playback backend'),
+                    const MediaInfoRow('Playback backend', 'media_kit / libmpv'),
+                    const MediaInfoRow('Negotiated DAC format', 'Not exposed beyond the Android audio HAL'),
                     const MediaInfoRow('Bit-perfect confirmation', 'Not verified at the active output'),
                     if (output.isUsbDac &&
                         output.expectedIsUsbDac &&
                         output.expectedDeviceId == output.deviceId &&
                         output.deviceId != null &&
-                        (output.androidApi ?? 0) >= 34 &&
-                        playbackFormat.canRequestBitPerfect &&
-                        output.supportsBitPerfect(
-                          sampleRateHz: playbackFormat.decoderSampleRateHz!,
-                          encoding: playbackFormat.androidPcmEncoding!,
-                          channelCount: playbackFormat.decoderChannels!,
-                        ))
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Wrap(
-                          spacing: 8,
-                          children: [
-                            TextButton.icon(
+                        (output.androidApi ?? 0) >= 34)
+                      FutureBuilder<AudioEngineOutputStatus>(
+                        future: engineOutputFuture,
+                        builder: (context, engineSnapshot) {
+                          final engine = engineSnapshot.data;
+                          if (engine == null ||
+                              !playbackFormat.canRequestBitPerfectWith(
+                                outputSampleFormat: engine.sampleFormat,
+                                outputSampleRateHz: engine.sampleRateHz,
+                                outputChannels: engine.channelCount,
+                              )) {
+                            return const SizedBox.shrink();
+                          }
+                          final encoding =
+                              AudioPlaybackFormat.androidPcmEncodingFor(
+                            engine.sampleFormat,
+                          );
+                          if (encoding == null ||
+                              !output.supportsBitPerfect(
+                                sampleRateHz: engine.sampleRateHz!,
+                                encoding: encoding,
+                                channelCount: engine.channelCount!,
+                              )) {
+                            return const SizedBox.shrink();
+                          }
+                          return Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
                               onPressed: () async {
                                 final result = await AudioOutputStatus.setBitPerfectPreference(
                                   deviceId: output.deviceId!,
-                                  sampleRateHz: playbackFormat.decoderSampleRateHz!,
-                                  encoding: playbackFormat.androidPcmEncoding!,
-                                  channelCount: playbackFormat.decoderChannels!,
+                                  sampleRateHz: engine.sampleRateHz!,
+                                  encoding: encoding,
+                                  channelCount: engine.channelCount!,
                                 );
                                 if (!sheetContext.mounted) return;
                                 ScaffoldMessenger.of(sheetContext).showSnackBar(
@@ -1030,8 +1065,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                               icon: const Icon(Icons.high_quality_rounded, size: 16),
                               label: const Text('Request Android bit-perfect'),
                             ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
                     if (output.isUsbDac &&
                         output.deviceId != null &&
