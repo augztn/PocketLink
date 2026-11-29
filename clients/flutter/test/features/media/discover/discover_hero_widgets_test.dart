@@ -77,7 +77,7 @@ void main() {
 
     // At y=95 the wheel has a 16px gap between its 224px covers. The
     // ambient gradient must remain visible through the transparent reel.
-    final offset = (95 * image.width + 200) * 4;
+    final offset = (99 * image.width + 150) * 4;
     final red = bytes!.getUint8(offset);
     final green = bytes.getUint8(offset + 1);
     final blue = bytes.getUint8(offset + 2);
