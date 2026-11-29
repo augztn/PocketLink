@@ -20,10 +20,10 @@ class DiscoverShelfReveal extends StatefulWidget {
   final Duration Function() revealDelay;
 
   @override
-  State<DiscoverShelfReveal> createState() => DiscoverShelfRevealState();
+  State<DiscoverShelfReveal> createState() => _DiscoverShelfRevealState();
 }
 
-class DiscoverShelfRevealState extends State<DiscoverShelfReveal>
+class _DiscoverShelfRevealState extends State<DiscoverShelfReveal>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   bool _visibilityCheckScheduled = false;
@@ -144,10 +144,10 @@ class DiscoverCardReveal extends StatefulWidget {
   final Duration delay;
 
   @override
-  State<DiscoverCardReveal> createState() => DiscoverCardRevealState();
+  State<DiscoverCardReveal> createState() => _DiscoverCardRevealState();
 }
 
-class DiscoverCardRevealState extends State<DiscoverCardReveal>
+class _DiscoverCardRevealState extends State<DiscoverCardReveal>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
