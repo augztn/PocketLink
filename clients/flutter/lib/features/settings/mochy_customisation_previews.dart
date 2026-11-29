@@ -522,66 +522,72 @@ class MochyGesturePreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-        child: Container(
-          height: 84,
-          margin: const EdgeInsets.only(top: 8),
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1E1E22),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.white.withValues(alpha: .07)),
-          ),
-          clipBehavior: Clip.hardEdge,
-          child: _MochyVisibleTicker(
-            duration: const Duration(milliseconds: 2400),
-            active: enabled,
-            builder: (context, controller) {
-              final offset = _gesturePreviewOffset(controller.value);
-              final showingNext = offset < -5;
-              final showingPrevious = offset > 5;
-              return Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.hardEdge,
-                children: [
-                  if (showingPrevious && rightAction != 'none')
-                    Positioned(
-                      left: 2,
-                      child: _GestureActionPill(
-                        label: rightAction == 'next' ? 'Next' : 'Previous',
-                        color: rightAction == 'next'
-                            ? const Color(0xFFB68CFF)
-                            : const Color(0xFF70D7A1),
+        child: Align(
+          alignment: Alignment.center,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 220),
+            child: Container(
+              height: 84,
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF1E1E22),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Colors.white.withValues(alpha: .07)),
+              ),
+              clipBehavior: Clip.hardEdge,
+              child: _MochyVisibleTicker(
+                duration: const Duration(milliseconds: 2400),
+                active: enabled,
+                builder: (context, controller) {
+                  final offset = _gesturePreviewOffset(controller.value);
+                  final showingNext = offset < -5;
+                  final showingPrevious = offset > 5;
+                  return Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.hardEdge,
+                    children: [
+                      if (showingPrevious && rightAction != 'none')
+                        Positioned(
+                          left: 2,
+                          child: _GestureActionPill(
+                            label: rightAction == 'next' ? 'Next' : 'Previous',
+                            color: rightAction == 'next'
+                                ? const Color(0xFFB68CFF)
+                                : const Color(0xFF70D7A1),
+                          ),
+                        ),
+                      if (showingNext && leftAction != 'none')
+                        Positioned(
+                          right: 2,
+                          child: _GestureActionPill(
+                            label: leftAction == 'next' ? 'Next' : 'Previous',
+                            color: leftAction == 'next'
+                                ? const Color(0xFFB68CFF)
+                                : const Color(0xFF70D7A1),
+                          ),
+                        ),
+                      Transform.translate(
+                        offset: Offset(offset, 0),
+                        child: SizedBox(
+                          width: 72,
+                          height: 80,
+                          child: FloatingNavigationDock(
+                            order: const ['browse'],
+                            visibleItems: const {'browse'},
+                            selectedIndex: -1,
+                            onSelect: (_) {},
+                            onBrowsePressed: () {},
+                            preview: true,
+                            showNavigationTabs: false,
+                          ),
+                        ),
                       ),
-                    ),
-                  if (showingNext && leftAction != 'none')
-                    Positioned(
-                      right: 2,
-                      child: _GestureActionPill(
-                        label: leftAction == 'next' ? 'Next' : 'Previous',
-                        color: leftAction == 'next'
-                            ? const Color(0xFFB68CFF)
-                            : const Color(0xFF70D7A1),
-                      ),
-                    ),
-                  Transform.translate(
-                    offset: Offset(offset, 0),
-                    child: SizedBox(
-                      width: 72,
-                      height: 80,
-                      child: FloatingNavigationDock(
-                        order: const ['browse'],
-                        visibleItems: const {'browse'},
-                        selectedIndex: -1,
-                        onSelect: (_) {},
-                        onBrowsePressed: () {},
-                        preview: true,
-                        showNavigationTabs: false,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
+                    ],
+                  );
+                },
+              ),
+            ),
           ),
         ),
       );
