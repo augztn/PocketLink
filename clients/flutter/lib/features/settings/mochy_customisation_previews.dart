@@ -549,7 +549,7 @@ class _MochyGestureTrackPreviewState extends State<_MochyGestureTrackPreview> {
   Widget build(BuildContext context) => _MochyVisibleTicker(
         duration: const Duration(milliseconds: 1800),
         reverse: true,
-        active: enabled,
+        active: widget.enabled,
         builder: (context, controller) {
           final automaticOffset = (controller.value - 0.5) * 72;
           final offset = _drag == 0 ? automaticOffset : _drag;
