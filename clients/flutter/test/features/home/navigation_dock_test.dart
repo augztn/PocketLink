@@ -32,6 +32,10 @@ void main() {
           find.byKey(const ValueKey('navigation-dock-active-lens')),
         );
 
+        final screenWidth = tester.getSize(find.byType(Scaffold)).width;
+        expect(capsule.left, closeTo(16, 0.5));
+        expect(capsule.right, closeTo(screenWidth - 16, 0.5));
+
         final innerWidth = capsule.width - 10;
         final slotWidth = innerWidth / 3;
         final expectedCenter =
