@@ -63,13 +63,13 @@ class RecentFile {
 
 class AudioTrackMetadata {
   const AudioTrackMetadata({
-    this.fileName, this.fileExtension, this.codec, this.codecMime, this.bitDepth,
+    this.fileName, this.fileExtension, this.codec, this.codecMime, this.sourceMime, this.bitDepth,
     this.sampleRateHz, this.channels, this.bitrateBps, this.durationMs,
     this.title, this.artist, this.album, this.albumArtist, this.genre, this.year,
     this.trackNumber, this.discNumber, this.fileSizeBytes, this.modifiedAtMs,
   });
 
-  final String? fileName, fileExtension, codec, codecMime, title, artist, album;
+  final String? fileName, fileExtension, codec, codecMime, sourceMime, title, artist, album;
   final String? albumArtist, genre, year, trackNumber, discNumber;
   final int? bitDepth, sampleRateHz, channels, bitrateBps, durationMs;
   final int? fileSizeBytes, modifiedAtMs;
@@ -82,7 +82,7 @@ class AudioTrackMetadata {
     int? number(String key) => (json[key] as num?)?.toInt();
     return AudioTrackMetadata(
       fileName: text('file_name'), fileExtension: text('file_extension'),
-      codec: text('codec'), codecMime: text('codec_mime'),
+      codec: text('codec'), codecMime: text('codec_mime'), sourceMime: text('source_mime'),
       bitDepth: number('bit_depth'), sampleRateHz: number('sample_rate_hz'),
       channels: number('channels'), bitrateBps: number('bitrate_bps'),
       durationMs: number('duration_ms'), title: text('title'),
