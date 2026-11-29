@@ -152,6 +152,9 @@ class _MediaPlayerScreenState extends State<MediaPlayerScreen> {
   Future<void> _open() async {
     try {
       if (widget.isVideo) {
+        // Preserve the previous single-engine behavior: opening a video pauses
+        // music, but the independent music queue and position remain intact.
+        if (_persistent.isPlaying) await _persistent.player.pause();
         final media = _queue.map((item) => Media(
           item.localPath ?? item.streamUrl ?? widget.api.mediaStreamUrl(item.path, volume: item.volume),
           httpHeaders: item.localPath != null
