@@ -61,6 +61,7 @@ class AudioOutputNegotiation {
         available: false,
         sampleRateHz: null,
         bitDepth: null,
+        encoding: null,
         channelCount: null,
         exactSourceMatch: false,
         exactBitPerfectProfile: false,
