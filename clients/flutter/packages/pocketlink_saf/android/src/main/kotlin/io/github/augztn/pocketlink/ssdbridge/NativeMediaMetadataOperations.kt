@@ -3,6 +3,7 @@ package io.github.augztn.pocketlink.ssdbridge
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import android.media.AudioFormat
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import fi.iki.elonen.NanoHTTPD
@@ -113,7 +114,18 @@ internal class NativeMediaMetadataOperations(
             val bitRate = formatInt(MediaFormat.KEY_BIT_RATE)
                 ?: tag(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull()?.takeIf { it > 0 }
             // Only expose bit depth when the platform supplies an explicit value.
-            val bitDepth = tag(39)?.toIntOrNull()?.takeIf { it in setOf(8, 16, 20, 24, 32) }
+            val reportedBitDepth = tag(39)?.toIntOrNull()
+                ?.takeIf { it in setOf(8, 16, 20, 24, 32) }
+            val pcmBitDepth = if (codecMime == "audio/raw") {
+                when (formatInt(MediaFormat.KEY_PCM_ENCODING)) {
+                    AudioFormat.ENCODING_PCM_8BIT -> 8
+                    AudioFormat.ENCODING_PCM_16BIT -> 16
+                    AudioFormat.ENCODING_PCM_24BIT_PACKED -> 24
+                    AudioFormat.ENCODING_PCM_32BIT, AudioFormat.ENCODING_PCM_FLOAT -> 32
+                    else -> null
+                }
+            } else null
+            val bitDepth = reportedBitDepth ?: pcmBitDepth
                 ?: formatInt("bits-per-sample")?.takeIf { it in setOf(8, 16, 20, 24, 32) }
             val duration = tag(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.takeIf { it > 0L }
             val mime = codecMime ?: tag(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)
