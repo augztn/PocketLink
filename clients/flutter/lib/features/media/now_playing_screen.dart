@@ -38,6 +38,7 @@ import '../downloads/download_manager_service.dart';
 import 'lyrics/lyrics_repository.dart';
 import 'media_metadata.dart';
 import 'audio_output_status.dart';
+import 'audio_output_negotiation.dart';
 import 'audio_playback_format.dart';
 import 'lyrics/lyrics_viewport.dart';
 import 'poster_cover_ring.dart';
@@ -1003,6 +1004,30 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                           : 'No external output detected',
                     ),
                     if (output.connected) ...[
+                      Builder(
+                        builder: (context) {
+                          final recommendation = AudioOutputNegotiation.recommend(
+                            source: playbackFormat,
+                            output: output,
+                          );
+                          return Column(
+                            children: [
+                              MediaInfoRow(
+                                'Recommended output format',
+                                recommendation.formatLabel,
+                              ),
+                              MediaInfoRow(
+                                'Format negotiation',
+                                recommendation.exactBitPerfectProfile
+                                    ? 'Exact Android bit-perfect mixer profile advertised; not yet active'
+                                    : recommendation.exactSourceMatch
+                                        ? 'Source format appears in device capabilities; active output unverified'
+                                        : recommendation.explanation,
+                              ),
+                            ],
+                          );
+                        },
+                      ),
                       MediaInfoRow('Device sample rates', output.sampleRateLabel),
                       MediaInfoRow('Device bit depths', output.bitDepthLabel),
                       MediaInfoRow('Device encodings', output.encodingLabel),
