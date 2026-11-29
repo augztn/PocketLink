@@ -165,7 +165,10 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   }
 
   void _prepareNowPlaying({bool fromMiniPlayer = false}) {
-    if (_nowPlayingOpen || _openingNowPlaying) return;
+    if (_nowPlayingOpen ||
+        _openingNowPlaying ||
+        _closingNowPlaying ||
+        _nowPlayingController.value > 0.001) return;
     final player = _player;
     if (!player.isMusic || !player.isActive || player.currentItem == null) {
       return;
@@ -180,7 +183,8 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   }
 
   Future<void> _openNowPlaying() async {
-    if (_openingNowPlaying || _nowPlayingOpen) return;
+    if (_openingNowPlaying || _nowPlayingOpen || _closingNowPlaying ||
+        _nowPlayingController.value > 0.001) return;
     _prepareNowPlaying();
     if (!_nowPlayingOpen) return;
     try {
@@ -676,8 +680,9 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           );
           final rect = Rect.lerp(source, fullScreen, curvedT)!;
           final radius = originRadius * (1.0 - curvedT);
-          final foregroundOpacity =
-              ((t - 0.32) / 0.50).clamp(0.0, 1.0).toDouble();
+          // Keep the player subtree visible throughout the morph. Fading it
+          // from zero exposed the empty sheet surface during opening/closing.
+          const foregroundOpacity = 1.0;
           final track = player.currentItem;
           final folderName = track == null || !track.path.contains('/')
               ? 'Internal storage'
