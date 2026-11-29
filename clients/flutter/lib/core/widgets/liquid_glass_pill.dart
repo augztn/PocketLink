@@ -14,6 +14,7 @@ class LiquidGlassSurface extends StatelessWidget {
     this.refractive = false,
     this.lightRefractive = false,
     this.intensity = 1.0,
+    this.fillOpacity = 0.66,
     super.key,
   });
 
@@ -22,6 +23,7 @@ class LiquidGlassSurface extends StatelessWidget {
   final bool refractive;
   final bool lightRefractive;
   final double intensity;
+  final double fillOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +37,7 @@ class LiquidGlassSurface extends StatelessWidget {
         }
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final fill = isDark
-            ? const Color(0xFF141518).withValues(alpha: 0.66 * value)
+            ? const Color(0xFF141518).withValues(alpha: fillOpacity * value)
             : Colors.white.withValues(alpha: 0.68 * value);
         final decoration = BoxDecoration(
           color: enabled
@@ -96,6 +98,7 @@ class SmokedGlassSurface extends StatelessWidget {
     required this.radius,
     this.refractive = false,
     this.intensity = 1.0,
+    this.fillOpacity = 0.66,
     super.key,
   });
 
@@ -103,6 +106,7 @@ class SmokedGlassSurface extends StatelessWidget {
   final BorderRadius radius;
   final bool refractive;
   final double intensity;
+  final double fillOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -156,6 +160,7 @@ class LiquidGlassPill extends StatelessWidget {
     required this.radius,
     this.refractive = false,
     this.intensity = 1.0,
+    this.fillOpacity = 0.66,
     super.key,
   });
 
@@ -163,12 +168,14 @@ class LiquidGlassPill extends StatelessWidget {
   final BorderRadius radius;
   final bool refractive;
   final double intensity;
+  final double fillOpacity;
 
   @override
   Widget build(BuildContext context) => LiquidGlassSurface(
         radius: radius,
         refractive: refractive,
         intensity: intensity,
+        fillOpacity: fillOpacity,
         child: child,
       );
 }
