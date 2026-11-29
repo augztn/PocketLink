@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:media_kit/media_kit.dart';
+import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
 /// Snapshot of Android's connected audio-output capabilities.
 ///
@@ -240,36 +240,19 @@ class AudioEngineOutputStatus {
     return parts.join(' / ');
   }
 
-  static Future<AudioEngineOutputStatus> readFromPlayer(Player player) async {
-    final dynamic platform = player.platform;
-    Future<String?> read(String property) async {
-      try {
-        final dynamic value = await platform.getProperty(property);
-        final text = value?.toString().trim();
-        return text == null || text.isEmpty ? null : text;
-      } catch (_) {
-        return null;
-      }
-    }
-
-    final values = await Future.wait<String?>([
-      read('current-ao'),
-      read('audio-device'),
-      read('audio-out-params/format'),
-      read('audio-out-params/samplerate'),
-      read('audio-out-params/channel-count'),
-    ]);
-    int? positiveInt(String? value) {
-      final parsed = int.tryParse(value ?? '');
-      return parsed != null && parsed > 0 ? parsed : null;
-    }
-
+  static Future<AudioEngineOutputStatus> readFromMpvPlayer(
+    mpv.Player player,
+  ) async {
+    final output = player.state.output;
+    final params = output.audioOutParams;
     return AudioEngineOutputStatus(
-      driver: values[0],
-      device: values[1],
-      sampleFormat: values[2],
-      sampleRateHz: positiveInt(values[3]),
-      channelCount: positiveInt(values[4]),
+      driver: output.currentAo.isEmpty ? null : output.currentAo,
+      device: output.audioDevice.name.isEmpty
+          ? null
+          : output.audioDevice.name,
+      sampleFormat: params.format?.mpvValue,
+      sampleRateHz: params.sampleRate,
+      channelCount: params.channelCount,
     );
   }
 }
