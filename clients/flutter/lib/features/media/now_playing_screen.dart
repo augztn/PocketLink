@@ -1874,8 +1874,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 shaderCallback: (bounds) => const LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
-                  colors: [Colors.white, Colors.white, Colors.transparent],
-                  stops: [0, 0.72, 1],
+                  colors: [
+                    Colors.transparent,
+                    Colors.white,
+                    Colors.white,
+                    Colors.transparent,
+                  ],
+                  stops: [0, 0.06, 0.90, 1],
                 ).createShader(bounds),
                 child: text,
               );
