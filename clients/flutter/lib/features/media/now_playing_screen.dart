@@ -913,7 +913,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ),
             MediaInfoRow('Duration', durationLabel(metadata?.durationMs)),
             sectionTitle('Tags'),
-            MediaInfoRow('Album', value(metadata?.album ?? _track.album)),
+            MediaInfoRow('Album', value(metadata?.album)),
             MediaInfoRow('Album artist', value(metadata?.albumArtist)),
             MediaInfoRow('Genre', value(metadata?.genre)),
             MediaInfoRow('Year', value(metadata?.year)),
