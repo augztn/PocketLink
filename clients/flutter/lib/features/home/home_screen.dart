@@ -75,6 +75,8 @@ class _HomeScreenState extends State<HomeScreen> {
     PocketLinkNavigation.dashboardSelectedTab.value = _selectedIndex;
     PocketLinkNavigation.dashboardDockSuppressed.value = false;
     PocketLinkNavigation.dashboardMusicShortcutsExpanded.value = false;
+    PocketLinkNavigation.onDashboardBackRequested = () =>
+        _handleSystemBack(NowPlayingOverlayController.expandProgress?.value ?? 0);
     PocketLinkNavigation.onDashboardTabSelected = _openTab;
     PocketLinkNavigation.onDashboardMusicPressed = _openDashboardMusic;
     PocketLinkNavigation.onDashboardMusicLongPress = _expandMusicShortcuts;
@@ -171,6 +173,7 @@ class _HomeScreenState extends State<HomeScreen> {
         'host_setup_open': _hostSetupOpen});
     DownloadManagerService.instance.releaseServerApi(widget.api);
     AppSettings.instance.removeListener(_navigationSettingsChanged);
+    PocketLinkNavigation.onDashboardBackRequested = null;
     PocketLinkNavigation.onDashboardTabSelected = null;
     PocketLinkNavigation.onDashboardMusicPressed = null;
     PocketLinkNavigation.onDashboardMusicLongPress = null;
@@ -489,7 +492,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _openTab(0);
       return;
     }
-    // Home root: leave Back unhandled so Android performs its normal exit.
+    // Exit only after every overlay, route and internal tab state is at root.
+    SystemNavigator.pop();
   }
 
   @override
@@ -673,11 +677,9 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       builder: (context, child) {
         return PopScope(
-          canPop: !_libraryOpen && !_hostSetupOpen &&
-              (_selectedIndex == 0 ||
-                  (_selectedIndex == 1 && _exploreCanPop)) &&
-              !_musicShortcutsExpanded &&
-              !PocketLinkNavigation.drawerOpen.value,
+          // The shell owns the final back decision. Never let the root route
+          // pop to Connection while Home is visible.
+          canPop: false,
           onPopInvokedWithResult: (didPop, result) {
             if (didPop) return;
             if (nowPlayingProgress.value > 0.5) {
