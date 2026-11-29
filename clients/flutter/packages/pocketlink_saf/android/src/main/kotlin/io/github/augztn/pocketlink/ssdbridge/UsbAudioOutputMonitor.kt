@@ -87,8 +87,14 @@ internal class UsbAudioOutputMonitor(
             ?: outputs.firstOrNull { it.type in BLUETOOTH_TYPES }
             ?: outputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
         val isUsb = capabilityDevice != null && capabilityDevice.type in USB_TYPES
+        // Mixer profiles belong to the selected media route, not merely to
+        // any USB DAC plugged into the phone. Otherwise a connected-but-
+        // unselected DAC can make the active route look bit-perfect capable.
+        val selectedUsbDevice = usbDevice?.takeIf {
+            isUsb && capabilityDevice?.id == it.id
+        }
         val mixerProfiles = if (Build.VERSION.SDK_INT >= 34 && manager != null) {
-            if (usbDevice != null) bitPerfectProfiles(manager, usbDevice) else emptyList()
+            selectedUsbDevice?.let { bitPerfectProfiles(manager, it) } ?: emptyList()
         } else null
         val encodings = capabilityDevice?.encodings?.toList().orEmpty()
         return mapOf(
@@ -109,7 +115,7 @@ internal class UsbAudioOutputMonitor(
             "bitDepths" to encodings.mapNotNull(::bitDepthOf).distinct().sorted(),
             "channelCounts" to capabilityDevice?.channelCounts?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
             "bitPerfectProfiles" to mixerProfiles,
-            "preferredMixerProfile" to if (Build.VERSION.SDK_INT >= 34 && manager != null && usbDevice != null) preferredMixerProfile(manager, usbDevice) else null,
+            "preferredMixerProfile" to if (Build.VERSION.SDK_INT >= 34 && manager != null && selectedUsbDevice != null) preferredMixerProfile(manager, selectedUsbDevice) else null,
             "systemMixerRateHz" to runCatching {
                 AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it > 0 }
             }.getOrNull(),
