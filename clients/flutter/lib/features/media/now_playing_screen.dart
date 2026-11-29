@@ -916,11 +916,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               pending
                   ? 'Reading…'
                   : metadata?.sampleRateLabel ??
-                      (sourceTrack?.sampleRate == null
+                      (sourceSampleRateHz == null
                           ? 'Unavailable'
-                          : sourceTrack?.sampleRate! >= 1000
-                              ? '${(sourceTrack?.sampleRate! / 1000).toStringAsFixed(sourceTrack?.sampleRate! % 1000 == 0 ? 0 : 1)} kHz'
-                              : '${sourceTrack?.sampleRate} Hz'),
+                          : sourceSampleRateHz >= 1000
+                              ? '${(sourceSampleRateHz / 1000).toStringAsFixed(sourceSampleRateHz % 1000 == 0 ? 0 : 1)} kHz'
+                              : '$sourceSampleRateHz Hz'),
             ),
             MediaInfoRow(
               'Channels',
@@ -933,9 +933,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               pending
                   ? 'Reading…'
                   : metadata?.bitrateLabel ??
-                      (sourceTrack?.demuxBitrate == null
+                      (sourceBitrate == null
                           ? 'Unavailable'
-                          : '${(sourceTrack?.demuxBitrate! / 1000).round()} kbps'),
+                          : '${(sourceBitrate / 1000).round()} kbps'),
             ),
             MediaInfoRow(
               'Duration',
