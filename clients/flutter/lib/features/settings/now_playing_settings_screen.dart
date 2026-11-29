@@ -66,7 +66,7 @@ class _NowPlayingSettingsScreenState extends State<NowPlayingSettingsScreen> {
       if (child.title is Text) searchable.add((child.title as Text).data ?? '');
       if (child.subtitle is Text) searchable.add((child.subtitle as Text).data ?? '');
     } else if (child is _SwipeActionTile) {
-      searchable.add(child.title);
+      searchable.add('${child.title} ${_swipeActions[child.value] ?? 'No action'}');
     }
     final corpus = searchable.join(' ').toLowerCase();
     return tokens.every(corpus.contains);
@@ -231,16 +231,6 @@ class _NowPlayingSettingsScreenState extends State<NowPlayingSettingsScreen> {
                   'lyrics' => 'Lyrics · open the existing synced-lyrics view by default',
                   _ => 'PocketLink · original player design',
                 },
-                trailing: _RoundedChoiceButton(
-                  title: 'Player style',
-                  value: settings.nowPlayingPlayerStyle,
-                  options: const {
-                    'pocketlink': 'PocketLink',
-                    'poster': 'Poster',
-                    'lyrics': 'Lyrics',
-                  },
-                  onChanged: settings.setNowPlayingPlayerStyle,
-                ),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
