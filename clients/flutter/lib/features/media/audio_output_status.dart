@@ -241,7 +241,7 @@ class AudioEngineOutputStatus {
   }
 
   static Future<AudioEngineOutputStatus> readFromMpvPlayer(
-    mpv.Player player,
+    mpv.PlayerApi player,
   ) async {
     final output = player.state.output;
     final params = output.audioOutParams;
