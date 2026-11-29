@@ -85,6 +85,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   Uint8List? _artwork;
   String? _artworkKey;
   List<Color>? _artworkPalette;
+  static final Map<String, List<Color>> _artworkPaletteCache =
+      <String, List<Color>>{};
   int _artworkRequest = 0;
   bool _cached = false;
   bool _artworkLoading = false;
@@ -194,11 +196,26 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   }
 
   List<Color> get _trackPalette => _artworkPalette ??
-      NowPlayingArtworkPalette.fallback(
-        title: _track.title,
-        folderName: _folderName,
-        path: _track.path,
-      );
+      const <Color>[
+        Color(0xFF252832),
+        Color(0xFF17181B),
+        Color(0xFF101114),
+      ];
+
+  Future<List<Color>?> _extractArtworkPalette(
+    Uint8List bytes,
+    String trackKey,
+  ) async {
+    final cached = _artworkPaletteCache[trackKey];
+    if (cached != null) return cached;
+    final palette = await _extractArtworkPalette(bytes, key);
+    if (palette == null) return null;
+    _artworkPaletteCache[trackKey] = palette;
+    if (_artworkPaletteCache.length > 64) {
+      _artworkPaletteCache.remove(_artworkPaletteCache.keys.first);
+    }
+    return palette;
+  }
 
   List<MediaQueueItem> get _carouselQueue =>
       _persistent.queue.isNotEmpty ? _persistent.queue : widget.queue;
@@ -315,8 +332,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final current = _track;
     final isMorphing = widget.morphAnimation != null &&
         widget.morphAnimation!.value < 0.999;
-    final currentPalette =
-        isMorphing ? _paletteForQueueItem(current) : _trackPalette;
+    final currentPalette = _trackPalette;
     final width = MediaQuery.sizeOf(context).width;
     return AnimatedBuilder(
       animation: _carouselSettleController,
@@ -558,7 +574,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         );
         if (!mounted || request != _artworkRequest) return;
         if (bytes != null && bytes.isNotEmpty) {
-          final palette = await NowPlayingArtworkPalette.extract(bytes);
+          final palette = await _extractArtworkPalette(bytes, key);
           if (!mounted || request != _artworkRequest) return;
           setState(() {
             _artwork = bytes;
@@ -637,7 +653,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             : await api.downloadStorageFile(_track.volume!, path);
         if (!mounted || request != _artworkRequest) return;
         if (bytes.isNotEmpty) {
-          final palette = await NowPlayingArtworkPalette.extract(bytes);
+          final palette = await _extractArtworkPalette(bytes, key);
           if (!mounted || request != _artworkRequest) return;
           setState(() {
             _artwork = bytes;
@@ -2806,7 +2822,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             const Spacer(),
             _playerDetails(
               contentOpacity: contentOpacity *
-                  (1 - const Interval(0.30, 0.44, curve: Curves.easeInCubic)
+                  (1 - const Interval(0.22, 0.34, curve: Curves.easeInCubic)
                       .transform(_lyricsController.value)),
             ),
             const SizedBox(height: _playerChromeHeight),
@@ -2870,11 +2886,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   fit: StackFit.expand,
                   children: [
                     IgnorePointer(
-                      ignoring: _lyricsController.value >= 0.42,
+                      ignoring: _lyricsController.value >= 0.34,
                       child: Opacity(
                         opacity: 1 - const Interval(
                           0.0,
-                          0.52,
+                          0.34,
                           curve: Curves.easeInCubic,
                         ).transform(_lyricsController.value),
                         child: GestureDetector(
@@ -2955,11 +2971,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     ),
                     Positioned.fill(
                       child: IgnorePointer(
-                        ignoring: _lyricsController.value <= 0.30,
+                        ignoring: _lyricsController.value <= 0.34,
                         child: Opacity(
                           opacity: const Interval(
-                            0.30,
-                            1.0,
+                            0.34,
+                            0.72,
                             curve: Curves.easeOutCubic,
                           ).transform(_lyricsController.value),
                           child: NowPlayingScrollDismissDetector(
