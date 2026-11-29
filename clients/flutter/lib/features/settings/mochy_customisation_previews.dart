@@ -1,4 +1,6 @@
-import 'dart:ui' show ImageFilter;\n\nimport 'package:flutter/material.dart';
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/material.dart';
 
 /// Small, real Flutter previews driven by the same values as PocketLink settings.
 class MochyCoverRadiusPreview extends StatelessWidget {
