@@ -964,6 +964,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   children: [
                     MediaInfoRow('Audio output driver', value(engine.driver)),
                     MediaInfoRow('Engine output PCM', engine.formatLabel),
+                    MediaInfoRow(
+                      'Output stage integrity',
+                      playbackFormat.outputStageLabel(
+                        outputSampleFormat: engine.sampleFormat,
+                        outputSampleRateHz: engine.sampleRateHz,
+                        outputChannels: engine.channelCount,
+                      ),
+                    ),
                     MediaInfoRow('Engine output device', value(engine.device)),
                   ],
                 );

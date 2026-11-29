@@ -20,6 +20,22 @@ void main() {
       expect(format.decoderPrecisionBits, 24);
       expect(format.losslessLabel, 'Lossless source');
       expect(format.decoderPrecisionLabel, 'Source precision retained by the decoder');
+      expect(
+        format.outputStageLabel(
+          outputSampleFormat: 'flt',
+          outputSampleRateHz: 48000,
+          outputChannels: 2,
+        ),
+        'Resampled before Android audio HAL',
+      );
+      expect(
+        format.outputStageLabel(
+          outputSampleFormat: 'flt',
+          outputSampleRateHz: 96000,
+          outputChannels: 2,
+        ),
+        'Source precision and sample rate preserved to Android audio HAL',
+      );
     });
 
     test('reports precision reduction and resampling instead of bit-perfect claims', () {

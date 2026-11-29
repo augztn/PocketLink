@@ -99,6 +99,38 @@ class AudioPlaybackFormat {
     };
   }
 
+  String outputStageLabel({
+    required String? outputSampleFormat,
+    required int? outputSampleRateHz,
+    required int? outputChannels,
+  }) {
+    if (lossless != true) {
+      return lossless == false
+          ? 'Lossy source — original information is already discarded'
+          : 'Unverified — source lossless status is unknown';
+    }
+    final outputBits = _decoderPrecision(outputSampleFormat);
+    if (sourceBitDepth == null || outputBits == null) {
+      return 'Unverified — source or output precision unavailable';
+    }
+    if (outputBits < sourceBitDepth!) {
+      return 'Reduced precision before Android audio HAL';
+    }
+    if (sourceSampleRateHz == null || outputSampleRateHz == null) {
+      return 'Unverified — source or output sample rate unavailable';
+    }
+    if (sourceSampleRateHz != outputSampleRateHz) {
+      return 'Resampled before Android audio HAL';
+    }
+    if (sourceChannels == null || outputChannels == null) {
+      return 'Unverified — source or output channel layout unavailable';
+    }
+    if (sourceChannels != outputChannels) {
+      return 'Channel layout changed before Android audio HAL';
+    }
+    return 'Source precision and sample rate preserved to Android audio HAL';
+  }
+
   bool canRequestBitPerfectWith({
     required String? outputSampleFormat,
     required int? outputSampleRateHz,
