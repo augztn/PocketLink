@@ -145,7 +145,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
       unawaited(_syncMediaSession());
     });
     _completedSubscription = player.stream.completed.listen((completed) {
-      // media_kit emits both true and false completion-state changes. Only
+      // The engine emits both true and false completion-state changes. Only
       // true is a completed track; duplicate true events are keyed to the
       // current queue session and index.
       if (!completed) return;
