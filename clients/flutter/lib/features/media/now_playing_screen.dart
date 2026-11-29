@@ -37,6 +37,7 @@ import 'track_options_sheet.dart';
 import '../downloads/download_manager_service.dart';
 import 'lyrics/lyrics_repository.dart';
 import 'media_metadata.dart';
+import 'audio_output_status.dart';
 import 'lyrics/lyrics_viewport.dart';
 import 'poster_cover_ring.dart';
 import 'mochy_cover_warp.dart';
@@ -838,6 +839,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         ? api.audioTrackMetadata(_track.path, volume: _track.volume)
         : Future<AudioTrackMetadata?>.value(null);
     final fileSizeFuture = _resolveFileSize();
+    final outputFuture = AudioOutputStatus.read();
 
     showModalBottomSheet<void>(
       context: navigatorContext,
@@ -913,6 +915,43 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               pending ? 'Reading…' : metadata?.bitrateLabel ?? 'Unavailable',
             ),
             MediaInfoRow('Duration', durationLabel(metadata?.durationMs)),
+            sectionTitle('Audio output'),
+            FutureBuilder<AudioOutputStatus?>(
+              future: outputFuture,
+              builder: (context, outputSnapshot) {
+                final output = outputSnapshot.data;
+                if (outputSnapshot.connectionState == ConnectionState.waiting) {
+                  return const MediaInfoRow('Detected output', 'Checking Android audio devices…');
+                }
+                if (output == null) {
+                  return const MediaInfoRow('Detected output', 'Unavailable on this platform');
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    MediaInfoRow(
+                      'Detected device',
+                      output.connected
+                          ? '${output.deviceName ?? output.route ?? 'Audio device'}${output.isUsbDac ? ' (USB)' : ''}'
+                          : 'No external output detected',
+                    ),
+                    if (output.connected) ...[
+                      MediaInfoRow('Device sample rates', output.sampleRateLabel),
+                      MediaInfoRow('Device bit depths', output.bitDepthLabel),
+                      MediaInfoRow('Bit-perfect mixer profiles', output.bitPerfectProfileLabel),
+                    ],
+                    const MediaInfoRow('PocketLink transport', 'Standard media_kit / Android audio path'),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6, bottom: 8),
+                      child: Text(
+                        'These are device capabilities, not the format currently reaching the DAC. Exclusive USB output and active bit-perfect playback are not yet implemented.',
+                        style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.35),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
             sectionTitle('Tags'),
             MediaInfoRow('Album', value(metadata?.album)),
             MediaInfoRow('Album artist', value(metadata?.albumArtist)),
