@@ -29,8 +29,7 @@ class NowPlayingScrollDismissDetector extends StatefulWidget {
 class _NowPlayingScrollDismissDetectorState
     extends State<NowPlayingScrollDismissDetector> {
   static const double _touchSlop = 8;
-  static const double _dismissDistance = 140;
-  static const double _minimumDismissVelocity = 650;
+  static const double _minimumDismissVelocity = 350;
 
   double _scrollOffset = 0;
   double _scrollOffsetAtPointerDown = 0;
@@ -108,7 +107,7 @@ class _NowPlayingScrollDismissDetectorState
         _scrollOffsetAtPointerDown <= 0.5 &&
         total.dy > 0 &&
         total.dy > total.dx.abs() * 1.15 &&
-        (total.dy >= _dismissDistance ||
+        (total.dy >= MediaQuery.sizeOf(context).height * 0.20 ||
             velocity >= _minimumDismissVelocity)) {
       _dismissDragStarted = true;
       widget.onDismissDragStart();
