@@ -684,12 +684,10 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                   folderName: folderName,
                   path: track.path,
                 );
-          final ambientColor = Color.lerp(palette[0], palette[1], 0.32)!;
-          final surfaceColor = Color.lerp(
-            const Color(0xFF17181B),
-            ambientColor,
-            (curvedT / 0.30).clamp(0.0, 1.0),
-          )!;
+          // Keep the morph sheet neutral until the artwork-backed player
+          // background is fully visible. A generated fallback palette here
+          // caused a bright color flash during the mini-player expansion.
+          const surfaceColor = Color(0xFF17181B);
 
           final heroArtworkRect = _heroArtworkRect ?? Rect.fromLTWH(
                 0,
