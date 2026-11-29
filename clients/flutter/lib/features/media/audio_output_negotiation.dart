@@ -73,7 +73,7 @@ class AudioOutputNegotiation {
     final depths = output.bitDepths.toSet().toList()..sort();
     final channels = output.channelCounts.toSet().toList()..sort();
 
-    final selectedRate = _nearestWithoutUnnecessaryUpsampling(sourceRate, rates);
+    final selectedRate = _nearestSupportedSampleRate(sourceRate, rates);
     var selectedBits = _nearestWithoutUnnecessaryExpansion(sourceBits, depths);
     var selectedEncoding = selectedBits == null ? null : '${selectedBits}-bit PCM';
     final hasFloat32 = output.encodings.contains('32-bit float PCM');
@@ -131,12 +131,18 @@ class AudioOutputNegotiation {
     );
   }
 
-  static int? _nearestWithoutUnnecessaryUpsampling(int source, List<int> supported) {
+  static int? _nearestSupportedSampleRate(int source, List<int> supported) {
     if (supported.isEmpty) return null;
     if (supported.contains(source)) return source;
-    final lower = supported.where((rate) => rate < source).toList();
-    if (lower.isNotEmpty) return lower.last;
-    return supported.first;
+    return supported.reduce((best, candidate) {
+      final bestDistance = (best - source).abs();
+      final candidateDistance = (candidate - source).abs();
+      if (candidateDistance < bestDistance) return candidate;
+      // On an equal-distance tie, prefer the higher rate to avoid discarding
+      // source bandwidth when both conversions are equally distant.
+      if (candidateDistance == bestDistance && candidate > best) return candidate;
+      return best;
+    });
   }
 
   static int? _nearestWithoutUnnecessaryExpansion(int source, List<int> supported) {
