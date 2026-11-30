@@ -26,13 +26,27 @@ pub enum DstDecodeError {
     UnsupportedSampleRate(u32),
     UnsupportedChannelCount(u16),
     NoFrames,
-    OutputLimitExceeded { requested: usize, maximum: usize },
+    OutputLimitExceeded {
+        requested: usize,
+        maximum: usize,
+    },
     SizeOverflow,
     AllocationFailed,
     DecoderInit(String),
-    FrameDecode { frame_index: usize, message: String },
-    UnexpectedFrameLength { frame_index: usize, expected: usize, actual: usize },
-    ChecksumMismatch { frame_index: usize, expected: u32, actual: u32 },
+    FrameDecode {
+        frame_index: usize,
+        message: String,
+    },
+    UnexpectedFrameLength {
+        frame_index: usize,
+        expected: usize,
+        actual: usize,
+    },
+    ChecksumMismatch {
+        frame_index: usize,
+        expected: u32,
+        actual: u32,
+    },
 }
 
 impl fmt::Display for DstDecodeError {
@@ -41,15 +55,37 @@ impl fmt::Display for DstDecodeError {
             Self::NotDstDsdiff => write!(f, "source is not DST-compressed DSDIFF"),
             Self::UnsupportedFrameRate(rate) => write!(f, "unsupported DST frame rate: {rate:?}"),
             Self::UnsupportedSampleRate(rate) => write!(f, "unsupported DSD sample rate: {rate}"),
-            Self::UnsupportedChannelCount(channels) => write!(f, "unsupported DST channel count: {channels}"),
+            Self::UnsupportedChannelCount(channels) => {
+                write!(f, "unsupported DST channel count: {channels}")
+            }
             Self::NoFrames => write!(f, "DST container contains no frames"),
-            Self::OutputLimitExceeded { requested, maximum } => write!(f, "DST decode requests {requested} bytes; configured maximum is {maximum}"),
+            Self::OutputLimitExceeded { requested, maximum } => write!(
+                f,
+                "DST decode requests {requested} bytes; configured maximum is {maximum}"
+            ),
             Self::SizeOverflow => write!(f, "DST decoded output size overflow"),
             Self::AllocationFailed => write!(f, "could not reserve DST decoded output buffer"),
             Self::DecoderInit(message) => write!(f, "could not initialize DST decoder: {message}"),
-            Self::FrameDecode { frame_index, message } => write!(f, "DST frame {frame_index} failed to decode: {message}"),
-            Self::UnexpectedFrameLength { frame_index, expected, actual } => write!(f, "DST frame {frame_index} decoded {actual} bytes; expected {expected}"),
-            Self::ChecksumMismatch { frame_index, expected, actual } => write!(f, "DST frame {frame_index} CRC32 mismatch: expected {expected:08x}, got {actual:08x}"),
+            Self::FrameDecode {
+                frame_index,
+                message,
+            } => write!(f, "DST frame {frame_index} failed to decode: {message}"),
+            Self::UnexpectedFrameLength {
+                frame_index,
+                expected,
+                actual,
+            } => write!(
+                f,
+                "DST frame {frame_index} decoded {actual} bytes; expected {expected}"
+            ),
+            Self::ChecksumMismatch {
+                frame_index,
+                expected,
+                actual,
+            } => write!(
+                f,
+                "DST frame {frame_index} CRC32 mismatch: expected {expected:08x}, got {actual:08x}"
+            ),
         }
     }
 }
@@ -92,10 +128,17 @@ pub fn decode(
         return Err(DstDecodeError::NoFrames);
     }
     if !(1..=6).contains(&source.info.channels) {
-        return Err(DstDecodeError::UnsupportedChannelCount(source.info.channels));
+        return Err(DstDecodeError::UnsupportedChannelCount(
+            source.info.channels,
+        ));
     }
-    if !matches!(source.info.sample_rate_hz, 2_822_400 | 5_644_800 | 11_289_600) {
-        return Err(DstDecodeError::UnsupportedSampleRate(source.info.sample_rate_hz));
+    if !matches!(
+        source.info.sample_rate_hz,
+        2_822_400 | 5_644_800 | 11_289_600
+    ) {
+        return Err(DstDecodeError::UnsupportedSampleRate(
+            source.info.sample_rate_hz,
+        ));
     }
 
     let mut decoder = dst_decoder::decoder::DstDecoder::new(
@@ -222,11 +265,7 @@ mod tests {
         let frame = plain_dst_frame(0x69);
         let expected = crc32_ieee(&frame[1..]);
         assert_eq!(expected, 0xe92b_7eb9);
-        let decoded = decode(
-            &source(&frame, Some(expected)),
-            DstDecodeConfig::new(9_408),
-        )
-        .unwrap();
+        let decoded = decode(&source(&frame, Some(expected)), DstDecodeConfig::new(9_408)).unwrap();
         assert_eq!(decoded.data, vec![0x69; 9_408]);
     }
 
@@ -235,10 +274,7 @@ mod tests {
         let frame = plain_dst_frame(0x69);
         let expected = crc32_ieee(&frame[1..]) ^ 1;
         assert!(matches!(
-            decode(
-                &source(&frame, Some(expected)),
-                DstDecodeConfig::new(9_408)
-            ),
+            decode(&source(&frame, Some(expected)), DstDecodeConfig::new(9_408)),
             Err(DstDecodeError::ChecksumMismatch { frame_index: 0, .. })
         ));
     }
