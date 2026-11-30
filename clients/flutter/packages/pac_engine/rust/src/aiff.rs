@@ -165,9 +165,15 @@ fn extended80_to_u32(bytes: &[u8]) -> Result<u32, AiffError> {
     }
     let shift = exponent as i32 - 16383 - 63;
     let value = if shift >= 0 {
-        (mantissa as u128).checked_shl(shift as u32).ok_or(AiffError::UnsupportedSampleRate)?
+        let shift = shift as u32;
+        let mantissa = mantissa as u128;
+        if shift >= 128 || mantissa > (u128::MAX >> shift) {
+            return Err(AiffError::UnsupportedSampleRate);
+        }
+        mantissa << shift
     } else {
-        (mantissa as u128) >> (-shift as u32)
+        let shift = (-shift) as u32;
+        if shift >= 128 { 0 } else { (mantissa as u128) >> shift }
     };
     let rate = u32::try_from(value).map_err(|_| AiffError::UnsupportedSampleRate)?;
     if rate < 8_000 || rate > 384_000 { return Err(AiffError::UnsupportedSampleRate); }
