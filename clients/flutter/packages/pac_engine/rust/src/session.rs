@@ -104,7 +104,7 @@ impl<S: PcmSource> PcmProcessingWorker<S> {
     pub fn process_once(&mut self) -> Result<PcmWorkerOutcome, PcmWorkerError> {
         self.check_live()?;
         if self.finished { return Ok(PcmWorkerOutcome::Finished); }
-        if self.source_eof || self.source.position_frames() >= self.source.total_frames() {
+        if self.source_eof || (self.source.has_known_duration() && self.source.position_frames() >= self.source.total_frames()) {
             self.source_eof = true;
             if self.producer.available_bytes() < self.pipeline.required_output_capacity(0)? {
                 return Ok(PcmWorkerOutcome::Backpressure);
@@ -138,7 +138,7 @@ impl<S: PcmSource> PcmProcessingWorker<S> {
         self.check_live()?;
         if read_frames == 0 { self.source_eof = true; return self.process_once(); }
         let input_bytes = read_frames.checked_mul(frame_bytes).ok_or(PcmWorkerError::SizeOverflow)?;
-        let final_chunk = self.source.position_frames() >= self.source.total_frames();
+        let final_chunk = self.source.has_known_duration() && self.source.position_frames() >= self.source.total_frames();
         let result = self.pipeline.process(&self.input[..input_bytes], &mut self.output, final_chunk)?;
         self.check_live()?;
         if result.produced_output_bytes > 0 {
@@ -166,10 +166,11 @@ mod tests {
         fn flush(&mut self) -> Result<(), String> { Ok(()) }
         fn stop(&mut self) -> Result<(), String> { Ok(()) }
     }
-    struct MemorySource { format: PcmFormat, bytes: Vec<u8>, pos: usize, reads: usize }
+    struct MemorySource { format: PcmFormat, bytes: Vec<u8>, pos: usize, reads: usize, known_duration: bool }
     impl PcmSource for MemorySource {
         fn format(&self) -> PcmFormat { self.format }
         fn total_frames(&self) -> u64 { (self.bytes.len() / self.format.bytes_per_frame().unwrap()) as u64 }
+        fn has_known_duration(&self) -> bool { self.known_duration }
         fn position_frames(&self) -> u64 { self.pos as u64 }
         fn seek_frame(&mut self, frame: u64) -> Result<(), PcmSourceError> {
             if frame > self.total_frames() { return Err(PcmSourceError::SeekOutOfRange { requested_frame: frame, total_frames: self.total_frames() }); }
@@ -196,8 +197,8 @@ mod tests {
         let request = if input_format == output_format { FormatRequest::raw() } else { FormatRequest::adaptive() };
         let plan = plan_output(input_format, &caps, request).unwrap();
         let pipeline = PcmProcessingPipeline::new(plan, max_frames, crate::pcm_convert::PcmDither::None, 3).unwrap();
-        let (producer, consumer) = PcmRingBuffer::new(id, output_format, queue_frames).unwrap();
-        let source = MemorySource { format: input_format, bytes, pos: 0, reads: 0 };
+        let (producer, consumer) = PcmRingBuffer::create(id, output_format, queue_frames).unwrap();
+        let source = MemorySource { format: input_format, bytes, pos: 0, reads: 0, known_duration: true };
         let worker = PcmProcessingWorker::new(source, pipeline, producer, id, epoch.clone(), PcmCancellation::new()).unwrap();
         (worker, consumer, epoch, id)
     }
@@ -230,6 +231,43 @@ mod tests {
     }
 
     #[test]
+    fn unknown_duration_source_is_read_until_eof_instead_of_treated_as_empty() {
+        let fmt = format(48_000);
+        let bytes: Vec<u8> = (0..32).collect();
+        let mut core = AudioCore::new(FakeOutput);
+        let id = core.prepare(fmt).unwrap();
+        let epoch = PcmSessionEpoch::new(id);
+        let caps = OutputCapabilities::new(vec![fmt]).unwrap();
+        let plan = plan_output(fmt, &caps, FormatRequest::raw()).unwrap();
+        let pipeline = PcmProcessingPipeline::new(
+            plan, 8, crate::pcm_convert::PcmDither::None, 1,
+        ).unwrap();
+        let (producer, mut consumer) = PcmRingBuffer::create(id, fmt, 16).unwrap();
+        let source = MemorySource {
+            format: fmt,
+            bytes: bytes.clone(),
+            pos: 0,
+            reads: 0,
+            known_duration: false,
+        };
+        let mut worker = PcmProcessingWorker::new(
+            source, pipeline, producer, id, epoch, PcmCancellation::new(),
+        ).unwrap();
+
+        assert!(matches!(
+            worker.process_once().unwrap(),
+            PcmWorkerOutcome::Produced { input_frames: 8, .. }
+        ));
+        assert_eq!(worker.process_once().unwrap(), PcmWorkerOutcome::Finished);
+
+        let mut output = [0u8; 32];
+        let read = consumer.pop_into(id, &mut output).unwrap();
+        assert_eq!(read, bytes.len());
+        assert_eq!(&output[..read], bytes.as_slice());
+        assert_eq!(worker.source.reads, 2);
+    }
+
+    #[test]
     fn stale_epoch_and_cancellation_stop_before_source_read() {
         let fmt = format(48_000);
         let (mut stale, _, epoch, _) = make_worker(fmt, fmt, vec![0; 64], 8, 8);
@@ -242,8 +280,8 @@ mod tests {
         let epoch = PcmSessionEpoch::new(id);
         let plan = plan_output(fmt, &OutputCapabilities::new(vec![fmt]).unwrap(), FormatRequest::raw()).unwrap();
         let pipeline = PcmProcessingPipeline::new(plan, 8, crate::pcm_convert::PcmDither::None, 1).unwrap();
-        let (producer, _) = PcmRingBuffer::new(id, fmt, 8).unwrap();
-        let source = MemorySource { format: fmt, bytes: vec![0; 64], pos: 0, reads: 0 };
+        let (producer, _) = PcmRingBuffer::create(id, fmt, 8).unwrap();
+        let source = MemorySource { format: fmt, bytes: vec![0; 64], pos: 0, reads: 0, known_duration: true };
         let cancel = PcmCancellation::new();
         let mut worker = PcmProcessingWorker::new(source, pipeline, producer, id, epoch, cancel.clone()).unwrap();
         cancel.cancel();
@@ -260,8 +298,8 @@ mod tests {
         let epoch = PcmSessionEpoch::new(id);
         let plan = plan_output(input, &OutputCapabilities::new(vec![output]).unwrap(), FormatRequest::adaptive()).unwrap();
         let pipeline = PcmProcessingPipeline::new(plan, 128, crate::pcm_convert::PcmDither::None, 1).unwrap();
-        let (producer, _) = PcmRingBuffer::new(id, output, 1).unwrap();
-        let source = MemorySource { format: input, bytes: vec![0; 128 * input.bytes_per_frame().unwrap()], pos: 0, reads: 0 };
+        let (producer, _) = PcmRingBuffer::create(id, output, 1).unwrap();
+        let source = MemorySource { format: input, bytes: vec![0; 128 * input.bytes_per_frame().unwrap()], pos: 0, reads: 0, known_duration: true };
         assert!(matches!(
             PcmProcessingWorker::new(source, pipeline, producer, id, epoch, PcmCancellation::new()),
             Err(PcmWorkerError::QueueCapacityTooSmall { .. })
