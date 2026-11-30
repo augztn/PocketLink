@@ -34,7 +34,7 @@ The Rust decoder entry point is `open_audio_reader` in `rust/src/decoder.rs`. It
 
 Positioned mono, stereo, 5.1 rear, 5.1 side and 7.1 layouts are mapped to PAC's explicit channel order. Discrete, ambisonic and other unrecognized channel masks fail closed rather than being silently reordered or mislabeled.
 
-WavPack is not included: the available `symphonia-codec-wavpack` crate is GPL-3.0-or-later, which is incompatible with PocketLink's current MIT licensing without a deliberate licensing change. DSD/DSF/DFF decoding and DoP/native DSD output are not integrated. The WavPack codec's raw DSD mode is not treated as PCM.
+WavPack is not included pending a licensing decision: the available `symphonia-codec-wavpack` crate is GPL-3.0-or-later, so distributing it as part of PocketLink would require reviewing the combined application's distribution terms. DSD/DSF/DFF decoding and DoP/native DSD output are not integrated. WavPack's raw DSD mode is not treated as PCM.
 
 ## Not yet implemented
 
@@ -46,7 +46,6 @@ WavPack is not included: the available `symphonia-codec-wavpack` crate is GPL-3.
 - USB host permission and device interface ownership.
 - UAC1/UAC2 descriptor parsing, alternate-setting and clock negotiation.
 - Isochronous USB transfer scheduling, underrun recovery and detach/reconnect.
-- DSD decoding and DoP/native DSD transport.
 - Flutter-to-PAC command/state adapter and production engine selection.
 - End-to-end output verification with physical USB DAC hardware.
 
