@@ -542,9 +542,7 @@ impl StreamingPolyphaseSincResampler {
         // append cannot grow the Vec or allocate on the streaming path.
         self.buffer.extend_from_slice(input);
         let buffer_frames = self.buffer.len() / channels;
-        let mut output_frame = self.next_output_frame;
-
-        for produced_index in 0..producible_frames {
+        for (produced_index, output_frame) in (self.next_output_frame..candidate_output).enumerate() {
             let numerator = (output_frame as u128)
                 .checked_mul(self.resampler.input_rate_hz as u128)
                 .ok_or(ResamplerError::SizeOverflow)?;
@@ -586,7 +584,6 @@ impl StreamingPolyphaseSincResampler {
                         0.0
                     };
             }
-            output_frame += 1;
         }
 
         self.total_input_frames = new_total_input;
