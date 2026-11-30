@@ -19,6 +19,14 @@ class AudioOutputStatus {
     required this.usbDacAvailable,
     required this.usbDacCandidateName,
     required this.usbDacCandidateId,
+    required this.usbManufacturer,
+    required this.usbVendorId,
+    required this.usbProductId,
+    required this.usbUacVersion,
+    required this.usbAudioInterfaceCount,
+    required this.usbStreamingInterfaceCount,
+    required this.usbStreamingEndpointCount,
+    required this.usbMaxPowerMa,
     required this.sampleRatesHz,
     required this.bitDepths,
     required this.encodings,
@@ -45,6 +53,14 @@ class AudioOutputStatus {
   final bool usbDacAvailable;
   final String? usbDacCandidateName;
   final int? usbDacCandidateId;
+  final String? usbManufacturer;
+  final int? usbVendorId;
+  final int? usbProductId;
+  final String? usbUacVersion;
+  final int? usbAudioInterfaceCount;
+  final int? usbStreamingInterfaceCount;
+  final int? usbStreamingEndpointCount;
+  final int? usbMaxPowerMa;
 
   final List<int> sampleRatesHz;
   final List<int> bitDepths;
@@ -106,6 +122,14 @@ class AudioOutputStatus {
       usbDacAvailable: map['usbDacAvailable'] == true,
       usbDacCandidateName: (map['usbDacCandidateName'] as String?)?.trim(),
       usbDacCandidateId: (map['usbDacCandidateId'] as num?)?.toInt(),
+      usbManufacturer: _usbDetails(map)?['manufacturer'] as String?,
+      usbVendorId: (_usbDetails(map)?['vendorId'] as num?)?.toInt(),
+      usbProductId: (_usbDetails(map)?['productId'] as num?)?.toInt(),
+      usbUacVersion: _usbDetails(map)?['uacVersion'] as String?,
+      usbAudioInterfaceCount: (_usbDetails(map)?['audioInterfaceCount'] as num?)?.toInt(),
+      usbStreamingInterfaceCount: (_usbDetails(map)?['streamingInterfaceCount'] as num?)?.toInt(),
+      usbStreamingEndpointCount: (_usbDetails(map)?['streamingEndpointCount'] as num?)?.toInt(),
+      usbMaxPowerMa: (_usbDetails(map)?['maxPowerMa'] as num?)?.toInt(),
       sampleRatesHz: ints(map['sampleRatesHz']),
       bitDepths: ints(map['bitDepths']),
       encodings: map['encodings'] is List
@@ -118,6 +142,11 @@ class AudioOutputStatus {
       androidApi: (map['androidApi'] as num?)?.toInt(),
     );
   }
+
+  static Map<String, dynamic>? _usbDetails(Map<String, dynamic> map) =>
+      map['usbDescriptorDetails'] is Map
+          ? Map<String, dynamic>.from(map['usbDescriptorDetails'] as Map)
+          : null;
 
   String get sampleRateLabel => sampleRatesHz.isEmpty
       ? 'Not reported by Android'
