@@ -73,7 +73,7 @@ impl PcmSource for AudioSource<'_> {
 /// not trusted for decoder selection. Only registered and implemented formats
 /// are accepted; unknown formats fail closed instead of being misidentified.
 pub fn open_audio(bytes: &[u8]) -> Result<AudioSource<'_>, AudioOpenError> {
-    if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WAVE") {
+    if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(&b"WAVE"[..]) {
         let source = WavPcmSource::parse(bytes).map_err(AudioOpenError::Wav)?;
         return Ok(AudioSource::Wav(source.into_reader()));
     }
@@ -89,7 +89,7 @@ mod tests {
         let samples = [0x34u8, 0x12, 0xcc, 0xed];
         let mut bytes = Vec::new();
         bytes.extend_from_slice(b"RIFF");
-        bytes.extend_from_slice(&36u32.to_le_bytes());
+        bytes.extend_from_slice(&40u32.to_le_bytes());
         bytes.extend_from_slice(b"WAVEfmt ");
         bytes.extend_from_slice(&16u32.to_le_bytes());
         bytes.extend_from_slice(&1u16.to_le_bytes());
