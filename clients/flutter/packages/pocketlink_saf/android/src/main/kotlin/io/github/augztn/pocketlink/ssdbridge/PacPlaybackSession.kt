@@ -109,17 +109,14 @@ internal class PacPlaybackSession(
             outputPrepared = false
             output.stop()
         }
-        val oldWorker = synchronized(this) {
-            val current = worker
-            worker = null
-            current
-        }
+        val oldWorker = worker
         oldWorker?.interrupt()
         if (oldWorker != null && oldWorker !== Thread.currentThread()) {
             oldWorker.join(STOP_JOIN_TIMEOUT_MS)
             check(!oldWorker.isAlive) { "PAC renderer did not stop within the timeout." }
         }
         synchronized(this) {
+            if (worker === oldWorker) worker = null
             decoder?.close()
             decoder = null
             state = State.STOPPED
