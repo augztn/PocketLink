@@ -50,3 +50,8 @@ PAC now provides explicit signed little-endian 16-bit, packed 24-bit and 32-bit 
 ### Unified PCM processing pipeline
 
 The bounded `PcmProcessingPipeline` executes a validated `FormatPlan`. RAW and already-compatible Adaptive plans copy source bytes unchanged. Processed plans decode signed integer PCM, perform stateful polyphase resampling when declared, then encode the negotiated output representation. TPDF dither is explicit and permitted only for a declared reduction in integer bit depth. Scratch buffers are preallocated, input chunks are bounded, and output capacity can be queried before a call. The pipeline is a native producer-worker primitive; it is not yet connected to the production MPV playback session or Android output backend.
+
+
+### Epoch-safe processing sessions
+
+The native session worker now owns a source, validated processing pipeline and bounded SPSC producer. A shared atomic session epoch rejects stale work before source reads, after source reads and before queue publication; cancellation is checked at the same boundaries. Queue capacity is preflighted before consuming source frames, and the worker sizes chunks to the available bounded queue capacity. End-of-stream is finalized through the processing pipeline so pending FIR output is drained before the session reports completion. The worker is producer-thread code only; it does not perform blocking source I/O or processing on the render callback. Android output integration, hardware route negotiation and production-player replacement remain separate verification gates.
