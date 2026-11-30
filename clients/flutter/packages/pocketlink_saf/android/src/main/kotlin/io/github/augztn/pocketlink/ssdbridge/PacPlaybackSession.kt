@@ -17,6 +17,7 @@ internal interface PacPlaybackDecoder : Closeable {
     val channelCount: Int
     val encodingCode: Int
     fun readInto(buffer: ByteBuffer): Int
+    fun seekToFrame(frame: Long)
 }
 
 internal interface PacPlaybackOutput : Closeable {
@@ -24,6 +25,7 @@ internal interface PacPlaybackOutput : Closeable {
     fun play()
     fun pause()
     fun write(pcm: ByteBuffer): Int
+    fun flush()
     fun stop()
 }
 
@@ -38,6 +40,7 @@ internal class PacPlaybackSession(
     private val monitor = Object()
     private val lifecycleLock = Any()
     private val stopped = AtomicBoolean(true)
+    private val seekGeneration = java.util.concurrent.atomic.AtomicLong(0)
 
     @Volatile
     private var outputPrepared = false
@@ -87,6 +90,38 @@ internal class PacPlaybackSession(
         output.pause()
         state = State.PAUSED
         synchronized(monitor) { monitor.notifyAll() }
+    }
+
+    /** Seek to an absolute source frame without allowing buffered pre-seek PCM to escape. */
+    fun seekToFrame(frame: Long) = synchronized(lifecycleLock) {
+        require(frame >= 0) { "PAC seek position must be non-negative." }
+        check(state == State.PLAYING || state == State.PAUSED) {
+            "PAC can only seek during an active playback session."
+        }
+        val resumeAfterSeek = state == State.PLAYING
+        if (resumeAfterSeek) {
+            output.pause()
+            state = State.PAUSED
+            synchronized(monitor) { monitor.notifyAll() }
+        }
+        try {
+            checkNotNull(decoder) { "PAC decoder is not available." }.seekToFrame(frame)
+            output.flush()
+            seekGeneration.incrementAndGet()
+        } catch (failure: Throwable) {
+            if (resumeAfterSeek) {
+                runCatching { output.play() }.onSuccess {
+                    state = State.PLAYING
+                    synchronized(monitor) { monitor.notifyAll() }
+                }
+            }
+            throw failure
+        }
+        if (resumeAfterSeek) {
+            output.play()
+            state = State.PLAYING
+            synchronized(monitor) { monitor.notifyAll() }
+        }
     }
 
     fun resume() = synchronized(lifecycleLock) {
@@ -141,9 +176,16 @@ internal class PacPlaybackSession(
         val alignedBufferBytes = PCM_BUFFER_BYTES - PCM_BUFFER_BYTES % frameBytes
         val pcm = ByteBuffer.allocateDirect(alignedBufferBytes)
         var hasPcm = false
+        var observedSeekGeneration = seekGeneration.get()
         try {
             while (!stopped.get()) {
                 if (!awaitPlaying()) break
+                val currentSeekGeneration = seekGeneration.get()
+                if (currentSeekGeneration != observedSeekGeneration) {
+                    pcm.clear()
+                    hasPcm = false
+                    observedSeekGeneration = currentSeekGeneration
+                }
 
                 if (!hasPcm) {
                     pcm.clear()
@@ -151,6 +193,11 @@ internal class PacPlaybackSession(
                     if (bytesRead == 0) {
                         completeSession()
                         return
+                    }
+                    if (seekGeneration.get() != observedSeekGeneration) {
+                        observedSeekGeneration = seekGeneration.get()
+                        hasPcm = false
+                        continue
                     }
                     hasPcm = true
                 }
