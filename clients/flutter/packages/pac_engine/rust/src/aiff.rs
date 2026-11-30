@@ -228,6 +228,32 @@ mod tests {
     }
 
     #[test]
+    fn rejects_duplicate_common_chunk() {
+        let mut bytes = fixture();
+        let common = bytes[12..38].to_vec();
+        bytes.splice(38..38, common);
+        bytes[4..8].copy_from_slice(&74u32.to_be_bytes());
+        assert_eq!(AiffPcmSource::parse(&bytes), Err(AiffError::DuplicateCommonChunk));
+    }
+
+    #[test]
+    fn rejects_duplicate_sound_chunk() {
+        let mut bytes = fixture();
+        let sound = bytes[38..56].to_vec();
+        bytes.extend_from_slice(&sound);
+        bytes[4..8].copy_from_slice(&66u32.to_be_bytes());
+        assert_eq!(AiffPcmSource::parse(&bytes), Err(AiffError::DuplicateSoundChunk));
+    }
+
+    #[test]
+    fn rejects_fractional_sample_rates() {
+        let mut bytes = fixture();
+        // The least-significant mantissa bit makes 44,100 Hz fractional.
+        bytes[37] = 1;
+        assert_eq!(AiffPcmSource::parse(&bytes), Err(AiffError::UnsupportedSampleRate));
+    }
+
+    #[test]
     fn rejects_non_aiff_signature() {
         assert!(matches!(AiffPcmSource::parse(b"RIFFbad!WAVE"), Err(AiffError::InvalidContainer(_))));
     }
