@@ -94,6 +94,21 @@ class PacNativeDecoderInstrumentedTest {
                     ),
                     decoded,
                 )
+
+                // Seeking must remain relative to the AssetFileDescriptor slice,
+                // not the beginning of the backing file.
+                decoder.seekToFrame(1)
+                assertEquals(8, decoder.readInto(pcm))
+                val soughtFrame = ByteArray(8)
+                pcm.get(soughtFrame)
+                assertArrayEquals(
+                    byteArrayOf(
+                        0x00, 0x00, 0x78, 0x56,
+                        0x00, 0x00, 0x98.toByte(), 0xba.toByte(),
+                    ),
+                    soughtFrame,
+                )
+                assertEquals(0, decoder.readInto(pcm))
             }
         } finally {
             file.delete()
