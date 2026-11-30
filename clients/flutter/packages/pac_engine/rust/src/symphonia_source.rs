@@ -11,12 +11,12 @@ use symphonia::core::audio::{Channels, Position};
 use symphonia::core::codecs::audio::AudioDecoderOptions;
 use symphonia::core::codecs::registry::CodecRegistry;
 use symphonia::core::common::Tier;
-use symphonia_opus::OpusDecoder;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::units::{Time, TimeBase, Timestamp};
+use symphonia_opus::OpusDecoder;
 
 /// Pull-based Symphonia decoder. It owns its demuxer and decoder and retains
 /// one decoded packet at a time so callers can request arbitrary frame blocks.
