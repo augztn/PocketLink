@@ -5,8 +5,8 @@
 
 use crate::decoder::open_audio_reader;
 use crate::source::PcmSource;
-use jni::objects::{JObject, JString};
-use jni::sys::{jboolean, jint, jlong, JNI_FALSE, JNI_TRUE};
+use jni::objects::{JByteBuffer, JObject, JString};
+use jni::sys::{jboolean, jint, jlong};
 use jni::JNIEnv;
 use std::fs::File;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -145,6 +145,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     buffer: JObject<'_>,
     max_bytes: jint,
 ) -> jint {
+    let buffer = JByteBuffer::from(buffer);
     let address = match env.get_direct_buffer_address(&buffer) {
         Ok(address) if !address.is_null() => address,
         _ => {
