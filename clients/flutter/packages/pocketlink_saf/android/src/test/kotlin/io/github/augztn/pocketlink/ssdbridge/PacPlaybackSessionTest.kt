@@ -90,6 +90,28 @@ class PacPlaybackSessionTest {
         assertFalse(output.playing)
     }
 
+    @Test
+    fun stopFailureStillJoinsRendererAndClosesDecoder() {
+        val output = RecordingOutput().apply {
+            blockWrites = true
+            failStop = true
+        }
+        val decoder = RecordingDecoder(blocksBeforeEof = 10)
+        val session = PacPlaybackSession(output = output, decoderFactory = { decoder })
+
+        session.start("test-audio")
+        assertTrue(output.writeEntered.await(2, TimeUnit.SECONDS))
+        try {
+            session.stop()
+            throw AssertionError("Expected output stop failure")
+        } catch (failure: IllegalStateException) {
+            assertTrue(failure.message.orEmpty().contains("output failed while stopping"))
+        }
+
+        assertEquals(PacPlaybackSession.State.STOPPED, session.state)
+        assertTrue(decoder.closed)
+    }
+
     private class RecordingDecoder(
         private val blocksBeforeEof: Int,
     ) : PacPlaybackDecoder {
@@ -123,6 +145,7 @@ class PacPlaybackSessionTest {
         @Volatile var failWrite = false
         @Volatile var blockWrites = false
         @Volatile var pauseFirstWrite = false
+        @Volatile var failStop = false
 
         override fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int) {
             assertEquals(48_000, sampleRateHz)
@@ -154,8 +177,9 @@ class PacPlaybackSessionTest {
         }
 
         override fun stop() {
-            playing = false
             stopCount.incrementAndGet()
+            if (failStop) throw IllegalStateException("simulated stop failure")
+            playing = false
         }
 
         override fun close() = stop()
