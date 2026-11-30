@@ -5,3 +5,6 @@
 -dontwarn org.bouncycastle.jsse.**
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
+
+# JNI method names are resolved from the PAC native symbol table.
+-keep class io.github.augztn.pocketlink.ssdbridge.PacNativeBridge { *; }
