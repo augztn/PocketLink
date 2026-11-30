@@ -83,6 +83,30 @@ class PacPlaybackSessionTest {
     }
 
     @Test
+    fun seekDuringPlaybackDiscardsPendingPcmAndContinuesAtTargetFrame() {
+        val output = RecordingOutput().apply { blockWrites = true }
+        val decoder = RecordingDecoder(blocksBeforeEof = 2)
+        val completed = CountDownLatch(1)
+        val session = PacPlaybackSession(
+            output = output,
+            decoderFactory = { decoder },
+            onCompleted = { completed.countDown() },
+        )
+
+        session.start("test-audio")
+        assertTrue(output.writeEntered.await(2, TimeUnit.SECONDS))
+        session.seekToFrame(1)
+        assertTrue(completed.await(2, TimeUnit.SECONDS))
+
+        assertEquals(1L, decoder.lastSeekFrame)
+        assertEquals(1, output.flushCount.get())
+        assertEquals(2, output.writeAttempts.get())
+        assertEquals(1, output.writeCount.get())
+        assertEquals(PacPlaybackSession.State.COMPLETED, session.state)
+        assertTrue(decoder.closed)
+    }
+
+    @Test
     fun passesThroughEverySupportedIntegerPcmEncoding() {
         for (encodingCode in listOf(2, 3, 4)) {
             val output = RecordingOutput()
@@ -239,7 +263,7 @@ class PacPlaybackSessionTest {
             }
             if (failWrite) throw IllegalStateException("simulated output failure")
             if (blockWrites) {
-                while (playing && !Thread.currentThread().isInterrupted) Thread.sleep(2)
+                while (attempt == 1 && playing && !Thread.currentThread().isInterrupted) Thread.sleep(2)
                 throw InterruptedException("simulated output cancellation")
             }
             val bytes = pcm.remaining()
