@@ -14,7 +14,10 @@ use std::sync::{
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PcmSourceError {
     InvalidDestination(PcmFormatError),
-    SeekOutOfRange { requested_frame: u64, total_frames: u64 },
+    SeekOutOfRange {
+        requested_frame: u64,
+        total_frames: u64,
+    },
     OffsetOverflow,
     Io(String),
     Decode(String),
@@ -24,7 +27,10 @@ impl std::fmt::Display for PcmSourceError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidDestination(error) => write!(f, "invalid PCM destination: {error}"),
-            Self::SeekOutOfRange { requested_frame, total_frames } => write!(
+            Self::SeekOutOfRange {
+                requested_frame,
+                total_frames,
+            } => write!(
                 f,
                 "PCM seek frame {requested_frame} exceeds source length {total_frames}"
             ),
@@ -45,12 +51,13 @@ pub trait PcmSource {
     fn format(&self) -> PcmFormat;
     fn total_frames(&self) -> u64;
     /// False when the container cannot provide an exact frame count.
-    fn has_known_duration(&self) -> bool { true }
+    fn has_known_duration(&self) -> bool {
+        true
+    }
     fn position_frames(&self) -> u64;
     fn seek_frame(&mut self, frame: u64) -> Result<(), PcmSourceError>;
     fn read_frames(&mut self, destination: &mut [u8]) -> Result<usize, PcmSourceError>;
 }
-
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PcmPumpOutcome {
@@ -64,7 +71,10 @@ pub enum PcmPumpError {
     FormatMismatch,
     InvalidScratchBuffer,
     Cancelled,
-    InvalidSourceRead { requested_frames: usize, actual_frames: usize },
+    InvalidSourceRead {
+        requested_frames: usize,
+        actual_frames: usize,
+    },
     OffsetOverflow,
     Source(PcmSourceError),
     Queue(crate::PcmQueueError),
@@ -125,7 +135,13 @@ pub fn pump_source_once<S: PcmSource>(
     session_id: crate::SessionId,
     scratch: &mut [u8],
 ) -> Result<PcmPumpOutcome, PcmPumpError> {
-    pump_source_once_cancellable(source, producer, session_id, scratch, &PcmCancellation::new())
+    pump_source_once_cancellable(
+        source,
+        producer,
+        session_id,
+        scratch,
+        &PcmCancellation::new(),
+    )
 }
 
 pub fn pump_source_once_cancellable<S: PcmSource>(
@@ -145,7 +161,9 @@ pub fn pump_source_once_cancellable<S: PcmSource>(
         return Err(PcmPumpError::FormatMismatch);
     }
 
-    let frame_bytes = source.format().bytes_per_frame()
+    let frame_bytes = source
+        .format()
+        .bytes_per_frame()
         .map_err(|_| PcmPumpError::OffsetOverflow)?;
     let available_bytes = scratch.len().min(producer.available_bytes());
     let aligned_bytes = available_bytes - (available_bytes % frame_bytes);
@@ -157,7 +175,8 @@ pub fn pump_source_once_cancellable<S: PcmSource>(
     }
 
     let requested_frames = aligned_bytes / frame_bytes;
-    let actual_frames = source.read_frames(&mut scratch[..aligned_bytes])
+    let actual_frames = source
+        .read_frames(&mut scratch[..aligned_bytes])
         .map_err(PcmPumpError::Source)?;
     if actual_frames > requested_frames {
         return Err(PcmPumpError::InvalidSourceRead {
@@ -172,10 +191,13 @@ pub fn pump_source_once_cancellable<S: PcmSource>(
         return Ok(PcmPumpOutcome::EndOfStream);
     }
 
-    let bytes_read = actual_frames.checked_mul(frame_bytes)
+    let bytes_read = actual_frames
+        .checked_mul(frame_bytes)
         .ok_or(PcmPumpError::OffsetOverflow)?;
-    producer.push(session_id, &scratch[..bytes_read])
+    producer
+        .push(session_id, &scratch[..bytes_read])
         .map_err(PcmPumpError::Queue)?;
-    Ok(PcmPumpOutcome::Produced { frames: actual_frames })
+    Ok(PcmPumpOutcome::Produced {
+        frames: actual_frames,
+    })
 }
-

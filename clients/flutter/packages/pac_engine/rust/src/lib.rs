@@ -9,13 +9,13 @@
 pub mod aiff;
 pub mod decoder;
 pub mod format;
+pub mod jni_bridge;
 pub mod pcm_convert;
 pub mod pipeline;
 pub mod resampler;
+pub mod session;
 pub mod source;
 pub mod symphonia_source;
-pub mod jni_bridge;
-pub mod session;
 pub mod wav;
 
 use std::fmt;
@@ -87,11 +87,22 @@ impl ChannelLayout {
             Self::Mono => &[FrontCenter],
             Self::Stereo => &[FrontLeft, FrontRight],
             Self::Surround5_1 => &[
-                FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight,
+                FrontLeft,
+                FrontRight,
+                FrontCenter,
+                LowFrequency,
+                BackLeft,
+                BackRight,
             ],
             Self::Surround7_1 => &[
-                FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight,
-                SideLeft, SideRight,
+                FrontLeft,
+                FrontRight,
+                FrontCenter,
+                LowFrequency,
+                BackLeft,
+                BackRight,
+                SideLeft,
+                SideRight,
             ],
         }
     }
@@ -109,7 +120,10 @@ pub struct PcmFormat {
 pub enum PcmFormatError {
     UnsupportedSampleRate(u32),
     FrameSizeOverflow,
-    PartialFrame { buffer_bytes: usize, frame_bytes: usize },
+    PartialFrame {
+        buffer_bytes: usize,
+        frame_bytes: usize,
+    },
 }
 
 impl fmt::Display for PcmFormatError {
@@ -119,7 +133,10 @@ impl fmt::Display for PcmFormatError {
                 write!(f, "unsupported PCM sample rate: {rate} Hz")
             }
             Self::FrameSizeOverflow => write!(f, "PCM frame size overflow"),
-            Self::PartialFrame { buffer_bytes, frame_bytes } => write!(
+            Self::PartialFrame {
+                buffer_bytes,
+                frame_bytes,
+            } => write!(
                 f,
                 "PCM buffer length {buffer_bytes} is not aligned to {frame_bytes}-byte frames"
             ),
@@ -138,7 +155,11 @@ impl PcmFormat {
         if !(8_000..=384_000).contains(&sample_rate_hz) {
             return Err(PcmFormatError::UnsupportedSampleRate(sample_rate_hz));
         }
-        let format = Self { sample_rate_hz, channel_layout, encoding };
+        let format = Self {
+            sample_rate_hz,
+            channel_layout,
+            encoding,
+        };
         format.bytes_per_frame()?;
         Ok(format)
     }
@@ -237,7 +258,8 @@ impl<B: PcmOutputBackend> AudioCore<B> {
 
     pub fn prepare(&mut self, format: PcmFormat) -> Result<SessionId, String> {
         let session_id = SessionId(self.next_session_id);
-        self.next_session_id = self.next_session_id
+        self.next_session_id = self
+            .next_session_id
             .checked_add(1)
             .ok_or_else(|| "PAC output session identifier exhausted".to_string())?;
 
@@ -266,7 +288,8 @@ impl<B: PcmOutputBackend> AudioCore<B> {
     /// Convenience write for synchronous callers already scoped to the
     /// current session. Asynchronous producers should use write_pcm_for_session.
     pub fn write_pcm(&mut self, pcm: &[u8]) -> Result<(), String> {
-        let session_id = self.session_id
+        let session_id = self
+            .session_id
             .ok_or_else(|| "PAC has no active output session".to_string())?;
         self.write_pcm_for_session(session_id, pcm)
     }
@@ -386,16 +409,28 @@ impl PcmRingBuffer {
             .ok_or(PcmQueueError::CapacityOverflow)?;
         let (producer, consumer) = rtrb::RingBuffer::new(capacity_bytes);
         Ok((
-            PcmRingProducer { session_id, format, inner: producer },
-            PcmRingConsumer { session_id, format, inner: consumer },
+            PcmRingProducer {
+                session_id,
+                format,
+                inner: producer,
+            },
+            PcmRingConsumer {
+                session_id,
+                format,
+                inner: consumer,
+            },
         ))
     }
 }
 
 impl PcmRingProducer {
-    pub const fn format(&self) -> PcmFormat { self.format }
+    pub const fn format(&self) -> PcmFormat {
+        self.format
+    }
 
-    pub const fn session_id(&self) -> SessionId { self.session_id }
+    pub const fn session_id(&self) -> SessionId {
+        self.session_id
+    }
 
     /// Copy a complete frame-aligned PCM slice into the queue, or reject it
     /// without writing a partial block when insufficient capacity remains.
@@ -403,8 +438,12 @@ impl PcmRingProducer {
         if session_id != self.session_id {
             return Err(PcmQueueError::StaleSession);
         }
-        self.format.validate_buffer(pcm).map_err(PcmQueueError::InvalidBuffer)?;
-        self.inner.push_entire_slice(pcm).map_err(|_| PcmQueueError::Full)
+        self.format
+            .validate_buffer(pcm)
+            .map_err(PcmQueueError::InvalidBuffer)?;
+        self.inner
+            .push_entire_slice(pcm)
+            .map_err(|_| PcmQueueError::Full)
     }
 
     pub fn available_bytes(&self) -> usize {
@@ -449,9 +488,13 @@ mod tests {
     }
 
     impl PcmOutputBackend for FakeOutput {
-        fn backend_name(&self) -> &'static str { "fake" }
+        fn backend_name(&self) -> &'static str {
+            "fake"
+        }
         fn start(&mut self, _format: PcmFormat) -> Result<(), String> {
-            if self.fail_start { return Err("start failed".into()); }
+            if self.fail_start {
+                return Err("start failed".into());
+            }
             self.state = "started";
             Ok(())
         }
@@ -459,9 +502,18 @@ mod tests {
             self.writes += 1;
             Ok(())
         }
-        fn play(&mut self) -> Result<(), String> { self.state = "playing"; Ok(()) }
-        fn pause(&mut self) -> Result<(), String> { self.state = "paused"; Ok(()) }
-        fn flush(&mut self) -> Result<(), String> { self.state = "flushed"; Ok(()) }
+        fn play(&mut self) -> Result<(), String> {
+            self.state = "playing";
+            Ok(())
+        }
+        fn pause(&mut self) -> Result<(), String> {
+            self.state = "paused";
+            Ok(())
+        }
+        fn flush(&mut self) -> Result<(), String> {
+            self.state = "flushed";
+            Ok(())
+        }
         fn stop(&mut self) -> Result<(), String> {
             self.stop_calls += 1;
             self.state = "stopped";
@@ -520,9 +572,11 @@ mod tests {
     fn lifecycle_and_pcm_write_validation() {
         let mut core = AudioCore::new(FakeOutput::default());
         assert!(core.write_pcm(&[0; 4]).is_err());
-        let session = core.prepare(
-            PcmFormat::new(48_000, ChannelLayout::Stereo, SampleEncoding::PcmS16Le).unwrap()
-        ).unwrap();
+        let session = core
+            .prepare(
+                PcmFormat::new(48_000, ChannelLayout::Stereo, SampleEncoding::PcmS16Le).unwrap(),
+            )
+            .unwrap();
         assert_eq!(core.state(), EngineState::Ready);
         assert!(core.write_pcm_for_session(session, &[0; 3]).is_err());
         core.write_pcm_for_session(session, &[0; 8]).unwrap();
@@ -568,7 +622,10 @@ mod tests {
 
     #[test]
     fn failed_prepare_cleans_up_backend_and_keeps_stopped_state() {
-        let backend = FakeOutput { fail_start: true, ..FakeOutput::default() };
+        let backend = FakeOutput {
+            fail_start: true,
+            ..FakeOutput::default()
+        };
         let mut core = AudioCore::new(backend);
         assert!(core.prepare(stereo_24_96()).is_err());
         assert_eq!(core.state(), EngineState::Stopped);
@@ -611,17 +668,24 @@ mod tests {
         );
         assert!(matches!(
             producer.push(session, &[0; 5]),
-            Err(PcmQueueError::InvalidBuffer(PcmFormatError::PartialFrame { .. }))
+            Err(PcmQueueError::InvalidBuffer(
+                PcmFormatError::PartialFrame { .. }
+            ))
         ));
         producer.push(session, &[3; 6]).unwrap();
 
         let mut partial_destination = [0; 5];
         assert!(matches!(
             consumer.pop_into(session, &mut partial_destination),
-            Err(PcmQueueError::InvalidBuffer(PcmFormatError::PartialFrame { .. }))
+            Err(PcmQueueError::InvalidBuffer(
+                PcmFormatError::PartialFrame { .. }
+            ))
         ));
         let mut destination = [0; 6];
-        assert_eq!(consumer.pop_into(SessionId(11), &mut destination), Err(PcmQueueError::StaleSession));
+        assert_eq!(
+            consumer.pop_into(SessionId(11), &mut destination),
+            Err(PcmQueueError::StaleSession)
+        );
         assert_eq!(consumer.pop_into(session, &mut destination).unwrap(), 6);
         assert_eq!(destination, [3; 6]);
     }
@@ -633,6 +697,4 @@ mod tests {
             Err(PcmQueueError::InvalidCapacity)
         ));
     }
-
-
 }

@@ -53,7 +53,10 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     path: JString<'_>,
 ) -> jlong {
     let result = catch_unwind(AssertUnwindSafe(|| -> Result<jlong, String> {
-        let path: String = env.get_string(&path).map_err(|error| error.to_string())?.into();
+        let path: String = env
+            .get_string(&path)
+            .map_err(|error| error.to_string())?
+            .into();
         if path.trim().is_empty() {
             return Err("PAC requires a non-empty local file path.".into());
         }
@@ -70,7 +73,10 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             0
         }
         Err(_) => {
-            throw(&mut env, "PAC native decoder failed while opening the file.");
+            throw(
+                &mut env,
+                "PAC native decoder failed while opening the file.",
+            );
             0
         }
     }
@@ -84,7 +90,8 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 ) -> jint {
     with_decoder(&mut env, handle, |decoder| {
         Ok(decoder.source.format().sample_rate_hz as jint)
-    }).unwrap_or(0)
+    })
+    .unwrap_or(0)
 }
 
 #[no_mangle]
@@ -95,7 +102,8 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 ) -> jint {
     with_decoder(&mut env, handle, |decoder| {
         Ok(decoder.source.format().channels() as jint)
-    }).unwrap_or(0)
+    })
+    .unwrap_or(0)
 }
 
 #[no_mangle]
@@ -111,7 +119,8 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             Pcm24LePacked => 3,
             PcmS32Le => 4,
         })
-    }).unwrap_or(0)
+    })
+    .unwrap_or(0)
 }
 
 #[no_mangle]
@@ -123,7 +132,8 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     with_decoder(&mut env, handle, |decoder| {
         i64::try_from(decoder.source.total_frames())
             .map_err(|_| "Audio duration exceeds the Android frame counter.".to_string())
-    }).unwrap_or(0) as jlong
+    })
+    .unwrap_or(0) as jlong
 }
 
 #[no_mangle]
@@ -134,7 +144,8 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 ) -> jboolean {
     with_decoder(&mut env, handle, |decoder| {
         Ok(decoder.source.has_known_duration())
-    }).unwrap_or(false) as jboolean
+    })
+    .unwrap_or(false) as jboolean
 }
 
 #[no_mangle]
@@ -156,7 +167,10 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     let capacity = match env.get_direct_buffer_capacity(&buffer) {
         Ok(capacity) => capacity,
         Err(error) => {
-            throw(&mut env, format!("Could not inspect the PAC PCM buffer: {error}"));
+            throw(
+                &mut env,
+                format!("Could not inspect the PAC PCM buffer: {error}"),
+            );
             return -1;
         }
     };
@@ -166,17 +180,25 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     }
     with_decoder(&mut env, handle, |decoder| {
         let format = decoder.source.format();
-        let frame_bytes = format.bytes_per_frame().map_err(|error| error.to_string())?;
+        let frame_bytes = format
+            .bytes_per_frame()
+            .map_err(|error| error.to_string())?;
         let length = max_bytes as usize;
         if length % frame_bytes != 0 {
             return Err("PAC PCM buffer must contain complete sample frames.".into());
         }
         let output = unsafe { std::slice::from_raw_parts_mut(address, length) };
-        let frames = decoder.source.read_frames(output).map_err(|error| error.to_string())?;
-        let bytes = frames.checked_mul(frame_bytes)
+        let frames = decoder
+            .source
+            .read_frames(output)
+            .map_err(|error| error.to_string())?;
+        let bytes = frames
+            .checked_mul(frame_bytes)
             .ok_or_else(|| "PAC PCM byte count overflow.".to_string())?;
-        jint::try_from(bytes).map_err(|_| "PAC PCM block exceeds Android buffer limits.".to_string())
-    }).unwrap_or(-1)
+        jint::try_from(bytes)
+            .map_err(|_| "PAC PCM block exceeds Android buffer limits.".to_string())
+    })
+    .unwrap_or(-1)
 }
 
 #[no_mangle]
@@ -189,9 +211,13 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     with_decoder(&mut env, handle, |decoder| {
         let frame = u64::try_from(frame)
             .map_err(|_| "PAC seek position must be non-negative.".to_string())?;
-        decoder.source.seek_frame(frame).map_err(|error| error.to_string())?;
+        decoder
+            .source
+            .seek_frame(frame)
+            .map_err(|error| error.to_string())?;
         Ok(true)
-    }).unwrap_or(false) as jboolean
+    })
+    .unwrap_or(false) as jboolean
 }
 
 #[no_mangle]
@@ -202,7 +228,8 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 ) {
     if handle != 0 {
         // Ownership is transferred by nativeOpen and consumed exactly once here.
-        unsafe { drop(Box::from_raw(handle as *mut DecoderHandle)); }
+        unsafe {
+            drop(Box::from_raw(handle as *mut DecoderHandle));
+        }
     }
 }
-

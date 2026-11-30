@@ -13,8 +13,7 @@ const CHUNK_HEADER_BYTES: usize = 8;
 const WAVE_FORMAT_PCM: u16 = 0x0001;
 const WAVE_FORMAT_EXTENSIBLE: u16 = 0xfffe;
 const PCM_SUBFORMAT_GUID: [u8; 16] = [
-    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
-    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71,
+    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71,
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,12 +27,24 @@ pub enum WavError {
     UnsupportedBitDepth(u16),
     UnsupportedChannelCount(u16),
     UnsupportedChannelMask(u32),
-    UnsupportedValidBits { valid_bits: u16, container_bits: u16 },
+    UnsupportedValidBits {
+        valid_bits: u16,
+        container_bits: u16,
+    },
     InvalidExtensibleFormat,
-    InvalidBlockAlign { expected: u16, actual: u16 },
-    InvalidByteRate { expected: u32, actual: u32 },
+    InvalidBlockAlign {
+        expected: u16,
+        actual: u16,
+    },
+    InvalidByteRate {
+        expected: u32,
+        actual: u32,
+    },
     EmptyPcmData,
-    PartialPcmFrame { data_bytes: u64, frame_bytes: usize },
+    PartialPcmFrame {
+        data_bytes: u64,
+        frame_bytes: usize,
+    },
     InvalidPcmFormat(PcmFormatError),
     Io(String),
 }
@@ -103,7 +114,9 @@ impl<'a> WavPcmSource<'a> {
 
         let riff_size = read_u32(file, 4)?;
         if riff_size < 4 {
-            return Err(WavError::InvalidContainer("RIFF size is smaller than the WAVE form type"));
+            return Err(WavError::InvalidContainer(
+                "RIFF size is smaller than the WAVE form type",
+            ));
         }
         let riff_end = 8usize
             .checked_add(riff_size as usize)
@@ -169,8 +182,9 @@ impl<'a> WavPcmSource<'a> {
                 frame_bytes,
             });
         }
-        let expected_align = u16::try_from(frame_bytes)
-            .map_err(|_| WavError::InvalidContainer("PCM frame size exceeds WAVE block alignment"))?;
+        let expected_align = u16::try_from(frame_bytes).map_err(|_| {
+            WavError::InvalidContainer("PCM frame size exceeds WAVE block alignment")
+        })?;
         if format_chunk.block_align != expected_align {
             return Err(WavError::InvalidBlockAlign {
                 expected: expected_align,
@@ -209,8 +223,7 @@ impl<'a> WavPcmSource<'a> {
     }
 
     pub fn duration_nanos(&self) -> u128 {
-        (self.frame_count as u128 * 1_000_000_000u128)
-            / self.format.sample_rate_hz as u128
+        (self.frame_count as u128 * 1_000_000_000u128) / self.format.sample_rate_hz as u128
     }
 }
 
@@ -223,7 +236,10 @@ pub struct WavPcmReader<'a> {
 
 impl<'a> WavPcmSource<'a> {
     pub fn into_reader(self) -> WavPcmReader<'a> {
-        WavPcmReader { source: self, position_frames: 0 }
+        WavPcmReader {
+            source: self,
+            position_frames: 0,
+        }
     }
 }
 
@@ -255,7 +271,10 @@ impl crate::source::PcmSource for WavPcmReader<'_> {
         &mut self,
         destination: &mut [u8],
     ) -> Result<usize, crate::source::PcmSourceError> {
-        let frame_bytes = self.source.format.bytes_per_frame()
+        let frame_bytes = self
+            .source
+            .format
+            .bytes_per_frame()
             .map_err(crate::source::PcmSourceError::InvalidDestination)?;
         if destination.len() % frame_bytes != 0 {
             return Err(crate::source::PcmSourceError::InvalidDestination(
@@ -280,7 +299,9 @@ impl crate::source::PcmSource for WavPcmReader<'_> {
         let end_byte = start_byte
             .checked_add(bytes_to_read)
             .ok_or(crate::source::PcmSourceError::OffsetOverflow)?;
-        let source_bytes = self.source.pcm_data
+        let source_bytes = self
+            .source
+            .pcm_data
             .get(start_byte..end_byte)
             .ok_or(crate::source::PcmSourceError::OffsetOverflow)?;
 
@@ -303,16 +324,19 @@ pub struct SeekableWavReader<R> {
 
 impl<R: Read + Seek> SeekableWavReader<R> {
     pub fn open(mut reader: R) -> Result<Self, WavError> {
-        let file_len = reader.seek(SeekFrom::End(0))
+        let file_len = reader
+            .seek(SeekFrom::End(0))
             .map_err(|error| WavError::Io(error.to_string()))?;
         if file_len < RIFF_HEADER_BYTES as u64 {
             return Err(WavError::Truncated("RIFF header"));
         }
 
-        reader.seek(SeekFrom::Start(0))
+        reader
+            .seek(SeekFrom::Start(0))
             .map_err(|error| WavError::Io(error.to_string()))?;
         let mut header = [0u8; RIFF_HEADER_BYTES];
-        reader.read_exact(&mut header)
+        reader
+            .read_exact(&mut header)
             .map_err(|error| WavError::Io(error.to_string()))?;
         if &header[0..4] != b"RIFF" || &header[8..12] != b"WAVE" {
             return Err(WavError::InvalidContainer("expected RIFF/WAVE signature"));
@@ -320,9 +344,12 @@ impl<R: Read + Seek> SeekableWavReader<R> {
 
         let riff_size = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
         if riff_size < 4 {
-            return Err(WavError::InvalidContainer("RIFF size is smaller than the WAVE form type"));
+            return Err(WavError::InvalidContainer(
+                "RIFF size is smaller than the WAVE form type",
+            ));
         }
-        let riff_end = 8u64.checked_add(riff_size as u64)
+        let riff_end = 8u64
+            .checked_add(riff_size as u64)
             .ok_or(WavError::InvalidContainer("RIFF size overflow"))?;
         if riff_end > file_len {
             return Err(WavError::Truncated("RIFF payload"));
@@ -336,16 +363,22 @@ impl<R: Read + Seek> SeekableWavReader<R> {
             if riff_end - cursor < CHUNK_HEADER_BYTES as u64 {
                 return Err(WavError::Truncated("chunk header"));
             }
-            reader.seek(SeekFrom::Start(cursor))
+            reader
+                .seek(SeekFrom::Start(cursor))
                 .map_err(|error| WavError::Io(error.to_string()))?;
             let mut chunk_header = [0u8; CHUNK_HEADER_BYTES];
-            reader.read_exact(&mut chunk_header)
+            reader
+                .read_exact(&mut chunk_header)
                 .map_err(|error| WavError::Io(error.to_string()))?;
             let chunk_size = u32::from_le_bytes([
-                chunk_header[4], chunk_header[5], chunk_header[6], chunk_header[7],
+                chunk_header[4],
+                chunk_header[5],
+                chunk_header[6],
+                chunk_header[7],
             ]) as u64;
             let payload_start = cursor + CHUNK_HEADER_BYTES as u64;
-            let payload_end = payload_start.checked_add(chunk_size)
+            let payload_end = payload_start
+                .checked_add(chunk_size)
                 .ok_or(WavError::InvalidContainer("chunk size overflow"))?;
             if payload_end > riff_end {
                 return Err(WavError::Truncated("chunk payload"));
@@ -357,13 +390,17 @@ impl<R: Read + Seek> SeekableWavReader<R> {
                         return Err(WavError::DuplicateFormatChunk);
                     }
                     if chunk_size > 4096 {
-                        return Err(WavError::InvalidContainer("fmt chunk exceeds 4096-byte parser limit"));
+                        return Err(WavError::InvalidContainer(
+                            "fmt chunk exceeds 4096-byte parser limit",
+                        ));
                     }
                     let mut fmt_bytes = [0u8; 4096];
-                    reader.seek(SeekFrom::Start(payload_start))
+                    reader
+                        .seek(SeekFrom::Start(payload_start))
                         .map_err(|error| WavError::Io(error.to_string()))?;
                     let fmt_len = chunk_size as usize;
-                    reader.read_exact(&mut fmt_bytes[..fmt_len])
+                    reader
+                        .read_exact(&mut fmt_bytes[..fmt_len])
                         .map_err(|error| WavError::Io(error.to_string()))?;
                     format_chunk = Some(parse_format_chunk(&fmt_bytes[..fmt_len])?);
                 }
@@ -373,7 +410,8 @@ impl<R: Read + Seek> SeekableWavReader<R> {
                 _ => {}
             }
 
-            let padded_end = payload_end.checked_add(chunk_size & 1)
+            let padded_end = payload_end
+                .checked_add(chunk_size & 1)
                 .ok_or(WavError::InvalidContainer("chunk padding overflow"))?;
             if padded_end > riff_end {
                 return Err(WavError::Truncated("chunk padding"));
@@ -386,7 +424,9 @@ impl<R: Read + Seek> SeekableWavReader<R> {
         if data_bytes == 0 {
             return Err(WavError::EmptyPcmData);
         }
-        let frame_bytes = format_chunk.format.bytes_per_frame()
+        let frame_bytes = format_chunk
+            .format
+            .bytes_per_frame()
             .map_err(WavError::InvalidPcmFormat)?;
         if data_bytes % frame_bytes as u64 != 0 {
             return Err(WavError::PartialPcmFrame {
@@ -394,15 +434,18 @@ impl<R: Read + Seek> SeekableWavReader<R> {
                 frame_bytes,
             });
         }
-        let expected_align = u16::try_from(frame_bytes)
-            .map_err(|_| WavError::InvalidContainer("PCM frame size exceeds WAVE block alignment"))?;
+        let expected_align = u16::try_from(frame_bytes).map_err(|_| {
+            WavError::InvalidContainer("PCM frame size exceeds WAVE block alignment")
+        })?;
         if format_chunk.block_align != expected_align {
             return Err(WavError::InvalidBlockAlign {
                 expected: expected_align,
                 actual: format_chunk.block_align,
             });
         }
-        let expected_byte_rate = format_chunk.format.sample_rate_hz
+        let expected_byte_rate = format_chunk
+            .format
+            .sample_rate_hz
             .checked_mul(expected_align as u32)
             .ok_or(WavError::InvalidContainer("WAVE byte rate overflow"))?;
         if format_chunk.byte_rate != expected_byte_rate {
@@ -412,7 +455,8 @@ impl<R: Read + Seek> SeekableWavReader<R> {
             });
         }
 
-        reader.seek(SeekFrom::Start(data_start))
+        reader
+            .seek(SeekFrom::Start(data_start))
             .map_err(|error| WavError::Io(error.to_string()))?;
         Ok(Self {
             reader,
@@ -444,13 +488,19 @@ impl<R: Read + Seek> crate::source::PcmSource for SeekableWavReader<R> {
                 total_frames: self.frame_count,
             });
         }
-        let frame_bytes = self.format.bytes_per_frame()
+        let frame_bytes = self
+            .format
+            .bytes_per_frame()
             .map_err(crate::source::PcmSourceError::InvalidDestination)?;
-        let byte_offset = frame.checked_mul(frame_bytes as u64)
+        let byte_offset = frame
+            .checked_mul(frame_bytes as u64)
             .ok_or(crate::source::PcmSourceError::OffsetOverflow)?;
-        let absolute = self.data_start.checked_add(byte_offset)
+        let absolute = self
+            .data_start
+            .checked_add(byte_offset)
             .ok_or(crate::source::PcmSourceError::OffsetOverflow)?;
-        self.reader.seek(SeekFrom::Start(absolute))
+        self.reader
+            .seek(SeekFrom::Start(absolute))
             .map_err(|error| crate::source::PcmSourceError::Io(error.to_string()))?;
         self.position_frames = frame;
         Ok(())
@@ -460,7 +510,9 @@ impl<R: Read + Seek> crate::source::PcmSource for SeekableWavReader<R> {
         &mut self,
         destination: &mut [u8],
     ) -> Result<usize, crate::source::PcmSourceError> {
-        let frame_bytes = self.format.bytes_per_frame()
+        let frame_bytes = self
+            .format
+            .bytes_per_frame()
             .map_err(crate::source::PcmSourceError::InvalidDestination)?;
         if destination.len() % frame_bytes != 0 {
             return Err(crate::source::PcmSourceError::InvalidDestination(
@@ -473,12 +525,14 @@ impl<R: Read + Seek> crate::source::PcmSource for SeekableWavReader<R> {
         let requested_frames = destination.len() / frame_bytes;
         let remaining_frames = self.frame_count - self.position_frames;
         let frames_to_read = (requested_frames as u64).min(remaining_frames) as usize;
-        let bytes_to_read = frames_to_read.checked_mul(frame_bytes)
+        let bytes_to_read = frames_to_read
+            .checked_mul(frame_bytes)
             .ok_or(crate::source::PcmSourceError::OffsetOverflow)?;
         if bytes_to_read == 0 {
             return Ok(0);
         }
-        let read_start = self.data_start
+        let read_start = self
+            .data_start
             .checked_add(
                 self.position_frames
                     .checked_mul(frame_bytes as u64)
@@ -535,7 +589,10 @@ fn parse_format_chunk(bytes: &[u8]) -> Result<FormatChunk, WavError> {
     };
 
     if valid_bits != container_bits {
-        return Err(WavError::UnsupportedValidBits { valid_bits, container_bits });
+        return Err(WavError::UnsupportedValidBits {
+            valid_bits,
+            container_bits,
+        });
     }
 
     let channel_layout = match (channels, channel_mask) {
@@ -556,16 +613,24 @@ fn parse_format_chunk(bytes: &[u8]) -> Result<FormatChunk, WavError> {
 
     let format = PcmFormat::new(sample_rate, channel_layout, encoding)
         .map_err(WavError::InvalidPcmFormat)?;
-    Ok(FormatChunk { format, block_align, byte_rate })
+    Ok(FormatChunk {
+        format,
+        block_align,
+        byte_rate,
+    })
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, WavError> {
-    let slice = bytes.get(offset..offset + 2).ok_or(WavError::Truncated("integer field"))?;
+    let slice = bytes
+        .get(offset..offset + 2)
+        .ok_or(WavError::Truncated("integer field"))?;
     Ok(u16::from_le_bytes([slice[0], slice[1]]))
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, WavError> {
-    let slice = bytes.get(offset..offset + 4).ok_or(WavError::Truncated("integer field"))?;
+    let slice = bytes
+        .get(offset..offset + 4)
+        .ok_or(WavError::Truncated("integer field"))?;
     Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }
 
@@ -637,7 +702,10 @@ mod tests {
         assert_eq!(parsed.format().encoding, SampleEncoding::Pcm24LePacked);
         assert_eq!(parsed.frame_count(), 100);
         assert_eq!(parsed.pcm_data(), samples.as_slice());
-        assert_eq!(parsed.pcm_data().as_ptr(), file[parsed.pcm_data().as_ptr() as usize - file.as_ptr() as usize..].as_ptr());
+        assert_eq!(
+            parsed.pcm_data().as_ptr(),
+            file[parsed.pcm_data().as_ptr() as usize - file.as_ptr() as usize..].as_ptr()
+        );
     }
 
     #[test]
@@ -666,7 +734,10 @@ mod tests {
         let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 16));
         let mut file = wave(&[fmt, chunk(b"data", &[0; 4])]);
         file.pop();
-        assert!(matches!(WavPcmSource::parse(&file), Err(WavError::Truncated(_))));
+        assert!(matches!(
+            WavPcmSource::parse(&file),
+            Err(WavError::Truncated(_))
+        ));
 
         let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 16));
         let parsed = wave(&[fmt, chunk(b"data", &[0; 3])]);
@@ -681,7 +752,10 @@ mod tests {
         let mut compressed = pcm_fmt(2, 48_000, 16);
         compressed[0..2].copy_from_slice(&0x0003u16.to_le_bytes());
         assert!(matches!(
-            WavPcmSource::parse(&wave(&[chunk(b"fmt ", &compressed), chunk(b"data", &[0; 4])])),
+            WavPcmSource::parse(&wave(&[
+                chunk(b"fmt ", &compressed),
+                chunk(b"data", &[0; 4])
+            ])),
             Err(WavError::UnsupportedEncoding(3))
         ));
 
@@ -707,10 +781,7 @@ mod tests {
         let mut invalid = pcm_fmt(2, 48_000, 16);
         invalid[8..12].copy_from_slice(&1u32.to_le_bytes());
         assert!(matches!(
-            WavPcmSource::parse(&wave(&[
-                chunk(b"fmt ", &invalid),
-                chunk(b"data", &[0; 4]),
-            ])),
+            WavPcmSource::parse(&wave(&[chunk(b"fmt ", &invalid), chunk(b"data", &[0; 4]),])),
             Err(WavError::InvalidByteRate { .. })
         ));
 
@@ -756,17 +827,20 @@ mod tests {
         let mut partial = [0; 3];
         assert!(matches!(
             reader.read_frames(&mut partial),
-            Err(PcmSourceError::InvalidDestination(PcmFormatError::PartialFrame { .. }))
+            Err(PcmSourceError::InvalidDestination(
+                PcmFormatError::PartialFrame { .. }
+            ))
         ));
         assert_eq!(
             reader.seek_frame(3),
-            Err(PcmSourceError::SeekOutOfRange { requested_frame: 3, total_frames: 2 })
+            Err(PcmSourceError::SeekOutOfRange {
+                requested_frame: 3,
+                total_frames: 2
+            })
         );
         reader.seek_frame(2).unwrap();
         assert_eq!(reader.read_frames(&mut [0; 4]).unwrap(), 0);
     }
-
-
 
     #[test]
     fn wav_source_pumps_into_bounded_ring_with_backpressure() {
@@ -868,15 +942,14 @@ mod tests {
             session,
             PcmFormat::new(48_000, ChannelLayout::Stereo, SampleEncoding::Pcm24LePacked).unwrap(),
             4,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(
             pump_source_once(&mut source, &mut mismatched, session, &mut scratch),
             Err(PcmPumpError::FormatMismatch)
         );
         assert_eq!(source.position_frames(), 0);
     }
-
-
 
     #[test]
     fn seekable_wav_reader_streams_without_loading_pcm_payload() {
@@ -952,7 +1025,10 @@ mod tests {
         let mut reader = SeekableWavReader::open(reader).unwrap();
         let mut output = [0; 8];
 
-        assert!(matches!(reader.read_frames(&mut output), Err(PcmSourceError::Io(_))));
+        assert!(matches!(
+            reader.read_frames(&mut output),
+            Err(PcmSourceError::Io(_))
+        ));
         assert_eq!(reader.position_frames(), 0);
         assert_eq!(reader.read_frames(&mut output).unwrap(), 2);
         assert_eq!(output, samples.as_slice());
@@ -971,13 +1047,16 @@ mod tests {
 
         assert!(matches!(
             reader.read_frames(&mut partial),
-            Err(PcmSourceError::InvalidDestination(PcmFormatError::PartialFrame { .. }))
+            Err(PcmSourceError::InvalidDestination(
+                PcmFormatError::PartialFrame { .. }
+            ))
         ));
         assert_eq!(
             reader.seek_frame(3),
-            Err(PcmSourceError::SeekOutOfRange { requested_frame: 3, total_frames: 2 })
+            Err(PcmSourceError::SeekOutOfRange {
+                requested_frame: 3,
+                total_frames: 2
+            })
         );
     }
-
-
 }

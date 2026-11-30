@@ -7,9 +7,9 @@
 use crate::aiff::{AiffError, AiffPcmReader, AiffPcmSource};
 use crate::source::{PcmSource, PcmSourceError};
 use crate::symphonia_source::SymphoniaPcmReader;
-use symphonia::core::io::MediaSource;
-use std::io::Cursor;
 use crate::wav::{WavError, WavPcmReader, WavPcmSource};
+use std::io::Cursor;
+use symphonia::core::io::MediaSource;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AudioOpenError {
@@ -118,8 +118,8 @@ pub fn open_audio(bytes: &[u8]) -> Result<AudioSource<'_>, AudioOpenError> {
         let source = WavPcmSource::parse(bytes).map_err(AudioOpenError::Wav)?;
         return Ok(AudioSource::Wav(source.into_reader()));
     }
-    let reader = SymphoniaPcmReader::open(Cursor::new(bytes.to_vec()))
-        .map_err(AudioOpenError::Symphonia)?;
+    let reader =
+        SymphoniaPcmReader::open(Cursor::new(bytes.to_vec())).map_err(AudioOpenError::Symphonia)?;
     Ok(AudioSource::Symphonia(reader))
 }
 
@@ -189,7 +189,10 @@ mod tests {
 
     #[test]
     fn rejects_unknown_containers_instead_of_guessing_from_extensions() {
-        assert!(matches!(open_audio(b"not an audio file"), Err(AudioOpenError::Symphonia(_))));
+        assert!(matches!(
+            open_audio(b"not an audio file"),
+            Err(AudioOpenError::Symphonia(_))
+        ));
     }
 
     #[test]

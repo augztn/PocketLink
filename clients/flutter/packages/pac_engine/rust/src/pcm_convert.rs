@@ -22,20 +22,36 @@ pub struct PcmEncodeReport {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PcmConversionError {
-    PartialInputSample { bytes: usize, bytes_per_sample: usize },
-    OutputBufferTooSmall { required_bytes: usize, actual_bytes: usize },
-    NonFiniteSample { index: usize },
+    PartialInputSample {
+        bytes: usize,
+        bytes_per_sample: usize,
+    },
+    OutputBufferTooSmall {
+        required_bytes: usize,
+        actual_bytes: usize,
+    },
+    NonFiniteSample {
+        index: usize,
+    },
     SizeOverflow,
 }
 
 impl fmt::Display for PcmConversionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::PartialInputSample { bytes, bytes_per_sample } => write!(
-                f, "PCM input length {bytes} is not aligned to {bytes_per_sample}-byte samples"
+            Self::PartialInputSample {
+                bytes,
+                bytes_per_sample,
+            } => write!(
+                f,
+                "PCM input length {bytes} is not aligned to {bytes_per_sample}-byte samples"
             ),
-            Self::OutputBufferTooSmall { required_bytes, actual_bytes } => write!(
-                f, "PCM conversion needs {required_bytes} output bytes; buffer has {actual_bytes}"
+            Self::OutputBufferTooSmall {
+                required_bytes,
+                actual_bytes,
+            } => write!(
+                f,
+                "PCM conversion needs {required_bytes} output bytes; buffer has {actual_bytes}"
             ),
             Self::NonFiniteSample { index } => write!(f, "PCM input sample {index} is not finite"),
             Self::SizeOverflow => write!(f, "PCM conversion size overflow"),
@@ -65,9 +81,12 @@ pub fn decode_interleaved(
     let sample_count = input.len() / bytes_per_sample;
     if output.len() < sample_count {
         return Err(PcmConversionError::OutputBufferTooSmall {
-            required_bytes: sample_count.checked_mul(std::mem::size_of::<f64>())
+            required_bytes: sample_count
+                .checked_mul(std::mem::size_of::<f64>())
                 .ok_or(PcmConversionError::SizeOverflow)?,
-            actual_bytes: output.len().checked_mul(std::mem::size_of::<f64>())
+            actual_bytes: output
+                .len()
+                .checked_mul(std::mem::size_of::<f64>())
                 .ok_or(PcmConversionError::SizeOverflow)?,
         });
     }
@@ -88,7 +107,8 @@ pub fn decode_interleaved(
         }
         SampleEncoding::PcmS32Le => {
             for (index, bytes) in input.chunks_exact(4).enumerate() {
-                output[index] = i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as f64 / scale;
+                output[index] =
+                    i32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as f64 / scale;
             }
         }
     }
@@ -108,7 +128,9 @@ pub fn encode_interleaved(
     rng: &mut PcmDitherRng,
 ) -> Result<PcmEncodeReport, PcmConversionError> {
     let bytes_per_sample = encoding.bytes_per_sample();
-    let required_bytes = input.len().checked_mul(bytes_per_sample)
+    let required_bytes = input
+        .len()
+        .checked_mul(bytes_per_sample)
         .ok_or(PcmConversionError::SizeOverflow)?;
     if output.len() < required_bytes {
         return Err(PcmConversionError::OutputBufferTooSmall {
@@ -116,7 +138,11 @@ pub fn encode_interleaved(
             actual_bytes: output.len(),
         });
     }
-    if let Some((index, _)) = input.iter().enumerate().find(|(_, sample)| !sample.is_finite()) {
+    if let Some((index, _)) = input
+        .iter()
+        .enumerate()
+        .find(|(_, sample)| !sample.is_finite())
+    {
         return Err(PcmConversionError::NonFiniteSample { index });
     }
 
@@ -167,7 +193,11 @@ pub struct PcmDitherRng {
 impl PcmDitherRng {
     pub const fn new(seed: u64) -> Self {
         Self {
-            state: if seed == 0 { 0x9e37_79b9_7f4a_7c15 } else { seed },
+            state: if seed == 0 {
+                0x9e37_79b9_7f4a_7c15
+            } else {
+                seed
+            },
         }
     }
 
@@ -187,37 +217,51 @@ mod tests {
 
     fn round_trip(encoding: SampleEncoding, bytes: &[u8]) {
         let mut decoded = vec![0.0f64; bytes.len() / encoding.bytes_per_sample()];
-        assert_eq!(decode_interleaved(bytes, encoding, &mut decoded).unwrap(), decoded.len());
+        assert_eq!(
+            decode_interleaved(bytes, encoding, &mut decoded).unwrap(),
+            decoded.len()
+        );
         let mut encoded = vec![0u8; bytes.len()];
         let report = encode_interleaved(
-            &decoded, encoding, &mut encoded, PcmDither::None, &mut PcmDitherRng::new(1)
-        ).unwrap();
+            &decoded,
+            encoding,
+            &mut encoded,
+            PcmDither::None,
+            &mut PcmDitherRng::new(1),
+        )
+        .unwrap();
         assert_eq!(report.clipped_samples, 0);
         assert_eq!(encoded, bytes);
     }
 
     #[test]
     fn round_trips_signed_16_bit_extremes_and_values() {
-        round_trip(SampleEncoding::PcmS16Le, &[
-            0x00, 0x80, 0x01, 0x80, 0xff, 0xff, 0x00, 0x00, 0xff, 0x7f,
-        ]);
+        round_trip(
+            SampleEncoding::PcmS16Le,
+            &[0x00, 0x80, 0x01, 0x80, 0xff, 0xff, 0x00, 0x00, 0xff, 0x7f],
+        );
     }
 
     #[test]
     fn round_trips_packed_24_bit_sign_extension() {
-        round_trip(SampleEncoding::Pcm24LePacked, &[
-            0x00, 0x00, 0x80, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00,
-            0xff, 0xff, 0x7f, 0x56, 0x34, 0x12,
-        ]);
+        round_trip(
+            SampleEncoding::Pcm24LePacked,
+            &[
+                0x00, 0x00, 0x80, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0xff, 0xff, 0x7f, 0x56, 0x34,
+                0x12,
+            ],
+        );
     }
 
     #[test]
     fn round_trips_signed_32_bit_extremes_exactly_through_f64() {
-        round_trip(SampleEncoding::PcmS32Le, &[
-            0x00, 0x00, 0x00, 0x80, 0xff, 0xff, 0xff, 0xff,
-            0x00, 0x00, 0x00, 0x00, 0xff, 0xff, 0xff, 0x7f,
-            0x56, 0x34, 0x12, 0x00,
-        ]);
+        round_trip(
+            SampleEncoding::PcmS32Le,
+            &[
+                0x00, 0x00, 0x00, 0x80, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x00, 0xff, 0xff,
+                0xff, 0x7f, 0x56, 0x34, 0x12, 0x00,
+            ],
+        );
     }
 
     #[test]
@@ -232,8 +276,11 @@ mod tests {
         let mut encoded = [0xa5u8; 2];
         assert!(matches!(
             encode_interleaved(
-                &[0.0, 0.5], SampleEncoding::PcmS16Le, &mut encoded,
-                PcmDither::None, &mut PcmDitherRng::new(2)
+                &[0.0, 0.5],
+                SampleEncoding::PcmS16Le,
+                &mut encoded,
+                PcmDither::None,
+                &mut PcmDitherRng::new(2)
             ),
             Err(PcmConversionError::OutputBufferTooSmall { .. })
         ));
@@ -245,8 +292,11 @@ mod tests {
         let mut output = [0xa5u8; 4];
         assert!(matches!(
             encode_interleaved(
-                &[0.0, f64::NAN], SampleEncoding::PcmS16Le, &mut output,
-                PcmDither::Tpdf, &mut PcmDitherRng::new(3)
+                &[0.0, f64::NAN],
+                SampleEncoding::PcmS16Le,
+                &mut output,
+                PcmDither::Tpdf,
+                &mut PcmDitherRng::new(3)
             ),
             Err(PcmConversionError::NonFiniteSample { index: 1 })
         ));
@@ -260,8 +310,22 @@ mod tests {
         let mut second = [0u8; 128];
         let mut rng_a = PcmDitherRng::new(0x1234);
         let mut rng_b = PcmDitherRng::new(0x1234);
-        encode_interleaved(&input, SampleEncoding::PcmS16Le, &mut first, PcmDither::Tpdf, &mut rng_a).unwrap();
-        encode_interleaved(&input, SampleEncoding::PcmS16Le, &mut second, PcmDither::Tpdf, &mut rng_b).unwrap();
+        encode_interleaved(
+            &input,
+            SampleEncoding::PcmS16Le,
+            &mut first,
+            PcmDither::Tpdf,
+            &mut rng_a,
+        )
+        .unwrap();
+        encode_interleaved(
+            &input,
+            SampleEncoding::PcmS16Le,
+            &mut second,
+            PcmDither::Tpdf,
+            &mut rng_b,
+        )
+        .unwrap();
         assert_eq!(first, second);
         assert!(first.iter().any(|byte| *byte != 0));
     }
@@ -271,9 +335,13 @@ mod tests {
         let input = [0.0, -1.0, 1.0, 1.25];
         let mut output = [0u8; 8];
         let report = encode_interleaved(
-            &input, SampleEncoding::PcmS16Le, &mut output,
-            PcmDither::None, &mut PcmDitherRng::new(9)
-        ).unwrap();
+            &input,
+            SampleEncoding::PcmS16Le,
+            &mut output,
+            PcmDither::None,
+            &mut PcmDitherRng::new(9),
+        )
+        .unwrap();
         assert_eq!(report.samples_written, 4);
         assert_eq!(report.clipped_samples, 2);
         assert_eq!(&output[..2], &[0, 0]);

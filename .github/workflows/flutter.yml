@@ -125,7 +125,6 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pac-tests-
       - name: Check PAC Rust formatting
-        continue-on-error: true
         run: cargo fmt --manifest-path packages/pac_engine/rust/Cargo.toml -- --check
       - name: Run PAC native contract tests
         run: cargo test --manifest-path packages/pac_engine/rust/Cargo.toml

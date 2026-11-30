@@ -1,8 +1,8 @@
 //! Capability-driven PCM output format planning for PAC.
- //!
- //! Planning is descriptive only: it never performs resampling or sample
- //! conversion. The execution graph must implement every declared transform
- //! before a plan can be reported as active output.
+//!
+//! Planning is descriptive only: it never performs resampling or sample
+//! conversion. The execution graph must implement every declared transform
+//! before a plan can be reported as active output.
 
 use crate::{PcmFormat, SampleEncoding};
 use std::fmt;
@@ -75,7 +75,9 @@ impl OutputCapabilities {
                 unique.push(format);
             }
         }
-        Ok(Self { supported_formats: unique })
+        Ok(Self {
+            supported_formats: unique,
+        })
     }
 
     pub fn supported_formats(&self) -> &[PcmFormat] {
@@ -90,8 +92,14 @@ impl OutputCapabilities {
 /// A conversion the future processing graph must execute.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FormatTransform {
-    Resample { from_rate_hz: u32, to_rate_hz: u32 },
-    ConvertEncoding { from: SampleEncoding, to: SampleEncoding },
+    Resample {
+        from_rate_hz: u32,
+        to_rate_hz: u32,
+    },
+    ConvertEncoding {
+        from: SampleEncoding,
+        to: SampleEncoding,
+    },
 }
 
 /// A plan is not proof that a backend accepted or physically emitted a format.
@@ -125,14 +133,36 @@ pub enum FormatPlanError {
 impl fmt::Display for FormatPlanError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoSupportedFormats => write!(f, "output backend reported no supported PCM formats"),
-            Self::SourceFormatNotSupported => write!(f, "RAW mode cannot preserve the source format on this output"),
-            Self::NoCompatibleFormat => write!(f, "no compatible output format is available under the requested policy"),
-            Self::MissingCustomTarget => write!(f, "custom playback mode requires an explicit target format"),
-            Self::TargetFormatNotSupported => write!(f, "the requested custom output format is not supported by the backend"),
-            Self::ResamplingNotAllowed => write!(f, "the requested plan requires resampling, but it is disabled"),
-            Self::EncodingConversionNotAllowed => write!(f, "the requested plan requires sample-encoding conversion, but it is disabled"),
-            Self::ChannelLayoutConversionUnsupported => write!(f, "channel-layout conversion is not implemented by this planner"),
+            Self::NoSupportedFormats => {
+                write!(f, "output backend reported no supported PCM formats")
+            }
+            Self::SourceFormatNotSupported => write!(
+                f,
+                "RAW mode cannot preserve the source format on this output"
+            ),
+            Self::NoCompatibleFormat => write!(
+                f,
+                "no compatible output format is available under the requested policy"
+            ),
+            Self::MissingCustomTarget => {
+                write!(f, "custom playback mode requires an explicit target format")
+            }
+            Self::TargetFormatNotSupported => write!(
+                f,
+                "the requested custom output format is not supported by the backend"
+            ),
+            Self::ResamplingNotAllowed => write!(
+                f,
+                "the requested plan requires resampling, but it is disabled"
+            ),
+            Self::EncodingConversionNotAllowed => write!(
+                f,
+                "the requested plan requires sample-encoding conversion, but it is disabled"
+            ),
+            Self::ChannelLayoutConversionUnsupported => write!(
+                f,
+                "channel-layout conversion is not implemented by this planner"
+            ),
         }
     }
 }
@@ -168,8 +198,12 @@ pub fn plan_output(
                 .iter()
                 .copied()
                 .filter(|candidate| candidate.channel_layout == source.channel_layout)
-                .filter(|candidate| request.allow_resampling || candidate.sample_rate_hz == source.sample_rate_hz)
-                .filter(|candidate| request.allow_encoding_conversion || candidate.encoding == source.encoding)
+                .filter(|candidate| {
+                    request.allow_resampling || candidate.sample_rate_hz == source.sample_rate_hz
+                })
+                .filter(|candidate| {
+                    request.allow_encoding_conversion || candidate.encoding == source.encoding
+                })
                 .min_by_key(|candidate| {
                     (
                         u8::from(candidate.encoding != source.encoding),
@@ -215,7 +249,12 @@ fn make_plan(mode: PlaybackMode, source: PcmFormat, output: PcmFormat) -> Format
             to: output.encoding,
         });
     }
-    FormatPlan { mode, source_format: source, output_format: output, transforms }
+    FormatPlan {
+        mode,
+        source_format: source,
+        output_format: output,
+        transforms,
+    }
 }
 
 #[cfg(test)]
@@ -269,7 +308,10 @@ mod tests {
         assert_eq!(
             plan.transforms,
             vec![
-                FormatTransform::Resample { from_rate_hz: 96_000, to_rate_hz: 48_000 },
+                FormatTransform::Resample {
+                    from_rate_hz: 96_000,
+                    to_rate_hz: 48_000
+                },
                 FormatTransform::ConvertEncoding {
                     from: SampleEncoding::Pcm24LePacked,
                     to: SampleEncoding::PcmS16Le,
@@ -282,7 +324,8 @@ mod tests {
     #[test]
     fn adaptive_mode_never_silently_changes_channel_layout() {
         let source = source_24_96();
-        let mono = PcmFormat::new(96_000, ChannelLayout::Mono, SampleEncoding::Pcm24LePacked).unwrap();
+        let mono =
+            PcmFormat::new(96_000, ChannelLayout::Mono, SampleEncoding::Pcm24LePacked).unwrap();
         let caps = OutputCapabilities::new(vec![mono]).unwrap();
         assert_eq!(
             plan_output(source, &caps, FormatRequest::adaptive()),
@@ -300,7 +343,10 @@ mod tests {
             allow_resampling: true,
             allow_encoding_conversion: true,
         };
-        assert_eq!(plan_output(source, &caps, missing), Err(FormatPlanError::MissingCustomTarget));
+        assert_eq!(
+            plan_output(source, &caps, missing),
+            Err(FormatPlanError::MissingCustomTarget)
+        );
         assert_eq!(
             plan_output(source, &caps, FormatRequest::custom(output_16_48())),
             Err(FormatPlanError::TargetFormatNotSupported)

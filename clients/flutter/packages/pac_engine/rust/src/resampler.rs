@@ -26,7 +26,10 @@ pub struct ResamplerConfig {
 
 impl Default for ResamplerConfig {
     fn default() -> Self {
-        Self { taps: 64, phases: 1024 }
+        Self {
+            taps: 64,
+            phases: 1024,
+        }
     }
 }
 
@@ -37,27 +40,61 @@ pub enum ResamplerError {
     InvalidTapCount(usize),
     InvalidPhaseCount(usize),
     InvalidChunkCapacity(usize),
-    InputChunkTooLarge { frames: usize, maximum: usize },
+    InputChunkTooLarge {
+        frames: usize,
+        maximum: usize,
+    },
     StreamBufferCapacityExceeded,
     AlreadyFinished,
-    PartialInterleavedFrame { samples: usize, channels: usize },
-    OutputBufferTooSmall { required_samples: usize, actual_samples: usize },
+    PartialInterleavedFrame {
+        samples: usize,
+        channels: usize,
+    },
+    OutputBufferTooSmall {
+        required_samples: usize,
+        actual_samples: usize,
+    },
     SizeOverflow,
 }
 
 impl fmt::Display for ResamplerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnsupportedSampleRate(rate) => write!(f, "unsupported resampler sample rate: {rate} Hz"),
+            Self::UnsupportedSampleRate(rate) => {
+                write!(f, "unsupported resampler sample rate: {rate} Hz")
+            }
             Self::InvalidChannelCount => write!(f, "resampler channel count must be non-zero"),
-            Self::InvalidTapCount(taps) => write!(f, "resampler tap count must be even and in {MIN_TAPS}..={MAX_TAPS}; got {taps}"),
-            Self::InvalidPhaseCount(phases) => write!(f, "resampler phase count must be in {MIN_PHASES}..={MAX_PHASES}; got {phases}"),
-            Self::InvalidChunkCapacity(frames) => write!(f, "streaming resampler chunk capacity must be in 1..=65536 frames; got {frames}"),
-            Self::InputChunkTooLarge { frames, maximum } => write!(f, "streaming resampler received {frames} frames; maximum chunk is {maximum}"),
-            Self::StreamBufferCapacityExceeded => write!(f, "streaming resampler bounded buffer capacity exceeded"),
+            Self::InvalidTapCount(taps) => write!(
+                f,
+                "resampler tap count must be even and in {MIN_TAPS}..={MAX_TAPS}; got {taps}"
+            ),
+            Self::InvalidPhaseCount(phases) => write!(
+                f,
+                "resampler phase count must be in {MIN_PHASES}..={MAX_PHASES}; got {phases}"
+            ),
+            Self::InvalidChunkCapacity(frames) => write!(
+                f,
+                "streaming resampler chunk capacity must be in 1..=65536 frames; got {frames}"
+            ),
+            Self::InputChunkTooLarge { frames, maximum } => write!(
+                f,
+                "streaming resampler received {frames} frames; maximum chunk is {maximum}"
+            ),
+            Self::StreamBufferCapacityExceeded => {
+                write!(f, "streaming resampler bounded buffer capacity exceeded")
+            }
             Self::AlreadyFinished => write!(f, "streaming resampler has already been finalized"),
-            Self::PartialInterleavedFrame { samples, channels } => write!(f, "{samples} samples are not aligned to {channels}-channel frames"),
-            Self::OutputBufferTooSmall { required_samples, actual_samples } => write!(f, "resampler output needs {required_samples} samples; buffer has {actual_samples}"),
+            Self::PartialInterleavedFrame { samples, channels } => write!(
+                f,
+                "{samples} samples are not aligned to {channels}-channel frames"
+            ),
+            Self::OutputBufferTooSmall {
+                required_samples,
+                actual_samples,
+            } => write!(
+                f,
+                "resampler output needs {required_samples} samples; buffer has {actual_samples}"
+            ),
             Self::SizeOverflow => write!(f, "resampler frame or buffer size overflow"),
         }
     }
@@ -99,7 +136,8 @@ impl PolyphaseSincResampler {
             return Err(ResamplerError::InvalidPhaseCount(config.phases));
         }
 
-        let coefficient_count = config.taps
+        let coefficient_count = config
+            .taps
             .checked_mul(config.phases)
             .ok_or(ResamplerError::SizeOverflow)?;
         let mut coefficients = vec![0.0f32; coefficient_count];
@@ -118,8 +156,8 @@ impl PolyphaseSincResampler {
                     (PI * scaled).sin() / (PI * offset)
                 };
                 let position = tap as f64 / (config.taps - 1) as f64;
-                let window = 0.42 - 0.5 * (2.0 * PI * position).cos()
-                    + 0.08 * (4.0 * PI * position).cos();
+                let window =
+                    0.42 - 0.5 * (2.0 * PI * position).cos() + 0.08 * (4.0 * PI * position).cos();
                 let coefficient = sinc * window;
                 coefficients[phase * config.taps + tap] = coefficient as f32;
                 sum += coefficient;
@@ -143,19 +181,30 @@ impl PolyphaseSincResampler {
         })
     }
 
-    pub const fn input_rate_hz(&self) -> u32 { self.input_rate_hz }
-    pub const fn output_rate_hz(&self) -> u32 { self.output_rate_hz }
-    pub const fn channels(&self) -> usize { self.channels }
-    pub const fn taps(&self) -> usize { self.taps }
-    pub const fn phases(&self) -> usize { self.phases }
+    pub const fn input_rate_hz(&self) -> u32 {
+        self.input_rate_hz
+    }
+    pub const fn output_rate_hz(&self) -> u32 {
+        self.output_rate_hz
+    }
+    pub const fn channels(&self) -> usize {
+        self.channels
+    }
+    pub const fn taps(&self) -> usize {
+        self.taps
+    }
+    pub const fn phases(&self) -> usize {
+        self.phases
+    }
 
     /// Symmetric FIR look-ahead required at a block boundary, in input frames.
-    pub const fn lookahead_frames(&self) -> usize { self.taps / 2 }
+    pub const fn lookahead_frames(&self) -> usize {
+        self.taps / 2
+    }
 
     /// Look-ahead duration in nanoseconds; not hardware output latency.
     pub fn lookahead_nanos(&self) -> u128 {
-        (self.lookahead_frames() as u128 * 1_000_000_000u128)
-            / self.input_rate_hz as u128
+        (self.lookahead_frames() as u128 * 1_000_000_000u128) / self.input_rate_hz as u128
     }
 
     /// Output frames representing the input duration, rounded to nearest frame.
@@ -214,8 +263,7 @@ impl PolyphaseSincResampler {
                 .ok_or(ResamplerError::SizeOverflow)?;
             let center = (phase_numerator / self.output_rate_hz as u128) as i128;
             let remainder = phase_numerator % self.output_rate_hz as u128;
-            let phase = ((remainder * self.phases as u128)
-                / self.output_rate_hz as u128) as usize;
+            let phase = ((remainder * self.phases as u128) / self.output_rate_hz as u128) as usize;
             let coefficients = &self.coefficients[phase * self.taps..(phase + 1) * self.taps];
             let first_input = center - (half as i128 - 1);
 
@@ -253,10 +301,14 @@ mod tests {
 
     #[test]
     fn preserves_dc_across_rate_conversion_and_block_edges() {
-        let resampler = PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig::default()).unwrap();
+        let resampler =
+            PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig::default()).unwrap();
         let input = vec![0.25f32; 441 * 2];
         let mut output = vec![0.0f32; 480 * 2];
-        assert_eq!(resampler.process_interleaved(&input, &mut output).unwrap(), 480);
+        assert_eq!(
+            resampler.process_interleaved(&input, &mut output).unwrap(),
+            480
+        );
         assert!(output.iter().all(|sample| (*sample - 0.25).abs() < 1.0e-5));
         assert_eq!(resampler.lookahead_frames(), 32);
         assert!(resampler.lookahead_nanos() > 0);
@@ -264,48 +316,68 @@ mod tests {
 
     #[test]
     fn downsampling_applies_anti_alias_filter() {
-        let resampler = PolyphaseSincResampler::new(48_000, 24_000, 1, ResamplerConfig::default()).unwrap();
+        let resampler =
+            PolyphaseSincResampler::new(48_000, 24_000, 1, ResamplerConfig::default()).unwrap();
         let input: Vec<f32> = (0..4_800)
             .map(|frame| (2.0 * PI * 18_000.0 * frame as f64 / 48_000.0).sin() as f32)
             .collect();
         let mut output = vec![0.0f32; 2_400];
         resampler.process_interleaved(&input, &mut output).unwrap();
-        let rms = (output.iter().map(|sample| (*sample as f64).powi(2)).sum::<f64>()
-            / output.len() as f64).sqrt();
+        let rms = (output
+            .iter()
+            .map(|sample| (*sample as f64).powi(2))
+            .sum::<f64>()
+            / output.len() as f64)
+            .sqrt();
         assert!(rms < 0.03, "aliased RMS was {rms}");
     }
 
     #[test]
     fn preserves_a_passband_sine_during_downsampling() {
-        let resampler = PolyphaseSincResampler::new(48_000, 24_000, 1, ResamplerConfig::default()).unwrap();
+        let resampler =
+            PolyphaseSincResampler::new(48_000, 24_000, 1, ResamplerConfig::default()).unwrap();
         let input: Vec<f32> = (0..4_800)
             .map(|frame| (2.0 * PI * 1_000.0 * frame as f64 / 48_000.0).sin() as f32)
             .collect();
         let mut output = vec![0.0f32; 2_400];
         resampler.process_interleaved(&input, &mut output).unwrap();
-        let rms = (output.iter().map(|sample| (*sample as f64).powi(2)).sum::<f64>()
-            / output.len() as f64).sqrt();
+        let rms = (output
+            .iter()
+            .map(|sample| (*sample as f64).powi(2))
+            .sum::<f64>()
+            / output.len() as f64)
+            .sqrt();
         assert!((rms - 0.707).abs() < 0.025, "passband RMS was {rms}");
     }
 
     #[test]
     fn keeps_stereo_channels_independent() {
-        let resampler = PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig::default()).unwrap();
+        let resampler =
+            PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig::default()).unwrap();
         let input: Vec<f32> = (0..441).flat_map(|_| [0.4f32, -0.2f32]).collect();
         let mut output = vec![0.0f32; 480 * 2];
         resampler.process_interleaved(&input, &mut output).unwrap();
-        assert!(output.chunks_exact(2).all(|frame| {
-            (frame[0] - 0.4).abs() < 1.0e-5 && (frame[1] + 0.2).abs() < 1.0e-5
-        }));
+        assert!(output
+            .chunks_exact(2)
+            .all(|frame| { (frame[0] - 0.4).abs() < 1.0e-5 && (frame[1] + 0.2).abs() < 1.0e-5 }));
     }
 
     #[test]
     fn rejects_invalid_configuration_and_partial_frames() {
         assert!(matches!(
-            PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig { taps: 7, phases: 256 }),
+            PolyphaseSincResampler::new(
+                44_100,
+                48_000,
+                2,
+                ResamplerConfig {
+                    taps: 7,
+                    phases: 256
+                }
+            ),
             Err(ResamplerError::InvalidTapCount(7))
         ));
-        let resampler = PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig::default()).unwrap();
+        let resampler =
+            PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig::default()).unwrap();
         assert!(matches!(
             resampler.process_interleaved(&[0.0; 3], &mut [0.0; 8]),
             Err(ResamplerError::PartialInterleavedFrame { .. })
@@ -314,7 +386,8 @@ mod tests {
 
     #[test]
     fn checks_output_capacity_before_writing() {
-        let resampler = PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig::default()).unwrap();
+        let resampler =
+            PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig::default()).unwrap();
         let input = vec![0.1f32; 441 * 2];
         let mut output = vec![9.0f32; 4];
         assert!(matches!(
@@ -326,10 +399,14 @@ mod tests {
 
     #[test]
     fn supports_identity_rate_without_changing_samples() {
-        let resampler = PolyphaseSincResampler::new(96_000, 96_000, 2, ResamplerConfig::default()).unwrap();
+        let resampler =
+            PolyphaseSincResampler::new(96_000, 96_000, 2, ResamplerConfig::default()).unwrap();
         let input = vec![-0.8f32, 0.7, 0.0, 0.1, 0.3, -0.4];
         let mut output = vec![0.0f32; input.len()];
-        assert_eq!(resampler.process_interleaved(&input, &mut output).unwrap(), 3);
+        assert_eq!(
+            resampler.process_interleaved(&input, &mut output).unwrap(),
+            3
+        );
         for (actual, expected) in output.iter().zip(input.iter()) {
             assert!((actual - expected).abs() < 1.0e-5);
         }
@@ -337,8 +414,10 @@ mod tests {
 
     #[test]
     fn reports_exact_duration_mapping_for_common_rates() {
-        let up = PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig::default()).unwrap();
-        let down = PolyphaseSincResampler::new(48_000, 44_100, 2, ResamplerConfig::default()).unwrap();
+        let up =
+            PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig::default()).unwrap();
+        let down =
+            PolyphaseSincResampler::new(48_000, 44_100, 2, ResamplerConfig::default()).unwrap();
         assert_eq!(up.output_frames_for(441).unwrap(), 480);
         assert_eq!(down.output_frames_for(480).unwrap(), 441);
     }
@@ -405,10 +484,18 @@ impl StreamingPolyphaseSincResampler {
         })
     }
 
-    pub const fn max_input_frames(&self) -> usize { self.max_input_frames }
-    pub const fn total_input_frames(&self) -> u64 { self.total_input_frames }
-    pub const fn total_output_frames(&self) -> u64 { self.next_output_frame }
-    pub const fn is_finished(&self) -> bool { self.finished }
+    pub const fn max_input_frames(&self) -> usize {
+        self.max_input_frames
+    }
+    pub const fn total_input_frames(&self) -> u64 {
+        self.total_input_frames
+    }
+    pub const fn total_output_frames(&self) -> u64 {
+        self.next_output_frame
+    }
+    pub const fn is_finished(&self) -> bool {
+        self.finished
+    }
 
     /// Conservative output-frame capacity needed if this input chunk were
     /// finalized immediately. This includes delayed frames retained for FIR
@@ -417,7 +504,8 @@ impl StreamingPolyphaseSincResampler {
         &self,
         input_frames: usize,
     ) -> Result<usize, ResamplerError> {
-        let total = self.total_input_frames
+        let total = self
+            .total_input_frames
             .checked_add(input_frames as u64)
             .ok_or(ResamplerError::SizeOverflow)?;
         let total = usize::try_from(total).map_err(|_| ResamplerError::SizeOverflow)?;
@@ -438,7 +526,8 @@ impl StreamingPolyphaseSincResampler {
                 maximum: self.max_input_frames,
             });
         }
-        let with_history = input_frames.checked_add(self.resampler.taps)
+        let with_history = input_frames
+            .checked_add(self.resampler.taps)
             .ok_or(ResamplerError::SizeOverflow)?;
         self.output_capacity_for_next_call(with_history)
     }
@@ -473,7 +562,8 @@ impl StreamingPolyphaseSincResampler {
                 maximum: self.max_input_frames,
             });
         }
-        let new_total_input = self.total_input_frames
+        let new_total_input = self
+            .total_input_frames
             .checked_add(input_frames as u64)
             .ok_or(ResamplerError::SizeOverflow)?;
 
@@ -488,10 +578,13 @@ impl StreamingPolyphaseSincResampler {
             }
             output[..input.len()].copy_from_slice(input);
             self.total_input_frames = new_total_input;
-            self.next_output_frame = self.next_output_frame
+            self.next_output_frame = self
+                .next_output_frame
                 .checked_add(input_frames as u64)
                 .ok_or(ResamplerError::SizeOverflow)?;
-            if end_of_input { self.finished = true; }
+            if end_of_input {
+                self.finished = true;
+            }
             return Ok(StreamingResamplerOutput {
                 consumed_input_frames: input_frames,
                 produced_output_frames: input_frames,
@@ -507,8 +600,8 @@ impl StreamingPolyphaseSincResampler {
             return Err(ResamplerError::StreamBufferCapacityExceeded);
         }
 
-        let total_as_usize = usize::try_from(new_total_input)
-            .map_err(|_| ResamplerError::SizeOverflow)?;
+        let total_as_usize =
+            usize::try_from(new_total_input).map_err(|_| ResamplerError::SizeOverflow)?;
         let target_output_frames = self.resampler.output_frames_for(total_as_usize)? as u64;
         let mut candidate_output = self.next_output_frame;
         let mut producible_frames = 0usize;
@@ -520,16 +613,22 @@ impl StreamingPolyphaseSincResampler {
                 .ok_or(ResamplerError::SizeOverflow)?;
             let center = u64::try_from(numerator / self.resampler.output_rate_hz as u128)
                 .map_err(|_| ResamplerError::SizeOverflow)?;
-            let rightmost = center.checked_add(half as u64)
+            let rightmost = center
+                .checked_add(half as u64)
                 .ok_or(ResamplerError::SizeOverflow)?;
-            if !end_of_input && rightmost >= new_total_input { break; }
-            producible_frames = producible_frames.checked_add(1)
+            if !end_of_input && rightmost >= new_total_input {
+                break;
+            }
+            producible_frames = producible_frames
+                .checked_add(1)
                 .ok_or(ResamplerError::SizeOverflow)?;
-            candidate_output = candidate_output.checked_add(1)
+            candidate_output = candidate_output
+                .checked_add(1)
                 .ok_or(ResamplerError::SizeOverflow)?;
         }
 
-        let required_output_samples = producible_frames.checked_mul(channels)
+        let required_output_samples = producible_frames
+            .checked_mul(channels)
             .ok_or(ResamplerError::SizeOverflow)?;
         if output.len() < required_output_samples {
             return Err(ResamplerError::OutputBufferTooSmall {
@@ -542,7 +641,8 @@ impl StreamingPolyphaseSincResampler {
         // append cannot grow the Vec or allocate on the streaming path.
         self.buffer.extend_from_slice(input);
         let buffer_frames = self.buffer.len() / channels;
-        for (produced_index, output_frame) in (self.next_output_frame..candidate_output).enumerate() {
+        for (produced_index, output_frame) in (self.next_output_frame..candidate_output).enumerate()
+        {
             let numerator = (output_frame as u128)
                 .checked_mul(self.resampler.input_rate_hz as u128)
                 .ok_or(ResamplerError::SizeOverflow)?;
@@ -577,12 +677,11 @@ impl StreamingPolyphaseSincResampler {
                         }
                     }
                 }
-                output[produced_index * channels + channel] =
-                    if edge_weight.abs() > 1.0e-12 {
-                        (value / edge_weight) as f32
-                    } else {
-                        0.0
-                    };
+                output[produced_index * channels + channel] = if edge_weight.abs() > 1.0e-12 {
+                    (value / edge_weight) as f32
+                } else {
+                    0.0
+                };
             }
         }
 
@@ -634,26 +733,28 @@ mod streaming_tests {
                 [left, right]
             })
             .collect();
-        let resampler = PolyphaseSincResampler::new(
-            44_100, 48_000, 2, ResamplerConfig::default()
-        ).unwrap();
+        let resampler =
+            PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig::default()).unwrap();
         let expected_frames = resampler.output_frames_for(input_frames).unwrap();
         let mut expected = vec![0.0f32; expected_frames * 2];
-        resampler.process_interleaved(&input, &mut expected).unwrap();
+        resampler
+            .process_interleaved(&input, &mut expected)
+            .unwrap();
 
-        let mut stream = StreamingPolyphaseSincResampler::with_max_input_frames(
-            resampler, 127
-        ).unwrap();
+        let mut stream =
+            StreamingPolyphaseSincResampler::with_max_input_frames(resampler, 127).unwrap();
         let mut chunk_output = vec![0.0f32; 512 * 2];
         let mut actual = Vec::new();
         let mut start = 0usize;
         while start < input_frames {
             let end = (start + 127).min(input_frames);
-            let result = stream.process_interleaved(
-                &input[start * 2..end * 2],
-                &mut chunk_output,
-                end == input_frames,
-            ).unwrap();
+            let result = stream
+                .process_interleaved(
+                    &input[start * 2..end * 2],
+                    &mut chunk_output,
+                    end == input_frames,
+                )
+                .unwrap();
             actual.extend_from_slice(&chunk_output[..result.produced_output_frames * 2]);
             start = end;
         }
@@ -669,32 +770,35 @@ mod streaming_tests {
 
     #[test]
     fn streaming_output_capacity_error_does_not_consume_input() {
-        let resampler = PolyphaseSincResampler::new(
-            44_100, 48_000, 2, ResamplerConfig::default()
-        ).unwrap();
-        let mut stream = StreamingPolyphaseSincResampler::with_max_input_frames(
-            resampler, 128
-        ).unwrap();
+        let resampler =
+            PolyphaseSincResampler::new(44_100, 48_000, 2, ResamplerConfig::default()).unwrap();
+        let mut stream =
+            StreamingPolyphaseSincResampler::with_max_input_frames(resampler, 128).unwrap();
         let input = vec![0.2f32; 128 * 2];
-        let error = stream.process_interleaved(&input, &mut [], false).unwrap_err();
+        let error = stream
+            .process_interleaved(&input, &mut [], false)
+            .unwrap_err();
         assert!(matches!(error, ResamplerError::OutputBufferTooSmall { .. }));
         assert_eq!(stream.total_input_frames(), 0);
 
         let mut output = vec![0.0f32; 512 * 2];
-        let result = stream.process_interleaved(&input, &mut output, true).unwrap();
+        let result = stream
+            .process_interleaved(&input, &mut output, true)
+            .unwrap();
         assert_eq!(result.consumed_input_frames, 128);
         assert!(result.finished);
     }
 
     #[test]
     fn streaming_finalization_drains_tail_and_rejects_more_input() {
-        let resampler = PolyphaseSincResampler::new(
-            44_100, 48_000, 1, ResamplerConfig::default()
-        ).unwrap();
+        let resampler =
+            PolyphaseSincResampler::new(44_100, 48_000, 1, ResamplerConfig::default()).unwrap();
         let mut stream = StreamingPolyphaseSincResampler::new(resampler).unwrap();
         let input = vec![0.1f32; 100];
         let mut output = vec![0.0f32; 512];
-        let result = stream.process_interleaved(&input, &mut output, true).unwrap();
+        let result = stream
+            .process_interleaved(&input, &mut output, true)
+            .unwrap();
         assert!(result.finished);
         assert_eq!(result.produced_output_frames, 109);
         assert!(matches!(
@@ -705,22 +809,24 @@ mod streaming_tests {
 
     #[test]
     fn streaming_enforces_chunk_bound_and_exact_identity_rate() {
-        let resampler = PolyphaseSincResampler::new(
-            96_000, 96_000, 2, ResamplerConfig::default()
-        ).unwrap();
-        let mut stream = StreamingPolyphaseSincResampler::with_max_input_frames(
-            resampler, 2
-        ).unwrap();
+        let resampler =
+            PolyphaseSincResampler::new(96_000, 96_000, 2, ResamplerConfig::default()).unwrap();
+        let mut stream =
+            StreamingPolyphaseSincResampler::with_max_input_frames(resampler, 2).unwrap();
         let input = vec![0.1234567f32, -0.7654321, 0.0, 0.5, 0.25, -0.125];
         let mut output = vec![0.0f32; input.len()];
         assert!(matches!(
             stream.process_interleaved(&input, &mut output, false),
             Err(ResamplerError::InputChunkTooLarge { .. })
         ));
-        let first = stream.process_interleaved(&input[..4], &mut output, false).unwrap();
+        let first = stream
+            .process_interleaved(&input[..4], &mut output, false)
+            .unwrap();
         assert_eq!(first.produced_output_frames, 2);
         assert_eq!(&output[..4], &input[..4]);
-        let second = stream.process_interleaved(&input[4..], &mut output, true).unwrap();
+        let second = stream
+            .process_interleaved(&input[4..], &mut output, true)
+            .unwrap();
         assert_eq!(second.produced_output_frames, 1);
         assert_eq!(&output[..2], &input[4..]);
     }

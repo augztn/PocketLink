@@ -9,10 +9,10 @@ use crate::source::{PcmSource, PcmSourceError};
 use crate::{ChannelLayout, PcmFormat, SampleEncoding};
 use symphonia::core::audio::{Channels, Position};
 use symphonia::core::codecs::audio::AudioDecoderOptions;
+use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::meta::MetadataOptions;
-use symphonia::core::formats::probe::Hint;
 use symphonia::core::units::{Time, TimeBase, Timestamp};
 
 /// Pull-based Symphonia decoder. It owns its demuxer and decoder and retains
@@ -38,19 +38,30 @@ impl SymphoniaPcmReader {
     pub fn open<R: MediaSource + 'static>(source: R) -> Result<Self, String> {
         let stream = MediaSourceStream::new(Box::new(source), Default::default());
         let format_reader = symphonia::default::get_probe()
-            .probe(&Hint::new(), stream, FormatOptions::default(), MetadataOptions::default())
+            .probe(
+                &Hint::new(),
+                stream,
+                FormatOptions::default(),
+                MetadataOptions::default(),
+            )
             .map_err(|error| format!("container probe failed: {error}"))?;
 
         let track = format_reader
             .default_track(TrackType::Audio)
             .ok_or_else(|| "container has no audio track".to_string())?;
-        let codec_params = track.codec_params.as_ref()
+        let codec_params = track
+            .codec_params
+            .as_ref()
             .ok_or_else(|| "audio track has no codec parameters".to_string())?;
-        let audio_params = codec_params.audio()
+        let audio_params = codec_params
+            .audio()
             .ok_or_else(|| "selected track is not an audio track".to_string())?;
-        let sample_rate = audio_params.sample_rate
+        let sample_rate = audio_params
+            .sample_rate
             .ok_or_else(|| "audio track does not declare a sample rate".to_string())?;
-        let expected_channels = audio_params.channels.clone()
+        let expected_channels = audio_params
+            .channels
+            .clone()
             .ok_or_else(|| "audio track does not declare a channel layout".to_string())?;
         let channel_layout = match &expected_channels {
             Channels::Positioned(positions) if *positions == Position::FRONT_CENTER => {
@@ -61,19 +72,23 @@ impl SymphoniaPcmReader {
             {
                 ChannelLayout::Stereo
             }
-            channels => return Err(format!(
+            channels => {
+                return Err(format!(
                 "PAC Symphonia adapter requires positioned mono/stereo channels; found {channels:?}"
-            )),
+            ))
+            }
         };
         let channel_count = channel_layout.channels() as usize;
-        let max_packet_frames: usize = audio_params.max_frames_per_packet
+        let max_packet_frames: usize = audio_params
+            .max_frames_per_packet
             .unwrap_or(65_536)
             .try_into()
             .map_err(|_| "codec packet frame limit is too large for PAC".to_string())?;
         if max_packet_frames == 0 || max_packet_frames > 65_536 {
             return Err("codec packet exceeds PAC's bounded 65,536-frame decoder buffer".into());
         }
-        let pending_capacity = max_packet_frames.checked_mul(channel_count)
+        let pending_capacity = max_packet_frames
+            .checked_mul(channel_count)
             .ok_or_else(|| "decoder sample buffer size overflow".to_string())?;
         let pcm_format = PcmFormat::new(sample_rate, channel_layout, SampleEncoding::PcmS32Le)
             .map_err(|error| error.to_string())?;
@@ -85,7 +100,8 @@ impl SymphoniaPcmReader {
         // Symphonia uses zero when a track duration is not known; do not expose that as an exact zero-length stream.
         let total_frames = track.num_frames.filter(|frames| *frames > 0);
         let start_ts = track.start_ts;
-        let time_base = track.time_base
+        let time_base = track
+            .time_base
             .or_else(|| TimeBase::try_from_recip(sample_rate))
             .ok_or_else(|| "audio track has no usable time base".to_string())?;
 
@@ -115,31 +131,35 @@ impl SymphoniaPcmReader {
                     self.ended = true;
                     return Ok(false);
                 }
-                Err(error) => return Err(PcmSourceError::Decode(
-                    format!("container packet read failed: {error}")
-                )),
+                Err(error) => {
+                    return Err(PcmSourceError::Decode(format!(
+                        "container packet read failed: {error}"
+                    )))
+                }
             };
             if packet.track_id != self.track_id {
                 continue;
             }
 
-            let decoded = self.decoder.decode(&packet)
-                .map_err(|error| PcmSourceError::Decode(format!("codec packet decode failed: {error}")))?;
+            let decoded = self.decoder.decode(&packet).map_err(|error| {
+                PcmSourceError::Decode(format!("codec packet decode failed: {error}"))
+            })?;
             if decoded.spec().channels() != &self.expected_channels {
                 return Err(PcmSourceError::Decode(
-                    "decoded channel layout changed; PAC requires an explicit layout renegotiation".into()
+                    "decoded channel layout changed; PAC requires an explicit layout renegotiation"
+                        .into(),
                 ));
             }
 
             if decoded.frames() > self.max_packet_frames {
                 return Err(PcmSourceError::Decode(
-                    "codec emitted a packet larger than PAC's preallocated decoder buffer".into()
+                    "codec emitted a packet larger than PAC's preallocated decoder buffer".into(),
                 ));
             }
             let sample_count = decoded.samples_interleaved();
             if sample_count > self.pending_samples.capacity() {
                 return Err(PcmSourceError::Decode(
-                    "codec emitted more samples than PAC's preallocated decoder buffer".into()
+                    "codec emitted more samples than PAC's preallocated decoder buffer".into(),
                 ));
             }
             self.pending_samples.clear();
@@ -153,19 +173,28 @@ impl SymphoniaPcmReader {
     }
 
     fn frame_from_timestamp(&self, timestamp: Timestamp) -> Result<u64, PcmSourceError> {
-        let relative = timestamp.get().checked_sub(self.start_ts.get())
+        let relative = timestamp
+            .get()
+            .checked_sub(self.start_ts.get())
             .ok_or(PcmSourceError::OffsetOverflow)?;
         if relative < 0 {
             return Ok(0);
         }
-        let time = self.time_base.calc_time(Timestamp::new(relative))
+        let time = self
+            .time_base
+            .calc_time(Timestamp::new(relative))
             .ok_or(PcmSourceError::OffsetOverflow)?;
-        let time_nanos: u128 = time.as_nanos().try_into()
+        let time_nanos: u128 = time
+            .as_nanos()
+            .try_into()
             .map_err(|_| PcmSourceError::OffsetOverflow)?;
         let frames = time_nanos
             .checked_mul(self.pcm_format.sample_rate_hz as u128)
-            .ok_or(PcmSourceError::OffsetOverflow)? / 1_000_000_000;
-        frames.try_into().map_err(|_| PcmSourceError::OffsetOverflow)
+            .ok_or(PcmSourceError::OffsetOverflow)?
+            / 1_000_000_000;
+        frames
+            .try_into()
+            .map_err(|_| PcmSourceError::OffsetOverflow)
     }
 }
 
@@ -201,23 +230,37 @@ impl PcmSource for SymphoniaPcmReader {
             .checked_mul(1_000_000_000)
             .ok_or(PcmSourceError::OffsetOverflow)?
             / self.pcm_format.sample_rate_hz as u128;
-        let nanos: i128 = nanos.try_into().map_err(|_| PcmSourceError::OffsetOverflow)?;
+        let nanos: i128 = nanos
+            .try_into()
+            .map_err(|_| PcmSourceError::OffsetOverflow)?;
         let time = Time::try_new(
-            (nanos / 1_000_000_000).try_into().map_err(|_| PcmSourceError::OffsetOverflow)?,
-            (nanos % 1_000_000_000).try_into().map_err(|_| PcmSourceError::OffsetOverflow)?,
-        ).ok_or(PcmSourceError::OffsetOverflow)?;
-        let relative_ts = self.time_base.calc_timestamp(time)
+            (nanos / 1_000_000_000)
+                .try_into()
+                .map_err(|_| PcmSourceError::OffsetOverflow)?,
+            (nanos % 1_000_000_000)
+                .try_into()
+                .map_err(|_| PcmSourceError::OffsetOverflow)?,
+        )
+        .ok_or(PcmSourceError::OffsetOverflow)?;
+        let relative_ts = self
+            .time_base
+            .calc_timestamp(time)
             .ok_or(PcmSourceError::OffsetOverflow)?;
-        let absolute_ts = relative_ts.get().checked_add(self.start_ts.get())
+        let absolute_ts = relative_ts
+            .get()
+            .checked_add(self.start_ts.get())
             .ok_or(PcmSourceError::OffsetOverflow)?;
 
-        let seeked = self.format_reader.seek(
-            SeekMode::Accurate,
-            SeekTo::Timestamp {
-                ts: Timestamp::new(absolute_ts),
-                track_id: self.track_id,
-            },
-        ).map_err(|error| PcmSourceError::Decode(format!("container seek failed: {error}")))?;
+        let seeked = self
+            .format_reader
+            .seek(
+                SeekMode::Accurate,
+                SeekTo::Timestamp {
+                    ts: Timestamp::new(absolute_ts),
+                    track_id: self.track_id,
+                },
+            )
+            .map_err(|error| PcmSourceError::Decode(format!("container seek failed: {error}")))?;
         self.decoder.reset();
         self.pending_samples.clear();
         self.pending_offset = 0;
@@ -230,9 +273,12 @@ impl PcmSource for SymphoniaPcmReader {
     }
 
     fn read_frames(&mut self, destination: &mut [u8]) -> Result<usize, PcmSourceError> {
-        self.pcm_format.validate_buffer(destination)
+        self.pcm_format
+            .validate_buffer(destination)
             .map_err(PcmSourceError::InvalidDestination)?;
-        let frame_bytes = self.pcm_format.bytes_per_frame()
+        let frame_bytes = self
+            .pcm_format
+            .bytes_per_frame()
             .map_err(PcmSourceError::InvalidDestination)?;
         let channels = self.pcm_format.channels() as usize;
         let requested_frames = destination.len() / frame_bytes;
@@ -245,7 +291,9 @@ impl PcmSource for SymphoniaPcmReader {
             if self.pending_offset < self.pending_samples.len() {
                 let available_samples = self.pending_samples.len() - self.pending_offset;
                 if available_samples % channels != 0 {
-                    return Err(PcmSourceError::Decode("decoder returned a partial PCM frame".into()));
+                    return Err(PcmSourceError::Decode(
+                        "decoder returned a partial PCM frame".into(),
+                    ));
                 }
                 let available_frames = available_samples / channels;
                 if self.discard_frames > 0 {
@@ -253,7 +301,8 @@ impl PcmSource for SymphoniaPcmReader {
                     let discarded = available_frames.min(discard_limit);
                     self.pending_offset += discarded * channels;
                     self.discard_frames -= discarded as u64;
-                    self.position_frames = self.position_frames
+                    self.position_frames = self
+                        .position_frames
                         .checked_add(discarded as u64)
                         .ok_or(PcmSourceError::OffsetOverflow)?;
                     continue;
@@ -262,15 +311,18 @@ impl PcmSource for SymphoniaPcmReader {
                 let frames = available_frames.min(requested_frames - written_frames);
                 let samples = frames * channels;
                 let output_start = written_frames * frame_bytes;
-                for (index, sample) in self.pending_samples[
-                    self.pending_offset..self.pending_offset + samples
-                ].iter().enumerate() {
+                for (index, sample) in self.pending_samples
+                    [self.pending_offset..self.pending_offset + samples]
+                    .iter()
+                    .enumerate()
+                {
                     let byte_start = output_start + index * 4;
                     destination[byte_start..byte_start + 4].copy_from_slice(&sample.to_le_bytes());
                 }
                 self.pending_offset += samples;
                 written_frames += frames;
-                self.position_frames = self.position_frames
+                self.position_frames = self
+                    .position_frames
                     .checked_add(frames as u64)
                     .ok_or(PcmSourceError::OffsetOverflow)?;
                 continue;
@@ -284,4 +336,3 @@ impl PcmSource for SymphoniaPcmReader {
         Ok(written_frames)
     }
 }
-
