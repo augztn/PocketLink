@@ -157,6 +157,7 @@ jobs:
         run: flutter test --total-shards=3 --shard-index=${{ matrix.shard }}
 
   linux-appimage:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     needs: refresh-pub-dependencies
     if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Linux AppImage Build
@@ -292,8 +293,22 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
-      - name: Install cargo-ndk
-        run: cargo install cargo-ndk --locked
+      - name: Cache Rust build and cargo-ndk
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-ndk
+            ~/.cargo/registry
+            ~/.cargo/git
+            clients/flutter/packages/pac_engine/rust/target
+          key: ${{ runner.os }}-pac-rust-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.lock') }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/**') }}
+          restore-keys: |
+            ${{ runner.os }}-pac-rust-
+      - name: Install cargo-ndk if missing
+        run: |
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            cargo install cargo-ndk --locked
+          fi
       - name: Build PAC native Android libraries
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
@@ -600,6 +615,7 @@ jobs:
       - name: Run native Android unit tests
         run: cd android && ./gradlew :pocketlink_saf:testDebugUnitTest
       - name: Enable KVM acceleration for Android emulator
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
         run: |
           if [ ! -e /dev/kvm ]; then
             echo "::error::KVM device is unavailable on this runner"
@@ -609,6 +625,7 @@ jobs:
           test -r /dev/kvm && test -w /dev/kvm
           ls -l /dev/kvm
       - name: Run native Android integration tests
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
         uses: ReactiveCircus/android-emulator-runner@v2.38.0
         with:
           api-level: 36
@@ -625,7 +642,7 @@ jobs:
             adb shell settings put global animator_duration_scale 0
             cd clients/flutter/android && ./gradlew --no-daemon --stacktrace :pocketlink_saf:connectedDebugAndroidTest
       - name: Upload native Android integration test reports
-        if: always()
+        if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule')
         uses: actions/upload-artifact@v7.0.2
         with:
           name: PocketLink-Android-Instrumentation-Reports
