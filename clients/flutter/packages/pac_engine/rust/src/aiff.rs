@@ -233,7 +233,7 @@ mod tests {
         let common = bytes[12..38].to_vec();
         bytes.splice(38..38, common);
         bytes[4..8].copy_from_slice(&74u32.to_be_bytes());
-        assert_eq!(AiffPcmSource::parse(&bytes), Err(AiffError::DuplicateCommonChunk));
+        assert!(matches!(AiffPcmSource::parse(&bytes), Err(AiffError::DuplicateCommonChunk)));
     }
 
     #[test]
@@ -242,7 +242,7 @@ mod tests {
         let sound = bytes[38..56].to_vec();
         bytes.extend_from_slice(&sound);
         bytes[4..8].copy_from_slice(&66u32.to_be_bytes());
-        assert_eq!(AiffPcmSource::parse(&bytes), Err(AiffError::DuplicateSoundChunk));
+        assert!(matches!(AiffPcmSource::parse(&bytes), Err(AiffError::DuplicateSoundChunk)));
     }
 
     #[test]
@@ -250,7 +250,7 @@ mod tests {
         let mut bytes = fixture();
         // The least-significant mantissa bit makes 44,100 Hz fractional.
         bytes[37] = 1;
-        assert_eq!(AiffPcmSource::parse(&bytes), Err(AiffError::UnsupportedSampleRate));
+        assert!(matches!(AiffPcmSource::parse(&bytes), Err(AiffError::UnsupportedSampleRate)));
     }
 
     #[test]
