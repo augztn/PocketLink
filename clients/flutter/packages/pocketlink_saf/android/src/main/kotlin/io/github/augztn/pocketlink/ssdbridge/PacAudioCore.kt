@@ -246,7 +246,12 @@ class PacAudioCore(
             "PAC must be prepared before PCM is written."
         }
         checkNotNull(activeFormat).validateBuffer(buffer)
-        output.write(buffer)
+        try {
+            output.write(buffer)
+        } catch (failure: Exception) {
+            failClosed(failure)
+            throw failure
+        }
     }
 
     @Synchronized
@@ -255,22 +260,52 @@ class PacAudioCore(
             state == PacAudioEngineState.PAUSED) {
             "PAC is not ready to play."
         }
-        output.play()
-        state = PacAudioEngineState.PLAYING
+        try {
+            output.play()
+            state = PacAudioEngineState.PLAYING
+        } catch (failure: Exception) {
+            failClosed(failure)
+            throw failure
+        }
     }
 
     @Synchronized
     fun pause() {
         if (state != PacAudioEngineState.PLAYING) return
-        output.pause()
-        state = PacAudioEngineState.PAUSED
+        try {
+            output.pause()
+            state = PacAudioEngineState.PAUSED
+        } catch (failure: Exception) {
+            failClosed(failure)
+            throw failure
+        }
     }
 
     @Synchronized
     fun flush() {
         if (state == PacAudioEngineState.STOPPED) return
-        output.flush()
-        state = PacAudioEngineState.READY
+        try {
+            output.flush()
+            state = PacAudioEngineState.READY
+        } catch (failure: Exception) {
+            failClosed(failure)
+            throw failure
+        }
+    }
+
+    /**
+     * An output error makes the current session unusable. Release backend
+     * resources and invalidate state before propagating the original failure
+     * to the owner, which can activate its fallback engine.
+     */
+    private fun failClosed(failure: Exception) {
+        try {
+            output.stop()
+        } catch (cleanupFailure: Exception) {
+            failure.addSuppressed(cleanupFailure)
+        } finally {
+            state = PacAudioEngineState.STOPPED
+        }
     }
 
     @Synchronized
