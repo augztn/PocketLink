@@ -137,10 +137,8 @@ impl<'a> WavPcmSource<'a> {
                     }
                     format_chunk = Some(parse_format_chunk(&file[payload_start..payload_end])?);
                 }
-                b"data" => {
-                    if data_range.is_none() {
-                        data_range = Some(payload_start..payload_end);
-                    }
+                b"data" if data_range.is_none() => {
+                    data_range = Some(payload_start..payload_end);
                 }
                 _ => {}
             }
@@ -369,10 +367,8 @@ impl<R: Read + Seek> SeekableWavReader<R> {
                         .map_err(|error| WavError::Io(error.to_string()))?;
                     format_chunk = Some(parse_format_chunk(&fmt_bytes[..fmt_len])?);
                 }
-                b"data" => {
-                    if data_range.is_none() {
-                        data_range = Some((payload_start, chunk_size));
-                    }
+                b"data" if data_range.is_none() => {
+                    data_range = Some((payload_start, chunk_size));
                 }
                 _ => {}
             }
@@ -923,7 +919,7 @@ mod tests {
             fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
                 if !self.failed && self.inner.position() >= self.fail_at {
                     self.failed = true;
-                    return Err(io::Error::new(io::ErrorKind::Other, "injected read failure"));
+                    return Err(io::Error::other("injected read failure"));
                 }
                 let until_failure = if self.failed {
                     buffer.len()
@@ -931,7 +927,7 @@ mod tests {
                     self.fail_at.saturating_sub(self.inner.position()) as usize
                 };
                 if until_failure == 0 {
-                    return Err(io::Error::new(io::ErrorKind::Other, "injected read failure"));
+                    return Err(io::Error::other("injected read failure"));
                 }
                 let count = buffer.len().min(until_failure);
                 self.inner.read(&mut buffer[..count])
