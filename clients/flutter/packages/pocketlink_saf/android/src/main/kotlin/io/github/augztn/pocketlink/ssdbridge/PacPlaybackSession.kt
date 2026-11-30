@@ -90,8 +90,14 @@ internal class PacPlaybackSession(
 
     fun pause() = synchronized(lifecycleLock) {
         if (state != State.PLAYING) return@synchronized
-        output.pause()
         state = State.PAUSED
+        try {
+            output.pause()
+        } catch (failure: Throwable) {
+            state = State.PLAYING
+            synchronized(monitor) { monitor.notifyAll() }
+            throw failure
+        }
         synchronized(monitor) { monitor.notifyAll() }
     }
 
@@ -103,8 +109,17 @@ internal class PacPlaybackSession(
         }
         val resumeAfterSeek = state == State.PLAYING
         if (resumeAfterSeek) {
-            output.pause()
+            // Publish PAUSED before cancelling the output write. The renderer
+            // may wake immediately from that cancellation and must not resume
+            // reading the decoder while the seek is still in progress.
             state = State.PAUSED
+            try {
+                output.pause()
+            } catch (failure: Throwable) {
+                state = State.PLAYING
+                synchronized(monitor) { monitor.notifyAll() }
+                throw failure
+            }
             synchronized(monitor) { monitor.notifyAll() }
         }
         try {
