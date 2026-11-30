@@ -42,7 +42,8 @@ internal class PacNativeDecoder(path: String) : PacPlaybackDecoder {
     }
 
     @Synchronized
-    fun seekToFrame(frame: Long) {
+    @Synchronized
+    override fun seekToFrame(frame: Long) {
         require(frame >= 0) { "PAC seek position must be non-negative." }
         check(bridge.nativeSeek(requireOpenHandle(), frame)) {
             "PAC could not seek to the requested audio frame."
