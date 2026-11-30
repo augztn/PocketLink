@@ -13,7 +13,6 @@ use crate::resampler::{
     PolyphaseSincResampler, ResamplerConfig, ResamplerError,
     StreamingPolyphaseSincResampler,
 };
-use crate::SampleEncoding;
 use std::fmt;
 
 const MAX_PIPELINE_INPUT_FRAMES: usize = 4096;
