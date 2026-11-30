@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicLong
  * AudioTrack PCM_32BIT is available from API 31; older devices must continue
  * using the existing MPV fallback until PAC has a tested conversion policy.
  */
-internal class PacAudioTrackOutput : Closeable {
+internal class PacAudioTrackOutput : PacPlaybackOutput {
     @Volatile
     private var audioTrack: AudioTrack? = null
 
