@@ -329,4 +329,74 @@ mod tests {
     fn crc32_matches_standard_check_value() {
         assert_eq!(crc32_ieee(b"123456789"), 0xcbf4_3926);
     }
+
+    fn dsdiff_dst_fixture(frame: &[u8]) -> Vec<u8> {
+        let mut properties = Vec::new();
+        properties.extend_from_slice(b"SND ");
+        properties.extend_from_slice(b"FS  ");
+        properties.extend_from_slice(&4u64.to_be_bytes());
+        properties.extend_from_slice(&2_822_400u32.to_be_bytes());
+        properties.extend_from_slice(b"CHNL");
+        properties.extend_from_slice(&2u64.to_be_bytes());
+        properties.extend_from_slice(&2u16.to_be_bytes());
+        properties.extend_from_slice(b"CMPR");
+        properties.extend_from_slice(&6u64.to_be_bytes());
+        properties.extend_from_slice(b"DST ");
+        properties.extend_from_slice(&[1, b'D']);
+
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"FRM8");
+        bytes.extend_from_slice(&0u64.to_be_bytes());
+        bytes.extend_from_slice(b"DSD ");
+        bytes.extend_from_slice(b"PROP");
+        bytes.extend_from_slice(&(properties.len() as u64).to_be_bytes());
+        bytes.extend_from_slice(&properties);
+        if properties.len() % 2 != 0 {
+            bytes.push(0);
+        }
+
+        let mut dst = Vec::new();
+        dst.extend_from_slice(b"FRTE");
+        dst.extend_from_slice(&6u64.to_be_bytes());
+        dst.extend_from_slice(&1u32.to_be_bytes());
+        dst.extend_from_slice(&75u16.to_be_bytes());
+        dst.extend_from_slice(b"DSTF");
+        dst.extend_from_slice(&(frame.len() as u64).to_be_bytes());
+        dst.extend_from_slice(frame);
+        if frame.len() % 2 != 0 {
+            dst.push(0);
+        }
+        bytes.extend_from_slice(b"DST ");
+        bytes.extend_from_slice(&(dst.len() as u64).to_be_bytes());
+        bytes.extend_from_slice(&dst);
+
+        let form_size = (bytes.len() - 12) as u64;
+        bytes[4..12].copy_from_slice(&form_size.to_be_bytes());
+        bytes
+    }
+
+    #[test]
+    fn parses_decodes_and_converts_dst_container_end_to_end() {
+        use crate::dsd_pcm::{convert_decoded, DsdPcmConfig};
+        use crate::dsd_container::DsdContainer;
+
+        let mut compressed_frame = plain_dst_frame(0x69);
+        let bytes = dsdiff_dst_fixture(&compressed_frame);
+        let parsed = DsdContainer::parse(&bytes).unwrap();
+        assert_eq!(parsed.dst_frames.len(), 1);
+
+        let decoded = decode(&parsed, DstDecodeConfig::new(9_408)).unwrap();
+        assert_eq!(decoded.data.len(), 9_408);
+        assert_eq!(decoded.samples_per_channel(), 37_632);
+
+        let pcm = convert_decoded(&decoded, DsdPcmConfig::new(44_100, 588)).unwrap();
+        assert_eq!(pcm.sample_rate_hz, 44_100);
+        assert_eq!(pcm.channels, 2);
+        assert_eq!(pcm.frames(), 588);
+        assert!(pcm.samples.iter().all(|sample| sample.is_finite()));
+        assert!(pcm.samples.iter().any(|sample| sample.abs() > 0.001));
+
+        compressed_frame.fill(0);
+    }
+
 }
