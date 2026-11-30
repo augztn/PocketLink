@@ -16,6 +16,7 @@ pub enum PcmSourceError {
     SeekOutOfRange { requested_frame: u64, total_frames: u64 },
     OffsetOverflow,
     Io(String),
+    Decode(String),
 }
 
 impl std::fmt::Display for PcmSourceError {
@@ -28,6 +29,7 @@ impl std::fmt::Display for PcmSourceError {
             ),
             Self::OffsetOverflow => write!(f, "PCM source byte offset overflow"),
             Self::Io(error) => write!(f, "PCM source I/O failed: {error}"),
+            Self::Decode(error) => write!(f, "PCM decoding failed: {error}"),
         }
     }
 }
