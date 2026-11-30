@@ -205,6 +205,9 @@ class AudioOutputStatus {
     if (usbDacAvailable && !isUsbDac) {
       return 'USB DAC detected; active media route is not confirmed';
     }
+    if (!connected && profiles == null) {
+      return 'Not exposed by this Android version';
+    }
     if (!isUsbDac) return 'Connect a USB DAC to inspect mixer profiles';
     if (profiles == null) return 'Not exposed by this Android version';
     if (profiles.isEmpty) return 'No bit-perfect mixer profile reported';
