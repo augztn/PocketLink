@@ -36,6 +36,7 @@ internal class PacPlaybackSession(
     enum class State { STOPPED, PLAYING, PAUSED, COMPLETED, FAILED }
 
     private val monitor = Object()
+    private val lifecycleLock = Any()
     private val stopped = AtomicBoolean(true)
 
     @Volatile
@@ -52,8 +53,8 @@ internal class PacPlaybackSession(
     private var worker: Thread? = null
 
     /** Opens a local path and starts rendering. Replaces any previous session. */
-    fun start(path: String) {
-        stop()
+    fun start(path: String) = synchronized(lifecycleLock) {
+        stopInternal()
         val opened = decoderFactory(path)
         try {
             check(opened.encodingCode == PCM_S32_LE) {
@@ -84,23 +85,23 @@ internal class PacPlaybackSession(
         }
     }
 
-    @Synchronized
-    fun pause() {
-        if (state != State.PLAYING) return
+    fun pause() = synchronized(lifecycleLock) {
+        if (state != State.PLAYING) return@synchronized
         output.pause()
         state = State.PAUSED
         synchronized(monitor) { monitor.notifyAll() }
     }
 
-    @Synchronized
-    fun resume() {
-        if (state != State.PAUSED) return
+    fun resume() = synchronized(lifecycleLock) {
+        if (state != State.PAUSED) return@synchronized
         output.play()
         state = State.PLAYING
         synchronized(monitor) { monitor.notifyAll() }
     }
 
-    fun stop() {
+    fun stop() = synchronized(lifecycleLock) { stopInternal() }
+
+    private fun stopInternal() {
         stopped.set(true)
         synchronized(monitor) { monitor.notifyAll() }
         // Cancels an in-progress non-blocking AudioTrack write.
@@ -181,7 +182,6 @@ internal class PacPlaybackSession(
         }
         decoder?.close()
         decoder = null
-        worker = null
         state = State.COMPLETED
         onCompleted()
     }
@@ -196,7 +196,6 @@ internal class PacPlaybackSession(
         }
         runCatching { decoder?.close() }
         decoder = null
-        worker = null
         state = State.FAILED
         onFailure(failure)
     }
