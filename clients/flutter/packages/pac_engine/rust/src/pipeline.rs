@@ -335,7 +335,7 @@ fn validate_plan(plan: &FormatPlan, dither: PcmDither) -> Result<(), PcmPipeline
 mod tests {
     use super::*;
     use crate::format::{plan_output, FormatRequest, OutputCapabilities};
-    use crate::{ChannelLayout, PcmFormat};
+    use crate::{ChannelLayout, PcmFormat, SampleEncoding};
 
     fn fmt(rate: u32, encoding: SampleEncoding) -> PcmFormat {
         PcmFormat::new(rate, ChannelLayout::Stereo, encoding).unwrap()
