@@ -80,22 +80,26 @@ internal class PacPlaybackSession(
         synchronized(monitor) { monitor.notifyAll() }
     }
 
-    @Synchronized
     fun stop() {
         stopped.set(true)
         synchronized(monitor) { monitor.notifyAll() }
         // Cancels an in-progress non-blocking AudioTrack write.
         output.stop()
-        val oldWorker = worker
-        worker = null
+        val oldWorker = synchronized(this) {
+            val current = worker
+            worker = null
+            current
+        }
         oldWorker?.interrupt()
         if (oldWorker != null && oldWorker !== Thread.currentThread()) {
             oldWorker.join(STOP_JOIN_TIMEOUT_MS)
             check(!oldWorker.isAlive) { "PAC renderer did not stop within the timeout." }
         }
-        decoder?.close()
-        decoder = null
-        state = State.STOPPED
+        synchronized(this) {
+            decoder?.close()
+            decoder = null
+            state = State.STOPPED
+        }
     }
 
     override fun close() = stop()
@@ -103,24 +107,26 @@ internal class PacPlaybackSession(
     private fun renderLoop(activeDecoder: PacNativeDecoder) {
         // 128 KiB holds 4096 stereo S32 frames, about 85 ms at 48 kHz.
         val pcm = ByteBuffer.allocateDirect(PCM_BUFFER_BYTES)
+        var hasPcm = false
         try {
             while (!stopped.get()) {
                 if (!awaitPlaying()) break
 
-                if (!pcm.hasRemaining()) {
+                if (!hasPcm) {
                     pcm.clear()
                     val bytesRead = activeDecoder.readInto(pcm)
                     if (bytesRead == 0) {
                         completeSession()
                         return
                     }
+                    hasPcm = true
                 }
 
                 try {
                     // Keep the same buffer and its current position if pause
                     // cancels a partial non-blocking write.
                     output.write(pcm)
-                    pcm.clear()
+                    hasPcm = false
                 } catch (_: InterruptedException) {
                     if (stopped.get()) return
                     if (!awaitPlaying()) return
