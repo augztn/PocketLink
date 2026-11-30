@@ -102,6 +102,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       if (!mounted) return;
       setState(() {
         _changingSongRate = false;
+        _songRate = AppSettings.instance.audioPlaybackRate;
         _message = 'The playback engine rejected the rate change: ${error.toString()}';
       });
     }
