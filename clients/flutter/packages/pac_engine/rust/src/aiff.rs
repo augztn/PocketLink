@@ -219,9 +219,11 @@ mod tests {
     #[test]
     fn rejects_missing_odd_chunk_padding() {
         let mut bytes = fixture();
-        // Extend the COMM chunk by one byte but omit its required pad byte.
-        bytes.splice(38..38, [0xaa]);
-        bytes[4..8].copy_from_slice(&49u32.to_be_bytes());
+        // Append a one-byte metadata chunk without its required pad byte.
+        bytes.extend_from_slice(b"ANNO");
+        bytes.extend_from_slice(&1u32.to_be_bytes());
+        bytes.push(0xaa);
+        bytes[4..8].copy_from_slice(&57u32.to_be_bytes());
         assert!(matches!(AiffPcmSource::parse(&bytes), Err(AiffError::Truncated("chunk padding"))));
     }
 
