@@ -155,6 +155,9 @@ class PacAndroidAudioTrackBackend : PacPcmOutputBackend {
             check(written > 0) {
                 "AudioTrack PCM write failed (status $written)."
             }
+            check(written % format.bytesPerFrame == 0) {
+                "AudioTrack returned a partial PCM frame."
+            }
         }
     }
 
@@ -215,6 +218,7 @@ class PacAudioCore(
 
     @Synchronized
     fun prepare(format: PacPcmFormat) {
+        state = PacAudioEngineState.STOPPED
         output.start(format)
         state = PacAudioEngineState.READY
     }
