@@ -80,7 +80,7 @@ internal class UsbAudioOutputMonitor(
             runCatching { manager.getAudioDevicesForAttributes(mediaAttributes).firstOrNull() }.getOrNull()
         } else null
         val usbDevice = outputs.firstOrNull { it.type in USB_TYPES }
-        val usbDescriptorDetails = readUsbDescriptorDetails()
+        val usbDescriptorDetails = readUsbDescriptorDetails(usbDevice?.productName?.toString())
         // A USB device on the bus is only a candidate on API levels where
         // Android cannot expose its media-route prediction. Never promote
         // that candidate to the selected route.
@@ -133,17 +133,24 @@ internal class UsbAudioOutputMonitor(
      * the device only; it does not claim that PocketLink owns its interface or
      * has opened an isochronous audio stream.
      */
-    private fun readUsbDescriptorDetails(): Map<String, Any?>? {
+    private fun readUsbDescriptorDetails(outputName: String?): Map<String, Any?>? {
         val usbManager = appContext.getSystemService(UsbManager::class.java) ?: return null
-        val device = runCatching {
-            usbManager.deviceList.values.firstOrNull { candidate ->
+        val audioDevices = runCatching {
+            usbManager.deviceList.values.filter { candidate ->
                 (0 until candidate.interfaceCount).any { index ->
                     val usbInterface = candidate.getInterface(index)
                     usbInterface.interfaceClass == UsbConstants.USB_CLASS_AUDIO &&
                         (usbInterface.interfaceSubclass == 1 || usbInterface.interfaceSubclass == 2)
                 }
             }
-        }.getOrNull() ?: return null
+        }.getOrDefault(emptyList())
+        val device = when {
+            audioDevices.isEmpty() -> null
+            outputName.isNullOrBlank() && audioDevices.size == 1 -> audioDevices.single()
+            else -> audioDevices.firstOrNull {
+                it.productName?.toString()?.trim()?.equals(outputName.trim(), ignoreCase = true) == true
+            }
+        } ?: return null
 
         val audioInterfaces = (0 until device.interfaceCount)
             .map(device::getInterface)
