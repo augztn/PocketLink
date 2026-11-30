@@ -299,9 +299,10 @@ jobs:
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
           export ANDROID_NDK_HOME="$SDK_ROOT/ndk/30.0.16248370"
           test -f "$ANDROID_NDK_HOME/source.properties"
+          cd packages/pac_engine/rust
           cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
-            -o packages/pocketlink_saf/android/src/main/jniLibs \
-            build --manifest-path packages/pac_engine/rust/Cargo.toml --release
+            -o ../../pocketlink_saf/android/src/main/jniLibs \
+            build --release
       - name: Generate Android project
         run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
       - name: Update generated Android build toolchain to current stable releases
