@@ -655,19 +655,31 @@ mod tests {
     fn streaming_rejects_oversized_or_misaligned_chunks_without_consuming_them() {
         let config = DsdPcmConfig { filter_taps: 31, ..DsdPcmConfig::new(44_100, 100) };
         let mut stream = DsdPcmStream::new(2_822_400, 2, config, 8).unwrap();
-        assert!(matches!(stream.process_chunk(&[0xff; 10]), Err(DsdPcmError::InputChunkTooLarge { .. })));
-        assert_eq!(stream.process_chunk(&[0xff]), Err(DsdPcmError::InvalidContainerLayout));
+        assert!(matches!(
+            stream.process_chunk(&[0xff; 10]),
+            Err(DsdPcmError::InputChunkTooLarge { .. })
+        ));
+        assert_eq!(
+            stream.process_chunk(&[0xff]),
+            Err(DsdPcmError::InvalidContainerLayout)
+        );
         assert!(stream.process_chunk(&[0xff; 8]).is_ok());
     }
 
     #[test]
     fn streaming_flush_is_final_and_output_is_bounded() {
-        let config = DsdPcmConfig { filter_taps: 31, ..DsdPcmConfig::new(44_100, 2) };
+        let config = DsdPcmConfig {
+            filter_taps: 31,
+            ..DsdPcmConfig::new(44_100, 2)
+        };
         let mut stream = DsdPcmStream::new(2_822_400, 2, config, 64).unwrap();
         let first = stream.process_chunk(&[0xff; 16]).unwrap();
         let tail = stream.flush().unwrap();
         assert_eq!(first.len() + tail.len(), 2);
-        assert_eq!(stream.process_chunk(&[0xff; 2]), Err(DsdPcmError::StreamFinalized));
+        assert_eq!(
+            stream.process_chunk(&[0xff; 2]),
+            Err(DsdPcmError::StreamFinalized)
+        );
         assert_eq!(stream.flush(), Err(DsdPcmError::StreamFinalized));
     }
 
