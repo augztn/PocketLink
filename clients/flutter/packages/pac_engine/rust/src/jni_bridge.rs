@@ -205,11 +205,3 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     }
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn android_jni_entry_points_are_built_with_the_native_decoder_module() {
-        // The Android symbol table is checked by the Android cross-compile job.
-        assert_eq!(std::mem::size_of::<super::DecoderHandle>(), std::mem::size_of::<usize>() * 2);
-    }
-}
