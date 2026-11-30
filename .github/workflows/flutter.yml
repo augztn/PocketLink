@@ -285,10 +285,23 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           set -o pipefail
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "platforms;android-37.0" "build-tools;37.0.0"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "platforms;android-37.0" "build-tools;37.0.0" "ndk;30.0.16248370"
           if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
             ln -s android-37.0 "$SDK_ROOT/platforms/android-37"
           fi
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+      - name: Build PAC native Android libraries
+        run: |
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
+          export ANDROID_NDK_HOME="$SDK_ROOT/ndk/30.0.16248370"
+          test -f "$ANDROID_NDK_HOME/source.properties"
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
+            -o packages/pocketlink_saf/android/src/main/jniLibs \
+            build --manifest-path packages/pac_engine/rust/Cargo.toml --release
       - name: Generate Android project
         run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
       - name: Update generated Android build toolchain to current stable releases
