@@ -39,7 +39,9 @@ class ServerApi {
   bool _musicLibraryUnavailable = false;
   bool _videoMetadataEndpointUnavailable = false;
   bool _videoThumbnailEndpointUnavailable = false;
-  bool _storageUsesVolumeScopedRoutes = true;
+  // The native Android host uses query-based storage routes. Legacy FastAPI
+  // deployments are detected only when the native route returns a route-level 404.
+  bool _storageUsesVolumeScopedRoutes = false;
   final Set<CancelToken> _mediaRequestTokens = {};
   final Map<String, CancelToken> _thumbnailRequestTokens = {};
   final Map<String, CancelToken> _metadataRequestTokens = {};
@@ -211,15 +213,18 @@ class ServerApi {
       }
     } else if (body is String) {
       final text = body.trim();
-      if (text.toLowerCase() == 'not found') return true;
+      if (const {'not found', 'endpoint not found'}.contains(text.toLowerCase())) {
+        return true;
+      }
       try {
         body = jsonDecode(text);
       } on FormatException {
         return false;
       }
     }
-    return body is Map &&
-        body['detail']?.toString().trim().toLowerCase() == 'not found';
+    if (body is! Map) return false;
+    final detail = body['detail']?.toString().trim().toLowerCase();
+    return const {'not found', 'endpoint not found'}.contains(detail);
   }
 
   String _mediaCacheKey(String path, String? volume) => '${volume ?? 'internal'}:$path';
