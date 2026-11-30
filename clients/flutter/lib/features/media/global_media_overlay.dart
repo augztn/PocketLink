@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/logging/app_logger.dart';
 import '../../core/navigation/pocketlink_navigation.dart';
 import '../../core/network/server_api.dart';
 import '../../core/settings/app_settings.dart';
@@ -46,6 +47,10 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   final ValueNotifier<Uint8List?> _sharedArtwork = ValueNotifier(null);
   late final AnimationController _nowPlayingController;
   MediaQueueItem? _lastTrack;
+  late bool _lastPlayerActive;
+  late bool _lastPlayerIsMusic;
+  late bool _lastHasCurrentItem;
+  late int _lastQueueSession;
 
   PersistentAudioPlayer get _player => PersistentAudioPlayer.instance;
 
@@ -54,6 +59,18 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _lastTrack = _player.currentItem;
+    _lastPlayerActive = _player.isActive;
+    _lastPlayerIsMusic = _player.isMusic;
+    _lastHasCurrentItem = _player.currentItem != null;
+    _lastQueueSession = _player.queueSession;
+    unawaited(AppLogger.info('Global media overlay initialized', fields: {
+      'instanceId': identityHashCode(this),
+      'playerActive': _lastPlayerActive,
+      'playerIsMusic': _lastPlayerIsMusic,
+      'hasCurrentItem': _lastHasCurrentItem,
+      'queueLength': _player.queue.length,
+      'queueSession': _lastQueueSession,
+    }));
     _nowPlayingController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 360),
@@ -69,6 +86,17 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   @override
   void dispose() {
+    unawaited(AppLogger.info('Global media overlay disposed', fields: {
+      'instanceId': identityHashCode(this),
+      'playerActive': _player.isActive,
+      'playerIsMusic': _player.isMusic,
+      'hasCurrentItem': _player.currentItem != null,
+      'queueLength': _player.queue.length,
+      'queueSession': _player.queueSession,
+      'nowPlayingOpen': _nowPlayingOpen,
+      'openingNowPlaying': _openingNowPlaying,
+      'closingNowPlaying': _closingNowPlaying,
+    }));
     WidgetsBinding.instance.removeObserver(this);
     _player.removeListener(_onPlayerChanged);
     NowPlayingOverlayController.unregister();
@@ -94,6 +122,35 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     final current = _player.currentItem;
     final changed = current?.stableTrackId != _lastTrack?.stableTrackId;
     _lastTrack = current;
+
+    final playerActive = _player.isActive;
+    final playerIsMusic = _player.isMusic;
+    final hasCurrentItem = current != null;
+    final queueSession = _player.queueSession;
+    if (playerActive != _lastPlayerActive ||
+        playerIsMusic != _lastPlayerIsMusic ||
+        hasCurrentItem != _lastHasCurrentItem ||
+        queueSession != _lastQueueSession) {
+      unawaited(AppLogger.info('Global media player lifecycle changed', fields: {
+        'instanceId': identityHashCode(this),
+        'previousPlayerActive': _lastPlayerActive,
+        'playerActive': playerActive,
+        'previousPlayerIsMusic': _lastPlayerIsMusic,
+        'playerIsMusic': playerIsMusic,
+        'previousHasCurrentItem': _lastHasCurrentItem,
+        'hasCurrentItem': hasCurrentItem,
+        'previousQueueSession': _lastQueueSession,
+        'queueSession': queueSession,
+        'queueLength': _player.queue.length,
+        'nowPlayingOpen': _nowPlayingOpen,
+        'openingNowPlaying': _openingNowPlaying,
+        'closingNowPlaying': _closingNowPlaying,
+      }));
+      _lastPlayerActive = playerActive;
+      _lastPlayerIsMusic = playerIsMusic;
+      _lastHasCurrentItem = hasCurrentItem;
+      _lastQueueSession = queueSession;
+    }
     if (changed) _sharedArtwork.value = null;
   }
 
