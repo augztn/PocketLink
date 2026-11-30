@@ -148,8 +148,20 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
                 expectedUsb ? Icons.usb_rounded : Icons.headphones_rounded,
                 color: expectedUsb ? Theme.of(context).colorScheme.primary : null,
               ),
-              title: Text(_loading ? 'Checking connected devices…' : (status?.expectedDeviceName ?? 'No external USB DAC detected')),
-              subtitle: Text(status?.expectedRoute ?? 'Android audio route unavailable'),
+              title: Text(
+                _loading
+                    ? 'Checking connected devices…'
+                    : (status?.expectedDeviceName ??
+                        (status?.usbDacAvailable == true
+                            ? (status?.usbDacCandidateName ?? 'USB DAC connected')
+                            : 'No external USB DAC detected')),
+              ),
+              subtitle: Text(
+                status?.expectedRoute ??
+                    (status?.usbDacAvailable == true
+                        ? 'USB DAC detected; active media route cannot be confirmed on this Android version'
+                        : 'Android media route unavailable'),
+              ),
               trailing: _loading
                   ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   : Icon(expectedUsb ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded),
