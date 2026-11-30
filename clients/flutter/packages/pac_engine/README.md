@@ -18,3 +18,7 @@ cargo test --manifest-path rust/Cargo.toml
 ```
 
 Developed by **Augztn**.
+
+## Architecture
+
+See [PAC Engine Independent Architecture Blueprint](../../../../docs/PAC_ENGINE_BLUEPRINT.md) for the original engine design, subsystem boundaries, measurable reliability goals, reference-study conclusions and implementation sequence. Reference projects inform engineering decisions only; PAC source is authored independently.
