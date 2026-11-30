@@ -16,7 +16,7 @@ class AudioOutputSettingsScreen extends StatefulWidget {
 }
 
 class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
-  static const _pages = <String>['Overview', 'Output', 'Device', 'Engine'];
+  static const _pages = <String>['Overview', 'Output', 'Device', 'Engine', 'Diagnostics'];
 
   AudioOutputStatus? _status;
   AudioEngineOutputStatus? _engine;
@@ -219,6 +219,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
               'Output' => _outputPage(context, status, isAndroid),
               'Device' => _devicePage(context, status),
               'Engine' => _enginePage(context),
+              'Diagnostics' => _diagnosticsPage(context, status),
               _ => _overviewPage(context, status, routeLabel, deviceTitle),
             },
           if (_message != null) ...[
@@ -478,6 +479,40 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
             ),
         ]),
         const SizedBox(height: 14),
+        const SizedBox(height: 14),
+        _groupCard(context, [
+          ExpansionTile(
+            leading: const Icon(Icons.tune_rounded),
+            title: const Text('More output modes'),
+            subtitle: const Text('Advanced transports from Mochy Audio Pass'),
+            children: const [
+              ListTile(
+                title: Text('Song Rate'),
+                subtitle: Text('Source-rate switching is not yet exposed by the current player pipeline.'),
+                trailing: Text('Unavailable'),
+                enabled: false,
+              ),
+              ListTile(
+                title: Text('Exclusive USB'),
+                subtitle: Text('Requires a PAC-owned exclusive USB output transport.'),
+                trailing: Text('Unavailable'),
+                enabled: false,
+              ),
+              ListTile(
+                title: Text('Exclusive built-in DAC'),
+                subtitle: Text('Requires a PAC exclusive wired-output transport.'),
+                trailing: Text('Unavailable'),
+                enabled: false,
+              ),
+              ListTile(
+                title: Text('Direct USB'),
+                subtitle: Text('Requires native USB Audio Class streaming and USB permission handling.'),
+                trailing: Text('Unavailable'),
+                enabled: false,
+              ),
+            ],
+          ),
+        ]),
         _notice(
           context,
           icon: Icons.warning_amber_rounded,
@@ -557,6 +592,60 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           icon: Icons.usb_off_rounded,
           title: 'USB access',
           body: 'Detection reads Android USB and audio descriptors. PocketLink does not yet claim exclusive ownership of the USB interface or direct USB streaming.',
+        ),
+      ],
+    );
+  }
+
+  Widget _diagnosticsPage(
+    BuildContext context,
+    AudioOutputStatus? status,
+  ) {
+    final engine = _engine;
+    final profiles = status?.bitPerfectProfiles;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(
+          context,
+          'Audio diagnostics',
+          'A compact snapshot of the route and output pipeline.',
+        ),
+        _groupCard(context, [
+          _detailRow(context, 'Android API', status?.androidApi?.toString() ?? 'Unavailable'),
+          _detailRow(context, 'Selected route', status?.expectedRoute ?? 'Unknown'),
+          _detailRow(context, 'Selected device ID', status?.expectedDeviceId?.toString() ?? 'Unknown'),
+          _detailRow(context, 'USB device enumerated', _hasUsbCandidate ? 'Yes' : 'No'),
+          _detailRow(context, 'USB DAC is active route', _isUsbRoute ? 'Yes' : 'No'),
+          _detailRow(context, 'Mixer sample rate', status?.systemMixerRateHz == null
+              ? 'Unavailable'
+              : '${status!.systemMixerRateHz} Hz'),
+          _detailRow(context, 'Mixer profiles', profiles == null
+              ? 'API unavailable'
+              : '${profiles.length} reported'),
+          _detailRow(context, 'Mixer preference', status?.isBitPerfectPreferenceSet == true
+              ? 'Requested'
+              : 'Not requested'),
+        ]),
+        const SizedBox(height: 14),
+        _groupCard(context, [
+          _detailRow(context, 'Playback engine', 'MPV'),
+          _detailRow(context, 'Output driver', engine?.driver ?? 'Unavailable'),
+          _detailRow(context, 'Output device', engine?.device ?? 'Unavailable'),
+          _detailRow(context, 'Engine PCM', engine?.formatLabel ?? 'Unavailable'),
+        ]),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          onPressed: _loading ? null : () => unawaited(_refresh()),
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Refresh diagnostics'),
+        ),
+        const SizedBox(height: 10),
+        _notice(
+          context,
+          icon: Icons.info_outline_rounded,
+          title: 'Diagnostic boundary',
+          body: 'This snapshot reports Android capabilities and MPV output properties. It cannot read the final USB DAC hardware signal or certify bit-perfect playback.',
         ),
       ],
     );
