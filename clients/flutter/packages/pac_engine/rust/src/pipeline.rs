@@ -13,7 +13,7 @@ use crate::resampler::{
     PolyphaseSincResampler, ResamplerConfig, ResamplerError,
     StreamingPolyphaseSincResampler,
 };
-use crate::{PcmFormat, SampleEncoding};
+use crate::SampleEncoding;
 use std::fmt;
 
 const MAX_PIPELINE_INPUT_FRAMES: usize = 4096;
@@ -404,10 +404,10 @@ mod tests {
     fn rejects_forged_transform_lists_and_dither_without_bit_reduction() {
         let source = fmt(48_000, SampleEncoding::PcmS16Le);
         let target = fmt(48_000, SampleEncoding::PcmS32Le);
-        let mut plan = plan(source, target, PlaybackMode::Adaptive);
-        plan.transforms.clear();
+        let mut forged_plan = plan(source, target, PlaybackMode::Adaptive);
+        forged_plan.transforms.clear();
         assert!(matches!(
-            PcmProcessingPipeline::new(plan, 8, PcmDither::None, 1),
+            PcmProcessingPipeline::new(forged_plan, 8, PcmDither::None, 1),
             Err(PcmPipelineError::InvalidPlan(_))
         ));
         let plan = plan(source, target, PlaybackMode::Adaptive);
