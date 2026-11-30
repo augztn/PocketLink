@@ -44,8 +44,7 @@ fn channel_layout_for(channels: &Channels) -> Result<ChannelLayout, String> {
         ));
     };
 
-    let mono = *positions == Position::FRONT_CENTER || *positions == Position::FRONT_LEFT;
-    if mono {
+    if *positions == Position::FRONT_CENTER {
         return Ok(ChannelLayout::Mono);
     }
     if *positions == (Position::FRONT_LEFT | Position::FRONT_RIGHT) {
@@ -384,6 +383,7 @@ mod channel_layout_tests {
             .unwrap(),
             ChannelLayout::Stereo
         );
+        assert!(channel_layout_for(&Channels::Positioned(Position::FRONT_LEFT)).is_err());
     }
 
     #[test]
