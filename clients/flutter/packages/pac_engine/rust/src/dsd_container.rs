@@ -130,7 +130,9 @@ impl<'a> DsdContainer<'a> {
                 return Err(DsdContainerError::InvalidChunk("DSF chunk size"));
             }
             let chunk_end = offset
-                .checked_add(usize::try_from(chunk_size).map_err(|_| DsdContainerError::OffsetOverflow)?)
+                .checked_add(
+                    usize::try_from(chunk_size).map_err(|_| DsdContainerError::OffsetOverflow)?,
+                )
                 .ok_or(DsdContainerError::OffsetOverflow)?;
             if chunk_end > file.len() {
                 return Err(DsdContainerError::Truncated("DSF chunk payload"));
@@ -169,8 +171,7 @@ impl<'a> DsdContainer<'a> {
 
         let (channels, sample_rate, sample_count, block_size) =
             format.ok_or(DsdContainerError::MissingFormatChunk)?;
-        let (data_offset, data_len) =
-            data_range.ok_or(DsdContainerError::MissingDataChunk)?;
+        let (data_offset, data_len) = data_range.ok_or(DsdContainerError::MissingDataChunk)?;
         let bits_per_block = u64::from(block_size)
             .checked_mul(8)
             .ok_or(DsdContainerError::OffsetOverflow)?;
@@ -269,7 +270,9 @@ impl<'a> DsdContainer<'a> {
                                 id.copy_from_slice(&bytes[property_start..property_start + 4]);
                                 let name_len = bytes[property_start + 4] as usize;
                                 if property_len < 5 + name_len {
-                                    return Err(DsdContainerError::Truncated("DSDIFF compression name"));
+                                    return Err(DsdContainerError::Truncated(
+                                        "DSDIFF compression name",
+                                    ));
                                 }
                                 compression = Some(match &id {
                                     b"DSD " => DsdCompression::Dsd,
@@ -286,16 +289,22 @@ impl<'a> DsdContainer<'a> {
                 }
                 b"DSD " => {
                     if compression != Some(DsdCompression::Dsd) {
-                        return Err(DsdContainerError::InvalidChunk("DSD payload/compression mismatch"));
+                        return Err(DsdContainerError::InvalidChunk(
+                            "DSD payload/compression mismatch",
+                        ));
                     }
                     if data_range.is_some() {
-                        return Err(DsdContainerError::InvalidChunk("multiple DSDIFF audio payloads"));
+                        return Err(DsdContainerError::InvalidChunk(
+                            "multiple DSDIFF audio payloads",
+                        ));
                     }
                     data_range = Some((payload_start, payload_len));
                 }
                 b"DSTF" => {
                     if compression != Some(DsdCompression::Dst) {
-                        return Err(DsdContainerError::InvalidChunk("DST frame/compression mismatch"));
+                        return Err(DsdContainerError::InvalidChunk(
+                            "DST frame/compression mismatch",
+                        ));
                     }
                     let framed_end = payload_end
                         .checked_add(payload_len & 1)
@@ -444,7 +453,11 @@ mod tests {
         if properties.len() % 2 != 0 {
             bytes.push(0);
         }
-        let data_id = if compression == b"DSD " { b"DSD " } else { b"DSTF" };
+        let data_id = if compression == b"DSD " {
+            b"DSD "
+        } else {
+            b"DSTF"
+        };
         bytes.extend_from_slice(data_id);
         bytes.extend_from_slice(&4u64.to_be_bytes());
         bytes.extend_from_slice(&[0x80, 0x40, 0x20, 0x10]);
@@ -486,8 +499,14 @@ mod tests {
 
     #[test]
     fn rejects_truncated_and_malformed_containers() {
-        assert_eq!(DsdContainer::parse(b"DSD "), Err(DsdContainerError::Truncated("DSF header")));
-        assert_eq!(DsdContainer::parse(b"FRM8bad!xxxx"), Err(DsdContainerError::Truncated("DSDIFF FRM8 header")));
+        assert_eq!(
+            DsdContainer::parse(b"DSD "),
+            Err(DsdContainerError::Truncated("DSF header"))
+        );
+        assert_eq!(
+            DsdContainer::parse(b"FRM8bad!xxxx"),
+            Err(DsdContainerError::Truncated("DSDIFF FRM8 header"))
+        );
         let mut bytes = dsf_fixture();
         bytes[4..12].copy_from_slice(&u64::MAX.to_le_bytes());
         assert!(DsdContainer::parse(&bytes).is_err());
