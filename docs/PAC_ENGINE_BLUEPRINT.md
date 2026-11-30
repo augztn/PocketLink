@@ -220,3 +220,9 @@ The adapter is a native DSP primitive only. A session worker must check cancella
 ## Integer PCM conversion and quantization
 
 The integer PCM conversion stage supports signed little-endian 16-bit, packed 24-bit and 32-bit samples. Its normalized Float64 representation can round-trip all signed 32-bit integer values exactly when no processing or dither is applied. Encoding uses explicit nearest rounding and saturation, reports clipped samples, and offers opt-in TPDF dither with deterministic caller-owned PRNG state. Dither remains disabled by default and must never be silently inserted into RAW mode. This primitive is separate from the current Float32 resampler; any graph edge between them must explicitly declare the precision change.
+
+## Unified PCM processing executor
+
+The native `PcmProcessingPipeline` is the execution counterpart to the descriptive format planner. It validates that the transform list exactly matches source and output formats, rejects channel-layout changes, and executes only declared transforms. RAW and already-compatible Adaptive plans copy the original PCM bytes without decoding or quantization. Processed plans decode integer PCM to normalized Float64, convert to Float32 only for the polyphase resampler, retain streaming filter state across chunks, and encode to the negotiated output format. Optional TPDF dither is accepted only for an explicit reduction in integer bit depth.
+
+The executor allocates bounded scratch memory at construction, exposes output-capacity preflight, and rejects oversized input or undersized output buffers before consuming a chunk. It runs on a producer/worker thread, not the real-time render callback. Session cancellation/epoch checks and bounded output-queue publication remain responsibilities of the owning session coordinator. This executor is not yet wired into production playback.

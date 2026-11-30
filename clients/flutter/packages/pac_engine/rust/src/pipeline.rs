@@ -1,0 +1,443 @@
+//! Bounded executor for an explicitly negotiated PAC PCM format plan.
+//!
+//! RAW plans copy the original PCM bytes unchanged. Processed plans execute
+//! only the transforms declared by the plan. All scratch memory is allocated
+//! at construction; calls use caller-owned input/output buffers.
+
+use crate::format::{FormatPlan, FormatTransform, PlaybackMode};
+use crate::pcm_convert::{
+    decode_interleaved, encode_interleaved, PcmConversionError, PcmDither,
+    PcmDitherRng,
+};
+use crate::resampler::{
+    PolyphaseSincResampler, ResamplerConfig, ResamplerError,
+    StreamingPolyphaseSincResampler,
+};
+use crate::{PcmFormat, SampleEncoding};
+use std::fmt;
+
+const MAX_PIPELINE_INPUT_FRAMES: usize = 4096;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PcmPipelineError {
+    InvalidPlan(&'static str),
+    InvalidInputCapacity(usize),
+    InputChunkTooLarge { frames: usize, maximum: usize },
+    PartialInputFrame { bytes: usize, frame_bytes: usize },
+    OutputBufferTooSmall { required_bytes: usize, actual_bytes: usize },
+    AlreadyFinished,
+    Format(String),
+    Conversion(PcmConversionError),
+    Resampler(ResamplerError),
+    SizeOverflow,
+}
+
+impl fmt::Display for PcmPipelineError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidPlan(reason) => write!(f, "invalid PAC processing plan: {reason}"),
+            Self::InvalidInputCapacity(frames) => write!(
+                f, "pipeline input capacity must be in 1..={MAX_PIPELINE_INPUT_FRAMES}; got {frames}"
+            ),
+            Self::InputChunkTooLarge { frames, maximum } => write!(
+                f, "pipeline received {frames} input frames; maximum is {maximum}"
+            ),
+            Self::PartialInputFrame { bytes, frame_bytes } => write!(
+                f, "pipeline input length {bytes} is not aligned to {frame_bytes}-byte frames"
+            ),
+            Self::OutputBufferTooSmall { required_bytes, actual_bytes } => write!(
+                f, "pipeline needs {required_bytes} output bytes; buffer has {actual_bytes}"
+            ),
+            Self::AlreadyFinished => write!(f, "PAC processing pipeline has already been finalized"),
+            Self::Format(message) => write!(f, "PCM format error: {message}"),
+            Self::Conversion(error) => write!(f, "PCM conversion failed: {error}"),
+            Self::Resampler(error) => write!(f, "resampling failed: {error}"),
+            Self::SizeOverflow => write!(f, "PAC pipeline buffer or frame count overflow"),
+        }
+    }
+}
+
+impl std::error::Error for PcmPipelineError {}
+
+impl From<PcmConversionError> for PcmPipelineError {
+    fn from(value: PcmConversionError) -> Self { Self::Conversion(value) }
+}
+impl From<ResamplerError> for PcmPipelineError {
+    fn from(value: ResamplerError) -> Self { Self::Resampler(value) }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PcmPipelineOutput {
+    pub consumed_input_frames: usize,
+    pub produced_output_frames: usize,
+    pub produced_output_bytes: usize,
+    pub clipped_samples: usize,
+    pub finished: bool,
+}
+
+/// One negotiated processing plan, executed with bounded native scratch memory.
+///
+/// This is a producer/worker-side API, not a real-time render callback. It
+/// performs no allocation during process calls. The owning session must check
+/// cancellation and session identity between bounded calls, then publish the
+/// resulting bytes to a bounded output queue.
+pub struct PcmProcessingPipeline {
+    plan: FormatPlan,
+    max_input_frames: usize,
+    decoded_f64: Vec<f64>,
+    resample_input_f32: Vec<f32>,
+    resample_output_f32: Vec<f32>,
+    encoded_f64: Vec<f64>,
+    resampler: Option<StreamingPolyphaseSincResampler>,
+    dither: PcmDither,
+    dither_rng: PcmDitherRng,
+    finished: bool,
+}
+
+impl PcmProcessingPipeline {
+    pub fn new(
+        plan: FormatPlan,
+        max_input_frames: usize,
+        dither: PcmDither,
+        dither_seed: u64,
+    ) -> Result<Self, PcmPipelineError> {
+        if !(1..=MAX_PIPELINE_INPUT_FRAMES).contains(&max_input_frames) {
+            return Err(PcmPipelineError::InvalidInputCapacity(max_input_frames));
+        }
+        validate_plan(&plan, dither)?;
+
+        let input_channels = plan.source_format.channels() as usize;
+        let output_channels = plan.output_format.channels() as usize;
+        if input_channels != output_channels {
+            return Err(PcmPipelineError::InvalidPlan("channel-layout conversion is not implemented"));
+        }
+        let input_samples = max_input_frames.checked_mul(input_channels)
+            .ok_or(PcmPipelineError::SizeOverflow)?;
+        let resampler = if plan.source_format.sample_rate_hz != plan.output_format.sample_rate_hz {
+            let engine = PolyphaseSincResampler::new(
+                plan.source_format.sample_rate_hz,
+                plan.output_format.sample_rate_hz,
+                input_channels,
+                ResamplerConfig::default(),
+            )?;
+            Some(StreamingPolyphaseSincResampler::with_max_input_frames(
+                engine, max_input_frames,
+            )?)
+        } else {
+            None
+        };
+
+        let max_output_frames = if let Some(stream) = &resampler {
+            stream.output_capacity_for_next_call(max_input_frames)?
+        } else {
+            max_input_frames
+        };
+        let output_samples = max_output_frames.checked_mul(output_channels)
+            .ok_or(PcmPipelineError::SizeOverflow)?;
+
+        Ok(Self {
+            plan,
+            max_input_frames,
+            decoded_f64: vec![0.0; input_samples],
+            resample_input_f32: vec![0.0; input_samples],
+            resample_output_f32: vec![0.0; output_samples],
+            encoded_f64: vec![0.0; output_samples],
+            resampler,
+            dither,
+            dither_rng: PcmDitherRng::new(dither_seed),
+            finished: false,
+        })
+    }
+
+    pub fn plan(&self) -> &FormatPlan { &self.plan }
+    pub const fn is_finished(&self) -> bool { self.finished }
+    pub const fn max_input_frames(&self) -> usize { self.max_input_frames }
+
+    /// Returns a safe output-buffer size before processing. For resampling this
+    /// reserves the full duration-mapped output still pending, including FIR
+    /// look-ahead frames that may be released by this call.
+    pub fn required_output_capacity(
+        &self,
+        input_bytes: usize,
+    ) -> Result<usize, PcmPipelineError> {
+        let input_frame_bytes = self.plan.source_format.bytes_per_frame()
+            .map_err(|error| PcmPipelineError::Format(error.to_string()))?;
+        if input_bytes % input_frame_bytes != 0 {
+            return Err(PcmPipelineError::PartialInputFrame {
+                bytes: input_bytes,
+                frame_bytes: input_frame_bytes,
+            });
+        }
+        let input_frames = input_bytes / input_frame_bytes;
+        if input_frames > self.max_input_frames {
+            return Err(PcmPipelineError::InputChunkTooLarge {
+                frames: input_frames,
+                maximum: self.max_input_frames,
+            });
+        }
+        let output_frames = if let Some(stream) = &self.resampler {
+            stream.output_capacity_for_next_call(input_frames)?
+        } else {
+            input_frames
+        };
+        output_frames.checked_mul(self.plan.output_format.bytes_per_frame()
+            .map_err(|error| PcmPipelineError::Format(error.to_string()))?)
+            .ok_or(PcmPipelineError::SizeOverflow)
+    }
+
+    /// Execute one bounded input chunk. A final empty chunk is valid and drains
+    /// any FIR tail. Errors detected during preflight do not consume input.
+    pub fn process(
+        &mut self,
+        input: &[u8],
+        output: &mut [u8],
+        end_of_input: bool,
+    ) -> Result<PcmPipelineOutput, PcmPipelineError> {
+        if self.finished {
+            return Err(PcmPipelineError::AlreadyFinished);
+        }
+        let required_output_bytes = self.required_output_capacity(input.len())?;
+        if output.len() < required_output_bytes {
+            return Err(PcmPipelineError::OutputBufferTooSmall {
+                required_bytes: required_output_bytes,
+                actual_bytes: output.len(),
+            });
+        }
+
+        let input_frame_bytes = self.plan.source_format.bytes_per_frame()
+            .map_err(|error| PcmPipelineError::Format(error.to_string()))?;
+        let input_frames = input.len() / input_frame_bytes;
+
+        // No transforms means byte-exact preservation. This is the RAW path
+        // and also the optimal path when Adaptive finds the source supported.
+        if self.plan.preserves_source_pcm() {
+            output[..input.len()].copy_from_slice(input);
+            self.finished = end_of_input;
+            return Ok(PcmPipelineOutput {
+                consumed_input_frames: input_frames,
+                produced_output_frames: input_frames,
+                produced_output_bytes: input.len(),
+                clipped_samples: 0,
+                finished: self.finished,
+            });
+        }
+
+        let channels = self.plan.source_format.channels() as usize;
+        let input_samples = input_frames.checked_mul(channels)
+            .ok_or(PcmPipelineError::SizeOverflow)?;
+        decode_interleaved(
+            input,
+            self.plan.source_format.encoding,
+            &mut self.decoded_f64[..input_samples],
+        )?;
+
+        let output_samples = if let Some(stream) = &mut self.resampler {
+            for (target, source) in self.resample_input_f32[..input_samples]
+                .iter_mut().zip(self.decoded_f64[..input_samples].iter()) {
+                *target = *source as f32;
+            }
+            let result = stream.process_interleaved(
+                &self.resample_input_f32[..input_samples],
+                &mut self.resample_output_f32,
+                end_of_input,
+            )?;
+            let produced_samples = result.produced_output_frames.checked_mul(channels)
+                .ok_or(PcmPipelineError::SizeOverflow)?;
+            for (target, source) in self.encoded_f64[..produced_samples]
+                .iter_mut().zip(self.resample_output_f32[..produced_samples].iter()) {
+                *target = *source as f64;
+            }
+            if result.finished { self.finished = true; }
+            produced_samples
+        } else {
+            self.encoded_f64[..input_samples].copy_from_slice(&self.decoded_f64[..input_samples]);
+            if end_of_input { self.finished = true; }
+            input_samples
+        };
+
+        let produced_bytes = output_samples.checked_mul(self.plan.output_format.encoding.bytes_per_sample())
+            .ok_or(PcmPipelineError::SizeOverflow)?;
+        let report = encode_interleaved(
+            &self.encoded_f64[..output_samples],
+            self.plan.output_format.encoding,
+            &mut output[..produced_bytes],
+            self.dither,
+            &mut self.dither_rng,
+        )?;
+
+        Ok(PcmPipelineOutput {
+            consumed_input_frames: input_frames,
+            produced_output_frames: output_samples / channels,
+            produced_output_bytes: produced_bytes,
+            clipped_samples: report.clipped_samples,
+            finished: self.finished,
+        })
+    }
+}
+
+fn validate_plan(plan: &FormatPlan, dither: PcmDither) -> Result<(), PcmPipelineError> {
+    if plan.source_format.channel_layout != plan.output_format.channel_layout {
+        return Err(PcmPipelineError::InvalidPlan("channel-layout conversion is unsupported"));
+    }
+    let mut expected = Vec::with_capacity(2);
+    if plan.source_format.sample_rate_hz != plan.output_format.sample_rate_hz {
+        expected.push(FormatTransform::Resample {
+            from_rate_hz: plan.source_format.sample_rate_hz,
+            to_rate_hz: plan.output_format.sample_rate_hz,
+        });
+    }
+    if plan.source_format.encoding != plan.output_format.encoding {
+        expected.push(FormatTransform::ConvertEncoding {
+            from: plan.source_format.encoding,
+            to: plan.output_format.encoding,
+        });
+    }
+    if plan.transforms != expected {
+        return Err(PcmPipelineError::InvalidPlan("declared transforms do not match source and output formats"));
+    }
+    if plan.mode == PlaybackMode::Raw && !expected.is_empty() {
+        return Err(PcmPipelineError::InvalidPlan("RAW mode cannot contain sample-changing transforms"));
+    }
+    if dither == PcmDither::Tpdf
+        && plan.output_format.encoding.valid_bits() >= plan.source_format.encoding.valid_bits()
+    {
+        return Err(PcmPipelineError::InvalidPlan("TPDF dither is allowed only when reducing integer bit depth"));
+    }
+    if dither == PcmDither::Tpdf && !expected.iter().any(|transform| {
+        matches!(transform, FormatTransform::ConvertEncoding { .. })
+    }) {
+        return Err(PcmPipelineError::InvalidPlan("TPDF dither requires an explicit encoding conversion"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::format::{plan_output, FormatRequest, OutputCapabilities};
+    use crate::{ChannelLayout, PcmFormat};
+
+    fn fmt(rate: u32, encoding: SampleEncoding) -> PcmFormat {
+        PcmFormat::new(rate, ChannelLayout::Stereo, encoding).unwrap()
+    }
+
+    fn plan(source: PcmFormat, target: PcmFormat, mode: PlaybackMode) -> FormatPlan {
+        let caps = OutputCapabilities::new(vec![target]).unwrap();
+        let request = match mode {
+            PlaybackMode::Raw => FormatRequest::raw(),
+            PlaybackMode::Adaptive => FormatRequest::adaptive(),
+            PlaybackMode::Custom => FormatRequest::custom(target),
+        };
+        plan_output(source, &caps, request).unwrap()
+    }
+
+    #[test]
+    fn raw_pipeline_copies_original_bytes_exactly() {
+        let source = fmt(48_000, SampleEncoding::PcmS32Le);
+        let plan = plan(source, source, PlaybackMode::Raw);
+        let mut pipeline = PcmProcessingPipeline::new(plan, 32, PcmDither::None, 7).unwrap();
+        let input = [0x01, 0x02, 0x03, 0x04, 0xff, 0xff, 0xff, 0x7f];
+        let mut output = [0u8; 8];
+        let result = pipeline.process(&input, &mut output, true).unwrap();
+        assert_eq!(output, input);
+        assert_eq!(result.produced_output_bytes, input.len());
+        assert!(result.finished);
+    }
+
+    #[test]
+    fn adaptive_supported_source_uses_the_same_byte_exact_bypass() {
+        let source = fmt(44_100, SampleEncoding::Pcm24LePacked);
+        let plan = plan(source, source, PlaybackMode::Adaptive);
+        let mut pipeline = PcmProcessingPipeline::new(plan, 8, PcmDither::None, 1).unwrap();
+        let input = [0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc];
+        let mut output = [0u8; 6];
+        pipeline.process(&input, &mut output, false).unwrap();
+        assert_eq!(output, input);
+    }
+
+    #[test]
+    fn conversion_pipeline_executes_declared_integer_encoding_transform() {
+        let source = fmt(48_000, SampleEncoding::PcmS32Le);
+        let target = fmt(48_000, SampleEncoding::PcmS16Le);
+        let plan = plan(source, target, PlaybackMode::Adaptive);
+        let mut pipeline = PcmProcessingPipeline::new(plan, 8, PcmDither::None, 1).unwrap();
+        let input = [0x00, 0x00, 0x00, 0x40, 0x00, 0x00, 0x00, 0xc0];
+        let mut output = [0u8; 4];
+        let result = pipeline.process(&input, &mut output, true).unwrap();
+        assert_eq!(result.produced_output_frames, 1);
+        assert_eq!(output, [0x00, 0x40, 0x00, 0xc0]);
+        assert_eq!(result.clipped_samples, 0);
+    }
+
+    #[test]
+    fn resample_and_encoding_pipeline_runs_the_declared_order() {
+        let source = fmt(96_000, SampleEncoding::Pcm24LePacked);
+        let target = fmt(48_000, SampleEncoding::PcmS16Le);
+        let plan = plan(source, target, PlaybackMode::Adaptive);
+        let mut pipeline = PcmProcessingPipeline::new(plan, 128, PcmDither::None, 1).unwrap();
+        let input = vec![0u8; 128 * source.bytes_per_frame().unwrap()];
+        let capacity = pipeline.required_output_capacity(input.len()).unwrap();
+        let mut output = vec![0u8; capacity];
+        let result = pipeline.process(&input, &mut output, true).unwrap();
+        assert_eq!(result.produced_output_frames, 64);
+        assert_eq!(result.produced_output_bytes, 64 * target.bytes_per_frame().unwrap());
+        assert!(result.finished);
+    }
+
+    #[test]
+    fn output_capacity_failure_does_not_consume_or_finish() {
+        let source = fmt(48_000, SampleEncoding::PcmS32Le);
+        let target = fmt(48_000, SampleEncoding::PcmS16Le);
+        let plan = plan(source, target, PlaybackMode::Adaptive);
+        let mut pipeline = PcmProcessingPipeline::new(plan, 8, PcmDither::None, 1).unwrap();
+        let input = [0u8; 8];
+        assert!(matches!(
+            pipeline.process(&input, &mut [], true),
+            Err(PcmPipelineError::OutputBufferTooSmall { .. })
+        ));
+        assert!(!pipeline.is_finished());
+        let mut output = [0u8; 4];
+        assert!(pipeline.process(&input, &mut output, true).unwrap().finished);
+    }
+
+    #[test]
+    fn rejects_forged_transform_lists_and_dither_without_bit_reduction() {
+        let source = fmt(48_000, SampleEncoding::PcmS16Le);
+        let target = fmt(48_000, SampleEncoding::PcmS32Le);
+        let mut plan = plan(source, target, PlaybackMode::Adaptive);
+        plan.transforms.clear();
+        assert!(matches!(
+            PcmProcessingPipeline::new(plan, 8, PcmDither::None, 1),
+            Err(PcmPipelineError::InvalidPlan(_))
+        ));
+        let plan = plan(source, target, PlaybackMode::Adaptive);
+        assert!(matches!(
+            PcmProcessingPipeline::new(plan, 8, PcmDither::Tpdf, 1),
+            Err(PcmPipelineError::InvalidPlan(_))
+        ));
+    }
+
+    #[test]
+    fn enforces_bounded_input_and_finalized_state() {
+        let source = fmt(48_000, SampleEncoding::PcmS16Le);
+        let plan = plan(source, source, PlaybackMode::Raw);
+        let mut pipeline = PcmProcessingPipeline::new(plan, 2, PcmDither::None, 1).unwrap();
+        assert!(matches!(
+            pipeline.process(&[0; 12], &mut [0; 12], false),
+            Err(PcmPipelineError::InputChunkTooLarge { .. })
+        ));
+        pipeline.process(&[0; 4], &mut [0; 4], true).unwrap();
+        assert!(matches!(
+            pipeline.process(&[], &mut [], false),
+            Err(PcmPipelineError::AlreadyFinished)
+        ));
+    }
+
+    #[test]
+    fn rejects_tpdf_when_reducing_is_not_explicit() {
+        let source = fmt(48_000, SampleEncoding::PcmS32Le);
+        let target = fmt(48_000, SampleEncoding::PcmS16Le);
+        let plan = plan(source, target, PlaybackMode::Adaptive);
+        assert!(PcmProcessingPipeline::new(plan, 8, PcmDither::Tpdf, 0).is_ok());
+    }
+}

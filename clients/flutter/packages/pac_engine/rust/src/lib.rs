@@ -8,6 +8,7 @@
 
 pub mod format;
 pub mod pcm_convert;
+pub mod pipeline;
 pub mod resampler;
 pub mod source;
 pub mod wav;

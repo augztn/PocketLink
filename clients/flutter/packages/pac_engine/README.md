@@ -46,3 +46,7 @@ The streaming adapter is still a tested native primitive, not connected to Pocke
 ### Integer PCM conversion
 
 PAC now provides explicit signed little-endian 16-bit, packed 24-bit and 32-bit PCM conversion to/from normalized Float64 samples. The f64 intermediate preserves every signed 32-bit integer exactly when round-tripped without processing or dither. Encoding uses nearest rounding, saturates out-of-range samples and reports clipping. Optional TPDF dither is deterministic from a caller-owned seed and is never enabled implicitly. This conversion module is not used by RAW playback.
+
+### Unified PCM processing pipeline
+
+The bounded `PcmProcessingPipeline` executes a validated `FormatPlan`. RAW and already-compatible Adaptive plans copy source bytes unchanged. Processed plans decode signed integer PCM, perform stateful polyphase resampling when declared, then encode the negotiated output representation. TPDF dither is explicit and permitted only for a declared reduction in integer bit depth. Scratch buffers are preallocated, input chunks are bounded, and output capacity can be queried before a call. The pipeline is a native producer-worker primitive; it is not yet connected to the production MPV playback session or Android output backend.

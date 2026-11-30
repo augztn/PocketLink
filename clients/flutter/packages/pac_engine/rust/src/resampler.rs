@@ -410,6 +410,22 @@ impl StreamingPolyphaseSincResampler {
     pub const fn total_output_frames(&self) -> u64 { self.next_output_frame }
     pub const fn is_finished(&self) -> bool { self.finished }
 
+    /// Conservative output-frame capacity needed if this input chunk were
+    /// finalized immediately. This includes delayed frames retained for FIR
+    /// look-ahead, so callers can preflight output memory before consuming input.
+    pub fn output_capacity_for_next_call(
+        &self,
+        input_frames: usize,
+    ) -> Result<usize, ResamplerError> {
+        let total = self.total_input_frames
+            .checked_add(input_frames as u64)
+            .ok_or(ResamplerError::SizeOverflow)?;
+        let total = usize::try_from(total).map_err(|_| ResamplerError::SizeOverflow)?;
+        let target = self.resampler.output_frames_for(total)? as u64;
+        usize::try_from(target.saturating_sub(self.next_output_frame))
+            .map_err(|_| ResamplerError::SizeOverflow)
+    }
+
     /// Consume one interleaved f32 chunk and produce every output frame with
     /// enough right-hand FIR context. Mark the final chunk with end_of_input,
     /// or call with an empty chunk and true to drain the FIR tail.
