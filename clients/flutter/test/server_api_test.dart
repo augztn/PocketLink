@@ -470,7 +470,7 @@ void main() {
       expect(adapter.requests[1].queryParameters['path'], 'Movies/clip.mp4');
       expect(adapter.requests[3].data, containsPair('volume', 'usb1'));
       expect(adapter.requests[3].data, containsPair('name', 'New folder'));
-      expect(adapter.requests[4].queryParameters['name'], 'new.mp4');
+      expect(adapter.requests[4].data, containsPair('new_name', 'new.mp4'));
       api.close();
     });
 
