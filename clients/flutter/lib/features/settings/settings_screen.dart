@@ -632,7 +632,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'Browse / Music destination': 'browse music player shortcut music button navigation tab',
       },
       'music': {
-        'Audio Output': 'audio output dac usb dac hi res hi-res bit perfect bit-perfect sample rate bit depth pcm',
+        'Audio Lab': 'audio lab dac audio output usb dac hi res hi-res bit perfect bit-perfect sample rate bit depth pcm',
         'Now Playing & Mini-player': 'now playing player style mini player music button playback gestures shortcuts',
       },
       'discover': {
@@ -1742,8 +1742,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _section('Music', [
                     ListTile(
                       leading: const SettingsIcon(Icons.headphones_rounded),
-                      title: const Text('Audio Output'),
-                      subtitle: const Text('DAC capabilities, PCM formats and Android bit-perfect preference'),
+                      title: const Text('Audio Lab'),
+                      subtitle: const Text('Dedicated DAC controls, output formats and Android audio preferences'),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => _openCategory('audio-output'),
                     ),
