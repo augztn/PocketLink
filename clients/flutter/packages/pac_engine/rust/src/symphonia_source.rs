@@ -8,7 +8,7 @@
 use crate::source::{PcmSource, PcmSourceError};
 use crate::{ChannelLayout, PcmFormat, SampleEncoding};
 use std::convert::TryInto;
-use symphonia::core::audio::Audio;
+use symphonia::core::audio::{Audio, Channels, Position};
 use symphonia::core::codecs::audio::AudioDecoderOptions;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::io::{MediaSource, MediaSourceStream};
@@ -29,6 +29,7 @@ pub struct SymphoniaPcmReader {
     position_frames: u64,
     discard_frames: u64,
     pending_samples: Vec<i32>,
+    max_packet_frames: usize,
     pending_offset: usize,
     ended: bool,
 }
@@ -49,16 +50,30 @@ impl SymphoniaPcmReader {
             .ok_or_else(|| "selected track is not an audio track".to_string())?;
         let sample_rate = audio_params.sample_rate
             .ok_or_else(|| "audio track does not declare a sample rate".to_string())?;
-        let channel_count = audio_params.channels
-            .map(|channels| channels.count())
-            .ok_or_else(|| "audio track does not declare a channel layout".to_string())?;
-        let channel_layout = match channel_count {
-            1 => ChannelLayout::Mono,
-            2 => ChannelLayout::Stereo,
-            other => return Err(format!(
-                "PAC Symphonia adapter currently requires mono or stereo; track has {other} channels"
+        let channel_layout = match audio_params.channels.as_ref() {
+            Some(Channels::Positioned(positions)) if *positions == Position::FRONT_CENTER => {
+                ChannelLayout::Mono
+            }
+            Some(Channels::Positioned(positions))
+                if *positions == (Position::FRONT_LEFT | Position::FRONT_RIGHT) =>
+            {
+                ChannelLayout::Stereo
+            }
+            Some(channels) => return Err(format!(
+                "PAC Symphonia adapter requires positioned mono/stereo channels; found {channels:?}"
             )),
+            None => return Err("audio track does not declare a channel layout".into()),
         };
+        let channel_count = channel_layout.channels() as usize;
+        let max_packet_frames = audio_params.max_frames_per_packet
+            .unwrap_or(65_536)
+            .try_into()
+            .map_err(|_| "codec packet frame limit is too large for PAC".to_string())?;
+        if max_packet_frames == 0 || max_packet_frames > 65_536 {
+            return Err("codec packet exceeds PAC's bounded 65,536-frame decoder buffer".into());
+        }
+        let pending_capacity = max_packet_frames.checked_mul(channel_count)
+            .ok_or_else(|| "decoder sample buffer size overflow".to_string())?;
         let pcm_format = PcmFormat::new(sample_rate, channel_layout, SampleEncoding::PcmS32Le)
             .map_err(|error| error.to_string())?;
         let decoder = symphonia::default::get_codecs()
@@ -82,7 +97,8 @@ impl SymphoniaPcmReader {
             start_ts,
             position_frames: 0,
             discard_frames: 0,
-            pending_samples: Vec::new(),
+            pending_samples: Vec::with_capacity(pending_capacity),
+            max_packet_frames,
             pending_offset: 0,
             ended: false,
         })
@@ -106,15 +122,27 @@ impl SymphoniaPcmReader {
 
             let decoded = self.decoder.decode(&packet)
                 .map_err(|error| PcmSourceError::Decode(format!("codec packet decode failed: {error}")))?;
-            let channels = decoded.spec().channels.count();
+            let channels = decoded.spec().channels().count();
             if channels != self.pcm_format.channels() as usize {
                 return Err(PcmSourceError::Decode(
                     "decoded channel layout changed; PAC requires an explicit layout renegotiation".into()
                 ));
             }
 
+            if decoded.frames() > self.max_packet_frames {
+                return Err(PcmSourceError::Decode(
+                    "codec emitted a packet larger than PAC's preallocated decoder buffer".into()
+                ));
+            }
+            let sample_count = decoded.samples_interleaved();
+            if sample_count > self.pending_samples.capacity() {
+                return Err(PcmSourceError::Decode(
+                    "codec emitted more samples than PAC's preallocated decoder buffer".into()
+                ));
+            }
             self.pending_samples.clear();
-            decoded.copy_to_vec_interleaved(&mut self.pending_samples);
+            self.pending_samples.resize(sample_count, 0);
+            decoded.copy_to_slice_interleaved(&mut self.pending_samples[..]);
             self.pending_offset = 0;
             if !self.pending_samples.is_empty() {
                 return Ok(true);
@@ -208,9 +236,13 @@ impl PcmSource for SymphoniaPcmReader {
         while written_frames < requested_frames {
             if self.pending_offset < self.pending_samples.len() {
                 let available_samples = self.pending_samples.len() - self.pending_offset;
+                if available_samples % channels != 0 {
+                    return Err(PcmSourceError::Decode("decoder returned a partial PCM frame".into()));
+                }
                 let available_frames = available_samples / channels;
                 if self.discard_frames > 0 {
-                    let discarded = available_frames.min(self.discard_frames as usize);
+                    let discard_limit = self.discard_frames.min(usize::MAX as u64) as usize;
+                    let discarded = available_frames.min(discard_limit);
                     self.pending_offset += discarded * channels;
                     self.discard_frames -= discarded as u64;
                     self.position_frames = self.position_frames
