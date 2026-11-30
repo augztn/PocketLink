@@ -25,7 +25,7 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
     private val generation = AtomicLong(0)
 
     @Synchronized
-    fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int) {
+    override fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int) {
         stop()
         val config = PacAudioTrackFormat.resolve(
             sampleRateHz = sampleRateHz,
@@ -75,14 +75,14 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
     }
 
     @Synchronized
-    fun play() {
+    override fun play() {
         val track = checkNotNull(audioTrack) { "PAC AudioTrack is not prepared." }
         track.play()
         playing = true
     }
 
     @Synchronized
-    fun pause() {
+    override fun pause() {
         val track = audioTrack ?: return
         playing = false
         track.pause()
@@ -92,7 +92,7 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
      * Writes one complete PCM block. Uses non-blocking writes so pause/stop
      * can invalidate a pending write instead of waiting on a paused sink.
      */
-    fun write(pcm: ByteBuffer): Int {
+    override fun write(pcm: ByteBuffer): Int {
         require(pcm.isDirect) { "PAC AudioTrack requires a direct PCM buffer." }
         val track = checkNotNull(audioTrack) { "PAC AudioTrack is not prepared." }
         if (!playing) {
@@ -128,7 +128,7 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
     }
 
     @Synchronized
-    fun stop() {
+    override fun stop() {
         playing = false
         generation.incrementAndGet()
         val track = audioTrack
