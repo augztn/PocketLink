@@ -77,7 +77,9 @@ Network buffering uses bounded byte windows, read-ahead, retry budgets and cance
 
 ### 3. Decoder registry
 
-Container/codec probing is separate from decoder instances. Decoder output declares the actual decoded format and timestamps. Initial target codecs: FLAC, WAV/PCM, AIFF, MP3, AAC, ALAC, Opus, Vorbis and supported WavPack profiles, subject to licensing and Android ABI support. DSD containers (DSF/DFF/WavPack DSD) are a separate capability path; do not advertise native DSD merely because a parser recognizes the file.
+Container/codec probing is separate from decoder instances. Decoder output declares the actual decoded format and timestamps.
+
+Current implementation: a signature-based registry opens RIFF/WAVE integer PCM (S16, packed S24, S32) and uncompressed AIFF integer PCM (S16, packed S24, S32). AIFF samples are converted from big-endian to the PAC little-endian PCM contract in caller-owned buffers. AIFC/compressed AIFF and all compressed audio codecs remain unsupported. These readers are native source adapters, not a complete decoder stack. Initial target codecs: FLAC, WAV/PCM, AIFF, MP3, AAC, ALAC, Opus, Vorbis and supported WavPack profiles, subject to licensing and Android ABI support. DSD containers (DSF/DFF/WavPack DSD) are a separate capability path; do not advertise native DSD merely because a parser recognizes the file.
 
 Decoder errors include unsupported codec/profile, corrupt packet, truncated stream, authentication failure and I/O timeout. Each decoder must support cancellation and bounded memory. Decoder threads never own the hardware output device.
 
