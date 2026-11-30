@@ -15,8 +15,8 @@ on:
   pull_request:
     paths:
       - "clients/flutter/**"
+      - "server/**"
       - ".github/workflows/flutter.yml"
-      - "server/requirements-saf.txt"
   workflow_dispatch:
   schedule:
     - cron: '30 2 * * 0'
@@ -177,11 +177,30 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - name: Run Flutter unit and widget test shard
-        run: flutter test --total-shards=3 --shard-index=${{ matrix.shard }}
+        run: |
+          set -o pipefail
+          flutter test --total-shards=3 --shard-index=${{ matrix.shard }} --reporter=expanded 2>&1 | tee "${RUNNER_TEMP}/flutter-test-shard-${{ matrix.shard }}.log"
+      - name: Add test result summary
+        if: always()
+        run: |
+          echo "### Flutter test shard ${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "${RUNNER_TEMP}/flutter-test-shard-${{ matrix.shard }}.log" ]; then
+            tail -n 80 "${RUNNER_TEMP}/flutter-test-shard-${{ matrix.shard }}.log" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Test log was not created." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload Flutter test log
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: Flutter-Test-Log-Shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/flutter-test-shard-${{ matrix.shard }}.log
+          if-no-files-found: warn
+          retention-days: 7
 
   linux-appimage:
     needs: refresh-pub-dependencies
-    if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
+    if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v')) && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Linux AppImage Build
     runs-on: ubuntu-26.04
     timeout-minutes: 45
@@ -637,7 +656,7 @@ jobs:
       - name: Run native Android unit tests
         run: cd android && ./gradlew :pocketlink_saf:testDebugUnitTest
       - name: Enable KVM acceleration for Android emulator
-        if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v')
         run: |
           if [ ! -e /dev/kvm ]; then
             echo "::error::KVM device is unavailable on this runner"
