@@ -428,24 +428,33 @@ fn parse_dst_sound_data<'a>(
                 if size != 4 {
                     return Err(DsdContainerError::InvalidChunk("DSTC CRC size"));
                 }
-                let frame = frames
-                    .last_mut()
-                    .ok_or(DsdContainerError::InvalidChunk("DSTC without preceding DSTF"))?;
+                let frame = frames.last_mut().ok_or(DsdContainerError::InvalidChunk(
+                    "DSTC without preceding DSTF",
+                ))?;
                 if frame.expected_crc32.is_some() {
                     return Err(DsdContainerError::InvalidChunk("duplicate DSTC for frame"));
                 }
                 frame.expected_crc32 = Some(read_u32_be(bytes, data_start)?);
             }
-            _ => return Err(DsdContainerError::InvalidChunk("unsupported DST local chunk")),
+            _ => {
+                return Err(DsdContainerError::InvalidChunk(
+                    "unsupported DST local chunk",
+                ))
+            }
         }
         offset = chunk_end;
     }
     if frames.len() != declared_frames as usize {
         return Err(DsdContainerError::InvalidChunk("DST frame count mismatch"));
     }
-    let crc_frames = frames.iter().filter(|frame| frame.expected_crc32.is_some()).count();
+    let crc_frames = frames
+        .iter()
+        .filter(|frame| frame.expected_crc32.is_some())
+        .count();
     if crc_frames != 0 && crc_frames != frames.len() {
-        return Err(DsdContainerError::InvalidChunk("incomplete DSTC checksum set"));
+        return Err(DsdContainerError::InvalidChunk(
+            "incomplete DSTC checksum set",
+        ));
     }
     Ok((frame_rate, frames))
 }
@@ -608,20 +617,24 @@ mod tests {
         assert_eq!(parsed.dst_frames[0].expected_crc32, None);
     }
 
-
     #[test]
     fn parses_interleaved_dstc_checksum() {
         let mut bytes = dsdiff_fixture(b"DST ");
-        let dst_chunk = bytes.windows(4).rposition(|window| window == b"DST ").unwrap();
-        let frame_chunk = bytes.windows(4).position(|window| window == b"DSTF").unwrap();
+        let dst_chunk = bytes
+            .windows(4)
+            .rposition(|window| window == b"DST ")
+            .unwrap();
+        let frame_chunk = bytes
+            .windows(4)
+            .position(|window| window == b"DSTF")
+            .unwrap();
         let crc_chunk = [
             b'D', b'S', b'T', b'C', 0, 0, 0, 0, 0, 0, 0, 4, 0x12, 0x34, 0x56, 0x78,
         ];
         let insert_at = frame_chunk + 16;
         bytes.splice(insert_at..insert_at, crc_chunk);
         let old_size = read_u64_be(&bytes, dst_chunk + 4).unwrap();
-        bytes[dst_chunk + 4..dst_chunk + 12]
-            .copy_from_slice(&(old_size + 16).to_be_bytes());
+        bytes[dst_chunk + 4..dst_chunk + 12].copy_from_slice(&(old_size + 16).to_be_bytes());
         let form_size = (bytes.len() - 12) as u64;
         bytes[4..12].copy_from_slice(&form_size.to_be_bytes());
 
@@ -632,7 +645,10 @@ mod tests {
     #[test]
     fn rejects_dst_frame_count_and_rate_mismatches() {
         let mut wrong_count = dsdiff_fixture(b"DST ");
-        let frte = wrong_count.windows(4).position(|window| window == b"FRTE").unwrap();
+        let frte = wrong_count
+            .windows(4)
+            .position(|window| window == b"FRTE")
+            .unwrap();
         wrong_count[frte + 12..frte + 16].copy_from_slice(&2u32.to_be_bytes());
         assert!(matches!(
             DsdContainer::parse(&wrong_count),
@@ -640,7 +656,10 @@ mod tests {
         ));
 
         let mut wrong_rate = dsdiff_fixture(b"DST ");
-        let frte = wrong_rate.windows(4).position(|window| window == b"FRTE").unwrap();
+        let frte = wrong_rate
+            .windows(4)
+            .position(|window| window == b"FRTE")
+            .unwrap();
         wrong_rate[frte + 16..frte + 18].copy_from_slice(&60u16.to_be_bytes());
         assert!(matches!(
             DsdContainer::parse(&wrong_rate),
@@ -662,16 +681,20 @@ mod tests {
         ];
         bytes.extend_from_slice(&second_frame);
         let old_size = read_u64_be(&bytes, dst_chunk + 4).unwrap();
-        bytes[dst_chunk + 4..dst_chunk + 12]
-            .copy_from_slice(&(old_size + 32).to_be_bytes());
+        bytes[dst_chunk + 4..dst_chunk + 12].copy_from_slice(&(old_size + 32).to_be_bytes());
         let form_size = (bytes.len() - 12) as u64;
         bytes[4..12].copy_from_slice(&form_size.to_be_bytes());
-        let frte = bytes.windows(4).position(|window| window == b"FRTE").unwrap();
+        let frte = bytes
+            .windows(4)
+            .position(|window| window == b"FRTE")
+            .unwrap();
         bytes[frte + 12..frte + 16].copy_from_slice(&2u32.to_be_bytes());
 
         assert!(matches!(
             DsdContainer::parse(&bytes),
-            Err(DsdContainerError::InvalidChunk("incomplete DSTC checksum set"))
+            Err(DsdContainerError::InvalidChunk(
+                "incomplete DSTC checksum set"
+            ))
         ));
     }
 
