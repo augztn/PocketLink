@@ -83,7 +83,7 @@ impl SymphoniaPcmReader {
 
         let track_id = track.id;
         // Symphonia uses zero when a track duration is not known; do not expose that as an exact zero-length stream.
-        let total_frames = (track.num_frames > 0).then_some(track.num_frames);
+        let total_frames = track.num_frames.filter(|frames| *frames > 0);
         let start_ts = track.start_ts;
         let time_base = track.time_base
             .or_else(|| TimeBase::try_from_recip(sample_rate))
