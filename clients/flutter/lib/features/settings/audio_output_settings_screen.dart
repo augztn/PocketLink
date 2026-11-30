@@ -174,6 +174,35 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
               _value('Channel counts', status.channelCountLabel),
             ],
           ]),
+          if (status?.usbDacAvailable == true) ...[
+            const SizedBox(height: 20),
+            SettingsSectionHeader('USB DAC identification'),
+            SettingsGroupCard(children: [
+              if (status?.usbManufacturer != null)
+                _value('Manufacturer', status!.usbManufacturer!),
+              if (status?.usbVendorId != null && status?.usbProductId != null)
+                _value(
+                  'USB vendor / product ID',
+                  '${status!.usbVendorId!.toRadixString(16).padLeft(4, '0').toUpperCase()}:${status.usbProductId!.toRadixString(16).padLeft(4, '0').toUpperCase()}',
+                ),
+              if (status?.usbUacVersion != null)
+                _value('USB Audio Class', 'UAC ${status!.usbUacVersion}'),
+              if (status?.usbAudioInterfaceCount != null)
+                _value('Audio interfaces', '${status!.usbAudioInterfaceCount}'),
+              if (status?.usbStreamingInterfaceCount != null)
+                _value('Streaming interfaces', '${status!.usbStreamingInterfaceCount}'),
+              if (status?.usbStreamingEndpointCount != null)
+                _value('Streaming endpoints', '${status!.usbStreamingEndpointCount}'),
+              if (status?.usbMaxPowerMa != null)
+                _value('USB declared power', '${status!.usbMaxPowerMa} mA'),
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text(
+                  'Read from Android USB descriptors. This identifies the DAC but does not mean PocketLink has exclusive access or is streaming directly to it.',
+                ),
+              ),
+            ]),
+          ],
           const SizedBox(height: 20),
           SettingsSectionHeader('Playback driver'),
           SettingsGroupCard(children: [
