@@ -388,10 +388,8 @@ mod channel_layout_tests {
 
     #[test]
     fn accepts_rear_and_side_5_1_layouts() {
-        let common = Position::FRONT_LEFT
-            | Position::FRONT_RIGHT
-            | Position::FRONT_CENTER
-            | Position::LFE1;
+        let common =
+            Position::FRONT_LEFT | Position::FRONT_RIGHT | Position::FRONT_CENTER | Position::LFE1;
         assert_eq!(
             channel_layout_for(&Channels::Positioned(
                 common | Position::REAR_LEFT | Position::REAR_RIGHT
