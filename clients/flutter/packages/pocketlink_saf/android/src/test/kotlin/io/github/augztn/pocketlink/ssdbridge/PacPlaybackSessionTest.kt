@@ -1,0 +1,130 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import java.io.Closeable
+import java.nio.ByteBuffer
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PacPlaybackSessionTest {
+    @Test
+    fun rendersPcmUntilEndOfStreamAndReleasesResources() {
+        val output = RecordingOutput()
+        val decoder = RecordingDecoder(blocksBeforeEof = 2)
+        val completed = CountDownLatch(1)
+        val session = PacPlaybackSession(
+            output = output,
+            decoderFactory = { decoder },
+            onCompleted = { completed.countDown() },
+        )
+
+        session.start("test-audio")
+        assertTrue(completed.await(2, TimeUnit.SECONDS))
+
+        assertEquals(PacPlaybackSession.State.COMPLETED, session.state)
+        assertEquals(2, output.writeCount.get())
+        assertEquals(1, output.prepareCount.get())
+        assertEquals(1, output.stopCount.get())
+        assertTrue(decoder.closed)
+    }
+
+    @Test
+    fun outputFailureInvalidatesSessionAndClosesDecoder() {
+        val output = RecordingOutput().apply { failWrite = true }
+        val decoder = RecordingDecoder(blocksBeforeEof = 1)
+        val failed = CountDownLatch(1)
+        val session = PacPlaybackSession(
+            output = output,
+            decoderFactory = { decoder },
+            onFailure = { failed.countDown() },
+        )
+
+        session.start("test-audio")
+        assertTrue(failed.await(2, TimeUnit.SECONDS))
+
+        assertEquals(PacPlaybackSession.State.FAILED, session.state)
+        assertEquals(1, output.stopCount.get())
+        assertTrue(decoder.closed)
+    }
+
+    @Test
+    fun stopCancelsRendererAndClosesDecoder() {
+        val output = RecordingOutput().apply { blockWrites = true }
+        val decoder = RecordingDecoder(blocksBeforeEof = 10)
+        val session = PacPlaybackSession(output = output, decoderFactory = { decoder })
+
+        session.start("test-audio")
+        assertTrue(output.writeEntered.await(2, TimeUnit.SECONDS))
+        session.stop()
+
+        assertEquals(PacPlaybackSession.State.STOPPED, session.state)
+        assertTrue(decoder.closed)
+        assertFalse(output.playing)
+    }
+
+    private class RecordingDecoder(
+        private val blocksBeforeEof: Int,
+    ) : PacPlaybackDecoder {
+        override val sampleRateHz = 48_000
+        override val channelCount = 2
+        override val encodingCode = 4
+        private var blocksRead = 0
+        @Volatile var closed = false
+            private set
+
+        override fun readInto(buffer: ByteBuffer): Int {
+            if (blocksRead >= blocksBeforeEof) return 0
+            blocksRead++
+            buffer.clear()
+            buffer.put(ByteArray(16))
+            buffer.flip()
+            return 16
+        }
+
+        override fun close() { closed = true }
+    }
+
+    private class RecordingOutput : PacPlaybackOutput {
+        val writeCount = AtomicInteger()
+        val prepareCount = AtomicInteger()
+        val stopCount = AtomicInteger()
+        val writeEntered = CountDownLatch(1)
+        @Volatile var playing = false
+        @Volatile var failWrite = false
+        @Volatile var blockWrites = false
+
+        override fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int) {
+            assertEquals(48_000, sampleRateHz)
+            assertEquals(2, channelCount)
+            assertEquals(4, encodingCode)
+            prepareCount.incrementAndGet()
+        }
+
+        override fun play() { playing = true }
+        override fun pause() { playing = false }
+
+        override fun write(pcm: ByteBuffer): Int {
+            writeEntered.countDown()
+            if (failWrite) throw IllegalStateException("simulated output failure")
+            if (blockWrites) {
+                while (playing && !Thread.currentThread().isInterrupted) Thread.sleep(2)
+                throw InterruptedException("simulated output cancellation")
+            }
+            val bytes = pcm.remaining()
+            pcm.position(pcm.limit())
+            writeCount.incrementAndGet()
+            return bytes
+        }
+
+        override fun stop() {
+            playing = false
+            stopCount.incrementAndGet()
+        }
+
+        override fun close() = stop()
+    }
+}
