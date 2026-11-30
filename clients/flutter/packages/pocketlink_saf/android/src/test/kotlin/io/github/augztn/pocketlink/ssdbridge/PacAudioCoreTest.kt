@@ -78,6 +78,24 @@ class PacAudioCoreTest {
     }
 
     @Test
+    fun failedStopStillInvalidatesEngineState() {
+        val output = RecordingOutput()
+        val engine = PacAudioCore(output)
+        val format = PacPcmFormat(
+            sampleRateHz = 48_000,
+            channelCount = 2,
+            encoding = PacPcmFormat.Encoding.PCM_S16_LE,
+        )
+        engine.prepare(format)
+        engine.play()
+        output.failStop = true
+
+        assertThrows(IllegalStateException::class.java) { engine.stop() }
+        assertEquals(PacAudioEngineState.STOPPED, engine.state)
+        assertEquals(null, engine.activeFormat)
+    }
+
+    @Test
     fun engineEnforcesPreparePlayPauseStopLifecycle() {
         val output = RecordingOutput()
         val engine = PacAudioCore(output)
@@ -118,6 +136,7 @@ class PacAudioCoreTest {
         var writeCount = 0
         var lastWriteBytes = 0
         var failStart = false
+        var failStop = false
 
         override fun start(format: PacPcmFormat) {
             if (failStart) throw IllegalStateException("start failed")
@@ -137,6 +156,7 @@ class PacAudioCoreTest {
         override fun stop() {
             activeFormat = null
             stopCount++
+            if (failStop) throw IllegalStateException("stop failed")
         }
     }
 }
