@@ -42,3 +42,7 @@ This is a bounded-memory block primitive, not yet a streaming playback node. The
 PAC now includes a stateful streaming adapter that retains FIR history and fractional phase across arbitrary chunk boundaries. It uses a bounded preallocated staging buffer, accepts caller-owned output buffers, rejects oversized chunks and insufficient output capacity without consuming input, and drains the final FIR tail when the caller marks end-of-stream. Equal-rate operation bypasses the FIR and preserves samples exactly. Cancellation is checked by the owning session worker between bounded calls; the adapter does not own session policy.
 
 The streaming adapter is still a tested native primitive, not connected to PocketLink's production playback graph. Production integration remains gated on format-plan authorization, cancellation/epoch wiring, decoder coverage and output-backend validation.
+
+### Integer PCM conversion
+
+PAC now provides explicit signed little-endian 16-bit, packed 24-bit and 32-bit PCM conversion to/from normalized Float64 samples. The f64 intermediate preserves every signed 32-bit integer exactly when round-tripped without processing or dither. Encoding uses nearest rounding, saturates out-of-range samples and reports clipping. Optional TPDF dither is deterministic from a caller-owned seed and is never enabled implicitly. This conversion module is not used by RAW playback.

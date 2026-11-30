@@ -216,3 +216,7 @@ The current primitive is intentionally a complete-block operation, not a live st
 The streaming polyphase FIR adapter retains fractional phase and FIR history across input chunk boundaries. It preallocates a bounded staging buffer at construction, limits each input chunk, writes into caller-owned output memory, and does not consume input when output capacity is insufficient. The final input call explicitly drains the output-duration tail. Equal-rate processing bypasses filtering and is sample-exact.
 
 The adapter is a native DSP primitive only. A session worker must check cancellation and session epoch between calls, and the format planner must explicitly authorize resampling before the adapter is inserted into the processing graph. It is not a render-callback API: source I/O, decoding, cancellation coordination and queue publication remain outside the real-time output callback.
+
+## Integer PCM conversion and quantization
+
+The integer PCM conversion stage supports signed little-endian 16-bit, packed 24-bit and 32-bit samples. Its normalized Float64 representation can round-trip all signed 32-bit integer values exactly when no processing or dither is applied. Encoding uses explicit nearest rounding and saturation, reports clipped samples, and offers opt-in TPDF dither with deterministic caller-owned PRNG state. Dither remains disabled by default and must never be silently inserted into RAW mode. This primitive is separate from the current Float32 resampler; any graph edge between them must explicitly declare the precision change.
