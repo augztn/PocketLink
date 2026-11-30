@@ -180,7 +180,7 @@ mod tests {
     fn fixture() -> Vec<u8> {
         // 1-channel, 1-frame, 16-bit, 44.1 kHz AIFF.
         let mut v = Vec::new();
-        v.extend_from_slice(b"FORM"); v.extend_from_slice(&38u32.to_be_bytes()); v.extend_from_slice(b"AIFF");
+        v.extend_from_slice(b"FORM"); v.extend_from_slice(&48u32.to_be_bytes()); v.extend_from_slice(b"AIFF");
         v.extend_from_slice(b"COMM"); v.extend_from_slice(&18u32.to_be_bytes());
         v.extend_from_slice(&1u16.to_be_bytes()); v.extend_from_slice(&1u32.to_be_bytes()); v.extend_from_slice(&16u16.to_be_bytes());
         v.extend_from_slice(&[0x40,0x0e,0xac,0x44,0,0,0,0,0,0]);
