@@ -366,3 +366,56 @@ impl PcmSource for SymphoniaPcmReader {
         Ok(written_frames)
     }
 }
+
+#[cfg(test)]
+mod channel_layout_tests {
+    use super::*;
+
+    #[test]
+    fn accepts_mono_and_stereo_position_masks() {
+        assert_eq!(channel_layout_for(&Channels::FRONT_CENTER.into()).unwrap(), ChannelLayout::Mono);
+        assert_eq!(
+            channel_layout_for(&(Position::FRONT_LEFT | Position::FRONT_RIGHT).into()).unwrap(),
+            ChannelLayout::Stereo
+        );
+    }
+
+    #[test]
+    fn accepts_rear_and_side_5_1_layouts() {
+        let common = Position::FRONT_LEFT
+            | Position::FRONT_RIGHT
+            | Position::FRONT_CENTER
+            | Position::LFE1;
+        assert_eq!(
+            channel_layout_for(&(common | Position::REAR_LEFT | Position::REAR_RIGHT).into()).unwrap(),
+            ChannelLayout::Surround5_1
+        );
+        assert_eq!(
+            channel_layout_for(&(common | Position::SIDE_LEFT | Position::SIDE_RIGHT).into()).unwrap(),
+            ChannelLayout::Surround5_1Side
+        );
+    }
+
+    #[test]
+    fn accepts_7_1_and_rejects_unmapped_layouts() {
+        let common = Position::FRONT_LEFT
+            | Position::FRONT_RIGHT
+            | Position::FRONT_CENTER
+            | Position::LFE1;
+        let seven_one = common
+            | Position::REAR_LEFT
+            | Position::REAR_RIGHT
+            | Position::SIDE_LEFT
+            | Position::SIDE_RIGHT;
+        assert_eq!(
+            channel_layout_for(&seven_one.into()).unwrap(),
+            ChannelLayout::Surround7_1
+        );
+        assert!(channel_layout_for(&(Position::FRONT_LEFT | Position::SIDE_LEFT).into()).is_err());
+    }
+
+    #[test]
+    fn rejects_discrete_channel_layouts() {
+        assert!(channel_layout_for(&Channels::Discrete(6)).is_err());
+    }
+}
