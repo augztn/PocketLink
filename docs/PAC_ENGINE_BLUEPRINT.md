@@ -160,7 +160,7 @@ No source code from Flick, Mornye, Timbre, miniaudio_player or BitChord is copie
 
 1. Implemented: pure-Rust PCM type model (signed LE 16/24-packed/32-bit, mono/stereo/5.1/7.1 channel order), frame validation and session epoch/state machine. CI validation pending for the latest change.
 2. Implemented: fixed-capacity SPSC PCM byte queue using rtrb, with complete-frame writes, non-blocking reads into caller-owned buffers, overflow rejection and session-token validation. Queue tests are included; CI validation pending.
-3. Add decoder/source interfaces and local WAV test decoder, then codec adapters.
+3. Implemented initial source milestone: zero-copy RIFF/WAVE PCM parser for signed 16/24-packed/32-bit data, including extensible channel masks and strict chunk/frame validation. Next: a seekable PCM source reader contract and deterministic WAV read/seek tests, then codec adapters.
 4. Build Android-managed backend through a PAC-owned FFI plugin and test audio focus/background lifecycle.
 5. Add USB descriptor parser and negotiation model with fixture-driven tests before physical hardware.
 6. Implement USB permission/interface/transfer lifecycle, then hardware matrix tests.
@@ -170,6 +170,6 @@ No source code from Flick, Mornye, Timbre, miniaudio_player or BitChord is copie
 
 ## Current limitations
 
-The repository now has a Rust PCM contract with explicit channel layouts, output-session epochs and a bounded SPSC PCM ring, plus a Kotlin AudioTrack scaffold. It still does not contain a decoder, real-time render scheduler/callback, PAC FFI plugin, Rust-owned Android output backend, direct USB transport or verified hardware signal path. The queue is a transport primitive, not a complete render pipeline. This architecture is the target, not a claim that playback is operational.
+The repository now has a Rust PCM contract with explicit channel layouts, output-session epochs, a bounded SPSC PCM ring and a zero-copy RIFF/WAVE PCM parser for supported signed integer formats, plus a Kotlin AudioTrack scaffold. The WAV parser validates metadata and borrows PCM payload bytes; it is not yet a general codec decoder or integrated playback source. The repository still lacks a seekable source-reader contract, real-time render scheduler/callback, PAC FFI plugin, Rust-owned Android output backend, direct USB transport and verified hardware signal path. The queue is a transport primitive, not a complete render pipeline. This architecture is the target, not a claim that playback is operational.
 
 **Developed by Augztn — PocketLink Audio Core (PAC).**
