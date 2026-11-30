@@ -275,7 +275,12 @@ class PacAudioCore(
 
     @Synchronized
     fun stop() {
-        output.stop()
-        state = PacAudioEngineState.STOPPED
+        // Invalidate the logical session even when the platform backend reports
+        // a teardown error. Callers must never observe PLAYING after stop fails.
+        try {
+            output.stop()
+        } finally {
+            state = PacAudioEngineState.STOPPED
+        }
     }
 }
