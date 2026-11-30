@@ -6,6 +6,9 @@
 
 use crate::aiff::{AiffError, AiffPcmReader, AiffPcmSource};
 use crate::source::{PcmSource, PcmSourceError};
+use crate::symphonia_source::SymphoniaPcmReader;
+use symphonia::core::io::MediaSource;
+use std::io::Cursor;
 use crate::wav::{WavError, WavPcmReader, WavPcmSource};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -13,6 +16,7 @@ pub enum AudioOpenError {
     UnsupportedContainer,
     Wav(WavError),
     Aiff(AiffError),
+    Symphonia(String),
 }
 
 impl std::fmt::Display for AudioOpenError {
@@ -21,6 +25,7 @@ impl std::fmt::Display for AudioOpenError {
             Self::UnsupportedContainer => write!(f, "unsupported audio container; no PAC decoder is registered"),
             Self::Wav(error) => write!(f, "WAVE decoder rejected the source: {error}"),
             Self::Aiff(error) => write!(f, "AIFF decoder rejected the source: {error}"),
+            Self::Symphonia(error) => write!(f, "Symphonia decoder rejected the source: {error}"),
         }
     }
 }
@@ -31,6 +36,7 @@ impl std::error::Error for AudioOpenError {}
 pub enum AudioSource<'a> {
     Wav(WavPcmReader<'a>),
     Aiff(AiffPcmReader<'a>),
+    Symphonia(SymphoniaPcmReader),
 }
 
 impl AudioSource<'_> {
@@ -38,6 +44,7 @@ impl AudioSource<'_> {
         match self {
             Self::Wav(_) => "RIFF/WAVE",
             Self::Aiff(_) => "FORM/AIFF",
+            Self::Symphonia(_) => "Symphonia",
         }
     }
 }
@@ -47,6 +54,7 @@ impl PcmSource for AudioSource<'_> {
         match self {
             Self::Wav(source) => source.format(),
             Self::Aiff(source) => source.format(),
+            Self::Symphonia(source) => source.format(),
         }
     }
 
@@ -54,6 +62,7 @@ impl PcmSource for AudioSource<'_> {
         match self {
             Self::Wav(source) => source.total_frames(),
             Self::Aiff(source) => source.total_frames(),
+            Self::Symphonia(source) => source.total_frames(),
         }
     }
 
@@ -61,6 +70,7 @@ impl PcmSource for AudioSource<'_> {
         match self {
             Self::Wav(source) => source.position_frames(),
             Self::Aiff(source) => source.position_frames(),
+            Self::Symphonia(source) => source.position_frames(),
         }
     }
 
@@ -68,6 +78,7 @@ impl PcmSource for AudioSource<'_> {
         match self {
             Self::Wav(source) => source.seek_frame(frame),
             Self::Aiff(source) => source.seek_frame(frame),
+            Self::Symphonia(source) => source.seek_frame(frame),
         }
     }
 
@@ -75,8 +86,18 @@ impl PcmSource for AudioSource<'_> {
         match self {
             Self::Wav(source) => source.read_frames(destination),
             Self::Aiff(source) => source.read_frames(destination),
+            Self::Symphonia(source) => source.read_frames(destination),
         }
     }
+}
+
+/// Open a seekable media source without loading the entire file into memory.
+/// This is the preferred entry point for local files and SAF-backed readers.
+pub fn open_audio_reader<R: MediaSource + 'static>(
+    reader: R,
+) -> Result<AudioSource<'static>, AudioOpenError> {
+    let source = SymphoniaPcmReader::open(reader).map_err(AudioOpenError::Symphonia)?;
+    Ok(AudioSource::Symphonia(source))
 }
 
 /// Open audio using signature-based dispatch. File extensions are deliberately
@@ -91,13 +112,16 @@ pub fn open_audio(bytes: &[u8]) -> Result<AudioSource<'_>, AudioOpenError> {
         let source = WavPcmSource::parse(bytes).map_err(AudioOpenError::Wav)?;
         return Ok(AudioSource::Wav(source.into_reader()));
     }
-    Err(AudioOpenError::UnsupportedContainer)
+    let reader = SymphoniaPcmReader::open(Cursor::new(bytes.to_vec()))
+        .map_err(AudioOpenError::Symphonia)?;
+    Ok(AudioSource::Symphonia(reader))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{ChannelLayout, SampleEncoding};
+    use std::io::Cursor;
 
     fn pcm_wav() -> Vec<u8> {
         let samples = [0x34u8, 0x12, 0xcc, 0xed];
@@ -159,10 +183,34 @@ mod tests {
 
     #[test]
     fn rejects_unknown_containers_instead_of_guessing_from_extensions() {
-        assert!(matches!(
-            open_audio(b"fLaC\0\0\00"),
-            Err(AudioOpenError::UnsupportedContainer)
-        ));
+        assert!(matches!(open_audio(b"not an audio file"), Err(AudioOpenError::Symphonia(_))));
+    }
+
+    #[test]
+    fn symphonia_reader_decodes_pcm_wav_into_pac_s32le_without_float_rounding() {
+        let bytes = pcm_wav();
+        let mut source = open_audio_reader(Cursor::new(bytes)).unwrap();
+        assert_eq!(source.format().sample_rate_hz, 48_000);
+        assert_eq!(source.format().channel_layout, ChannelLayout::Stereo);
+        assert_eq!(source.format().encoding, SampleEncoding::PcmS32Le);
+        let mut output = [0u8; 8];
+        assert_eq!(source.read_frames(&mut output).unwrap(), 1);
+        assert_eq!(output, [0x00, 0x00, 0x34, 0x12, 0x00, 0x00, 0xcc, 0xed]);
+    }
+
+    #[test]
+    fn symphonia_reader_supports_frame_seek_and_small_caller_buffers() {
+        let mut bytes = pcm_wav();
+        let samples = [0x34u8, 0x12, 0xcc, 0xed, 0x78, 0x56, 0x98, 0xba];
+        bytes.truncate(44);
+        bytes[4..8].copy_from_slice(&44u32.to_le_bytes());
+        bytes[40..44].copy_from_slice(&(samples.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&samples);
+        let mut source = open_audio_reader(Cursor::new(bytes)).unwrap();
+        source.seek_frame(1).unwrap();
+        let mut output = [0u8; 8];
+        assert_eq!(source.read_frames(&mut output).unwrap(), 1);
+        assert_eq!(output, [0x00, 0x00, 0x78, 0x56, 0x00, 0x00, 0x98, 0xba]);
     }
 
     #[test]
