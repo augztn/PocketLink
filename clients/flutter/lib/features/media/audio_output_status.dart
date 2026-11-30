@@ -205,7 +205,7 @@ class AudioOutputStatus {
     if (usbDacAvailable && !isUsbDac) {
       return 'USB DAC detected; active media route is not confirmed';
     }
-    if (profiles == null && androidApi < 34) {
+    if (profiles == null && androidApi != null && androidApi! < 34) {
       return 'Not exposed by this Android version';
     }
     if (!connected && profiles == null) {
