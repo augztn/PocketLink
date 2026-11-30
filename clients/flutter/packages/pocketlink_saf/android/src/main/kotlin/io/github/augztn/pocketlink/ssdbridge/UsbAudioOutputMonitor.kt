@@ -1,6 +1,8 @@
 package io.github.augztn.pocketlink.ssdbridge
 
 import android.content.Context
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbManager
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioAttributes
@@ -78,6 +80,7 @@ internal class UsbAudioOutputMonitor(
             runCatching { manager.getAudioDevicesForAttributes(mediaAttributes).firstOrNull() }.getOrNull()
         } else null
         val usbDevice = outputs.firstOrNull { it.type in USB_TYPES }
+        val usbDescriptorDetails = readUsbDescriptorDetails()
         // A USB device on the bus is only a candidate on API levels where
         // Android cannot expose its media-route prediction. Never promote
         // that candidate to the selected route.
@@ -110,6 +113,7 @@ internal class UsbAudioOutputMonitor(
             "usbDacAvailable" to (usbDevice != null),
             "usbDacCandidateName" to usbDevice?.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() },
             "usbDacCandidateId" to usbDevice?.id,
+            "usbDescriptorDetails" to usbDescriptorDetails,
             "isUsbDac" to isUsb,
             "sampleRatesHz" to capabilityDevice?.sampleRates?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
             "encodings" to encodings.map(::encodingLabel).distinct().sorted(),
@@ -124,10 +128,55 @@ internal class UsbAudioOutputMonitor(
         )
     }
 
+    /**
+     * Reads non-sensitive USB descriptors exposed by Android. This identifies
+     * the device only; it does not claim that PocketLink owns its interface or
+     * has opened an isochronous audio stream.
+     */
+    private fun readUsbDescriptorDetails(): Map<String, Any?>? {
+        val usbManager = appContext.getSystemService(UsbManager::class.java) ?: return null
+        val device = runCatching {
+            usbManager.deviceList.values.firstOrNull { candidate ->
+                (0 until candidate.interfaceCount).any { index ->
+                    val usbInterface = candidate.getInterface(index)
+                    usbInterface.interfaceClass == UsbConstants.USB_CLASS_AUDIO &&
+                        (usbInterface.interfaceSubclass == 1 || usbInterface.interfaceSubclass == 2)
+                }
+            }
+        }.getOrNull() ?: return null
+
+        val audioInterfaces = (0 until device.interfaceCount)
+            .map(device::getInterface)
+            .filter { it.interfaceClass == UsbConstants.USB_CLASS_AUDIO }
+        val streamingInterfaces = audioInterfaces.filter { it.interfaceSubclass == 2 }
+        val protocol = audioInterfaces.firstOrNull { it.interfaceSubclass == 1 }?.interfaceProtocol
+        val uacVersion = when (protocol) {
+            0x20 -> "2.0"
+            0x30 -> "3.0"
+            null -> null
+            else -> "1.0"
+        }
+        val endpointCount = streamingInterfaces.sumOf { it.endpointCount }
+        val maxPower = runCatching {
+            if (device.configurationCount > 0) device.getConfiguration(0).maxPower else null
+        }.getOrNull()
+
+        return mapOf(
+            "name" to device.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() },
+            "manufacturer" to device.manufacturerName?.toString()?.trim()?.takeIf { it.isNotEmpty() },
+            "vendorId" to device.vendorId,
+            "productId" to device.productId,
+            "uacVersion" to uacVersion,
+            "audioInterfaceCount" to audioInterfaces.size,
+            "streamingInterfaceCount" to streamingInterfaces.size,
+            "streamingEndpointCount" to endpointCount,
+            "maxPowerMa" to maxPower
+        )
+    }
+
     private fun publish() {
         if (started) onChanged(snapshot())
     }
-
     private fun deviceTypeLabel(type: Int): String = when (type) {
         AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET, AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB audio output"
         AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired headphones"
