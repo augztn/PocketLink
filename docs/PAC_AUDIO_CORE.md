@@ -28,9 +28,19 @@ PAC is PocketLink's native audio subsystem. Its boundary is deliberately indepen
 
 The AudioTrack backend is only an Android-managed output implementation. It does not claim direct USB access, bit-perfect delivery, or verification of the post-HAL DAC format. Android's AudioTrack support for packed 24-bit and 32-bit integer PCM is gated to API 31+.
 
+## Decoder engine
+
+The Rust decoder entry point is `open_audio_reader` in `rust/src/decoder.rs`. It streams from seekable local files and SAF-backed file descriptors through Symphonia 0.6.1, normalizing decoded audio to interleaved signed 32-bit little-endian PCM. The enabled Symphonia feature set covers AAC, ADPCM, ALAC, FLAC, MPEG Layer I/II/III, PCM, Vorbis, WAV, AIFF, CAF, ISO/MP4, Matroska/WebM and OGG. Opus is registered through the pure-Rust `symphonia-opus` decoder.
+
+Positioned mono, stereo, 5.1 rear, 5.1 side and 7.1 layouts are mapped to PAC's explicit channel order. Discrete, ambisonic and other unrecognized channel masks fail closed rather than being silently reordered or mislabeled.
+
+WavPack is not included: the available `symphonia-codec-wavpack` crate is GPL-3.0-or-later, which is incompatible with PocketLink's current MIT licensing without a deliberate licensing change. DSD/DSF/DFF decoding and DoP/native DSD output are not integrated. The WavPack codec's raw DSD mode is not treated as PCM.
+
 ## Not yet implemented
 
-- Native source resolution and audio decoding.
+- DSD/DSF/DFF decoding, DSD decimation and DoP/native DSD output.
+- WavPack decoding under the current project licensing policy.
+- Native source resolution beyond the existing local-path and SAF descriptor decoder entry points.
 - Native queue, gapless transitions, seek and stream buffering.
 - DSP and source-format-preserving processing.
 - USB host permission and device interface ownership.
