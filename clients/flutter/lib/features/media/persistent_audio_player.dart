@@ -161,6 +161,10 @@ class PersistentAudioPlayer extends ChangeNotifier {
     });
     _errorSubscription = player.stream.error.listen((error) {
       if (error is mpv.LogError) {
+        final isAaudioOutputError =
+            error.prefix.toLowerCase().contains('ao/aaudio') &&
+            error.level.toString().toLowerCase().contains('error') &&
+            AppSettings.instance.audioOutputDriver == 'aaudio';
         AppLogger.warning(
           'Playback engine emitted an mpv log error',
           category: 'media',
@@ -168,15 +172,20 @@ class PersistentAudioPlayer extends ChangeNotifier {
           fields: {
             'prefix': error.prefix,
             'level': error.level.toString(),
+            'engine_message': error.message,
             'queue_index': _currentIndex,
+            'audio_output_recovery_triggered': isAaudioOutputError,
           },
         );
+        if (isAaudioOutputError) {
+          unawaited(_fallbackAfterAudioOutputError(cause: error.message));
+        }
         return;
       }
       if (error is mpv.EndFileError &&
           error.isAudioOutputError &&
           AppSettings.instance.audioOutputDriver == 'aaudio') {
-        unawaited(_fallbackAfterAudioOutputError());
+        unawaited(_fallbackAfterAudioOutputError(cause: error.message));
         return;
       }
       AppLogger.warning(
@@ -237,7 +246,14 @@ class PersistentAudioPlayer extends ChangeNotifier {
         previousDriver: previousDriver,
       );
 
-  Future<void> _fallbackAfterAudioOutputError() async {
+  bool _audioOutputRecoveryInProgress = false;
+
+  Future<void> _fallbackAfterAudioOutputError({String? cause}) async {
+    if (_audioOutputRecoveryInProgress ||
+        AppSettings.instance.audioOutputDriver != 'aaudio') {
+      return;
+    }
+    _audioOutputRecoveryInProgress = true;
     final wasPlaying = player.state.playback.playWhenReady;
     try {
       await _configureAudioOutputDriver('system');
@@ -252,6 +268,11 @@ class PersistentAudioPlayer extends ChangeNotifier {
         'AAudio output failed during playback; switched to system output',
         category: 'media',
         component: 'audio_engine',
+        fields: {
+          if (cause != null && cause.isNotEmpty) 'engine_message': cause,
+          'queue_index': _currentIndex,
+          'playback_was_active': wasPlaying,
+        },
       );
     } catch (error) {
       AppLogger.error(
@@ -259,7 +280,13 @@ class PersistentAudioPlayer extends ChangeNotifier {
         category: 'media',
         component: 'audio_engine',
         error: error,
+        fields: {
+          if (cause != null && cause.isNotEmpty) 'engine_message': cause,
+          'queue_index': _currentIndex,
+        },
       );
+    } finally {
+      _audioOutputRecoveryInProgress = false;
     }
   }
 
