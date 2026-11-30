@@ -36,3 +36,9 @@ The Rust format planner is capability-driven and deliberately separate from DSP 
 PAC now includes a precomputed polyphase windowed-sinc resampling primitive for interleaved Float32 PCM. Its coefficient table is built once; processing uses caller-owned buffers, applies a reduced Nyquist cutoff when downsampling, normalizes edge kernels to preserve DC, and reports filter look-ahead separately from hardware latency. Tests cover DC preservation, anti-alias rejection, passband preservation, channel independence, validation and common-rate frame mapping.
 
 This is a bounded-memory block primitive, not yet a streaming playback node. The live pipeline still needs a stateful chunk adapter with bounded look-ahead, end-of-stream draining, cancellation and session-epoch checks. It is not wired into production playback, and no integer PCM decode/encode stage or dither is implied.
+
+### Stateful streaming resampler
+
+PAC now includes a stateful streaming adapter that retains FIR history and fractional phase across arbitrary chunk boundaries. It uses a bounded preallocated staging buffer, accepts caller-owned output buffers, rejects oversized chunks and insufficient output capacity without consuming input, and drains the final FIR tail when the caller marks end-of-stream. Equal-rate operation bypasses the FIR and preserves samples exactly. Cancellation is checked by the owning session worker between bounded calls; the adapter does not own session policy.
+
+The streaming adapter is still a tested native primitive, not connected to PocketLink's production playback graph. Production integration remains gated on format-plan authorization, cancellation/epoch wiring, decoder coverage and output-backend validation.
