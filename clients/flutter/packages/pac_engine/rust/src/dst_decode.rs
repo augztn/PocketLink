@@ -183,7 +183,7 @@ impl DstPcmStream {
             return Err(DstDecodeError::UnsupportedSampleRate(source.info.sample_rate_hz).into());
         }
 
-        let mut decoder = dst_decoder::decoder::DstDecoder::new(
+        let decoder = dst_decoder::decoder::DstDecoder::new(
             usize::from(source.info.channels),
             source.info.sample_rate_hz as usize,
         )
@@ -295,7 +295,7 @@ impl DstPcmStream {
         })
     }
 
-    pub const fn decoded_frame_capacity(&self) -> usize {
+    pub fn decoded_frame_capacity(&self) -> usize {
         self.decoded_frame.len()
     }
 
