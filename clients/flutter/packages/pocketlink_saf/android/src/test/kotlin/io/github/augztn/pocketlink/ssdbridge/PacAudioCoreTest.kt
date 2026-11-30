@@ -3,7 +3,11 @@ package io.github.augztn.pocketlink.ssdbridge
 import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.json.JSONObject
+import java.io.File
+import java.nio.file.Files
 
 class PacAudioCoreTest {
     @Test
@@ -92,6 +96,36 @@ class PacAudioCoreTest {
         assertEquals(PacAudioEngineState.STOPPED, engine.state)
         assertEquals(null, engine.activeFormat)
         assertEquals(1, output.stopCount)
+    }
+
+    @Test
+    fun outputFailureIsRecordedWithSafeOperationalMetadata() {
+        val directory = Files.createTempDirectory("pocketlink-pac-diagnostics").toFile()
+        try {
+            NativeDiagnostics.initializeForTesting(File(directory, "native.log"))
+            val output = RecordingOutput()
+            val engine = PacAudioCore(output)
+            val format = PacPcmFormat(48_000, 2, PacPcmFormat.Encoding.PCM_S16_LE)
+            engine.prepare(format)
+            output.failWrite = true
+
+            assertThrows(IllegalStateException::class.java) {
+                engine.writePcm(ByteBuffer.allocateDirect(8))
+            }
+
+            val event = JSONObject(File(directory, "native.log").readLines().single())
+            assertEquals("ERROR", event.getString("level"))
+            assertEquals("audio", event.getString("category"))
+            assertEquals("pac_engine", event.getString("component"))
+            val fields = event.getJSONObject("fields")
+            assertEquals("write", fields.getString("stage"))
+            assertEquals("test", fields.getString("backend"))
+            assertEquals(48_000, fields.getInt("sample_rate_hz"))
+            assertEquals(2, fields.getInt("channel_count"))
+            assertTrue(event.getString("error_type").contains("IllegalStateException"))
+        } finally {
+            directory.deleteRecursively()
+        }
     }
 
     @Test
