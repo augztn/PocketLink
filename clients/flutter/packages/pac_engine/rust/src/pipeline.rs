@@ -185,6 +185,27 @@ impl PcmProcessingPipeline {
             .ok_or(PcmPipelineError::SizeOverflow)
     }
 
+    /// Conservative upper bound for queue sizing, including FIR history that may
+    /// be released when a chunk arrives. Unlike required_output_capacity this
+    /// reserves worst-case streaming history, not only duration-mapped output.
+    pub fn max_output_capacity_bytes(&self, input_bytes: usize) -> Result<usize, PcmPipelineError> {
+        let frame_bytes = self.plan.source_format.bytes_per_frame()
+            .map_err(|error| PcmPipelineError::Format(error.to_string()))?;
+        if input_bytes % frame_bytes != 0 {
+            return Err(PcmPipelineError::PartialInputFrame { bytes: input_bytes, frame_bytes });
+        }
+        let frames = input_bytes / frame_bytes;
+        if frames > self.max_input_frames {
+            return Err(PcmPipelineError::InputChunkTooLarge { frames, maximum: self.max_input_frames });
+        }
+        let output_frames = if let Some(stream) = &self.resampler {
+            stream.max_output_capacity_for_chunk(frames)?
+        } else { frames };
+        output_frames.checked_mul(self.plan.output_format.bytes_per_frame()
+            .map_err(|error| PcmPipelineError::Format(error.to_string()))?)
+            .ok_or(PcmPipelineError::SizeOverflow)
+    }
+
     /// Execute one bounded input chunk. A final empty chunk is valid and drains
     /// any FIR tail. Errors detected during preflight do not consume input.
     pub fn process(
