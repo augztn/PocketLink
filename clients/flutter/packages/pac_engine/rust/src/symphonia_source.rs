@@ -82,7 +82,8 @@ impl SymphoniaPcmReader {
             .map_err(|error| format!("audio codec is not supported: {error}"))?;
 
         let track_id = track.id;
-        // Symphonia uses zero when a track duration is not known; do not expose that as an exact zero-length stream.\n        let total_frames = (track.num_frames > 0).then_some(track.num_frames);
+        // Symphonia uses zero when a track duration is not known; do not expose that as an exact zero-length stream.
+        let total_frames = (track.num_frames > 0).then_some(track.num_frames);
         let start_ts = track.start_ts;
         let time_base = track.time_base
             .or_else(|| TimeBase::try_from_recip(sample_rate))
