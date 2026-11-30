@@ -408,10 +408,8 @@ mod channel_layout_tests {
 
     #[test]
     fn accepts_7_1_and_rejects_unmapped_layouts() {
-        let common = Position::FRONT_LEFT
-            | Position::FRONT_RIGHT
-            | Position::FRONT_CENTER
-            | Position::LFE1;
+        let common =
+            Position::FRONT_LEFT | Position::FRONT_RIGHT | Position::FRONT_CENTER | Position::LFE1;
         let seven_one = common
             | Position::REAR_LEFT
             | Position::REAR_RIGHT
