@@ -91,3 +91,16 @@ The first `PacAudioCore.kt` implementation remains a small independent Android-m
 ### Build integration constraint
 
 PocketLink's tracked Flutter package currently contains an Android library plugin, but the repository tree does not contain a Flutter host app's `android/app` project. A PAC Rust build must therefore be packaged as native libraries through a reproducible Android build pipeline and loaded by the plugin; the actual host app must also include the resulting ABI libraries and required shared runtimes. Until this is verified, do not claim that Rust is integrated or that direct USB playback works.
+
+
+### Concrete Android build pattern verified in Flick
+
+Flick packages its Rust crate as a separate Flutter FFI plugin (`rust_builder`) and uses Cargokit's Gradle integration to compile the Rust crate with the Android NDK. Its `rust/cargokit.yaml` enables the `uac2` feature in debug and release. The app declares the FFI plugin as a path dependency and configures Android ABI filters plus `c++_shared` packaging. The Rust crate exposes JNI entry points from `lib.rs`; the Android activity handles USB permission, opens the device, claims the interfaces and passes the file descriptor and claimed interface IDs to Rust.
+
+This gives PAC a concrete integration blueprint:
+- Create a dedicated `pac_engine` Flutter FFI plugin with its own Rust crate and generated bridge.
+- Adapt the JNI entry points and USB permission/claim flow to PocketLink's plugin/application integration; never retain Flick's application package names.
+- Integrate Cargokit and NDK ABI packaging into the actual PocketLink Android host build. The tracked repository currently has no host `android/app` project, so host packaging must be verified in the consuming build environment.
+- Keep Rust audio callbacks and USB transfers entirely native. Flutter Rust Bridge carries commands, metadata and events, not PCM frames.
+
+The FFI plugin/build scaffolding, full Rust crate and vendored native dependencies are not yet copied into PocketLink. This remains a planned integration, not a working engine build.
