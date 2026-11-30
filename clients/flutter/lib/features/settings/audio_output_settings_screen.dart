@@ -125,7 +125,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     final preferred = status?.isBitPerfectPreferenceSet == true;
     return Scaffold(
       appBar: PocketLinkAppBar(
-        title: const Text('Audio Output', style: TextStyle(fontSize: 20)),
+        title: const Text('Audio Lab', style: TextStyle(fontSize: 20)),
         actions: [
           PocketLinkAppBarAction(
             label: 'Refresh audio devices',
