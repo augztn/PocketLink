@@ -78,6 +78,23 @@ class PacAudioCoreTest {
     }
 
     @Test
+    fun outputWriteFailureStopsSessionBeforePropagating() {
+        val output = RecordingOutput()
+        val engine = PacAudioCore(output)
+        val format = PacPcmFormat(48_000, 2, PacPcmFormat.Encoding.PCM_S16_LE)
+        engine.prepare(format)
+        engine.play()
+        output.failWrite = true
+
+        assertThrows(IllegalStateException::class.java) {
+            engine.writePcm(ByteBuffer.allocateDirect(8))
+        }
+        assertEquals(PacAudioEngineState.STOPPED, engine.state)
+        assertEquals(null, engine.activeFormat)
+        assertEquals(1, output.stopCount)
+    }
+
+    @Test
     fun failedStopStillInvalidatesEngineState() {
         val output = RecordingOutput()
         val engine = PacAudioCore(output)
@@ -137,6 +154,7 @@ class PacAudioCoreTest {
         var lastWriteBytes = 0
         var failStart = false
         var failStop = false
+        var failWrite = false
 
         override fun start(format: PacPcmFormat) {
             if (failStart) throw IllegalStateException("start failed")
@@ -145,6 +163,7 @@ class PacAudioCoreTest {
         }
 
         override fun write(buffer: ByteBuffer) {
+            if (failWrite) throw IllegalStateException("write failed")
             writeCount++
             lastWriteBytes = buffer.remaining()
             buffer.position(buffer.limit())
