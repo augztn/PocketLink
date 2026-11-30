@@ -5,6 +5,10 @@
 //! callback and feed a bounded native queue.
 
 use crate::{PcmFormat, PcmFormatError};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PcmSourceError {
@@ -54,6 +58,7 @@ pub enum PcmPumpOutcome {
 pub enum PcmPumpError {
     FormatMismatch,
     InvalidScratchBuffer,
+    Cancelled,
     InvalidSourceRead { requested_frames: usize, actual_frames: usize },
     OffsetOverflow,
     Source(PcmSourceError),
@@ -65,6 +70,7 @@ impl std::fmt::Display for PcmPumpError {
         match self {
             Self::FormatMismatch => write!(f, "PCM source format does not match PAC queue format"),
             Self::InvalidScratchBuffer => write!(f, "PCM pump scratch buffer is smaller than one frame"),
+            Self::Cancelled => write!(f, "PCM source pump was cancelled"),
             Self::InvalidSourceRead { requested_frames, actual_frames } => write!(
                 f,
                 "PCM source returned {actual_frames} frames after being asked for {requested_frames}"
@@ -84,12 +90,49 @@ impl std::error::Error for PcmPumpError {}
 /// callback. It reads only as many complete frames as both the caller-owned
 /// scratch buffer and current queue capacity can hold. Backpressure is
 /// detected before reading, so a full queue does not consume source frames.
+/// Cloneable cancellation signal shared by the playback owner and its
+/// producer worker. Cancellation is checked before source I/O and again
+/// before publishing PCM into the queue.
+#[derive(Clone, Default)]
+pub struct PcmCancellation {
+    cancelled: Arc<AtomicBool>,
+}
+
+impl PcmCancellation {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::Release);
+    }
+
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::Acquire)
+    }
+}
+
+/// Move one bounded block from a PCM source into the native SPSC queue.
+/// The cancellation-aware form is preferred for track/session producer workers.
 pub fn pump_source_once<S: PcmSource>(
     source: &mut S,
     producer: &mut crate::PcmRingProducer,
     session_id: crate::SessionId,
     scratch: &mut [u8],
 ) -> Result<PcmPumpOutcome, PcmPumpError> {
+    pump_source_once_cancellable(source, producer, session_id, scratch, &PcmCancellation::new())
+}
+
+pub fn pump_source_once_cancellable<S: PcmSource>(
+    source: &mut S,
+    producer: &mut crate::PcmRingProducer,
+    session_id: crate::SessionId,
+    scratch: &mut [u8],
+    cancellation: &PcmCancellation,
+) -> Result<PcmPumpOutcome, PcmPumpError> {
+    if cancellation.is_cancelled() {
+        return Err(PcmPumpError::Cancelled);
+    }
     if producer.session_id() != session_id {
         return Err(PcmPumpError::Queue(crate::PcmQueueError::StaleSession));
     }
@@ -116,6 +159,9 @@ pub fn pump_source_once<S: PcmSource>(
             requested_frames,
             actual_frames,
         });
+    }
+    if cancellation.is_cancelled() {
+        return Err(PcmPumpError::Cancelled);
     }
     if actual_frames == 0 {
         return Ok(PcmPumpOutcome::EndOfStream);
