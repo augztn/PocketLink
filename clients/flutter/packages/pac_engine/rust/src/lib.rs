@@ -8,6 +8,7 @@
 
 pub mod aiff;
 pub mod decoder;
+pub mod dop;
 pub mod format;
 pub mod jni_bridge;
 pub mod pcm_convert;
