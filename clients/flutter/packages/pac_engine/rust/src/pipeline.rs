@@ -128,7 +128,7 @@ impl PcmProcessingPipeline {
         };
 
         let max_output_frames = if let Some(stream) = &resampler {
-            stream.output_capacity_for_next_call(max_input_frames)?
+            stream.max_output_capacity_for_chunk(max_input_frames)?
         } else {
             max_input_frames
         };
@@ -431,6 +431,25 @@ mod tests {
             pipeline.process(&[], &mut [], false),
             Err(PcmPipelineError::AlreadyFinished)
         ));
+    }
+
+ 
+    #[test]
+    fn resampling_pipeline_handles_consecutive_full_chunks_with_fir_history() {
+        let source = fmt(44_100, SampleEncoding::PcmS16Le);
+        let target = fmt(48_000, SampleEncoding::PcmS16Le);
+        let plan = plan(source, target, PlaybackMode::Adaptive);
+        let mut pipeline = PcmProcessingPipeline::new(plan, 64, PcmDither::None, 1).unwrap();
+        let mut total_output_frames = 0usize;
+        for chunk_index in 0..4 {
+            let input = vec![0u8; 64 * source.bytes_per_frame().unwrap()];
+            let capacity = pipeline.required_output_capacity(input.len()).unwrap();
+            let mut output = vec![0u8; capacity];
+            let result = pipeline.process(&input, &mut output, chunk_index == 3).unwrap();
+            total_output_frames += result.produced_output_frames;
+        }
+        assert_eq!(total_output_frames, 279);
+        assert!(pipeline.is_finished());
     }
 
     #[test]

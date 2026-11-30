@@ -426,6 +426,23 @@ impl StreamingPolyphaseSincResampler {
             .map_err(|_| ResamplerError::SizeOverflow)
     }
 
+    /// Conservative maximum output frames for one legal chunk, including
+    /// output held back by the FIR look-ahead from the preceding chunk.
+    pub fn max_output_capacity_for_chunk(
+        &self,
+        input_frames: usize,
+    ) -> Result<usize, ResamplerError> {
+        if input_frames > self.max_input_frames {
+            return Err(ResamplerError::InputChunkTooLarge {
+                frames: input_frames,
+                maximum: self.max_input_frames,
+            });
+        }
+        let with_history = input_frames.checked_add(self.resampler.taps)
+            .ok_or(ResamplerError::SizeOverflow)?;
+        self.output_capacity_for_next_call(with_history)
+    }
+
     /// Consume one interleaved f32 chunk and produce every output frame with
     /// enough right-hand FIR context. Mark the final chunk with end_of_input,
     /// or call with an empty chunk and true to drain the FIR tail.
