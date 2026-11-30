@@ -285,12 +285,18 @@ impl<'a> DsdContainer<'a> {
                     }
                 }
                 b"DSD " => {
+                    if compression != Some(DsdCompression::Dsd) {
+                        return Err(DsdContainerError::InvalidChunk("DSD payload/compression mismatch"));
+                    }
                     if data_range.is_some() {
                         return Err(DsdContainerError::InvalidChunk("multiple DSDIFF audio payloads"));
                     }
                     data_range = Some((payload_start, payload_len));
                 }
                 b"DSTF" => {
+                    if compression != Some(DsdCompression::Dst) {
+                        return Err(DsdContainerError::InvalidChunk("DST frame/compression mismatch"));
+                    }
                     let framed_end = payload_end
                         .checked_add(payload_len & 1)
                         .ok_or(DsdContainerError::OffsetOverflow)?;
