@@ -59,3 +59,35 @@ Mornye and Timbre have separate copyleft obligations. Their code must not be cop
 5. Preserve PocketLink queue, seek, background, audio-focus, MediaSession, notification and mini-player behavior.
 6. Never report bit-perfect unless the active backend can establish that no sample-changing operation occurred and the selected transport's output format is verified.
 7. Run automated tests and physical-device tests before enabling PAC as the default engine.
+
+
+## Updated upstream integration finding (2026-11-30)
+
+A deeper source inspection of Flick's current `rust/` crate shows that it contains a complete native playback engine, not only a UAC2 transport:
+
+- `audio/decoder.rs` uses Symphonia for file decoding and includes HTTP media-source support.
+- `audio/source.rs` provides per-source PCM ring buffers and source lifecycle.
+- `audio/engine.rs` owns the render callback, DSP/passthrough modes, output configuration and runtime diagnostics.
+- `audio/manager.rs` manages native engine creation and lifecycle.
+- `uac2/android_direct.rs` implements Android direct USB registration and the native USB transfer path.
+- `api/audio_api.rs` exposes playback control and engine state through Flutter Rust Bridge.
+
+The crate manifest is MIT-compatible at the top-level package and enables `native_audio` and `uac2` by default. It also contains path-based vendored dependencies (including CPAL and codec/processing FFI crates), so integration must account for the complete `rust/` tree rather than copying a few UAC2 files.
+
+### Revised integration direction
+
+Prefer adapting the complete native Rust audio core as PAC's foundation over independently rebuilding decoder, buffering, DSP and USB subsystems. Keep PocketLink's Flutter UI, queue model and MediaSession integration through a narrow Dart adapter. Do not ship Flick's Flutter UI or application identity.
+
+Before adoption, audit and adapt:
+1. All JNI symbols currently named for Flick's `com.mossapps.flick.MainActivity` and the Android USB permission/claimed-interface handoff.
+2. Flutter Rust Bridge generated bindings and build scripts.
+3. Android ABI outputs, NDK/Cargo toolchain, C++ shared runtime packaging and Gradle integration.
+4. Rust API coverage for PocketLink source URLs, authentication headers, seek, queue, repeat, gapless, volume and playback state.
+5. License files for the crate and every vendored/path dependency.
+6. UAC2 session ownership, device detach, app lifecycle, audio focus and foreground playback behavior.
+
+The first `PacAudioCore.kt` implementation remains a small independent Android-managed PCM output contract and testable lifecycle scaffold. It is not the chosen long-term decoder architecture if the Rust engine is adopted. Do not connect it to the Rust engine by routing PCM through Flutter or by maintaining two competing output clocks.
+
+### Build integration constraint
+
+PocketLink's tracked Flutter package currently contains an Android library plugin, but the repository tree does not contain a Flutter host app's `android/app` project. A PAC Rust build must therefore be packaged as native libraries through a reproducible Android build pipeline and loaded by the plugin; the actual host app must also include the resulting ABI libraries and required shared runtimes. Until this is verified, do not claim that Rust is integrated or that direct USB playback works.
