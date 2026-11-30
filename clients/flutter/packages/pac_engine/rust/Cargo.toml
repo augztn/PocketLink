@@ -5,7 +5,7 @@ edition = "2021"
 rust-version = "1.80"
 authors = ["Augztn"]
 license = "MIT"
-description = "Native PCM contract and output lifecycle foundation for PocketLink Audio Core"
+description = "Native PCM contracts, bounded SPSC queue and output lifecycle for PocketLink Audio Core"
 
 [lib]
 crate-type = ["rlib"]
