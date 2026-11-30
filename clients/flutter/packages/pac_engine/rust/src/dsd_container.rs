@@ -656,20 +656,22 @@ mod tests {
         let crc_chunk = [
             b'D', b'S', b'T', b'C', 0, 0, 0, 0, 0, 0, 0, 4, 0x12, 0x34, 0x56, 0x78,
         ];
-        let insert_at = frame_chunk + 16;
-        bytes.splice(insert_at..insert_at, crc_chunk);
+        bytes.splice(frame_chunk + 16..frame_chunk + 16, crc_chunk);
+        let second_frame = [
+            b'D', b'S', b'T', b'F', 0, 0, 0, 0, 0, 0, 0, 4, 0x11, 0x22, 0x33, 0x44,
+        ];
+        bytes.extend_from_slice(&second_frame);
         let old_size = read_u64_be(&bytes, dst_chunk + 4).unwrap();
         bytes[dst_chunk + 4..dst_chunk + 12]
-            .copy_from_slice(&(old_size + 16).to_be_bytes());
+            .copy_from_slice(&(old_size + 32).to_be_bytes());
         let form_size = (bytes.len() - 12) as u64;
         bytes[4..12].copy_from_slice(&form_size.to_be_bytes());
-
-        // Declare two frames while retaining only one, and a checksum for that one.
         let frte = bytes.windows(4).position(|window| window == b"FRTE").unwrap();
         bytes[frte + 12..frte + 16].copy_from_slice(&2u32.to_be_bytes());
+
         assert!(matches!(
             DsdContainer::parse(&bytes),
-            Err(DsdContainerError::InvalidChunk("DST frame count mismatch"))
+            Err(DsdContainerError::InvalidChunk("incomplete DSTC checksum set"))
         ));
     }
 
