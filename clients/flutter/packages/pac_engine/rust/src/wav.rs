@@ -213,6 +213,82 @@ impl<'a> WavPcmSource<'a> {
     }
 }
 
+/// Seekable, allocation-free reader over a parsed WAVE PCM source.
+#[derive(Debug, Clone, Copy)]
+pub struct WavPcmReader<'a> {
+    source: WavPcmSource<'a>,
+    position_frames: u64,
+}
+
+impl<'a> WavPcmSource<'a> {
+    pub fn into_reader(self) -> WavPcmReader<'a> {
+        WavPcmReader { source: self, position_frames: 0 }
+    }
+}
+
+impl crate::source::PcmSource for WavPcmReader<'_> {
+    fn format(&self) -> PcmFormat {
+        self.source.format
+    }
+
+    fn total_frames(&self) -> u64 {
+        self.source.frame_count
+    }
+
+    fn position_frames(&self) -> u64 {
+        self.position_frames
+    }
+
+    fn seek_frame(&mut self, frame: u64) -> Result<(), crate::source::PcmSourceError> {
+        if frame > self.source.frame_count {
+            return Err(crate::source::PcmSourceError::SeekOutOfRange {
+                requested_frame: frame,
+                total_frames: self.source.frame_count,
+            });
+        }
+        self.position_frames = frame;
+        Ok(())
+    }
+
+    fn read_frames(
+        &mut self,
+        destination: &mut [u8],
+    ) -> Result<usize, crate::source::PcmSourceError> {
+        let frame_bytes = self.source.format.bytes_per_frame()
+            .map_err(crate::source::PcmSourceError::InvalidDestination)?;
+        if destination.len() % frame_bytes != 0 {
+            return Err(crate::source::PcmSourceError::InvalidDestination(
+                PcmFormatError::PartialFrame {
+                    buffer_bytes: destination.len(),
+                    frame_bytes,
+                },
+            ));
+        }
+
+        let requested_frames = destination.len() / frame_bytes;
+        let remaining_frames = self.source.frame_count - self.position_frames;
+        let frames_to_read = (requested_frames as u64).min(remaining_frames) as usize;
+        let bytes_to_read = frames_to_read
+            .checked_mul(frame_bytes)
+            .ok_or(crate::source::PcmSourceError::OffsetOverflow)?;
+        let start_frame = usize::try_from(self.position_frames)
+            .map_err(|_| crate::source::PcmSourceError::OffsetOverflow)?;
+        let start_byte = start_frame
+            .checked_mul(frame_bytes)
+            .ok_or(crate::source::PcmSourceError::OffsetOverflow)?;
+        let end_byte = start_byte
+            .checked_add(bytes_to_read)
+            .ok_or(crate::source::PcmSourceError::OffsetOverflow)?;
+        let source_bytes = self.source.pcm_data
+            .get(start_byte..end_byte)
+            .ok_or(crate::source::PcmSourceError::OffsetOverflow)?;
+
+        destination[..bytes_to_read].copy_from_slice(source_bytes);
+        self.position_frames += frames_to_read as u64;
+        Ok(frames_to_read)
+    }
+}
+
 fn parse_format_chunk(bytes: &[u8]) -> Result<FormatChunk, WavError> {
     if bytes.len() < 16 {
         return Err(WavError::Truncated("fmt chunk"));
@@ -432,4 +508,51 @@ mod tests {
             WavError::DuplicateFormatChunk
         );
     }
+
+    #[test]
+    fn wav_reader_reads_seeks_and_stops_at_end_of_stream() {
+        use crate::source::PcmSource;
+
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 16));
+        let samples = [1, 2, 3, 4, 5, 6, 7, 8];
+        let data = chunk(b"data", &samples);
+        let file = wave(&[fmt, data]);
+        let source = WavPcmSource::parse(&file).unwrap();
+        let mut reader = source.into_reader();
+
+        let mut first = [0; 8];
+        assert_eq!(reader.read_frames(&mut first).unwrap(), 2);
+        assert_eq!(first, [1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(reader.position_frames(), 2);
+
+        reader.seek_frame(1).unwrap();
+        let mut last = [0; 4];
+        assert_eq!(reader.read_frames(&mut last).unwrap(), 1);
+        assert_eq!(last, [5, 6, 7, 8]);
+        assert_eq!(reader.read_frames(&mut last).unwrap(), 0);
+        assert_eq!(reader.position_frames(), 2);
+    }
+
+    #[test]
+    fn wav_reader_rejects_partial_destination_and_out_of_range_seek() {
+        use crate::source::{PcmSource, PcmSourceError};
+
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 16));
+        let file = wave(&[fmt, chunk(b"data", &[0; 8])]);
+        let mut reader = WavPcmSource::parse(&file).unwrap().into_reader();
+
+        let mut partial = [0; 3];
+        assert!(matches!(
+            reader.read_frames(&mut partial),
+            Err(PcmSourceError::InvalidDestination(PcmFormatError::PartialFrame { .. }))
+        ));
+        assert_eq!(
+            reader.seek_frame(3),
+            Err(PcmSourceError::SeekOutOfRange { requested_frame: 3, total_frames: 2 })
+        );
+        reader.seek_frame(2).unwrap();
+        assert_eq!(reader.read_frames(&mut [0; 4]).unwrap(), 0);
+    }
+
+
 }
