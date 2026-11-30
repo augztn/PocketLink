@@ -19,14 +19,14 @@ class AudioOutputStatus {
     required this.usbDacAvailable,
     required this.usbDacCandidateName,
     required this.usbDacCandidateId,
-    required this.usbManufacturer,
-    required this.usbVendorId,
-    required this.usbProductId,
-    required this.usbUacVersion,
-    required this.usbAudioInterfaceCount,
-    required this.usbStreamingInterfaceCount,
-    required this.usbStreamingEndpointCount,
-    required this.usbMaxPowerMa,
+    this.usbManufacturer,
+    this.usbVendorId,
+    this.usbProductId,
+    this.usbUacVersion,
+    this.usbAudioInterfaceCount,
+    this.usbStreamingInterfaceCount,
+    this.usbStreamingEndpointCount,
+    this.usbMaxPowerMa,
     required this.sampleRatesHz,
     required this.bitDepths,
     required this.encodings,
@@ -106,6 +106,7 @@ class AudioOutputStatus {
       );
     }
     final profilesRaw = map['bitPerfectProfiles'];
+    final usbDetails = _usbDetails(map);
     final profiles = profilesRaw is List
         ? profilesRaw.map(parseProfile).whereType<AudioOutputFormat>().toList()
         : null;
@@ -122,14 +123,14 @@ class AudioOutputStatus {
       usbDacAvailable: map['usbDacAvailable'] == true,
       usbDacCandidateName: (map['usbDacCandidateName'] as String?)?.trim(),
       usbDacCandidateId: (map['usbDacCandidateId'] as num?)?.toInt(),
-      usbManufacturer: _usbDetails(map)?['manufacturer'] as String?,
-      usbVendorId: (_usbDetails(map)?['vendorId'] as num?)?.toInt(),
-      usbProductId: (_usbDetails(map)?['productId'] as num?)?.toInt(),
-      usbUacVersion: _usbDetails(map)?['uacVersion'] as String?,
-      usbAudioInterfaceCount: (_usbDetails(map)?['audioInterfaceCount'] as num?)?.toInt(),
-      usbStreamingInterfaceCount: (_usbDetails(map)?['streamingInterfaceCount'] as num?)?.toInt(),
-      usbStreamingEndpointCount: (_usbDetails(map)?['streamingEndpointCount'] as num?)?.toInt(),
-      usbMaxPowerMa: (_usbDetails(map)?['maxPowerMa'] as num?)?.toInt(),
+      usbManufacturer: usbDetails?['manufacturer'] as String?,
+      usbVendorId: (usbDetails?['vendorId'] as num?)?.toInt(),
+      usbProductId: (usbDetails?['productId'] as num?)?.toInt(),
+      usbUacVersion: usbDetails?['uacVersion'] as String?,
+      usbAudioInterfaceCount: (usbDetails?['audioInterfaceCount'] as num?)?.toInt(),
+      usbStreamingInterfaceCount: (usbDetails?['streamingInterfaceCount'] as num?)?.toInt(),
+      usbStreamingEndpointCount: (usbDetails?['streamingEndpointCount'] as num?)?.toInt(),
+      usbMaxPowerMa: (usbDetails?['maxPowerMa'] as num?)?.toInt(),
       sampleRatesHz: ints(map['sampleRatesHz']),
       bitDepths: ints(map['bitDepths']),
       encodings: map['encodings'] is List
