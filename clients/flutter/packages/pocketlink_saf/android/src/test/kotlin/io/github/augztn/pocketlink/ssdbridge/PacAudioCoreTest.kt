@@ -1,0 +1,100 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import java.nio.ByteBuffer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class PacAudioCoreTest {
+    @Test
+    fun frameSizeUsesPackedIntegerPcmWidth() {
+        val format = PacPcmFormat(
+            sampleRateHz = 96_000,
+            channelCount = 2,
+            encoding = PacPcmFormat.Encoding.PCM_S24_LE_PACKED,
+        )
+
+        assertEquals(6, format.bytesPerFrame)
+        format.validateBuffer(ByteBuffer.allocate(600))
+    }
+
+    @Test
+    fun rejectsPartialInterleavedPcmFrame() {
+        val format = PacPcmFormat(
+            sampleRateHz = 44_100,
+            channelCount = 2,
+            encoding = PacPcmFormat.Encoding.PCM_S16_LE,
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            format.validateBuffer(ByteBuffer.allocate(5))
+        }
+    }
+
+    @Test
+    fun rejectsUnsupportedRateAndChannelLayout() {
+        assertThrows(IllegalArgumentException::class.java) {
+            PacPcmFormat(7_999, 2, PacPcmFormat.Encoding.PCM_S16_LE)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PacPcmFormat(48_000, 3, PacPcmFormat.Encoding.PCM_S16_LE)
+        }
+    }
+
+    @Test
+    fun engineEnforcesPreparePlayPauseStopLifecycle() {
+        val output = RecordingOutput()
+        val engine = PacAudioCore(output)
+        val format = PacPcmFormat(
+            sampleRateHz = 48_000,
+            channelCount = 2,
+            encoding = PacPcmFormat.Encoding.PCM_S16_LE,
+        )
+
+        assertThrows(IllegalStateException::class.java) { engine.play() }
+        engine.prepare(format)
+        assertEquals(PacAudioEngineState.READY, engine.state)
+        engine.play()
+        assertEquals(PacAudioEngineState.PLAYING, engine.state)
+        engine.pause()
+        assertEquals(PacAudioEngineState.PAUSED, engine.state)
+        engine.play()
+        engine.flush()
+        assertEquals(PacAudioEngineState.READY, engine.state)
+        engine.stop()
+        assertEquals(PacAudioEngineState.STOPPED, engine.state)
+        assertEquals(1, output.startCount)
+        assertEquals(2, output.playCount)
+        assertEquals(1, output.pauseCount)
+        assertEquals(1, output.flushCount)
+        assertEquals(1, output.stopCount)
+    }
+
+    private class RecordingOutput : PacPcmOutputBackend {
+        override val backendName = "test"
+        override var activeFormat: PacPcmFormat? = null
+            private set
+        var startCount = 0
+        var playCount = 0
+        var pauseCount = 0
+        var flushCount = 0
+        var stopCount = 0
+
+        override fun start(format: PacPcmFormat) {
+            activeFormat = format
+            startCount++
+        }
+
+        override fun write(buffer: ByteBuffer) {
+            buffer.position(buffer.limit())
+        }
+
+        override fun play() { playCount++ }
+        override fun pause() { pauseCount++ }
+        override fun flush() { flushCount++ }
+        override fun stop() {
+            activeFormat = null
+            stopCount++
+        }
+    }
+}
