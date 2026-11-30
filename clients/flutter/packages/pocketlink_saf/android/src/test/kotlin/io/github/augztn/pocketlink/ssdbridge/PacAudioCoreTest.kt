@@ -42,6 +42,21 @@ class PacAudioCoreTest {
     }
 
     @Test
+    fun failedReprepareDoesNotLeaveEngineMarkedAsPlaying() {
+        val output = RecordingOutput()
+        val engine = PacAudioCore(output)
+        val format = PacPcmFormat(48_000, 2, PacPcmFormat.Encoding.PCM_S16_LE)
+        engine.prepare(format)
+        engine.play()
+        output.failStart = true
+
+        assertThrows(IllegalStateException::class.java) {
+            engine.prepare(format)
+        }
+        assertEquals(PacAudioEngineState.STOPPED, engine.state)
+    }
+
+    @Test
     fun engineEnforcesPreparePlayPauseStopLifecycle() {
         val output = RecordingOutput()
         val engine = PacAudioCore(output)
@@ -79,8 +94,10 @@ class PacAudioCoreTest {
         var pauseCount = 0
         var flushCount = 0
         var stopCount = 0
+        var failStart = false
 
         override fun start(format: PacPcmFormat) {
+            if (failStart) throw IllegalStateException("start failed")
             activeFormat = format
             startCount++
         }
