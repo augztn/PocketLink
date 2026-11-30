@@ -1,0 +1,439 @@
+//! Clean-room RIFF/WAVE PCM source parser for PocketLink Audio Core.
+//!
+//! This module validates container metadata and borrows the PCM payload from
+//! the caller's input buffer. It performs no allocation and does not decode or
+//! resample samples. The caller owns the input bytes for the source lifetime.
+
+use crate::{ChannelLayout, PcmFormat, PcmFormatError, SampleEncoding};
+use std::fmt;
+
+const RIFF_HEADER_BYTES: usize = 12;
+const CHUNK_HEADER_BYTES: usize = 8;
+const WAVE_FORMAT_PCM: u16 = 0x0001;
+const WAVE_FORMAT_EXTENSIBLE: u16 = 0xfffe;
+const PCM_SUBFORMAT_GUID: [u8; 16] = [
+    0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
+    0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71,
+];
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WavError {
+    Truncated(&'static str),
+    InvalidContainer(&'static str),
+    MissingFormatChunk,
+    MissingDataChunk,
+    DuplicateFormatChunk,
+    UnsupportedEncoding(u16),
+    UnsupportedBitDepth(u16),
+    UnsupportedChannelCount(u16),
+    UnsupportedChannelMask(u32),
+    UnsupportedValidBits { valid_bits: u16, container_bits: u16 },
+    InvalidExtensibleFormat,
+    InvalidBlockAlign { expected: u16, actual: u16 },
+    InvalidByteRate { expected: u32, actual: u32 },
+    EmptyPcmData,
+    PartialPcmFrame { data_bytes: usize, frame_bytes: usize },
+    InvalidPcmFormat(PcmFormatError),
+}
+
+impl fmt::Display for WavError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Truncated(part) => write!(f, "truncated WAVE {part}"),
+            Self::InvalidContainer(reason) => write!(f, "invalid RIFF/WAVE container: {reason}"),
+            Self::MissingFormatChunk => write!(f, "WAVE file has no fmt chunk"),
+            Self::MissingDataChunk => write!(f, "WAVE file has no data chunk"),
+            Self::DuplicateFormatChunk => write!(f, "WAVE file contains multiple fmt chunks"),
+            Self::UnsupportedEncoding(tag) => write!(f, "unsupported WAVE encoding tag: 0x{tag:04x}"),
+            Self::UnsupportedBitDepth(bits) => write!(f, "unsupported WAVE PCM bit depth: {bits}"),
+            Self::UnsupportedChannelCount(channels) => write!(f, "unsupported WAVE channel count: {channels}"),
+            Self::UnsupportedChannelMask(mask) => write!(f, "unsupported WAVE channel mask: 0x{mask:08x}"),
+            Self::UnsupportedValidBits { valid_bits, container_bits } => write!(
+                f,
+                "WAVE valid bits ({valid_bits}) do not match supported container bits ({container_bits})"
+            ),
+            Self::InvalidExtensibleFormat => write!(f, "invalid WAVE_FORMAT_EXTENSIBLE metadata"),
+            Self::InvalidBlockAlign { expected, actual } => write!(
+                f,
+                "WAVE block alignment is {actual} bytes; expected {expected}"
+            ),
+            Self::InvalidByteRate { expected, actual } => write!(
+                f,
+                "WAVE byte rate is {actual}; expected {expected}"
+            ),
+            Self::EmptyPcmData => write!(f, "WAVE PCM data chunk is empty"),
+            Self::PartialPcmFrame { data_bytes, frame_bytes } => write!(
+                f,
+                "WAVE data length {data_bytes} is not aligned to {frame_bytes}-byte PCM frames"
+            ),
+            Self::InvalidPcmFormat(error) => write!(f, "invalid WAVE PCM format: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for WavError {}
+
+#[derive(Debug, Clone, Copy)]
+struct FormatChunk {
+    format: PcmFormat,
+    block_align: u16,
+    byte_rate: u32,
+}
+
+/// Parsed, uncompressed WAVE PCM source. The sample data remains borrowed from
+/// the original file buffer; no PCM payload copy is made by this parser.
+#[derive(Debug, Clone, Copy)]
+pub struct WavPcmSource<'a> {
+    format: PcmFormat,
+    pcm_data: &'a [u8],
+    frame_count: u64,
+}
+
+impl<'a> WavPcmSource<'a> {
+    pub fn parse(file: &'a [u8]) -> Result<Self, WavError> {
+        if file.len() < RIFF_HEADER_BYTES {
+            return Err(WavError::Truncated("RIFF header"));
+        }
+        if &file[0..4] != b"RIFF" || &file[8..12] != b"WAVE" {
+            return Err(WavError::InvalidContainer("expected RIFF/WAVE signature"));
+        }
+
+        let riff_size = read_u32(file, 4)?;
+        if riff_size < 4 {
+            return Err(WavError::InvalidContainer("RIFF size is smaller than the WAVE form type"));
+        }
+        let riff_end = 8usize
+            .checked_add(riff_size as usize)
+            .ok_or(WavError::InvalidContainer("RIFF size overflow"))?;
+        if riff_end > file.len() {
+            return Err(WavError::Truncated("RIFF payload"));
+        }
+
+        let mut cursor = RIFF_HEADER_BYTES;
+        let mut format_chunk: Option<FormatChunk> = None;
+        let mut data_range: Option<std::ops::Range<usize>> = None;
+
+        while cursor < riff_end {
+            if riff_end - cursor < CHUNK_HEADER_BYTES {
+                return Err(WavError::Truncated("chunk header"));
+            }
+            let chunk_id = &file[cursor..cursor + 4];
+            let chunk_size = read_u32(file, cursor + 4)? as usize;
+            let payload_start = cursor + CHUNK_HEADER_BYTES;
+            let payload_end = payload_start
+                .checked_add(chunk_size)
+                .ok_or(WavError::InvalidContainer("chunk size overflow"))?;
+            if payload_end > riff_end {
+                return Err(WavError::Truncated("chunk payload"));
+            }
+
+            match chunk_id {
+                b"fmt " => {
+                    if format_chunk.is_some() {
+                        return Err(WavError::DuplicateFormatChunk);
+                    }
+                    format_chunk = Some(parse_format_chunk(&file[payload_start..payload_end])?);
+                }
+                b"data" => {
+                    if data_range.is_none() {
+                        data_range = Some(payload_start..payload_end);
+                    }
+                }
+                _ => {}
+            }
+
+            let padded_end = payload_end
+                .checked_add(chunk_size & 1)
+                .ok_or(WavError::InvalidContainer("chunk padding overflow"))?;
+            if padded_end > riff_end {
+                return Err(WavError::Truncated("chunk padding"));
+            }
+            cursor = padded_end;
+        }
+
+        let format_chunk = format_chunk.ok_or(WavError::MissingFormatChunk)?;
+        let data_range = data_range.ok_or(WavError::MissingDataChunk)?;
+        let pcm_data = &file[data_range];
+        if pcm_data.is_empty() {
+            return Err(WavError::EmptyPcmData);
+        }
+
+        let frame_bytes = format_chunk
+            .format
+            .bytes_per_frame()
+            .map_err(WavError::InvalidPcmFormat)?;
+        if pcm_data.len() % frame_bytes != 0 {
+            return Err(WavError::PartialPcmFrame {
+                data_bytes: pcm_data.len(),
+                frame_bytes,
+            });
+        }
+        let expected_align = u16::try_from(frame_bytes)
+            .map_err(|_| WavError::InvalidContainer("PCM frame size exceeds WAVE block alignment"))?;
+        if format_chunk.block_align != expected_align {
+            return Err(WavError::InvalidBlockAlign {
+                expected: expected_align,
+                actual: format_chunk.block_align,
+            });
+        }
+        let expected_byte_rate = format_chunk
+            .format
+            .sample_rate_hz
+            .checked_mul(expected_align as u32)
+            .ok_or(WavError::InvalidContainer("WAVE byte rate overflow"))?;
+        if format_chunk.byte_rate != expected_byte_rate {
+            return Err(WavError::InvalidByteRate {
+                expected: expected_byte_rate,
+                actual: format_chunk.byte_rate,
+            });
+        }
+
+        Ok(Self {
+            format: format_chunk.format,
+            pcm_data,
+            frame_count: (pcm_data.len() / frame_bytes) as u64,
+        })
+    }
+
+    pub const fn format(&self) -> PcmFormat {
+        self.format
+    }
+
+    pub const fn frame_count(&self) -> u64 {
+        self.frame_count
+    }
+
+    pub const fn pcm_data(&self) -> &'a [u8] {
+        self.pcm_data
+    }
+
+    pub fn duration_nanos(&self) -> u128 {
+        (self.frame_count as u128 * 1_000_000_000u128)
+            / self.format.sample_rate_hz as u128
+    }
+}
+
+fn parse_format_chunk(bytes: &[u8]) -> Result<FormatChunk, WavError> {
+    if bytes.len() < 16 {
+        return Err(WavError::Truncated("fmt chunk"));
+    }
+
+    let format_tag = read_u16(bytes, 0)?;
+    let channels = read_u16(bytes, 2)?;
+    let sample_rate = read_u32(bytes, 4)?;
+    let byte_rate = read_u32(bytes, 8)?;
+    let block_align = read_u16(bytes, 12)?;
+    let container_bits = read_u16(bytes, 14)?;
+
+    let (valid_bits, channel_mask) = match format_tag {
+        WAVE_FORMAT_PCM => (container_bits, None),
+        WAVE_FORMAT_EXTENSIBLE => {
+            if bytes.len() < 40 {
+                return Err(WavError::InvalidExtensibleFormat);
+            }
+            let extension_size = read_u16(bytes, 16)?;
+            if extension_size < 22 || bytes.len() < 18 + extension_size as usize {
+                return Err(WavError::InvalidExtensibleFormat);
+            }
+            let valid_bits = read_u16(bytes, 18)?;
+            let channel_mask = read_u32(bytes, 20)?;
+            let subformat = &bytes[24..40];
+            if subformat != PCM_SUBFORMAT_GUID {
+                return Err(WavError::UnsupportedEncoding(read_u16(subformat, 0)?));
+            }
+            (valid_bits, Some(channel_mask))
+        }
+        other => return Err(WavError::UnsupportedEncoding(other)),
+    };
+
+    if valid_bits != container_bits {
+        return Err(WavError::UnsupportedValidBits { valid_bits, container_bits });
+    }
+
+    let channel_layout = match (channels, channel_mask) {
+        (1, None) | (1, Some(0x0000_0004)) => ChannelLayout::Mono,
+        (2, None) | (2, Some(0x0000_0003)) => ChannelLayout::Stereo,
+        (6, Some(0x0000_003f)) => ChannelLayout::Surround5_1,
+        (8, Some(0x0000_063f)) => ChannelLayout::Surround7_1,
+        (1 | 2 | 6 | 8, Some(mask)) => return Err(WavError::UnsupportedChannelMask(mask)),
+        (other, _) => return Err(WavError::UnsupportedChannelCount(other)),
+    };
+
+    let encoding = match container_bits {
+        16 => SampleEncoding::PcmS16Le,
+        24 => SampleEncoding::Pcm24LePacked,
+        32 => SampleEncoding::PcmS32Le,
+        other => return Err(WavError::UnsupportedBitDepth(other)),
+    };
+
+    let format = PcmFormat::new(sample_rate, channel_layout, encoding)
+        .map_err(WavError::InvalidPcmFormat)?;
+    let expected_align = format
+        .bytes_per_frame()
+        .map_err(WavError::InvalidPcmFormat)?;
+    let expected_align = u16::try_from(expected_align)
+        .map_err(|_| WavError::InvalidContainer("PCM frame size exceeds WAVE block alignment"))?;
+
+    Ok(FormatChunk { format, block_align, byte_rate })
+}
+
+fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, WavError> {
+    let slice = bytes.get(offset..offset + 2).ok_or(WavError::Truncated("integer field"))?;
+    Ok(u16::from_le_bytes([slice[0], slice[1]]))
+}
+
+fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, WavError> {
+    let slice = bytes.get(offset..offset + 4).ok_or(WavError::Truncated("integer field"))?;
+    Ok(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chunk(id: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(id);
+        out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        out.extend_from_slice(payload);
+        if payload.len() % 2 == 1 {
+            out.push(0);
+        }
+        out
+    }
+
+    fn pcm_fmt(channels: u16, rate: u32, bits: u16) -> Vec<u8> {
+        let bytes_per_sample = bits / 8;
+        let align = channels * bytes_per_sample;
+        let mut out = Vec::new();
+        out.extend_from_slice(&WAVE_FORMAT_PCM.to_le_bytes());
+        out.extend_from_slice(&channels.to_le_bytes());
+        out.extend_from_slice(&rate.to_le_bytes());
+        out.extend_from_slice(&(rate * align as u32).to_le_bytes());
+        out.extend_from_slice(&align.to_le_bytes());
+        out.extend_from_slice(&bits.to_le_bytes());
+        out
+    }
+
+    fn wave(chunks: &[Vec<u8>]) -> Vec<u8> {
+        let mut payload = b"WAVE".to_vec();
+        for chunk in chunks {
+            payload.extend_from_slice(chunk);
+        }
+        let mut file = b"RIFF".to_vec();
+        file.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+        file.extend_from_slice(&payload);
+        file
+    }
+
+    fn extensible_fmt(channels: u16, rate: u32, bits: u16, mask: u32) -> Vec<u8> {
+        let align = channels * (bits / 8);
+        let mut out = Vec::new();
+        out.extend_from_slice(&WAVE_FORMAT_EXTENSIBLE.to_le_bytes());
+        out.extend_from_slice(&channels.to_le_bytes());
+        out.extend_from_slice(&rate.to_le_bytes());
+        out.extend_from_slice(&(rate * align as u32).to_le_bytes());
+        out.extend_from_slice(&align.to_le_bytes());
+        out.extend_from_slice(&bits.to_le_bytes());
+        out.extend_from_slice(&22u16.to_le_bytes());
+        out.extend_from_slice(&bits.to_le_bytes());
+        out.extend_from_slice(&mask.to_le_bytes());
+        out.extend_from_slice(&PCM_SUBFORMAT_GUID);
+        out
+    }
+
+    #[test]
+    fn parses_classic_24_bit_stereo_and_borrows_data() {
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 96_000, 24));
+        let samples = vec![0x5a; 6 * 100];
+        let data = chunk(b"data", &samples);
+        let file = wave(&[fmt, data]);
+        let parsed = WavPcmSource::parse(&file).unwrap();
+
+        assert_eq!(parsed.format().sample_rate_hz, 96_000);
+        assert_eq!(parsed.format().channels(), 2);
+        assert_eq!(parsed.format().encoding, SampleEncoding::Pcm24LePacked);
+        assert_eq!(parsed.frame_count(), 100);
+        assert_eq!(parsed.pcm_data(), samples.as_slice());
+        assert_eq!(parsed.pcm_data().as_ptr(), file[parsed.pcm_data().as_ptr() as usize - file.as_ptr() as usize..].as_ptr());
+    }
+
+    #[test]
+    fn parses_extensible_51_channel_layout() {
+        let fmt = chunk(b"fmt ", &extensible_fmt(6, 48_000, 16, 0x3f));
+        let data = chunk(b"data", &[0; 12]);
+        let parsed = WavPcmSource::parse(&wave(&[fmt, data])).unwrap();
+        assert_eq!(parsed.format().channel_layout, ChannelLayout::Surround5_1);
+        assert_eq!(parsed.frame_count(), 1);
+    }
+
+    #[test]
+    fn permits_data_chunk_before_format_chunk_and_skips_odd_unknown_chunk() {
+        let data = chunk(b"data", &[0; 4]);
+        let junk = chunk(b"JUNK", &[1, 2, 3]);
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 44_100, 16));
+        let parsed = WavPcmSource::parse(&wave(&[data, junk, fmt])).unwrap();
+        assert_eq!(parsed.frame_count(), 1);
+        assert_eq!(parsed.format().sample_rate_hz, 44_100);
+    }
+
+    #[test]
+    fn rejects_truncated_chunk_and_partial_frame() {
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 16));
+        let mut file = wave(&[fmt, chunk(b"data", &[0; 4])]);
+        file.pop();
+        assert!(matches!(WavPcmSource::parse(&file), Err(WavError::Truncated(_))));
+
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 16));
+        let parsed = wave(&[fmt, chunk(b"data", &[0; 3])]);
+        assert!(matches!(
+            WavPcmSource::parse(&parsed),
+            Err(WavError::PartialPcmFrame { .. })
+        ));
+    }
+
+    #[test]
+    fn rejects_compressed_audio_and_unsupported_bit_depth() {
+        let mut compressed = pcm_fmt(2, 48_000, 16);
+        compressed[0..2].copy_from_slice(&0x0003u16.to_le_bytes());
+        assert!(matches!(
+            WavPcmSource::parse(&wave(&[chunk(b"fmt ", &compressed), chunk(b"data", &[0; 4])])),
+            Err(WavError::UnsupportedEncoding(3))
+        ));
+
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 8));
+        assert!(matches!(
+            WavPcmSource::parse(&wave(&[fmt, chunk(b"data", &[0; 2])])),
+            Err(WavError::UnsupportedBitDepth(8))
+        ));
+    }
+
+    #[test]
+    fn rejects_malformed_extensible_channel_mask() {
+        let fmt = chunk(b"fmt ", &extensible_fmt(6, 48_000, 16, 0x33));
+        let data = chunk(b"data", &[0; 12]);
+        assert!(matches!(
+            WavPcmSource::parse(&wave(&[fmt, data])),
+            Err(WavError::UnsupportedChannelMask(0x33))
+        ));
+    }
+
+    #[test]
+    fn rejects_invalid_byte_rate_and_duplicate_format_chunks() {
+        let mut invalid = pcm_fmt(2, 48_000, 16);
+        invalid[8..12].copy_from_slice(&1u32.to_le_bytes());
+        assert!(matches!(
+            WavPcmSource::parse(&wave(&[
+                chunk(b"fmt ", &invalid),
+                chunk(b"data", &[0; 4]),
+            ])),
+            Err(WavError::InvalidByteRate { .. })
+        ));
+
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 16));
+        assert_eq!(
+            WavPcmSource::parse(&wave(&[fmt.clone(), fmt, chunk(b"data", &[0; 4])])).unwrap_err(),
+            WavError::DuplicateFormatChunk
+        );
+    }
+}
