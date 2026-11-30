@@ -145,6 +145,7 @@ class PacAndroidAudioTrackBackend : PacPcmOutputBackend {
         activeFormat = format
     }
 
+    @Synchronized
     override fun write(buffer: ByteBuffer) {
         val current = checkNotNull(track) { "PAC output has not been started." }
         val format = checkNotNull(activeFormat)
@@ -223,8 +224,19 @@ class PacAudioCore(
     @Synchronized
     fun prepare(format: PacPcmFormat) {
         state = PacAudioEngineState.STOPPED
-        output.start(format)
-        state = PacAudioEngineState.READY
+        try {
+            output.start(format)
+            state = PacAudioEngineState.READY
+        } catch (failure: Exception) {
+            // A backend may fail after partially acquiring its output resources.
+            // Always return it to a known stopped state before propagating failure.
+            try {
+                output.stop()
+            } catch (cleanupFailure: Exception) {
+                failure.addSuppressed(cleanupFailure)
+            }
+            throw failure
+        }
     }
 
     @Synchronized
