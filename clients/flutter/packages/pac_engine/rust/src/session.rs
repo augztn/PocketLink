@@ -20,7 +20,8 @@ pub enum PcmWorkerOutcome { Produced { input_frames: usize, output_frames: usize
 pub enum PcmWorkerError {
     StaleSession, Cancelled, FormatMismatch,
     InvalidSourceRead { requested_frames: usize, actual_frames: usize },
-    SizeOverflow, Source(PcmSourceError), Pipeline(PcmPipelineError), Queue(PcmQueueError),
+    SizeOverflow, QueueCapacityTooSmall { required_bytes: usize, actual_bytes: usize },
+    Source(PcmSourceError), Pipeline(PcmPipelineError), Queue(PcmQueueError),
 }
 impl std::fmt::Display for PcmWorkerError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -30,6 +31,7 @@ impl std::fmt::Display for PcmWorkerError {
             Self::FormatMismatch => write!(f, "source, pipeline and queue formats do not match"),
             Self::InvalidSourceRead { requested_frames, actual_frames } => write!(f, "source returned {actual_frames} frames after {requested_frames} requested"),
             Self::SizeOverflow => write!(f, "PAC worker buffer size overflow"),
+            Self::QueueCapacityTooSmall { required_bytes, actual_bytes } => write!(f, "PAC output queue needs at least {required_bytes} bytes for bounded progress and FIR drain; has {actual_bytes}"),
             Self::Source(e) => write!(f, "PAC source failed: {e}"),
             Self::Pipeline(e) => write!(f, "PAC processing failed: {e}"),
             Self::Queue(e) => write!(f, "PAC queue failed: {e}"),
@@ -68,6 +70,10 @@ impl<S: PcmSource> PcmProcessingWorker<S> {
         }
         let in_frame = source.format().bytes_per_frame().map_err(|_| PcmWorkerError::SizeOverflow)?;
         let capacity = producer.available_bytes();
+        let final_drain_capacity = pipeline.max_output_capacity_bytes(0)?;
+        if final_drain_capacity > capacity {
+            return Err(PcmWorkerError::QueueCapacityTooSmall { required_bytes: final_drain_capacity, actual_bytes: capacity });
+        }
         let mut low = 0usize;
         let mut high = pipeline.max_input_frames();
         while low < high {
@@ -76,10 +82,11 @@ impl<S: PcmSource> PcmProcessingWorker<S> {
             if pipeline.max_output_capacity_bytes(bytes)? <= capacity { low = mid; }
             else { high = mid - 1; }
         }
-        if pipeline.max_output_capacity_bytes(0)? > capacity {
-            return Err(PcmWorkerError::FormatMismatch);
+        if low == 0 {
+            let required = pipeline.max_output_capacity_bytes(in_frame)?;
+            return Err(PcmWorkerError::QueueCapacityTooSmall { required_bytes: required, actual_bytes: capacity });
         }
-        let max_frames = low.max(1);
+        let max_frames = low;
         let input_bytes = max_frames.checked_mul(in_frame).ok_or(PcmWorkerError::SizeOverflow)?;
         let output_bytes = pipeline.max_output_capacity_bytes(input_bytes)?
             .max(pipeline.max_output_capacity_bytes(0)?);
