@@ -95,6 +95,14 @@ impl ChannelLayout {
                 BackLeft,
                 BackRight,
             ],
+            Self::Surround5_1Side => &[
+                FrontLeft,
+                FrontRight,
+                FrontCenter,
+                LowFrequency,
+                SideLeft,
+                SideRight,
+            ],
             Self::Surround7_1 => &[
                 FrontLeft,
                 FrontRight,
