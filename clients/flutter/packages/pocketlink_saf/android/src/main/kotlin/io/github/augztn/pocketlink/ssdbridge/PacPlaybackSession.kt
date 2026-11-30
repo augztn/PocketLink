@@ -39,6 +39,9 @@ internal class PacPlaybackSession(
     private val stopped = AtomicBoolean(true)
 
     @Volatile
+    private var outputPrepared = false
+
+    @Volatile
     var state: State = State.STOPPED
         private set
 
@@ -61,6 +64,7 @@ internal class PacPlaybackSession(
                 channelCount = opened.channelCount,
                 encodingCode = opened.encodingCode,
             )
+            outputPrepared = true
             decoder = opened
             stopped.set(false)
             output.play()
@@ -71,7 +75,8 @@ internal class PacPlaybackSession(
             }
         } catch (failure: Throwable) {
             stopped.set(true)
-            runCatching { output.stop() }
+            if (outputPrepared) runCatching { output.stop() }
+            outputPrepared = false
             opened.close()
             decoder = null
             state = State.FAILED
@@ -99,7 +104,10 @@ internal class PacPlaybackSession(
         stopped.set(true)
         synchronized(monitor) { monitor.notifyAll() }
         // Cancels an in-progress non-blocking AudioTrack write.
-        output.stop()
+        if (outputPrepared) {
+            outputPrepared = false
+            output.stop()
+        }
         val oldWorker = synchronized(this) {
             val current = worker
             worker = null
@@ -167,7 +175,10 @@ internal class PacPlaybackSession(
     private fun completeSession() {
         if (stopped.get()) return
         stopped.set(true)
-        runCatching { output.stop() }
+        if (outputPrepared) {
+            outputPrepared = false
+            runCatching { output.stop() }
+        }
         decoder?.close()
         decoder = null
         worker = null
@@ -179,7 +190,10 @@ internal class PacPlaybackSession(
     private fun failSession(failure: Throwable) {
         if (stopped.get()) return
         stopped.set(true)
-        runCatching { output.stop() }
+        if (outputPrepared) {
+            outputPrepared = false
+            runCatching { output.stop() }
+        }
         runCatching { decoder?.close() }
         decoder = null
         worker = null
