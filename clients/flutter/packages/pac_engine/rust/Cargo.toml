@@ -2,7 +2,7 @@
 name = "pocketlink_audio_core"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.85"
 authors = ["Augztn"]
 license = "MIT"
 description = "Native PCM contracts, bounded SPSC queue and output lifecycle for PocketLink Audio Core"
@@ -12,3 +12,5 @@ crate-type = ["rlib"]
 
 [dependencies]
 rtrb = "0.4.1"
+
+symphonia = { version = "0.6.1", default-features = false, features = ["aac", "adpcm", "aiff", "alac", "flac", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
