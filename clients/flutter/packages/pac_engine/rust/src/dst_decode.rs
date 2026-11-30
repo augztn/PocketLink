@@ -4,7 +4,8 @@
 //! frame is decoded into caller-owned output storage, and optional DSTC
 //! checksums are verified before the buffer is returned.
 
-use crate::dsd_container::{DsdBitOrder, DsdCompression, DsdContainer, DsdContainerKind};
+use crate::dsd_container::{DsdBitOrder, DsdCompression, DsdContainer, DsdContainerKind, DstFrame};
+use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig, DsdPcmError, DsdPcmStream};
 use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,6 +104,201 @@ pub struct DecodedDsdBuffer {
 impl DecodedDsdBuffer {
     pub fn samples_per_channel(&self) -> usize {
         (self.data.len() / usize::from(self.channels)) * 8
+    }
+}
+
+
+/// Errors from the bounded DST-to-PCM streaming pipeline.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DstPcmStreamError {
+    Decode(DstDecodeError),
+    Pcm(DsdPcmError),
+    StreamFinalized,
+    StreamFailed,
+}
+
+impl fmt::Display for DstPcmStreamError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Decode(error) => write!(f, "DST frame decode failed: {error}"),
+            Self::Pcm(error) => write!(f, "DST PCM conversion failed: {error}"),
+            Self::StreamFinalized => write!(f, "DST PCM stream has already been finalized"),
+            Self::StreamFailed => write!(f, "DST PCM stream cannot continue after a frame failure"),
+        }
+    }
+}
+
+impl std::error::Error for DstPcmStreamError {}
+
+impl From<DstDecodeError> for DstPcmStreamError {
+    fn from(error: DstDecodeError) -> Self {
+        Self::Decode(error)
+    }
+}
+
+impl From<DsdPcmError> for DstPcmStreamError {
+    fn from(error: DsdPcmError) -> Self {
+        Self::Pcm(error)
+    }
+}
+
+/// Incremental DST-frame decoder feeding a bounded FIR DSD-to-PCM converter.
+///
+/// Only one decoded DSD frame is retained at a time. The FIR history is
+/// preserved between frames, and each returned PCM block belongs to the
+/// corresponding input frame (with the FIR's documented delay).
+pub struct DstPcmStream {
+    decoder: dst_decoder::decoder::DstDecoder,
+    decoded_frame: Vec<u8>,
+    pcm: DsdPcmStream,
+    sample_rate_hz: u32,
+    channels: u16,
+    next_frame_index: usize,
+    failed: bool,
+    finalized: bool,
+}
+
+impl DstPcmStream {
+    /// Prepare a stream for the DST frames in a parsed DSDIFF container.
+    /// The maximum decoded scratch allocation is exactly one DST frame.
+    pub fn new(
+        source: &DsdContainer<'_>,
+        config: DsdPcmConfig,
+    ) -> Result<Self, DstPcmStreamError> {
+        if source.info.kind != DsdContainerKind::Dsdiff
+            || source.info.compression != DsdCompression::Dst
+            || source.info.bit_order != DsdBitOrder::MostSignificantBitFirst
+        {
+            return Err(DstDecodeError::NotDstDsdiff.into());
+        }
+        if source.dst_frame_rate != Some(75) {
+            return Err(DstDecodeError::UnsupportedFrameRate(source.dst_frame_rate).into());
+        }
+        if source.dst_frames.is_empty() {
+            return Err(DstDecodeError::NoFrames.into());
+        }
+        if !(1..=6).contains(&source.info.channels) {
+            return Err(DstDecodeError::UnsupportedChannelCount(source.info.channels).into());
+        }
+        if !matches!(source.info.sample_rate_hz, 2_822_400 | 5_644_800 | 11_289_600) {
+            return Err(DstDecodeError::UnsupportedSampleRate(source.info.sample_rate_hz).into());
+        }
+
+        let mut decoder = dst_decoder::decoder::DstDecoder::new(
+            usize::from(source.info.channels),
+            source.info.sample_rate_hz as usize,
+        )
+        .map_err(|error| DstDecodeError::DecoderInit(error.to_string()))?;
+        let frame_bytes = decoder.dsd_frame_bytes();
+        let mut decoded_frame = Vec::new();
+        decoded_frame
+            .try_reserve_exact(frame_bytes)
+            .map_err(|_| DstDecodeError::AllocationFailed)?;
+        decoded_frame.resize(frame_bytes, 0);
+
+        let pcm = DsdPcmStream::new(
+            source.info.sample_rate_hz,
+            source.info.channels,
+            config,
+            frame_bytes,
+        )?;
+
+        Ok(Self {
+            decoder,
+            decoded_frame,
+            pcm,
+            sample_rate_hz: config.output_sample_rate_hz,
+            channels: source.info.channels,
+            next_frame_index: 0,
+            failed: false,
+            finalized: false,
+        })
+    }
+
+    /// Decode, checksum-verify, and convert exactly one DST frame.
+    /// A failed frame permanently fails this stream; no later audio is emitted.
+    pub fn process_frame(
+        &mut self,
+        frame: &DstFrame<'_>,
+    ) -> Result<DsdPcmBuffer, DstPcmStreamError> {
+        if self.finalized {
+            return Err(DstPcmStreamError::StreamFinalized);
+        }
+        if self.failed {
+            return Err(DstPcmStreamError::StreamFailed);
+        }
+
+        let written = match self.decoder.decode_frame(frame.data, &mut self.decoded_frame) {
+            Ok(written) => written,
+            Err(error) => {
+                self.failed = true;
+                return Err(DstDecodeError::FrameDecode {
+                    frame_index: self.next_frame_index,
+                    message: error.to_string(),
+                }
+                .into());
+            }
+        };
+        if written != self.decoded_frame.len() {
+            self.failed = true;
+            return Err(DstDecodeError::UnexpectedFrameLength {
+                frame_index: self.next_frame_index,
+                expected: self.decoded_frame.len(),
+                actual: written,
+            }
+            .into());
+        }
+        if let Some(expected) = frame.expected_crc32 {
+            let actual = crc32_ieee(&self.decoded_frame);
+            if actual != expected {
+                self.failed = true;
+                return Err(DstDecodeError::ChecksumMismatch {
+                    frame_index: self.next_frame_index,
+                    expected,
+                    actual,
+                }
+                .into());
+            }
+        }
+
+        let samples = match self.pcm.process_chunk(&self.decoded_frame) {
+            Ok(samples) => samples,
+            Err(error) => {
+                self.failed = true;
+                return Err(error.into());
+            }
+        };
+        self.next_frame_index = self.next_frame_index.saturating_add(1);
+        Ok(DsdPcmBuffer {
+            sample_rate_hz: self.sample_rate_hz,
+            channels: self.channels,
+            samples,
+        })
+    }
+
+    /// Emit the FIR tail after the final DST frame.
+    pub fn flush(&mut self) -> Result<DsdPcmBuffer, DstPcmStreamError> {
+        if self.finalized {
+            return Err(DstPcmStreamError::StreamFinalized);
+        }
+        if self.failed {
+            return Err(DstPcmStreamError::StreamFailed);
+        }
+        let samples = self.pcm.flush()?;
+        self.finalized = true;
+        Ok(DsdPcmBuffer {
+            sample_rate_hz: self.sample_rate_hz,
+            channels: self.channels,
+            samples,
+        })
+    }
+
+    pub const fn decoded_frame_capacity(&self) -> usize {
+        self.decoded_frame.len()
+    }
+
+    pub const fn frames_processed(&self) -> usize {
+        self.next_frame_index
     }
 }
 
@@ -323,6 +519,71 @@ mod tests {
             decode(&container, DstDecodeConfig::new(9_408)),
             Err(DstDecodeError::UnsupportedChannelCount(7))
         );
+    }
+
+
+    #[test]
+    fn streams_multiple_dst_frames_into_pcm_with_one_frame_scratch() {
+        use crate::dsd_pcm::convert_decoded;
+
+        let first = plain_dst_frame(0x69);
+        let second = plain_dst_frame(0x96);
+        let frames = vec![
+            DstFrame { data: &first, expected_crc32: Some(crc32_ieee(&first[1..])) },
+            DstFrame { data: &second, expected_crc32: Some(crc32_ieee(&second[1..])) },
+        ];
+        let container = DsdContainer {
+            info: DsdContainerInfo {
+                kind: DsdContainerKind::Dsdiff,
+                compression: DsdCompression::Dst,
+                sample_rate_hz: 2_822_400,
+                channels: 2,
+                sample_count_per_channel: None,
+                bit_order: DsdBitOrder::MostSignificantBitFirst,
+                block_size_per_channel: None,
+                data_offset: 0,
+                data_len: first.len() + second.len(),
+            },
+            data: &first,
+            dst_frames: frames,
+            dst_frame_rate: Some(75),
+        };
+        let config = DsdPcmConfig::new(44_100, 1_176);
+        let mut stream = DstPcmStream::new(&container, config).unwrap();
+        assert_eq!(stream.decoded_frame_capacity(), 9_408);
+
+        let mut streamed = Vec::new();
+        for frame in &container.dst_frames {
+            let block = stream.process_frame(frame).unwrap();
+            assert_eq!(block.sample_rate_hz, 44_100);
+            assert_eq!(block.channels, 2);
+            streamed.extend(block.samples);
+        }
+        streamed.extend(stream.flush().unwrap().samples);
+        assert_eq!(stream.frames_processed(), 2);
+
+        let decoded = decode(&container, DstDecodeConfig::new(18_816)).unwrap();
+        let offline = convert_decoded(&decoded, config).unwrap();
+        assert_eq!(streamed.len(), offline.samples.len());
+        for (actual, expected) in streamed.iter().zip(&offline.samples) {
+            assert!((actual - expected).abs() < 1.0e-6);
+        }
+    }
+
+    #[test]
+    fn streaming_dst_checksum_failure_poison_stream_without_emitting_later_audio() {
+        let frame = plain_dst_frame(0x69);
+        let bad = DstFrame {
+            data: &frame,
+            expected_crc32: Some(crc32_ieee(&frame[1..]) ^ 1),
+        };
+        let container = source(&frame, None);
+        let mut stream = DstPcmStream::new(&container, crate::dsd_pcm::DsdPcmConfig::new(44_100, 588)).unwrap();
+        assert!(matches!(
+            stream.process_frame(&bad),
+            Err(DstPcmStreamError::Decode(DstDecodeError::ChecksumMismatch { frame_index: 0, .. }))
+        ));
+        assert_eq!(stream.process_frame(&bad), Err(DstPcmStreamError::StreamFailed));
     }
 
     #[test]
