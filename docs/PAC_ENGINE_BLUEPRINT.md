@@ -204,3 +204,9 @@ The planner consumes a snapshot and a user policy; it does not open devices or m
 4. Channel-layout changes, DSD/DoP transport, clock conversion and hardware volume are separate capabilities; they are not inferred from PCM rate/bit-depth support.
 5. A backend capability claim must identify its source and evidence level; unknown capability is not treated as supported.
 6. Capability snapshots are invalidated on route identity or device lifecycle changes.
+
+## Resampler implementation baseline
+
+The initial resampling primitive is a precomputed polyphase windowed-sinc FIR for interleaved Float32 PCM. Coefficients are generated once at construction; the block processor uses caller-owned buffers and performs no heap allocation. Downsampling lowers the normalized cutoff to the output Nyquist region, and per-output edge normalization preserves DC near block boundaries. Configuration bounds tap count and phase-table size. Filter look-ahead is reported in input frames and nanoseconds, separately from hardware output latency.
+
+The current primitive is intentionally a complete-block operation, not a live streaming node. Before production integration, add a stateful bounded chunk adapter that preserves fractional phase and filter history across blocks, handles end-of-stream tail draining, and checks cancellation/session epochs. Then add integer PCM decode/encode nodes with explicit clipping, rounding and optional dither policies. The engine must not silently insert this primitive into RAW mode; it is only eligible when the negotiated plan explicitly requests resampling.

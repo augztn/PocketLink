@@ -30,3 +30,9 @@ Producer workers can use `PcmCancellation` with `pump_source_once_cancellable` t
 ### Format planning
 
 The Rust format planner is capability-driven and deliberately separate from DSP execution. RAW mode requires an exact backend format match. Adaptive mode preserves the source format when possible and otherwise returns an explicit conversion plan. Custom mode requires a supported target and explicit permission for each conversion. The current planner handles sample-rate and sample-encoding planning only; it does not execute conversions, perform channel mapping, negotiate hardware or prove bit-perfect output.
+
+### Resampling foundation
+
+PAC now includes a precomputed polyphase windowed-sinc resampling primitive for interleaved Float32 PCM. Its coefficient table is built once; processing uses caller-owned buffers, applies a reduced Nyquist cutoff when downsampling, normalizes edge kernels to preserve DC, and reports filter look-ahead separately from hardware latency. Tests cover DC preservation, anti-alias rejection, passband preservation, channel independence, validation and common-rate frame mapping.
+
+This is a bounded-memory block primitive, not yet a streaming playback node. The live pipeline still needs a stateful chunk adapter with bounded look-ahead, end-of-stream draining, cancellation and session-epoch checks. It is not wired into production playback, and no integer PCM decode/encode stage or dither is implied.
