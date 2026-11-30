@@ -42,6 +42,7 @@ pub enum DsdiffStreamError {
     InvalidFormat(&'static str),
     FrameIndexOutOfRange(usize),
     FrameBufferTooSmall { required: usize, actual: usize },
+    DsdPayloadOffsetOutOfRange { offset: u64, length: u64 },
     TooManyFrames { declared: u32, maximum: usize },
     SizeOverflow,
     AllocationFailed,
@@ -62,6 +63,10 @@ impl fmt::Display for DsdiffStreamError {
             Self::FrameBufferTooSmall { required, actual } => write!(
                 f,
                 "DST frame buffer has {actual} bytes; {required} bytes are required"
+            ),
+            Self::DsdPayloadOffsetOutOfRange { offset, length } => write!(
+                f,
+                "DSD payload offset {offset} exceeds payload length {length}"
             ),
             Self::TooManyFrames { declared, maximum } => write!(
                 f,
@@ -260,6 +265,38 @@ impl<R: Read + Seek> DsdiffStream<R> {
 
     pub fn info(&self) -> &DsdiffStreamInfo {
         &self.info
+    }
+
+    /// Read a bounded range of uncompressed, channel-interleaved DSD bytes.
+    /// Returns the number of bytes read; the caller owns and sizes the buffer.
+    pub fn read_dsd_into(
+        &mut self,
+        payload_offset: u64,
+        output: &mut [u8],
+    ) -> Result<usize, DsdiffStreamError> {
+        if self.info.compression != DsdiffCompression::Dsd {
+            return Err(DsdiffStreamError::InvalidChunk(
+                "uncompressed DSD read requested for a non-DSD payload",
+            ));
+        }
+        if payload_offset > self.info.data_length {
+            return Err(DsdiffStreamError::DsdPayloadOffsetOutOfRange {
+                offset: payload_offset,
+                length: self.info.data_length,
+            });
+        }
+        let remaining = self.info.data_length - payload_offset;
+        let length = usize::try_from(remaining.min(output.len() as u64))
+            .map_err(|_| DsdiffStreamError::SizeOverflow)?;
+        if length == 0 {
+            return Ok(0);
+        }
+        let absolute = self.info.data_offset
+            .checked_add(payload_offset)
+            .ok_or(DsdiffStreamError::SizeOverflow)?;
+        self.reader.seek(SeekFrom::Start(absolute))?;
+        self.reader.read_exact(&mut output[..length])?;
+        Ok(length)
     }
 
     /// Read a single indexed DSTF payload into caller-owned memory.
@@ -492,6 +529,39 @@ mod tests {
         let stream = DsdiffStream::open(Cursor::new(file)).unwrap();
         assert_eq!(stream.info().sample_count_per_channel, Some(256));
         assert_eq!(stream.info().data_length, 64);
+    }
+
+    #[test]
+    fn reads_uncompressed_dsd_in_bounded_chunks() {
+        let file = fixture(b"DSD ", &[0x11; 64]);
+        let mut stream = DsdiffStream::open(Cursor::new(file)).unwrap();
+        let mut first = [0; 7];
+        assert_eq!(stream.read_dsd_into(3, &mut first).unwrap(), 7);
+        assert_eq!(first, [0x11; 7]);
+        let mut tail = [0; 8];
+        assert_eq!(stream.read_dsd_into(60, &mut tail).unwrap(), 4);
+        assert_eq!(&tail[..4], &[0x11; 4]);
+        assert_eq!(stream.read_dsd_into(64, &mut tail).unwrap(), 0);
+    }
+
+    #[test]
+    fn rejects_dsd_reads_outside_payload_and_on_dst_streams() {
+        let file = fixture(b"DSD ", &[0x11; 8]);
+        let mut stream = DsdiffStream::open(Cursor::new(file)).unwrap();
+        assert!(matches!(
+            stream.read_dsd_into(9, &mut [0; 1]),
+            Err(DsdiffStreamError::DsdPayloadOffsetOutOfRange {
+                offset: 9,
+                length: 8
+            })
+        ));
+
+        let file = fixture(b"DST ", &dst_payload());
+        let mut stream = DsdiffStream::open(Cursor::new(file)).unwrap();
+        assert!(matches!(
+            stream.read_dsd_into(0, &mut [0; 1]),
+            Err(DsdiffStreamError::InvalidChunk(_))
+        ));
     }
 
     #[test]
