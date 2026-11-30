@@ -13,11 +13,14 @@ PCM must remain in native memory. Flutter/Dart may send playback commands and re
 
 The existing MPV-backed player remains PocketLink's production fallback until PAC proves playback, queue/session, background, output negotiation and recovery parity.
 
-Run native contract tests:
+Run native contract tests and strict linting:
 
 ```sh
 cargo test --manifest-path rust/Cargo.toml
+cargo clippy --all-targets --manifest-path rust/Cargo.toml -- -D warnings
 ```
+
+The CI pipeline also checks the Rust crate for the Android ARM64 target (`aarch64-linux-android`). This is a cross-target compile check, not yet a linked Android shared library or an installed-device playback test.
 
 Developed by **Augztn**.
 
