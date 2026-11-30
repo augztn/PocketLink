@@ -67,6 +67,8 @@ Owns one playback session and serializes lifecycle commands. Every track transit
 
 Queue ordering, repeat/shuffle policy, lyrics presentation, MediaSession and notifications remain in PocketLink. PAC receives the current item and preloaded next-item handles; it does not become a second queue authority.
 
+Current Rust foundation: `PcmSessionEpoch` is a shared atomic generation guard. `PcmProcessingWorker` owns one `PcmSource`, one validated `PcmProcessingPipeline` and one bounded SPSC producer. It checks cancellation and epoch identity before source reads, after reads and before publishing output; it sizes bounded chunks against available queue capacity before consuming source frames; and it finalizes the processing pipeline to drain pending FIR output. It rejects queue configurations too small for progress or final drain. This is a tested worker primitive, not yet a spawned production scheduler or an Android/Flutter playback integration. Source reads are synchronous on the caller's worker thread and cannot be interrupted mid-read by the current cancellation token.
+
 ### 2. Source adapters
 
 A source adapter returns a seekable or explicitly non-seekable byte source plus length, MIME/container hints, headers/credentials, Range capability and cancellation. Initial adapters: local file descriptor/SAF URI and authenticated HTTP(S) with Range support. Do not log authorization headers or signed URLs. Remote protocols are separate adapters, never hidden inside the decoder.
