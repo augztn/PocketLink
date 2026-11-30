@@ -30,7 +30,7 @@ concurrency:
 jobs:
   refresh-pub-dependencies:
     name: Refresh and validate Flutter dependencies
-    if: github.event_name == 'push' && github.ref == 'refs/heads/testing-ground'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/testing-ground'
     runs-on: ubuntu-26.04
     timeout-minutes: 35
     permissions:
