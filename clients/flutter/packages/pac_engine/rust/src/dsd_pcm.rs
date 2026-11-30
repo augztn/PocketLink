@@ -1,9 +1,10 @@
 //! DSD-to-PCM decimation for uncompressed DSF and DSDIFF payloads.
 //!
 //! This is an offline bounded conversion primitive, not a real-time streaming
-//! decoder. DST-compressed payloads must be decoded before this stage.
+//! decoder. DST-compressed payloads are decoded by `dst_decode` before this stage.
 
 use crate::dsd_container::{DsdBitOrder, DsdCompression, DsdContainer, DsdContainerKind};
+use crate::dst_decode::DecodedDsdBuffer;
 use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -157,6 +158,102 @@ pub fn convert(
     })
 }
 
+
+/// Convert already-decoded, channel-interleaved MSB-first DSD to float PCM.
+///
+/// This is the second stage for DST sources: call `dst_decode::decode` first,
+/// then pass its output here. The PCM frame ceiling is checked before output
+/// allocation.
+pub fn convert_decoded(
+    source: &DecodedDsdBuffer,
+    config: DsdPcmConfig,
+) -> Result<DsdPcmBuffer, DsdPcmError> {
+    if source.channels == 0 || source.data.is_empty() {
+        return Err(DsdPcmError::EmptyPayload);
+    }
+    let channels = usize::from(source.channels);
+    if source.data.len() % channels != 0 {
+        return Err(DsdPcmError::InvalidContainerLayout);
+    }
+    if config.output_sample_rate_hz == 0
+        || !(8_000..=384_000).contains(&config.output_sample_rate_hz)
+    {
+        return Err(DsdPcmError::InvalidOutputRate);
+    }
+    if config.filter_taps < 31 || config.filter_taps > 1023 || config.filter_taps % 2 == 0 {
+        return Err(DsdPcmError::InvalidFilterLength);
+    }
+    if source.sample_rate_hz % config.output_sample_rate_hz != 0 {
+        return Err(DsdPcmError::NonIntegerDecimation);
+    }
+    let decimation = source.sample_rate_hz / config.output_sample_rate_hz;
+    if decimation == 0 {
+        return Err(DsdPcmError::InvalidOutputRate);
+    }
+    let source_frames = u64::try_from(source.samples_per_channel())
+        .map_err(|_| DsdPcmError::SizeOverflow)?;
+    let output_frames = usize::try_from(source_frames / u64::from(decimation))
+        .map_err(|_| DsdPcmError::SizeOverflow)?;
+    if output_frames > config.max_output_frames {
+        return Err(DsdPcmError::OutputLimitExceeded {
+            requested: output_frames,
+            maximum: config.max_output_frames,
+        });
+    }
+    let sample_count = output_frames
+        .checked_mul(channels)
+        .ok_or(DsdPcmError::SizeOverflow)?;
+    let coefficients = design_lowpass(config.filter_taps, decimation as usize);
+    let mut samples = vec![0.0f32; sample_count];
+    let half = (config.filter_taps / 2) as i64;
+
+    for frame in 0..output_frames {
+        let center = (frame as u64)
+            .checked_mul(u64::from(decimation))
+            .ok_or(DsdPcmError::SizeOverflow)?;
+        for channel in 0..channels {
+            let mut value = 0.0f64;
+            for (tap, coefficient) in coefficients.iter().enumerate() {
+                let source_index = center as i64 + tap as i64 - half;
+                if source_index >= 0 && (source_index as u64) < source_frames {
+                    let bit = read_interleaved_dsd_bit(
+                        &source.data,
+                        source_index as u64,
+                        channels,
+                        channel,
+                    )?;
+                    value += if bit { *coefficient } else { -*coefficient };
+                }
+            }
+            samples[frame * channels + channel] = value as f32;
+        }
+    }
+
+    Ok(DsdPcmBuffer {
+        sample_rate_hz: config.output_sample_rate_hz,
+        channels: source.channels,
+        samples,
+    })
+}
+
+fn read_interleaved_dsd_bit(
+    data: &[u8],
+    sample_index: u64,
+    channels: usize,
+    channel: usize,
+) -> Result<bool, DsdPcmError> {
+    let byte_index = usize::try_from(sample_index / 8)
+        .map_err(|_| DsdPcmError::SizeOverflow)?
+        .checked_mul(channels)
+        .and_then(|value| value.checked_add(channel))
+        .ok_or(DsdPcmError::SizeOverflow)?;
+    let byte = *data
+        .get(byte_index)
+        .ok_or(DsdPcmError::InvalidContainerLayout)?;
+    let shift = 7 - (sample_index % 8) as u8;
+    Ok(byte & (1 << shift) != 0)
+}
+
 fn read_dsd_bit(
     source: &DsdContainer<'_>,
     sample_index: u64,
@@ -282,6 +379,49 @@ mod tests {
             convert(&source, DsdPcmConfig::new(44_100, 1)),
             Err(DsdPcmError::OutputLimitExceeded { .. })
         ));
+    }
+
+    #[test]
+    fn converts_decoded_dst_payload_to_interleaved_float_pcm() {
+        let source = DecodedDsdBuffer {
+            sample_rate_hz: 2_822_400,
+            channels: 2,
+            data: vec![0xff; 9_408],
+        };
+        let result = convert_decoded(&source, DsdPcmConfig::new(44_100, 600)).unwrap();
+        assert_eq!(result.sample_rate_hz, 44_100);
+        assert_eq!(result.channels, 2);
+        assert_eq!(result.frames(), 588);
+        assert!(result.samples.iter().all(|sample| *sample > 0.0));
+    }
+
+    #[test]
+    fn rejects_decoded_dst_output_over_configured_frame_limit() {
+        let source = DecodedDsdBuffer {
+            sample_rate_hz: 2_822_400,
+            channels: 2,
+            data: vec![0xff; 9_408],
+        };
+        assert!(matches!(
+            convert_decoded(&source, DsdPcmConfig::new(44_100, 587)),
+            Err(DsdPcmError::OutputLimitExceeded {
+                requested: 588,
+                maximum: 587
+            })
+        ));
+    }
+
+    #[test]
+    fn rejects_invalid_decoded_dsd_channel_layout() {
+        let source = DecodedDsdBuffer {
+            sample_rate_hz: 2_822_400,
+            channels: 2,
+            data: vec![0xff; 9_407],
+        };
+        assert_eq!(
+            convert_decoded(&source, DsdPcmConfig::new(44_100, 600)),
+            Err(DsdPcmError::InvalidContainerLayout)
+        );
     }
 
     #[test]
