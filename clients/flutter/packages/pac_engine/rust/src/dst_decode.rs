@@ -107,7 +107,6 @@ impl DecodedDsdBuffer {
     }
 }
 
-
 /// Errors from the bounded DST-to-PCM streaming pipeline.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DstPcmStreamError {
