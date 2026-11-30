@@ -158,8 +158,8 @@ No source code from Flick, Mornye, Timbre, miniaudio_player or BitChord is copie
 
 ## Build sequence
 
-1. Correct PCM type model and session epoch/state machine in pure Rust.
-2. Add bounded PCM queue and deterministic concurrency tests.
+1. Implemented: pure-Rust PCM type model (signed LE 16/24-packed/32-bit, mono/stereo/5.1/7.1 channel order), frame validation and session epoch/state machine. CI validation pending for the latest change.
+2. Implemented: fixed-capacity SPSC PCM byte queue using rtrb, with complete-frame writes, non-blocking reads into caller-owned buffers, overflow rejection and session-token validation. Queue tests are included; CI validation pending.
 3. Add decoder/source interfaces and local WAV test decoder, then codec adapters.
 4. Build Android-managed backend through a PAC-owned FFI plugin and test audio focus/background lifecycle.
 5. Add USB descriptor parser and negotiation model with fixture-driven tests before physical hardware.
@@ -170,6 +170,6 @@ No source code from Flick, Mornye, Timbre, miniaudio_player or BitChord is copie
 
 ## Current limitations
 
-The repository currently has a small Rust PCM contract/lifecycle scaffold and a Kotlin AudioTrack scaffold. It does not yet contain a decoder, render scheduler, bounded PCM ring, PAC FFI plugin, direct USB transport or verified hardware signal path. This architecture is the target, not a claim that these features already work.
+The repository now has a Rust PCM contract with explicit channel layouts, output-session epochs and a bounded SPSC PCM ring, plus a Kotlin AudioTrack scaffold. It still does not contain a decoder, real-time render scheduler/callback, PAC FFI plugin, Rust-owned Android output backend, direct USB transport or verified hardware signal path. The queue is a transport primitive, not a complete render pipeline. This architecture is the target, not a claim that playback is operational.
 
 **Developed by Augztn — PocketLink Audio Core (PAC).**
