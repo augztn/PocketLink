@@ -94,7 +94,7 @@ jobs:
           import httpx
 
           print("HTTPX", httpx.__version__)
-          match = re.match(r"^(\\d+)\\.(\\d+)\\.(\\d+)", httpx.__version__)
+          match = re.match(r"^(\d+)\.(\d+)\.(\d+)", httpx.__version__)
           if match is None or tuple(map(int, match.groups())) < (0, 29, 0):
               raise SystemExit(f"HTTPX 0.29.0 or newer is required; found {httpx.__version__}")
           PY
