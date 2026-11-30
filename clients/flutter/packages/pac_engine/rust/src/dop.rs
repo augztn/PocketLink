@@ -10,10 +10,20 @@ use crate::{ChannelLayout, PcmFormat, SampleEncoding};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DopError {
     UnsupportedLayout,
-    InvalidInputLength { bytes: usize, frame_bytes: usize },
-    InvalidPcmLength { bytes: usize, frame_bytes: usize },
+    InvalidInputLength {
+        bytes: usize,
+        frame_bytes: usize,
+    },
+    InvalidPcmLength {
+        bytes: usize,
+        frame_bytes: usize,
+    },
     InvalidPcmFormat,
-    InvalidMarker { frame: usize, channel: usize, marker: u8 },
+    InvalidMarker {
+        frame: usize,
+        channel: usize,
+        marker: u8,
+    },
 }
 
 impl std::fmt::Display for DopError {
@@ -59,11 +69,7 @@ pub fn dsd_frame_bytes(channels: usize) -> Result<usize, DopError> {
 /// Each input channel contributes two DSD bytes per output sample. The marker
 /// is written as the third (most-significant) byte of each little-endian
 /// 24-bit PCM sample. The initial marker is 0x05 and alternates per frame.
-pub fn pack_dsd_to_dop(
-    dsd: &[u8],
-    channels: usize,
-    first_marker: u8,
-) -> Result<Vec<u8>, DopError> {
+pub fn pack_dsd_to_dop(dsd: &[u8], channels: usize, first_marker: u8) -> Result<Vec<u8>, DopError> {
     if !matches!(first_marker, 0x05 | 0xFA) {
         return Err(DopError::InvalidMarker {
             frame: 0,
