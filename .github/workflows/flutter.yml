@@ -10,8 +10,8 @@ on:
       - "v*"
     paths:
       - "clients/flutter/**"
+      - "server/**"
       - ".github/workflows/flutter.yml"
-      - "server/requirements-saf.txt"
   pull_request:
     paths:
       - "clients/flutter/**"
@@ -88,7 +88,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r server/requirements-saf.txt
           python -m pip check
-          python -c "import httpx; print('HTTPX', httpx.__version__); assert httpx.__version__ >= '0.29.0'"
+          python -m compileall -q server/app
+          python - <<'PY'
+          from packaging.version import Version
+          import httpx
+
+          print("HTTPX", httpx.__version__)
+          assert Version(httpx.__version__) >= Version("0.29.0")
+          PY
 
   pac-rust-tests:
     name: PAC Native Rust Contract Tests
@@ -105,6 +112,18 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
+      - name: Cache PAC Cargo dependencies
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            clients/flutter/packages/pac_engine/rust/target
+          key: ${{ runner.os }}-pac-tests-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-pac-tests-
+      - name: Check PAC Rust formatting
+        run: cargo fmt --manifest-path packages/pac_engine/rust/Cargo.toml -- --check
       - name: Run PAC native contract tests
         run: cargo test --manifest-path packages/pac_engine/rust/Cargo.toml
       - name: Run PAC Clippy lint
@@ -131,6 +150,8 @@ jobs:
           flutter-version: "3.50.1"
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed .
       - run: flutter analyze --no-fatal-infos
 
   test:
