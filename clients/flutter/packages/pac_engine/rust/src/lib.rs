@@ -14,6 +14,7 @@ pub mod pipeline;
 pub mod resampler;
 pub mod source;
 pub mod symphonia_source;
+pub mod jni_bridge;
 pub mod session;
 pub mod wav;
 
