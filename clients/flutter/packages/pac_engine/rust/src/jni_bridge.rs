@@ -81,7 +81,10 @@ impl Seek for BoundedFdSource {
         }
         let position = target as u64;
         let absolute = self.start.checked_add(position).ok_or_else(|| {
-            std::io::Error::new(std::io::ErrorKind::InvalidInput, "PAC source offset overflow")
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "PAC source offset overflow",
+            )
         })?;
         self.file.seek(SeekFrom::Start(absolute))?;
         self.position = position;
@@ -198,7 +201,10 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             0
         }
         Err(_) => {
-            throw(&mut env, "PAC native decoder failed while opening the file descriptor.");
+            throw(
+                &mut env,
+                "PAC native decoder failed while opening the file descriptor.",
+            );
             0
         }
     }
@@ -368,10 +374,8 @@ mod fd_source_tests {
             .duration_since(UNIX_EPOCH)
             .expect("system clock must be after the Unix epoch")
             .as_nanos();
-        let path = std::env::temp_dir().join(format!(
-            "pac-fd-source-{}-{nonce}.bin",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("pac-fd-source-{}-{nonce}.bin", std::process::id()));
         let file = OpenOptions::new()
             .read(true)
             .write(true)
