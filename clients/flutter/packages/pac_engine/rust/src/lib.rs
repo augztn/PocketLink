@@ -73,6 +73,7 @@ pub enum ChannelLayout {
     Mono,
     Stereo,
     Surround5_1,
+    Surround5_1Side,
     Surround7_1,
 }
 
