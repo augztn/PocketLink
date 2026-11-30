@@ -114,6 +114,8 @@ pub enum DstPcmStreamError {
     Pcm(DsdPcmError),
     StreamFinalized,
     StreamFailed,
+    TooManyFrames { maximum: usize },
+    IncompleteFrameSequence { expected: usize, processed: usize },
 }
 
 impl fmt::Display for DstPcmStreamError {
@@ -123,6 +125,13 @@ impl fmt::Display for DstPcmStreamError {
             Self::Pcm(error) => write!(f, "DST PCM conversion failed: {error}"),
             Self::StreamFinalized => write!(f, "DST PCM stream has already been finalized"),
             Self::StreamFailed => write!(f, "DST PCM stream cannot continue after a frame failure"),
+            Self::TooManyFrames { maximum } => {
+                write!(f, "DST PCM stream already processed its {maximum} expected frames")
+            }
+            Self::IncompleteFrameSequence { expected, processed } => write!(
+                f,
+                "DST PCM stream has processed {processed} of {expected} expected frames"
+            ),
         }
     }
 }
@@ -153,6 +162,7 @@ pub struct DstPcmStream {
     sample_rate_hz: u32,
     channels: u16,
     next_frame_index: usize,
+    expected_frames: usize,
     failed: bool,
     finalized: bool,
 }
@@ -209,6 +219,7 @@ impl DstPcmStream {
             sample_rate_hz: config.output_sample_rate_hz,
             channels: source.info.channels,
             next_frame_index: 0,
+            expected_frames: source.dst_frames.len(),
             failed: false,
             finalized: false,
         })
@@ -225,6 +236,11 @@ impl DstPcmStream {
         }
         if self.failed {
             return Err(DstPcmStreamError::StreamFailed);
+        }
+        if self.next_frame_index >= self.expected_frames {
+            return Err(DstPcmStreamError::TooManyFrames {
+                maximum: self.expected_frames,
+            });
         }
 
         let written = match self
@@ -285,6 +301,12 @@ impl DstPcmStream {
         }
         if self.failed {
             return Err(DstPcmStreamError::StreamFailed);
+        }
+        if self.next_frame_index != self.expected_frames {
+            return Err(DstPcmStreamError::IncompleteFrameSequence {
+                expected: self.expected_frames,
+                processed: self.next_frame_index,
+            });
         }
         let samples = self.pcm.flush()?;
         self.finalized = true;
@@ -597,6 +619,67 @@ mod tests {
             stream.process_frame(&bad),
             Err(DstPcmStreamError::StreamFailed)
         );
+    }
+
+    #[test]
+    fn flush_rejects_incomplete_sequence_without_finalizing_stream() {
+        let first = plain_dst_frame(0x69);
+        let second = plain_dst_frame(0x96);
+        let container = DsdContainer {
+            dst_frames: vec![
+                DstFrame {
+                    data: &first,
+                    expected_crc32: None,
+                },
+                DstFrame {
+                    data: &second,
+                    expected_crc32: None,
+                },
+            ],
+            data: &first,
+            info: DsdContainerInfo {
+                kind: DsdContainerKind::Dsdiff,
+                compression: DsdCompression::Dst,
+                sample_rate_hz: 2_822_400,
+                channels: 2,
+                sample_count_per_channel: None,
+                bit_order: DsdBitOrder::MostSignificantBitFirst,
+                block_size_per_channel: None,
+                data_offset: 0,
+                data_len: first.len() + second.len(),
+            },
+            dst_frame_rate: Some(75),
+        };
+        let mut stream =
+            DstPcmStream::new(&container, crate::dsd_pcm::DsdPcmConfig::new(44_100, 1_176))
+                .unwrap();
+
+        stream.process_frame(&container.dst_frames[0]).unwrap();
+        assert_eq!(
+            stream.flush(),
+            Err(DstPcmStreamError::IncompleteFrameSequence {
+                expected: 2,
+                processed: 1,
+            })
+        );
+
+        stream.process_frame(&container.dst_frames[1]).unwrap();
+        assert!(stream.flush().is_ok());
+    }
+
+    #[test]
+    fn streaming_rejects_frames_beyond_declared_container_count() {
+        let frame = plain_dst_frame(0x69);
+        let container = source(&frame, None);
+        let mut stream =
+            DstPcmStream::new(&container, crate::dsd_pcm::DsdPcmConfig::new(44_100, 588)).unwrap();
+
+        stream.process_frame(&container.dst_frames[0]).unwrap();
+        assert_eq!(
+            stream.process_frame(&container.dst_frames[0]),
+            Err(DstPcmStreamError::TooManyFrames { maximum: 1 })
+        );
+        assert!(stream.flush().is_ok());
     }
 
     #[test]
