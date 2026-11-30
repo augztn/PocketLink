@@ -13,7 +13,6 @@ use crate::wav::{WavError, WavPcmReader, WavPcmSource};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AudioOpenError {
-    UnsupportedContainer,
     Wav(WavError),
     Aiff(AiffError),
     Symphonia(String),
@@ -22,7 +21,6 @@ pub enum AudioOpenError {
 impl std::fmt::Display for AudioOpenError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::UnsupportedContainer => write!(f, "unsupported audio container; no PAC decoder is registered"),
             Self::Wav(error) => write!(f, "WAVE decoder rejected the source: {error}"),
             Self::Aiff(error) => write!(f, "AIFF decoder rejected the source: {error}"),
             Self::Symphonia(error) => write!(f, "Symphonia decoder rejected the source: {error}"),
@@ -63,6 +61,14 @@ impl PcmSource for AudioSource<'_> {
             Self::Wav(source) => source.total_frames(),
             Self::Aiff(source) => source.total_frames(),
             Self::Symphonia(source) => source.total_frames(),
+        }
+    }
+
+    fn has_known_duration(&self) -> bool {
+        match self {
+            Self::Wav(source) => source.has_known_duration(),
+            Self::Aiff(source) => source.has_known_duration(),
+            Self::Symphonia(source) => source.has_known_duration(),
         }
     }
 
