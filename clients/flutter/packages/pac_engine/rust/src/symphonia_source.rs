@@ -7,8 +7,7 @@
 
 use crate::source::{PcmSource, PcmSourceError};
 use crate::{ChannelLayout, PcmFormat, SampleEncoding};
-use std::convert::TryInto;
-use symphonia::core::audio::{Audio, Channels, Position};
+use symphonia::core::audio::{Channels, Position};
 use symphonia::core::codecs::audio::AudioDecoderOptions;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::io::{MediaSource, MediaSourceStream};
