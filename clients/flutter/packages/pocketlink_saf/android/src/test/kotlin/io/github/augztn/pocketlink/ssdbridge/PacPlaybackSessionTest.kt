@@ -12,6 +12,24 @@ import org.junit.Test
 
 class PacPlaybackSessionTest {
     @Test
+    fun startsFromAResolvedDecoderSourceWithoutRequiringAPath() {
+        val output = RecordingOutput()
+        val decoder = RecordingDecoder(blocksBeforeEof = 1)
+        val completed = CountDownLatch(1)
+        val session = PacPlaybackSession(
+            output = output,
+            onCompleted = { completed.countDown() },
+        )
+
+        session.start { decoder }
+        assertTrue(completed.await(2, TimeUnit.SECONDS))
+
+        assertEquals(1, output.writeCount.get())
+        assertEquals(PacPlaybackSession.State.COMPLETED, session.state)
+        assertTrue(decoder.closed)
+    }
+
+    @Test
     fun rendersPcmUntilEndOfStreamAndReleasesResources() {
         val output = RecordingOutput()
         val decoder = RecordingDecoder(blocksBeforeEof = 2)
