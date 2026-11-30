@@ -173,3 +173,34 @@ No source code from Flick, Mornye, Timbre, miniaudio_player or BitChord is copie
 The repository now has a Rust PCM contract with explicit channel layouts, output-session epochs, a bounded SPSC PCM ring, a zero-copy RIFF/WAVE PCM parser, a pull-based PcmSource contract implemented by a seekable in-memory WavPcmReader, a streaming SeekableWavReader for Read + Seek sources, and a producer-worker pump that applies queue backpressure without losing source frames, plus a Kotlin AudioTrack scaffold. The WAV reader validates metadata and borrows PCM payload bytes; it is not yet a general codec decoder or integrated playback source. The repository still lacks source cancellation/streaming adapters, a real-time render scheduler/callback, PAC FFI plugin, Rust-owned Android output backend, direct USB transport and verified hardware signal path. The queue is a transport primitive, not a complete render pipeline. This architecture is the target, not a claim that playback is operational.
 
 **Developed by Augztn — PocketLink Audio Core (PAC).**
+
+## Capability-driven format planning contract
+
+PAC treats four formats as separate facts: the decoded source format, the user's requested output policy, the backend's declared supported formats, and the format later accepted/active/verified by the output path. A plan is not an output claim.
+
+The first Rust planner exposes three explicit policies:
+
+- **RAW:** accept only an exact source-format match. If the backend cannot accept it, fail with a reason; do not silently resample, change encoding or remap channels.
+- **Adaptive:** preserve the source format whenever possible. If it is unavailable, select a deterministic compatible backend format and list every required conversion. The initial planner may resample and/or convert the sample encoding, but it will not silently change channel layout.
+- **Custom:** honor an explicit target only when the backend advertises it and the caller has allowed every required conversion.
+
+The initial format planner is deliberately descriptive. It does not execute resampling, bit-depth conversion or channel mapping. Those transforms must be implemented by tested processing nodes before the plan can become an active pipeline. The resampler must include anti-alias filtering for downsampling, report latency and use bounded/preallocated memory. Encoding conversion must define rounding, clipping and optional dither behavior. Channel mapping requires explicit speaker-position matrices and must never be inferred from channel count alone.
+
+Adaptive selection is deterministic: it prefers preserving sample encoding, then the closest supported sample rate, with stable tie-breaks. This is a policy decision, not a claim that a numerically higher rate sounds better. No upsampling is performed merely because a DAC advertises a higher maximum rate.
+
+Every plan exposes source format, target format and ordered transforms. Later session telemetry must separately report planned, negotiated, active and verified output formats. A RAW-preserved plan only means PAC scheduled no PCM format transforms; it does not prove Android mixer bypass or bit-exact physical DAC output.
+
+## Capability and adaptation manager
+
+The long-term capability manager is a registry of immutable capability snapshots, not a collection of device-name heuristics. A snapshot should include backend identity/version, supported PCM formats, channel layouts, route identity, USB descriptor/alternate-setting/clock constraints where relevant, and the evidence source plus timestamp. Route changes, USB detach/reattach, permission loss and device/firmware changes invalidate the affected snapshot.
+
+The planner consumes a snapshot and a user policy; it does not open devices or mutate global playback state. Backend negotiation remains a separate transaction. This keeps policy deterministic and unit-testable while allowing Android AudioTrack, USB UAC1/UAC2 and future output transports to publish different capability models.
+
+### Adaptation invariants
+
+1. RAW is the default user policy and never means "best available conversion."
+2. Adaptive conversion is explicit in the plan and in user-facing signal-path telemetry.
+3. No format is reported as accepted, active or verified until the corresponding backend evidence exists.
+4. Channel-layout changes, DSD/DoP transport, clock conversion and hardware volume are separate capabilities; they are not inferred from PCM rate/bit-depth support.
+5. A backend capability claim must identify its source and evidence level; unknown capability is not treated as supported.
+6. Capability snapshots are invalidated on route identity or device lifecycle changes.

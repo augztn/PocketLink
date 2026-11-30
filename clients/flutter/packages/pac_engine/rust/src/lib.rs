@@ -6,6 +6,7 @@
 //! queueing and platform transports are deliberately separate subsystems.
 //! PCM remains in native memory; Flutter carries commands and metadata only.
 
+pub mod format;
 pub mod source;
 pub mod wav;
 
