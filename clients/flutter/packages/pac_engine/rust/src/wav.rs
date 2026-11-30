@@ -900,7 +900,8 @@ mod tests {
                 if until_failure == 0 {
                     return Err(io::Error::new(io::ErrorKind::Other, "injected read failure"));
                 }
-                self.inner.read(&mut buffer[..buffer.len().min(until_failure)])
+                let count = buffer.len().min(until_failure);
+                self.inner.read(&mut buffer[..count])
             }
         }
 
