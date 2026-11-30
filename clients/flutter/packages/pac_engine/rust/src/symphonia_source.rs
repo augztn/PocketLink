@@ -50,7 +50,8 @@ impl SymphoniaPcmReader {
             .ok_or_else(|| "selected track is not an audio track".to_string())?;
         let sample_rate = audio_params.sample_rate
             .ok_or_else(|| "audio track does not declare a sample rate".to_string())?;
-        let expected_channels = audio_params.channels.clone();
+        let expected_channels = audio_params.channels.clone()
+            .ok_or_else(|| "audio track does not declare a channel layout".to_string())?;
         let channel_layout = match &expected_channels {
             Channels::Positioned(positions) if *positions == Position::FRONT_CENTER => {
                 ChannelLayout::Mono
