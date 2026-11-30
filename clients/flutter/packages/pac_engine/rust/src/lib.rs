@@ -560,4 +560,63 @@ mod tests {
         assert_eq!(core.session_id(), None);
         assert_eq!(core.into_backend().stop_calls, 1);
     }
+
+    #[test]
+    fn pcm_ring_is_bounded_and_never_overwrites_unread_frames() {
+        let session = SessionId(7);
+        let format = stereo_24_96();
+        let (mut producer, mut consumer) = PcmRingBuffer::new(session, format, 2).unwrap();
+
+        producer.push(session, &[1; 12]).unwrap();
+        assert_eq!(producer.available_bytes(), 0);
+        assert_eq!(producer.push(session, &[2; 6]), Err(PcmQueueError::Full));
+
+        let mut first_frame = [0; 6];
+        assert_eq!(consumer.pop_into(session, &mut first_frame).unwrap(), 6);
+        assert_eq!(first_frame, [1; 6]);
+
+        producer.push(session, &[2; 6]).unwrap();
+        let mut remaining = [0; 12];
+        assert_eq!(consumer.pop_into(session, &mut remaining).unwrap(), 12);
+        assert_eq!(&remaining[..6], &[1; 6]);
+        assert_eq!(&remaining[6..], &[2; 6]);
+        assert_eq!(consumer.pop_into(session, &mut remaining).unwrap(), 0);
+    }
+
+    #[test]
+    fn pcm_ring_rejects_stale_sessions_and_partial_frames() {
+        let session = SessionId(10);
+        let (mut producer, mut consumer) =
+            PcmRingBuffer::new(session, stereo_24_96(), 4).unwrap();
+
+        assert_eq!(
+            producer.push(SessionId(11), &[0; 6]),
+            Err(PcmQueueError::StaleSession)
+        );
+        assert!(matches!(
+            producer.push(session, &[0; 5]),
+            Err(PcmQueueError::InvalidBuffer(PcmFormatError::PartialFrame { .. }))
+        ));
+        producer.push(session, &[3; 6]).unwrap();
+
+        let mut partial_destination = [0; 5];
+        assert!(matches!(
+            consumer.pop_into(session, &mut partial_destination),
+            Err(PcmQueueError::InvalidBuffer(PcmFormatError::PartialFrame { .. }))
+        ));
+        let mut destination = [0; 6];
+        assert_eq!(consumer.pop_into(SessionId(11), &mut destination), Err(PcmQueueError::StaleSession));
+        assert_eq!(consumer.pop_into(session, &mut destination).unwrap(), 6);
+        assert_eq!(destination, [3; 6]);
+    }
+
+    #[test]
+    fn pcm_ring_requires_nonzero_capacity() {
+        assert!(matches!(
+            PcmRingBuffer::new(SessionId(1), stereo_24_96(), 0),
+            Err(PcmQueueError::InvalidCapacity)
+        ));
+    }
+
+
 }
