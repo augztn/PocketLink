@@ -33,6 +33,30 @@ class PacPlaybackSessionTest {
     }
 
     @Test
+    fun pauseAndResumeRetriesThePendingPcmBlock() {
+        val output = RecordingOutput().apply { pauseFirstWrite = true }
+        val decoder = RecordingDecoder(blocksBeforeEof = 1)
+        val completed = CountDownLatch(1)
+        val session = PacPlaybackSession(
+            output = output,
+            decoderFactory = { decoder },
+            onCompleted = { completed.countDown() },
+        )
+
+        session.start("test-audio")
+        assertTrue(output.firstWriteEntered.await(2, TimeUnit.SECONDS))
+        session.pause()
+        assertEquals(PacPlaybackSession.State.PAUSED, session.state)
+        session.resume()
+        assertTrue(completed.await(2, TimeUnit.SECONDS))
+
+        assertEquals(2, output.writeAttempts.get())
+        assertEquals(1, output.writeCount.get())
+        assertEquals(PacPlaybackSession.State.COMPLETED, session.state)
+        assertTrue(decoder.closed)
+    }
+
+    @Test
     fun outputFailureInvalidatesSessionAndClosesDecoder() {
         val output = RecordingOutput().apply { failWrite = true }
         val decoder = RecordingDecoder(blocksBeforeEof = 1)
@@ -93,9 +117,12 @@ class PacPlaybackSessionTest {
         val prepareCount = AtomicInteger()
         val stopCount = AtomicInteger()
         val writeEntered = CountDownLatch(1)
+        val firstWriteEntered = CountDownLatch(1)
+        val writeAttempts = AtomicInteger()
         @Volatile var playing = false
         @Volatile var failWrite = false
         @Volatile var blockWrites = false
+        @Volatile var pauseFirstWrite = false
 
         override fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int) {
             assertEquals(48_000, sampleRateHz)
@@ -109,6 +136,12 @@ class PacPlaybackSessionTest {
 
         override fun write(pcm: ByteBuffer): Int {
             writeEntered.countDown()
+            val attempt = writeAttempts.incrementAndGet()
+            if (pauseFirstWrite && attempt == 1) {
+                firstWriteEntered.countDown()
+                while (playing && !Thread.currentThread().isInterrupted) Thread.sleep(2)
+                throw InterruptedException("simulated pause cancellation")
+            }
             if (failWrite) throw IllegalStateException("simulated output failure")
             if (blockWrites) {
                 while (playing && !Thread.currentThread().isInterrupted) Thread.sleep(2)
