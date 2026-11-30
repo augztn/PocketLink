@@ -125,7 +125,7 @@ This gives PAC a concrete integration blueprint:
 - Integrate Cargokit and NDK ABI packaging into the actual PocketLink Android host build. The tracked repository currently has no host `android/app` project, so host packaging must be verified in the consuming build environment.
 - Keep Rust audio callbacks and USB transfers entirely native. Flutter Rust Bridge carries commands, metadata and events, not PCM frames.
 
-The FFI plugin/build scaffolding, full Rust crate and vendored native dependencies are not yet copied into PocketLink. This remains a planned integration, not a working engine build.
+A minimal PAC-owned Rust crate now exists at clients/flutter/packages/pac_engine/rust. It defines validated PCM formats, a native output-backend trait, lifecycle ownership and unit tests. It has no platform backend, decoder, render callback, FFI bindings or Android packaging yet. Flick's full Rust crate and vendored dependencies have not been copied. This remains a native contract foundation, not a working engine build.
 
 ### PAC adoption decision (2026-11-30)
 
@@ -139,7 +139,7 @@ The preferred initial PAC scope is a separately named Rust crate with a narrow n
 4. Reuse only individually audited upstream modules. For every reused module, record the exact upstream commit, file paths, copyright notices, licence and required dependency notices in a PAC third-party notices inventory.
 5. Keep the PocketLink adapter responsible for queue, lyrics, MediaSession, audio focus, notification and mini-player compatibility. The PAC native engine owns decode/render/output and device recovery.
 
-This is an architecture decision, not an implementation claim. The current Kotlin AudioTrack scaffold remains the only PAC output code in PocketLink until a Rust crate, FFI bindings, Android ABI packaging and device tests are committed and validated.
+This is an architecture decision, not an implementation claim. PocketLink now contains the Kotlin AudioTrack output scaffold and a separate Rust PCM/lifecycle contract crate. The Rust crate is not yet connected to a platform output backend, FFI bindings, Android ABI packaging or device tests.
 
 ### Next implementation gates
 
