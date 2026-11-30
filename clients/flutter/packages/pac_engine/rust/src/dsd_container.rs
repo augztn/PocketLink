@@ -182,7 +182,7 @@ impl<'a> DsdContainer<'a> {
             .checked_mul(u64::from(block_size))
             .and_then(|value| value.checked_mul(u64::from(channels)))
             .ok_or(DsdContainerError::OffsetOverflow)?;
-        if data_len as u64 < minimum_payload {
+        if (data_len as u64) < minimum_payload {
             return Err(DsdContainerError::Truncated("DSF channel block payload"));
         }
 
