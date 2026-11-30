@@ -23,6 +23,8 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   bool _loading = true;
   bool _requesting = false;
   bool _changingDriver = false;
+  double _songRate = 1.0;
+  bool _changingSongRate = false;
   String? _message;
   String _page = 'Overview';
   StreamSubscription<AudioOutputStatus>? _audioOutputSubscription;
@@ -77,6 +79,33 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       _message = result.reason;
     });
     await _refresh();
+  }
+
+  Future<void> _applySongRate(double value) async {
+    if (_changingSongRate) return;
+    final rate = value.clamp(0.5, 2.0).toDouble();
+    setState(() {
+      _songRate = rate;
+      _changingSongRate = true;
+      _message = null;
+    });
+    try {
+      await PersistentAudioPlayer.instance.player.setRawProperty(
+        'speed',
+        rate.toStringAsFixed(2),
+      );
+      if (!mounted) return;
+      setState(() {
+        _changingSongRate = false;
+        _message = 'Playback rate set to ${rate.toStringAsFixed(2)}×. Pitch changes with playback speed.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _changingSongRate = false;
+        _message = 'The playback engine rejected the rate change: ${error.toString()}';
+      });
+    }
   }
 
   Future<void> _requestProfile(AudioOutputFormat profile) async {
@@ -485,28 +514,71 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
             leading: const Icon(Icons.tune_rounded),
             title: const Text('More output modes'),
             subtitle: const Text('Advanced transports from Mochy Audio Pass'),
-            children: const [
-              ListTile(
-                title: Text('Song Rate'),
-                subtitle: Text('Source-rate switching is not yet exposed by the current player pipeline.'),
-                trailing: Text('Unavailable'),
-                enabled: false,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Song Rate',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        Text(
+                          '${_songRate.toStringAsFixed(2)}×',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ],
+                    ),
+                    Slider(
+                      value: _songRate,
+                      min: 0.5,
+                      max: 2.0,
+                      divisions: 30,
+                      label: '${_songRate.toStringAsFixed(2)}×',
+                      onChanged: _changingSongRate
+                          ? null
+                          : (value) => setState(() => _songRate = value),
+                      onChangeEnd: _applySongRate,
+                    ),
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Playback speed control · pitch changes with speed',
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _changingSongRate
+                              ? null
+                              : () => unawaited(_applySongRate(1.0)),
+                          child: const Text('Reset'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              ListTile(
+              const Divider(height: 1),
+              const ListTile(
                 title: Text('Exclusive USB'),
-                subtitle: Text('Requires a PAC-owned exclusive USB output transport.'),
+                subtitle: Text('Requires PAC-owned USB Audio Class streaming and exclusive interface control.'),
                 trailing: Text('Unavailable'),
                 enabled: false,
               ),
-              ListTile(
+              const ListTile(
                 title: Text('Exclusive built-in DAC'),
-                subtitle: Text('Requires a PAC exclusive wired-output transport.'),
+                subtitle: Text('Requires a PAC-owned wired-output path outside Android AudioTrack routing.'),
                 trailing: Text('Unavailable'),
                 enabled: false,
               ),
-              ListTile(
+              const ListTile(
                 title: Text('Direct USB'),
-                subtitle: Text('Requires native USB Audio Class streaming and USB permission handling.'),
+                subtitle: Text('Requires native USB Audio Class streaming, permission handling and endpoint negotiation.'),
                 trailing: Text('Unavailable'),
                 enabled: false,
               ),
