@@ -1045,6 +1045,10 @@ class PersistentAudioPlayer extends ChangeNotifier {
 
 
   Future<void> _handleMediaCommand(MethodCall call) async {
+    if (call.method == 'audioOutputChanged') {
+      AudioOutputStatus.publishFromPlatform(call.arguments);
+      return;
+    }
     if (call.method == 'systemMediaVolumeChanged' && call.arguments is Map) {
       final args = Map<Object?, Object?>.from(call.arguments as Map);
       final volume = args['volume'];
