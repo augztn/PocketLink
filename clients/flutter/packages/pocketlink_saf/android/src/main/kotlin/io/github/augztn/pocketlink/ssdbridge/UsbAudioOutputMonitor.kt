@@ -78,10 +78,10 @@ internal class UsbAudioOutputMonitor(
             runCatching { manager.getAudioDevicesForAttributes(mediaAttributes).firstOrNull() }.getOrNull()
         } else null
         val usbDevice = outputs.firstOrNull { it.type in USB_TYPES }
-        // Prefer Android's media-route prediction when available. A merely
-        // connected USB DAC must not be presented as the selected output.
+        // A USB device on the bus is only a candidate on API levels where
+        // Android cannot expose its media-route prediction. Never promote
+        // that candidate to the selected route.
         val capabilityDevice = expectedRoute
-            ?: usbDevice
             ?: outputs.firstOrNull { it.type in WIRED_TYPES }
             ?: outputs.firstOrNull { it.type in DIGITAL_TYPES }
             ?: outputs.firstOrNull { it.type in BLUETOOTH_TYPES }
@@ -107,6 +107,9 @@ internal class UsbAudioOutputMonitor(
             "expectedDeviceId" to expectedRoute?.id,
             "expectedRoute" to expectedRoute?.let { routeLabel(it.type) },
             "expectedIsUsbDac" to (expectedRoute != null && expectedRoute.type in USB_TYPES),
+            "usbDacAvailable" to (usbDevice != null),
+            "usbDacCandidateName" to usbDevice?.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() },
+            "usbDacCandidateId" to usbDevice?.id,
             "isUsbDac" to isUsb,
             "sampleRatesHz" to capabilityDevice?.sampleRates?.filter { it > 0 }?.distinct()?.sorted().orEmpty(),
             "encodings" to encodings.map(::encodingLabel).distinct().sorted(),
