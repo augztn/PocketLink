@@ -611,7 +611,7 @@ mod tests {
 
     #[test]
     fn parses_interleaved_dstc_checksum() {
-        let mut bytes = dsdiff_fixture(b" DST");
+        let mut bytes = dsdiff_fixture(b"DST ");
         let dst_chunk = bytes.windows(4).position(|window| window == b"DST ").unwrap();
         let frame_chunk = bytes.windows(4).position(|window| window == b"DSTF").unwrap();
         let crc_chunk = [
@@ -631,7 +631,7 @@ mod tests {
 
     #[test]
     fn rejects_dst_frame_count_and_rate_mismatches() {
-        let mut wrong_count = dsdiff_fixture(b" DST");
+        let mut wrong_count = dsdiff_fixture(b"DST ");
         let frte = wrong_count.windows(4).position(|window| window == b"FRTE").unwrap();
         wrong_count[frte + 12..frte + 16].copy_from_slice(&2u32.to_be_bytes());
         assert!(matches!(
@@ -639,7 +639,7 @@ mod tests {
             Err(DsdContainerError::InvalidChunk("DST frame count mismatch"))
         ));
 
-        let mut wrong_rate = dsdiff_fixture(b" DST");
+        let mut wrong_rate = dsdiff_fixture(b"DST ");
         let frte = wrong_rate.windows(4).position(|window| window == b"FRTE").unwrap();
         wrong_rate[frte + 16..frte + 18].copy_from_slice(&60u16.to_be_bytes());
         assert!(matches!(
@@ -650,7 +650,7 @@ mod tests {
 
     #[test]
     fn rejects_partial_dstc_checksum_sets() {
-        let mut bytes = dsdiff_fixture(b" DST");
+        let mut bytes = dsdiff_fixture(b"DST ");
         let dst_chunk = bytes.windows(4).position(|window| window == b"DST ").unwrap();
         let frame_chunk = bytes.windows(4).position(|window| window == b"DSTF").unwrap();
         let crc_chunk = [
