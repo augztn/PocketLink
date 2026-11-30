@@ -4,6 +4,7 @@
 //! only when a concrete source implementation can open it. New decoders should
 //! be added as independent source variants without changing the PCM pipeline.
 
+use crate::aiff::{AiffError, AiffPcmReader, AiffPcmSource};
 use crate::source::{PcmSource, PcmSourceError};
 use crate::wav::{WavError, WavPcmReader, WavPcmSource};
 
@@ -11,6 +12,7 @@ use crate::wav::{WavError, WavPcmReader, WavPcmSource};
 pub enum AudioOpenError {
     UnsupportedContainer,
     Wav(WavError),
+    Aiff(AiffError),
 }
 
 impl std::fmt::Display for AudioOpenError {
@@ -18,6 +20,7 @@ impl std::fmt::Display for AudioOpenError {
         match self {
             Self::UnsupportedContainer => write!(f, "unsupported audio container; no PAC decoder is registered"),
             Self::Wav(error) => write!(f, "WAVE decoder rejected the source: {error}"),
+            Self::Aiff(error) => write!(f, "AIFF decoder rejected the source: {error}"),
         }
     }
 }
@@ -27,12 +30,14 @@ impl std::error::Error for AudioOpenError {}
 /// An opened source backed by a registered PAC container/codec reader.
 pub enum AudioSource<'a> {
     Wav(WavPcmReader<'a>),
+    Aiff(AiffPcmReader<'a>),
 }
 
 impl AudioSource<'_> {
     pub fn container_name(&self) -> &'static str {
         match self {
             Self::Wav(_) => "RIFF/WAVE",
+            Self::Aiff(_) => "FORM/AIFF",
         }
     }
 }
@@ -41,30 +46,35 @@ impl PcmSource for AudioSource<'_> {
     fn format(&self) -> crate::PcmFormat {
         match self {
             Self::Wav(source) => source.format(),
+            Self::Aiff(source) => source.format(),
         }
     }
 
     fn total_frames(&self) -> u64 {
         match self {
             Self::Wav(source) => source.total_frames(),
+            Self::Aiff(source) => source.total_frames(),
         }
     }
 
     fn position_frames(&self) -> u64 {
         match self {
             Self::Wav(source) => source.position_frames(),
+            Self::Aiff(source) => source.position_frames(),
         }
     }
 
     fn seek_frame(&mut self, frame: u64) -> Result<(), PcmSourceError> {
         match self {
             Self::Wav(source) => source.seek_frame(frame),
+            Self::Aiff(source) => source.seek_frame(frame),
         }
     }
 
     fn read_frames(&mut self, destination: &mut [u8]) -> Result<usize, PcmSourceError> {
         match self {
             Self::Wav(source) => source.read_frames(destination),
+            Self::Aiff(source) => source.read_frames(destination),
         }
     }
 }
@@ -73,6 +83,10 @@ impl PcmSource for AudioSource<'_> {
 /// not trusted for decoder selection. Only registered and implemented formats
 /// are accepted; unknown formats fail closed instead of being misidentified.
 pub fn open_audio(bytes: &[u8]) -> Result<AudioSource<'_>, AudioOpenError> {
+    if bytes.starts_with(b"FORM") && bytes.get(8..12) == Some(&b"AIFF"[..]) {
+        let source = AiffPcmSource::parse(bytes).map_err(AudioOpenError::Aiff)?;
+        return Ok(AudioSource::Aiff(source.into_reader()));
+    }
     if bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(&b"WAVE"[..]) {
         let source = WavPcmSource::parse(bytes).map_err(AudioOpenError::Wav)?;
         return Ok(AudioSource::Wav(source.into_reader()));
