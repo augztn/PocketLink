@@ -1,8 +1,9 @@
 //! Pull-based PCM source contract for decoded or container-backed audio.
 //!
-//! Readers fill caller-owned, frame-aligned buffers. Implementations must not
-//! allocate in read_frames; source I/O and decoding must stay off the render
-//! callback and feed a bounded native queue.
+//! Readers fill caller-owned, frame-aligned buffers on a producer worker.
+//! Implementations must never run from the render callback and must bound
+//! packet/scratch memory; decoder libraries may perform packet-level work on
+//! the worker before publishing PCM into PAC's bounded native queue.
 
 use crate::{PcmFormat, PcmFormatError};
 use std::sync::{
@@ -43,6 +44,8 @@ impl std::error::Error for PcmSourceError {}
 pub trait PcmSource {
     fn format(&self) -> PcmFormat;
     fn total_frames(&self) -> u64;
+    /// False when the container cannot provide an exact frame count.
+    fn has_known_duration(&self) -> bool { true }
     fn position_frames(&self) -> u64;
     fn seek_frame(&mut self, frame: u64) -> Result<(), PcmSourceError>;
     fn read_frames(&mut self, destination: &mut [u8]) -> Result<usize, PcmSourceError>;
