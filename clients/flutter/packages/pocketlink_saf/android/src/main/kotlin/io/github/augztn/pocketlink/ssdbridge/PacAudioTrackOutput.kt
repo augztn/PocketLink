@@ -95,7 +95,9 @@ internal class PacAudioTrackOutput : Closeable {
     fun write(pcm: ByteBuffer): Int {
         require(pcm.isDirect) { "PAC AudioTrack requires a direct PCM buffer." }
         val track = checkNotNull(audioTrack) { "PAC AudioTrack is not prepared." }
-        check(playing) { "PAC AudioTrack must be playing before PCM is written." }
+        if (!playing) {
+            throw InterruptedException("PAC AudioTrack write paused before output.")
+        }
         val frameBytes = (track.channelCount.coerceAtLeast(1)) * 4
         require(pcm.remaining() % frameBytes == 0) {
             "PAC PCM block is not aligned to complete output frames."
