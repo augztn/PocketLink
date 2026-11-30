@@ -85,7 +85,7 @@ impl fmt::Display for DsdContainerError {
 
 impl std::error::Error for DsdContainerError {}
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DsdContainer<'a> {
     pub info: DsdContainerInfo,
     /// Raw container payload. DSF block layout and bit order are preserved.
@@ -400,7 +400,8 @@ mod tests {
         bytes.extend_from_slice(b"data");
         bytes.extend_from_slice(&16u64.to_le_bytes());
         bytes.extend_from_slice(&[0x01, 0x02, 0x03, 0x04]);
-        bytes[12..20].copy_from_slice(&(bytes.len() as u64).to_le_bytes());
+        let file_size = bytes.len() as u64;
+        bytes[12..20].copy_from_slice(&file_size.to_le_bytes());
         bytes
     }
 
