@@ -123,17 +123,17 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-tests-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock') }}
+          key: ${{ runner.os }}-pac-tests-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml') }}
           restore-keys: |
             ${{ runner.os }}-pac-tests-
       - name: Format
         run: cargo fmt -- --check
       - name: Test
-        run: cargo test --locked
+        run: cargo test
       - name: Clippy
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: cargo clippy --all-targets -- -D warnings
       - name: Android ARM64 compile check
-        run: cargo check --locked --target aarch64-linux-android
+        run: cargo check --target aarch64-linux-android
 
   analyze:
     needs: refresh-pub-dependencies
