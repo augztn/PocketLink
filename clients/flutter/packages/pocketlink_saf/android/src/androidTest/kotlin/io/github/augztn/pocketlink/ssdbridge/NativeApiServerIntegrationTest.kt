@@ -553,11 +553,11 @@ class NativeApiServerIntegrationTest {
                 authorization
             )
             assertEquals(200, response.first)
-            assertTrue(response.second.contains("\\"file_name\\":\\"metadata-test.wav\\""))
-            assertTrue(response.second.contains("\\"codec_mime\\":\\"audio/raw\\""))
-            assertTrue(response.second.contains("\\"sample_rate_hz\\":44100"))
-            assertTrue(response.second.contains("\\"channels\\":2"))
-            assertTrue(response.second.contains("\\"file_size_bytes\\":"))
+            assertTrue(response.second.contains("\"file_name\":\"metadata-test.wav\""))
+            assertTrue(response.second.contains("\"codec_mime\":\"audio/raw\""))
+            assertTrue(response.second.contains("\"sample_rate_hz\":44100"))
+            assertTrue(response.second.contains("\"channels\":2"))
+            assertTrue(response.second.contains("\"file_size_bytes\":"))
         } finally {
             server.stop()
             root.deleteRecursively()
