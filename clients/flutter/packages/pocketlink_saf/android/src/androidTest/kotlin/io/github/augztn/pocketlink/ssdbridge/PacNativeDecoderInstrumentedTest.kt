@@ -27,21 +27,32 @@ class PacNativeDecoderInstrumentedTest {
             PacNativeDecoder(file.absolutePath).use { decoder ->
                 assertEquals(48_000, decoder.sampleRateHz)
                 assertEquals(2, decoder.channelCount)
-                assertEquals(2, decoder.encodingCode)
+                assertEquals(4, decoder.encodingCode)
                 assertTrue(decoder.hasKnownDuration)
                 assertEquals(2L, decoder.durationFrames)
 
-                val pcm = ByteBuffer.allocateDirect(16).order(ByteOrder.LITTLE_ENDIAN)
-                assertEquals(8, decoder.readInto(pcm))
-                val firstFrames = ByteArray(8)
+                val pcm = ByteBuffer.allocateDirect(32).order(ByteOrder.LITTLE_ENDIAN)
+                assertEquals(16, decoder.readInto(pcm))
+                val firstFrames = ByteArray(16)
                 pcm.get(firstFrames)
-                assertArrayEquals(samples, firstFrames)
+                assertArrayEquals(
+                    byteArrayOf(
+                        0x00, 0x00, 0x34, 0x12,
+                        0x00, 0x00, 0xcc.toByte(), 0xed.toByte(),
+                        0x00, 0x00, 0x78, 0x56,
+                        0x00, 0x00, 0x98.toByte(), 0xba.toByte(),
+                    ),
+                    firstFrames
+                )
 
                 decoder.seekToFrame(1)
-                assertEquals(4, decoder.readInto(pcm))
-                val lastFrame = ByteArray(4)
+                assertEquals(8, decoder.readInto(pcm))
+                val lastFrame = ByteArray(8)
                 pcm.get(lastFrame)
-                assertArrayEquals(samples.copyOfRange(4, 8), lastFrame)
+                assertArrayEquals(
+                    byteArrayOf(0x00, 0x00, 0x78, 0x56, 0x00, 0x00, 0x98.toByte(), 0xba.toByte()),
+                    lastFrame
+                )
                 assertEquals(0, decoder.readInto(pcm))
             }
         } finally {
