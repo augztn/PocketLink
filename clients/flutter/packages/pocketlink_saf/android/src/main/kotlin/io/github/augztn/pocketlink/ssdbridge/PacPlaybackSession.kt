@@ -33,7 +33,6 @@ internal class PacPlaybackSession(
     private var worker: Thread? = null
 
     /** Opens a local path and starts rendering. Replaces any previous session. */
-    @Synchronized
     fun start(path: String) {
         stop()
         val opened = PacNativeDecoder(path)
