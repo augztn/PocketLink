@@ -161,10 +161,7 @@ pub struct DstPcmStream {
 impl DstPcmStream {
     /// Prepare a stream for the DST frames in a parsed DSDIFF container.
     /// The maximum decoded scratch allocation is exactly one DST frame.
-    pub fn new(
-        source: &DsdContainer<'_>,
-        config: DsdPcmConfig,
-    ) -> Result<Self, DstPcmStreamError> {
+    pub fn new(source: &DsdContainer<'_>, config: DsdPcmConfig) -> Result<Self, DstPcmStreamError> {
         if source.info.kind != DsdContainerKind::Dsdiff
             || source.info.compression != DsdCompression::Dst
             || source.info.bit_order != DsdBitOrder::MostSignificantBitFirst
@@ -180,7 +177,10 @@ impl DstPcmStream {
         if !(1..=6).contains(&source.info.channels) {
             return Err(DstDecodeError::UnsupportedChannelCount(source.info.channels).into());
         }
-        if !matches!(source.info.sample_rate_hz, 2_822_400 | 5_644_800 | 11_289_600) {
+        if !matches!(
+            source.info.sample_rate_hz,
+            2_822_400 | 5_644_800 | 11_289_600
+        ) {
             return Err(DstDecodeError::UnsupportedSampleRate(source.info.sample_rate_hz).into());
         }
 
@@ -228,7 +228,10 @@ impl DstPcmStream {
             return Err(DstPcmStreamError::StreamFailed);
         }
 
-        let written = match self.decoder.decode_frame(frame.data, &mut self.decoded_frame) {
+        let written = match self
+            .decoder
+            .decode_frame(frame.data, &mut self.decoded_frame)
+        {
             Ok(written) => written,
             Err(error) => {
                 self.failed = true;
@@ -521,7 +524,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn streams_multiple_dst_frames_into_pcm_with_one_frame_scratch() {
         use crate::dsd_pcm::convert_decoded;
@@ -529,8 +531,14 @@ mod tests {
         let first = plain_dst_frame(0x69);
         let second = plain_dst_frame(0x96);
         let frames = vec![
-            DstFrame { data: &first, expected_crc32: Some(crc32_ieee(&first[1..])) },
-            DstFrame { data: &second, expected_crc32: Some(crc32_ieee(&second[1..])) },
+            DstFrame {
+                data: &first,
+                expected_crc32: Some(crc32_ieee(&first[1..])),
+            },
+            DstFrame {
+                data: &second,
+                expected_crc32: Some(crc32_ieee(&second[1..])),
+            },
         ];
         let container = DsdContainer {
             info: DsdContainerInfo {
@@ -578,12 +586,18 @@ mod tests {
             expected_crc32: Some(crc32_ieee(&frame[1..]) ^ 1),
         };
         let container = source(&frame, None);
-        let mut stream = DstPcmStream::new(&container, crate::dsd_pcm::DsdPcmConfig::new(44_100, 588)).unwrap();
+        let mut stream =
+            DstPcmStream::new(&container, crate::dsd_pcm::DsdPcmConfig::new(44_100, 588)).unwrap();
         assert!(matches!(
             stream.process_frame(&bad),
-            Err(DstPcmStreamError::Decode(DstDecodeError::ChecksumMismatch { frame_index: 0, .. }))
+            Err(DstPcmStreamError::Decode(
+                DstDecodeError::ChecksumMismatch { frame_index: 0, .. }
+            ))
         ));
-        assert_eq!(stream.process_frame(&bad), Err(DstPcmStreamError::StreamFailed));
+        assert_eq!(
+            stream.process_frame(&bad),
+            Err(DstPcmStreamError::StreamFailed)
+        );
     }
 
     #[test]
