@@ -23,3 +23,6 @@ Developed by **Augztn**.
 
 See [PAC Engine Independent Architecture Blueprint](../../../../docs/PAC_ENGINE_BLUEPRINT.md) for the original engine design, subsystem boundaries, measurable reliability goals, reference-study conclusions and implementation sequence. Reference projects inform engineering decisions only; PAC source is authored independently.
 Reference research and provenance: [PAC Reference Study](../../../../docs/PAC_REFERENCE_STUDY.md). It records design lessons and limitations from Flick, Mornye, Timbre and miniaudio_player. No source code is copied from those projects. Third-party package licensing is tracked in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+
+Producer workers can use `PcmCancellation` with `pump_source_once_cancellable` to stop stale track/session work before source I/O and to prevent publishing PCM after cancellation. Blocking source I/O remains on the producer worker, never the real-time render callback.
