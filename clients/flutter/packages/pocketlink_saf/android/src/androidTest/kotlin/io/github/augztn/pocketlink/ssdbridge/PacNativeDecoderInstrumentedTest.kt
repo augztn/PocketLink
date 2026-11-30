@@ -1,5 +1,7 @@
 package io.github.augztn.pocketlink.ssdbridge
 
+import android.content.res.AssetFileDescriptor
+import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
@@ -57,6 +59,60 @@ class PacNativeDecoderInstrumentedTest {
             }
         } finally {
             file.delete()
+        }
+    }
+
+    @Test
+    fun decodesAssetFileDescriptorUsingOnlyItsDeclaredOffsetAndLength() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(context.cacheDir, "pac-native-descriptor-test.bin")
+        val samples = byteArrayOf(
+            0x34, 0x12, 0xcc.toByte(), 0xed.toByte(),
+            0x78, 0x56, 0x98.toByte(), 0xba.toByte(),
+        )
+        val wav = pcmWav(samples)
+        val prefix = ByteArray(13) { 0x55 }
+        val suffix = ByteArray(17) { 0x66 }
+        file.writeBytes(prefix + wav + suffix)
+
+        try {
+            val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+            val asset = AssetFileDescriptor(descriptor, prefix.size.toLong(), wav.size.toLong())
+            PacNativeDecoder.fromAssetFileDescriptor(asset).use { decoder ->
+                assertEquals(48_000, decoder.sampleRateHz)
+                assertEquals(2L, decoder.durationFrames)
+                val pcm = ByteBuffer.allocateDirect(32).order(ByteOrder.LITTLE_ENDIAN)
+                assertEquals(16, decoder.readInto(pcm))
+                val decoded = ByteArray(16)
+                pcm.get(decoded)
+                assertArrayEquals(
+                    byteArrayOf(
+                        0x00, 0x00, 0x34, 0x12,
+                        0x00, 0x00, 0xcc.toByte(), 0xed.toByte(),
+                        0x00, 0x00, 0x78, 0x56,
+                        0x00, 0x00, 0x98.toByte(), 0xba.toByte(),
+                    ),
+                    decoded,
+                )
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun rejectsNonSeekableParcelFileDescriptors() {
+        val pipe = ParcelFileDescriptor.createPipe()
+        try {
+            try {
+                PacNativeDecoder.fromParcelFileDescriptor(pipe[0]).close()
+                throw AssertionError("PAC must reject non-seekable descriptors.")
+            } catch (expected: IllegalStateException) {
+                assertTrue(expected.message.orEmpty().contains("seekable"))
+            }
+        } finally {
+            runCatching { pipe[0].close() }
+            pipe[1].close()
         }
     }
 
