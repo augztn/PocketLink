@@ -373,9 +373,9 @@ mod channel_layout_tests {
 
     #[test]
     fn accepts_mono_and_stereo_position_masks() {
-        assert_eq!(channel_layout_for(&Channels::FRONT_CENTER.into()).unwrap(), ChannelLayout::Mono);
+        assert_eq!(channel_layout_for(&Channels::Positioned(Position::FRONT_CENTER)).unwrap(), ChannelLayout::Mono);
         assert_eq!(
-            channel_layout_for(&(Position::FRONT_LEFT | Position::FRONT_RIGHT).into()).unwrap(),
+            channel_layout_for(&Channels::Positioned(Position::FRONT_LEFT | Position::FRONT_RIGHT)).unwrap(),
             ChannelLayout::Stereo
         );
     }
@@ -387,11 +387,11 @@ mod channel_layout_tests {
             | Position::FRONT_CENTER
             | Position::LFE1;
         assert_eq!(
-            channel_layout_for(&(common | Position::REAR_LEFT | Position::REAR_RIGHT).into()).unwrap(),
+            channel_layout_for(&Channels::Positioned(common | Position::REAR_LEFT | Position::REAR_RIGHT)).unwrap(),
             ChannelLayout::Surround5_1
         );
         assert_eq!(
-            channel_layout_for(&(common | Position::SIDE_LEFT | Position::SIDE_RIGHT).into()).unwrap(),
+            channel_layout_for(&Channels::Positioned(common | Position::SIDE_LEFT | Position::SIDE_RIGHT)).unwrap(),
             ChannelLayout::Surround5_1Side
         );
     }
@@ -408,10 +408,10 @@ mod channel_layout_tests {
             | Position::SIDE_LEFT
             | Position::SIDE_RIGHT;
         assert_eq!(
-            channel_layout_for(&seven_one.into()).unwrap(),
+            channel_layout_for(&Channels::Positioned(seven_one)).unwrap(),
             ChannelLayout::Surround7_1
         );
-        assert!(channel_layout_for(&(Position::FRONT_LEFT | Position::SIDE_LEFT).into()).is_err());
+        assert!(channel_layout_for(&Channels::Positioned(Position::FRONT_LEFT | Position::SIDE_LEFT)).is_err());
     }
 
     #[test]
