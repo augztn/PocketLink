@@ -341,3 +341,71 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
         }
     }
 }
+
+#[cfg(test)]
+mod fd_source_tests {
+    use super::BoundedFdSource;
+    use std::fs::{File, OpenOptions};
+    use std::io::{Read, Seek, SeekFrom, Write};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temporary_file() -> (std::path::PathBuf, File) {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock must be after the Unix epoch")
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "pac-fd-source-{}-{nonce}.bin",
+            std::process::id()
+        ));
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .expect("temporary source file must be created");
+        (path, file)
+    }
+
+    #[test]
+    fn descriptor_source_reads_and_seeks_only_inside_asset_range() {
+        let (path, mut file) = temporary_file();
+        file.write_all(b"prefixPAYLOADsuffix").unwrap();
+        file.seek(SeekFrom::Start(0)).unwrap();
+
+        let mut source = BoundedFdSource::new(file, 6, 7).unwrap();
+        let mut contents = Vec::new();
+        source.read_to_end(&mut contents).unwrap();
+        assert_eq!(contents, b"PAYLOAD");
+
+        source.seek(SeekFrom::Start(2)).unwrap();
+        let mut tail = [0; 5];
+        assert_eq!(source.read(&mut tail).unwrap(), 5);
+        assert_eq!(&tail, b"YLOAD");
+        assert_eq!(source.read(&mut tail).unwrap(), 0);
+        assert!(source.seek(SeekFrom::Start(8)).is_err());
+
+        drop(source);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn descriptor_source_rejects_ranges_outside_file() {
+        let (path, file) = temporary_file();
+        file.set_len(8).unwrap();
+        assert!(BoundedFdSource::new(file, 7, 2).is_err());
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn descriptor_source_derives_length_when_provider_reports_unknown_length() {
+        let (path, mut file) = temporary_file();
+        file.write_all(b"0123456789").unwrap();
+        let mut source = BoundedFdSource::new(file, 3, -1).unwrap();
+        let mut contents = Vec::new();
+        source.read_to_end(&mut contents).unwrap();
+        assert_eq!(contents, b"3456789");
+        drop(source);
+        std::fs::remove_file(path).unwrap();
+    }
+}
