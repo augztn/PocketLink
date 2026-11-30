@@ -54,6 +54,27 @@ class PacAudioCoreTest {
             engine.prepare(format)
         }
         assertEquals(PacAudioEngineState.STOPPED, engine.state)
+        assertEquals(null, output.activeFormat)
+        assertEquals(1, output.stopCount)
+    }
+
+    @Test
+    fun pcmWritesRequirePreparationAndCompleteFrames() {
+        val output = RecordingOutput()
+        val engine = PacAudioCore(output)
+        val format = PacPcmFormat(48_000, 2, PacPcmFormat.Encoding.PCM_S16_LE)
+
+        assertThrows(IllegalStateException::class.java) {
+            engine.writePcm(ByteBuffer.allocateDirect(4))
+        }
+        engine.prepare(format)
+        assertThrows(IllegalArgumentException::class.java) {
+            engine.writePcm(ByteBuffer.allocateDirect(3))
+        }
+        val pcm = ByteBuffer.allocateDirect(8)
+        engine.writePcm(pcm)
+        assertEquals(1, output.writeCount)
+        assertEquals(8, output.lastWriteBytes)
     }
 
     @Test
@@ -94,6 +115,8 @@ class PacAudioCoreTest {
         var pauseCount = 0
         var flushCount = 0
         var stopCount = 0
+        var writeCount = 0
+        var lastWriteBytes = 0
         var failStart = false
 
         override fun start(format: PacPcmFormat) {
@@ -103,6 +126,8 @@ class PacAudioCoreTest {
         }
 
         override fun write(buffer: ByteBuffer) {
+            writeCount++
+            lastWriteBytes = buffer.remaining()
             buffer.position(buffer.limit())
         }
 
