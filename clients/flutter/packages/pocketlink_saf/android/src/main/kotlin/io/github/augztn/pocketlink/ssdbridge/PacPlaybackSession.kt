@@ -105,9 +105,11 @@ internal class PacPlaybackSession(
         stopped.set(true)
         synchronized(monitor) { monitor.notifyAll() }
         // Cancels an in-progress non-blocking AudioTrack write.
-        if (outputPrepared) {
+        val outputStopFailure = if (outputPrepared) {
             outputPrepared = false
-            output.stop()
+            runCatching { output.stop() }.exceptionOrNull()
+        } else {
+            null
         }
         val oldWorker = worker
         oldWorker?.interrupt()
@@ -120,6 +122,9 @@ internal class PacPlaybackSession(
             decoder?.close()
             decoder = null
             state = State.STOPPED
+        }
+        if (outputStopFailure != null) {
+            throw IllegalStateException("PAC output failed while stopping.", outputStopFailure)
         }
     }
 
