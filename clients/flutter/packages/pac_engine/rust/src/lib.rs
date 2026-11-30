@@ -13,6 +13,7 @@ pub mod pcm_convert;
 pub mod pipeline;
 pub mod resampler;
 pub mod source;
+pub mod symphonia_source;
 pub mod session;
 pub mod wav;
 
