@@ -134,6 +134,30 @@ mod tests {
     }
 
     #[test]
+    fn dispatches_aiff_by_signature() {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"FORM");
+        bytes.extend_from_slice(&48u32.to_be_bytes());
+        bytes.extend_from_slice(b"AIFFCOMM");
+        bytes.extend_from_slice(&18u32.to_be_bytes());
+        bytes.extend_from_slice(&1u16.to_be_bytes());
+        bytes.extend_from_slice(&1u32.to_be_bytes());
+        bytes.extend_from_slice(&16u16.to_be_bytes());
+        bytes.extend_from_slice(&[0x40, 0x0e, 0xac, 0x44, 0, 0, 0, 0, 0, 0]);
+        bytes.extend_from_slice(b"SSND");
+        bytes.extend_from_slice(&10u32.to_be_bytes());
+        bytes.extend_from_slice(&0u32.to_be_bytes());
+        bytes.extend_from_slice(&0u32.to_be_bytes());
+        bytes.extend_from_slice(&[0x12, 0x34]);
+
+        let mut source = open_audio(&bytes).unwrap();
+        assert_eq!(source.container_name(), "FORM/AIFF");
+        let mut pcm = [0u8; 2];
+        assert_eq!(source.read_frames(&mut pcm).unwrap(), 1);
+        assert_eq!(pcm, [0x34, 0x12]);
+    }
+
+    #[test]
     fn rejects_unknown_containers_instead_of_guessing_from_extensions() {
         assert!(matches!(
             open_audio(b"fLaC\0\0\00"),
