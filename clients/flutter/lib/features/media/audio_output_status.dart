@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
@@ -38,6 +40,17 @@ class AudioOutputStatus {
   });
 
   static const MethodChannel _channel = MethodChannel('pocketlink/media');
+  static final StreamController<AudioOutputStatus> _changes =
+      StreamController<AudioOutputStatus>.broadcast();
+
+  /// Native device callbacks publish hot-plug and route changes here.
+  static Stream<AudioOutputStatus> get changes => _changes.stream;
+
+  static void publishFromPlatform(Object? raw) {
+    if (raw is Map) {
+      _changes.add(AudioOutputStatus.fromMap(Map<String, dynamic>.from(raw)));
+    }
+  }
 
   final bool connected;
   final String? deviceName;
