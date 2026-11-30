@@ -244,7 +244,6 @@ pub fn convert_decoded(
     })
 }
 
-
 /// Stateful, bounded DSD-to-PCM FIR converter for chunked decoded DSD input.
 ///
 /// The fixed-size history ring preserves FIR state across calls. Output is
@@ -340,7 +339,10 @@ impl DsdPcmStream {
             .map_err(|_| DsdPcmError::SizeOverflow)?
             .checked_mul(8)
             .ok_or(DsdPcmError::SizeOverflow)?;
-        let end_bit = self.input_bits.checked_add(bit_frames).ok_or(DsdPcmError::SizeOverflow)?;
+        let end_bit = self
+            .input_bits
+            .checked_add(bit_frames)
+            .ok_or(DsdPcmError::SizeOverflow)?;
         let half = (self.coefficients.len() / 2) as u64;
         let predicted = if end_bit > self.next_output_center.saturating_add(half) {
             1 + (end_bit - 1 - half - self.next_output_center) / self.decimation as u64
@@ -348,20 +350,29 @@ impl DsdPcmStream {
             0
         };
         let predicted = usize::try_from(predicted).map_err(|_| DsdPcmError::SizeOverflow)?;
-        let requested_total = self.output_frames.checked_add(predicted).ok_or(DsdPcmError::SizeOverflow)?;
+        let requested_total = self
+            .output_frames
+            .checked_add(predicted)
+            .ok_or(DsdPcmError::SizeOverflow)?;
         if requested_total > self.max_output_frames {
             return Err(DsdPcmError::OutputLimitExceeded {
                 requested: requested_total,
                 maximum: self.max_output_frames,
             });
         }
-        let capacity = predicted.checked_mul(self.channels).ok_or(DsdPcmError::SizeOverflow)?;
+        let capacity = predicted
+            .checked_mul(self.channels)
+            .ok_or(DsdPcmError::SizeOverflow)?;
         let mut output = Vec::with_capacity(capacity);
 
         for byte_frame in data.chunks_exact(self.channels) {
             for bit in 0..8 {
                 for (channel, byte) in byte_frame.iter().enumerate() {
-                    let value = if byte & (1 << (7 - bit)) != 0 { 1.0 } else { -1.0 };
+                    let value = if byte & (1 << (7 - bit)) != 0 {
+                        1.0
+                    } else {
+                        -1.0
+                    };
                     self.history[self.ring_position * self.channels + channel] = value;
                 }
                 self.emit_if_due(&mut output);
@@ -381,14 +392,21 @@ impl DsdPcmStream {
         let total_frames = usize::try_from(self.input_bits / self.decimation as u64)
             .map_err(|_| DsdPcmError::SizeOverflow)?;
         let remaining = total_frames.saturating_sub(self.output_frames);
-        let requested_total = self.output_frames.checked_add(remaining).ok_or(DsdPcmError::SizeOverflow)?;
+        let requested_total = self
+            .output_frames
+            .checked_add(remaining)
+            .ok_or(DsdPcmError::SizeOverflow)?;
         if requested_total > self.max_output_frames {
             return Err(DsdPcmError::OutputLimitExceeded {
                 requested: requested_total,
                 maximum: self.max_output_frames,
             });
         }
-        let mut output = Vec::with_capacity(remaining.checked_mul(self.channels).ok_or(DsdPcmError::SizeOverflow)?);
+        let mut output = Vec::with_capacity(
+            remaining
+                .checked_mul(self.channels)
+                .ok_or(DsdPcmError::SizeOverflow)?,
+        );
         let half = self.coefficients.len() / 2;
         for _ in 0..half {
             for channel in 0..self.channels {
@@ -417,7 +435,9 @@ impl DsdPcmStream {
                 let sample = if current < age as u64 {
                     0.0
                 } else {
-                    self.history[((index % self.coefficients.len() as u64) as usize) * self.channels + channel]
+                    self.history[((index % self.coefficients.len() as u64) as usize)
+                        * self.channels
+                        + channel]
                 };
                 value += sample * coefficient;
             }
@@ -628,15 +648,23 @@ mod tests {
         let source = DecodedDsdBuffer {
             sample_rate_hz: 2_822_400,
             channels: 2,
-            data: (0..4096).map(|index| (index as u8).wrapping_mul(37)).collect(),
+            data: (0..4096)
+                .map(|index| (index as u8).wrapping_mul(37))
+                .collect(),
         };
-        let config = DsdPcmConfig { filter_taps: 63, ..DsdPcmConfig::new(44_100, 600) };
+        let config = DsdPcmConfig {
+            filter_taps: 63,
+            ..DsdPcmConfig::new(44_100, 600)
+        };
         let expected = convert_decoded(&source, config).unwrap();
-        let mut stream = DsdPcmStream::new(source.sample_rate_hz, source.channels, config, 512).unwrap();
+        let mut stream =
+            DsdPcmStream::new(source.sample_rate_hz, source.channels, config, 512).unwrap();
         let mut actual = Vec::new();
         let mut offset = 0;
         for size in [14, 62, 126, 254, 510, 318, 512, 512, 512, 512, 512, 262] {
-            if offset == source.data.len() { break; }
+            if offset == source.data.len() {
+                break;
+            }
             let end = (offset + size).min(source.data.len());
             actual.extend(stream.process_chunk(&source.data[offset..end]).unwrap());
             offset = end;
@@ -653,7 +681,10 @@ mod tests {
 
     #[test]
     fn streaming_rejects_oversized_or_misaligned_chunks_without_consuming_them() {
-        let config = DsdPcmConfig { filter_taps: 31, ..DsdPcmConfig::new(44_100, 100) };
+        let config = DsdPcmConfig {
+            filter_taps: 31,
+            ..DsdPcmConfig::new(44_100, 100)
+        };
         let mut stream = DsdPcmStream::new(2_822_400, 2, config, 8).unwrap();
         assert!(matches!(
             stream.process_chunk(&[0xff; 10]),
@@ -682,5 +713,4 @@ mod tests {
         );
         assert_eq!(stream.flush(), Err(DsdPcmError::StreamFinalized));
     }
-
 }
