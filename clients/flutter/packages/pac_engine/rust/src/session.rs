@@ -252,6 +252,23 @@ mod tests {
     }
 
     #[test]
+    fn rejects_queue_too_small_to_hold_the_final_fir_drain() {
+        let input = format(44_100);
+        let output = format(48_000);
+        let mut core = AudioCore::new(FakeOutput);
+        let id = core.prepare(output).unwrap();
+        let epoch = PcmSessionEpoch::new(id);
+        let plan = plan_output(input, &OutputCapabilities::new(vec![output]).unwrap(), FormatRequest::adaptive()).unwrap();
+        let pipeline = PcmProcessingPipeline::new(plan, 128, crate::pcm_convert::PcmDither::None, 1).unwrap();
+        let (producer, _) = PcmRingBuffer::new(id, output, 1).unwrap();
+        let source = MemorySource { format: input, bytes: vec![0; 128 * input.bytes_per_frame().unwrap()], pos: 0, reads: 0 };
+        assert!(matches!(
+            PcmProcessingWorker::new(source, pipeline, producer, id, epoch, PcmCancellation::new()),
+            Err(PcmWorkerError::QueueCapacityTooSmall { .. })
+        ));
+    }
+
+    #[test]
     fn resampling_worker_drains_fir_tail_to_exact_duration() {
         let input = format(44_100); let output = format(48_000);
         let bytes = vec![0u8; 128 * input.bytes_per_frame().unwrap()];
