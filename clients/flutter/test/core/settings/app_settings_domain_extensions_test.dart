@@ -218,4 +218,25 @@ void main() {
     expect(settings.videoFullscreenOrientation, 'landscape');
     expect(preferences.getInt('settings_video_seek_seconds'), isNull);
   });
+  test('Audio Lab playback rate defaults, persists and validates', () async {
+    final settings = AppSettings.instance;
+    expect(settings.audioPlaybackRate, 1.0);
+
+    await settings.setAudioPlaybackRate(1.35);
+    expect(settings.audioPlaybackRate, 1.35);
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getDouble('settings_audio_playback_rate'), 1.35);
+
+    await settings.reloadPreferences();
+    expect(settings.audioPlaybackRate, 1.35);
+
+    await settings.setAudioPlaybackRate(3.0);
+    expect(settings.audioPlaybackRate, 2.0);
+    await expectLater(
+      settings.setAudioPlaybackRate(double.nan),
+      throwsArgumentError,
+    );
+  });
+
 }
