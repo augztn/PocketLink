@@ -306,13 +306,17 @@ impl DsdPcmStream {
             input_bits: 0,
             next_output_center: 0,
             output_frames: 0,
-            max_input_chunk_bytes: max_input_chunk_bytes,
+            max_input_chunk_bytes,
             max_output_frames: config.max_output_frames,
             finalized: false,
         })
     }
 
-    pub const fn sample_rate_hz(&self) -> u32 {
+    pub const fn input_sample_rate_hz(&self) -> u32 {
+        self.sample_rate_hz
+    }
+
+    pub const fn output_sample_rate_hz(&self) -> u32 {
         self.output_sample_rate_hz
     }
 
