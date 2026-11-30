@@ -4,7 +4,7 @@
  //! conversion. The execution graph must implement every declared transform
  //! before a plan can be reported as active output.
 
-use crate::{ChannelLayout, PcmFormat, SampleEncoding};
+use crate::{PcmFormat, SampleEncoding};
 use std::fmt;
 
 /// Output behavior requested by the caller.

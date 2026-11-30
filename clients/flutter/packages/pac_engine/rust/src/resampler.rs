@@ -192,6 +192,13 @@ impl PolyphaseSincResampler {
             return Ok(0);
         }
 
+        // Identity-rate processing is not resampling. Bypass the FIR entirely
+        // so RAW/equal-rate paths preserve every Float32 sample bit-for-bit.
+        if self.input_rate_hz == self.output_rate_hz {
+            output[..required_samples].copy_from_slice(input);
+            return Ok(input_frames);
+        }
+
         let half = self.taps / 2;
         for output_frame in 0..output_frames {
             let phase_numerator = (output_frame as u128)
