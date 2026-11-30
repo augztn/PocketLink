@@ -5,7 +5,7 @@
 
 This package is the home of PocketLink's native audio engine.
 
-The Rust crate currently provides validated signed little-endian interleaved PCM formats (including explicit mono/stereo/5.1/7.1 channel order), valid-bit/container-bit metadata, frame-alignment checks, an output-backend lifecycle contract, and monotonically increasing session IDs. Session-scoped writes reject stale callbacks after track replacement or stop. It does not yet decode audio, render callbacks, provide a bounded PCM ring, open AudioTrack from Rust, claim USB interfaces, submit isochronous transfers, or expose Flutter FFI bindings.
+The Rust crate currently provides validated signed little-endian interleaved PCM formats (including explicit mono/stereo/5.1/7.1 channel order), valid-bit/container-bit metadata, frame-alignment checks, an output-backend lifecycle contract, monotonically increasing session IDs, and a bounded SPSC PCM byte ring. Session-scoped writes and queue operations reject stale callbacks. The queue uses rtrb (MIT OR Apache-2.0); it is fixed-capacity, wait-free for its single producer and consumer, and performs no queue-side allocation during transfers. It does not yet decode audio, render a hardware callback, open AudioTrack from Rust, claim USB interfaces, submit isochronous transfers, or expose Flutter FFI bindings.
 
 PCM must remain in native memory. Flutter/Dart may send playback commands and receive metadata/state events, but must never carry PCM frames through platform channels.
 
