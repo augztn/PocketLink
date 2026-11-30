@@ -407,6 +407,70 @@ mod tests {
         (worker, consumer, epoch, id)
     }
 
+
+    #[test]
+    fn wav_decoder_feeds_the_raw_processing_worker_and_queue_byte_exactly() {
+        let pcm = [
+            0x34u8, 0x12, 0xcc, 0xed, // frame 0
+            0x78, 0x56, 0x98, 0xba, // frame 1
+            0x11, 0x22, 0x33, 0x44, // frame 2
+        ];
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36u32 + pcm.len() as u32).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&48_000u32.to_le_bytes());
+        wav.extend_from_slice(&192_000u32.to_le_bytes());
+        wav.extend_from_slice(&4u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&(pcm.len() as u32).to_le_bytes());
+        wav.extend_from_slice(&pcm);
+
+        let source = crate::decoder::open_audio(&wav).unwrap();
+        let fmt = source.format();
+        assert_eq!(fmt, format(48_000));
+
+        let mut core = AudioCore::new(FakeOutput);
+        let id = core.prepare(fmt).unwrap();
+        let epoch = PcmSessionEpoch::new(id);
+        let plan = plan_output(
+            fmt,
+            &OutputCapabilities::new(vec![fmt]).unwrap(),
+            FormatRequest::raw(),
+        )
+        .unwrap();
+        let pipeline =
+            PcmProcessingPipeline::new(plan, 2, crate::pcm_convert::PcmDither::None, 7).unwrap();
+        let (producer, mut consumer) = PcmRingBuffer::create(id, fmt, 4).unwrap();
+        let mut worker = PcmProcessingWorker::new(
+            source,
+            pipeline,
+            producer,
+            id,
+            epoch,
+            PcmCancellation::new(),
+        )
+        .unwrap();
+
+        let mut received = Vec::new();
+        loop {
+            let outcome = worker.process_once().unwrap();
+            let mut output = [0u8; 16];
+            let read = consumer.pop_into(id, &mut output).unwrap();
+            received.extend_from_slice(&output[..read]);
+            if outcome == PcmWorkerOutcome::Finished {
+                break;
+            }
+        }
+
+        assert_eq!(received, pcm);
+    }
+
+
     #[test]
     fn raw_worker_preserves_every_frame_and_backpressure_never_consumes_input() {
         let fmt = format(48_000);
