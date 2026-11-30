@@ -32,6 +32,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   @override
   void initState() {
     super.initState();
+    _songRate = AppSettings.instance.audioPlaybackRate;
     _audioOutputSubscription = AudioOutputStatus.changes.listen((status) {
       if (!mounted) return;
       setState(() {
@@ -90,14 +91,12 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       _message = null;
     });
     try {
-      await PersistentAudioPlayer.instance.player.setRawProperty(
-        'speed',
-        rate.toStringAsFixed(2),
-      );
+      await PersistentAudioPlayer.instance.setAudioPlaybackRate(rate);
       if (!mounted) return;
       setState(() {
         _changingSongRate = false;
-        _message = 'Playback rate set to ${rate.toStringAsFixed(2)}×. Pitch changes with playback speed.';
+        _songRate = rate;
+        _message = 'Playback rate saved at ${rate.toStringAsFixed(2)}×. Pitch changes with playback speed.';
       });
     } catch (error) {
       if (!mounted) return;
