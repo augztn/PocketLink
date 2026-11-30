@@ -1,3 +1,5 @@
+pub mod wav;
+
 //! PocketLink Audio Core (PAC).
 //!
 //! Developed by Augztn.
