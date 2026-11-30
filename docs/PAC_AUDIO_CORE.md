@@ -126,3 +126,25 @@ This gives PAC a concrete integration blueprint:
 - Keep Rust audio callbacks and USB transfers entirely native. Flutter Rust Bridge carries commands, metadata and events, not PCM frames.
 
 The FFI plugin/build scaffolding, full Rust crate and vendored native dependencies are not yet copied into PocketLink. This remains a planned integration, not a working engine build.
+
+### PAC adoption decision (2026-11-30)
+
+**Decision: do not vendor Flick's Rust crate wholesale as the first PAC implementation.** The upstream engine is a valuable implementation reference, but its audio/engine.rs directly owns a PitchShifter backed by soundtouch-sys; the SoundTouch build script compiles bundled LGPL-2.1 C++ into a static archive. Merely disabling a user-facing pitch control would not remove that linkage. A wholesale copy would therefore pull a copyleft component into the native build and require a verified LGPL-compliant distribution/relinking strategy.
+
+The preferred initial PAC scope is a separately named Rust crate with a narrow native API and explicit feature boundaries:
+
+1. Keep the real-time render callback, source ring buffer, decoder and output ownership native. Do not move PCM through Dart, JNI byte arrays or platform channels.
+2. Implement Android-managed output first as the reliable fallback, then add a separate UAC direct backend. Backend selection and output verification must be explicit; managed output must never be labelled bit-perfect.
+3. Exclude pitch-shifting from the initial PAC feature set rather than silently linking SoundTouch. If pitch-shifting is added later, choose either a separately replaceable LGPL shared component with a tested compliance/relinking process, or an independently licensed implementation.
+4. Reuse only individually audited upstream modules. For every reused module, record the exact upstream commit, file paths, copyright notices, licence and required dependency notices in a PAC third-party notices inventory.
+5. Keep the PocketLink adapter responsible for queue, lyrics, MediaSession, audio focus, notification and mini-player compatibility. The PAC native engine owns decode/render/output and device recovery.
+
+This is an architecture decision, not an implementation claim. The current Kotlin AudioTrack scaffold remains the only PAC output code in PocketLink until a Rust crate, FFI bindings, Android ABI packaging and device tests are committed and validated.
+
+### Next implementation gates
+
+- Establish a minimal PAC Rust crate and reproducible Android NDK/Cargokit build in CI before importing the full upstream engine.
+- Add a native PCM source contract and a bounded ring buffer with deterministic stop/flush semantics.
+- Prove Android-managed playback through the PAC FFI bridge before adding direct USB.
+- Integrate USB permission, interface claiming and detach handling through PocketLink's existing Android plugin; JNI symbols must use PocketLink package names and must not depend on Flick's Activity class.
+- Run Rust unit tests, Android ABI build checks and physical DAC tests. Keep MPV as the production player until queue/session parity and repeated USB attach/detach tests pass.
