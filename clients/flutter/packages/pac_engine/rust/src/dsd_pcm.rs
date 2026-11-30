@@ -217,8 +217,7 @@ fn design_lowpass(taps: usize, decimation: usize) -> Vec<f64> {
         let ideal = if offset == 0.0 {
             2.0 * cutoff
         } else {
-            (2.0 * cutoff * std::f64::consts::PI * offset).sin()
-                / (std::f64::consts::PI * offset)
+            (2.0 * cutoff * std::f64::consts::PI * offset).sin() / (std::f64::consts::PI * offset)
         };
         let phase = 2.0 * std::f64::consts::PI * index as f64 / (taps - 1) as f64;
         let window = 0.42 - 0.5 * phase.cos() + 0.08 * (2.0 * phase).cos();
