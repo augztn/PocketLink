@@ -817,6 +817,39 @@ mod tests {
     }
 
     #[test]
+    fn cancelled_source_pump_does_not_consume_or_publish_frames() {
+        use crate::source::{
+            pump_source_once_cancellable, PcmCancellation, PcmPumpError, PcmSource,
+        };
+        use crate::{PcmRingBuffer, SessionId};
+
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 16));
+        let samples = [1, 2, 3, 4, 5, 6, 7, 8];
+        let file = wave(&[fmt, chunk(b"data", &samples)]);
+        let mut source = WavPcmSource::parse(&file).unwrap().into_reader();
+        let session = SessionId(91);
+        let (mut producer, mut consumer) =
+            PcmRingBuffer::new(session, source.format(), 4).unwrap();
+        let cancellation = PcmCancellation::new();
+        cancellation.cancel();
+        let mut scratch = [0; 8];
+
+        assert_eq!(
+            pump_source_once_cancellable(
+                &mut source,
+                &mut producer,
+                session,
+                &mut scratch,
+                &cancellation,
+            ),
+            Err(PcmPumpError::Cancelled)
+        );
+        assert_eq!(source.position_frames(), 0);
+        let mut output = [0; 8];
+        assert_eq!(consumer.pop_into(session, &mut output).unwrap(), 0);
+    }
+
+    #[test]
     fn source_pump_rejects_mismatched_session_and_format_before_reading() {
         use crate::source::{pump_source_once, PcmPumpError, PcmSource};
         use crate::{ChannelLayout, PcmRingBuffer, SampleEncoding, SessionId};
