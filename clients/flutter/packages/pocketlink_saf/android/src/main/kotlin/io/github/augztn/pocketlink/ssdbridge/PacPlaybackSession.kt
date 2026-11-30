@@ -56,9 +56,12 @@ internal class PacPlaybackSession(
     private var worker: Thread? = null
 
     /** Opens a local path and starts rendering. Replaces any previous session. */
-    fun start(path: String) = synchronized(lifecycleLock) {
+    fun start(path: String) = start { decoderFactory(path) }
+
+    /** Starts from an already-resolved source, including a SAF descriptor-backed decoder. */
+    fun start(openDecoder: () -> PacPlaybackDecoder) = synchronized(lifecycleLock) {
         stopInternal()
-        val opened = decoderFactory(path)
+        val opened = openDecoder()
         try {
             output.prepare(
                 sampleRateHz = opened.sampleRateHz,
