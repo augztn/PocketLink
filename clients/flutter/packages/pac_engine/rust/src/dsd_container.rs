@@ -86,12 +86,25 @@ impl fmt::Display for DsdContainerError {
 impl std::error::Error for DsdContainerError {}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DstFrame<'a> {
+    /// Compressed bytes from one DSTF chunk, excluding its chunk header and pad byte.
+    pub data: &'a [u8],
+    /// Optional expected CRC32 for the decoded, interleaved DSD frame.
+    /// This value is not verified until after DST decoding.
+    pub expected_crc32: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DsdContainer<'a> {
     pub info: DsdContainerInfo,
     /// Borrowed payload. DSF block layout and bit order are preserved. For
     /// uncompressed DSDIFF this is channel-interleaved DSD; for DST it is the
     /// framed DSTF chunk region, including chunk headers and padding.
     pub data: &'a [u8],
+    /// DST frames in chronological order. Empty for uncompressed DSD.
+    pub dst_frames: Vec<DstFrame<'a>>,
+    /// DSDIFF DST frame rate; the DSDIFF 1.5 specification requires 75 Hz.
+    pub dst_frame_rate: Option<u16>,
 }
 
 impl<'a> DsdContainer<'a> {
@@ -200,6 +213,8 @@ impl<'a> DsdContainer<'a> {
                 data_len,
             },
             data: &file[data_offset..data_offset + data_len],
+            dst_frames: Vec::new(),
+            dst_frame_rate: None,
         })
     }
 
@@ -220,6 +235,8 @@ impl<'a> DsdContainer<'a> {
         let mut channels = None;
         let mut compression = None;
         let mut data_range = None;
+        let mut dst_frames = Vec::new();
+        let mut dst_frame_rate = None;
 
         while offset < form_end {
             if form_end - offset < 12 {
@@ -300,19 +317,22 @@ impl<'a> DsdContainer<'a> {
                     }
                     data_range = Some((payload_start, payload_len));
                 }
-                b"DSTF" => {
+                b"DST " => {
                     if compression != Some(DsdCompression::Dst) {
                         return Err(DsdContainerError::InvalidChunk(
-                            "DST frame/compression mismatch",
+                            "DST payload/compression mismatch",
                         ));
                     }
-                    let framed_end = payload_end
-                        .checked_add(payload_len & 1)
-                        .ok_or(DsdContainerError::OffsetOverflow)?;
-                    data_range = Some(match data_range {
-                        Some((start, _)) => (start, framed_end - start),
-                        None => (offset, framed_end - offset),
-                    });
+                    if data_range.is_some() {
+                        return Err(DsdContainerError::InvalidChunk(
+                            "multiple DSDIFF audio payloads",
+                        ));
+                    }
+                    let (frame_rate, frames) =
+                        parse_dst_sound_data(bytes, payload_start, payload_end)?;
+                    dst_frame_rate = Some(frame_rate);
+                    dst_frames = frames;
+                    data_range = Some((payload_start, payload_len));
                 }
                 _ => {}
             }
@@ -348,8 +368,82 @@ impl<'a> DsdContainer<'a> {
                 data_len,
             },
             data: &bytes[data_offset..data_offset + data_len],
+            dst_frames,
+            dst_frame_rate,
         })
     }
+}
+
+fn parse_dst_sound_data<'a>(
+    bytes: &'a [u8],
+    start: usize,
+    end: usize,
+) -> Result<(u16, Vec<DstFrame<'a>>), DsdContainerError> {
+    let mut offset = start;
+    if end.saturating_sub(offset) < 18 {
+        return Err(DsdContainerError::Truncated("DST FRTE chunk"));
+    }
+    if &bytes[offset..offset + 4] != b"FRTE" {
+        return Err(DsdContainerError::InvalidChunk("DST FRTE must be first"));
+    }
+    let info_size = read_u64_be(bytes, offset + 4)?;
+    if info_size != 6 {
+        return Err(DsdContainerError::InvalidChunk("DST FRTE size"));
+    }
+    let declared_frames = read_u32_be(bytes, offset + 12)?;
+    let frame_rate = read_u16_be(bytes, offset + 16)?;
+    if frame_rate != 75 || declared_frames == 0 {
+        return Err(DsdContainerError::InvalidChunk("DST FRTE values"));
+    }
+    offset += 18;
+    let mut frames: Vec<DstFrame<'a>> = Vec::new();
+    while offset < end {
+        if end - offset < 12 {
+            return Err(DsdContainerError::Truncated("DST local chunk header"));
+        }
+        let id = &bytes[offset..offset + 4];
+        let size = usize::try_from(read_u64_be(bytes, offset + 4)?)
+            .map_err(|_| DsdContainerError::OffsetOverflow)?;
+        let data_start = offset + 12;
+        let data_end = data_start
+            .checked_add(size)
+            .ok_or(DsdContainerError::OffsetOverflow)?;
+        let chunk_end = data_end
+            .checked_add(size & 1)
+            .ok_or(DsdContainerError::OffsetOverflow)?;
+        if chunk_end > end {
+            return Err(DsdContainerError::Truncated("DST local chunk payload"));
+        }
+        match id {
+            b"DSTF" => {
+                if size == 0 || frames.len() >= declared_frames as usize {
+                    return Err(DsdContainerError::InvalidChunk("DST frame count or size"));
+                }
+                frames.push(DstFrame {
+                    data: &bytes[data_start..data_end],
+                    expected_crc32: None,
+                });
+            }
+            b"DSTC" => {
+                if size != 4 {
+                    return Err(DsdContainerError::InvalidChunk("DSTC CRC size"));
+                }
+                let frame = frames
+                    .last_mut()
+                    .ok_or(DsdContainerError::InvalidChunk("DSTC without preceding DSTF"))?;
+                if frame.expected_crc32.is_some() {
+                    return Err(DsdContainerError::InvalidChunk("duplicate DSTC for frame"));
+                }
+                frame.expected_crc32 = Some(read_u32_be(bytes, data_start)?);
+            }
+            _ => return Err(DsdContainerError::InvalidChunk("unsupported DST local chunk")),
+        }
+        offset = chunk_end;
+    }
+    if frames.len() != declared_frames as usize {
+        return Err(DsdContainerError::InvalidChunk("DST frame count mismatch"));
+    }
+    Ok((frame_rate, frames))
 }
 
 fn validate_stream(channels: u16, sample_rate: u32) -> Result<(), DsdContainerError> {
@@ -453,14 +547,23 @@ mod tests {
         if properties.len() % 2 != 0 {
             bytes.push(0);
         }
-        let data_id = if compression == b"DSD " {
-            b"DSD "
+        if compression == b"DSD " {
+            bytes.extend_from_slice(b"DSD ");
+            bytes.extend_from_slice(&4u64.to_be_bytes());
+            bytes.extend_from_slice(&[0x80, 0x40, 0x20, 0x10]);
         } else {
-            b"DSTF"
-        };
-        bytes.extend_from_slice(data_id);
-        bytes.extend_from_slice(&4u64.to_be_bytes());
-        bytes.extend_from_slice(&[0x80, 0x40, 0x20, 0x10]);
+            let mut dst = Vec::new();
+            dst.extend_from_slice(b"FRTE");
+            dst.extend_from_slice(&6u64.to_be_bytes());
+            dst.extend_from_slice(&1u32.to_be_bytes());
+            dst.extend_from_slice(&75u16.to_be_bytes());
+            dst.extend_from_slice(b"DSTF");
+            dst.extend_from_slice(&4u64.to_be_bytes());
+            dst.extend_from_slice(&[0x80, 0x40, 0x20, 0x10]);
+            bytes.extend_from_slice(b"DST ");
+            bytes.extend_from_slice(&(dst.len() as u64).to_be_bytes());
+            bytes.extend_from_slice(&dst);
+        }
         let form_size = (bytes.len() - 12) as u64;
         bytes[4..12].copy_from_slice(&form_size.to_be_bytes());
         bytes
@@ -495,6 +598,10 @@ mod tests {
         let parsed = DsdContainer::parse(&bytes).unwrap();
         assert_eq!(parsed.info.compression, DsdCompression::Dst);
         assert_eq!(parsed.info.sample_count_per_channel, None);
+        assert_eq!(parsed.dst_frame_rate, Some(75));
+        assert_eq!(parsed.dst_frames.len(), 1);
+        assert_eq!(parsed.dst_frames[0].data, &[0x80, 0x40, 0x20, 0x10]);
+        assert_eq!(parsed.dst_frames[0].expected_crc32, None);
     }
 
     #[test]
