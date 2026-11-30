@@ -122,7 +122,7 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
     }
 
     @Synchronized
-    fun flush() {
+    override fun flush() {
         val track = audioTrack ?: return
         playing = false
         generation.incrementAndGet()
