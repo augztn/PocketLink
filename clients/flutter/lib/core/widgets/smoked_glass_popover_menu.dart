@@ -90,10 +90,16 @@ class SmokedGlassPopoverMenu<T> extends StatelessWidget {
     if (renderObject is! RenderBox || !renderObject.hasSize) return;
 
     final anchor = renderObject.localToGlobal(Offset.zero) & renderObject.size;
+    // Some transient/overlay hosts can build this trigger outside a
+    // Navigator. Treat that as an unavailable menu instead of throwing from
+    // Navigator.of's non-null assertion.
+    final navigator = Navigator.maybeOf(context, rootNavigator: true);
+    if (navigator == null || !navigator.mounted) return;
+
     onOpenChanged?.call(true);
     T? result;
     try {
-      result = await Navigator.of(context, rootNavigator: true).push<T>(
+      result = await navigator.push<T>(
         _SmokedGlassPopoverRoute<T>(
           anchor: anchor,
           gap: gap,
