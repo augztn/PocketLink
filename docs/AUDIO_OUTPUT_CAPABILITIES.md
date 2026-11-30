@@ -28,8 +28,9 @@ The SDK is not yet a production dependency. GitHub Packages installation require
 
 ## Device capability discovery
 
-- Android output devices are enumerated and a USB output is selected as a candidate for USB mixer configuration.
-- Each selected device's sample rates, PCM encodings, integer PCM bit depths and channel counts are read from AudioDeviceInfo.
+- Android output devices are enumerated separately from Android's expected media route.
+- A physically enumerated USB output is reported as an available USB DAC candidate, not as the selected media route. On API levels below 33, Android does not expose the media-route prediction used here, so the UI explicitly reports that the DAC is detected but the active route is unconfirmed.
+- Only the expected media route supplies the selected-route capability fields and Android 14+ mixer-profile lookup. Each selected device's sample rates, PCM encodings, integer PCM bit depths and channel counts are read from AudioDeviceInfo.
 - Android 14+ bit-perfect mixer profiles are read from AudioManager.getSupportedMixerAttributes, including sample rate, encoding and channel count.
 - The current preferred mixer attributes are reported separately from supported profiles.
 - The system mixer rate is only a system reference value.
