@@ -159,9 +159,8 @@ jobs:
         run: flutter test --total-shards=3 --shard-index=${{ matrix.shard }}
 
   linux-appimage:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     needs: refresh-pub-dependencies
-    if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
+    if: always() && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Linux AppImage Build
     runs-on: ubuntu-26.04
     timeout-minutes: 45
