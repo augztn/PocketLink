@@ -88,6 +88,26 @@ jobs:
           python -m pip check
           python -c "import httpx; print('HTTPX', httpx.__version__); assert httpx.__version__ >= '0.29.0'"
 
+  pac-rust-tests:
+    name: PAC Native Rust Contract Tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: clients/flutter
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref }}
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check PAC Rust formatting
+        run: cargo fmt --manifest-path packages/pac_engine/rust/Cargo.toml --all -- --check
+      - name: Run PAC native contract tests
+        run: cargo test --manifest-path packages/pac_engine/rust/Cargo.toml
+
   analyze:
     needs: refresh-pub-dependencies
     if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
