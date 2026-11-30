@@ -24,10 +24,15 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   bool _requesting = false;
   bool _changingDriver = false;
   String? _message;
+  StreamSubscription<AudioOutputStatus>? _audioOutputSubscription;
 
   @override
   void initState() {
     super.initState();
+    _audioOutputSubscription = AudioOutputStatus.changes.listen((status) {
+      if (!mounted) return;
+      setState(() => _status = status);
+    });
     unawaited(_refresh());
   }
 
@@ -116,6 +121,12 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
         subtitle: Text(value),
         dense: true,
       );
+
+  @override
+  void dispose() {
+    unawaited(_audioOutputSubscription?.cancel());
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
