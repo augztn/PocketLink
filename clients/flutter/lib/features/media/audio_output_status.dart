@@ -16,6 +16,9 @@ class AudioOutputStatus {
     required this.expectedDeviceId,
     required this.expectedRoute,
     required this.expectedIsUsbDac,
+    required this.usbDacAvailable,
+    required this.usbDacCandidateName,
+    required this.usbDacCandidateId,
     required this.sampleRatesHz,
     required this.bitDepths,
     required this.encodings,
@@ -37,6 +40,12 @@ class AudioOutputStatus {
   final int? expectedDeviceId;
   final String? expectedRoute;
   final bool expectedIsUsbDac;
+
+  /// A physically enumerated USB audio sink; this does not mean media is routed to it.
+  final bool usbDacAvailable;
+  final String? usbDacCandidateName;
+  final int? usbDacCandidateId;
+
   final List<int> sampleRatesHz;
   final List<int> bitDepths;
   final List<String> encodings;
@@ -94,6 +103,9 @@ class AudioOutputStatus {
       expectedDeviceId: (map['expectedDeviceId'] as num?)?.toInt(),
       expectedRoute: (map['expectedRoute'] as String?)?.trim(),
       expectedIsUsbDac: map['expectedIsUsbDac'] == true,
+      usbDacAvailable: map['usbDacAvailable'] == true,
+      usbDacCandidateName: (map['usbDacCandidateName'] as String?)?.trim(),
+      usbDacCandidateId: (map['usbDacCandidateId'] as num?)?.toInt(),
       sampleRatesHz: ints(map['sampleRatesHz']),
       bitDepths: ints(map['bitDepths']),
       encodings: map['encodings'] is List
