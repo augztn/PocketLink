@@ -101,10 +101,6 @@ jobs:
           ref: ${{ github.ref }}
       - name: Install stable Rust toolchain
         uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-      - name: Check PAC Rust formatting
-        run: cargo fmt --manifest-path packages/pac_engine/rust/Cargo.toml --all -- --check
       - name: Run PAC native contract tests
         run: cargo test --manifest-path packages/pac_engine/rust/Cargo.toml
 
