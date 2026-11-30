@@ -222,9 +222,14 @@ class PersistentAudioPlayer extends ChangeNotifier {
 
 
   Future<void> _initializeEngine() async {
+    await AppSettings.instance.load();
     final requested = AppSettings.instance.audioOutputDriver;
     try {
       await _configureAudioOutputDriver(requested);
+      await player.setRawProperty(
+        'speed',
+        AppSettings.instance.audioPlaybackRate.toStringAsFixed(2),
+      );
     } catch (error) {
       AppLogger.warning(
         'Saved audio output driver could not be initialized; using system output',
@@ -234,6 +239,10 @@ class PersistentAudioPlayer extends ChangeNotifier {
       );
       await AppSettings.instance.setAudioOutputDriver('system');
       await _configureAudioOutputDriver('system');
+      await player.setRawProperty(
+        'speed',
+        AppSettings.instance.audioPlaybackRate.toStringAsFixed(2),
+      );
     }
   }
 
@@ -329,6 +338,13 @@ class PersistentAudioPlayer extends ChangeNotifier {
 
   Future<void> _configureAudioOutputDriver(String mode) =>
       _engine.configureOutputDriver(mode);
+
+  Future<void> setAudioPlaybackRate(double value) async {
+    final rate = value.clamp(0.5, 2.0).toDouble();
+    await _engineReady;
+    await player.setRawProperty('speed', rate.toStringAsFixed(2));
+    await AppSettings.instance.setAudioPlaybackRate(rate);
+  }
 
   Future<AudioOutputModeResult> setAudioOutputDriver(String mode) async {
     if (!const {'system', 'aaudio'}.contains(mode)) {
