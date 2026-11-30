@@ -127,38 +127,13 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-pac-tests-
       - name: Check PAC Rust formatting
-        run: |
-          set -o pipefail
-          cargo fmt --manifest-path packages/pac_engine/rust/Cargo.toml -- --check 2>&1 | tee "${RUNNER_TEMP}/pac-rust-validation.log"
+        run: cargo fmt --manifest-path packages/pac_engine/rust/Cargo.toml -- --check
       - name: Run PAC native contract tests
-        run: |
-          set -o pipefail
-          cargo test --manifest-path packages/pac_engine/rust/Cargo.toml 2>&1 | tee -a "${RUNNER_TEMP}/pac-rust-validation.log"
+        run: cargo test --manifest-path packages/pac_engine/rust/Cargo.toml
       - name: Run PAC Clippy lint
-        run: |
-          set -o pipefail
-          cargo clippy --all-targets --manifest-path packages/pac_engine/rust/Cargo.toml -- -D warnings 2>&1 | tee -a "${RUNNER_TEMP}/pac-rust-validation.log"
+        run: cargo clippy --all-targets --manifest-path packages/pac_engine/rust/Cargo.toml -- -D warnings
       - name: Check PAC for Android ARM64
-        run: |
-          set -o pipefail
-          cargo check --target aarch64-linux-android --manifest-path packages/pac_engine/rust/Cargo.toml 2>&1 | tee -a "${RUNNER_TEMP}/pac-rust-validation.log"
-      - name: Add PAC validation summary
-        if: always()
-        run: |
-          echo "### PAC Rust validation" >> "$GITHUB_STEP_SUMMARY"
-          if [ -f "${RUNNER_TEMP}/pac-rust-validation.log" ]; then
-            tail -n 120 "${RUNNER_TEMP}/pac-rust-validation.log" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "PAC validation log was not created." >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Upload PAC validation log
-        if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: PAC-Rust-Validation-Log
-          path: ${{ runner.temp }}/pac-rust-validation.log
-          if-no-files-found: warn
-          retention-days: 7
+        run: cargo check --target aarch64-linux-android --manifest-path packages/pac_engine/rust/Cargo.toml
 
   analyze:
     needs: refresh-pub-dependencies
@@ -224,26 +199,7 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - name: Run Flutter unit and widget test shard
-        run: |
-          set -o pipefail
-          flutter test --total-shards=3 --shard-index=${{ matrix.shard }} --reporter=expanded 2>&1 | tee "${RUNNER_TEMP}/flutter-test-shard-${{ matrix.shard }}.log"
-      - name: Add test result summary
-        if: always()
-        run: |
-          echo "### Flutter test shard ${{ matrix.shard }}" >> "$GITHUB_STEP_SUMMARY"
-          if [ -f "${RUNNER_TEMP}/flutter-test-shard-${{ matrix.shard }}.log" ]; then
-            tail -n 80 "${RUNNER_TEMP}/flutter-test-shard-${{ matrix.shard }}.log" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Test log was not created." >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Upload Flutter test log
-        if: always()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: Flutter-Test-Log-Shard-${{ matrix.shard }}
-          path: ${{ runner.temp }}/flutter-test-shard-${{ matrix.shard }}.log
-          if-no-files-found: warn
-          retention-days: 7
+        run: flutter test --total-shards=3 --shard-index=${{ matrix.shard }} --reporter=expanded
 
   linux-appimage:
     needs: refresh-pub-dependencies
