@@ -100,6 +100,7 @@ class AppSettings extends ChangeNotifier {
   static const _discoverMotionSpeedKey = 'settings_discover_motion_speed';
   static const _discoverAudioQualityKey = 'settings_discover_audio_quality';
   static const _audioOutputDriverKey = 'settings_audio_output_driver';
+  static const _audioPlaybackRateKey = 'settings_audio_playback_rate';
   static const _discoverResolverProfileKey = 'settings_discover_resolver_profile';
   static const _discoverRegionKey = 'settings_discover_region';
   static const discoverRegions = <String, String>{
@@ -212,6 +213,7 @@ class AppSettings extends ChangeNotifier {
   String _discoverMotionSpeed = 'normal';
   String _discoverAudioQuality = 'best_available';
   String _audioOutputDriver = 'system';
+  double _audioPlaybackRate = 1.0;
   String _discoverResolverProfile = 'automatic';
   String _discoverRegion = 'IN';
 
@@ -291,6 +293,7 @@ class AppSettings extends ChangeNotifier {
       (520 * discoverMotionDurationMs / 1150).round();
   String get discoverAudioQuality => _discoverAudioQuality;
   String get audioOutputDriver => _audioOutputDriver;
+  double get audioPlaybackRate => _audioPlaybackRate;
   String get discoverResolverProfile => _discoverResolverProfile;
   String get discoverRegion => _discoverRegion;
 
@@ -383,6 +386,10 @@ class AppSettings extends ChangeNotifier {
           .contains(preferences.getString(_audioOutputDriverKey))
           ? preferences.getString(_audioOutputDriverKey)!
           : 'system';
+      final storedAudioPlaybackRate = preferences.getDouble(_audioPlaybackRateKey) ?? 1.0;
+      _audioPlaybackRate = storedAudioPlaybackRate.isFinite
+          ? storedAudioPlaybackRate.clamp(0.5, 2.0).toDouble()
+          : 1.0;
       _downloadConcurrency = const {1, 2, 3, 5}.contains(preferences.getInt(_downloadConcurrencyKey))
           ? preferences.getInt(_downloadConcurrencyKey)!
           : 2;
@@ -522,5 +529,15 @@ class AppSettings extends ChangeNotifier {
 
   static String _validMusicSwipeAction(String? action, String fallback) =>
       const {'next', 'previous', 'none'}.contains(action) ? action! : fallback;
+
+  Future<void> setAudioPlaybackRate(double value) async {
+    final rate = value.clamp(0.5, 2.0).toDouble();
+    if (!rate.isFinite) throw ArgumentError.value(value, 'value', 'Must be finite');
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setDouble(_audioPlaybackRateKey, rate);
+    _audioPlaybackRate = rate;
+    notifyListeners();
+  }
+
 
 }
