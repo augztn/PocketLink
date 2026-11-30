@@ -9,10 +9,9 @@ use jni::objects::{JByteBuffer, JObject, JString};
 use jni::sys::{jboolean, jint, jlong};
 use jni::JNIEnv;
 use std::fs::File;
-use std::panic::{catch_unwind, AssertUnwindSafe};
-
 use std::io::{Read, Seek, SeekFrom};
 use std::os::fd::FromRawFd;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use symphonia::core::io::MediaSource;
 
 struct BoundedFdSource {
@@ -194,7 +193,10 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     }));
     match result {
         Ok(Ok(handle)) => handle,
-        Ok(Err(error)) => { throw(&mut env, error); 0 }
+        Ok(Err(error)) => {
+            throw(&mut env, error);
+            0
+        }
         Err(_) => {
             throw(&mut env, "PAC native decoder failed while opening the file descriptor.");
             0
