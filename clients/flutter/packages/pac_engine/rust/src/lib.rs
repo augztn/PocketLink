@@ -10,6 +10,7 @@ pub mod aiff;
 pub mod decoder;
 pub mod dop;
 pub mod dsd_container;
+pub mod dsd_pcm;
 pub mod format;
 pub mod jni_bridge;
 pub mod pcm_convert;
