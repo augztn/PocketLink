@@ -508,75 +508,77 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
             ),
         ]),
         const SizedBox(height: 14),
+        _sectionTitle(context, 'Song Rate', 'Adjust playback speed independently of output sample rate.'),
+        _groupCard(context, [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Playback speed',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    Text(
+                      '${_songRate.toStringAsFixed(2)}×',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ],
+                ),
+                Slider(
+                  value: _songRate,
+                  min: 0.5,
+                  max: 2.0,
+                  divisions: 30,
+                  label: '${_songRate.toStringAsFixed(2)}×',
+                  onChanged: _changingSongRate
+                      ? null
+                      : (value) => setState(() => _songRate = value),
+                  onChangeEnd: _applySongRate,
+                ),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Pitch changes with speed · saved across sessions',
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _changingSongRate
+                          ? null
+                          : () => unawaited(_applySongRate(1.0)),
+                      child: const Text('Reset'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ]),
         const SizedBox(height: 14),
         _groupCard(context, [
           ExpansionTile(
             leading: const Icon(Icons.tune_rounded),
             title: const Text('More output modes'),
-            subtitle: const Text('Advanced transports from Mochy Audio Pass'),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Song Rate',
-                            style: TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        Text(
-                          '${_songRate.toStringAsFixed(2)}×',
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      ],
-                    ),
-                    Slider(
-                      value: _songRate,
-                      min: 0.5,
-                      max: 2.0,
-                      divisions: 30,
-                      label: '${_songRate.toStringAsFixed(2)}×',
-                      onChanged: _changingSongRate
-                          ? null
-                          : (value) => setState(() => _songRate = value),
-                      onChangeEnd: _applySongRate,
-                    ),
-                    Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Playback speed control · pitch changes with speed',
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _changingSongRate
-                              ? null
-                              : () => unawaited(_applySongRate(1.0)),
-                          child: const Text('Reset'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              const ListTile(
+            subtitle: const Text('Advanced transports requiring PAC native output'),
+            children: const [
+              ListTile(
                 title: Text('Exclusive USB'),
                 subtitle: Text('Requires PAC-owned USB Audio Class streaming and exclusive interface control.'),
                 trailing: Text('Unavailable'),
                 enabled: false,
               ),
-              const ListTile(
+              ListTile(
                 title: Text('Exclusive built-in DAC'),
                 subtitle: Text('Requires a PAC-owned wired-output path outside Android AudioTrack routing.'),
                 trailing: Text('Unavailable'),
                 enabled: false,
               ),
-              const ListTile(
+              ListTile(
                 title: Text('Direct USB'),
                 subtitle: Text('Requires native USB Audio Class streaming, permission handling and endpoint negotiation.'),
                 trailing: Text('Unavailable'),
