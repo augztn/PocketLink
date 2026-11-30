@@ -148,7 +148,9 @@ internal class UsbAudioOutputMonitor(
             audioDevices.isEmpty() -> null
             outputName.isNullOrBlank() && audioDevices.size == 1 -> audioDevices.single()
             else -> audioDevices.firstOrNull {
-                it.productName?.toString()?.trim()?.equals(outputName.trim(), ignoreCase = true) == true
+                outputName?.trim()?.let { name ->
+                    it.productName?.toString()?.trim()?.equals(name, ignoreCase = true)
+                } == true
             }
         } ?: return null
 
