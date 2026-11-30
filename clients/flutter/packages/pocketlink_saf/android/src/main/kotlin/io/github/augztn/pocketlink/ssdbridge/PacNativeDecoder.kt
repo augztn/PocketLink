@@ -10,17 +10,17 @@ import java.nio.ByteBuffer
  * Initial source adapter: readable local filesystem paths. SAF descriptors
  * and authenticated network sources require separate native source adapters.
  */
-internal class PacNativeDecoder(path: String) : Closeable {
+internal class PacNativeDecoder(path: String) : PacPlaybackDecoder {
     private val bridge = PacNativeBridge()
     private var handle: Long = bridge.nativeOpen(path)
 
-    val sampleRateHz: Int
+    override val sampleRateHz: Int
         get() = withHandle { bridge.nativeSampleRate(it) }
 
-    val channelCount: Int
+    override val channelCount: Int
         get() = withHandle { bridge.nativeChannelCount(it) }
 
-    val encodingCode: Int
+    override val encodingCode: Int
         get() = withHandle { bridge.nativeEncoding(it) }
 
     val durationFrames: Long
@@ -30,7 +30,7 @@ internal class PacNativeDecoder(path: String) : Closeable {
         get() = withHandle { bridge.nativeHasKnownDuration(it) }
 
     @Synchronized
-    fun readInto(buffer: ByteBuffer): Int {
+    override fun readInto(buffer: ByteBuffer): Int {
         check(buffer.isDirect) { "PAC requires a direct PCM buffer." }
         val activeHandle = requireOpenHandle()
         buffer.clear()
