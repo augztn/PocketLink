@@ -19,14 +19,27 @@ pub enum DopError {
 impl std::fmt::Display for DopError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::UnsupportedLayout => write!(f, "DoP supports mono, stereo and standard multichannel layouts"),
-            Self::InvalidInputLength { bytes, frame_bytes } =>
-                write!(f, "DSD input length {bytes} is not aligned to {frame_bytes}-byte frames"),
-            Self::InvalidPcmLength { bytes, frame_bytes } =>
-                write!(f, "DoP PCM length {bytes} is not aligned to {frame_bytes}-byte frames"),
+            Self::UnsupportedLayout => write!(
+                f,
+                "DoP supports mono, stereo and standard multichannel layouts"
+            ),
+            Self::InvalidInputLength { bytes, frame_bytes } => write!(
+                f,
+                "DSD input length {bytes} is not aligned to {frame_bytes}-byte frames"
+            ),
+            Self::InvalidPcmLength { bytes, frame_bytes } => write!(
+                f,
+                "DoP PCM length {bytes} is not aligned to {frame_bytes}-byte frames"
+            ),
             Self::InvalidPcmFormat => write!(f, "DoP requires packed 24-bit PCM"),
-            Self::InvalidMarker { frame, channel, marker } =>
-                write!(f, "invalid DoP marker 0x{marker:02X} at frame {frame}, channel {channel}"),
+            Self::InvalidMarker {
+                frame,
+                channel,
+                marker,
+            } => write!(
+                f,
+                "invalid DoP marker 0x{marker:02X} at frame {frame}, channel {channel}"
+            ),
         }
     }
 }
@@ -52,11 +65,18 @@ pub fn pack_dsd_to_dop(
     first_marker: u8,
 ) -> Result<Vec<u8>, DopError> {
     if !matches!(first_marker, 0x05 | 0xFA) {
-        return Err(DopError::InvalidMarker { frame: 0, channel: 0, marker: first_marker });
+        return Err(DopError::InvalidMarker {
+            frame: 0,
+            channel: 0,
+            marker: first_marker,
+        });
     }
     let input_frame_bytes = dsd_frame_bytes(channels)?;
     if dsd.len() % input_frame_bytes != 0 {
-        return Err(DopError::InvalidInputLength { bytes: dsd.len(), frame_bytes: input_frame_bytes });
+        return Err(DopError::InvalidInputLength {
+            bytes: dsd.len(),
+            frame_bytes: input_frame_bytes,
+        });
     }
 
     let frames = dsd.len() / input_frame_bytes;
@@ -64,7 +84,11 @@ pub fn pack_dsd_to_dop(
     for (frame_index, frame) in dsd.chunks_exact(input_frame_bytes).enumerate() {
         let marker = if frame_index % 2 == 0 {
             first_marker
-        } else if first_marker == 0x05 { 0xFA } else { 0x05 };
+        } else if first_marker == 0x05 {
+            0xFA
+        } else {
+            0x05
+        };
         for channel_bytes in frame.chunks_exact(2) {
             output.extend_from_slice(channel_bytes);
             output.push(marker);
@@ -80,12 +104,21 @@ pub fn unpack_dop_to_dsd(
     first_marker: u8,
 ) -> Result<Vec<u8>, DopError> {
     if !matches!(first_marker, 0x05 | 0xFA) {
-        return Err(DopError::InvalidMarker { frame: 0, channel: 0, marker: first_marker });
+        return Err(DopError::InvalidMarker {
+            frame: 0,
+            channel: 0,
+            marker: first_marker,
+        });
     }
-    let pcm_frame_bytes = channels.checked_mul(3).filter(|_| (1..=8).contains(&channels))
+    let pcm_frame_bytes = channels
+        .checked_mul(3)
+        .filter(|_| (1..=8).contains(&channels))
         .ok_or(DopError::UnsupportedLayout)?;
     if pcm.len() % pcm_frame_bytes != 0 {
-        return Err(DopError::InvalidPcmLength { bytes: pcm.len(), frame_bytes: pcm_frame_bytes });
+        return Err(DopError::InvalidPcmLength {
+            bytes: pcm.len(),
+            frame_bytes: pcm_frame_bytes,
+        });
     }
 
     let frames = pcm.len() / pcm_frame_bytes;
@@ -93,7 +126,11 @@ pub fn unpack_dop_to_dsd(
     for (frame_index, frame) in pcm.chunks_exact(pcm_frame_bytes).enumerate() {
         let expected = if frame_index % 2 == 0 {
             first_marker
-        } else if first_marker == 0x05 { 0xFA } else { 0x05 };
+        } else if first_marker == 0x05 {
+            0xFA
+        } else {
+            0x05
+        };
         for (channel, sample) in frame.chunks_exact(3).enumerate() {
             if sample[2] != expected {
                 return Err(DopError::InvalidMarker {
@@ -122,8 +159,10 @@ mod tests {
     fn stereo_round_trip_preserves_dsd_and_alternates_markers() {
         let dsd = [0x11, 0x91, 0x22, 0x92, 0x33, 0x93, 0x44, 0x94];
         let dop = pack_dsd_to_dop(&dsd, 2, 0x05).unwrap();
-        assert_eq!(dop, [0x11, 0x91, 0x05, 0x22, 0x92, 0x05,
-                         0x33, 0x93, 0xFA, 0x44, 0x94, 0xFA]);
+        assert_eq!(
+            dop,
+            [0x11, 0x91, 0x05, 0x22, 0x92, 0x05, 0x33, 0x93, 0xFA, 0x44, 0x94, 0xFA]
+        );
         assert_eq!(unpack_dop_to_dsd(&dop, 2, 0x05).unwrap(), dsd);
     }
 
