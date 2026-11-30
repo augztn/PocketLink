@@ -624,3 +624,13 @@ jobs:
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
             cd clients/flutter/android && ./gradlew --no-daemon --stacktrace :pocketlink_saf:connectedDebugAndroidTest
+      - name: Upload native Android integration test reports
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: PocketLink-Android-Instrumentation-Reports
+          path: |
+            clients/flutter/build/pocketlink_saf/reports/androidTests/connected/debug/
+            clients/flutter/build/pocketlink_saf/outputs/androidTest-results/connected/debug/
+          if-no-files-found: warn
+          retention-days: 7
