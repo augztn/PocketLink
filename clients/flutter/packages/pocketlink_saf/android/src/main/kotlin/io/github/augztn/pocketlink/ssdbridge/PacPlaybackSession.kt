@@ -1,0 +1,174 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import java.io.Closeable
+import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * End-to-end local-file PAC session:
+ * Symphonia/JNI decoder -> direct PCM buffer -> Android AudioTrack.
+ *
+ * This session is intentionally not wired into the production Flutter player
+ * yet. It is the native playback unit to validate before routing user playback
+ * away from MPV.
+ */
+internal class PacPlaybackSession(
+    private val onCompleted: () -> Unit = {},
+    private val onFailure: (Throwable) -> Unit = {},
+) : Closeable {
+    enum class State { STOPPED, PLAYING, PAUSED, COMPLETED, FAILED }
+
+    private val monitor = Object()
+    private val output = PacAudioTrackOutput()
+    private val stopped = AtomicBoolean(true)
+
+    @Volatile
+    var state: State = State.STOPPED
+        private set
+
+    @Volatile
+    private var decoder: PacNativeDecoder? = null
+
+    @Volatile
+    private var worker: Thread? = null
+
+    /** Opens a local path and starts rendering. Replaces any previous session. */
+    @Synchronized
+    fun start(path: String) {
+        stop()
+        val opened = PacNativeDecoder(path)
+        try {
+            check(opened.encodingCode == PCM_S32_LE) {
+                "PAC currently requires signed 32-bit little-endian decoder output."
+            }
+            output.prepare(
+                sampleRateHz = opened.sampleRateHz,
+                channelCount = opened.channelCount,
+                encodingCode = opened.encodingCode,
+            )
+            decoder = opened
+            stopped.set(false)
+            output.play()
+            state = State.PLAYING
+            worker = Thread({ renderLoop(opened) }, "PAC-PCM-Renderer").apply {
+                isDaemon = true
+                start()
+            }
+        } catch (failure: Throwable) {
+            stopped.set(true)
+            runCatching { output.stop() }
+            opened.close()
+            decoder = null
+            state = State.FAILED
+            throw failure
+        }
+    }
+
+    @Synchronized
+    fun pause() {
+        if (state != State.PLAYING) return
+        output.pause()
+        state = State.PAUSED
+        synchronized(monitor) { monitor.notifyAll() }
+    }
+
+    @Synchronized
+    fun resume() {
+        if (state != State.PAUSED) return
+        output.play()
+        state = State.PLAYING
+        synchronized(monitor) { monitor.notifyAll() }
+    }
+
+    @Synchronized
+    fun stop() {
+        stopped.set(true)
+        synchronized(monitor) { monitor.notifyAll() }
+        // Cancels an in-progress non-blocking AudioTrack write.
+        output.stop()
+        val oldWorker = worker
+        worker = null
+        oldWorker?.interrupt()
+        if (oldWorker != null && oldWorker !== Thread.currentThread()) {
+            oldWorker.join(STOP_JOIN_TIMEOUT_MS)
+            check(!oldWorker.isAlive) { "PAC renderer did not stop within the timeout." }
+        }
+        decoder?.close()
+        decoder = null
+        state = State.STOPPED
+    }
+
+    override fun close() = stop()
+
+    private fun renderLoop(activeDecoder: PacNativeDecoder) {
+        // 128 KiB holds 4096 stereo S32 frames, about 85 ms at 48 kHz.
+        val pcm = ByteBuffer.allocateDirect(PCM_BUFFER_BYTES)
+        try {
+            while (!stopped.get()) {
+                if (!awaitPlaying()) break
+
+                if (!pcm.hasRemaining()) {
+                    pcm.clear()
+                    val bytesRead = activeDecoder.readInto(pcm)
+                    if (bytesRead == 0) {
+                        completeSession()
+                        return
+                    }
+                }
+
+                try {
+                    // Keep the same buffer and its current position if pause
+                    // cancels a partial non-blocking write.
+                    output.write(pcm)
+                    pcm.clear()
+                } catch (_: InterruptedException) {
+                    if (stopped.get()) return
+                    if (!awaitPlaying()) return
+                }
+            }
+        } catch (failure: Throwable) {
+            if (!stopped.get()) failSession(failure)
+        }
+    }
+
+    private fun awaitPlaying(): Boolean = synchronized(monitor) {
+        while (!stopped.get() && state == State.PAUSED) {
+            try {
+                monitor.wait()
+            } catch (_: InterruptedException) {
+                if (stopped.get()) return@synchronized false
+            }
+        }
+        !stopped.get() && state == State.PLAYING
+    }
+
+    @Synchronized
+    private fun completeSession() {
+        if (stopped.get()) return
+        stopped.set(true)
+        runCatching { output.stop() }
+        decoder?.close()
+        decoder = null
+        worker = null
+        state = State.COMPLETED
+        onCompleted()
+    }
+
+    @Synchronized
+    private fun failSession(failure: Throwable) {
+        if (stopped.get()) return
+        stopped.set(true)
+        runCatching { output.stop() }
+        runCatching { decoder?.close() }
+        decoder = null
+        worker = null
+        state = State.FAILED
+        onFailure(failure)
+    }
+
+    private companion object {
+        const val PCM_S32_LE = 4
+        const val PCM_BUFFER_BYTES = 128 * 1024
+        const val STOP_JOIN_TIMEOUT_MS = 2_000L
+    }
+}
