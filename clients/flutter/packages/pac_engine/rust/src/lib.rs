@@ -1,5 +1,3 @@
-pub mod wav;
-
 //! PocketLink Audio Core (PAC).
 //!
 //! Developed by Augztn.
@@ -7,6 +5,8 @@ pub mod wav;
 //! Native PCM contracts and output-session lifecycle. Decoding, rendering,
 //! queueing and platform transports are deliberately separate subsystems.
 //! PCM remains in native memory; Flutter carries commands and metadata only.
+
+pub mod wav;
 
 use std::fmt;
 
