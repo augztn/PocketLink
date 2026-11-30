@@ -3,60 +3,56 @@
 **Engine:** PAC Engine  
 **Developer:** Augztn
 
-This package is the home of PocketLink's native audio engine.
+PAC is PocketLink's independent native audio-core project. Its Rust foundation is being built and validated separately from the production player, with the existing MPV playback path retained as fallback until integration and device parity are proven.
 
-The PAC decoder registry opens RIFF/WAVE PCM and uncompressed AIFF integer PCM through specialized validated readers, then uses Symphonia 0.6.1 for additional compressed and container formats. Enabled Symphonia codecs are FLAC, MP3, AAC-LC, ALAC, Vorbis, ADPCM and PCM; enabled containers are WAV, AIFF, OGG and ISO/MP4. AAC-LC and ALAC are available through MP4/M4A. Opus, WavPack and DSD are not enabled. Symphonia's PAC adapter currently accepts mono/stereo tracks and emits signed 32-bit little-endian interleaved PCM. Integer decoder samples are extended to 32-bit; floating decoder samples are quantized to signed 32-bit. The dedicated WAV/AIFF integer readers retain their native S16/packed-S24/S32 formats and channel layouts. `open_audio_reader` accepts a seekable `MediaSource` and streams packets without loading the entire file; the byte-slice convenience entry point copies unsupported-by-specialized-reader sources into owned memory.
+## Current implementation
 
-The Rust crate declares Rust 1.85 to match Symphonia 0.6.1's minimum compiler requirement. It currently provides validated signed little-endian interleaved PCM formats (including explicit mono/stereo/5.1/7.1 channel order), valid-bit/container-bit metadata, frame-alignment checks, an output-backend lifecycle contract, monotonically increasing session IDs, and a bounded SPSC PCM byte ring. Session-scoped writes and queue operations reject stale callbacks. The queue uses rtrb (MIT OR Apache-2.0); it is fixed-capacity, wait-free for its single producer and consumer, and performs no queue-side allocation during transfers. It now also includes a zero-copy RIFF/WAVE PCM source parser for signed 16-bit, packed 24-bit and 32-bit PCM, with classic and extensible format validation, supported channel masks, chunk bounds/padding checks, byte-rate/block-align checks and frame-count/duration metadata. The parser borrows the input PCM data and does not allocate or resample. A generic SeekableWavReader also parses RIFF metadata from Read + Seek inputs and streams PCM frames on demand, so large WAV tracks do not need to be loaded into memory. A pull-based PcmSource contract now exposes format, frame count, seek and caller-buffer reads; WavPcmReader implements it with frame-accurate seeking and no read-time allocation. A producer-worker pump now moves bounded frame-aligned blocks from any PcmSource into the SPSC queue, checks session and format identity before consuming source data, and applies queue backpressure without losing frames. The first capability-driven format planner distinguishes strict RAW preservation from adaptive/custom output planning, records required resampling and sample-encoding transforms, rejects unsupported channel-layout changes, and never treats a plan as proof of hardware output. The specialized WAV reader does not handle IEEE-float WAV, RF64, 8-bit unsigned PCM or 24-valid-bits-in-32 containers. Symphonia currently supplies a general compressed decoder path, but its PAC adapter is mono/stereo only. It does not yet render a hardware callback, open AudioTrack from Rust, claim USB interfaces, submit isochronous transfers, or expose Flutter FFI bindings.
+- Validated signed little-endian PCM contracts: S16, packed S24 and S32; mono, stereo, 5.1 and 7.1 layouts are represented.
+- Session-scoped output lifecycle contracts and monotonically increasing session IDs.
+- Fixed-capacity SPSC byte queue using rtrb; transfers avoid queue-side allocations.
+- Specialized RIFF/WAVE PCM reader and seekable reader for S16, packed S24 and S32 integer PCM, with structural validation.
+- Specialized AIFF integer PCM reader.
+- Symphonia 0.6.1 decoder adapter for enabled AAC-LC, ADPCM, ALAC, FLAC, MP3, PCM and Vorbis codec families and enabled WAV, AIFF, OGG and ISO/MP4 containers. Opus, WavPack and DSD are not enabled.
+- Symphonia adapter accepts positioned mono/stereo, emits S32LE PCM, and treats missing duration metadata as unknown. Integer samples are extended to 32-bit; floating samples are quantized.
+- Capability-based RAW, Adaptive and Custom format planning. RAW rejects conversion; Adaptive preserves the source format when supported and otherwise makes conversions explicit; Custom requires explicit permission for each conversion.
+- Integer PCM decode/encode conversion, saturation and clipping reporting, and opt-in deterministic TPDF dither.
+- Stateful bounded polyphase sinc resampling with chunk continuity, anti-alias cutoff for downsampling, and end-of-stream tail draining.
+- Bounded producer-worker processing pipeline, source reader, SPSC queue and session epoch/cancellation checks. Queue backpressure is preflighted before source consumption, and stale workers are prevented from publishing.
+- Streaming reader entry points accept seekable media readers without requiring whole-file loading. The byte-slice convenience entry point may copy compressed input into memory.
 
-PCM must remain in native memory. Flutter/Dart may send playback commands and receive metadata/state events, but must never carry PCM frames through platform channels.
+## Not yet production-integrated or verified
 
-The existing MPV-backed player remains PocketLink's production fallback until PAC proves playback, queue/session, background, output negotiation and recovery parity.
+PAC is **not yet a production playback replacement**. This crate currently builds as an Rust library contract/foundation, not a linked Android native playback library. Remaining integration and verification work includes:
 
-Run native contract tests and strict linting:
+- JNI/FFI integration with the Flutter Android application and playback state lifecycle.
+- Production scheduler/worker ownership, route changes and recovery.
+- A real Android output backend wired to the PAC pipeline.
+- Audio focus, notification/MediaSession, background playback, interruptions and device lifecycle parity.
+- Hardware and USB DAC output verification; no direct USB/UAC transport is implemented.
+- End-to-end codec, seek, gapless, queue, recovery and sustained playback tests on physical Android devices.
+- Objective output-path verification before any bit-perfect or hardware-specific claims.
+
+The current Symphonia adapter is mono/stereo only. Specialized WAV/AIFF readers support their documented integer layouts and encodings; they do not imply support for every WAV variant (including RF64, IEEE-float, unsigned 8-bit PCM or 24-valid-bit samples in 32-bit containers).
+
+## Data flow and boundary
+
+PCM remains in native memory. Flutter/Dart should carry playback commands, control metadata and state events only—not PCM frame payloads through platform channels. Source reading, decode, processing and queue publication belong to producer workers; the eventual render callback must not perform blocking I/O, decoding or allocation.
+
+## Validation
+
+Run from the Rust crate directory or with these commands:
 
 ```sh
 cargo test --manifest-path rust/Cargo.toml
 cargo clippy --all-targets --manifest-path rust/Cargo.toml -- -D warnings
 ```
 
-The CI pipeline also checks the Rust crate for the Android ARM64 target (`aarch64-linux-android`). This is a cross-target compile check, not yet a linked Android shared library or an installed-device playback test.
+CI also performs an Android ARM64 cross-target check (`aarch64-linux-android`). This check does not establish a linked Android library, installation, device playback or hardware output validation.
 
-Developed by **Augztn**.
+## References and licensing
 
-## Architecture
+PAC uses independent implementation work. Reference-project study is documented in [PAC Reference Study](../../../../docs/PAC_REFERENCE_STUDY.md); architecture and milestone goals are in [PAC Engine Independent Architecture Blueprint](../../../../docs/PAC_ENGINE_BLUEPRINT.md). Third-party licensing is tracked in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-See [PAC Engine Independent Architecture Blueprint](../../../../docs/PAC_ENGINE_BLUEPRINT.md) for the original engine design, subsystem boundaries, measurable reliability goals, reference-study conclusions and implementation sequence. Reference projects inform engineering decisions only; PAC source is authored independently.
-Reference research and provenance: [PAC Reference Study](../../../../docs/PAC_REFERENCE_STUDY.md). It records design lessons and limitations from Flick, Mornye, Timbre and miniaudio_player. No source code is copied from those projects. Third-party package licensing is tracked in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Symphonia 0.6.1 is pinned and MPL-2.0; the project notice and license copy are maintained with the crate. rtrb is MIT OR Apache-2.0.
 
-
-Producer workers can use `PcmCancellation` with `pump_source_once_cancellable` to stop stale track/session work before source I/O and to prevent publishing PCM after cancellation. Blocking source I/O remains on the producer worker, never the real-time render callback.
-
-### Format planning
-
-The Rust format planner is capability-driven and deliberately separate from DSP execution. RAW mode requires an exact backend format match. Adaptive mode preserves the source format when possible and otherwise returns an explicit conversion plan. Custom mode requires a supported target and explicit permission for each conversion. The current planner handles sample-rate and sample-encoding planning only; it does not execute conversions, perform channel mapping, negotiate hardware or prove bit-perfect output.
-
-### Resampling foundation
-
-PAC now includes a precomputed polyphase windowed-sinc resampling primitive for interleaved Float32 PCM. Its coefficient table is built once; processing uses caller-owned buffers, applies a reduced Nyquist cutoff when downsampling, normalizes edge kernels to preserve DC, and reports filter look-ahead separately from hardware latency. Tests cover DC preservation, anti-alias rejection, passband preservation, channel independence, validation and common-rate frame mapping.
-
-This is a bounded-memory block primitive, not yet a streaming playback node. The live pipeline still needs a stateful chunk adapter with bounded look-ahead, end-of-stream draining, cancellation and session-epoch checks. It is not wired into production playback, and no integer PCM decode/encode stage or dither is implied.
-
-### Stateful streaming resampler
-
-PAC now includes a stateful streaming adapter that retains FIR history and fractional phase across arbitrary chunk boundaries. It uses a bounded preallocated staging buffer, accepts caller-owned output buffers, rejects oversized chunks and insufficient output capacity without consuming input, and drains the final FIR tail when the caller marks end-of-stream. Equal-rate operation bypasses the FIR and preserves samples exactly. Cancellation is checked by the owning session worker between bounded calls; the adapter does not own session policy.
-
-The streaming adapter is still a tested native primitive, not connected to PocketLink's production playback graph. Production integration remains gated on format-plan authorization, cancellation/epoch wiring, decoder coverage and output-backend validation.
-
-### Integer PCM conversion
-
-PAC now provides explicit signed little-endian 16-bit, packed 24-bit and 32-bit PCM conversion to/from normalized Float64 samples. The f64 intermediate preserves every signed 32-bit integer exactly when round-tripped without processing or dither. Encoding uses nearest rounding, saturates out-of-range samples and reports clipping. Optional TPDF dither is deterministic from a caller-owned seed and is never enabled implicitly. This conversion module is not used by RAW playback.
-
-### Unified PCM processing pipeline
-
-The bounded `PcmProcessingPipeline` executes a validated `FormatPlan`. RAW and already-compatible Adaptive plans copy source bytes unchanged. Processed plans decode signed integer PCM, perform stateful polyphase resampling when declared, then encode the negotiated output representation. TPDF dither is explicit and permitted only for a declared reduction in integer bit depth. Scratch buffers are preallocated, input chunks are bounded, and output capacity can be queried before a call. The pipeline is a native producer-worker primitive; it is not yet connected to the production MPV playback session or Android output backend.
-
-
-### Epoch-safe processing sessions
-
-The native session worker now owns a source, validated processing pipeline and bounded SPSC producer. A shared atomic session epoch rejects stale work before source reads, after source reads and before queue publication; cancellation is checked at the same boundaries. Queue capacity is preflighted before consuming source frames, and the worker sizes chunks to the available bounded queue capacity. End-of-stream is finalized through the processing pipeline so pending FIR output is drained before the session reports completion. The worker is producer-thread code only; it does not perform blocking source I/O or processing on the render callback. Android output integration, hardware route negotiation and production-player replacement remain separate verification gates.
+**Developed by Augztn.**
