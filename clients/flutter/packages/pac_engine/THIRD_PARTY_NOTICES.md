@@ -21,6 +21,7 @@ The dependency is deliberately limited to the SPSC queue primitive. PAC owns its
 - SPDX license: MPL-2.0
 - Enabled features: AAC-LC, ADPCM, AIFF, ALAC, FLAC, ISO/MP4, MP3, OGG, PCM, Vorbis and WAV.
 - Scope: consumed as an unmodified Cargo dependency; PAC does not copy Symphonia source files.
-- Distribution: retain the MPL-2.0 license and required notices, and make the corresponding Symphonia source/version available with distributed builds as required by the license. Review the complete dependency tree and notices for each release.
+- License text: included at `licenses/MPL-2.0.txt`.
+- Distribution: retain the MPL-2.0 license and required notices, and make the corresponding Symphonia 0.6.1 source available to recipients of distributed builds as required by the license. Review the complete dependency tree and notices for each release.
 
 Symphonia 0.6.1 requires Rust 1.85; the PAC crate's declared minimum Rust version is therefore 1.85. Opus is not included in this dependency feature set.
