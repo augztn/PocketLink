@@ -202,8 +202,11 @@ class AudioOutputStatus {
 
   String get bitPerfectProfileLabel {
     final profiles = bitPerfectProfiles;
-    if (profiles == null) return 'Not exposed by this Android version';
+    if (usbDacAvailable && !isUsbDac) {
+      return 'USB DAC detected; active media route is not confirmed';
+    }
     if (!isUsbDac) return 'Connect a USB DAC to inspect mixer profiles';
+    if (profiles == null) return 'Not exposed by this Android version';
     if (profiles.isEmpty) return 'No bit-perfect mixer profile reported';
     return profiles.map((format) {
       final encoding = format.encoding ?? '${format.bitDepth}-bit PCM';
