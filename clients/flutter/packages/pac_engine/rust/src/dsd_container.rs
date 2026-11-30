@@ -204,7 +204,7 @@ impl<'a> DsdContainer<'a> {
     }
 
     fn parse_dsdiff(bytes: &'a [u8]) -> Result<Self, DsdContainerError> {
-        if bytes.len() < 16 || &bytes[8..12] != b"DSD " {
+        if bytes.len() < 16 || &bytes[12..16] != b"DSD " {
             return Err(DsdContainerError::Truncated("DSDIFF FRM8 header"));
         }
         let form_size = read_u64_be(bytes, 4)?;
@@ -215,7 +215,7 @@ impl<'a> DsdContainer<'a> {
             return Err(DsdContainerError::Truncated("DSDIFF form"));
         }
 
-        let mut offset = 12usize;
+        let mut offset = 16usize;
         let mut sample_rate = None;
         let mut channels = None;
         let mut compression = None;
