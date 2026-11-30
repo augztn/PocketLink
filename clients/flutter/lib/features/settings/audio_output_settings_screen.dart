@@ -4,11 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings/app_settings.dart';
-
 import '../../core/widgets/pocketlink_app_bar.dart';
 import '../media/audio_output_status.dart';
 import '../media/persistent_audio_player.dart';
-import 'widgets/settings_components.dart';
 
 class AudioOutputSettingsScreen extends StatefulWidget {
   const AudioOutputSettingsScreen({super.key});
@@ -18,12 +16,15 @@ class AudioOutputSettingsScreen extends StatefulWidget {
 }
 
 class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
+  static const _pages = <String>['Overview', 'Output', 'Device', 'Engine'];
+
   AudioOutputStatus? _status;
   AudioEngineOutputStatus? _engine;
   bool _loading = true;
   bool _requesting = false;
   bool _changingDriver = false;
   String? _message;
+  String _page = 'Overview';
   StreamSubscription<AudioOutputStatus>? _audioOutputSubscription;
 
   @override
@@ -31,23 +32,36 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     super.initState();
     _audioOutputSubscription = AudioOutputStatus.changes.listen((status) {
       if (!mounted) return;
-      setState(() => _status = status);
+      setState(() {
+        _status = status;
+        _message = null;
+      });
     });
     unawaited(_refresh());
   }
 
   Future<void> _refresh() async {
     if (mounted) setState(() => _loading = true);
-    final results = await Future.wait<Object?>([
-      AudioOutputStatus.read(),
-      AudioEngineOutputStatus.readFromMpvPlayer(PersistentAudioPlayer.instance.player),
-    ]);
-    if (!mounted) return;
-    setState(() {
-      _status = results[0] as AudioOutputStatus?;
-      _engine = results[1] as AudioEngineOutputStatus;
-      _loading = false;
-    });
+    try {
+      final results = await Future.wait<Object?>([
+        AudioOutputStatus.read(),
+        AudioEngineOutputStatus.readFromMpvPlayer(
+          PersistentAudioPlayer.instance.player,
+        ),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _status = results[0] as AudioOutputStatus?;
+        _engine = results[1] as AudioEngineOutputStatus;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _message = 'Audio status could not be refreshed. \${error.toString()}';
+      });
+    }
   }
 
   Future<void> _selectDriver(String mode) async {
@@ -69,8 +83,10 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     final status = _status;
     final deviceId = status?.expectedDeviceId;
     final encoding = profile.encoding;
-    if (status == null || deviceId == null || encoding == null || profile.channelCount == null) {
-      setState(() => _message = 'Android did not provide enough information to request this profile.');
+    if (status == null || deviceId == null || encoding == null ||
+        profile.channelCount == null) {
+      setState(() => _message =
+          'Android did not provide enough information to request this profile.');
       return;
     }
     setState(() {
@@ -87,7 +103,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     setState(() {
       _requesting = false;
       _message = result.success
-          ? 'Android accepted the mixer preference. This does not verify the physical DAC output.'
+          ? 'Android accepted the mixer preference. The final DAC signal is not verified.'
           : result.reason;
     });
     await _refresh();
@@ -100,33 +116,40 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       _requesting = true;
       _message = null;
     });
-    final result = await AudioOutputStatus.clearBitPerfectPreference(deviceId: deviceId);
+    final result =
+        await AudioOutputStatus.clearBitPerfectPreference(deviceId: deviceId);
     if (!mounted) return;
     setState(() {
       _requesting = false;
-      _message = result.success ? 'Android mixer preference cleared.' : result.reason;
+      _message = result.success
+          ? 'Android mixer preference cleared.'
+          : result.reason;
     });
     await _refresh();
   }
 
   String _format(AudioOutputFormat format) {
     final rate = format.sampleRateHz % 1000 == 0
-        ? '${format.sampleRateHz ~/ 1000} kHz'
-        : '${(format.sampleRateHz / 1000).toStringAsFixed(1)} kHz';
-    return '${format.encoding ?? '${format.bitDepth}-bit PCM'} · $rate · ${format.channelCount ?? '—'} ch';
+        ? '\${format.sampleRateHz ~/ 1000} kHz'
+        : '\${(format.sampleRateHz / 1000).toStringAsFixed(1)} kHz';
+    return '\${format.encoding ?? '\${format.bitDepth}-bit PCM'}  ·  $rate  ·  \${format.channelCount ?? '—'} ch';
   }
 
   String _usbIdLabel(AudioOutputStatus status) {
-    final vendor = status.usbVendorId?.toRadixString(16).padLeft(4, '0').toUpperCase();
-    final product = status.usbProductId?.toRadixString(16).padLeft(4, '0').toUpperCase();
+    final vendor =
+        status.usbVendorId?.toRadixString(16).padLeft(4, '0').toUpperCase();
+    final product =
+        status.usbProductId?.toRadixString(16).padLeft(4, '0').toUpperCase();
     return '$vendor:$product';
   }
 
-  Widget _value(String title, String value) => ListTile(
-        title: Text(title),
-        subtitle: Text(value),
-        dense: true,
-      );
+  String get _driver =>
+      defaultTargetPlatform == TargetPlatform.android
+          ? AppSettings.instance.audioOutputDriver
+          : 'system';
+
+  bool get _isUsbRoute => _status?.expectedIsUsbDac == true;
+  bool get _hasUsbCandidate => _status?.usbDacAvailable == true;
 
   @override
   void dispose() {
@@ -137,9 +160,16 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final status = _status;
-    final profiles = status?.bitPerfectProfiles ?? const <AudioOutputFormat>[];
-    final expectedUsb = status?.expectedIsUsbDac == true;
-    final preferred = status?.isBitPerfectPreferenceSet == true;
+    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
+    final deviceTitle = status?.expectedDeviceName ??
+        (status?.usbDacAvailable == true
+            ? status?.usbDacCandidateName ?? 'USB DAC detected'
+            : 'No external DAC detected');
+    final routeLabel = status?.expectedRoute ??
+        (status?.usbDacAvailable == true
+            ? 'USB device detected · active route not confirmed'
+            : 'Android media route unavailable');
+
     return Scaffold(
       appBar: PocketLinkAppBar(
         title: const Text('Audio Lab', style: TextStyle(fontSize: 20)),
@@ -152,183 +182,538 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
         ],
       ),
       body: ListView(
-        padding: settingsListPadding(context),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
         children: [
-          const Text(
-            'Output device and format capabilities reported by Android. A supported or requested mode is not proof of bit-perfect playback.',
+          _heroCard(
+            context,
+            title: deviceTitle,
+            subtitle: routeLabel,
+            connected: status?.connected == true || _hasUsbCandidate,
+            usbRoute: _isUsbRoute,
+          ),
+          const SizedBox(height: 16),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final page in _pages) ...[
+                  ChoiceChip(
+                    label: Text(page),
+                    selected: _page == page,
+                    onSelected: (_) => setState(() => _page = page),
+                    showCheckmark: false,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (_loading && status == null)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 36),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else
+            switch (_page) {
+              'Output' => _outputPage(context, status, isAndroid),
+              'Device' => _devicePage(context, status),
+              'Engine' => _enginePage(context),
+              _ => _overviewPage(context, status, routeLabel, deviceTitle),
+            },
+          if (_message != null) ...[
+            const SizedBox(height: 14),
+            _messageCard(context, _message!),
+          ],
+          if (_loading && status != null) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _heroCard(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required bool connected,
+    required bool usbRoute,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.45)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  usbRoute ? Icons.usb_rounded : Icons.graphic_eq_rounded,
+                  color: colors.onPrimaryContainer,
+                ),
+              ),
+              const Spacer(),
+              _statusPill(
+                context,
+                connected ? 'CONNECTED' : 'BUILT-IN OUTPUT',
+                connected,
+              ),
+            ],
           ),
           const SizedBox(height: 18),
-          SettingsSectionHeader('Output device'),
-          SettingsGroupCard(children: [
-            ListTile(
-              leading: Icon(
-                expectedUsb ? Icons.usb_rounded : Icons.headphones_rounded,
-                color: expectedUsb ? Theme.of(context).colorScheme.primary : null,
-              ),
-              title: Text(
-                _loading
-                    ? 'Checking connected devices…'
-                    : (status?.expectedDeviceName ??
-                        (status?.usbDacAvailable == true
-                            ? (status?.usbDacCandidateName ?? 'USB DAC connected')
-                            : 'No external USB DAC detected')),
-              ),
-              subtitle: Text(
-                status?.expectedRoute ??
-                    (status?.usbDacAvailable == true
-                        ? 'USB DAC detected; active media route cannot be confirmed on this Android version'
-                        : 'Android media route unavailable'),
-              ),
-              trailing: _loading
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Icon(expectedUsb ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded),
-            ),
-            if (status != null) ...[
-              const Divider(height: 1),
-              _value('Supported sample rates', status.sampleRateLabel),
-              _value('Supported bit depths', status.bitDepthLabel),
-              _value('PCM encodings', status.encodingLabel),
-              _value('Channel counts', status.channelCountLabel),
-            ],
-          ]),
-          if (status?.usbDacAvailable == true) ...[
-            const SizedBox(height: 20),
-            SettingsSectionHeader('USB DAC identification'),
-            SettingsGroupCard(children: [
-              if (status?.usbManufacturer != null)
-                _value('Manufacturer', status!.usbManufacturer!),
-              if (status?.usbVendorId != null && status?.usbProductId != null)
-                _value(
-                  'USB vendor / product ID',
-                  _usbIdLabel(status!),
-                ),
-              if (status?.usbUacVersion != null)
-                _value('USB Audio Class', 'UAC ${status!.usbUacVersion}'),
-              if (status?.usbAudioInterfaceCount != null)
-                _value('Audio interfaces', '${status!.usbAudioInterfaceCount}'),
-              if (status?.usbStreamingInterfaceCount != null)
-                _value('Streaming interfaces', '${status!.usbStreamingInterfaceCount}'),
-              if (status?.usbStreamingEndpointCount != null)
-                _value('Streaming endpoints', '${status!.usbStreamingEndpointCount}'),
-              if (status?.usbMaxPowerMa != null)
-                _value('USB declared power', '${status!.usbMaxPowerMa} mA'),
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'Read from Android USB descriptors. This identifies the DAC but does not mean PocketLink has exclusive access or is streaming directly to it.',
-                ),
-              ),
-            ]),
-          ],
-          const SizedBox(height: 20),
-          SettingsSectionHeader('Playback driver'),
-          SettingsGroupCard(children: [
-            RadioListTile<String>(
-              value: 'system',
-              groupValue: defaultTargetPlatform == TargetPlatform.android
-                  ? AppSettings.instance.audioOutputDriver
-                  : 'system',
-              onChanged: _changingDriver ? null : (value) {
-                if (value != null) _selectDriver(value);
-              },
-              title: const Text('System output'),
-              subtitle: Text(
-                defaultTargetPlatform == TargetPlatform.android
-                    ? 'Android AudioTrack · system-managed routing'
-                    : 'Automatic platform output driver',
-              ),
-            ),
-            if (defaultTargetPlatform == TargetPlatform.android)
-              RadioListTile<String>(
-                value: 'aaudio',
-                groupValue: AppSettings.instance.audioOutputDriver,
-                onChanged: _changingDriver ||
-                        (_status?.androidApi != null && _status!.androidApi! < 26)
-                    ? null
-                    : (value) {
-                        if (value != null) _selectDriver(value);
-                      },
-                title: const Text('AAudio · low latency'),
-                subtitle: const Text(
-                  'Android 8+ native output. Low-latency and exclusive access depend on device support.',
-                ),
-              ),
-            if (_changingDriver)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: LinearProgressIndicator(),
-              ),
-            if (_engine?.driver != null)
-              ListTile(
-                title: const Text('Active engine driver'),
-                subtitle: Text(_engine!.driver!),
-                dense: true,
-              ),
-          ]),
-          SettingsSectionHeader('Android bit-perfect preference'),
-          SettingsGroupCard(children: [
-            ListTile(
-              leading: const Icon(Icons.tune_rounded),
-              title: Text(preferred ? 'Mixer preference requested' : 'No bit-perfect preference requested'),
-              subtitle: Text(status?.bitPerfectProfileLabel ?? 'Android audio capability information unavailable'),
-              trailing: preferred ? const Icon(Icons.check_circle_outline_rounded) : null,
-            ),
-            if (profiles.isNotEmpty) ...[
-              const Divider(height: 1),
-              for (final profile in profiles)
-                ListTile(
-                  title: Text(_format(profile)),
-                  subtitle: const Text('Android-reported bit-perfect mixer profile'),
-                  trailing: _requesting
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.chevron_right_rounded),
-                  onTap: _requesting || _changingDriver || _engine?.driver == 'aaudio' || !expectedUsb || profile.encoding == null || profile.channelCount == null
-                      ? null
-                      : () => _requestProfile(profile),
-                ),
-            ],
-            if (_engine?.driver == 'aaudio')
-              const ListTile(
-                title: Text('AudioTrack mixer profile not applied'),
-                subtitle: Text('Android preferred mixer attributes target the AudioTrack path, not the AAudio driver.'),
-              ),
-            if (preferred)
-              ListTile(
-                title: const Text('Clear mixer preference'),
-                leading: const Icon(Icons.clear_rounded),
-                onTap: _requesting ? null : _clearPreference,
-              ),
-            if (status != null && status.bitPerfectProfiles == null)
-              const ListTile(
-                title: Text('Unavailable on this Android version'),
-                subtitle: Text('Android does not expose preferred mixer profiles on this API level.'),
-              ),
-            if (status?.bitPerfectProfiles?.isEmpty == true)
-              const ListTile(
-                title: Text('No compatible profile reported'),
-                subtitle: Text('Android did not advertise a bit-perfect mixer profile for this output.'),
-              ),
-          ]),
-          if (_message != null) ...[
-            const SizedBox(height: 12),
-            Text(_message!, style: Theme.of(context).textTheme.bodyMedium),
-          ],
-          const SizedBox(height: 20),
-          SettingsSectionHeader('Playback engine output'),
-          SettingsGroupCard(children: [
-            _value('Output driver', _engine?.driver ?? 'Unavailable'),
-            _value('Engine device', _engine?.device ?? 'Unavailable'),
-            _value('PCM format', _engine?.formatLabel ?? 'Unavailable'),
-          ]),
-          const SizedBox(height: 12),
           Text(
-            'The engine format is measured before Android’s audio HAL. AAudio is an optional Android output driver; low-latency or exclusive access is device-dependent. Android’s mixer preference applies to the AudioTrack path. PocketLink cannot verify the final DAC hardware format. Native Direct USB output is not available yet.',
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            subtitle,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _infoPill(context, usbRoute ? 'USB DAC route' : 'System route'),
+              _infoPill(context, 'Android \${_status?.androidApi ?? '—'}'),
+              _infoPill(context, _driver == 'aaudio' ? 'AAudio' : 'AudioTrack'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _overviewPage(
+    BuildContext context,
+    AudioOutputStatus? status,
+    String routeLabel,
+    String deviceTitle,
+  ) {
+    final engine = _engine;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(context, 'At a glance', 'The active Android route and player output.'),
+        _groupCard(context, [
+          _detailRow(context, 'Output device', deviceTitle, icon: Icons.speaker_group_outlined),
+          _detailRow(context, 'Media route', routeLabel, icon: Icons.route_outlined),
+          _detailRow(
+            context,
+            'Playback driver',
+            _driver == 'aaudio' ? 'AAudio · low latency' : 'Android AudioTrack',
+            icon: Icons.graphic_eq_rounded,
+          ),
+          _detailRow(
+            context,
+            'Engine format',
+            engine?.formatLabel ?? 'Not available',
+            icon: Icons.equalizer_rounded,
+          ),
+          _detailRow(
+            context,
+            'Android mixer rate',
+            status?.systemMixerRateHz == null
+                ? 'Not reported'
+                : '\${(status!.systemMixerRateHz! / 1000).toStringAsFixed(1)} kHz',
+            icon: Icons.tune_rounded,
+          ),
+        ]),
+        const SizedBox(height: 18),
+        _sectionTitle(context, 'Quick setup', 'Common controls, without the advanced detail.'),
+        _groupCard(context, [
+          ListTile(
+            leading: const Icon(Icons.settings_input_component_rounded),
+            title: const Text('Configure output'),
+            subtitle: const Text('Choose the Android audio driver and mixer profile'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => setState(() => _page = 'Output'),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.usb_rounded),
+            title: const Text('DAC information'),
+            subtitle: const Text('USB identity, supported rates and formats'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => setState(() => _page = 'Device'),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        _notice(
+          context,
+          icon: Icons.info_outline_rounded,
+          title: 'Output accuracy',
+          body: 'Android-reported capabilities and the player PCM format do not prove the final format received by the DAC.',
+        ),
+      ],
+    );
+  }
+
+  Widget _outputPage(
+    BuildContext context,
+    AudioOutputStatus? status,
+    bool isAndroid,
+  ) {
+    final profiles = status?.bitPerfectProfiles ?? const <AudioOutputFormat>[];
+    final expectedUsb = status?.expectedIsUsbDac == true;
+    final preferred = status?.isBitPerfectPreferenceSet == true;
+    final api = status?.androidApi;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(context, 'Output mode', 'Select the playback path used by the current MPV engine.'),
+        _groupCard(context, [
+          RadioListTile<String>(
+            value: 'system',
+            groupValue: _driver,
+            onChanged: _changingDriver ? null : (value) {
+              if (value != null) unawaited(_selectDriver(value));
+            },
+            title: const Text('System output'),
+            subtitle: const Text('AudioTrack · Android-managed routing'),
+          ),
+          if (isAndroid)
+            RadioListTile<String>(
+              value: 'aaudio',
+              groupValue: _driver,
+              onChanged: _changingDriver || (api != null && api < 26)
+                  ? null
+                  : (value) {
+                      if (value != null) unawaited(_selectDriver(value));
+                    },
+              title: const Text('AAudio'),
+              subtitle: const Text('Low-latency native output · device support varies'),
+            ),
+          if (_changingDriver)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: LinearProgressIndicator(),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: OutlinedButton.icon(
+              onPressed: _changingDriver ? null : () => unawaited(_selectDriver('system')),
+              icon: const Icon(Icons.restart_alt_rounded),
+              label: const Text('Restore system output'),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 18),
+        _sectionTitle(context, 'Android bit-perfect mixer', 'A system mixer preference for a selected USB DAC.'),
+        _groupCard(context, [
+          ListTile(
+            leading: Icon(
+              preferred ? Icons.verified_outlined : Icons.tune_rounded,
+              color: preferred ? Theme.of(context).colorScheme.primary : null,
+            ),
+            title: Text(preferred ? 'Mixer preference requested' : 'No mixer preference'),
+            subtitle: Text(status?.bitPerfectProfileLabel ??
+                'Android audio capability information unavailable'),
+          ),
+          if (profiles.isNotEmpty) ...[
+            const Divider(height: 1),
+            for (final profile in profiles)
+              ListTile(
+                title: Text(_format(profile)),
+                subtitle: const Text('Profile advertised by Android'),
+                trailing: _requesting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.chevron_right_rounded),
+                onTap: _requesting ||
+                        _changingDriver ||
+                        _driver == 'aaudio' ||
+                        !expectedUsb ||
+                        profile.encoding == null ||
+                        profile.channelCount == null
+                    ? null
+                    : () => unawaited(_requestProfile(profile)),
+              ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Text(
+                status?.bitPerfectProfiles == null
+                    ? 'Android 14 or later is required for preferred mixer profiles.'
+                    : 'No bit-perfect mixer profile was advertised for the selected output.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          if (_driver == 'aaudio')
+            const ListTile(
+              title: Text('Switch to System output to configure this'),
+              subtitle: Text('Android mixer preferences apply to the AudioTrack path, not AAudio.'),
+            ),
+          if (preferred)
+            ListTile(
+              leading: const Icon(Icons.clear_rounded),
+              title: const Text('Clear mixer preference'),
+              onTap: _requesting ? null : () => unawaited(_clearPreference()),
+            ),
+        ]),
+        const SizedBox(height: 14),
+        _notice(
+          context,
+          icon: Icons.warning_amber_rounded,
+          title: 'Not a bit-perfect guarantee',
+          body: 'Android accepting a preferred mixer profile does not confirm that the player opened it or that the DAC receives unchanged samples.',
+        ),
+      ],
+    );
+  }
+
+  Widget _devicePage(BuildContext context, AudioOutputStatus? status) {
+    final usbAvailable = status?.usbDacAvailable == true;
+    final formats = <String>[
+      if (status != null && status.sampleRatesHz.isNotEmpty)
+        'Sample rates  ·  \${status.sampleRateLabel}',
+      if (status != null && status.bitDepths.isNotEmpty)
+        'Bit depth  ·  \${status.bitDepthLabel}',
+      if (status != null && status.encodings.isNotEmpty)
+        'PCM encoding  ·  \${status.encodingLabel}',
+      if (status != null && status.channelCounts.isNotEmpty)
+        'Channels  ·  \${status.channelCountLabel}',
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(context, 'Connected hardware', 'Identity and capabilities reported by Android.'),
+        _groupCard(context, [
+          ListTile(
+            leading: Icon(usbAvailable ? Icons.usb_rounded : Icons.headphones_rounded),
+            title: Text(usbAvailable
+                ? status?.usbDacCandidateName ?? 'USB audio device'
+                : status?.expectedDeviceName ?? 'No USB DAC detected'),
+            subtitle: Text(usbAvailable
+                ? 'USB audio device enumerated'
+                : status?.expectedRoute ?? 'Connect a USB DAC to inspect its capabilities'),
+            trailing: Icon(
+              usbAvailable ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded,
+            ),
+          ),
+          if (usbAvailable) ...[
+            const Divider(height: 1),
+            if (status?.usbManufacturer != null)
+              _detailRow(context, 'Manufacturer', status!.usbManufacturer!),
+            if (status?.usbVendorId != null && status?.usbProductId != null)
+              _detailRow(context, 'USB ID', _usbIdLabel(status!)),
+            if (status?.usbUacVersion != null)
+              _detailRow(context, 'USB Audio Class', 'UAC \${status!.usbUacVersion}'),
+            if (status?.usbAudioInterfaceCount != null)
+              _detailRow(context, 'Audio interfaces', '\${status!.usbAudioInterfaceCount}'),
+            if (status?.usbStreamingInterfaceCount != null)
+              _detailRow(context, 'Streaming interfaces', '\${status!.usbStreamingInterfaceCount}'),
+            if (status?.usbStreamingEndpointCount != null)
+              _detailRow(context, 'Streaming endpoints', '\${status!.usbStreamingEndpointCount}'),
+            if (status?.usbMaxPowerMa != null)
+              _detailRow(context, 'Declared USB power', '\${status!.usbMaxPowerMa} mA'),
+          ],
+        ]),
+        const SizedBox(height: 18),
+        _sectionTitle(context, 'Supported formats', 'Output-device capabilities, not the current stream format.'),
+        _groupCard(context, [
+          if (formats.isEmpty)
+            const ListTile(
+              title: Text('Format information unavailable'),
+              subtitle: Text('Android did not report supported formats for this route.'),
+            )
+          else
+            for (final format in formats)
+              _detailRow(
+                context,
+                format.split('  ·  ').first,
+                format.split('  ·  ').skip(1).join('  ·  '),
+              ),
+        ]),
+        const SizedBox(height: 14),
+        _notice(
+          context,
+          icon: Icons.usb_off_rounded,
+          title: 'USB access',
+          body: 'Detection reads Android USB and audio descriptors. PocketLink does not yet claim exclusive ownership of the USB interface or direct USB streaming.',
+        ),
+      ],
+    );
+  }
+
+  Widget _enginePage(BuildContext context) {
+    final engine = _engine;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(context, 'Playback engine', 'The engine currently connected to the player.'),
+        _groupCard(context, [
+          _detailRow(context, 'Active engine', 'MPV', icon: Icons.play_circle_outline_rounded),
+          _detailRow(context, 'Output driver', engine?.driver ?? 'Unavailable'),
+          _detailRow(context, 'Output device', engine?.device ?? 'Unavailable'),
+          _detailRow(context, 'PCM format', engine?.formatLabel ?? 'Unavailable'),
+        ]),
+        const SizedBox(height: 18),
+        _sectionTitle(context, 'PocketLink Audio Core', 'PAC · native playback engine'),
+        _groupCard(context, [
+          ListTile(
+            leading: const Icon(Icons.memory_rounded),
+            title: const Text('PAC Engine'),
+            subtitle: const Text(
+              'Native decoder and PCM pipeline are under integration. MPV remains the active playback engine.',
+            ),
+            trailing: _statusPill(context, 'INTEGRATING', false),
+          ),
+          const Divider(height: 1),
+          _detailRow(context, 'Fallback engine', 'MPV'),
+          _detailRow(context, 'PCM handling', 'Native pipeline target · not yet player-connected'),
+        ]),
+        const SizedBox(height: 14),
+        _notice(
+          context,
+          icon: Icons.swap_horiz_rounded,
+          title: 'Automatic fallback',
+          body: 'MPV remains available while PAC output integration is completed. PAC-only modes are not exposed until they can control a real playback session.',
+        ),
+      ],
+    );
+  }
+
+  Widget _sectionTitle(BuildContext context, String title, String subtitle) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            )),
+            const SizedBox(height: 3),
+            Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
+            )),
+          ],
+        ),
+      );
+
+  Widget _groupCard(BuildContext context, List<Widget> children) => Card(
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(
+            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.4),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(mainAxisSize: MainAxisSize.min, children: children),
+      );
+
+  Widget _detailRow(
+    BuildContext context,
+    String title,
+    String value, {
+    IconData? icon,
+  }) =>
+      ListTile(
+        leading: icon == null ? null : Icon(icon, size: 20),
+        title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
+        subtitle: Text(value),
+        dense: true,
+        visualDensity: VisualDensity.compact,
+      );
+
+  Widget _notice(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String body,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: colors.onSurfaceVariant),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                )),
+                const SizedBox(height: 4),
+                Text(body, style: Theme.of(context).textTheme.bodySmall),
+              ],
             ),
           ),
         ],
       ),
     );
   }
+
+  Widget _messageCard(BuildContext context, String message) => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(message),
+      );
+
+  Widget _statusPill(BuildContext context, String label, bool active) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: active ? colors.primaryContainer : colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(30),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.5,
+              color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant,
+            ),
+      ),
+    );
+  }
+
+  Widget _infoPill(BuildContext context, String label) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(30),
+        ),
+        child: Text(label, style: Theme.of(context).textTheme.labelSmall),
+      );
 }
