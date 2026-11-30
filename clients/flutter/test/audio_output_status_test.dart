@@ -3,6 +3,19 @@ import 'package:pocketlink_client/features/media/audio_output_status.dart';
 
 void main() {
   group('AudioOutputStatus', () {
+    test('publishes native USB hot-plug updates to Audio Lab listeners', () async {
+      final update = AudioOutputStatus.changes.first;
+      AudioOutputStatus.publishFromPlatform({
+        'connected': true,
+        'deviceName': 'USB DAC',
+        'route': 'USB',
+        'isUsbDac': true,
+        'usbDacAvailable': true,
+      });
+
+      expect((await update).usbDacAvailable, isTrue);
+    });
+
     test('parses supported rates, depths, channel counts and bit-perfect profiles', () {
       final status = AudioOutputStatus.fromMap({
         'connected': true,
