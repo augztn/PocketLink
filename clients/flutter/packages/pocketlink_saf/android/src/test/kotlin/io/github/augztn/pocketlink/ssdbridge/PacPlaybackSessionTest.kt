@@ -140,6 +140,7 @@ class PacPlaybackSessionTest {
         val stopCount = AtomicInteger()
         val writeEntered = CountDownLatch(1)
         val firstWriteEntered = CountDownLatch(1)
+        val pauseObserved = CountDownLatch(1)
         val writeAttempts = AtomicInteger()
         @Volatile var playing = false
         @Volatile var failWrite = false
@@ -155,14 +156,19 @@ class PacPlaybackSessionTest {
         }
 
         override fun play() { playing = true }
-        override fun pause() { playing = false }
+        override fun pause() {
+            playing = false
+            pauseObserved.countDown()
+        }
 
         override fun write(pcm: ByteBuffer): Int {
             writeEntered.countDown()
             val attempt = writeAttempts.incrementAndGet()
             if (pauseFirstWrite && attempt == 1) {
                 firstWriteEntered.countDown()
-                while (playing && !Thread.currentThread().isInterrupted) Thread.sleep(2)
+                check(pauseObserved.await(2, TimeUnit.SECONDS)) {
+                    "Test did not observe the output pause."
+                }
                 throw InterruptedException("simulated pause cancellation")
             }
             if (failWrite) throw IllegalStateException("simulated output failure")
