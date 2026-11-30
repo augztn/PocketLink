@@ -340,6 +340,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
       _engine.configureOutputDriver(mode);
 
   Future<void> setAudioPlaybackRate(double value) async {
+    if (!value.isFinite) throw ArgumentError.value(value, 'value', 'Must be finite');
     final rate = value.clamp(0.5, 2.0).toDouble();
     await _engineReady;
     await player.setRawProperty('speed', rate.toStringAsFixed(2));
