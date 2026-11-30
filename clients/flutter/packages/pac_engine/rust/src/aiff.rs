@@ -188,7 +188,7 @@ fn extended80_to_u32(bytes: &[u8]) -> Result<u32, AiffError> {
         if shift >= 128 { 0 } else { (mantissa as u128) >> shift }
     };
     let rate = u32::try_from(value).map_err(|_| AiffError::UnsupportedSampleRate)?;
-    if rate < 8_000 || rate > 384_000 { return Err(AiffError::UnsupportedSampleRate); }
+    if !(8_000..=384_000).contains(&rate) { return Err(AiffError::UnsupportedSampleRate); }
     Ok(rate)
 }
 
