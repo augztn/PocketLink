@@ -33,9 +33,11 @@ impl BoundedFdSource {
         let bounded_length = if length == -1 {
             file_end - offset
         } else {
-            let length = u64::try_from(length)
-                .map_err(|_| "PAC file descriptor length must be non-negative or unknown.".to_string())?;
-            let end = offset.checked_add(length)
+            let length = u64::try_from(length).map_err(|_| {
+                "PAC file descriptor length must be non-negative or unknown.".to_string()
+            })?;
+            let end = offset
+                .checked_add(length)
                 .ok_or_else(|| "PAC file descriptor range overflow.".to_string())?;
             if end > file_end {
                 return Err("PAC file descriptor range exceeds the source length.".into());
@@ -44,7 +46,12 @@ impl BoundedFdSource {
         };
         file.seek(SeekFrom::Start(offset))
             .map_err(|error| format!("PAC could not position the file descriptor: {error}"))?;
-        Ok(Self { file, start: offset, length: bounded_length, position: 0 })
+        Ok(Self {
+            file,
+            start: offset,
+            length: bounded_length,
+            position: 0,
+        })
     }
 }
 
@@ -84,8 +91,13 @@ impl Seek for BoundedFdSource {
 }
 
 impl MediaSource for BoundedFdSource {
-    fn is_seekable(&self) -> bool { true }
-    fn byte_len(&self) -> Option<u64> { Some(self.length) }
+    fn is_seekable(&self) -> bool {
+        true
+    }
+
+    fn byte_len(&self) -> Option<u64> {
+        Some(self.length)
+    }
 }
 
 struct DecoderHandle {
