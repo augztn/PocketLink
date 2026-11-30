@@ -1,0 +1,478 @@
+//! Bounded metadata and payload inspection for uncompressed DSD containers.
+//!
+//! This module parses DSF and DSDIFF/DFF container structure. It does not
+//! decode DST frames or convert DSD to PCM; those are separate processing
+//! stages. Payload slices borrow the caller's input and are never copied.
+
+use std::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DsdContainerKind {
+    Dsf,
+    Dsdiff,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DsdCompression {
+    /// Uncompressed one-bit DSD payload.
+    Dsd,
+    /// DST-compressed payload. A DST decoder is still required.
+    Dst,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DsdBitOrder {
+    /// DSF stores DSD bits least-significant-bit first within each byte.
+    LeastSignificantBitFirst,
+    /// DSDIFF stores DSD bits most-significant-bit first within each byte.
+    MostSignificantBitFirst,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DsdContainerInfo {
+    pub kind: DsdContainerKind,
+    pub compression: DsdCompression,
+    pub sample_rate_hz: u32,
+    pub channels: u16,
+    /// Number of one-bit samples per channel. DST DSDIFF may not expose this
+    /// directly in the parsed frame payload, so it is optional.
+    pub sample_count_per_channel: Option<u64>,
+    pub bit_order: DsdBitOrder,
+    /// DSF stores channel blocks; DSDIFF stores channel-interleaved bytes.
+    pub block_size_per_channel: Option<u32>,
+    pub data_offset: usize,
+    pub data_len: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DsdContainerError {
+    Truncated(&'static str),
+    InvalidSignature,
+    InvalidChunk(&'static str),
+    UnsupportedFormat(&'static str),
+    InvalidChannelCount(u16),
+    InvalidSampleRate,
+    InvalidSampleCount,
+    MissingFormatChunk,
+    MissingDataChunk,
+    MissingCompression,
+    UnsupportedCompression([u8; 4]),
+    OffsetOverflow,
+}
+
+impl fmt::Display for DsdContainerError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Truncated(part) => write!(f, "truncated DSD container: {part}"),
+            Self::InvalidSignature => write!(f, "invalid DSF or DSDIFF signature"),
+            Self::InvalidChunk(chunk) => write!(f, "invalid DSD container chunk: {chunk}"),
+            Self::UnsupportedFormat(format) => write!(f, "unsupported DSD format: {format}"),
+            Self::InvalidChannelCount(channels) => {
+                write!(f, "unsupported DSD channel count: {channels}")
+            }
+            Self::InvalidSampleRate => write!(f, "invalid DSD sample rate"),
+            Self::InvalidSampleCount => write!(f, "invalid DSD sample count"),
+            Self::MissingFormatChunk => write!(f, "DSF format chunk is missing"),
+            Self::MissingDataChunk => write!(f, "DSD audio data chunk is missing"),
+            Self::MissingCompression => write!(f, "DSDIFF compression metadata is missing"),
+            Self::UnsupportedCompression(id) => {
+                write!(f, "unsupported DSDIFF compression identifier: {id:?}")
+            }
+            Self::OffsetOverflow => write!(f, "DSD container offset overflow"),
+        }
+    }
+}
+
+impl std::error::Error for DsdContainerError {}
+
+#[derive(Debug, Clone, Copy)]
+pub struct DsdContainer<'a> {
+    pub info: DsdContainerInfo,
+    /// Raw container payload. DSF block layout and bit order are preserved.
+    /// DSDIFF channel-interleaved payload and bit order are preserved.
+    pub data: &'a [u8],
+}
+
+impl<'a> DsdContainer<'a> {
+    /// Parse DSF or DSDIFF/DFF by signature and return a borrowed payload.
+    pub fn parse(bytes: &'a [u8]) -> Result<Self, DsdContainerError> {
+        if bytes.starts_with(b"DSD ") {
+            Self::parse_dsf(bytes)
+        } else if bytes.starts_with(b"FRM8") {
+            Self::parse_dsdiff(bytes)
+        } else {
+            Err(DsdContainerError::InvalidSignature)
+        }
+    }
+
+    fn parse_dsf(bytes: &'a [u8]) -> Result<Self, DsdContainerError> {
+        if bytes.len() < 28 {
+            return Err(DsdContainerError::Truncated("DSF header"));
+        }
+        let header_size = read_u64_le(bytes, 4)?;
+        let file_size = read_u64_le(bytes, 12)?;
+        if header_size != 28 || file_size < header_size || file_size > bytes.len() as u64 {
+            return Err(DsdContainerError::InvalidChunk("DSF header size"));
+        }
+        let file = &bytes[..file_size as usize];
+        let mut offset = header_size as usize;
+        let mut format = None;
+        let mut data_range = None;
+
+        while offset < file.len() {
+            if file.len() - offset < 12 {
+                return Err(DsdContainerError::Truncated("DSF chunk header"));
+            }
+            let id = &file[offset..offset + 4];
+            let chunk_size = read_u64_le(file, offset + 4)?;
+            if chunk_size < 12 {
+                return Err(DsdContainerError::InvalidChunk("DSF chunk size"));
+            }
+            let chunk_end = offset
+                .checked_add(usize::try_from(chunk_size).map_err(|_| DsdContainerError::OffsetOverflow)?)
+                .ok_or(DsdContainerError::OffsetOverflow)?;
+            if chunk_end > file.len() {
+                return Err(DsdContainerError::Truncated("DSF chunk payload"));
+            }
+            match id {
+                b"fmt " => {
+                    if chunk_size < 52 {
+                        return Err(DsdContainerError::Truncated("DSF fmt chunk"));
+                    }
+                    let payload = &file[offset + 12..chunk_end];
+                    let version = read_u32_le(payload, 0)?;
+                    let format_id = read_u32_le(payload, 4)?;
+                    let channels = read_u32_le(payload, 12)?;
+                    let sample_rate = read_u32_le(payload, 16)?;
+                    let bits_per_sample = read_u32_le(payload, 20)?;
+                    let sample_count = read_u64_le(payload, 24)?;
+                    let block_size = read_u32_le(payload, 32)?;
+                    if version != 1 || format_id != 0 || bits_per_sample != 1 {
+                        return Err(DsdContainerError::UnsupportedFormat("DSF format fields"));
+                    }
+                    let channels = u16::try_from(channels)
+                        .map_err(|_| DsdContainerError::InvalidChannelCount(u16::MAX))?;
+                    validate_stream(channels, sample_rate)?;
+                    if sample_count == 0 || block_size == 0 {
+                        return Err(DsdContainerError::InvalidSampleCount);
+                    }
+                    format = Some((channels, sample_rate, sample_count, block_size));
+                }
+                b"data" => {
+                    data_range = Some((offset + 12, chunk_end - (offset + 12)));
+                }
+                _ => {}
+            }
+            offset = chunk_end;
+        }
+
+        let (channels, sample_rate, sample_count, block_size) =
+            format.ok_or(DsdContainerError::MissingFormatChunk)?;
+        let (data_offset, data_len) =
+            data_range.ok_or(DsdContainerError::MissingDataChunk)?;
+        let bits_per_block = u64::from(block_size)
+            .checked_mul(8)
+            .ok_or(DsdContainerError::OffsetOverflow)?;
+        let blocks = sample_count
+            .checked_add(bits_per_block - 1)
+            .ok_or(DsdContainerError::OffsetOverflow)?
+            / bits_per_block;
+        let minimum_payload = blocks
+            .checked_mul(u64::from(block_size))
+            .and_then(|value| value.checked_mul(u64::from(channels)))
+            .ok_or(DsdContainerError::OffsetOverflow)?;
+        if data_len as u64 < minimum_payload {
+            return Err(DsdContainerError::Truncated("DSF channel block payload"));
+        }
+
+        Ok(Self {
+            info: DsdContainerInfo {
+                kind: DsdContainerKind::Dsf,
+                compression: DsdCompression::Dsd,
+                sample_rate_hz: sample_rate,
+                channels,
+                sample_count_per_channel: Some(sample_count),
+                bit_order: DsdBitOrder::LeastSignificantBitFirst,
+                block_size_per_channel: Some(block_size),
+                data_offset,
+                data_len,
+            },
+            data: &file[data_offset..data_offset + data_len],
+        })
+    }
+
+    fn parse_dsdiff(bytes: &'a [u8]) -> Result<Self, DsdContainerError> {
+        if bytes.len() < 16 || &bytes[8..12] != b"DSD " {
+            return Err(DsdContainerError::Truncated("DSDIFF FRM8 header"));
+        }
+        let form_size = read_u64_be(bytes, 4)?;
+        let form_end = 12usize
+            .checked_add(usize::try_from(form_size).map_err(|_| DsdContainerError::OffsetOverflow)?)
+            .ok_or(DsdContainerError::OffsetOverflow)?;
+        if form_size < 4 || form_end > bytes.len() {
+            return Err(DsdContainerError::Truncated("DSDIFF form"));
+        }
+
+        let mut offset = 12usize;
+        let mut sample_rate = None;
+        let mut channels = None;
+        let mut compression = None;
+        let mut data_range = None;
+
+        while offset < form_end {
+            if form_end - offset < 12 {
+                return Err(DsdContainerError::Truncated("DSDIFF chunk header"));
+            }
+            let id = &bytes[offset..offset + 4];
+            let chunk_size = read_u64_be(bytes, offset + 4)?;
+            let payload_start = offset + 12;
+            let payload_len =
+                usize::try_from(chunk_size).map_err(|_| DsdContainerError::OffsetOverflow)?;
+            let payload_end = payload_start
+                .checked_add(payload_len)
+                .ok_or(DsdContainerError::OffsetOverflow)?;
+            if payload_end > form_end {
+                return Err(DsdContainerError::Truncated("DSDIFF chunk payload"));
+            }
+
+            match id {
+                b"PROP" => {
+                    if payload_len < 4 || &bytes[payload_start..payload_start + 4] != b"SND " {
+                        return Err(DsdContainerError::InvalidChunk("DSDIFF PROP"));
+                    }
+                    let mut property_offset = payload_start + 4;
+                    while property_offset < payload_end {
+                        if payload_end - property_offset < 12 {
+                            return Err(DsdContainerError::Truncated("DSDIFF property header"));
+                        }
+                        let property_id = &bytes[property_offset..property_offset + 4];
+                        let property_size = read_u64_be(bytes, property_offset + 4)?;
+                        let property_start = property_offset + 12;
+                        let property_len = usize::try_from(property_size)
+                            .map_err(|_| DsdContainerError::OffsetOverflow)?;
+                        let property_end = property_start
+                            .checked_add(property_len)
+                            .ok_or(DsdContainerError::OffsetOverflow)?;
+                        if property_end > payload_end {
+                            return Err(DsdContainerError::Truncated("DSDIFF property"));
+                        }
+                        match property_id {
+                            b"FS  " if property_len >= 4 => {
+                                sample_rate = Some(read_u32_be(bytes, property_start)?);
+                            }
+                            b"CHNL" if property_len >= 2 => {
+                                channels = Some(read_u16_be(bytes, property_start)?);
+                            }
+                            b"CMPR" if property_len >= 5 => {
+                                let mut id = [0; 4];
+                                id.copy_from_slice(&bytes[property_start..property_start + 4]);
+                                let name_len = bytes[property_start + 4] as usize;
+                                if property_len < 5 + name_len {
+                                    return Err(DsdContainerError::Truncated("DSDIFF compression name"));
+                                }
+                                compression = Some(match &id {
+                                    b"DSD " => DsdCompression::Dsd,
+                                    b"DST " => DsdCompression::Dst,
+                                    _ => return Err(DsdContainerError::UnsupportedCompression(id)),
+                                });
+                            }
+                            _ => {}
+                        }
+                        property_offset = property_end
+                            .checked_add(property_len & 1)
+                            .ok_or(DsdContainerError::OffsetOverflow)?;
+                    }
+                }
+                b"DSD " | b"DST " => {
+                    if data_range.is_some() {
+                        return Err(DsdContainerError::InvalidChunk("multiple DSDIFF audio payloads"));
+                    }
+                    data_range = Some((payload_start, payload_len));
+                }
+                _ => {}
+            }
+            offset = payload_end
+                .checked_add(payload_len & 1)
+                .ok_or(DsdContainerError::OffsetOverflow)?;
+        }
+
+        let channels = channels.ok_or(DsdContainerError::MissingFormatChunk)?;
+        let sample_rate = sample_rate.ok_or(DsdContainerError::MissingFormatChunk)?;
+        validate_stream(channels, sample_rate)?;
+        let compression = compression.ok_or(DsdContainerError::MissingCompression)?;
+        let (data_offset, data_len) = data_range.ok_or(DsdContainerError::MissingDataChunk)?;
+        if compression == DsdCompression::Dsd && data_len % usize::from(channels) != 0 {
+            return Err(DsdContainerError::InvalidSampleCount);
+        }
+        let sample_count = if compression == DsdCompression::Dsd {
+            Some((data_len as u64 / u64::from(channels)) * 8)
+        } else {
+            None
+        };
+
+        Ok(Self {
+            info: DsdContainerInfo {
+                kind: DsdContainerKind::Dsdiff,
+                compression,
+                sample_rate_hz: sample_rate,
+                channels,
+                sample_count_per_channel: sample_count,
+                bit_order: DsdBitOrder::MostSignificantBitFirst,
+                block_size_per_channel: None,
+                data_offset,
+                data_len,
+            },
+            data: &bytes[data_offset..data_offset + data_len],
+        })
+    }
+}
+
+fn validate_stream(channels: u16, sample_rate: u32) -> Result<(), DsdContainerError> {
+    if !(1..=8).contains(&channels) {
+        return Err(DsdContainerError::InvalidChannelCount(channels));
+    }
+    if sample_rate == 0 {
+        return Err(DsdContainerError::InvalidSampleRate);
+    }
+    Ok(())
+}
+
+fn read_u16_be(bytes: &[u8], offset: usize) -> Result<u16, DsdContainerError> {
+    let value = bytes
+        .get(offset..offset + 2)
+        .ok_or(DsdContainerError::Truncated("16-bit field"))?;
+    Ok(u16::from_be_bytes([value[0], value[1]]))
+}
+
+fn read_u32_be(bytes: &[u8], offset: usize) -> Result<u32, DsdContainerError> {
+    let value = bytes
+        .get(offset..offset + 4)
+        .ok_or(DsdContainerError::Truncated("32-bit field"))?;
+    Ok(u32::from_be_bytes([value[0], value[1], value[2], value[3]]))
+}
+
+fn read_u64_be(bytes: &[u8], offset: usize) -> Result<u64, DsdContainerError> {
+    let value = bytes
+        .get(offset..offset + 8)
+        .ok_or(DsdContainerError::Truncated("64-bit field"))?;
+    Ok(u64::from_be_bytes([
+        value[0], value[1], value[2], value[3], value[4], value[5], value[6], value[7],
+    ]))
+}
+
+fn read_u32_le(bytes: &[u8], offset: usize) -> Result<u32, DsdContainerError> {
+    let value = bytes
+        .get(offset..offset + 4)
+        .ok_or(DsdContainerError::Truncated("32-bit field"))?;
+    Ok(u32::from_le_bytes([value[0], value[1], value[2], value[3]]))
+}
+
+fn read_u64_le(bytes: &[u8], offset: usize) -> Result<u64, DsdContainerError> {
+    let value = bytes
+        .get(offset..offset + 8)
+        .ok_or(DsdContainerError::Truncated("64-bit field"))?;
+    Ok(u64::from_le_bytes([
+        value[0], value[1], value[2], value[3], value[4], value[5], value[6], value[7],
+    ]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn dsf_fixture() -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"DSD ");
+        bytes.extend_from_slice(&28u64.to_le_bytes());
+        bytes.extend_from_slice(&100u64.to_le_bytes());
+        bytes.extend_from_slice(&0u64.to_le_bytes());
+        bytes.extend_from_slice(b"fmt ");
+        bytes.extend_from_slice(&52u64.to_le_bytes());
+        bytes.extend_from_slice(&1u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&2u32.to_le_bytes());
+        bytes.extend_from_slice(&2u32.to_le_bytes());
+        bytes.extend_from_slice(&2_822_400u32.to_le_bytes());
+        bytes.extend_from_slice(&1u32.to_le_bytes());
+        bytes.extend_from_slice(&16u64.to_le_bytes());
+        bytes.extend_from_slice(&2u32.to_le_bytes());
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&16u64.to_le_bytes());
+        bytes.extend_from_slice(&[0x01, 0x02, 0x03, 0x04]);
+        bytes[12..20].copy_from_slice(&(bytes.len() as u64).to_le_bytes());
+        bytes
+    }
+
+    fn dsdiff_fixture(compression: &[u8; 4]) -> Vec<u8> {
+        let mut properties = Vec::new();
+        properties.extend_from_slice(b"SND ");
+        properties.extend_from_slice(b"FS  ");
+        properties.extend_from_slice(&4u64.to_be_bytes());
+        properties.extend_from_slice(&2_822_400u32.to_be_bytes());
+        properties.extend_from_slice(b"CHNL");
+        properties.extend_from_slice(&2u64.to_be_bytes());
+        properties.extend_from_slice(&2u16.to_be_bytes());
+        properties.extend_from_slice(b"CMPR");
+        properties.extend_from_slice(&6u64.to_be_bytes());
+        properties.extend_from_slice(compression);
+        properties.extend_from_slice(&[1, b'D']);
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"FRM8");
+        bytes.extend_from_slice(&0u64.to_be_bytes());
+        bytes.extend_from_slice(b"DSD ");
+        bytes.extend_from_slice(b"PROP");
+        bytes.extend_from_slice(&(properties.len() as u64).to_be_bytes());
+        bytes.extend_from_slice(&properties);
+        if properties.len() % 2 != 0 {
+            bytes.push(0);
+        }
+        let data_id = if compression == b"DSD " { b"DSD " } else { b"DST " };
+        bytes.extend_from_slice(data_id);
+        bytes.extend_from_slice(&4u64.to_be_bytes());
+        bytes.extend_from_slice(&[0x80, 0x40, 0x20, 0x10]);
+        let form_size = (bytes.len() - 12) as u64;
+        bytes[4..12].copy_from_slice(&form_size.to_be_bytes());
+        bytes
+    }
+
+    #[test]
+    fn parses_dsf_metadata_and_borrows_channel_block_payload() {
+        let bytes = dsf_fixture();
+        let parsed = DsdContainer::parse(&bytes).unwrap();
+        assert_eq!(parsed.info.kind, DsdContainerKind::Dsf);
+        assert_eq!(parsed.info.sample_rate_hz, 2_822_400);
+        assert_eq!(parsed.info.channels, 2);
+        assert_eq!(parsed.info.sample_count_per_channel, Some(16));
+        assert_eq!(parsed.info.bit_order, DsdBitOrder::LeastSignificantBitFirst);
+        assert_eq!(parsed.data, &[1, 2, 3, 4]);
+    }
+
+    #[test]
+    fn parses_uncompressed_dsdiff_payload_and_sample_count() {
+        let bytes = dsdiff_fixture(b"DSD ");
+        let parsed = DsdContainer::parse(&bytes).unwrap();
+        assert_eq!(parsed.info.kind, DsdContainerKind::Dsdiff);
+        assert_eq!(parsed.info.compression, DsdCompression::Dsd);
+        assert_eq!(parsed.info.sample_count_per_channel, Some(16));
+        assert_eq!(parsed.info.bit_order, DsdBitOrder::MostSignificantBitFirst);
+        assert_eq!(parsed.data, &[0x80, 0x40, 0x20, 0x10]);
+    }
+
+    #[test]
+    fn recognizes_dst_without_claiming_it_is_decoded() {
+        let bytes = dsdiff_fixture(b"DST ");
+        let parsed = DsdContainer::parse(&bytes).unwrap();
+        assert_eq!(parsed.info.compression, DsdCompression::Dst);
+        assert_eq!(parsed.info.sample_count_per_channel, None);
+    }
+
+    #[test]
+    fn rejects_truncated_and_malformed_containers() {
+        assert_eq!(DsdContainer::parse(b"DSD "), Err(DsdContainerError::Truncated("DSF header")));
+        assert_eq!(DsdContainer::parse(b"FRM8bad!xxxx"), Err(DsdContainerError::Truncated("DSDIFF FRM8 header")));
+        let mut bytes = dsf_fixture();
+        bytes[4..12].copy_from_slice(&u64::MAX.to_le_bytes());
+        assert!(DsdContainer::parse(&bytes).is_err());
+    }
+}
