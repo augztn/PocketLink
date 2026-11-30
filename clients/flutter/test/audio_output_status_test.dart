@@ -29,6 +29,31 @@ void main() {
       expect(status.bitPerfectProfileLabel, '24-bit PCM / 96 kHz');
     });
 
+    test('parses USB DAC identity and USB Audio Class descriptors', () {
+      final status = AudioOutputStatus.fromMap({
+        'connected': true,
+        'usbDacAvailable': true,
+        'usbDescriptorDetails': {
+          'manufacturer': 'Example Audio',
+          'vendorId': 0x1234,
+          'productId': 0xabcd,
+          'uacVersion': '2.0',
+          'audioInterfaceCount': 2,
+          'streamingInterfaceCount': 1,
+          'streamingEndpointCount': 2,
+          'maxPowerMa': 500,
+        },
+      });
+      expect(status.usbManufacturer, 'Example Audio');
+      expect(status.usbVendorId, 0x1234);
+      expect(status.usbProductId, 0xabcd);
+      expect(status.usbUacVersion, '2.0');
+      expect(status.usbAudioInterfaceCount, 2);
+      expect(status.usbStreamingInterfaceCount, 1);
+      expect(status.usbStreamingEndpointCount, 2);
+      expect(status.usbMaxPowerMa, 500);
+    });
+
     test('keeps unavailable mixer profiles distinct from an empty profile list', () {
       final unsupported = AudioOutputStatus.fromMap({
         'connected': false,
