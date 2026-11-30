@@ -2,19 +2,20 @@
 //!
 //! Developed by Augztn.
 //!
-//! This crate starts with the native PCM contract and output lifecycle. It
-//! intentionally contains no platform output backend yet: Android AudioTrack
-//! and direct USB UAC are separate implementations to be added behind the
-//! same native boundary. PCM remains in native memory and is never transported
-//! through Flutter platform channels.
+//! Native PCM contracts and output-session lifecycle. Decoding, rendering,
+//! queueing and platform transports are deliberately separate subsystems.
+//! PCM remains in native memory; Flutter carries commands and metadata only.
 
 use std::fmt;
 
-/// Supported signed little-endian interleaved PCM encodings.
+/// Signed little-endian PCM sample containers supported by the initial core.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SampleEncoding {
+    /// Signed 16-bit samples in 16-bit containers.
     PcmS16Le,
+    /// Signed 24-bit samples packed into three bytes (not 24-in-32).
     Pcm24LePacked,
+    /// Signed 32-bit samples in 32-bit containers.
     PcmS32Le,
 }
 
@@ -26,20 +27,75 @@ impl SampleEncoding {
             Self::PcmS32Le => 4,
         }
     }
+
+    pub const fn valid_bits(self) -> u8 {
+        match self {
+            Self::PcmS16Le => 16,
+            Self::Pcm24LePacked => 24,
+            Self::PcmS32Le => 32,
+        }
+    }
+
+    pub const fn container_bits(self) -> u8 {
+        (self.bytes_per_sample() * 8) as u8
+    }
 }
 
-/// A complete interleaved PCM stream format.
+/// Canonical channel order for the interleaved PCM stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChannelPosition {
+    FrontLeft,
+    FrontRight,
+    FrontCenter,
+    LowFrequency,
+    BackLeft,
+    BackRight,
+    SideLeft,
+    SideRight,
+}
+
+/// Supported channel layouts. A count alone is insufficient because it does
+/// not identify the speaker order required by channel mapping and output APIs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChannelLayout {
+    Mono,
+    Stereo,
+    Surround5_1,
+    Surround7_1,
+}
+
+impl ChannelLayout {
+    pub const fn channels(self) -> u8 {
+        self.positions().len() as u8
+    }
+
+    pub const fn positions(self) -> &'static [ChannelPosition] {
+        use ChannelPosition::*;
+        match self {
+            Self::Mono => &[FrontCenter],
+            Self::Stereo => &[FrontLeft, FrontRight],
+            Self::Surround5_1 => &[
+                FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight,
+            ],
+            Self::Surround7_1 => &[
+                FrontLeft, FrontRight, FrontCenter, LowFrequency, BackLeft, BackRight,
+                SideLeft, SideRight,
+            ],
+        }
+    }
+}
+
+/// A complete signed, little-endian, interleaved PCM stream format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PcmFormat {
     pub sample_rate_hz: u32,
-    pub channels: u8,
+    pub channel_layout: ChannelLayout,
     pub encoding: SampleEncoding,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PcmFormatError {
     UnsupportedSampleRate(u32),
-    UnsupportedChannelCount(u8),
     FrameSizeOverflow,
     PartialFrame { buffer_bytes: usize, frame_bytes: usize },
 }
@@ -49,9 +105,6 @@ impl fmt::Display for PcmFormatError {
         match self {
             Self::UnsupportedSampleRate(rate) => {
                 write!(f, "unsupported PCM sample rate: {rate} Hz")
-            }
-            Self::UnsupportedChannelCount(channels) => {
-                write!(f, "unsupported PCM channel count: {channels}")
             }
             Self::FrameSizeOverflow => write!(f, "PCM frame size overflow"),
             Self::PartialFrame { buffer_bytes, frame_bytes } => write!(
@@ -67,24 +120,25 @@ impl std::error::Error for PcmFormatError {}
 impl PcmFormat {
     pub fn new(
         sample_rate_hz: u32,
-        channels: u8,
+        channel_layout: ChannelLayout,
         encoding: SampleEncoding,
     ) -> Result<Self, PcmFormatError> {
         if !(8_000..=384_000).contains(&sample_rate_hz) {
             return Err(PcmFormatError::UnsupportedSampleRate(sample_rate_hz));
         }
-        if !matches!(channels, 1 | 2 | 6 | 8) {
-            return Err(PcmFormatError::UnsupportedChannelCount(channels));
-        }
-        let format = Self { sample_rate_hz, channels, encoding };
+        let format = Self { sample_rate_hz, channel_layout, encoding };
         format.bytes_per_frame()?;
         Ok(format)
+    }
+
+    pub const fn channels(self) -> u8 {
+        self.channel_layout.channels()
     }
 
     pub fn bytes_per_frame(self) -> Result<usize, PcmFormatError> {
         self.encoding
             .bytes_per_sample()
-            .checked_mul(self.channels as usize)
+            .checked_mul(self.channels() as usize)
             .ok_or(PcmFormatError::FrameSizeOverflow)
     }
 
@@ -97,6 +151,18 @@ impl PcmFormat {
             });
         }
         Ok(())
+    }
+}
+
+/// Monotonically increasing identity for one prepared output session.
+/// Callbacks must carry this token so delayed work from a previous track cannot
+/// write into the current track after a seek, stop or source replacement.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SessionId(u64);
+
+impl SessionId {
+    pub const fn value(self) -> u64 {
+        self.0
     }
 }
 
@@ -121,16 +187,24 @@ pub trait PcmOutputBackend {
 }
 
 /// Output lifecycle owner. Decoding, queueing and source resolution are
-/// separate native subsystems and are not implemented by this scaffold.
+/// separate native subsystems and are not implemented by this contract.
 pub struct AudioCore<B: PcmOutputBackend> {
     backend: B,
     state: EngineState,
     format: Option<PcmFormat>,
+    session_id: Option<SessionId>,
+    next_session_id: u64,
 }
 
 impl<B: PcmOutputBackend> AudioCore<B> {
     pub fn new(backend: B) -> Self {
-        Self { backend, state: EngineState::Stopped, format: None }
+        Self {
+            backend,
+            state: EngineState::Stopped,
+            format: None,
+            session_id: None,
+            next_session_id: 1,
+        }
     }
 
     pub fn state(&self) -> EngineState {
@@ -141,13 +215,26 @@ impl<B: PcmOutputBackend> AudioCore<B> {
         self.format
     }
 
+    pub fn session_id(&self) -> Option<SessionId> {
+        self.session_id
+    }
+
     pub fn backend_name(&self) -> &'static str {
         self.backend.backend_name()
     }
 
-    pub fn prepare(&mut self, format: PcmFormat) -> Result<(), String> {
+    pub fn prepare(&mut self, format: PcmFormat) -> Result<SessionId, String> {
+        let session_id = SessionId(self.next_session_id);
+        self.next_session_id = self.next_session_id
+            .checked_add(1)
+            .ok_or_else(|| "PAC output session identifier exhausted".to_string())?;
+
+        // Invalidate the previous session before touching the backend. Even a
+        // failed re-prepare must make callbacks from the old track stale.
+        self.session_id = None;
         self.state = EngineState::Stopped;
         self.format = None;
+
         if let Err(start_error) = self.backend.start(format) {
             let cleanup = self.backend.stop();
             return Err(match cleanup {
@@ -157,12 +244,29 @@ impl<B: PcmOutputBackend> AudioCore<B> {
                 }
             });
         }
+
         self.format = Some(format);
+        self.session_id = Some(session_id);
         self.state = EngineState::Ready;
-        Ok(())
+        Ok(session_id)
     }
 
+    /// Convenience write for synchronous callers already scoped to the
+    /// current session. Asynchronous producers should use write_pcm_for_session.
     pub fn write_pcm(&mut self, pcm: &[u8]) -> Result<(), String> {
+        let session_id = self.session_id
+            .ok_or_else(|| "PAC has no active output session".to_string())?;
+        self.write_pcm_for_session(session_id, pcm)
+    }
+
+    pub fn write_pcm_for_session(
+        &mut self,
+        session_id: SessionId,
+        pcm: &[u8],
+    ) -> Result<(), String> {
+        if self.session_id != Some(session_id) {
+            return Err("stale PAC output session; PCM write rejected".into());
+        }
         if !matches!(self.state, EngineState::Ready | EngineState::Playing) {
             return Err("PAC output must be prepared before PCM is written".into());
         }
@@ -204,6 +308,7 @@ impl<B: PcmOutputBackend> AudioCore<B> {
         let result = self.backend.stop();
         self.state = EngineState::Stopped;
         self.format = None;
+        self.session_id = None;
         result
     }
 
@@ -246,7 +351,31 @@ mod tests {
     }
 
     fn stereo_24_96() -> PcmFormat {
-        PcmFormat::new(96_000, 2, SampleEncoding::Pcm24LePacked).unwrap()
+        PcmFormat::new(96_000, ChannelLayout::Stereo, SampleEncoding::Pcm24LePacked).unwrap()
+    }
+
+    #[test]
+    fn channel_layout_defines_order_and_channel_count() {
+        assert_eq!(ChannelLayout::Surround5_1.channels(), 6);
+        assert_eq!(
+            ChannelLayout::Surround5_1.positions(),
+            &[
+                ChannelPosition::FrontLeft,
+                ChannelPosition::FrontRight,
+                ChannelPosition::FrontCenter,
+                ChannelPosition::LowFrequency,
+                ChannelPosition::BackLeft,
+                ChannelPosition::BackRight,
+            ]
+        );
+        assert_eq!(ChannelLayout::Surround7_1.channels(), 8);
+    }
+
+    #[test]
+    fn sample_valid_bits_and_container_bits_are_distinct() {
+        assert_eq!(SampleEncoding::Pcm24LePacked.valid_bits(), 24);
+        assert_eq!(SampleEncoding::Pcm24LePacked.container_bits(), 24);
+        assert_eq!(SampleEncoding::PcmS32Le.container_bits(), 32);
     }
 
     #[test]
@@ -261,14 +390,10 @@ mod tests {
     }
 
     #[test]
-    fn invalid_rates_and_channel_layouts_are_rejected() {
+    fn invalid_sample_rates_are_rejected() {
         assert_eq!(
-            PcmFormat::new(7_999, 2, SampleEncoding::PcmS16Le),
+            PcmFormat::new(7_999, ChannelLayout::Stereo, SampleEncoding::PcmS16Le),
             Err(PcmFormatError::UnsupportedSampleRate(7_999))
-        );
-        assert_eq!(
-            PcmFormat::new(48_000, 3, SampleEncoding::PcmS16Le),
-            Err(PcmFormatError::UnsupportedChannelCount(3))
         );
     }
 
@@ -276,10 +401,12 @@ mod tests {
     fn lifecycle_and_pcm_write_validation() {
         let mut core = AudioCore::new(FakeOutput::default());
         assert!(core.write_pcm(&[0; 4]).is_err());
-        core.prepare(PcmFormat::new(48_000, 2, SampleEncoding::PcmS16Le).unwrap()).unwrap();
+        let session = core.prepare(
+            PcmFormat::new(48_000, ChannelLayout::Stereo, SampleEncoding::PcmS16Le).unwrap()
+        ).unwrap();
         assert_eq!(core.state(), EngineState::Ready);
-        assert!(core.write_pcm(&[0; 3]).is_err());
-        core.write_pcm(&[0; 8]).unwrap();
+        assert!(core.write_pcm_for_session(session, &[0; 3]).is_err());
+        core.write_pcm_for_session(session, &[0; 8]).unwrap();
         core.play().unwrap();
         assert_eq!(core.state(), EngineState::Playing);
         core.pause().unwrap();
@@ -290,9 +417,34 @@ mod tests {
         core.stop().unwrap();
         assert_eq!(core.state(), EngineState::Stopped);
         assert_eq!(core.active_format(), None);
+        assert_eq!(core.session_id(), None);
         let backend = core.into_backend();
         assert_eq!(backend.writes, 1);
         assert_eq!(backend.stop_calls, 1);
+    }
+
+    #[test]
+    fn stale_session_cannot_write_after_track_replacement() {
+        let mut core = AudioCore::new(FakeOutput::default());
+        let format = stereo_24_96();
+        let old_session = core.prepare(format).unwrap();
+        let new_session = core.prepare(format).unwrap();
+
+        assert_ne!(old_session, new_session);
+        assert!(core.write_pcm_for_session(old_session, &[0; 6]).is_err());
+        core.write_pcm_for_session(new_session, &[0; 6]).unwrap();
+        assert_eq!(core.into_backend().writes, 1);
+    }
+
+    #[test]
+    fn stop_invalidates_session_and_failed_prepare_invalidates_previous_session() {
+        let mut core = AudioCore::new(FakeOutput::default());
+        let session = core.prepare(stereo_24_96()).unwrap();
+        core.stop().unwrap();
+        assert!(core.write_pcm_for_session(session, &[0; 6]).is_err());
+
+        let next_session = core.prepare(stereo_24_96()).unwrap();
+        assert_ne!(session, next_session);
     }
 
     #[test]
@@ -302,6 +454,7 @@ mod tests {
         assert!(core.prepare(stereo_24_96()).is_err());
         assert_eq!(core.state(), EngineState::Stopped);
         assert_eq!(core.active_format(), None);
+        assert_eq!(core.session_id(), None);
         assert_eq!(core.into_backend().stop_calls, 1);
     }
 }
