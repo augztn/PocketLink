@@ -3,11 +3,11 @@
 **Engine:** PAC Engine  
 **Developer:** Augztn
 
-PAC is PocketLink's independent native audio-core project. Its Rust foundation is being built and validated separately from the production player, with the existing MPV playback path retained as fallback until integration and device parity are proven.
+PAC is PocketLink's independent native audio-core project. Its Rust decoder and Android playback scaffold are being validated separately from the production player. The existing MPV playback path remains the production fallback until PAC reaches playback parity and passes physical-device validation.
 
 ## Current implementation
 
-- Validated signed little-endian PCM contracts: S16, packed S24 and S32; mono, stereo, 5.1 and 7.1 layouts are represented.
+- Validated signed little-endian PCM contracts: S16, packed S24 and S32; mono, stereo, 5.1 and 7.1 layouts are represented in the Rust contract.
 - Session-scoped output lifecycle contracts and monotonically increasing session IDs.
 - Fixed-capacity SPSC byte queue using rtrb; transfers avoid queue-side allocations.
 - Specialized RIFF/WAVE PCM reader and seekable reader for S16, packed S24 and S32 integer PCM, with structural validation.
@@ -19,18 +19,22 @@ PAC is PocketLink's independent native audio-core project. Its Rust foundation i
 - Stateful bounded polyphase sinc resampling with chunk continuity, anti-alias cutoff for downsampling, and end-of-stream tail draining.
 - Bounded producer-worker processing pipeline, source reader, SPSC queue and session epoch/cancellation checks. Queue backpressure is preflighted before source consumption, and stale workers are prevented from publishing.
 - Streaming reader entry points accept seekable media readers without requiring whole-file loading. The byte-slice convenience entry point may copy compressed input into memory.
+- Android JNI decoder bridge is implemented and the Rust shared library is built for Android ARM64. Native reads write decoded PCM into caller-owned direct ByteBuffers; PCM does not cross the Flutter/Dart boundary.
+- Android descriptor source adapter accepts seekable ParcelFileDescriptor and AssetFileDescriptor inputs. AssetFileDescriptor start offset and declared length are enforced in native code, including bounded seeks.
+- Kotlin playback session connects the native decoder to Android AudioTrack and covers play, pause, resume, seek, stop, completion and failure cleanup. Android AudioTrack supports S16 and API-gated packed S24/S32 output.
+- Android tests cover local WAV decode/seek, descriptor-bounded decode/seek, non-seekable descriptor rejection, output lifecycle and active-seek cancellation.
 
 ## Not yet production-integrated or verified
 
-PAC is **not yet a production playback replacement**. This crate currently builds as an Rust library contract/foundation, not a linked Android native playback library. Remaining integration and verification work includes:
+PAC is **not yet a production playback replacement**. The Android JNI decoder and AudioTrack playback session are present, but the current Kotlin session is a validation path—not the final PAC runtime. In particular:
 
-- JNI/FFI integration with the Flutter Android application and playback state lifecycle.
-- Production scheduler/worker ownership, route changes and recovery.
-- A real Android output backend wired to the PAC pipeline.
-- Audio focus, notification/MediaSession, background playback, interruptions and device lifecycle parity.
-- Hardware and USB DAC output verification; no direct USB/UAC transport is implemented.
-- End-to-end codec, seek, gapless, queue, recovery and sustained playback tests on physical Android devices.
-- Objective output-path verification before any bit-perfect or hardware-specific claims.
+- The Kotlin playback session currently connects decoder PCM directly to AudioTrack; it does not yet execute the Rust format planner, DSP pipeline, SPSC queue or producer-worker graph.
+- No Flutter playback-control bridge routes the existing production queue/player API through PAC. MPV remains the production engine.
+- Production scheduler ownership, route changes, transactional backend handoff and recovery remain incomplete.
+- PAC does not yet have full audio-focus, foreground/background playback, notification/MediaSession and interruption parity with the current player.
+- Hardware and USB DAC output verification is not complete; no direct USB/UAC transport is implemented.
+- End-to-end codec, seek, gapless, queue, recovery and sustained playback tests on physical Android devices remain required.
+- Objective output-path verification is required before any bit-perfect or hardware-specific claims.
 
 The current Symphonia adapter is mono/stereo only. Specialized WAV/AIFF readers support their documented integer layouts and encodings; they do not imply support for every WAV variant (including RF64, IEEE-float, unsigned 8-bit PCM or 24-valid-bit samples in 32-bit containers).
 
@@ -47,7 +51,7 @@ cargo test --manifest-path rust/Cargo.toml
 cargo clippy --all-targets --manifest-path rust/Cargo.toml -- -D warnings
 ```
 
-CI also performs an Android ARM64 cross-target check (`aarch64-linux-android`). This check does not establish a linked Android library, installation, device playback or hardware output validation.
+CI also builds the PAC native Android library, checks the Android ARM64 target, runs Kotlin native unit tests and runs Android instrumentation tests. A successful cross-target build or emulator test does not establish physical-device output quality or USB DAC signal-path verification.
 
 ## References and licensing
 
