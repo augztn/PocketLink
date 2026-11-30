@@ -116,6 +116,12 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     return '${format.encoding ?? '${format.bitDepth}-bit PCM'} · $rate · ${format.channelCount ?? '—'} ch';
   }
 
+  String _usbIdLabel(AudioOutputStatus status) {
+    final vendor = status.usbVendorId?.toRadixString(16).padLeft(4, '0').toUpperCase();
+    final product = status.usbProductId?.toRadixString(16).padLeft(4, '0').toUpperCase();
+    return '$vendor:$product';
+  }
+
   Widget _value(String title, String value) => ListTile(
         title: Text(title),
         subtitle: Text(value),
@@ -194,7 +200,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
               if (status?.usbVendorId != null && status?.usbProductId != null)
                 _value(
                   'USB vendor / product ID',
-                  '${status!.usbVendorId!.toRadixString(16).padLeft(4, '0').toUpperCase()}:${status.usbProductId!.toRadixString(16).padLeft(4, '0').toUpperCase()}',
+                  _usbIdLabel(status!),
                 ),
               if (status?.usbUacVersion != null)
                 _value('USB Audio Class', 'UAC ${status!.usbUacVersion}'),
