@@ -172,14 +172,14 @@ internal object PacAudioTrackFormat {
         require(channelCount == 1 || channelCount == 2) {
             "PAC AudioTrack currently supports mono and stereo output only."
         }
-        val (encoding, bytesPerSample, minimumApi, encodingName) = when (encodingCode) {
-            2 -> Quadruple(AudioFormat.ENCODING_PCM_16BIT, 2, 1, "16-bit PCM")
-            3 -> Quadruple(AudioFormat.ENCODING_PCM_24BIT_PACKED, 3, 31, "packed 24-bit PCM")
-            4 -> Quadruple(AudioFormat.ENCODING_PCM_32BIT, 4, 31, "32-bit PCM")
+        val (encoding, bytesPerSample, minimumApi) = when (encodingCode) {
+            2 -> Triple(AudioFormat.ENCODING_PCM_16BIT, 2, 1)
+            3 -> Triple(AudioFormat.ENCODING_PCM_24BIT_PACKED, 3, 31)
+            4 -> Triple(AudioFormat.ENCODING_PCM_32BIT, 4, 31)
             else -> throw IllegalArgumentException("PAC does not support PCM encoding code $encodingCode.")
         }
         check(androidApi >= minimumApi) {
-            "PAC $encodingName output requires Android API $minimumApi or newer."
+            "PAC PCM encoding code $encodingCode requires Android API $minimumApi or newer."
         }
         return PacAudioTrackConfig(
             sampleRateHz = sampleRateHz,
