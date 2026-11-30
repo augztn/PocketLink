@@ -384,6 +384,10 @@ impl PcmRingBuffer {
 }
 
 impl PcmRingProducer {
+    pub const fn format(&self) -> PcmFormat { self.format }
+
+    pub const fn session_id(&self) -> SessionId { self.session_id }
+
     /// Copy a complete frame-aligned PCM slice into the queue, or reject it
     /// without writing a partial block when insufficient capacity remains.
     pub fn push(&mut self, session_id: SessionId, pcm: &[u8]) -> Result<(), PcmQueueError> {
