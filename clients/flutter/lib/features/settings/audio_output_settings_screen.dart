@@ -59,7 +59,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _message = 'Audio status could not be refreshed. \${error.toString()}';
+        _message = 'Audio status could not be refreshed. ${error.toString()}';
       });
     }
   }
@@ -130,9 +130,9 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
 
   String _format(AudioOutputFormat format) {
     final rate = format.sampleRateHz % 1000 == 0
-        ? '\${format.sampleRateHz ~/ 1000} kHz'
-        : '\${(format.sampleRateHz / 1000).toStringAsFixed(1)} kHz';
-    return '\${format.encoding ?? '\${format.bitDepth}-bit PCM'}  ·  $rate  ·  \${format.channelCount ?? '—'} ch';
+        ? '${format.sampleRateHz ~/ 1000} kHz'
+        : '${(format.sampleRateHz / 1000).toStringAsFixed(1)} kHz';
+    return '${format.encoding ?? '${format.bitDepth}-bit PCM'}  ·  $rate  ·  ${format.channelCount ?? '—'} ch';
   }
 
   String _usbIdLabel(AudioOutputStatus status) {
@@ -299,7 +299,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
             runSpacing: 8,
             children: [
               _infoPill(context, usbRoute ? 'USB DAC route' : 'System route'),
-              _infoPill(context, 'Android \${_status?.androidApi ?? '—'}'),
+              _infoPill(context, 'Android ${_status?.androidApi ?? '—'}'),
               _infoPill(context, _driver == 'aaudio' ? 'AAudio' : 'AudioTrack'),
             ],
           ),
@@ -339,7 +339,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
             'Android mixer rate',
             status?.systemMixerRateHz == null
                 ? 'Not reported'
-                : '\${(status!.systemMixerRateHz! / 1000).toStringAsFixed(1)} kHz',
+                : '${(status!.systemMixerRateHz! / 1000).toStringAsFixed(1)} kHz',
             icon: Icons.tune_rounded,
           ),
         ]),
@@ -527,13 +527,13 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     final usbAvailable = status?.usbDacAvailable == true;
     final formats = <String>[
       if (status != null && status.sampleRatesHz.isNotEmpty)
-        'Sample rates  ·  \${status.sampleRateLabel}',
+        'Sample rates  ·  ${status.sampleRateLabel}',
       if (status != null && status.bitDepths.isNotEmpty)
-        'Bit depth  ·  \${status.bitDepthLabel}',
+        'Bit depth  ·  ${status.bitDepthLabel}',
       if (status != null && status.encodings.isNotEmpty)
-        'PCM encoding  ·  \${status.encodingLabel}',
+        'PCM encoding  ·  ${status.encodingLabel}',
       if (status != null && status.channelCounts.isNotEmpty)
-        'Channels  ·  \${status.channelCountLabel}',
+        'Channels  ·  ${status.channelCountLabel}',
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -559,15 +559,15 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
             if (status?.usbVendorId != null && status?.usbProductId != null)
               _detailRow(context, 'USB ID', _usbIdLabel(status!)),
             if (status?.usbUacVersion != null)
-              _detailRow(context, 'USB Audio Class', 'UAC \${status!.usbUacVersion}'),
+              _detailRow(context, 'USB Audio Class', 'UAC ${status!.usbUacVersion}'),
             if (status?.usbAudioInterfaceCount != null)
-              _detailRow(context, 'Audio interfaces', '\${status!.usbAudioInterfaceCount}'),
+              _detailRow(context, 'Audio interfaces', '${status!.usbAudioInterfaceCount}'),
             if (status?.usbStreamingInterfaceCount != null)
-              _detailRow(context, 'Streaming interfaces', '\${status!.usbStreamingInterfaceCount}'),
+              _detailRow(context, 'Streaming interfaces', '${status!.usbStreamingInterfaceCount}'),
             if (status?.usbStreamingEndpointCount != null)
-              _detailRow(context, 'Streaming endpoints', '\${status!.usbStreamingEndpointCount}'),
+              _detailRow(context, 'Streaming endpoints', '${status!.usbStreamingEndpointCount}'),
             if (status?.usbMaxPowerMa != null)
-              _detailRow(context, 'Declared USB power', '\${status!.usbMaxPowerMa} mA'),
+              _detailRow(context, 'Declared USB power', '${status!.usbMaxPowerMa} mA'),
           ],
         ]),
         const SizedBox(height: 18),
