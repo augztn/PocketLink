@@ -380,7 +380,7 @@ mod tests {
         use crate::dsd_pcm::{convert_decoded, DsdPcmConfig};
         use crate::dsd_container::DsdContainer;
 
-        let mut compressed_frame = plain_dst_frame(0x69);
+        let compressed_frame = plain_dst_frame(0x69);
         let bytes = dsdiff_dst_fixture(&compressed_frame);
         let parsed = DsdContainer::parse(&bytes).unwrap();
         assert_eq!(parsed.dst_frames.len(), 1);
@@ -396,7 +396,6 @@ mod tests {
         assert!(pcm.samples.iter().all(|sample| sample.is_finite()));
         assert!(pcm.samples.iter().any(|sample| sample.abs() > 0.001));
 
-        compressed_frame.fill(0);
     }
 
 }
