@@ -380,7 +380,7 @@ mod tests {
         use crate::dsd_container::DsdContainer;
         use crate::dsd_pcm::{convert_decoded, DsdPcmConfig};
 
-        let compressed_frame = plain_dst_frame(0x69);
+        let compressed_frame = plain_dst_frame(0xff);
         let bytes = dsdiff_dst_fixture(&compressed_frame);
         let parsed = DsdContainer::parse(&bytes).unwrap();
         assert_eq!(parsed.dst_frames.len(), 1);
