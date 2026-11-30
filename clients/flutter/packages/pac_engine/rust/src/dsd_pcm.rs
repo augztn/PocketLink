@@ -158,7 +158,6 @@ pub fn convert(
     })
 }
 
-
 /// Convert already-decoded, channel-interleaved MSB-first DSD to float PCM.
 ///
 /// This is the second stage for DST sources: call `dst_decode::decode` first,
@@ -190,8 +189,8 @@ pub fn convert_decoded(
     if decimation == 0 {
         return Err(DsdPcmError::InvalidOutputRate);
     }
-    let source_frames = u64::try_from(source.samples_per_channel())
-        .map_err(|_| DsdPcmError::SizeOverflow)?;
+    let source_frames =
+        u64::try_from(source.samples_per_channel()).map_err(|_| DsdPcmError::SizeOverflow)?;
     let output_frames = usize::try_from(source_frames / u64::from(decimation))
         .map_err(|_| DsdPcmError::SizeOverflow)?;
     if output_frames > config.max_output_frames {
