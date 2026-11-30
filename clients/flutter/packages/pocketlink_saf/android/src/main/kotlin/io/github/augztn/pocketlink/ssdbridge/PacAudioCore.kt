@@ -228,6 +228,7 @@ class PacAudioCore(
             output.start(format)
             state = PacAudioEngineState.READY
         } catch (failure: Exception) {
+            recordFailure("prepare", failure, format)
             // A backend may fail after partially acquiring its output resources.
             // Always return it to a known stopped state before propagating failure.
             try {
@@ -249,7 +250,7 @@ class PacAudioCore(
         try {
             output.write(buffer)
         } catch (failure: Exception) {
-            failClosed(failure)
+            failClosed("write", failure)
             throw failure
         }
     }
@@ -264,7 +265,7 @@ class PacAudioCore(
             output.play()
             state = PacAudioEngineState.PLAYING
         } catch (failure: Exception) {
-            failClosed(failure)
+            failClosed("play", failure)
             throw failure
         }
     }
@@ -276,7 +277,7 @@ class PacAudioCore(
             output.pause()
             state = PacAudioEngineState.PAUSED
         } catch (failure: Exception) {
-            failClosed(failure)
+            failClosed("pause", failure)
             throw failure
         }
     }
@@ -288,7 +289,7 @@ class PacAudioCore(
             output.flush()
             state = PacAudioEngineState.READY
         } catch (failure: Exception) {
-            failClosed(failure)
+            failClosed("flush", failure)
             throw failure
         }
     }
@@ -298,7 +299,8 @@ class PacAudioCore(
      * resources and invalidate state before propagating the original failure
      * to the owner, which can activate its fallback engine.
      */
-    private fun failClosed(failure: Exception) {
+    private fun failClosed(stage: String, failure: Exception) {
+        recordFailure(stage, failure, activeFormat)
         try {
             output.stop()
         } catch (cleanupFailure: Exception) {
@@ -314,8 +316,28 @@ class PacAudioCore(
         // a teardown error. Callers must never observe PLAYING after stop fails.
         try {
             output.stop()
+        } catch (failure: Exception) {
+            recordFailure("stop", failure, activeFormat)
+            throw failure
         } finally {
             state = PacAudioEngineState.STOPPED
         }
+    }
+
+    private fun recordFailure(stage: String, failure: Exception, format: PacPcmFormat?) {
+        NativeDiagnostics.record(
+            level = "ERROR",
+            category = "audio",
+            component = "pac_engine",
+            message = "PAC output operation failed; session invalidated",
+            fields = mapOf(
+                "stage" to stage,
+                "backend" to backendName,
+                "sample_rate_hz" to format?.sampleRateHz,
+                "channel_count" to format?.channelCount,
+                "encoding" to format?.encoding?.name,
+            ),
+            error = failure,
+        )
     }
 }
