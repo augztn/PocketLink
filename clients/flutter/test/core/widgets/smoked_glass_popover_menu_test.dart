@@ -3,6 +3,38 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pocketlink_client/core/widgets/smoked_glass_popover_menu.dart';
 
 void main() {
+  testWidgets('popover tap is ignored when no Navigator is available', (
+    tester,
+  ) async {
+    var openChanges = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => Scaffold(
+          body: SmokedGlassPopoverMenu<String>(
+            items: const [
+              SmokedGlassPopoverMenuItem(
+                value: 'refresh',
+                label: 'Refresh',
+                icon: Icons.refresh_rounded,
+              ),
+            ],
+            onSelected: (_) {},
+            onOpenChanged: (_) => openChanges++,
+            child: const Text('More'),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('More'));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(openChanges, 0);
+    expect(find.text('Refresh'), findsNothing);
+  });
+
   testWidgets('popover blooms from its trigger and returns the selected action', (
     tester,
   ) async {
