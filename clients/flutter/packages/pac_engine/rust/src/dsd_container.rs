@@ -88,8 +88,9 @@ impl std::error::Error for DsdContainerError {}
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DsdContainer<'a> {
     pub info: DsdContainerInfo,
-    /// Raw container payload. DSF block layout and bit order are preserved.
-    /// DSDIFF channel-interleaved payload and bit order are preserved.
+    /// Borrowed payload. DSF block layout and bit order are preserved. For
+    /// uncompressed DSDIFF this is channel-interleaved DSD; for DST it is the
+    /// framed DSTF chunk region, including chunk headers and padding.
     pub data: &'a [u8],
 }
 
@@ -283,11 +284,20 @@ impl<'a> DsdContainer<'a> {
                             .ok_or(DsdContainerError::OffsetOverflow)?;
                     }
                 }
-                b"DSD " | b"DST " => {
+                b"DSD " => {
                     if data_range.is_some() {
                         return Err(DsdContainerError::InvalidChunk("multiple DSDIFF audio payloads"));
                     }
                     data_range = Some((payload_start, payload_len));
+                }
+                b"DSTF" => {
+                    let framed_end = payload_end
+                        .checked_add(payload_len & 1)
+                        .ok_or(DsdContainerError::OffsetOverflow)?;
+                    data_range = Some(match data_range {
+                        Some((start, _)) => (start, framed_end - start),
+                        None => (offset, framed_end - offset),
+                    });
                 }
                 _ => {}
             }
@@ -428,7 +438,7 @@ mod tests {
         if properties.len() % 2 != 0 {
             bytes.push(0);
         }
-        let data_id = if compression == b"DSD " { b"DSD " } else { b"DST " };
+        let data_id = if compression == b"DSD " { b"DSD " } else { b"DSTF" };
         bytes.extend_from_slice(data_id);
         bytes.extend_from_slice(&4u64.to_be_bytes());
         bytes.extend_from_slice(&[0x80, 0x40, 0x20, 0x10]);
