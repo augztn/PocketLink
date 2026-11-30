@@ -406,9 +406,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     _carouselSwitcherKey = _trackIdentity;
     unawaited(_loadTrackLyrics());
     unawaited(AppLogger.info('Now Playing screen initialized', fields: {
+      'instanceId': identityHashCode(this),
       'queueLength': widget.queue.length,
       'initialIndex': widget.initialIndex,
       'resumeExisting': widget.resumeExisting,
+      'queueSession': _persistent.queueSession,
+      'playerActive': _persistent.isActive,
+      'playerIsMusic': _persistent.isMusic,
     }));
     _playlistSubscription = _player.stream.playlist.listen((_) => _onTrackChanged());
     unawaited(_initialize());
@@ -3531,6 +3535,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   @override
   void dispose() {
+    unawaited(AppLogger.info('Now Playing screen disposed', fields: {
+      'instanceId': identityHashCode(this),
+      'queueLength': _persistent.queue.length,
+      'currentIndex': _persistent.currentIndex,
+      'queueSession': _persistent.queueSession,
+      'playerActive': _persistent.isActive,
+      'playerIsMusic': _persistent.isMusic,
+    }));
     AppSettings.instance.removeListener(_onAppSettingsChanged);
     PocketLinkNavigation.onNowPlayingBackRequested = null;
     unawaited(_playlistSubscription.cancel());
