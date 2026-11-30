@@ -100,14 +100,14 @@ jobs:
           PY
 
   pac-rust-tests:
-    name: PAC Native Rust Contract Tests
+    name: PAC Rust Checks
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
       CARGO_TERM_COLOR: always
     defaults:
       run:
-        working-directory: clients/flutter
+        working-directory: clients/flutter/packages/pac_engine/rust
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -123,17 +123,17 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-tests-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml') }}
+          key: ${{ runner.os }}-pac-tests-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-pac-tests-
-      - name: Check PAC Rust formatting
-        run: cargo fmt --manifest-path packages/pac_engine/rust/Cargo.toml -- --check
-      - name: Run PAC native contract tests
-        run: cargo test --manifest-path packages/pac_engine/rust/Cargo.toml
-      - name: Run PAC Clippy lint
-        run: cargo clippy --all-targets --manifest-path packages/pac_engine/rust/Cargo.toml -- -D warnings
-      - name: Check PAC for Android ARM64
-        run: cargo check --target aarch64-linux-android --manifest-path packages/pac_engine/rust/Cargo.toml
+      - name: Format
+        run: cargo fmt -- --check
+      - name: Test
+        run: cargo test --locked
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Android ARM64 compile check
+        run: cargo check --locked --target aarch64-linux-android
 
   analyze:
     needs: refresh-pub-dependencies
