@@ -74,12 +74,14 @@ internal class PacAudioTrackOutput : Closeable {
         generation.incrementAndGet()
     }
 
+    @Synchronized
     fun play() {
         val track = checkNotNull(audioTrack) { "PAC AudioTrack is not prepared." }
         track.play()
         playing = true
     }
 
+    @Synchronized
     fun pause() {
         val track = audioTrack ?: return
         playing = false
