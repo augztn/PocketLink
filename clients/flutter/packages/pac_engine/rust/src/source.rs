@@ -39,3 +39,90 @@ pub trait PcmSource {
     fn seek_frame(&mut self, frame: u64) -> Result<(), PcmSourceError>;
     fn read_frames(&mut self, destination: &mut [u8]) -> Result<usize, PcmSourceError>;
 }
+
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PcmPumpOutcome {
+    Produced { frames: usize },
+    EndOfStream,
+    Backpressure,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PcmPumpError {
+    FormatMismatch,
+    InvalidScratchBuffer,
+    InvalidSourceRead { requested_frames: usize, actual_frames: usize },
+    OffsetOverflow,
+    Source(PcmSourceError),
+    Queue(crate::PcmQueueError),
+}
+
+impl std::fmt::Display for PcmPumpError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::FormatMismatch => write!(f, "PCM source format does not match PAC queue format"),
+            Self::InvalidScratchBuffer => write!(f, "PCM pump scratch buffer is smaller than one frame"),
+            Self::InvalidSourceRead { requested_frames, actual_frames } => write!(
+                f,
+                "PCM source returned {actual_frames} frames after being asked for {requested_frames}"
+            ),
+            Self::OffsetOverflow => write!(f, "PCM pump byte count overflow"),
+            Self::Source(error) => write!(f, "PCM source read failed: {error}"),
+            Self::Queue(error) => write!(f, "PCM queue write failed: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for PcmPumpError {}
+
+/// Move one bounded block from a PCM source into the native SPSC queue.
+///
+/// This function is intended for a dedicated producer worker, never an audio
+/// callback. It reads only as many complete frames as both the caller-owned
+/// scratch buffer and current queue capacity can hold. Backpressure is
+/// detected before reading, so a full queue does not consume source frames.
+pub fn pump_source_once<S: PcmSource>(
+    source: &mut S,
+    producer: &mut crate::PcmRingProducer,
+    session_id: crate::SessionId,
+    scratch: &mut [u8],
+) -> Result<PcmPumpOutcome, PcmPumpError> {
+    if producer.session_id() != session_id {
+        return Err(PcmPumpError::Queue(crate::PcmQueueError::StaleSession));
+    }
+    if source.format() != producer.format() {
+        return Err(PcmPumpError::FormatMismatch);
+    }
+
+    let frame_bytes = source.format().bytes_per_frame()
+        .map_err(|_| PcmPumpError::OffsetOverflow)?;
+    let available_bytes = scratch.len().min(producer.available_bytes());
+    let aligned_bytes = available_bytes - (available_bytes % frame_bytes);
+    if aligned_bytes == 0 {
+        if scratch.len() < frame_bytes {
+            return Err(PcmPumpError::InvalidScratchBuffer);
+        }
+        return Ok(PcmPumpOutcome::Backpressure);
+    }
+
+    let requested_frames = aligned_bytes / frame_bytes;
+    let actual_frames = source.read_frames(&mut scratch[..aligned_bytes])
+        .map_err(PcmPumpError::Source)?;
+    if actual_frames > requested_frames {
+        return Err(PcmPumpError::InvalidSourceRead {
+            requested_frames,
+            actual_frames,
+        });
+    }
+    if actual_frames == 0 {
+        return Ok(PcmPumpOutcome::EndOfStream);
+    }
+
+    let bytes_read = actual_frames.checked_mul(frame_bytes)
+        .ok_or(PcmPumpError::OffsetOverflow)?;
+    producer.push(session_id, &scratch[..bytes_read])
+        .map_err(PcmPumpError::Queue)?;
+    Ok(PcmPumpOutcome::Produced { frames: actual_frames })
+}
+
