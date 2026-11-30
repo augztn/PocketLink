@@ -779,7 +779,7 @@ mod tests {
         let mut source = WavPcmSource::parse(&file).unwrap().into_reader();
         let format = source.format();
         let session = SessionId(77);
-        let (mut producer, mut consumer) = PcmRingBuffer::new(session, format, 2).unwrap();
+        let (mut producer, mut consumer) = PcmRingBuffer::create(session, format, 2).unwrap();
         let mut scratch = [0; 16];
 
         assert_eq!(
@@ -825,7 +825,7 @@ mod tests {
         let mut source = WavPcmSource::parse(&file).unwrap().into_reader();
         let session = SessionId(91);
         let (mut producer, mut consumer) =
-            PcmRingBuffer::new(session, source.format(), 4).unwrap();
+            PcmRingBuffer::create(session, source.format(), 4).unwrap();
         let cancellation = PcmCancellation::new();
         cancellation.cancel();
         let mut scratch = [0; 8];
@@ -855,7 +855,7 @@ mod tests {
         let mut source = WavPcmSource::parse(&file).unwrap().into_reader();
         let format = source.format();
         let session = SessionId(21);
-        let (mut producer, _consumer) = PcmRingBuffer::new(session, format, 4).unwrap();
+        let (mut producer, _consumer) = PcmRingBuffer::create(session, format, 4).unwrap();
         let mut scratch = [0; 8];
 
         assert!(matches!(
@@ -864,7 +864,7 @@ mod tests {
         ));
         assert_eq!(source.position_frames(), 0);
 
-        let (mut mismatched, _consumer) = PcmRingBuffer::new(
+        let (mut mismatched, _consumer) = PcmRingBuffer::create(
             session,
             PcmFormat::new(48_000, ChannelLayout::Stereo, SampleEncoding::Pcm24LePacked).unwrap(),
             4,
