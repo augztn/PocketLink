@@ -531,8 +531,8 @@ class AppSettings extends ChangeNotifier {
       const {'next', 'previous', 'none'}.contains(action) ? action! : fallback;
 
   Future<void> setAudioPlaybackRate(double value) async {
+    if (!value.isFinite) throw ArgumentError.value(value, 'value', 'Must be finite');
     final rate = value.clamp(0.5, 2.0).toDouble();
-    if (!rate.isFinite) throw ArgumentError.value(value, 'value', 'Must be finite');
     final preferences = await SharedPreferences.getInstance();
     await preferences.setDouble(_audioPlaybackRateKey, rate);
     _audioPlaybackRate = rate;
