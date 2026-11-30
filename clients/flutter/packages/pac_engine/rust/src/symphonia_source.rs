@@ -9,6 +9,9 @@ use crate::source::{PcmSource, PcmSourceError};
 use crate::{ChannelLayout, PcmFormat, SampleEncoding};
 use symphonia::core::audio::{Channels, Position};
 use symphonia::core::codecs::audio::AudioDecoderOptions;
+use symphonia::core::codecs::registry::CodecRegistry;
+use symphonia::core::common::Tier;
+use symphonia_opus::OpusDecoder;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::io::{MediaSource, MediaSourceStream};
@@ -32,6 +35,44 @@ pub struct SymphoniaPcmReader {
     max_packet_frames: usize,
     pending_offset: usize,
     ended: bool,
+}
+
+fn channel_layout_for(channels: &Channels) -> Result<ChannelLayout, String> {
+    let Channels::Positioned(positions) = channels else {
+        return Err(format!(
+            "PAC requires a named speaker layout; discrete or ambisonic channels are not supported: {channels:?}"
+        ));
+    };
+
+    let mono = *positions == Position::FRONT_CENTER || *positions == Position::FRONT_LEFT;
+    if mono {
+        return Ok(ChannelLayout::Mono);
+    }
+    if *positions == (Position::FRONT_LEFT | Position::FRONT_RIGHT) {
+        return Ok(ChannelLayout::Stereo);
+    }
+
+    let front_and_lfe =
+        Position::FRONT_LEFT | Position::FRONT_RIGHT | Position::FRONT_CENTER | Position::LFE1;
+    if *positions == (front_and_lfe | Position::REAR_LEFT | Position::REAR_RIGHT) {
+        return Ok(ChannelLayout::Surround5_1);
+    }
+    if *positions == (front_and_lfe | Position::SIDE_LEFT | Position::SIDE_RIGHT) {
+        return Ok(ChannelLayout::Surround5_1Side);
+    }
+    if *positions
+        == (front_and_lfe
+            | Position::REAR_LEFT
+            | Position::REAR_RIGHT
+            | Position::SIDE_LEFT
+            | Position::SIDE_RIGHT)
+    {
+        return Ok(ChannelLayout::Surround7_1);
+    }
+
+    Err(format!(
+        "PAC does not support this positioned channel layout: {channels:?}"
+    ))
 }
 
 impl SymphoniaPcmReader {
@@ -63,21 +104,7 @@ impl SymphoniaPcmReader {
             .channels
             .clone()
             .ok_or_else(|| "audio track does not declare a channel layout".to_string())?;
-        let channel_layout = match &expected_channels {
-            Channels::Positioned(positions) if *positions == Position::FRONT_CENTER => {
-                ChannelLayout::Mono
-            }
-            Channels::Positioned(positions)
-                if *positions == (Position::FRONT_LEFT | Position::FRONT_RIGHT) =>
-            {
-                ChannelLayout::Stereo
-            }
-            channels => {
-                return Err(format!(
-                "PAC Symphonia adapter requires positioned mono/stereo channels; found {channels:?}"
-            ))
-            }
-        };
+        let channel_layout = channel_layout_for(&expected_channels)?;
         let channel_count = channel_layout.channels() as usize;
         let max_packet_frames: usize = audio_params
             .max_frames_per_packet
@@ -92,7 +119,10 @@ impl SymphoniaPcmReader {
             .ok_or_else(|| "decoder sample buffer size overflow".to_string())?;
         let pcm_format = PcmFormat::new(sample_rate, channel_layout, SampleEncoding::PcmS32Le)
             .map_err(|error| error.to_string())?;
-        let decoder = symphonia::default::get_codecs()
+        let mut codec_registry = CodecRegistry::new();
+        symphonia::default::register_enabled_codecs(&mut codec_registry);
+        codec_registry.register_audio_decoder_at_tier::<OpusDecoder>(Tier::Fallback);
+        let decoder = codec_registry
             .make_audio_decoder(audio_params, &AudioDecoderOptions::default())
             .map_err(|error| format!("audio codec is not supported: {error}"))?;
 
