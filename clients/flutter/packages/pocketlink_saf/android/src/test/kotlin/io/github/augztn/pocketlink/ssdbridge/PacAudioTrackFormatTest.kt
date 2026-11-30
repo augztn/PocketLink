@@ -7,14 +7,34 @@ import org.junit.Test
 
 class PacAudioTrackFormatTest {
     @Test
-    fun resolvesMonoAndStereoSigned32BitPcm() {
-        val mono = PacAudioTrackFormat.resolve(48_000, 1, 4, 35)
-        assertEquals(AudioFormat.CHANNEL_OUT_MONO, mono.channelMask)
-        assertEquals(AudioFormat.ENCODING_PCM_32BIT, mono.encoding)
+    fun resolvesS16PackedS24AndS32WithCorrectFrameWidths() {
+        val pcm16 = PacAudioTrackFormat.resolve(44_100, 2, 2, 30)
+        assertEquals(AudioFormat.ENCODING_PCM_16BIT, pcm16.encoding)
+        assertEquals(2, pcm16.bytesPerSample)
+        assertEquals(4, pcm16.bytesPerFrame)
 
-        val stereo = PacAudioTrackFormat.resolve(96_000, 2, 4, 35)
-        assertEquals(AudioFormat.CHANNEL_OUT_STEREO, stereo.channelMask)
-        assertEquals(96_000, stereo.sampleRateHz)
+        val packed24 = PacAudioTrackFormat.resolve(96_000, 2, 3, 35)
+        assertEquals(AudioFormat.ENCODING_PCM_24BIT_PACKED, packed24.encoding)
+        assertEquals(3, packed24.bytesPerSample)
+        assertEquals(6, packed24.bytesPerFrame)
+
+        val pcm32 = PacAudioTrackFormat.resolve(96_000, 2, 4, 35)
+        assertEquals(AudioFormat.ENCODING_PCM_32BIT, pcm32.encoding)
+        assertEquals(4, pcm32.bytesPerSample)
+        assertEquals(8, pcm32.bytesPerFrame)
+    }
+
+    @Test
+    fun rejectsHighResolutionPcmBeforeAndroid12AndUnknownEncodings() {
+        assertThrows(IllegalStateException::class.java) {
+            PacAudioTrackFormat.resolve(48_000, 2, 3, 30)
+        }
+        assertThrows(IllegalStateException::class.java) {
+            PacAudioTrackFormat.resolve(48_000, 2, 4, 30)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            PacAudioTrackFormat.resolve(48_000, 2, 8, 35)
+        }
     }
 
     @Test

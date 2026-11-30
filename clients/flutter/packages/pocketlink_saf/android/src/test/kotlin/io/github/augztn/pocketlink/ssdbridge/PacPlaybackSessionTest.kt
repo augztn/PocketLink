@@ -57,6 +57,26 @@ class PacPlaybackSessionTest {
     }
 
     @Test
+    fun passesThroughEverySupportedIntegerPcmEncoding() {
+        for (encodingCode in listOf(2, 3, 4)) {
+            val output = RecordingOutput()
+            val decoder = RecordingDecoder(blocksBeforeEof = 1, encodingCode = encodingCode)
+            val completed = CountDownLatch(1)
+            val session = PacPlaybackSession(
+                output = output,
+                decoderFactory = { decoder },
+                onCompleted = { completed.countDown() },
+            )
+
+            session.start("test-audio")
+            assertTrue(completed.await(2, TimeUnit.SECONDS))
+            assertEquals(encodingCode, output.preparedEncodingCode)
+            assertEquals(1, output.writeCount.get())
+            assertTrue(decoder.closed)
+        }
+    }
+
+    @Test
     fun outputFailureInvalidatesSessionAndClosesDecoder() {
         val output = RecordingOutput().apply { failWrite = true }
         val decoder = RecordingDecoder(blocksBeforeEof = 1)
@@ -114,10 +134,10 @@ class PacPlaybackSessionTest {
 
     private class RecordingDecoder(
         private val blocksBeforeEof: Int,
+        override val encodingCode: Int = 4,
     ) : PacPlaybackDecoder {
         override val sampleRateHz = 48_000
         override val channelCount = 2
-        override val encodingCode = 4
         private var blocksRead = 0
         @Volatile var closed = false
             private set
@@ -138,6 +158,7 @@ class PacPlaybackSessionTest {
         val writeCount = AtomicInteger()
         val prepareCount = AtomicInteger()
         val stopCount = AtomicInteger()
+        @Volatile var preparedEncodingCode = 0
         val writeEntered = CountDownLatch(1)
         val firstWriteEntered = CountDownLatch(1)
         val pauseObserved = CountDownLatch(1)
@@ -151,7 +172,8 @@ class PacPlaybackSessionTest {
         override fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int) {
             assertEquals(48_000, sampleRateHz)
             assertEquals(2, channelCount)
-            assertEquals(4, encodingCode)
+            assertTrue(encodingCode in setOf(2, 3, 4))
+            preparedEncodingCode = encodingCode
             prepareCount.incrementAndGet()
         }
 

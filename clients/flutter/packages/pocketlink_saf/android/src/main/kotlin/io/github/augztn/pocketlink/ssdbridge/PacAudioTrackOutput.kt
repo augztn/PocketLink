@@ -4,16 +4,14 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Build
-import java.io.Closeable
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Android PCM output boundary for PAC.
  *
- * PAC's current Symphonia adapter emits signed 32-bit little-endian PCM.
- * AudioTrack PCM_32BIT is available from API 31; older devices must continue
- * using the existing MPV fallback until PAC has a tested conversion policy.
+ * The backend preserves the decoder's signed little-endian S16, packed S24 or
+ * S32 output. Packed S24 and S32 require Android 12 (API 31) or newer.
  */
 internal class PacAudioTrackOutput : PacPlaybackOutput {
     @Volatile
@@ -21,6 +19,9 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
 
     @Volatile
     private var playing = false
+
+    @Volatile
+    private var activeFrameBytes = 0
 
     private val generation = AtomicLong(0)
 
@@ -42,9 +43,9 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
             "Android AudioTrack rejected the PAC PCM output format ($minimumBytes)."
         }
 
-        val frameBytes = config.channelCount * 4
-        val minimumAligned = ((minimumBytes + frameBytes - 1) / frameBytes) * frameBytes
-        val latencyBufferBytes = config.sampleRateHz / 10 * frameBytes
+        val outputFrameBytes = config.bytesPerFrame
+        val minimumAligned = ((minimumBytes + outputFrameBytes - 1) / outputFrameBytes) * outputFrameBytes
+        val latencyBufferBytes = config.sampleRateHz / 10 * outputFrameBytes
         val bufferBytes = maxOf(minimumAligned * 2, latencyBufferBytes)
 
         val track = AudioTrack.Builder()
@@ -70,6 +71,7 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
             "Android could not initialize the PAC AudioTrack output."
         }
         audioTrack = track
+        activeFrameBytes = outputFrameBytes
         playing = false
         generation.incrementAndGet()
     }
@@ -98,8 +100,9 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
         if (!playing) {
             throw InterruptedException("PAC AudioTrack write paused before output.")
         }
-        val frameBytes = (track.channelCount.coerceAtLeast(1)) * 4
-        require(pcm.remaining() % frameBytes == 0) {
+        val outputFrameBytes = activeFrameBytes
+        check(outputFrameBytes > 0) { "PAC AudioTrack has no active PCM frame format." }
+        require(pcm.remaining() % outputFrameBytes == 0) {
             "PAC PCM block is not aligned to complete output frames."
         }
 
@@ -133,6 +136,7 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
         generation.incrementAndGet()
         val track = audioTrack
         audioTrack = null
+        activeFrameBytes = 0
         if (track != null) {
             runCatching { track.pause() }
             runCatching { track.flush() }
@@ -148,8 +152,12 @@ internal data class PacAudioTrackConfig(
     val sampleRateHz: Int,
     val channelCount: Int,
     val channelMask: Int,
-    val encoding: Int
-)
+    val encoding: Int,
+    val bytesPerSample: Int
+) {
+    val bytesPerFrame: Int
+        get() = channelCount * bytesPerSample
+}
 
 internal object PacAudioTrackFormat {
     fun resolve(
@@ -164,11 +172,14 @@ internal object PacAudioTrackFormat {
         require(channelCount == 1 || channelCount == 2) {
             "PAC AudioTrack currently supports mono and stereo output only."
         }
-        require(encodingCode == 4) {
-            "PAC AudioTrack currently expects signed 32-bit PCM from the native decoder."
+        val (encoding, bytesPerSample, minimumApi, encodingName) = when (encodingCode) {
+            2 -> Quadruple(AudioFormat.ENCODING_PCM_16BIT, 2, 1, "16-bit PCM")
+            3 -> Quadruple(AudioFormat.ENCODING_PCM_24BIT_PACKED, 3, 31, "packed 24-bit PCM")
+            4 -> Quadruple(AudioFormat.ENCODING_PCM_32BIT, 4, 31, "32-bit PCM")
+            else -> throw IllegalArgumentException("PAC does not support PCM encoding code $encodingCode.")
         }
-        check(androidApi >= 31) {
-            "PAC 32-bit PCM output requires Android 12 or newer; use the MPV fallback."
+        check(androidApi >= minimumApi) {
+            "PAC $encodingName output requires Android API $minimumApi or newer."
         }
         return PacAudioTrackConfig(
             sampleRateHz = sampleRateHz,
@@ -178,7 +189,8 @@ internal object PacAudioTrackFormat {
             } else {
                 AudioFormat.CHANNEL_OUT_STEREO
             },
-            encoding = AudioFormat.ENCODING_PCM_32BIT
+            encoding = encoding,
+            bytesPerSample = bytesPerSample
         )
     }
 }

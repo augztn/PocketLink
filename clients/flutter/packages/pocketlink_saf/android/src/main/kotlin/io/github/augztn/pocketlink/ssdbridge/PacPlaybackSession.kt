@@ -57,9 +57,6 @@ internal class PacPlaybackSession(
         stopInternal()
         val opened = decoderFactory(path)
         try {
-            check(opened.encodingCode == PCM_S32_LE) {
-                "PAC currently requires signed 32-bit little-endian decoder output."
-            }
             output.prepare(
                 sampleRateHz = opened.sampleRateHz,
                 channelCount = opened.channelCount,
@@ -131,7 +128,7 @@ internal class PacPlaybackSession(
     override fun close() = stop()
 
     private fun renderLoop(activeDecoder: PacPlaybackDecoder) {
-        // 128 KiB holds 4096 stereo S32 frames, about 85 ms at 48 kHz.
+        // Keep decode blocks bounded; duration depends on the active PCM format.
         val pcm = ByteBuffer.allocateDirect(PCM_BUFFER_BYTES)
         var hasPcm = false
         try {
@@ -203,7 +200,6 @@ internal class PacPlaybackSession(
     }
 
     private companion object {
-        const val PCM_S32_LE = 4
         const val PCM_BUFFER_BYTES = 128 * 1024
         const val STOP_JOIN_TIMEOUT_MS = 2_000L
     }
