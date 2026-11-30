@@ -14,6 +14,8 @@ pub enum AiffError {
     InvalidContainer(&'static str),
     MissingCommonChunk,
     MissingSoundChunk,
+    DuplicateCommonChunk,
+    DuplicateSoundChunk,
     UnsupportedCompression,
     UnsupportedChannels(u16),
     UnsupportedBitDepth(u16),
@@ -28,6 +30,8 @@ impl fmt::Display for AiffError {
             Self::InvalidContainer(reason) => write!(f, "invalid AIFF container: {reason}"),
             Self::MissingCommonChunk => write!(f, "AIFF COMM chunk is missing"),
             Self::MissingSoundChunk => write!(f, "AIFF SSND chunk is missing"),
+            Self::DuplicateCommonChunk => write!(f, "AIFF contains multiple COMM chunks"),
+            Self::DuplicateSoundChunk => write!(f, "AIFF contains multiple SSND chunks"),
             Self::UnsupportedCompression => write!(f, "AIFF compression is not supported; only uncompressed AIFF is accepted"),
             Self::UnsupportedChannels(channels) => write!(f, "unsupported AIFF channel count: {channels}"),
             Self::UnsupportedBitDepth(bits) => write!(f, "unsupported AIFF sample depth: {bits}"),
@@ -67,6 +71,7 @@ impl<'a> AiffPcmSource<'a> {
             if finish > end { return Err(AiffError::Truncated("chunk payload")); }
             match id {
                 b"COMM" => {
+                    if common.is_some() { return Err(AiffError::DuplicateCommonChunk); }
                     if size < 18 { return Err(AiffError::Truncated("COMM chunk")); }
                     let channels = be_u16(file, start)?;
                     let frames = be_u32(file, start + 2)? as u64;
@@ -89,6 +94,7 @@ impl<'a> AiffPcmSource<'a> {
                     common = Some((format, frames));
                 }
                 b"SSND" => {
+                    if sound.is_some() { return Err(AiffError::DuplicateSoundChunk); }
                     if size < 8 { return Err(AiffError::Truncated("SSND chunk")); }
                     let offset = be_u32(file, start)? as usize;
                     let data_start = start.checked_add(8).and_then(|v| v.checked_add(offset))
@@ -99,6 +105,7 @@ impl<'a> AiffPcmSource<'a> {
                 _ => {}
             }
             cursor = finish.checked_add(size & 1).ok_or(AiffError::InvalidContainer("chunk padding overflow"))?;
+            if cursor > end { return Err(AiffError::Truncated("chunk padding")); }
         }
         let (format, declared_frames) = common.ok_or(AiffError::MissingCommonChunk)?;
         let range = sound.ok_or(AiffError::MissingSoundChunk)?;
@@ -160,7 +167,9 @@ fn extended80_to_u32(bytes: &[u8]) -> Result<u32, AiffError> {
     let sign_exp = u16::from_be_bytes([bytes[0], bytes[1]]);
     let exponent = sign_exp & 0x7fff;
     let mantissa = u64::from_be_bytes(bytes[2..10].try_into().map_err(|_| AiffError::UnsupportedSampleRate)?);
-    if sign_exp & 0x8000 != 0 || exponent == 0 || exponent == 0x7fff || mantissa == 0 {
+    if sign_exp & 0x8000 != 0 || exponent == 0 || exponent == 0x7fff
+        || mantissa & (1u64 << 63) == 0
+    {
         return Err(AiffError::UnsupportedSampleRate);
     }
     let shift = exponent as i32 - 16383 - 63;
@@ -173,6 +182,9 @@ fn extended80_to_u32(bytes: &[u8]) -> Result<u32, AiffError> {
         mantissa << shift
     } else {
         let shift = (-shift) as u32;
+        if shift < 64 && (mantissa & ((1u64 << shift) - 1)) != 0 {
+            return Err(AiffError::UnsupportedSampleRate);
+        }
         if shift >= 128 { 0 } else { (mantissa as u128) >> shift }
     };
     let rate = u32::try_from(value).map_err(|_| AiffError::UnsupportedSampleRate)?;
@@ -204,6 +216,15 @@ mod tests {
         assert_eq!(reader.read_frames(&mut out).unwrap(), 1);
         assert_eq!(out, [0x34, 0x12]);
     }
+    #[test]
+    fn rejects_missing_odd_chunk_padding() {
+        let mut bytes = fixture();
+        // Extend the COMM chunk by one byte but omit its required pad byte.
+        bytes.splice(38..38, [0xaa]);
+        bytes[4..8].copy_from_slice(&49u32.to_be_bytes());
+        assert!(matches!(AiffPcmSource::parse(&bytes), Err(AiffError::Truncated("chunk padding"))));
+    }
+
     #[test]
     fn rejects_non_aiff_signature() {
         assert!(matches!(AiffPcmSource::parse(b"RIFFbad!WAVE"), Err(AiffError::InvalidContainer(_))));
