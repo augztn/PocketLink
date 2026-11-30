@@ -74,6 +74,12 @@ A deeper source inspection of Flick's current `rust/` crate shows that it contai
 
 The crate manifest is MIT-compatible at the top-level package and enables `native_audio` and `uac2` by default. It also contains path-based vendored dependencies (including CPAL and codec/processing FFI crates), so integration must account for the complete `rust/` tree rather than copying a few UAC2 files.
 
+A further audit of the live Android path confirms that Flick's Rust engine has a real native direct-USB implementation behind the engine integration: `audio/engine.rs` calls the Android USB backend, while `uac2/android_direct.rs` contains libusb isochronous transfer submission/completion handling, UAC clock negotiation and verification, format/transport selection, stream-loss accounting, hardware volume control and teardown coordination. The Kotlin activity opens the Android USB device, claims the selected audio interfaces, and passes the file descriptor plus claimed interface IDs through JNI. The JNI registration entry point in `rust/src/lib.rs` constructs and registers the native USB device.
+
+Important distinction: `api/uac2_api.rs` still contains public convenience operations whose bodies are placeholders (for example, select/start/stop/volume calls return success or fixed values without performing those operations). PAC must integrate through the actual engine/backend lifecycle and verified native APIs, not treat those convenience functions as implemented controls. The native transport is substantial and coupled to the engine, so a selective extraction requires a dependency and call-graph audit rather than a blind directory copy.
+
+The upstream repository's root `LICENSE` is MIT and names Flick Player Contributors as copyright holders. If PAC incorporates any substantial upstream code, retain that copyright and permission notice alongside PAC's own developer credit to Augztn. Vendored components have their own notices (including CPAL, WavPack, Opus and SoundTouch); each must be audited and preserved independently before redistribution.
+
 ### Revised integration direction
 
 Prefer adapting the complete native Rust audio core as PAC's foundation over independently rebuilding decoder, buffering, DSP and USB subsystems. Keep PocketLink's Flutter UI, queue model and MediaSession integration through a narrow Dart adapter. Do not ship Flick's Flutter UI or application identity.
