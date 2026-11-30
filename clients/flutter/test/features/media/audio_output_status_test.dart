@@ -136,7 +136,10 @@ void main() {
       expect(status.usbDacCandidateName, 'External DAC');
       expect(status.isUsbDac, isFalse);
       expect(status.expectedIsUsbDac, isFalse);
-      expect(status.bitPerfectProfileLabel, 'Not exposed by this Android version');
+      expect(
+        status.bitPerfectProfileLabel,
+        'USB DAC detected; active media route is not confirmed',
+      );
     });
   });
 }
