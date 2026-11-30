@@ -57,6 +57,32 @@ class PacPlaybackSessionTest {
     }
 
     @Test
+    fun seekWhilePausedFlushesPendingPcmAndResumesFromRequestedFrame() {
+        val output = RecordingOutput().apply { pauseFirstWrite = true }
+        val decoder = RecordingDecoder(blocksBeforeEof = 2)
+        val completed = CountDownLatch(1)
+        val session = PacPlaybackSession(
+            output = output,
+            decoderFactory = { decoder },
+            onCompleted = { completed.countDown() },
+        )
+
+        session.start("test-audio")
+        assertTrue(output.firstWriteEntered.await(2, TimeUnit.SECONDS))
+        session.pause()
+        session.seekToFrame(1)
+        session.resume()
+        assertTrue(completed.await(2, TimeUnit.SECONDS))
+
+        assertEquals(1L, decoder.lastSeekFrame)
+        assertEquals(1, output.flushCount.get())
+        assertEquals(2, output.writeAttempts.get())
+        assertEquals(1, output.writeCount.get())
+        assertEquals(PacPlaybackSession.State.COMPLETED, session.state)
+        assertTrue(decoder.closed)
+    }
+
+    @Test
     fun passesThroughEverySupportedIntegerPcmEncoding() {
         for (encodingCode in listOf(2, 3, 4)) {
             val output = RecordingOutput()
@@ -139,6 +165,8 @@ class PacPlaybackSessionTest {
         override val sampleRateHz = 48_000
         override val channelCount = 2
         private var blocksRead = 0
+        @Volatile var lastSeekFrame = -1L
+            private set
         @Volatile var closed = false
             private set
 
@@ -158,6 +186,12 @@ class PacPlaybackSessionTest {
             return byteCount
         }
 
+        override fun seekToFrame(frame: Long) {
+            require(frame in 0..blocksBeforeEof.toLong())
+            lastSeekFrame = frame
+            blocksRead = frame.toInt()
+        }
+
         override fun close() { closed = true }
     }
 
@@ -165,6 +199,7 @@ class PacPlaybackSessionTest {
         val writeCount = AtomicInteger()
         val prepareCount = AtomicInteger()
         val stopCount = AtomicInteger()
+        val flushCount = AtomicInteger()
         @Volatile var preparedEncodingCode = 0
         @Volatile var preparedChannelCount = 0
         val writeEntered = CountDownLatch(1)
@@ -221,6 +256,8 @@ class PacPlaybackSessionTest {
             writeCount.incrementAndGet()
             return bytes
         }
+
+        override fun flush() { flushCount.incrementAndGet() }
 
         override fun stop() {
             stopCount.incrementAndGet()
