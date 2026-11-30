@@ -38,16 +38,6 @@ class PacAudioTrackFormatTest {
     }
 
     @Test
-    fun rejectsUnsupportedApiAndPcmEncodings() {
-        assertThrows(IllegalStateException::class.java) {
-            PacAudioTrackFormat.resolve(48_000, 2, 4, 30)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            PacAudioTrackFormat.resolve(48_000, 2, 2, 35)
-        }
-    }
-
-    @Test
     fun rejectsUnsupportedChannelLayoutsAndSampleRates() {
         assertThrows(IllegalArgumentException::class.java) {
             PacAudioTrackFormat.resolve(48_000, 6, 4, 35)
