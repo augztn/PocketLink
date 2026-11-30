@@ -33,7 +33,7 @@ pub enum WavError {
     InvalidBlockAlign { expected: u16, actual: u16 },
     InvalidByteRate { expected: u32, actual: u32 },
     EmptyPcmData,
-    PartialPcmFrame { data_bytes: usize, frame_bytes: usize },
+    PartialPcmFrame { data_bytes: u64, frame_bytes: usize },
     InvalidPcmFormat(PcmFormatError),
     Io(String),
 }
@@ -167,7 +167,7 @@ impl<'a> WavPcmSource<'a> {
             .map_err(WavError::InvalidPcmFormat)?;
         if pcm_data.len() % frame_bytes != 0 {
             return Err(WavError::PartialPcmFrame {
-                data_bytes: pcm_data.len(),
+                data_bytes: pcm_data.len() as u64,
                 frame_bytes,
             });
         }
@@ -394,7 +394,7 @@ impl<R: Read + Seek> SeekableWavReader<R> {
             .map_err(WavError::InvalidPcmFormat)?;
         if data_bytes % frame_bytes as u64 != 0 {
             return Err(WavError::PartialPcmFrame {
-                data_bytes: usize::try_from(data_bytes).unwrap_or(usize::MAX),
+                data_bytes,
                 frame_bytes,
             });
         }
@@ -829,6 +829,54 @@ mod tests {
             Err(PcmPumpError::FormatMismatch)
         );
         assert_eq!(source.position_frames(), 0);
+    }
+
+
+
+    #[test]
+    fn seekable_wav_reader_streams_without_loading_pcm_payload() {
+        use crate::source::PcmSource;
+        use std::io::Cursor;
+
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 96_000, 24));
+        let samples: Vec<u8> = (0..60).collect();
+        let file = wave(&[fmt, chunk(b"data", &samples)]);
+        let mut reader = SeekableWavReader::open(Cursor::new(file)).unwrap();
+
+        assert_eq!(reader.format().sample_rate_hz, 96_000);
+        assert_eq!(reader.total_frames(), 10);
+
+        let mut first = [0; 18];
+        assert_eq!(reader.read_frames(&mut first).unwrap(), 3);
+        assert_eq!(&first, &samples[..18]);
+        assert_eq!(reader.position_frames(), 3);
+
+        reader.seek_frame(8).unwrap();
+        let mut tail = [0; 18];
+        assert_eq!(reader.read_frames(&mut tail).unwrap(), 2);
+        assert_eq!(&tail[..12], &samples[48..]);
+        assert_eq!(reader.position_frames(), 10);
+        assert_eq!(reader.read_frames(&mut tail).unwrap(), 0);
+    }
+
+    #[test]
+    fn seekable_wav_reader_rejects_invalid_destination_and_seek() {
+        use crate::source::{PcmSource, PcmSourceError};
+        use std::io::Cursor;
+
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 16));
+        let file = wave(&[fmt, chunk(b"data", &[0; 8])]);
+        let mut reader = SeekableWavReader::open(Cursor::new(file)).unwrap();
+        let mut partial = [0; 3];
+
+        assert!(matches!(
+            reader.read_frames(&mut partial),
+            Err(PcmSourceError::InvalidDestination(PcmFormatError::PartialFrame { .. }))
+        ));
+        assert_eq!(
+            reader.seek_frame(3),
+            Err(PcmSourceError::SeekOutOfRange { requested_frame: 3, total_frames: 2 })
+        );
     }
 
 
