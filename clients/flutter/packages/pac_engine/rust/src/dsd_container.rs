@@ -670,8 +670,14 @@ mod tests {
     #[test]
     fn rejects_partial_dstc_checksum_sets() {
         let mut bytes = dsdiff_fixture(b"DST ");
-        let dst_chunk = bytes.windows(4).rposition(|window| window == b"DST ").unwrap();
-        let frame_chunk = bytes.windows(4).position(|window| window == b"DSTF").unwrap();
+        let dst_chunk = bytes
+            .windows(4)
+            .rposition(|window| window == b"DST ")
+            .unwrap();
+        let frame_chunk = bytes
+            .windows(4)
+            .position(|window| window == b"DSTF")
+            .unwrap();
         let crc_chunk = [
             b'D', b'S', b'T', b'C', 0, 0, 0, 0, 0, 0, 0, 4, 0x12, 0x34, 0x56, 0x78,
         ];
