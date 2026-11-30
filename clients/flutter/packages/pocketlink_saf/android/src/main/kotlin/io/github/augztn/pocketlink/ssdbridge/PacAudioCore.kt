@@ -144,6 +144,7 @@ class PacAndroidAudioTrackBackend : PacPcmOutputBackend {
     override fun write(buffer: ByteBuffer) {
         val current = checkNotNull(track) { "PAC output has not been started." }
         val format = checkNotNull(activeFormat)
+        require(buffer.isDirect) { "PAC PCM output requires a direct ByteBuffer." }
         format.validateBuffer(buffer)
         while (buffer.hasRemaining()) {
             val written = current.write(
