@@ -356,7 +356,8 @@ mod tests {
     fn parses_extensible_51_channel_layout() {
         let fmt = chunk(b"fmt ", &extensible_fmt(6, 48_000, 16, 0x3f));
         let data = chunk(b"data", &[0; 12]);
-        let parsed = WavPcmSource::parse(&wave(&[fmt, data])).unwrap();
+        let file = wave(&[fmt, data]);
+        let parsed = WavPcmSource::parse(&file).unwrap();
         assert_eq!(parsed.format().channel_layout, ChannelLayout::Surround5_1);
         assert_eq!(parsed.frame_count(), 1);
     }
@@ -366,7 +367,8 @@ mod tests {
         let data = chunk(b"data", &[0; 4]);
         let junk = chunk(b"JUNK", &[1, 2, 3]);
         let fmt = chunk(b"fmt ", &pcm_fmt(2, 44_100, 16));
-        let parsed = WavPcmSource::parse(&wave(&[data, junk, fmt])).unwrap();
+        let file = wave(&[data, junk, fmt]);
+        let parsed = WavPcmSource::parse(&file).unwrap();
         assert_eq!(parsed.frame_count(), 1);
         assert_eq!(parsed.format().sample_rate_hz, 44_100);
     }
