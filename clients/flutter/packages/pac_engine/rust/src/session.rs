@@ -77,7 +77,7 @@ impl<S: PcmSource> PcmProcessingWorker<S> {
         let mut low = 0usize;
         let mut high = pipeline.max_input_frames();
         while low < high {
-            let mid = low + (high - low + 1) / 2;
+            let mid = low + (high - low).div_ceil(2);
             let bytes = mid.checked_mul(in_frame).ok_or(PcmWorkerError::SizeOverflow)?;
             if pipeline.max_output_capacity_bytes(bytes)? <= capacity { low = mid; }
             else { high = mid - 1; }
@@ -124,7 +124,7 @@ impl<S: PcmSource> PcmProcessingWorker<S> {
         let mut low = 0usize;
         let mut high = self.max_frames;
         while low < high {
-            let mid = low + (high - low + 1) / 2;
+            let mid = low + (high - low).div_ceil(2);
             let bytes = mid.checked_mul(frame_bytes).ok_or(PcmWorkerError::SizeOverflow)?;
             if self.pipeline.max_output_capacity_bytes(bytes)? <= available { low = mid; }
             else { high = mid - 1; }
