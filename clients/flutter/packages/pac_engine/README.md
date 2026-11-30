@@ -12,11 +12,14 @@ PAC is PocketLink's independent native audio-core project. Its Rust decoder and 
 - Fixed-capacity SPSC byte queue using rtrb; transfers avoid queue-side allocations.
 - Specialized RIFF/WAVE PCM reader and seekable reader for S16, packed S24 and S32 integer PCM, with structural validation.
 - Specialized AIFF integer PCM reader.
-- Symphonia 0.6.1 decoder adapter for enabled AAC-LC, ADPCM, ALAC, FLAC, MP3, PCM and Vorbis codec families and enabled WAV, AIFF, OGG and ISO/MP4 containers. Opus, WavPack and DSD are not enabled.
+- Symphonia 0.6.1 decoder adapter for enabled AAC-LC, ADPCM, ALAC, FLAC, MP3, PCM and Vorbis codec families and enabled WAV, AIFF, OGG and ISO/MP4 containers. Opus and WavPack are not enabled; DSD is handled by the separate PAC DSD path, not by Symphonia.
 - Symphonia adapter accepts positioned mono/stereo, emits S32LE PCM, and treats missing duration metadata as unknown. Integer samples are extended to 32-bit; floating samples are quantized.
 - Capability-based RAW, Adaptive and Custom format planning. RAW rejects conversion; Adaptive preserves the source format when supported and otherwise makes conversions explicit; Custom requires explicit permission for each conversion.
 - Integer PCM decode/encode conversion, saturation and clipping reporting, and opt-in deterministic TPDF dither.
 - Stateful bounded polyphase sinc resampling with chunk continuity, anti-alias cutoff for downsampling, and end-of-stream tail draining.
+- DSF and DSDIFF/DFF container parsing, including uncompressed DSD payload layout, DST frame extraction, frame-rate checks and optional DSDIFF DSTC CRC metadata.
+- DSD-to-PCM FIR conversion for uncompressed DSD, plus a bounded streaming converter for decoded DSD chunks.
+- DST frame decoding with bounded one-frame scratch storage, optional decoded-frame CRC verification, and incremental DST-to-PCM streaming. Current end-to-end DST tests use synthetic plain/uncompressed DST frames; real arithmetic-coded compressed DST fixture interoperability is not yet validated.
 - Bounded producer-worker processing pipeline, source reader, SPSC queue and session epoch/cancellation checks. Queue backpressure is preflighted before source consumption, and stale workers are prevented from publishing.
 - Streaming reader entry points accept seekable media readers without requiring whole-file loading. The byte-slice convenience entry point may copy compressed input into memory.
 - Android JNI decoder bridge is implemented and the Rust shared library is built for Android ARM64. Native reads write decoded PCM into caller-owned direct ByteBuffers; PCM does not cross the Flutter/Dart boundary.
@@ -28,7 +31,8 @@ PAC is PocketLink's independent native audio-core project. Its Rust decoder and 
 
 PAC is **not yet a production playback replacement**. The Android JNI decoder and AudioTrack playback session are present, but the current Kotlin session is a validation path—not the final PAC runtime. In particular:
 
-- The Kotlin playback session currently connects decoder PCM directly to AudioTrack; it does not yet execute the Rust format planner, DSP pipeline, SPSC queue or producer-worker graph.
+- The Kotlin playback session currently connects the Symphonia decoder PCM directly to AudioTrack; it does not yet execute the Rust format planner, DSP pipeline, SPSC queue or producer-worker graph.
+- DSDIFF parsing currently consumes a byte slice, and the DSD/DST path is not exposed through the Android JNI decoder bridge. A seekable, bounded-memory DSDIFF source/parser and JNI integration are required before DSD/DST playback can be exercised in the Android session.
 - No Flutter playback-control bridge routes the existing production queue/player API through PAC. MPV remains the production engine.
 - Production scheduler ownership, route changes, transactional backend handoff and recovery remain incomplete.
 - PAC does not yet have full audio-focus, foreground/background playback, notification/MediaSession and interruption parity with the current player.
