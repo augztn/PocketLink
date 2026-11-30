@@ -11,6 +11,83 @@ use jni::JNIEnv;
 use std::fs::File;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
+use std::io::{Read, Seek, SeekFrom};
+use std::os::fd::FromRawFd;
+use symphonia::core::io::MediaSource;
+
+struct BoundedFdSource {
+    file: File,
+    start: u64,
+    length: u64,
+    position: u64,
+}
+
+impl BoundedFdSource {
+    fn new(mut file: File, offset: u64, length: i64) -> Result<Self, String> {
+        let file_end = file
+            .seek(SeekFrom::End(0))
+            .map_err(|error| format!("PAC requires a seekable file descriptor: {error}"))?;
+        if offset > file_end {
+            return Err("PAC file descriptor offset exceeds the source length.".into());
+        }
+        let bounded_length = if length == -1 {
+            file_end - offset
+        } else {
+            let length = u64::try_from(length)
+                .map_err(|_| "PAC file descriptor length must be non-negative or unknown.".to_string())?;
+            let end = offset.checked_add(length)
+                .ok_or_else(|| "PAC file descriptor range overflow.".to_string())?;
+            if end > file_end {
+                return Err("PAC file descriptor range exceeds the source length.".into());
+            }
+            length
+        };
+        file.seek(SeekFrom::Start(offset))
+            .map_err(|error| format!("PAC could not position the file descriptor: {error}"))?;
+        Ok(Self { file, start: offset, length: bounded_length, position: 0 })
+    }
+}
+
+impl Read for BoundedFdSource {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        if self.position >= self.length || buffer.is_empty() {
+            return Ok(0);
+        }
+        let remaining = (self.length - self.position).min(buffer.len() as u64) as usize;
+        let read = self.file.read(&mut buffer[..remaining])?;
+        self.position += read as u64;
+        Ok(read)
+    }
+}
+
+impl Seek for BoundedFdSource {
+    fn seek(&mut self, from: SeekFrom) -> std::io::Result<u64> {
+        let target = match from {
+            SeekFrom::Start(position) => i128::from(position),
+            SeekFrom::Current(delta) => i128::from(self.position) + i128::from(delta),
+            SeekFrom::End(delta) => i128::from(self.length) + i128::from(delta),
+        };
+        if target < 0 || target > i128::from(self.length) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "seek is outside the bounded PAC source",
+            ));
+        }
+        let position = target as u64;
+        let absolute = self.start.checked_add(position).ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "PAC source offset overflow")
+        })?;
+        self.file.seek(SeekFrom::Start(absolute))?;
+        self.position = position;
+        Ok(position)
+    }
+}
+
+impl MediaSource for BoundedFdSource {
+    fn is_seekable(&self) -> bool { true }
+    fn byte_len(&self) -> Option<u64> { Some(self.length) }
+}
+
 struct DecoderHandle {
     source: crate::decoder::AudioSource<'static>,
 }
@@ -77,6 +154,37 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
                 &mut env,
                 "PAC native decoder failed while opening the file.",
             );
+            0
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOpenFd(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    fd: jint,
+    offset: jlong,
+    length: jlong,
+) -> jlong {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<jlong, String> {
+        if fd < 0 {
+            return Err("PAC received an invalid file descriptor.".into());
+        }
+        // Ownership transfers from ParcelFileDescriptor.detachFd() to this call.
+        let file = unsafe { File::from_raw_fd(fd) };
+        let offset = u64::try_from(offset)
+            .map_err(|_| "PAC file descriptor offset must be non-negative.".to_string())?;
+        let source = BoundedFdSource::new(file, offset, length)?;
+        let source = open_audio_reader(source)
+            .map_err(|error| format!("PAC could not decode this file descriptor: {error}"))?;
+        Ok(Box::into_raw(Box::new(DecoderHandle { source })) as jlong)
+    }));
+    match result {
+        Ok(Ok(handle)) => handle,
+        Ok(Err(error)) => { throw(&mut env, error); 0 }
+        Err(_) => {
+            throw(&mut env, "PAC native decoder failed while opening the file descriptor.");
             0
         }
     }
