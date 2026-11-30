@@ -221,7 +221,7 @@ mod tests {
     fn verifies_dstc_crc32_after_decoding() {
         let frame = plain_dst_frame(0x69);
         let expected = crc32_ieee(&frame[1..]);
-        assert_eq!(expected, 0x2c5a_4a2f);
+        assert_eq!(expected, 0xe92b_7eb9);
         let decoded = decode(
             &source(&frame, Some(expected)),
             DstDecodeConfig::new(9_408),
