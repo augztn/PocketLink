@@ -126,9 +126,15 @@ impl fmt::Display for DstPcmStreamError {
             Self::StreamFinalized => write!(f, "DST PCM stream has already been finalized"),
             Self::StreamFailed => write!(f, "DST PCM stream cannot continue after a frame failure"),
             Self::TooManyFrames { maximum } => {
-                write!(f, "DST PCM stream already processed its {maximum} expected frames")
+                write!(
+                    f,
+                    "DST PCM stream already processed its {maximum} expected frames"
+                )
             }
-            Self::IncompleteFrameSequence { expected, processed } => write!(
+            Self::IncompleteFrameSequence {
+                expected,
+                processed,
+            } => write!(
                 f,
                 "DST PCM stream has processed {processed} of {expected} expected frames"
             ),

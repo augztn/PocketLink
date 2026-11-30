@@ -56,12 +56,16 @@ impl fmt::Display for DsdiffStreamError {
             Self::InvalidChunk(part) => write!(f, "invalid DSDIFF chunk: {part}"),
             Self::UnsupportedCompression(id) => write!(f, "unsupported DSDIFF compression: {id:?}"),
             Self::InvalidFormat(part) => write!(f, "unsupported DSDIFF format: {part}"),
-            Self::FrameIndexOutOfRange(index) => write!(f, "DST frame index {index} is out of range"),
+            Self::FrameIndexOutOfRange(index) => {
+                write!(f, "DST frame index {index} is out of range")
+            }
             Self::FrameBufferTooSmall { required, actual } => write!(
-                f, "DST frame buffer has {actual} bytes; {required} bytes are required"
+                f,
+                "DST frame buffer has {actual} bytes; {required} bytes are required"
             ),
             Self::TooManyFrames { declared, maximum } => write!(
-                f, "DSDIFF declares {declared} DST frames; configured maximum is {maximum}"
+                f,
+                "DSDIFF declares {declared} DST frames; configured maximum is {maximum}"
             ),
             Self::SizeOverflow => write!(f, "DSDIFF offset or size overflow"),
             Self::AllocationFailed => write!(f, "could not allocate bounded DST frame index"),
@@ -71,12 +75,17 @@ impl fmt::Display for DsdiffStreamError {
 
 impl std::error::Error for DsdiffStreamError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self { Self::Io(error) => Some(error), _ => None }
+        match self {
+            Self::Io(error) => Some(error),
+            _ => None,
+        }
     }
 }
 
 impl From<io::Error> for DsdiffStreamError {
-    fn from(error: io::Error) -> Self { Self::Io(error) }
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,7 +95,11 @@ pub struct DsdiffStreamConfig {
 }
 
 impl Default for DsdiffStreamConfig {
-    fn default() -> Self { Self { max_dst_frames: 1_000_000 } }
+    fn default() -> Self {
+        Self {
+            max_dst_frames: 1_000_000,
+        }
+    }
 }
 
 pub struct DsdiffStream<R> {
@@ -104,7 +117,9 @@ impl<R: Read + Seek> DsdiffStream<R> {
         config: DsdiffStreamConfig,
     ) -> Result<Self, DsdiffStreamError> {
         let file_length = reader.seek(SeekFrom::End(0))?;
-        if file_length < 16 { return Err(DsdiffStreamError::Truncated("FRM8 header")); }
+        if file_length < 16 {
+            return Err(DsdiffStreamError::Truncated("FRM8 header"));
+        }
         reader.seek(SeekFrom::Start(0))?;
         let mut header = [0u8; 16];
         reader.read_exact(&mut header)?;
@@ -112,7 +127,9 @@ impl<R: Read + Seek> DsdiffStream<R> {
             return Err(DsdiffStreamError::InvalidSignature);
         }
         let form_size = u64::from_be_bytes(header[4..12].try_into().unwrap());
-        let form_end = 12u64.checked_add(form_size).ok_or(DsdiffStreamError::SizeOverflow)?;
+        let form_end = 12u64
+            .checked_add(form_size)
+            .ok_or(DsdiffStreamError::SizeOverflow)?;
         if form_size < 4 || form_end > file_length {
             return Err(DsdiffStreamError::Truncated("FRM8 form"));
         }
@@ -130,15 +147,23 @@ impl<R: Read + Seek> DsdiffStream<R> {
                 read_chunk_header(&mut reader, offset, form_end, "top-level chunk")?;
             match &id {
                 b"PROP" => {
-                    if payload_end - payload_start < 4 { return Err(DsdiffStreamError::InvalidChunk("PROP SND form")); }
+                    if payload_end - payload_start < 4 {
+                        return Err(DsdiffStreamError::InvalidChunk("PROP SND form"));
+                    }
                     reader.seek(SeekFrom::Start(payload_start))?;
                     let mut snd = [0; 4];
                     reader.read_exact(&mut snd)?;
-                    if &snd != b"SND " { return Err(DsdiffStreamError::InvalidChunk("PROP is not SND")); }
+                    if &snd != b"SND " {
+                        return Err(DsdiffStreamError::InvalidChunk("PROP is not SND"));
+                    }
                     let mut property_offset = payload_start + 4;
                     while property_offset < payload_end {
-                        let (property_id, start, end, property_next) =
-                            read_chunk_header(&mut reader, property_offset, payload_end, "property")?;
+                        let (property_id, start, end, property_next) = read_chunk_header(
+                            &mut reader,
+                            property_offset,
+                            payload_end,
+                            "property",
+                        )?;
                         let property_length = end - start;
                         match &property_id {
                             b"FS  " if property_length >= 4 => {
@@ -178,7 +203,12 @@ impl<R: Read + Seek> DsdiffStream<R> {
                     if compression != Some(DsdiffCompression::Dst) || data.is_some() {
                         return Err(DsdiffStreamError::InvalidChunk("DST payload/compression"));
                     }
-                    let (rate, frames) = index_dst_frames(&mut reader, payload_start, payload_end, config.max_dst_frames)?;
+                    let (rate, frames) = index_dst_frames(
+                        &mut reader,
+                        payload_start,
+                        payload_end,
+                        config.max_dst_frames,
+                    )?;
                     dst_frame_rate = Some(rate);
                     dst_frames = frames;
                     data = Some((payload_start, payload_end - payload_start));
@@ -191,34 +221,64 @@ impl<R: Read + Seek> DsdiffStream<R> {
         let sample_rate_hz = sample_rate.ok_or(DsdiffStreamError::InvalidFormat("missing FS"))?;
         let channels = channels.ok_or(DsdiffStreamError::InvalidFormat("missing CHNL"))?;
         if !(1..=8).contains(&channels) || sample_rate_hz == 0 {
-            return Err(DsdiffStreamError::InvalidFormat("channel count or sample rate"));
+            return Err(DsdiffStreamError::InvalidFormat(
+                "channel count or sample rate",
+            ));
         }
         let compression = compression.ok_or(DsdiffStreamError::InvalidFormat("missing CMPR"))?;
-        let (data_offset, data_length) = data.ok_or(DsdiffStreamError::InvalidFormat("missing audio data"))?;
+        let (data_offset, data_length) =
+            data.ok_or(DsdiffStreamError::InvalidFormat("missing audio data"))?;
         if compression == DsdiffCompression::Dsd && data_length % u64::from(channels) != 0 {
-            return Err(DsdiffStreamError::InvalidFormat("interleaved DSD payload length"));
+            return Err(DsdiffStreamError::InvalidFormat(
+                "interleaved DSD payload length",
+            ));
         }
         let sample_count_per_channel = if compression == DsdiffCompression::Dsd {
-            Some((data_length / u64::from(channels)).checked_mul(8).ok_or(DsdiffStreamError::SizeOverflow)?)
-        } else { None };
+            Some(
+                (data_length / u64::from(channels))
+                    .checked_mul(8)
+                    .ok_or(DsdiffStreamError::SizeOverflow)?,
+            )
+        } else {
+            None
+        };
 
         Ok(Self {
             reader,
             info: DsdiffStreamInfo {
-                sample_rate_hz, channels, compression, data_offset, data_length,
-                sample_count_per_channel, dst_frame_rate, dst_frames,
+                sample_rate_hz,
+                channels,
+                compression,
+                data_offset,
+                data_length,
+                sample_count_per_channel,
+                dst_frame_rate,
+                dst_frames,
             },
         })
     }
 
-    pub fn info(&self) -> &DsdiffStreamInfo { &self.info }
+    pub fn info(&self) -> &DsdiffStreamInfo {
+        &self.info
+    }
 
     /// Read a single indexed DSTF payload into caller-owned memory.
     /// The buffer is not resized or allocated by this method.
-    pub fn read_dst_frame_into(&mut self, index: usize, output: &mut [u8]) -> Result<usize, DsdiffStreamError> {
-        let frame = *self.info.dst_frames.get(index).ok_or(DsdiffStreamError::FrameIndexOutOfRange(index))?;
+    pub fn read_dst_frame_into(
+        &mut self,
+        index: usize,
+        output: &mut [u8],
+    ) -> Result<usize, DsdiffStreamError> {
+        let frame = *self
+            .info
+            .dst_frames
+            .get(index)
+            .ok_or(DsdiffStreamError::FrameIndexOutOfRange(index))?;
         if output.len() < frame.length {
-            return Err(DsdiffStreamError::FrameBufferTooSmall { required: frame.length, actual: output.len() });
+            return Err(DsdiffStreamError::FrameBufferTooSmall {
+                required: frame.length,
+                actual: output.len(),
+            });
         }
         self.reader.seek(SeekFrom::Start(frame.offset))?;
         self.reader.read_exact(&mut output[..frame.length])?;
@@ -227,28 +287,46 @@ impl<R: Read + Seek> DsdiffStream<R> {
 }
 
 fn read_chunk_header<R: Read + Seek>(
-    reader: &mut R, offset: u64, parent_end: u64, label: &'static str,
+    reader: &mut R,
+    offset: u64,
+    parent_end: u64,
+    label: &'static str,
 ) -> Result<([u8; 4], u64, u64, u64), DsdiffStreamError> {
-    if parent_end.saturating_sub(offset) < 12 { return Err(DsdiffStreamError::Truncated(label)); }
+    if parent_end.saturating_sub(offset) < 12 {
+        return Err(DsdiffStreamError::Truncated(label));
+    }
     reader.seek(SeekFrom::Start(offset))?;
     let mut header = [0u8; 12];
     reader.read_exact(&mut header)?;
     let mut id = [0u8; 4];
     id.copy_from_slice(&header[..4]);
     let size = u64::from_be_bytes(header[4..12].try_into().unwrap());
-    let start = offset.checked_add(12).ok_or(DsdiffStreamError::SizeOverflow)?;
-    let end = start.checked_add(size).ok_or(DsdiffStreamError::SizeOverflow)?;
-    let next = end.checked_add(size & 1).ok_or(DsdiffStreamError::SizeOverflow)?;
-    if next > parent_end { return Err(DsdiffStreamError::Truncated(label)); }
+    let start = offset
+        .checked_add(12)
+        .ok_or(DsdiffStreamError::SizeOverflow)?;
+    let end = start
+        .checked_add(size)
+        .ok_or(DsdiffStreamError::SizeOverflow)?;
+    let next = end
+        .checked_add(size & 1)
+        .ok_or(DsdiffStreamError::SizeOverflow)?;
+    if next > parent_end {
+        return Err(DsdiffStreamError::Truncated(label));
+    }
     Ok((id, start, end, next))
 }
 
 fn index_dst_frames<R: Read + Seek>(
-    reader: &mut R, start: u64, end: u64, maximum: usize,
+    reader: &mut R,
+    start: u64,
+    end: u64,
+    maximum: usize,
 ) -> Result<(u16, Vec<DstFrameLocation>), DsdiffStreamError> {
     let (id, frte_start, frte_end, next) = read_chunk_header(reader, start, end, "DST FRTE")?;
     if &id != b"FRTE" || frte_end - frte_start != 6 {
-        return Err(DsdiffStreamError::InvalidChunk("FRTE must be first and six bytes"));
+        return Err(DsdiffStreamError::InvalidChunk(
+            "FRTE must be first and six bytes",
+        ));
     }
     reader.seek(SeekFrom::Start(frte_start))?;
     let mut frte = [0u8; 6];
@@ -262,36 +340,58 @@ fn index_dst_frames<R: Read + Seek>(
         return Err(DsdiffStreamError::TooManyFrames { declared, maximum });
     }
     let mut frames = Vec::new();
-    frames.try_reserve_exact(declared as usize).map_err(|_| DsdiffStreamError::AllocationFailed)?;
+    frames
+        .try_reserve_exact(declared as usize)
+        .map_err(|_| DsdiffStreamError::AllocationFailed)?;
     let mut offset = next;
     while offset < end {
         let (id, payload_start, payload_end, chunk_next) =
             read_chunk_header(reader, offset, end, "DST local chunk")?;
-        let length = usize::try_from(payload_end - payload_start).map_err(|_| DsdiffStreamError::SizeOverflow)?;
+        let length = usize::try_from(payload_end - payload_start)
+            .map_err(|_| DsdiffStreamError::SizeOverflow)?;
         match &id {
             b"DSTF" => {
                 if length == 0 || frames.len() >= declared as usize {
                     return Err(DsdiffStreamError::InvalidChunk("DSTF count or size"));
                 }
-                frames.push(DstFrameLocation { offset: payload_start, length, expected_crc32: None });
+                frames.push(DstFrameLocation {
+                    offset: payload_start,
+                    length,
+                    expected_crc32: None,
+                });
             }
             b"DSTC" => {
-                if length != 4 { return Err(DsdiffStreamError::InvalidChunk("DSTC size")); }
-                let frame = frames.last_mut().ok_or(DsdiffStreamError::InvalidChunk("DSTC without DSTF"))?;
-                if frame.expected_crc32.is_some() { return Err(DsdiffStreamError::InvalidChunk("duplicate DSTC")); }
+                if length != 4 {
+                    return Err(DsdiffStreamError::InvalidChunk("DSTC size"));
+                }
+                let frame = frames
+                    .last_mut()
+                    .ok_or(DsdiffStreamError::InvalidChunk("DSTC without DSTF"))?;
+                if frame.expected_crc32.is_some() {
+                    return Err(DsdiffStreamError::InvalidChunk("duplicate DSTC"));
+                }
                 let crc = read_u32(reader, payload_start)?;
                 frame.expected_crc32 = Some(crc);
             }
-            _ => return Err(DsdiffStreamError::InvalidChunk("unsupported DST local chunk")),
+            _ => {
+                return Err(DsdiffStreamError::InvalidChunk(
+                    "unsupported DST local chunk",
+                ))
+            }
         }
         offset = chunk_next;
     }
     if frames.len() != declared as usize {
         return Err(DsdiffStreamError::InvalidChunk("DST frame count mismatch"));
     }
-    let crc_count = frames.iter().filter(|frame| frame.expected_crc32.is_some()).count();
+    let crc_count = frames
+        .iter()
+        .filter(|frame| frame.expected_crc32.is_some())
+        .count();
     if crc_count != 0 && crc_count != frames.len() {
-        return Err(DsdiffStreamError::InvalidChunk("incomplete DSTC checksum set"));
+        return Err(DsdiffStreamError::InvalidChunk(
+            "incomplete DSTC checksum set",
+        ));
     }
     Ok((rate, frames))
 }
@@ -319,21 +419,36 @@ mod tests {
         out.extend_from_slice(id);
         out.extend_from_slice(&(payload.len() as u64).to_be_bytes());
         out.extend_from_slice(payload);
-        if payload.len() & 1 != 0 { out.push(0); }
+        if payload.len() & 1 != 0 {
+            out.push(0);
+        }
     }
 
     fn fixture(compression: &[u8; 4], audio: &[u8]) -> Vec<u8> {
         let mut props = Vec::new();
         props.extend_from_slice(b"SND ");
-        let mut fs = Vec::new(); fs.extend_from_slice(&2_822_400u32.to_be_bytes());
+        let mut fs = Vec::new();
+        fs.extend_from_slice(&2_822_400u32.to_be_bytes());
         chunk(b"FS  ", &fs, &mut props);
-        let mut ch = Vec::new(); ch.extend_from_slice(&2u16.to_be_bytes()); ch.extend_from_slice(&[b'L'; 4]); ch.extend_from_slice(&[b'R'; 4]);
+        let mut ch = Vec::new();
+        ch.extend_from_slice(&2u16.to_be_bytes());
+        ch.extend_from_slice(&[b'L'; 4]);
+        ch.extend_from_slice(&[b'R'; 4]);
         chunk(b"CHNL", &ch, &mut props);
-        let mut cmpr = compression.to_vec(); cmpr.push(0);
+        let mut cmpr = compression.to_vec();
+        cmpr.push(0);
         chunk(b"CMPR", &cmpr, &mut props);
         let mut body = Vec::new();
         chunk(b"PROP", &props, &mut body);
-        chunk(if compression == b"DSD " { b"DSD " } else { b"DST " }, audio, &mut body);
+        chunk(
+            if compression == b"DSD " {
+                b"DSD "
+            } else {
+                b"DST "
+            },
+            audio,
+            &mut body,
+        );
         let mut file = Vec::new();
         file.extend_from_slice(b"FRM8");
         file.extend_from_slice(&((4 + body.len()) as u64).to_be_bytes());
@@ -344,11 +459,13 @@ mod tests {
 
     fn dst_payload() -> Vec<u8> {
         let mut dst = Vec::new();
-        let mut frte = Vec::new(); frte.extend_from_slice(&2u32.to_be_bytes()); frte.extend_from_slice(&75u16.to_be_bytes());
+        let mut frte = Vec::new();
+        frte.extend_from_slice(&2u32.to_be_bytes());
+        frte.extend_from_slice(&75u16.to_be_bytes());
         chunk(b"FRTE", &frte, &mut dst);
-        chunk(b"DSTF", &[1,2,3], &mut dst);
+        chunk(b"DSTF", &[1, 2, 3], &mut dst);
         chunk(b"DSTC", &0x12345678u32.to_be_bytes(), &mut dst);
-        chunk(b"DSTF", &[4,5,6,7], &mut dst);
+        chunk(b"DSTF", &[4, 5, 6, 7], &mut dst);
         chunk(b"DSTC", &0x87654321u32.to_be_bytes(), &mut dst);
         dst
     }
@@ -362,8 +479,11 @@ mod tests {
         assert_eq!(stream.info().dst_frames[0].expected_crc32, Some(0x12345678));
         let mut frame = [0; 4];
         assert_eq!(stream.read_dst_frame_into(1, &mut frame).unwrap(), 4);
-        assert_eq!(&frame, &[4,5,6,7]);
-        assert!(matches!(stream.read_dst_frame_into(2, &mut frame), Err(DsdiffStreamError::FrameIndexOutOfRange(2))));
+        assert_eq!(&frame, &[4, 5, 6, 7]);
+        assert!(matches!(
+            stream.read_dst_frame_into(2, &mut frame),
+            Err(DsdiffStreamError::FrameIndexOutOfRange(2))
+        ));
     }
 
     #[test]
@@ -377,22 +497,40 @@ mod tests {
     #[test]
     fn rejects_declared_dst_frame_count_above_configured_bound() {
         let mut dst = Vec::new();
-        let mut frte = Vec::new(); frte.extend_from_slice(&100u32.to_be_bytes()); frte.extend_from_slice(&75u16.to_be_bytes());
+        let mut frte = Vec::new();
+        frte.extend_from_slice(&100u32.to_be_bytes());
+        frte.extend_from_slice(&75u16.to_be_bytes());
         chunk(b"FRTE", &frte, &mut dst);
         let file = fixture(b"DST ", &dst);
-        let result = DsdiffStream::open_with_config(Cursor::new(file), DsdiffStreamConfig { max_dst_frames: 10 });
-        assert!(matches!(result, Err(DsdiffStreamError::TooManyFrames { declared: 100, maximum: 10 })));
+        let result = DsdiffStream::open_with_config(
+            Cursor::new(file),
+            DsdiffStreamConfig { max_dst_frames: 10 },
+        );
+        assert!(matches!(
+            result,
+            Err(DsdiffStreamError::TooManyFrames {
+                declared: 100,
+                maximum: 10
+            })
+        ));
     }
 
     #[test]
     fn rejects_partial_dstc_checksum_sets() {
         let mut dst = Vec::new();
-        let mut frte = Vec::new(); frte.extend_from_slice(&2u32.to_be_bytes()); frte.extend_from_slice(&75u16.to_be_bytes());
+        let mut frte = Vec::new();
+        frte.extend_from_slice(&2u32.to_be_bytes());
+        frte.extend_from_slice(&75u16.to_be_bytes());
         chunk(b"FRTE", &frte, &mut dst);
         chunk(b"DSTF", &[1], &mut dst);
         chunk(b"DSTC", &1u32.to_be_bytes(), &mut dst);
         chunk(b"DSTF", &[2], &mut dst);
         let file = fixture(b"DST ", &dst);
-        assert!(matches!(DsdiffStream::open(Cursor::new(file)), Err(DsdiffStreamError::InvalidChunk("incomplete DSTC checksum set"))));
+        assert!(matches!(
+            DsdiffStream::open(Cursor::new(file)),
+            Err(DsdiffStreamError::InvalidChunk(
+                "incomplete DSTC checksum set"
+            ))
+        ));
     }
 }
