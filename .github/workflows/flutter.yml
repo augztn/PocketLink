@@ -486,12 +486,12 @@ jobs:
               raise SystemExit("Could not set Android compileSdk to 37")
           updated, min_sdk_count = re.subn(
               r"(?m)^(\s*)minSdk(?:Version)?\s*(?:=\s*)?flutter\.minSdkVersion",
-              r"\g<1>minSdk = 24" if gradle.suffix == ".kts" else r"\g<1>minSdkVersion 24",
+              r"\g<1>minSdk = 30" if gradle.suffix == ".kts" else r"\g<1>minSdkVersion 30",
               updated,
               count=1,
           )
           if min_sdk_count != 1:
-              raise SystemExit("Could not set Android minSdk to API 24")
+              raise SystemExit("Could not set Android minSdk to API 30")
           updated, ndk_count = re.subn(
               r"(?m)^(\s*)ndkVersion\s*(?:=\s*)?flutter\.ndkVersion",
               r'\g<1>ndkVersion = "30.0.16248370"' if gradle.suffix == ".kts" else r'\g<1>ndkVersion "30.0.16248370"',
@@ -501,7 +501,7 @@ jobs:
           if ndk_count != 1:
               raise SystemExit("Could not set Android NDK to 30.0.16248370")
           gradle.write_text(updated)
-          print(f"Configured {gradle} for compileSdk 37 and minSdk 24 (Android 7.0+)")
+          print(f"Configured {gradle} for compileSdk 37 and minSdk 30 (Android 11+)")
           PY
           python3 - <<'PY'
           from pathlib import Path
