@@ -482,8 +482,24 @@ impl<R: Read + Seek> crate::source::PcmSource for SeekableWavReader<R> {
         if bytes_to_read == 0 {
             return Ok(0);
         }
-        self.reader.read_exact(&mut destination[..bytes_to_read])
-            .map_err(|error| crate::source::PcmSourceError::Io(error.to_string()))?;
+        let read_start = self.data_start
+            .checked_add(
+                self.position_frames
+                    .checked_mul(frame_bytes as u64)
+                    .ok_or(crate::source::PcmSourceError::OffsetOverflow)?,
+            )
+            .ok_or(crate::source::PcmSourceError::OffsetOverflow)?;
+        if let Err(read_error) = self.reader.read_exact(&mut destination[..bytes_to_read]) {
+            // Read::read_exact may consume a prefix before failing. Restore the
+            // underlying cursor so a transient I/O error cannot silently shift
+            // every subsequent frame in the stream.
+            return match self.reader.seek(SeekFrom::Start(read_start)) {
+                Ok(_) => Err(crate::source::PcmSourceError::Io(read_error.to_string())),
+                Err(restore_error) => Err(crate::source::PcmSourceError::Io(format!(
+                    "PCM read failed ({read_error}); restoring source position also failed ({restore_error})"
+                ))),
+            };
+        }
         self.position_frames += frames_to_read as u64;
         Ok(frames_to_read)
     }
@@ -857,6 +873,60 @@ mod tests {
         assert_eq!(&tail[..12], &samples[48..]);
         assert_eq!(reader.position_frames(), 10);
         assert_eq!(reader.read_frames(&mut tail).unwrap(), 0);
+    }
+
+    #[test]
+    fn seekable_wav_reader_restores_frame_cursor_after_partial_io_failure() {
+        use crate::source::{PcmSource, PcmSourceError};
+        use std::io::{self, Cursor, Read, Seek, SeekFrom};
+
+        struct FailOnceReader {
+            inner: Cursor<Vec<u8>>,
+            fail_at: u64,
+            failed: bool,
+        }
+
+        impl Read for FailOnceReader {
+            fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+                if !self.failed && self.inner.position() >= self.fail_at {
+                    self.failed = true;
+                    return Err(io::Error::new(io::ErrorKind::Other, "injected read failure"));
+                }
+                let until_failure = if self.failed {
+                    buffer.len()
+                } else {
+                    self.fail_at.saturating_sub(self.inner.position()) as usize
+                };
+                if until_failure == 0 {
+                    return Err(io::Error::new(io::ErrorKind::Other, "injected read failure"));
+                }
+                self.inner.read(&mut buffer[..buffer.len().min(until_failure)])
+            }
+        }
+
+        impl Seek for FailOnceReader {
+            fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+                self.inner.seek(position)
+            }
+        }
+
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 16));
+        let samples = vec![1, 2, 3, 4, 5, 6, 7, 8];
+        let file = wave(&[fmt, chunk(b"data", &samples)]);
+        let data_start = file.len() as u64 - samples.len() as u64;
+        let reader = FailOnceReader {
+            inner: Cursor::new(file),
+            fail_at: data_start + 4,
+            failed: false,
+        };
+        let mut reader = SeekableWavReader::open(reader).unwrap();
+        let mut output = [0; 8];
+
+        assert!(matches!(reader.read_frames(&mut output), Err(PcmSourceError::Io(_))));
+        assert_eq!(reader.position_frames(), 0);
+        assert_eq!(reader.read_frames(&mut output).unwrap(), 2);
+        assert_eq!(output, samples.as_slice());
+        assert_eq!(reader.position_frames(), 2);
     }
 
     #[test]
