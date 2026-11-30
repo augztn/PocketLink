@@ -268,12 +268,6 @@ fn parse_format_chunk(bytes: &[u8]) -> Result<FormatChunk, WavError> {
 
     let format = PcmFormat::new(sample_rate, channel_layout, encoding)
         .map_err(WavError::InvalidPcmFormat)?;
-    let expected_align = format
-        .bytes_per_frame()
-        .map_err(WavError::InvalidPcmFormat)?;
-    let expected_align = u16::try_from(expected_align)
-        .map_err(|_| WavError::InvalidContainer("PCM frame size exceeds WAVE block alignment"))?;
-
     Ok(FormatChunk { format, block_align, byte_rate })
 }
 
