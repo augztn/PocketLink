@@ -128,8 +128,18 @@ internal class PacPlaybackSession(
     override fun close() = stop()
 
     private fun renderLoop(activeDecoder: PacPlaybackDecoder) {
-        // Keep decode blocks bounded; duration depends on the active PCM format.
-        val pcm = ByteBuffer.allocateDirect(PCM_BUFFER_BYTES)
+        // Native reads require complete interleaved frames. In particular,
+        // stereo packed S24 uses six-byte frames, so 128 KiB must be rounded down.
+        val bytesPerSample = when (activeDecoder.encodingCode) {
+            PCM_S16_LE -> 2
+            PCM_S24_LE_PACKED -> 3
+            PCM_S32_LE -> 4
+            else -> error("PAC decoder returned an unsupported PCM encoding.")
+        }
+        val frameBytes = Math.multiplyExact(activeDecoder.channelCount, bytesPerSample)
+        check(frameBytes > 0) { "PAC decoder returned an invalid PCM frame size." }
+        val alignedBufferBytes = PCM_BUFFER_BYTES - PCM_BUFFER_BYTES % frameBytes
+        val pcm = ByteBuffer.allocateDirect(alignedBufferBytes)
         var hasPcm = false
         try {
             while (!stopped.get()) {
@@ -200,6 +210,9 @@ internal class PacPlaybackSession(
     }
 
     private companion object {
+        const val PCM_S16_LE = 2
+        const val PCM_S24_LE_PACKED = 3
+        const val PCM_S32_LE = 4
         const val PCM_BUFFER_BYTES = 128 * 1024
         const val STOP_JOIN_TIMEOUT_MS = 2_000L
     }

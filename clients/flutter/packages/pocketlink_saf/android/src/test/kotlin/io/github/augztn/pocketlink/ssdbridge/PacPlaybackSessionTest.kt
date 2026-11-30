@@ -146,9 +146,16 @@ class PacPlaybackSessionTest {
             if (blocksRead >= blocksBeforeEof) return 0
             blocksRead++
             buffer.clear()
-            buffer.put(ByteArray(16))
+            val frameBytes = channelCount * when (encodingCode) {
+                2 -> 2
+                3 -> 3
+                4 -> 4
+                else -> error("Unsupported test PCM encoding.")
+            }
+            val byteCount = 16 - 16 % frameBytes
+            buffer.put(ByteArray(byteCount))
             buffer.flip()
-            return 16
+            return byteCount
         }
 
         override fun close() { closed = true }
@@ -159,6 +166,7 @@ class PacPlaybackSessionTest {
         val prepareCount = AtomicInteger()
         val stopCount = AtomicInteger()
         @Volatile var preparedEncodingCode = 0
+        @Volatile var preparedChannelCount = 0
         val writeEntered = CountDownLatch(1)
         val firstWriteEntered = CountDownLatch(1)
         val pauseObserved = CountDownLatch(1)
@@ -174,6 +182,7 @@ class PacPlaybackSessionTest {
             assertEquals(2, channelCount)
             assertTrue(encodingCode in setOf(2, 3, 4))
             preparedEncodingCode = encodingCode
+            preparedChannelCount = channelCount
             prepareCount.incrementAndGet()
         }
 
@@ -199,6 +208,15 @@ class PacPlaybackSessionTest {
                 throw InterruptedException("simulated output cancellation")
             }
             val bytes = pcm.remaining()
+            val bytesPerSample = when (preparedEncodingCode) {
+                2 -> 2
+                3 -> 3
+                4 -> 4
+                else -> error("Unsupported prepared PCM encoding.")
+            }
+            check(bytes % (preparedChannelCount * bytesPerSample) == 0) {
+                "PAC emitted a partial PCM frame."
+            }
             pcm.position(pcm.limit())
             writeCount.incrementAndGet()
             return bytes
