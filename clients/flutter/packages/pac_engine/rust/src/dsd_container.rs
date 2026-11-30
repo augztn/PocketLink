@@ -85,7 +85,7 @@ impl fmt::Display for DsdContainerError {
 
 impl std::error::Error for DsdContainerError {}
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DsdContainer<'a> {
     pub info: DsdContainerInfo,
     /// Borrowed payload. DSF block layout and bit order are preserved. For
