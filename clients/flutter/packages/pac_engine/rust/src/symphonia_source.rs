@@ -178,6 +178,10 @@ impl PcmSource for SymphoniaPcmReader {
         self.total_frames.unwrap_or(0)
     }
 
+    fn has_known_duration(&self) -> bool {
+        self.total_frames.is_some()
+    }
+
     fn position_frames(&self) -> u64 {
         self.position_frames
     }
