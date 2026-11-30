@@ -263,7 +263,7 @@ class PacPlaybackSessionTest {
             }
             if (failWrite) throw IllegalStateException("simulated output failure")
             if (blockWrites) {
-                while (attempt == 1 && playing && !Thread.currentThread().isInterrupted) Thread.sleep(2)
+                while (attempt == 1 && pauseObserved.count > 0 && !Thread.currentThread().isInterrupted) Thread.sleep(2)
                 throw InterruptedException("simulated output cancellation")
             }
             val bytes = pcm.remaining()
