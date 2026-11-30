@@ -80,6 +80,22 @@ Important distinction: `api/uac2_api.rs` still contains public convenience opera
 
 The upstream repository's root `LICENSE` is MIT and names Flick Player Contributors as copyright holders. If PAC incorporates any substantial upstream code, retain that copyright and permission notice alongside PAC's own developer credit to Augztn. Vendored components have their own notices (including CPAL, WavPack, Opus and SoundTouch); each must be audited and preserved independently before redistribution.
 
+### Third-party licence gate (verified source files)
+
+The upstream Rust tree contains 664 files, including 525 files under `rust/vendor/`. The root MIT licence alone is not the complete redistribution picture. The following bundled native components have their own licence obligations:
+
+| Component | Bundled licence | Integration consequence |
+|---|---|---|
+| Flick Rust crate | MIT (Flick Player Contributors) | Preserve the upstream copyright and permission notice for reused code |
+| CPAL 0.15.3 | Apache-2.0 | Preserve its licence and applicable NOTICE/attribution material |
+| libopus source in `opus-sys` | BSD 3-Clause | Preserve the Xiph/contributor copyright, conditions and disclaimer |
+| WavPack 5.7.0 | BSD 3-Clause | Preserve David Bryant's copyright, conditions and disclaimer |
+| SoundTouch source | LGPL-2.1 | Separate copyleft compliance gate; do not treat the complete PAC binary as MIT-only |
+
+SoundTouch is not merely an optional runtime download in the inspected build: `soundtouch-sys/build.rs` compiles bundled C++ source with Cargo's `cc` crate into a static `soundtouch` archive, and `audio/pitch_shifter.rs` links to that FFI. If this module is carried into PAC's Android shared library, distribution must satisfy LGPL-2.1 requirements, including the required notices and recipients' ability to replace/relink the LGPL library as applicable. Before redistributing PAC binaries, either implement and verify a compliant relinking/source-delivery arrangement or exclude SoundTouch and its pitch-shifter integration from the PAC build. Do not silently inherit it under the top-level MIT label.
+
+This is a source-level licence inventory, not legal advice or a complete transitive Cargo SBOM. A release build still needs a generated dependency/licence inventory for the exact locked dependency graph and all shipped native binaries.
+
 ### Revised integration direction
 
 Prefer adapting the complete native Rust audio core as PAC's foundation over independently rebuilding decoder, buffering, DSP and USB subsystems. Keep PocketLink's Flutter UI, queue model and MediaSession integration through a narrow Dart adapter. Do not ship Flick's Flutter UI or application identity.
