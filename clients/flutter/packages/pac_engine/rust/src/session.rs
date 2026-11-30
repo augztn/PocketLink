@@ -407,7 +407,6 @@ mod tests {
         (worker, consumer, epoch, id)
     }
 
-
     #[test]
     fn wav_decoder_feeds_the_raw_processing_worker_and_queue_byte_exactly() {
         let pcm = [
@@ -469,7 +468,6 @@ mod tests {
 
         assert_eq!(received, pcm);
     }
-
 
     #[test]
     fn raw_worker_preserves_every_frame_and_backpressure_never_consumes_input() {
