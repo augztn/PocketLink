@@ -1,5 +1,7 @@
 package io.github.augztn.pocketlink.ssdbridge
 
+import android.content.res.AssetFileDescriptor
+import android.os.ParcelFileDescriptor
 import java.io.Closeable
 import java.nio.ByteBuffer
 
@@ -7,12 +9,29 @@ import java.nio.ByteBuffer
  * JNI access to the PAC Rust decoder. Native code writes PCM directly into a
  * direct buffer; the caller owns that buffer and passes it to AudioTrack.
  *
- * Initial source adapter: readable local filesystem paths. SAF descriptors
- * and authenticated network sources require separate native source adapters.
+ * Sources may be local paths or seekable Android file descriptors. Descriptor
+ * ownership transfers to PAC after detachFd(); AssetFileDescriptor ranges are
+ * preserved and cannot read bytes outside their declared slice.
  */
-internal class PacNativeDecoder(path: String) : PacPlaybackDecoder {
-    private val bridge = PacNativeBridge()
-    private var handle: Long = bridge.nativeOpen(path)
+internal class PacNativeDecoder private constructor(
+    private val bridge: PacNativeBridge,
+    initialHandle: Long,
+) : PacPlaybackDecoder {
+    private var handle: Long = initialHandle.also {
+        check(it != 0L) { "PAC could not open the selected audio source." }
+    }
+
+    constructor(path: String) : this(PacNativeBridge(), path)
+
+    private constructor(bridge: PacNativeBridge, path: String) :
+        this(bridge, bridge.nativeOpen(path))
+
+    private constructor(
+        bridge: PacNativeBridge,
+        fd: Int,
+        offset: Long,
+        length: Long,
+    ) : this(bridge, bridge.nativeOpenFd(fd, offset, length))
 
     override val sampleRateHz: Int
         get() = withHandle { bridge.nativeSampleRate(it) }
@@ -65,6 +84,26 @@ internal class PacNativeDecoder(path: String) : PacPlaybackDecoder {
 
     private inline fun <T> withHandle(operation: (Long) -> T): T =
         synchronized(this) { operation(requireOpenHandle()) }
+
+    companion object {
+        /**
+         * Detaches the descriptor and transfers its ownership to native PAC.
+         * Pass AssetFileDescriptor.startOffset/length to preserve provider slices.
+         */
+        fun fromAssetFileDescriptor(source: AssetFileDescriptor): PacNativeDecoder {
+            val offset = source.startOffset
+            val length = source.length
+            val fd = source.parcelFileDescriptor.detachFd()
+            runCatching { source.close() }
+            return PacNativeDecoder(PacNativeBridge(), fd, offset, length)
+        }
+
+        /** Takes ownership of [source] and uses the entire seekable descriptor. */
+        fun fromParcelFileDescriptor(source: ParcelFileDescriptor): PacNativeDecoder {
+            val fd = source.detachFd()
+            return PacNativeDecoder(PacNativeBridge(), fd, 0L, -1L)
+        }
+    }
 }
 
 private class PacNativeBridge {
@@ -75,6 +114,7 @@ private class PacNativeBridge {
     }
 
     external fun nativeOpen(path: String): Long
+    external fun nativeOpenFd(fd: Int, offset: Long, length: Long): Long
     external fun nativeSampleRate(handle: Long): Int
     external fun nativeChannelCount(handle: Long): Int
     external fun nativeEncoding(handle: Long): Int
