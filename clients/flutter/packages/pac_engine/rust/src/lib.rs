@@ -370,7 +370,7 @@ pub struct PcmRingConsumer {
 
 impl PcmRingBuffer {
     /// Allocate a fixed-capacity queue sized in complete PCM frames.
-    pub fn new(
+    pub fn create(
         session_id: SessionId,
         format: PcmFormat,
         capacity_frames: usize,
@@ -580,7 +580,7 @@ mod tests {
     fn pcm_ring_is_bounded_and_never_overwrites_unread_frames() {
         let session = SessionId(7);
         let format = stereo_24_96();
-        let (mut producer, mut consumer) = PcmRingBuffer::new(session, format, 2).unwrap();
+        let (mut producer, mut consumer) = PcmRingBuffer::create(session, format, 2).unwrap();
 
         producer.push(session, &[1; 12]).unwrap();
         assert_eq!(producer.available_bytes(), 0);
@@ -602,7 +602,7 @@ mod tests {
     fn pcm_ring_rejects_stale_sessions_and_partial_frames() {
         let session = SessionId(10);
         let (mut producer, mut consumer) =
-            PcmRingBuffer::new(session, stereo_24_96(), 4).unwrap();
+            PcmRingBuffer::create(session, stereo_24_96(), 4).unwrap();
 
         assert_eq!(
             producer.push(SessionId(11), &[0; 6]),
@@ -628,7 +628,7 @@ mod tests {
     #[test]
     fn pcm_ring_requires_nonzero_capacity() {
         assert!(matches!(
-            PcmRingBuffer::new(SessionId(1), stereo_24_96(), 0),
+            PcmRingBuffer::create(SessionId(1), stereo_24_96(), 0),
             Err(PcmQueueError::InvalidCapacity)
         ));
     }
