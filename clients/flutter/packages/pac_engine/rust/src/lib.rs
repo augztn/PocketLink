@@ -317,6 +317,109 @@ impl<B: PcmOutputBackend> AudioCore<B> {
     }
 }
 
+/// Bounded SPSC PCM queue. The producer and consumer are separate, movable
+/// endpoints; neither endpoint allocates, blocks, or takes a mutex while
+/// transferring bytes. Construct and destroy queues outside audio callbacks.
+pub struct PcmRingBuffer;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PcmQueueError {
+    InvalidCapacity,
+    CapacityOverflow,
+    StaleSession,
+    InvalidBuffer(PcmFormatError),
+    Full,
+}
+
+impl fmt::Display for PcmQueueError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidCapacity => write!(f, "PCM queue capacity must be at least one frame"),
+            Self::CapacityOverflow => write!(f, "PCM queue capacity overflow"),
+            Self::StaleSession => write!(f, "stale PAC session; queue operation rejected"),
+            Self::InvalidBuffer(error) => write!(f, "invalid PCM queue buffer: {error}"),
+            Self::Full => write!(f, "PAC PCM queue is full"),
+        }
+    }
+}
+
+impl std::error::Error for PcmQueueError {}
+
+pub struct PcmRingProducer {
+    session_id: SessionId,
+    format: PcmFormat,
+    inner: rtrb::Producer<u8>,
+}
+
+pub struct PcmRingConsumer {
+    session_id: SessionId,
+    format: PcmFormat,
+    inner: rtrb::Consumer<u8>,
+}
+
+impl PcmRingBuffer {
+    /// Allocate a fixed-capacity queue sized in complete PCM frames.
+    pub fn new(
+        session_id: SessionId,
+        format: PcmFormat,
+        capacity_frames: usize,
+    ) -> Result<(PcmRingProducer, PcmRingConsumer), PcmQueueError> {
+        if capacity_frames == 0 {
+            return Err(PcmQueueError::InvalidCapacity);
+        }
+        let capacity_bytes = format
+            .bytes_per_frame()
+            .map_err(PcmQueueError::InvalidBuffer)?
+            .checked_mul(capacity_frames)
+            .ok_or(PcmQueueError::CapacityOverflow)?;
+        let (producer, consumer) = rtrb::RingBuffer::new(capacity_bytes);
+        Ok((
+            PcmRingProducer { session_id, format, inner: producer },
+            PcmRingConsumer { session_id, format, inner: consumer },
+        ))
+    }
+}
+
+impl PcmRingProducer {
+    /// Copy a complete frame-aligned PCM slice into the queue, or reject it
+    /// without writing a partial block when insufficient capacity remains.
+    pub fn push(&mut self, session_id: SessionId, pcm: &[u8]) -> Result<(), PcmQueueError> {
+        if session_id != self.session_id {
+            return Err(PcmQueueError::StaleSession);
+        }
+        self.format.validate_buffer(pcm).map_err(PcmQueueError::InvalidBuffer)?;
+        self.inner.push_entire_slice(pcm).map_err(|_| PcmQueueError::Full)
+    }
+
+    pub fn available_bytes(&self) -> usize {
+        self.inner.slots()
+    }
+}
+
+impl PcmRingConsumer {
+    /// Drain up to the destination length into caller-owned memory. The
+    /// destination must be frame-aligned; zero means the queue is currently
+    /// empty. No allocation is performed by this method.
+    pub fn pop_into(
+        &mut self,
+        session_id: SessionId,
+        destination: &mut [u8],
+    ) -> Result<usize, PcmQueueError> {
+        if session_id != self.session_id {
+            return Err(PcmQueueError::StaleSession);
+        }
+        self.format
+            .validate_buffer(destination)
+            .map_err(PcmQueueError::InvalidBuffer)?;
+        let (filled, _) = self.inner.pop_partial_slice(destination);
+        Ok(filled.len())
+    }
+
+    pub fn available_bytes(&self) -> usize {
+        self.inner.slots()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
