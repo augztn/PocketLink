@@ -12,14 +12,30 @@ import java.util.concurrent.atomic.AtomicBoolean
  * yet. It is the native playback unit to validate before routing user playback
  * away from MPV.
  */
+internal interface PacPlaybackDecoder : Closeable {
+    val sampleRateHz: Int
+    val channelCount: Int
+    val encodingCode: Int
+    fun readInto(buffer: ByteBuffer): Int
+}
+
+internal interface PacPlaybackOutput : Closeable {
+    fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int)
+    fun play()
+    fun pause()
+    fun write(pcm: ByteBuffer): Int
+    fun stop()
+}
+
 internal class PacPlaybackSession(
+    private val output: PacPlaybackOutput = PacAudioTrackOutput(),
+    private val decoderFactory: (String) -> PacPlaybackDecoder = ::PacNativeDecoder,
     private val onCompleted: () -> Unit = {},
     private val onFailure: (Throwable) -> Unit = {},
 ) : Closeable {
     enum class State { STOPPED, PLAYING, PAUSED, COMPLETED, FAILED }
 
     private val monitor = Object()
-    private val output = PacAudioTrackOutput()
     private val stopped = AtomicBoolean(true)
 
     @Volatile
@@ -27,7 +43,7 @@ internal class PacPlaybackSession(
         private set
 
     @Volatile
-    private var decoder: PacNativeDecoder? = null
+    private var decoder: PacPlaybackDecoder? = null
 
     @Volatile
     private var worker: Thread? = null
@@ -35,7 +51,7 @@ internal class PacPlaybackSession(
     /** Opens a local path and starts rendering. Replaces any previous session. */
     fun start(path: String) {
         stop()
-        val opened = PacNativeDecoder(path)
+        val opened = decoderFactory(path)
         try {
             check(opened.encodingCode == PCM_S32_LE) {
                 "PAC currently requires signed 32-bit little-endian decoder output."
@@ -103,7 +119,7 @@ internal class PacPlaybackSession(
 
     override fun close() = stop()
 
-    private fun renderLoop(activeDecoder: PacNativeDecoder) {
+    private fun renderLoop(activeDecoder: PacPlaybackDecoder) {
         // 128 KiB holds 4096 stereo S32 frames, about 85 ms at 48 kHz.
         val pcm = ByteBuffer.allocateDirect(PCM_BUFFER_BYTES)
         var hasPcm = false
