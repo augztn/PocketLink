@@ -555,4 +555,81 @@ mod tests {
     }
 
 
+
+    #[test]
+    fn wav_source_pumps_into_bounded_ring_with_backpressure() {
+        use crate::source::{pump_source_once, PcmPumpOutcome, PcmSource};
+        use crate::{PcmRingBuffer, SessionId};
+
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 16));
+        let samples = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+        let file = wave(&[fmt, chunk(b"data", &samples)]);
+        let mut source = WavPcmSource::parse(&file).unwrap().into_reader();
+        let format = source.format();
+        let session = SessionId(77);
+        let (mut producer, mut consumer) = PcmRingBuffer::new(session, format, 2).unwrap();
+        let mut scratch = [0; 16];
+
+        assert_eq!(
+            pump_source_once(&mut source, &mut producer, session, &mut scratch).unwrap(),
+            PcmPumpOutcome::Produced { frames: 2 }
+        );
+        assert_eq!(source.position_frames(), 2);
+
+        assert_eq!(
+            pump_source_once(&mut source, &mut producer, session, &mut scratch).unwrap(),
+            PcmPumpOutcome::Backpressure
+        );
+        assert_eq!(source.position_frames(), 2);
+
+        let mut output = [0; 8];
+        assert_eq!(consumer.pop_into(session, &mut output).unwrap(), 8);
+        assert_eq!(&output, &samples[..8]);
+
+        assert_eq!(
+            pump_source_once(&mut source, &mut producer, session, &mut scratch).unwrap(),
+            PcmPumpOutcome::Produced { frames: 2 }
+        );
+        assert_eq!(source.position_frames(), 4);
+
+        assert_eq!(consumer.pop_into(session, &mut output).unwrap(), 8);
+        assert_eq!(&output, &samples[8..]);
+        assert_eq!(
+            pump_source_once(&mut source, &mut producer, session, &mut scratch).unwrap(),
+            PcmPumpOutcome::EndOfStream
+        );
+    }
+
+    #[test]
+    fn source_pump_rejects_mismatched_session_and_format_before_reading() {
+        use crate::source::{pump_source_once, PcmPumpError, PcmSource};
+        use crate::{ChannelLayout, PcmRingBuffer, SampleEncoding, SessionId};
+
+        let fmt = chunk(b"fmt ", &pcm_fmt(2, 48_000, 16));
+        let file = wave(&[fmt, chunk(b"data", &[0; 8])]);
+        let mut source = WavPcmSource::parse(&file).unwrap().into_reader();
+        let format = source.format();
+        let session = SessionId(21);
+        let (mut producer, _consumer) = PcmRingBuffer::new(session, format, 4).unwrap();
+        let mut scratch = [0; 8];
+
+        assert!(matches!(
+            pump_source_once(&mut source, &mut producer, SessionId(22), &mut scratch),
+            Err(PcmPumpError::Queue(crate::PcmQueueError::StaleSession))
+        ));
+        assert_eq!(source.position_frames(), 0);
+
+        let (mut mismatched, _consumer) = PcmRingBuffer::new(
+            session,
+            PcmFormat::new(48_000, ChannelLayout::Stereo, SampleEncoding::Pcm24LePacked).unwrap(),
+            4,
+        ).unwrap();
+        assert_eq!(
+            pump_source_once(&mut source, &mut mismatched, session, &mut scratch),
+            Err(PcmPumpError::FormatMismatch)
+        );
+        assert_eq!(source.position_frames(), 0);
+    }
+
+
 }
