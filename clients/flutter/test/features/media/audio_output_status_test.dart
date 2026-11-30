@@ -33,6 +33,9 @@ void main() {
         'expectedDeviceId': 12,
         'expectedRoute': 'USB',
         'expectedIsUsbDac': true,
+        'usbDacAvailable': true,
+        'usbDacCandidateName': 'USB DAC',
+        'usbDacCandidateId': 12,
         'sampleRatesHz': [44100, 48000, 96000, 192000],
         'bitDepths': [16, 24, 32],
         'bitPerfectProfiles': [
@@ -50,6 +53,9 @@ void main() {
       expect(status.expectedDeviceName, 'USB DAC');
       expect(status.expectedDeviceId, 12);
       expect(status.expectedIsUsbDac, isTrue);
+      expect(status.usbDacAvailable, isTrue);
+      expect(status.usbDacCandidateName, 'USB DAC');
+      expect(status.usbDacCandidateId, 12);
       expect(status.isBitPerfectPreferenceSet, isTrue);
       expect(status.supportsBitPerfect(sampleRateHz: 96000, encoding: '24-bit packed PCM', channelCount: 2), isTrue);
       expect(status.supportsBitPerfect(sampleRateHz: 44100, encoding: '24-bit packed PCM', channelCount: 2), isFalse);
@@ -110,6 +116,27 @@ void main() {
       expect(status.sampleRatesHz, [44100]);
       expect(status.bitDepths, [16]);
       expect(status.bitPerfectProfiles, hasLength(1));
+    });
+
+    test('keeps a connected USB DAC separate from the selected media route', () {
+      final status = AudioOutputStatus.fromMap({
+        'connected': true,
+        'deviceName': 'Phone speaker',
+        'route': 'Phone speaker',
+        'isUsbDac': false,
+        'usbDacAvailable': true,
+        'usbDacCandidateName': 'External DAC',
+        'usbDacCandidateId': 23,
+        'expectedRoute': null,
+        'expectedIsUsbDac': false,
+        'androidApi': 32,
+      });
+
+      expect(status.usbDacAvailable, isTrue);
+      expect(status.usbDacCandidateName, 'External DAC');
+      expect(status.isUsbDac, isFalse);
+      expect(status.expectedIsUsbDac, isFalse);
+      expect(status.bitPerfectProfileLabel, 'Not exposed by this Android version');
     });
   });
 }
