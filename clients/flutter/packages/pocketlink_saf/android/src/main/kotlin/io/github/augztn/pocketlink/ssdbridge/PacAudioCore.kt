@@ -7,6 +7,10 @@ import android.os.Build
 import java.nio.ByteBuffer
 
 /**
+ * PocketLink Audio Core (PAC) PCM output foundation.
+ *
+ * Developed by Augztn.
+ *
  * PCM contract shared by PAC decoders and output backends.
  *
  * Samples are signed little-endian interleaved PCM. This class deliberately
