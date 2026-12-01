@@ -39,7 +39,7 @@ PAC is integrated into production playback for eligible Android local music queu
 - The Rust SPSC producer-worker scheduler remains a tested primitive. The production Kotlin session currently uses one bounded worker for decoder reads and non-blocking AudioTrack writes.
 - DSF, DSDIFF/DFF and WavPack DSD/DoP streams are sequential; DSD seeking is not implemented. Multichannel DSD output remains unsupported by the current Android session.
 - DoP is available for WavPack DSD, DSF and DSDIFF/DST only when Android 14+ exposes and accepts an exact USB BIT_PERFECT mixer profile. The current AudioTrack format contract supports DSD64/128 DoP carriers. This is Android-managed USB output, not a custom direct-USB driver.
-- Native DSD output, direct USB UAC transport and physical DAC validation are not implemented. No physical DAC signal-path verification has been performed.
+- Native DSD output, direct USB UAC transport and physical DAC validation are not implemented. No physical DAC signal-path verification has been performed. See [PAC DSD Output and Hardware Validation](../../../docs/PAC_DSD_OUTPUT_VALIDATION.md) for the DoP/native-DSD boundary and the physical-device test procedure.
 - MPV still supplies queue timing and track transitions; PAC-owned gapless transitions and a PAC-native queue clock remain incomplete.
 - Full audio-focus, foreground/background playback, notification/MediaSession and interruption parity remains to be validated.
 - End-to-end codec, seek, gapless, queue, recovery and sustained playback tests on physical Android devices remain required.
