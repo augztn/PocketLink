@@ -64,7 +64,7 @@ A separate direct USB backend remains necessary for native DSD or transports not
 
 AAudio remains a separate Android-managed output candidate for low-latency PCM, not a direct USB driver and not the current DoP path. The NDK supports exclusive sharing mode and packed 24-bit PCM; an opened stream must be queried for its actual sharing mode, format, sample rate, channel count and routed device. AAudio does not provide native DSD. See https://developer.android.com/ndk/guides/audio/aaudio/aaudio and https://developer.android.com/ndk/reference/group/audio.
 
-The recently researched `usbdac-core` project exposes PCM, DoP and native DSD over usbfs, but its workspace manifest declares GPL-3.0-only. It is therefore not a dependency candidate for this MIT PAC crate under the project's GPL-3.0-only licensing, subject to confirming the dependency's complete licence and notice obligations before integration. PAC must still use a separately licensed implementation or a clean-room transport built from the USB Audio Class specifications. Do not copy upstream source into PAC under the guise of reference use.
+The recently researched `usbdac-core` project exposes PCM, DoP and native DSD over usbfs, but its workspace manifest declares GPL-3.0-only. It is therefore not a dependency candidate for this GPL-3.0-only PAC project under the project's GPL-3.0-only licensing, subject to confirming the dependency's complete licence and notice obligations before integration. PAC must still use a separately licensed implementation or a clean-room transport built from the USB Audio Class specifications. Do not copy upstream source into PAC under the guise of reference use.
 
 ## Release gates
 
