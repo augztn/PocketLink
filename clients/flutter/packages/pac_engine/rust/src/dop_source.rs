@@ -1,11 +1,11 @@
-//! DoP PCM source for uncompressed DSF and DSDIFF streams.
+//! Bounded DoP PCM source for DSF and DSDIFF streams, including DST frames.
 //!
 //! DoP is a packed-S24 carrier, not ordinary PCM. This source is only useful
 //! when the Android output has an exact USB BIT_PERFECT mixer profile.
 
 use crate::dop::DopEncoder;
-use crate::dsdiff_stream::{DsdiffCompression, DsdiffStream, DsdiffStreamError};
-use crate::dsf_stream::{DsfStream, DsfStreamError};
+use crate::dsdiff_stream::{DsdiffCompression, DsdiffStream};
+use crate::dsf_stream::DsfStream;
 use crate::source::{PcmSource, PcmSourceError};
 use crate::{ChannelLayout, PcmFormat, SampleEncoding};
 use std::io::{Read, Seek};
