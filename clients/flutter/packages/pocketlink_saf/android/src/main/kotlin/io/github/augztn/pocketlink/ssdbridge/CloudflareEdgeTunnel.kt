@@ -75,7 +75,7 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         "state" to state,
         "connected" to (state == STATE_CONNECTED),
         "running" to running,
-        "publicUrl" to prefs.getString(KEY_WORKER_URL, "").orEmpty().ifBlank { null },
+        "publicUrl" to prefs.getString(KEY_WORKER_URL, "").orEmpty().takeIf { state == STATE_CONNECTED && it.isNotBlank() },
         "lastError" to lastError,
         "requestsProxied" to requestsProxied,
         "bytesProxied" to bytesProxied
