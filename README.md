@@ -14,6 +14,7 @@ Browse files, work with USB/SSD storage, and play your original media over a pri
 - **Music and video:** play media directly from the host device, with HTTP byte-range support for seeking.
 - **Photos and documents:** browse your personal library from the app.
 - **Private remote access:** connect through Tailscale between devices you control.
+- **Cloudflare remote access:** use the optional outbound Edge Bridge for HTTPS browser access without router port forwarding or an Android tunnel binary.
 - **Native Android integration:** use Android storage access and a foreground service for the in-app host.
 
 PocketLink is designed around a simple rule: features and settings should represent real behaviour. Unsupported options and pretend capabilities do not belong in the app.
@@ -52,9 +53,15 @@ The native host listens on HTTP port `8000`. Its cleartext connection policy acc
 
 Remote access relies on Tailscale's encrypted WireGuard tunnel. Ordinary LAN and public-network HTTP peers are rejected by the native host. Do not expose port `8000` directly to the public internet.
 
-All API routes except `/health` require HTTP Basic authentication. The health route is also subject to the peer policy. The app configures the host credentials; the server verifies the password using a salted PBKDF2 verifier rather than storing the password as plaintext.
+The browser shell at `/` and `/login` is public so users can reach the login form. All file and API routes except `/health` require HTTP Basic authentication. The health route is also subject to the peer policy. The app configures the host credentials; the server verifies the password using a salted PBKDF2 verifier rather than storing the password as plaintext.
 
 For additional deployment details, see the [API contract](docs/API_CONTRACT.md).
+
+### Cloudflare Edge Bridge
+
+The optional Cloudflare relay is in [cloudflare/worker](cloudflare/worker). Deploy its Worker and Durable Object once, set a unique `TUNNEL_SECRET`, then enter the Worker URL and the same secret in Host PocketLink → Security → Cloudflare remote access. The Android host makes an outbound authenticated WebSocket connection; no inbound port forwarding or `cloudflared` binary is required. The public HTTPS URL opens the browser login page, and file/API requests still require the PocketLink server password.
+
+The current relay protocol caps request bodies at 4 MiB; larger uploads are not supported through Cloudflare yet. Responses are streamed. This relay limit does not apply to local or Tailscale connections. See the [Cloudflare Edge Bridge guide](docs/CLOUDFLARE_EDGE_BRIDGE.md) before exposing a host to the public internet.
 
 ## Build from source
 
@@ -84,6 +91,7 @@ The Android storage and host integration is implemented in the local plugin at `
 | `clients/flutter/packages/pocketlink_saf` | Native Android storage bridge and host implementation |
 | `server` | Legacy FastAPI/Termux SAF compatibility helpers; not used by the native Android host |
 | `docs` | API and implementation documentation |
+| `cloudflare/worker` | Cloudflare Worker and Durable Object HTTPS relay |
 | `.github/workflows` | Continuous integration and build workflows |
 
 ## Project principles
