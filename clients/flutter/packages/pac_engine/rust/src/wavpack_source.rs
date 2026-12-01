@@ -1,11 +1,18 @@
-//! Bounded streaming WavPack PCM decoding through the BSD-licensed libwavpack.
+//! Bounded streaming WavPack PCM and DSD decoding through BSD-licensed libwavpack.
 
+use crate::dsd_pcm::{DsdPcmConfig, DsdPcmStream};
 use crate::source::{PcmSource, PcmSourceError};
 use crate::{ChannelLayout, PcmFormat, SampleEncoding};
 use std::io::{self, Read, Seek, SeekFrom};
 use wavpack::{WavpackRead, WavpackReader};
 
 const DECODE_CHUNK_FRAMES: usize = 4096;
+const DSD_INPUT_CHUNK_BYTES: usize = DECODE_CHUNK_FRAMES * 8;
+const WAVPACK_DSD_FLAG: u32 = 0x8000_0000;
+const WAVPACK_MODE_FLOAT: i32 = 0x8;
+const MAX_DSD_INPUT_RATE_HZ: u32 = 45_158_400;
+const MAX_PCM_OUTPUT_RATE_HZ: u32 = 176_400;
+const DSD_FALLBACK_OUTPUT_RATE_HZ: u32 = 176_400;
 
 struct PacWavpackReader<R> {
     inner: R,
@@ -39,9 +46,8 @@ impl<R: Read + Seek> WavpackRead for PacWavpackReader<R> {
     }
 }
 
-/// Sequential WavPack integer PCM decoder. DSD streams are opened in
-/// libwavpack's DSD-to-PCM mode. Integer output is normalized to S32LE
-/// without reducing the source's integer precision.
+/// Sequential WavPack source. Integer PCM is preserved exactly in S32LE;
+/// WavPack DSD bytes are decoded natively and converted by PAC's streaming FIR.
 pub struct WavpackPcmSource {
     reader: WavpackReader,
     format: PcmFormat,
@@ -50,6 +56,14 @@ pub struct WavpackPcmSource {
     channels: usize,
     bits_per_sample: u8,
     scratch: Vec<i32>,
+    dsd_stream: Option<DsdPcmStream>,
+    dsd_scratch_bytes: Vec<u8>,
+    dsd_pending_pcm: Vec<f32>,
+    dsd_pending_offset_frames: usize,
+    dsd_input_position: u64,
+    dsd_total_input_frames: Option<u64>,
+    dsd_eof: bool,
+    dsd_flushed: bool,
 }
 
 // SAFETY: WavpackReader owns a C context and a boxed input callback object.
@@ -58,20 +72,22 @@ pub struct WavpackPcmSource {
 unsafe impl Send for WavpackPcmSource {}
 
 impl WavpackPcmSource {
-    pub fn open<R: Read + Seek + Send + Sync + 'static>(reader: R) -> Result<Self, String> {
-        let input = PacWavpackReader::new(reader)
+    pub fn open<R: Read + Seek + Send + Sync + 'static>(mut source: R) -> Result<Self, String> {
+        let is_dsd = read_wavpack_dsd_flag(&mut source)?;
+        let input = PacWavpackReader::new(source)
             .map_err(|error| format!("could not inspect WavPack source: {error}"))?;
-        let mut reader = WavpackReader::with_reader(input)
-            .dsd_as_pcm()
-            .build()
-            .map_err(|error| format!("could not open WavPack source: {error}"))?;
+        let mut reader = if is_dsd {
+            WavpackReader::with_reader(input).dsd_native().build()
+        } else {
+            WavpackReader::with_reader(input).build()
+        }
+        .map_err(|error| format!("could not open WavPack source: {error}"))?;
 
-        // MODE_FLOAT is part of WavPack's public C API (wavpack.h).
-        const MODE_FLOAT: i32 = 0x8;
         let mode = reader.get_mode().map_err(|error| error.to_string())?;
-        if mode & MODE_FLOAT != 0 {
+        if mode & WAVPACK_MODE_FLOAT != 0 {
             return Err(
-                "floating-point WavPack is not yet supported by PAC's integer PCM contract.".into(),
+                "floating-point WavPack is not yet supported by PAC's integer PCM contract."
+                    .into(),
             );
         }
         let lossy_blocks = reader
@@ -87,11 +103,6 @@ impl WavpackPcmSource {
         let bits_per_sample = reader
             .get_bits_per_sample()
             .map_err(|error| error.to_string())?;
-        if !(8..=32).contains(&bits_per_sample) {
-            return Err(format!(
-                "unsupported WavPack integer depth: {bits_per_sample} bits"
-            ));
-        }
         let bytes_per_sample = reader
             .get_bytes_per_sample()
             .map_err(|error| error.to_string())?;
@@ -104,25 +115,24 @@ impl WavpackPcmSource {
             return Err("WavPack sample container metadata is inconsistent.".into());
         }
 
-        let channels = reader
+        let channel_count = reader
             .get_num_channels()
             .map_err(|error| error.to_string())?;
         let channel_mask = reader
             .get_channel_mask()
             .map_err(|error| error.to_string())?;
         let channel_mask = u32::try_from(channel_mask).unwrap_or_default();
-        let layout = channel_layout(channels, channel_mask)?;
+        let layout = channel_layout(channel_count, channel_mask)?;
+        let channels =
+            usize::try_from(channel_count).map_err(|_| "WavPack channel count is out of range.")?;
         let sample_rate_hz = reader
             .get_sample_rate()
-            .map_err(|error| error.to_string())?;
-        let format = PcmFormat::new(sample_rate_hz, layout, SampleEncoding::PcmS32Le)
             .map_err(|error| error.to_string())?;
         let total_samples = reader
             .get_num_samples()
             .map_err(|error| error.to_string())?;
-        let total_frames = u64::try_from(total_samples).ok();
-        let channels =
-            usize::try_from(channels).map_err(|_| "WavPack channel count is out of range.")?;
+        let total_input_frames = u64::try_from(total_samples).ok();
+
         let scratch_len = DECODE_CHUNK_FRAMES
             .checked_mul(channels)
             .ok_or("WavPack scratch buffer size overflow.")?;
@@ -131,6 +141,88 @@ impl WavpackPcmSource {
             .try_reserve_exact(scratch_len)
             .map_err(|_| "could not allocate the bounded WavPack decode buffer.")?;
         scratch.resize(scratch_len, 0);
+
+        let mut dsd_stream = None;
+        let mut dsd_scratch_bytes = Vec::new();
+        let total_frames;
+        let output_sample_rate_hz;
+
+        if is_dsd {
+            if bits_per_sample != 8 || bytes_per_sample != 1 {
+                return Err("WavPack DSD native output must be 8-bit interleaved DSD bytes.".into());
+            }
+            if sample_rate_hz % 8 != 0 {
+                return Err("WavPack DSD byte rate is not divisible by eight.".into());
+            }
+            let input_sample_rate_hz = sample_rate_hz
+                .checked_mul(8)
+                .ok_or("WavPack DSD input sample rate overflow.")?;
+            if input_sample_rate_hz > MAX_DSD_INPUT_RATE_HZ {
+                return Err(format!(
+                    "WavPack DSD rate {input_sample_rate_hz} Hz exceeds PAC's supported DSD1024 input rate."
+                ));
+            }
+            let native_pcm_rate = sample_rate_hz / 8;
+            output_sample_rate_hz = if native_pcm_rate <= MAX_PCM_OUTPUT_RATE_HZ {
+                native_pcm_rate
+            } else {
+                DSD_FALLBACK_OUTPUT_RATE_HZ
+            };
+            if !(8_000..=MAX_PCM_OUTPUT_RATE_HZ).contains(&output_sample_rate_hz)
+                || input_sample_rate_hz % output_sample_rate_hz != 0
+            {
+                return Err("WavPack DSD rate cannot be converted to a supported PCM rate.".into());
+            }
+            let decimation = input_sample_rate_hz / output_sample_rate_hz;
+            total_frames = match total_input_frames {
+                Some(input_frames) => {
+                    let total_bits = input_frames
+                        .checked_mul(8)
+                        .ok_or("WavPack DSD duration overflow.")?;
+                    Some(total_bits / u64::from(decimation))
+                }
+                None => None,
+            };
+            let max_output_frames = match total_frames {
+                Some(frames) => usize::try_from(frames)
+                    .map_err(|_| "WavPack DSD output duration exceeds addressable memory.")?,
+                None => usize::MAX,
+            };
+            let channel_count = u16::try_from(channels)
+                .map_err(|_| "WavPack DSD channel count is out of range.")?;
+            let mut dsd_config = DsdPcmConfig::new(output_sample_rate_hz, max_output_frames);
+            dsd_config.filter_taps = if decimation <= 64 {
+                127
+            } else if decimation <= 128 {
+                255
+            } else {
+                511
+            };
+            dsd_stream = Some(
+                DsdPcmStream::new(
+                    input_sample_rate_hz,
+                    channel_count,
+                    dsd_config,
+                    DSD_INPUT_CHUNK_BYTES,
+                )
+                .map_err(|error| format!("could not initialize PAC WavPack DSD conversion: {error}"))?,
+            );
+            dsd_scratch_bytes
+                .try_reserve_exact(scratch_len)
+                .map_err(|_| "could not allocate the bounded WavPack DSD byte buffer.")?;
+            dsd_scratch_bytes.resize(scratch_len, 0);
+        } else {
+            if !(8..=32).contains(&bits_per_sample) {
+                return Err(format!(
+                    "unsupported WavPack integer depth: {bits_per_sample} bits"
+                ));
+            }
+            output_sample_rate_hz = sample_rate_hz;
+            total_frames = total_input_frames;
+        }
+
+        let format = PcmFormat::new(output_sample_rate_hz, layout, SampleEncoding::PcmS32Le)
+            .map_err(|error| error.to_string())?;
 
         Ok(Self {
             reader,
@@ -141,68 +233,25 @@ impl WavpackPcmSource {
             bits_per_sample: u8::try_from(bits_per_sample)
                 .map_err(|_| "WavPack bit depth is out of range.")?,
             scratch,
+            dsd_stream,
+            dsd_scratch_bytes,
+            dsd_pending_pcm: Vec::new(),
+            dsd_pending_offset_frames: 0,
+            dsd_input_position: 0,
+            dsd_total_input_frames: if is_dsd { total_input_frames } else { None },
+            dsd_eof: false,
+            dsd_flushed: false,
         })
     }
-}
 
-impl PcmSource for WavpackPcmSource {
-    fn format(&self) -> PcmFormat {
-        self.format
-    }
-
-    fn total_frames(&self) -> u64 {
-        self.total_frames.unwrap_or(0)
-    }
-
-    fn has_known_duration(&self) -> bool {
-        self.total_frames.is_some()
-    }
-
-    fn position_frames(&self) -> u64 {
-        self.position_frames
-    }
-
-    fn seek_frame(&mut self, frame: u64) -> Result<(), PcmSourceError> {
-        if self.total_frames.is_some_and(|total| frame > total) {
-            return Err(PcmSourceError::SeekOutOfRange {
-                requested_frame: frame,
-                total_frames: self.total_frames.unwrap_or(0),
-            });
-        }
-        let requested_frame = frame;
-        let sample = i64::try_from(frame).map_err(|_| PcmSourceError::OffsetOverflow)?;
-        let result = self
-            .reader
-            .seek_sample(sample)
-            .map_err(|error| PcmSourceError::Decode(error.to_string()))?;
-        if result == 0 {
-            return Err(PcmSourceError::Decode(
-                "libwavpack could not seek to the requested sample.".into(),
-            ));
-        }
-        self.position_frames = requested_frame;
-        Ok(())
-    }
-
-    fn read_frames(&mut self, destination: &mut [u8]) -> Result<usize, PcmSourceError> {
-        let frame_bytes = self
-            .format
-            .bytes_per_frame()
-            .map_err(PcmSourceError::InvalidDestination)?;
-        if destination.len() % frame_bytes != 0 {
-            return Err(PcmSourceError::InvalidDestination(
-                crate::PcmFormatError::PartialFrame {
-                    buffer_bytes: destination.len(),
-                    frame_bytes,
-                },
-            ));
-        }
-
-        let maximum_frames = destination.len() / frame_bytes;
-        if maximum_frames == 0
-            || self
-                .total_frames
-                .is_some_and(|total| self.position_frames >= total)
+    fn read_pcm_frames(
+        &mut self,
+        destination: &mut [u8],
+        maximum_frames: usize,
+    ) -> Result<usize, PcmSourceError> {
+        if self
+            .total_frames
+            .is_some_and(|total| self.position_frames >= total)
         {
             return Ok(0);
         }
@@ -246,6 +295,239 @@ impl PcmSource for WavpackPcmSource {
             .checked_add(frames_read)
             .ok_or(PcmSourceError::OffsetOverflow)?;
         usize::try_from(frames_read).map_err(|_| PcmSourceError::OffsetOverflow)
+    }
+
+    fn read_dsd_frames(
+        &mut self,
+        destination: &mut [u8],
+        maximum_frames: usize,
+    ) -> Result<usize, PcmSourceError> {
+        let mut written_frames = 0usize;
+
+        while written_frames < maximum_frames {
+            let pending_frames = self.dsd_pending_pcm.len() / self.channels;
+            if self.dsd_pending_offset_frames < pending_frames {
+                let available = pending_frames - self.dsd_pending_offset_frames;
+                let copy_frames = available.min(maximum_frames - written_frames);
+                for frame in 0..copy_frames {
+                    for channel in 0..self.channels {
+                        let pending_index = (self.dsd_pending_offset_frames + frame)
+                            * self.channels
+                            + channel;
+                        let sample = normalized_f32_to_s32(self.dsd_pending_pcm[pending_index]);
+                        let output_index = (written_frames + frame) * self.channels + channel;
+                        let byte_offset = output_index * 4;
+                        destination[byte_offset..byte_offset + 4]
+                            .copy_from_slice(&sample.to_le_bytes());
+                    }
+                }
+                self.dsd_pending_offset_frames += copy_frames;
+                written_frames += copy_frames;
+                let copied_frames =
+                    u64::try_from(copy_frames).map_err(|_| PcmSourceError::OffsetOverflow)?;
+                self.position_frames = self
+                    .position_frames
+                    .checked_add(copied_frames)
+                    .ok_or(PcmSourceError::OffsetOverflow)?;
+                if self.dsd_pending_offset_frames == pending_frames {
+                    self.dsd_pending_pcm.clear();
+                    self.dsd_pending_offset_frames = 0;
+                }
+                continue;
+            }
+
+            if self.dsd_eof {
+                if !self.dsd_flushed {
+                    self.dsd_pending_pcm = self
+                        .dsd_stream
+                        .as_mut()
+                        .ok_or_else(|| PcmSourceError::Decode("missing WavPack DSD stream".into()))?
+                        .flush()
+                        .map_err(|error| PcmSourceError::Decode(error.to_string()))?;
+                    self.dsd_pending_offset_frames = 0;
+                    self.dsd_flushed = true;
+                    continue;
+                }
+                break;
+            }
+
+            if self
+                .dsd_total_input_frames
+                .is_some_and(|total| self.dsd_input_position >= total)
+            {
+                self.dsd_eof = true;
+                continue;
+            }
+
+            let mut request_frames = DECODE_CHUNK_FRAMES;
+            if let Some(total) = self.dsd_total_input_frames {
+                let remaining =
+                    usize::try_from(total - self.dsd_input_position).unwrap_or(usize::MAX);
+                request_frames = request_frames.min(remaining);
+            }
+            if request_frames == 0 {
+                self.dsd_eof = true;
+                continue;
+            }
+            let request_samples = request_frames
+                .checked_mul(self.channels)
+                .ok_or(PcmSourceError::OffsetOverflow)?;
+            let frames_read = self
+                .reader
+                .unpack_samples(&mut self.scratch[..request_samples])
+                .map_err(|error| PcmSourceError::Decode(error.to_string()))?;
+            let frames_read =
+                usize::try_from(frames_read).map_err(|_| PcmSourceError::OffsetOverflow)?;
+            if frames_read == 0 {
+                self.dsd_eof = true;
+                continue;
+            }
+            if frames_read > request_frames {
+                return Err(PcmSourceError::Decode(
+                    "libwavpack returned more DSD frames than the supplied buffer.".into(),
+                ));
+            }
+
+            let sample_count = frames_read
+                .checked_mul(self.channels)
+                .ok_or(PcmSourceError::OffsetOverflow)?;
+            for index in 0..sample_count {
+                self.dsd_scratch_bytes[index] = self.scratch[index] as u8;
+            }
+            let frames_read =
+                u64::try_from(frames_read).map_err(|_| PcmSourceError::OffsetOverflow)?;
+            self.dsd_input_position = self
+                .dsd_input_position
+                .checked_add(frames_read)
+                .ok_or(PcmSourceError::OffsetOverflow)?;
+            self.dsd_pending_pcm = self
+                .dsd_stream
+                .as_mut()
+                .ok_or_else(|| PcmSourceError::Decode("missing WavPack DSD stream".into()))?
+                .process_chunk(&self.dsd_scratch_bytes[..sample_count])
+                .map_err(|error| PcmSourceError::Decode(error.to_string()))?;
+            if self.dsd_pending_pcm.len() % self.channels != 0 {
+                return Err(PcmSourceError::Decode(
+                    "PAC DSD converter returned a partial interleaved PCM frame.".into(),
+                ));
+            }
+            self.dsd_pending_offset_frames = 0;
+        }
+
+        Ok(written_frames)
+    }
+}
+
+impl PcmSource for WavpackPcmSource {
+    fn format(&self) -> PcmFormat {
+        self.format
+    }
+
+    fn total_frames(&self) -> u64 {
+        self.total_frames.unwrap_or(0)
+    }
+
+    fn has_known_duration(&self) -> bool {
+        self.total_frames.is_some()
+    }
+
+    fn position_frames(&self) -> u64 {
+        self.position_frames
+    }
+
+    fn seek_frame(&mut self, frame: u64) -> Result<(), PcmSourceError> {
+        if self.dsd_stream.is_some() {
+            return Err(PcmSourceError::Decode(
+                "seeking is not yet supported for WavPack DSD-to-PCM streams.".into(),
+            ));
+        }
+        if self.total_frames.is_some_and(|total| frame > total) {
+            return Err(PcmSourceError::SeekOutOfRange {
+                requested_frame: frame,
+                total_frames: self.total_frames.unwrap_or(0),
+            });
+        }
+        let requested_frame = frame;
+        let sample = i64::try_from(frame).map_err(|_| PcmSourceError::OffsetOverflow)?;
+        let result = self
+            .reader
+            .seek_sample(sample)
+            .map_err(|error| PcmSourceError::Decode(error.to_string()))?;
+        if result == 0 {
+            return Err(PcmSourceError::Decode(
+                "libwavpack could not seek to the requested sample.".into(),
+            ));
+        }
+        self.position_frames = requested_frame;
+        Ok(())
+    }
+
+    fn read_frames(&mut self, destination: &mut [u8]) -> Result<usize, PcmSourceError> {
+        let frame_bytes = self
+            .format
+            .bytes_per_frame()
+            .map_err(PcmSourceError::InvalidDestination)?;
+        if destination.len() % frame_bytes != 0 {
+            return Err(PcmSourceError::InvalidDestination(
+                crate::PcmFormatError::PartialFrame {
+                    buffer_bytes: destination.len(),
+                    frame_bytes,
+                },
+            ));
+        }
+
+        let maximum_frames = destination.len() / frame_bytes;
+        if maximum_frames == 0 {
+            return Ok(0);
+        }
+        if self.dsd_stream.is_none()
+            && self
+                .total_frames
+                .is_some_and(|total| self.position_frames >= total)
+        {
+            return Ok(0);
+        }
+
+        if self.dsd_stream.is_some() {
+            self.read_dsd_frames(destination, maximum_frames)
+        } else {
+            self.read_pcm_frames(destination, maximum_frames)
+        }
+    }
+}
+
+fn read_wavpack_dsd_flag<R: Read + Seek>(reader: &mut R) -> Result<bool, String> {
+    let position = reader
+        .stream_position()
+        .map_err(|error| format!("could not inspect WavPack stream position: {error}"))?;
+    let read_result = (|| -> io::Result<bool> {
+        reader.seek(SeekFrom::Start(0))?;
+        let mut header = [0u8; 32];
+        reader.read_exact(&mut header)?;
+        if &header[..4] != b"wvpk" {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid WavPack block signature",
+            ));
+        }
+        let flags = u32::from_le_bytes([header[24], header[25], header[26], header[27]]);
+        Ok(flags & WAVPACK_DSD_FLAG != 0)
+    })();
+    reader
+        .seek(SeekFrom::Start(position))
+        .map_err(|error| format!("could not restore WavPack stream position: {error}"))?;
+    read_result.map_err(|error| format!("could not inspect WavPack header: {error}"))
+}
+
+fn normalized_f32_to_s32(sample: f32) -> i32 {
+    if !sample.is_finite() {
+        0
+    } else if sample >= 1.0 {
+        i32::MAX
+    } else if sample <= -1.0 {
+        i32::MIN
+    } else {
+        (sample * 2_147_483_648.0) as i32
     }
 }
 
@@ -366,7 +648,7 @@ mod tests {
     }
 
     #[test]
-    fn opens_dsd_wavpack_through_libwavpack_pcm_conversion() {
+    fn decodes_dsd_wavpack_with_pac_fir_to_44100_pcm() {
         let samples: Vec<i32> = (0..512)
             .map(|index| {
                 if index % 2 == 0 {
@@ -377,15 +659,19 @@ mod tests {
             })
             .collect();
         let bytes = encoded_dsd_wavpack(&samples);
-        let mut source = WavpackPcmSource::open(Cursor::new(bytes)).unwrap();
+        let flags = u32::from_le_bytes([bytes[24], bytes[25], bytes[26], bytes[27]]);
+        assert_ne!(flags & WAVPACK_DSD_FLAG, 0);
 
+        let mut source = WavpackPcmSource::open(Cursor::new(bytes)).unwrap();
         assert_eq!(source.format().encoding, SampleEncoding::PcmS32Le);
         assert_eq!(source.format().sample_rate_hz, 44_100);
         assert_eq!(source.total_frames(), 32);
+        assert!(source.seek_frame(1).is_err());
 
         let frame_bytes = source.format().bytes_per_frame().unwrap();
         let mut output = vec![0u8; 128 * frame_bytes];
         assert_eq!(source.read_frames(&mut output).unwrap(), 32);
+        assert_eq!(source.read_frames(&mut output).unwrap(), 0);
     }
 
     #[test]
