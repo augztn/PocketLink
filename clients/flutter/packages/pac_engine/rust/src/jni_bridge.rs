@@ -1060,7 +1060,7 @@ mod dsdiff_jni_tests {
         let samples = [0, 16_384, -16_384, 32_767, -32_768, 8_192];
         let bytes = encoded_wavpack(&samples, false);
         let mut source = open_decoder(Cursor::new(bytes)).unwrap();
-        assert!(matches!(source, DecoderSource::Wavpack(_)));
+        assert!(matches!(&source, DecoderSource::Wavpack(_)));
         assert_eq!(source.format().sample_rate_hz, 44_100);
         assert_eq!(source.format().encoding, SampleEncoding::PcmS16Le);
         assert_eq!(source.total_frames(), 3);
@@ -1091,7 +1091,7 @@ mod dsdiff_jni_tests {
         assert_eq!(pcm_source.read_frames(&mut pcm).unwrap(), 32);
 
         let dop_source = open_dop_decoder(Cursor::new(bytes)).unwrap();
-        assert!(matches!(dop_source, DecoderSource::Dop(_)));
+        assert!(matches!(&dop_source, DecoderSource::Dop(_)));
         assert_eq!(dop_source.format().sample_rate_hz, 176_400);
         assert_eq!(dop_source.format().encoding, SampleEncoding::Pcm24LePacked);
         assert_eq!(dop_source.total_frames(), 128);
