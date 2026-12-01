@@ -121,6 +121,40 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
+      - name: Cache Android NDK
+        uses: actions/cache@v6.1.0
+        with:
+          path: /usr/local/lib/android/sdk/ndk/30.0.16248370
+          key: ${{ runner.os }}-android-ndk-30.0.16248370
+      - name: Configure Android NDK cross compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          NDK_HOME="$SDK_ROOT/ndk/30.0.16248370"
+          if [ ! -f "$NDK_HOME/source.properties" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+            if [ -z "$SDKMANAGER" ]; then
+              echo "::error::Android SDK command-line tools (sdkmanager) were not found under $SDK_ROOT"
+              exit 1
+            fi
+            set +o pipefail
+            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+            set -o pipefail
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "ndk;30.0.16248370"
+          fi
+          TOOLCHAIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$TOOLCHAIN/aarch64-linux-android30-clang"
+          {
+            echo "ANDROID_NDK_HOME=$NDK_HOME"
+            echo "CC_aarch64_linux_android=$TOOLCHAIN/aarch64-linux-android30-clang"
+            echo "CXX_aarch64_linux_android=$TOOLCHAIN/aarch64-linux-android30-clang++"
+            echo "AR_aarch64_linux_android=$TOOLCHAIN/llvm-ar"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$TOOLCHAIN/aarch64-linux-android30-clang"
+            echo "CMAKE_TOOLCHAIN_FILE=$NDK_HOME/build/cmake/android.toolchain.cmake"
+            echo "ANDROID_ABI=arm64-v8a"
+            echo "ANDROID_PLATFORM=android-30"
+          } >> "$GITHUB_ENV"
       - name: Cache PAC Cargo dependencies
         uses: actions/cache@v6.1.0
         with:
