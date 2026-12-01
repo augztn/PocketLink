@@ -144,7 +144,7 @@ impl WavpackPcmSource {
         scratch.resize(scratch_len, 0);
 
         let mut dsd_stream = None;
-        let mut dsd_config = None;
+        let mut dsd_config_option = None;
         let mut dsd_scratch_bytes = Vec::new();
         let mut dsd_input_sample_rate_hz = None;
         let total_frames;
@@ -215,7 +215,7 @@ impl WavpackPcmSource {
                     format!("could not initialize PAC WavPack DSD conversion: {error}")
                 })?,
             );
-            dsd_config = Some(dsd_config);
+            dsd_config_option = Some(dsd_config);
             dsd_scratch_bytes
                 .try_reserve_exact(scratch_len)
                 .map_err(|_| "could not allocate the bounded WavPack DSD byte buffer.")?;
@@ -253,7 +253,7 @@ impl WavpackPcmSource {
                 .map_err(|_| "WavPack bit depth is out of range.")?,
             scratch,
             dsd_stream,
-            dsd_config,
+            dsd_config: dsd_config_option,
             dsd_scratch_bytes,
             dsd_pending_pcm: Vec::new(),
             dsd_pending_offset_frames: 0,
