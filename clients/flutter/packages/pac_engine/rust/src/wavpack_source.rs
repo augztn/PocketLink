@@ -726,6 +726,27 @@ mod tests {
         buffer.snapshot_bytes()
     }
 
+    fn encoded_multichannel_wavpack(
+        channels: u16,
+        channel_mask: u32,
+        samples: &[i32],
+    ) -> Vec<u8> {
+        let buffer = SharedBuffer::default();
+        {
+            let mut writer = WavpackWriter::with_writer(buffer.clone())
+                .add_bytes_per_sample(2)
+                .add_bits_per_sample(16)
+                .add_num_channels(channels)
+                .add_channel_mask(channel_mask)
+                .add_sample_rate(48_000)
+                .build()
+                .unwrap();
+            let mut input = samples.to_vec();
+            writer.pack_samples(&mut input).unwrap();
+        }
+        buffer.snapshot_bytes()
+    }
+
     fn encoded_stereo_wavpack(samples: &[i32]) -> Vec<u8> {
         let buffer = SharedBuffer::default();
         {
@@ -768,6 +789,38 @@ mod tests {
         assert_eq!(source.read_frames(&mut frame).unwrap(), 1);
         assert_eq!(&frame[..2], &(input[2] as i16).to_le_bytes());
         assert_eq!(&frame[2..], &(input[3] as i16).to_le_bytes());
+    }
+
+    #[test]
+    fn decodes_multichannel_wavpack_pcm_with_explicit_speaker_layouts() {
+        let cases = [
+            (6, 0x3f, ChannelLayout::Surround5_1),
+            (8, 0x63f, ChannelLayout::Surround7_1),
+        ];
+
+        for (channels, mask, expected_layout) in cases {
+            let samples: Vec<i32> = (0..usize::from(channels) * 2)
+                .map(|index| (index as i32 * 1_000) - 8_000)
+                .collect();
+            let bytes = encoded_multichannel_wavpack(channels, mask, &samples);
+            let mut source = WavpackPcmSource::open(Cursor::new(bytes)).unwrap();
+
+            assert_eq!(source.format().channel_layout, expected_layout);
+            assert_eq!(source.format().encoding, SampleEncoding::PcmS16Le);
+            assert_eq!(source.format().sample_rate_hz, 48_000);
+            assert_eq!(source.total_frames(), 2);
+
+            let frame_bytes = usize::from(channels) * 2;
+            let mut output = vec![0u8; frame_bytes * 2];
+            assert_eq!(source.read_frames(&mut output).unwrap(), 2);
+            for (index, sample) in samples.iter().enumerate() {
+                let offset = index * 2;
+                assert_eq!(
+                    &output[offset..offset + 2],
+                    &(*sample as i16).to_le_bytes(),
+                );
+            }
+        }
     }
 
     #[test]
