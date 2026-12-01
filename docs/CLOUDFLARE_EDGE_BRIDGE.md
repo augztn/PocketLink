@@ -59,6 +59,10 @@ The Cloudflare Worker URL is public. Treat the PocketLink server password as a s
 
 A Cloudflare URL is reachable from the public internet. The Worker secret authenticates the host agent, not the browser user. The server password is what protects file and API access. Keep both credentials private, monitor host diagnostics, and stop the tunnel when remote access is not needed.
 
+## Cost and usage
+
+The relay uses a SQLite-backed Durable Object, which is available on Cloudflare Workers Free and Paid plans. Cloudflare currently lists 100,000 Durable Object requests per day and 13,000 GB-seconds per day in the Free plan; HTTP requests and WebSocket messages count toward the request allocation. Exceeding Free limits can cause operations to fail, while Paid usage is metered beyond included allocations. The hibernation API and automatic ping/pong response reduce idle duration usage, but actual cost depends on traffic, active transfer time and current Cloudflare pricing. Review the [official Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) before deployment.
+
 ## Current limitations
 
 - Request bodies are capped at 4 MiB because the current host protocol sends each request body in one WebSocket message. Large browser uploads are rejected with HTTP 413. Local and Tailscale transfers are unaffected.
