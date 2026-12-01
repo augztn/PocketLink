@@ -18,7 +18,7 @@ PAC is the native decoding and output path for eligible local audio queues on An
 - DSDIFF DST frame indexing, frame decoding and optional DSTC CRC verification.
 - Streaming DSD-to-PCM FIR conversion for DSF, uncompressed DSDIFF and DST-backed DSDIFF.
 
-Codec support means the source implementation exists; it does not imply every codec profile, channel layout, sample depth or damaged-file variant has been validated. The Android DSD PCM bridge currently accepts mono and stereo. DST decoding has synthetic frame tests but still needs a clearly licensed real compressed-DST fixture for end-to-end reference comparison.
+Codec support means the source implementation exists; it does not imply every codec profile, channel layout, sample depth or damaged-file variant has been validated. The Android DSD PCM bridge currently accepts mono and stereo. CI downloads the CC0 synthetic DST feature corpus, extracts its stereo and six-channel compressed DSDIFF tracks with the GPL-2.0-or-later pysacd utility in a temporary test-only virtual environment, and runs PAC's streaming DST decoder against every frame and embedded CRC. The GPL utility is not a Cargo dependency, is not linked or packaged, and is not used at runtime. These are synthetic conformance signals, not recordings from a commercial disc.
 
 ### Android/JNI playback
 
