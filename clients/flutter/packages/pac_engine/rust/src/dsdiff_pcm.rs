@@ -96,7 +96,8 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
 
         let remaining_output_frames = match info.compression {
             DsdiffCompression::Dsd => {
-                let sample_count = info.sample_count_per_channel
+                let sample_count = info
+                    .sample_count_per_channel
                     .ok_or(DsdiffPcmError::InvalidChunkCapacity)?;
                 let decimation = info.sample_rate_hz / config.output_sample_rate_hz;
                 Some(

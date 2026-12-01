@@ -79,8 +79,9 @@ impl<R: Read + Seek> DsfPcmReader<R> {
 
         let stream = DsdPcmStream::new(info.sample_rate_hz, info.channels, config, capacity)?;
         let decimation = info.sample_rate_hz / config.output_sample_rate_hz;
-        let remaining_output_frames = usize::try_from(info.sample_count_per_channel / u64::from(decimation))
-            .map_err(|_| DsdPcmError::InvalidChunkCapacity)?;
+        let remaining_output_frames =
+            usize::try_from(info.sample_count_per_channel / u64::from(decimation))
+                .map_err(|_| DsdPcmError::InvalidChunkCapacity)?;
         let mut raw_scratch = Vec::new();
         raw_scratch
             .try_reserve_exact(capacity)
