@@ -19,8 +19,12 @@ internal object CloudflareNetworkDiagnostics {
             connectivity?.getNetworkCapabilities(network)
         }
         val active = connectivity?.activeNetwork
-        val activeCapabilities = active?.let { connectivity.getNetworkCapabilities(it) }
-        val activeLinkProperties = active?.let { connectivity.getLinkProperties(it) }
+        val activeCapabilities = if (connectivity != null && active != null) {
+            connectivity.getNetworkCapabilities(active)
+        } else null
+        val activeLinkProperties = if (connectivity != null && active != null) {
+            connectivity.getLinkProperties(active)
+        } else null
 
         fun hasTransport(transport: Int): Boolean =
             capabilities.any { it.hasTransport(transport) }
