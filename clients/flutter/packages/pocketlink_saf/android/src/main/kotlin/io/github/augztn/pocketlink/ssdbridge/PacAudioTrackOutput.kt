@@ -37,6 +37,12 @@ internal class PacAudioTrackOutput(
 
     private var floatScratch: ByteBuffer? = null
 
+    @Volatile
+    private var pendingFloatSource: ByteBuffer? = null
+
+    @Volatile
+    private var pendingFloatGeneration = -1L
+
     private val generation = AtomicLong(0)
 
     override fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int) =
@@ -153,7 +159,20 @@ internal class PacAudioTrackOutput(
         val initialBytes = pcm.remaining()
         val config = checkNotNull(activeConfig) { "PAC AudioTrack format is unavailable." }
         val output = if (config.requiresFloatConversion) {
-            convertToFloat(pcm, config)
+            val pending = floatScratch
+            if (pendingFloatSource === pcm && pendingFloatGeneration == token &&
+                pending?.hasRemaining() == true
+            ) {
+                pending
+            } else {
+                check(pendingFloatSource == null || pendingFloatGeneration != token) {
+                    "PAC received a new PCM block before the previous converted block finished."
+                }
+                convertToFloat(pcm, config).also {
+                    pendingFloatSource = pcm
+                    pendingFloatGeneration = token
+                }
+            }
         } else {
             pcm
         }
@@ -167,6 +186,14 @@ internal class PacAudioTrackOutput(
                 written == 0 -> Thread.sleep(2)
             }
         }
+        if (config.requiresFloatConversion) {
+            // Keep the converted block and its position across pause/resume.
+            // The source buffer is consumed only after the whole float block
+            // reaches AudioTrack, so a paused partial write cannot drop frames.
+            pcm.position(pcm.limit())
+            pendingFloatSource = null
+            pendingFloatGeneration = -1L
+        }
         return initialBytes
     }
 
@@ -175,6 +202,8 @@ internal class PacAudioTrackOutput(
         val track = audioTrack ?: return
         playing = false
         generation.incrementAndGet()
+        pendingFloatSource = null
+        pendingFloatGeneration = -1L
         track.pause()
         track.flush()
     }
@@ -183,6 +212,8 @@ internal class PacAudioTrackOutput(
     override fun stop() {
         playing = false
         generation.incrementAndGet()
+        pendingFloatSource = null
+        pendingFloatGeneration = -1L
         val track = audioTrack
         audioTrack = null
         activeFrameBytes = 0
@@ -265,7 +296,6 @@ internal class PacAudioTrackOutput(
             }
             else -> error("PAC float conversion received an unsupported source encoding.")
         }
-        source.position(source.limit())
         target.flip()
         return target
     }
