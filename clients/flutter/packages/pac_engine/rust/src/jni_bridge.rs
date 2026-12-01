@@ -588,7 +588,9 @@ impl DecoderHandle {
         }
 
         if low == 0 {
-            return Err("PAC output buffer is too small for one negotiated PCM input chunk.".into());
+            return Err(
+                "PAC output buffer is too small for one negotiated PCM input chunk.".into(),
+            );
         }
         let requested_bytes = low
             .checked_mul(input_frame_bytes)
