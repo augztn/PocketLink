@@ -99,6 +99,12 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
                 let sample_count = info
                     .sample_count_per_channel
                     .ok_or(DsdiffPcmError::InvalidChunkCapacity)?;
+                if config.output_sample_rate_hz == 0 {
+                    return Err(DsdiffPcmError::Pcm(DsdPcmError::InvalidOutputRate));
+                }
+                if info.sample_rate_hz % config.output_sample_rate_hz != 0 {
+                    return Err(DsdiffPcmError::Pcm(DsdPcmError::NonIntegerDecimation));
+                }
                 let decimation = info.sample_rate_hz / config.output_sample_rate_hz;
                 Some(
                     usize::try_from(sample_count / u64::from(decimation))
@@ -307,6 +313,19 @@ mod tests {
             frames += block.frames();
         }
         assert_eq!(frames, 3);
+    }
+
+    #[test]
+    fn rejects_zero_output_rate_without_dividing_by_zero() {
+        let result = DsdiffPcmReader::open(
+            Cursor::new(fixture(&[0x69; 64])),
+            DsdPcmConfig::new(0, 128),
+            8,
+        );
+        assert!(matches!(
+            result,
+            Err(DsdiffPcmError::Pcm(DsdPcmError::InvalidOutputRate))
+        ));
     }
 
     #[test]
