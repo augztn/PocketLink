@@ -42,6 +42,7 @@ This document describes the native Android implementation in `clients/flutter/pa
 | DELETE | `/api/downloads/{id}` | Query: optional `delete_file` | Remove a job and optionally its completed file |
 | GET | `/api/storage/volumes` | — | List SAF volumes and availability |
 | GET | `/api/system/telemetry` | — | Read host device, CPU utilization, memory, shared-storage, and battery telemetry |
+| GET | `/api/capabilities` | — | Return the authenticated host's implemented capability manifest and API discovery schema |
 | GET | `/api/storage/list` | Query: `volume`, `path` | List external directory |
 | GET | `/api/storage/download` | Query: `volume`, `path` | Download/stream original external file |
 | POST | `/api/storage/upload` | Query: `volume`, `path`; multipart: `file` | Upload to external directory |
@@ -56,6 +57,25 @@ This document describes the native Android implementation in `clients/flutter/pa
 | GET | `/api/index/media` | Query: `category` (`music`, `video`, `photo`), optional `q`, `limit`, `offset` | Search indexed media metadata |
 | GET | `/api/index/files` | Query: optional `q`, `limit`, `offset` | Search indexed files and folders |
 | POST | `/api/diagnostics/browser` | JSON: `{event}` | Record allow-listed browser navigation and operation events without storing paths, credentials, or search terms |
+
+## Capability discovery
+
+`GET /api/capabilities` returns a manifest after the same HTTP Basic authentication and peer-policy checks as every other API route. It does not grant permissions or bypass authorization; each operation keeps its existing validation and storage checks.
+
+The response contains:
+
+- `schema_version`: version of the capability-manifest JSON schema (currently `1`).
+- `api_base_path`: current API prefix (`/api`).
+- `api_versioning`: `legacy-unversioned`, documenting that existing routes have not been moved or renamed.
+- `capabilities`: implemented capability groups. Each group has a stable `id`, display `title`, `available` flag, and an `operations` array containing the supported HTTP method and route. A group may include a constraint note.
+
+`available: true` means the host build implements those operations; it does not imply a removable drive is connected, a SAF grant is valid, or the caller is authorized for a particular action. For example, `storage.saf` can be implemented while its volume is unavailable or read-only.
+
+The initial manifest describes only current host functionality: authentication check, internal storage, SAF storage, media metadata, media/file indexing, host-side URL downloads, system telemetry, and browser diagnostics. It does not advertise planned or unimplemented modules.
+
+Clients may use this endpoint to discover host support, but must retain their existing fallback behavior if the endpoint is unavailable or an older host does not implement it. Unknown capability IDs and unknown schema versions must be ignored safely. Do not use the manifest as a substitute for handling API errors.
+
+The manifest is additive. Existing routes and response contracts remain unchanged. Introduce versioned routes only for a future incompatible API change; do not silently repoint existing paths.
 
 ## Response shapes
 
