@@ -785,13 +785,14 @@ mod tests {
 
         let frame_length = info.dst_frames[0].length;
         let mut frame_data = vec![0; frame_length];
-        assert_eq!(source.read_dst_frame_into(0, &mut frame_data).unwrap(), frame_length);
+        assert_eq!(
+            source.read_dst_frame_into(0, &mut frame_data).unwrap(),
+            frame_length
+        );
 
-        let mut pcm = DstPcmStream::from_stream_info(
-            &info,
-            crate::dsd_pcm::DsdPcmConfig::new(44_100, 588),
-        )
-        .unwrap();
+        let mut pcm =
+            DstPcmStream::from_stream_info(&info, crate::dsd_pcm::DsdPcmConfig::new(44_100, 588))
+                .unwrap();
         let frame = DstFrame {
             data: &frame_data,
             expected_crc32: info.dst_frames[0].expected_crc32,
@@ -802,8 +803,14 @@ mod tests {
         assert_eq!(decoded_block.sample_rate_hz, 44_100);
         assert_eq!(decoded_block.channels, 2);
         assert_eq!(decoded_block.frames() + tail.frames(), 588);
-        assert!(decoded_block.samples.iter().all(|sample| sample.is_finite()));
-        assert!(decoded_block.samples.iter().any(|sample| sample.abs() > 0.001));
+        assert!(decoded_block
+            .samples
+            .iter()
+            .all(|sample| sample.is_finite()));
+        assert!(decoded_block
+            .samples
+            .iter()
+            .any(|sample| sample.abs() > 0.001));
     }
 
     #[test]
