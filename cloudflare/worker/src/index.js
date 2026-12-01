@@ -122,6 +122,14 @@ export class PocketLinkRelay {
     if (!ALLOWED_METHODS.has(request.method)) {
       return jsonError(405, "Method not supported by PocketLink relay.");
     }
+    const publicShell = request.method === "GET" &&
+      (url.pathname === "/" || url.pathname === "/login" || url.pathname === "/health");
+    // Reject anonymous API requests before buffering or relaying their bodies.
+    // The Android API still verifies the actual Basic credentials.
+    if (!publicShell && !request.headers.has("authorization")) {
+      return jsonError(401, "PocketLink credentials are required.")
+        .headers.set("www-authenticate", 'Basic realm="PocketLink"');
+    }
     const agent = this.agent;
     if (!agent || agent.readyState !== WebSocket.OPEN) {
       return jsonError(503, "PocketLink host is offline. Start the host tunnel and retry.");
