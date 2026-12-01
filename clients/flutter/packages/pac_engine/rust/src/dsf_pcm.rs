@@ -76,12 +76,8 @@ impl<R: Read + Seek> DsfPcmReader<R> {
             return Err(DsfPcmError::InvalidChunkCapacity);
         }
 
-        let stream = DsdPcmStream::new(
-            info.sample_rate_hz,
-            info.channels,
-            config,
-            capacity,
-        )?;
+        let stream =
+            DsdPcmStream::new(info.sample_rate_hz, info.channels, config, capacity)?;
         let mut raw_scratch = Vec::new();
         raw_scratch
             .try_reserve_exact(capacity)
@@ -260,9 +256,6 @@ mod tests {
             DsdPcmConfig::new(44_100, 3),
             7,
         );
-        assert!(matches!(
-            result,
-            Err(DsfPcmError::InvalidChunkCapacity)
-        ));
+        assert!(matches!(result, Err(DsfPcmError::InvalidChunkCapacity)));
     }
 }
