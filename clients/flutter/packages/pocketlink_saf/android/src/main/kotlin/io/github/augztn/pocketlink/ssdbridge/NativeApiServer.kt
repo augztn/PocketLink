@@ -11,7 +11,8 @@ import java.io.File
  * Native replacement for the Termux FastAPI file/storage routes.
  * The listener is bound to all interfaces for Tailscale reachability, while
  * NetworkAccessPolicy rejects cleartext peers outside loopback/Tailscale.
- * Every route except health requires HTTP Basic authentication.
+ * The browser shell and health probe are public; all API and file routes require
+ * HTTP Basic authentication through the configured password verifier.
  */
 internal class NativeApiServer(
     private val context: Context,
