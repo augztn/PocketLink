@@ -1182,6 +1182,10 @@ mod dsdiff_jni_tests {
         assert_eq!(source.read_frames(&mut pcm).unwrap(), 588);
         assert_eq!(source.position_frames(), 588);
         assert_eq!(source.read_frames(&mut pcm).unwrap(), 0);
+        source.seek_frame(294).unwrap();
+        assert_eq!(source.position_frames(), 294);
+        let mut sought = vec![0u8; 294 * 2 * 4];
+        assert_eq!(source.read_frames(&mut sought).unwrap(), 294);
     }
 
     #[test]
