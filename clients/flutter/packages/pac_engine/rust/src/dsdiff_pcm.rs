@@ -79,11 +79,7 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
         config: DsdPcmConfig,
         max_input_chunk_bytes: usize,
     ) -> Result<Self, DsdiffPcmError> {
-        Self::from_stream(
-            DsdiffStream::open(reader)?,
-            config,
-            max_input_chunk_bytes,
-        )
+        Self::from_stream(DsdiffStream::open(reader)?, config, max_input_chunk_bytes)
     }
 
     pub fn from_stream(
@@ -232,11 +228,7 @@ mod tests {
     fn fixture(payload: &[u8]) -> Vec<u8> {
         let mut properties = Vec::new();
         properties.extend_from_slice(b"SND ");
-        chunk(
-            b"FS  ",
-            &2_822_400u32.to_be_bytes(),
-            &mut properties,
-        );
+        chunk(b"FS  ", &2_822_400u32.to_be_bytes(), &mut properties);
         let mut channels = 2u16.to_be_bytes().to_vec();
         channels.extend_from_slice(b"L   R   ");
         chunk(b"CHNL", &channels, &mut properties);
@@ -280,9 +272,6 @@ mod tests {
             DsdPcmConfig::new(44_100, 128),
             1,
         );
-        assert!(matches!(
-            result,
-            Err(DsdiffPcmError::InvalidChunkCapacity)
-        ));
+        assert!(matches!(result, Err(DsdiffPcmError::InvalidChunkCapacity)));
     }
 }

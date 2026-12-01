@@ -233,8 +233,7 @@ impl DsdiffPcmDecoder {
                 }
             }
 
-            let remaining_frames =
-                (self.pending_samples.len() - self.pending_offset) / channels;
+            let remaining_frames = (self.pending_samples.len() - self.pending_offset) / channels;
             let copy_frames = remaining_frames.min(maximum_frames - written_frames);
             let sample_count = copy_frames * channels;
             for (index, sample) in self.pending_samples
@@ -249,8 +248,7 @@ impl DsdiffPcmDecoder {
                 }
                 let scaled = (f64::from(sample.clamp(-1.0, 1.0)) * 2_147_483_648.0)
                     .round()
-                    .clamp(i32::MIN as f64, i32::MAX as f64)
-                    as i32;
+                    .clamp(i32::MIN as f64, i32::MAX as f64) as i32;
                 let offset = (written_frames * channels + index) * 4;
                 destination[offset..offset + 4].copy_from_slice(&scaled.to_le_bytes());
             }
