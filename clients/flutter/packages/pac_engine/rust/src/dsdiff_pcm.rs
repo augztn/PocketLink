@@ -338,8 +338,11 @@ mod tests {
         assert!(matches!(result, Err(DsdiffPcmError::InvalidChunkCapacity)));
     }
     #[test]
-    fn decodes_cc0_dst_feature_corpus_tracks_when_configured() {
+    fn decodes_cc0_dst_feature_corpus_against_independent_dsd_reference() {
         let Some(directory) = std::env::var_os("PAC_DST_FIXTURE_DIR") else {
+            return;
+        };
+        let Some(reference_directory) = std::env::var_os("PAC_DST_REFERENCE_DIR") else {
             return;
         };
 
@@ -360,15 +363,34 @@ mod tests {
             }
         }
 
+        let directory = std::path::PathBuf::from(directory);
+        let reference_directory = std::path::PathBuf::from(reference_directory);
         let mut paths = Vec::new();
-        collect_dff_files(std::path::Path::new(&directory), &mut paths);
+        let mut reference_paths = Vec::new();
+        collect_dff_files(&directory, &mut paths);
+        collect_dff_files(&reference_directory, &mut reference_paths);
         paths.sort();
+        reference_paths.sort();
         assert!(
             paths.len() >= 6,
             "the CC0 DST feature image should extract stereo and multichannel tracks"
         );
+        assert_eq!(
+            paths.len(),
+            reference_paths.len(),
+            "DST and uncompressed reference extraction must produce matching track sets"
+        );
 
-        for path in paths {
+        for (path, reference_path) in paths.into_iter().zip(reference_paths) {
+            let relative_path = path
+                .strip_prefix(&directory)
+                .expect("DST track must be under its extraction root");
+            assert_eq!(
+                reference_path.strip_prefix(&reference_directory).unwrap(),
+                relative_path,
+                "DST and reference track names must match"
+            );
+
             let file = std::fs::File::open(&path).expect("DST fixture must open");
             let source = DsdiffStream::open(file).expect("DST fixture must parse as DSDIFF");
             let info = source.info().clone();
@@ -389,19 +411,37 @@ mod tests {
                 path.display()
             );
 
+            let reference_file =
+                std::fs::File::open(&reference_path).expect("uncompressed reference must open");
+            let reference_source = DsdiffStream::open(reference_file)
+                .expect("uncompressed reference must parse as DSDIFF");
+            let reference_info = reference_source.info().clone();
+            assert_eq!(reference_info.compression, DsdiffCompression::Dsd);
+            assert_eq!(reference_info.sample_rate_hz, info.sample_rate_hz);
+            assert_eq!(reference_info.channels, info.channels);
+
             let output_rate = info.sample_rate_hz / 64;
             let frames_per_dst_frame = usize::try_from(info.sample_rate_hz / 75 / 64)
                 .expect("DST frame output size must fit usize");
             let expected_frames = frames_per_dst_frame
                 .checked_mul(info.dst_frames.len())
                 .expect("DST output frame count must not overflow");
-            let config = DsdPcmConfig::new(output_rate, expected_frames);
-            let mut reader = DsdiffPcmReader::from_stream(source, config, 64 * 1024)
-                .expect("PAC must initialize the streaming DST decoder");
+            let reference_frames = usize::try_from(
+                reference_info
+                    .sample_count_per_channel
+                    .expect("uncompressed reference must have a sample count")
+                    / 64,
+            )
+            .expect("reference PCM frame count must fit usize");
+            assert_eq!(reference_frames, expected_frames);
 
+            let config = DsdPcmConfig::new(output_rate, expected_frames);
+            let mut dst_reader = DsdiffPcmReader::from_stream(source, config, 64 * 1024)
+                .expect("PAC must initialize the streaming DST decoder");
+            let mut dst_samples = Vec::new();
             let mut decoded_frames = 0usize;
             let mut decoded_blocks = 0usize;
-            while let Some(block) = reader
+            while let Some(block) = dst_reader
                 .read_next()
                 .expect("every DST frame and CRC must decode")
             {
@@ -410,6 +450,18 @@ mod tests {
                 assert!(block.samples.iter().all(|sample| sample.is_finite()));
                 decoded_frames += block.frames();
                 decoded_blocks += 1;
+                dst_samples.extend_from_slice(&block.samples);
+            }
+
+            let mut reference_reader =
+                DsdiffPcmReader::from_stream(reference_source, config, 64 * 1024)
+                    .expect("PAC must initialize the uncompressed DSD reference decoder");
+            let mut reference_samples = Vec::new();
+            while let Some(block) = reference_reader
+                .read_next()
+                .expect("uncompressed DSD reference must decode")
+            {
+                reference_samples.extend_from_slice(&block.samples);
             }
 
             assert!(
@@ -421,6 +473,12 @@ mod tests {
                 decoded_frames,
                 expected_frames,
                 "PAC output duration differs from the DST frame timeline for {}",
+                path.display()
+            );
+            assert_eq!(
+                dst_samples,
+                reference_samples,
+                "DST decode does not match the independent uncompressed DSD reference for {}",
                 path.display()
             );
         }

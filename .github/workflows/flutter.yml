@@ -180,7 +180,13 @@ jobs:
           "$RUNNER_TEMP/pac-fixture-venv/bin/pysacd-extract" -2 -m -p -i "$image" -o "$fixture_root"
           fixture_count="$(find "$fixture_root" -type f -iname '*.dff' | wc -l)"
           test "$fixture_count" -ge 6
+          reference_root="$RUNNER_TEMP/pac-dst-reference"
+          mkdir -p "$reference_root"
+          "$RUNNER_TEMP/pac-fixture-venv/bin/pysacd-extract" -2 -m -p -c -i "$image" -o "$reference_root"
+          reference_count="$(find "$reference_root" -type f -iname '*.dff' | wc -l)"
+          test "$reference_count" -eq "$fixture_count"
           echo "PAC_DST_FIXTURE_DIR=$fixture_root" >> "$GITHUB_ENV"
+          echo "PAC_DST_REFERENCE_DIR=$reference_root" >> "$GITHUB_ENV"
       - name: Format
         run: cargo fmt -- --check
       - name: Test
