@@ -1,0 +1,38 @@
+name: Cloudflare Relay CI
+
+on:
+  push:
+    branches:
+      - feature/cloudflare-implementation
+      - testing-ground
+    paths:
+      - "cloudflare/worker/**"
+      - ".github/workflows/cloudflare-relay.yml"
+  pull_request:
+    paths:
+      - "cloudflare/worker/**"
+      - ".github/workflows/cloudflare-relay.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-relay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  worker-tests:
+    name: Cloudflare Worker protocol tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v6.2.0
+        with:
+          node-version: "22"
+      - name: Run relay tests
+        working-directory: cloudflare/worker
+        run: npm test
