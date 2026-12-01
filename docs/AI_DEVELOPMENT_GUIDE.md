@@ -141,8 +141,7 @@ PocketLink references:
 
 - `MediaIndex.kt`
 - `MediaIndexApiRoutes.kt`
-- `MediaIndexDatabase.kt` (where present in the current source tree)
-- [API contract: indexing](API_CONTRACT.md)
+- - [API contract: indexing](API_CONTRACT.md)
 
 ### Flutter client
 
