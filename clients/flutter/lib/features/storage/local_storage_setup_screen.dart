@@ -8,6 +8,7 @@ import '../../core/widgets/pocketlink_app_bar.dart';
 import 'widgets/host_section_destination.dart';
 import 'widgets/host_media_scan_card.dart';
 import 'widgets/host_server_password_card.dart';
+import 'widgets/host_cloudflare_tunnel_card.dart';
 import 'widgets/host_backend_bridge_token_card.dart';
 import 'widgets/host_storage_service_card.dart';
 import 'widgets/host_setup_section_title.dart';
@@ -40,10 +41,16 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Map<String, dynamic> _status = const {};
   String? _token;
   final _serverPasswordController = TextEditingController();
+  final _cloudflareUrlController = TextEditingController();
+  final _cloudflareSecretController = TextEditingController();
   bool _serverPasswordConfigured = false;
   bool _autoStartOnBoot = false;
   bool _obscureServerPassword = true;
   bool _obscureBridgeToken = true;
+  bool _obscureCloudflareSecret = true;
+  bool _cloudflareAutoStart = false;
+  bool _cloudflareHasSecret = false;
+  Map<String, dynamic> _cloudflareStatus = const {};
   bool _refreshingStatus = false;
   DateTime? _lastStatusRefreshAt;
   bool _statusLoaded = false;
@@ -88,6 +95,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       final token = await _channel.invokeMethod<String>('token');
       final autoStartOnBoot =
           await _channel.invokeMethod<bool>('getAutoStartOnBoot') ?? false;
+      final cloudflareConfig = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetConfig');
+      final cloudflareStatus = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetStatus');
       final scanStatusRaw = await _channel.invokeMethod<String>('mediaIndexStatus');
       final scanStatus = scanStatusRaw == null
           ? const <String, dynamic>{}
@@ -102,6 +111,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         _token = token;
         _autoStartOnBoot = autoStartOnBoot;
         _mediaScanStatus = scanStatus;
+        _cloudflareUrlController.text = cloudflareConfig?['workerUrl']?.toString() ?? '';
+        _cloudflareHasSecret = cloudflareConfig?['hasSecret'] == true;
+        _cloudflareAutoStart = cloudflareConfig?['autoStart'] == true;
+        _cloudflareStatus = cloudflareStatus ?? const {};
         _scanningMedia = scanStatus['state'] == 'scanning';
         _serverPasswordConfigured = status?['serverPasswordConfigured'] == true;
         _error = status?['error']?.toString();
@@ -291,6 +304,110 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
+
+  Future<void> _generateCloudflareSecret() async {
+    setState(() { _busy = true; _error = null; });
+    try {
+      final secret = await _channel.invokeMethod<String>('cloudflareGenerateSecret');
+      if (secret == null || secret.isEmpty) throw StateError('The native host did not return a tunnel secret.');
+      if (!mounted) return;
+      setState(() {
+        _cloudflareSecretController.text = secret;
+        _cloudflareHasSecret = true;
+        _obscureCloudflareSecret = false;
+      });
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _error = error.message ?? 'Could not generate a Cloudflare tunnel secret.');
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _saveCloudflareConfig() async {
+    setState(() { _busy = true; _error = null; });
+    try {
+      await _channel.invokeMapMethod<String, dynamic>('cloudflareSaveConfig', {
+        'workerUrl': _cloudflareUrlController.text.trim(),
+        'secret': _cloudflareSecretController.text,
+        'autoStart': _cloudflareAutoStart,
+      });
+      _cloudflareSecretController.clear();
+      _cloudflareHasSecret = true;
+      await _refreshCloudflareStatus();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Cloudflare settings saved securely.'), behavior: SnackBarBehavior.floating),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _error = error.message ?? 'Could not save Cloudflare settings.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _refreshCloudflareStatus() async {
+    final status = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetStatus');
+    if (mounted) setState(() => _cloudflareStatus = status ?? const {});
+  }
+
+  Future<void> _startCloudflareTunnel() async {
+    setState(() { _busy = true; _error = null; });
+    try {
+      await _channel.invokeMethod<bool>('cloudflareStart');
+      for (var attempt = 0; attempt < 30; attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        final status = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetStatus');
+        if (!mounted) return;
+        setState(() => _cloudflareStatus = status ?? const {});
+        final state = status?['state']?.toString();
+        if (state == 'CONNECTED' || state == 'ERROR') break;
+      }
+      if (_cloudflareStatus['state'] == 'ERROR') {
+        setState(() => _error = _cloudflareStatus['lastError']?.toString());
+      }
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _error = error.message ?? 'Could not start the Cloudflare tunnel.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _stopCloudflareTunnel() async {
+    setState(() => _busy = true);
+    try {
+      await _channel.invokeMethod<bool>('cloudflareStop');
+      await _refreshCloudflareStatus();
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _error = error.message ?? 'Could not stop the Cloudflare tunnel.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _copyCloudflareSecret() async {
+    final secret = _cloudflareSecretController.text;
+    if (secret.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: secret));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Tunnel secret copied. Set this as TUNNEL_SECRET in Cloudflare.'), behavior: SnackBarBehavior.floating),
+    );
+  }
+
+  Future<void> _copyCloudflareUrl() async {
+    final current = _cloudflareStatus['publicUrl']?.toString() ?? '';
+    final url = current.trim().isNotEmpty ? current : _cloudflareUrlController.text.trim();
+    if (url.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Public PocketLink login URL copied.'), behavior: SnackBarBehavior.floating),
+    );
+  }
+
   Future<void> _requestBackgroundAccess() async {
     setState(() { _busy = true; _error = null; });
     try {
@@ -385,6 +502,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _serverPasswordController.dispose();
+    _cloudflareUrlController.dispose();
+    _cloudflareSecretController.dispose();
     _sectionPageController.dispose();
     _channel.setMethodCallHandler(null);
     super.dispose();
@@ -505,7 +624,28 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         onToggleVisibility: () => setState(
           () => _obscureServerPassword = !_obscureServerPassword,
         ),
+
         onSave: _saveServerPassword,
+      ),
+      const SizedBox(height: 14),
+      HostCloudflareTunnelCard(
+        workerUrlController: _cloudflareUrlController,
+        secretController: _cloudflareSecretController,
+        configured: _cloudflareHasSecret,
+        autoStart: _cloudflareAutoStart,
+        obscureSecret: _obscureCloudflareSecret,
+        busy: _busy,
+        status: _cloudflareStatus,
+        onAutoStartChanged: (value) => setState(() => _cloudflareAutoStart = value),
+        onToggleSecretVisibility: () => setState(
+          () => _obscureCloudflareSecret = !_obscureCloudflareSecret,
+        ),
+        onGenerateSecret: _generateCloudflareSecret,
+        onSave: _saveCloudflareConfig,
+        onStart: _startCloudflareTunnel,
+        onStop: _stopCloudflareTunnel,
+        onCopySecret: _copyCloudflareSecret,
+        onCopyUrl: _copyCloudflareUrl,
       ),
     ];
     final permissionSections = <Widget>[
