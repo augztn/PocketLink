@@ -124,14 +124,14 @@ jobs:
       - name: Cache Android NDK
         uses: actions/cache@v6.1.0
         with:
-          path: /usr/local/lib/android/sdk/ndk/30.0.16248370
-          key: ${{ runner.os }}-android-ndk-30.0.16248370
+          path: /usr/local/lib/android/sdk/ndk/27.3.13750724
+          key: ${{ runner.os }}-android-ndk-27.3.13750724
       - name: Configure Android NDK cross compiler
         shell: bash
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          NDK_HOME="$SDK_ROOT/ndk/30.0.16248370"
+          NDK_HOME="$SDK_ROOT/ndk/27.3.13750724"
           if [ ! -f "$NDK_HOME/source.properties" ]; then
             SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
             if [ -z "$SDKMANAGER" ]; then
@@ -141,7 +141,7 @@ jobs:
             set +o pipefail
             yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
             set -o pipefail
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "ndk;30.0.16248370"
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "ndk;27.3.13750724"
           fi
           test -f "$NDK_HOME/source.properties"
           {
@@ -356,8 +356,8 @@ jobs:
       - name: Cache Android NDK
         uses: actions/cache@v6.1.0
         with:
-          path: /usr/local/lib/android/sdk/ndk/30.0.16248370
-          key: ${{ runner.os }}-android-ndk-30.0.16248370
+          path: /usr/local/lib/android/sdk/ndk/27.3.13750724
+          key: ${{ runner.os }}-android-ndk-27.3.13750724
       - name: Install Android 17 SDK platform and build tools
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
@@ -370,7 +370,7 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           set -o pipefail
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "platforms;android-37.0" "build-tools;37.0.0" "ndk;30.0.16248370"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.3.13750724"
           if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
             ln -s android-37.0 "$SDK_ROOT/platforms/android-37"
           fi
@@ -396,7 +396,7 @@ jobs:
       - name: Build PAC native Android libraries
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
-          export ANDROID_NDK_HOME="$SDK_ROOT/ndk/30.0.16248370"
+          export ANDROID_NDK_HOME="$SDK_ROOT/ndk/27.3.13750724"
           export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
           test -f "$ANDROID_NDK_HOME/source.properties"
           NDK_SYSROOT="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
@@ -619,12 +619,12 @@ jobs:
               raise SystemExit("Could not set Android minSdk to API 30")
           updated, ndk_count = re.subn(
               r"(?m)^(\s*)ndkVersion\s*(?:=\s*)?flutter\.ndkVersion",
-              r'\g<1>ndkVersion = "30.0.16248370"' if gradle.suffix == ".kts" else r'\g<1>ndkVersion "30.0.16248370"',
+              r'\g<1>ndkVersion = "27.3.13750724"' if gradle.suffix == ".kts" else r'\g<1>ndkVersion "27.3.13750724"',
               updated,
               count=1,
           )
           if ndk_count != 1:
-              raise SystemExit("Could not set Android NDK to 30.0.16248370")
+              raise SystemExit("Could not set Android NDK to 27.3.13750724")
           gradle.write_text(updated)
           print(f"Configured {gradle} for compileSdk 37 and minSdk 30 (Android 11+)")
           PY
@@ -701,7 +701,7 @@ jobs:
             fi
             if [ "$attempt" -eq 1 ] && grep -Eiq 'NDK at .*did not have a source\\.properties|failed to install.*NDK|NDK.*(download|install).*(failed|error)' /tmp/pocketlink-apk-build.log; then
               echo "Detected an incomplete NDK installation; clearing it and retrying once."
-              rm -rf "$SDK_ROOT/ndk/30.0.16248370" "$SDK_ROOT/.temp"
+              rm -rf "$SDK_ROOT/ndk/27.3.13750724" "$SDK_ROOT/.temp"
               continue
             fi
             echo "::error::Android APK build failed; not retrying a non-transient build error."
