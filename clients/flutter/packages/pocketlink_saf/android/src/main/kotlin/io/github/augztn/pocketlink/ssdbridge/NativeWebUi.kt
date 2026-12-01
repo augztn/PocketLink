@@ -157,3 +157,4 @@ try{var theme=localStorage.getItem('pocketlink-web-theme');if(theme==='light')do
 </body>
 </html>
 """.trimIndent()
+}
