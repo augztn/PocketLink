@@ -111,7 +111,7 @@ impl<T: Read + Seek + Send + Sync> ReadSeek for T {}
 
 enum DecoderSource {
     Pcm(AudioSource<'static>),
-    Dsdiff(DsdiffPcmDecoder),
+    Dsdiff(Box<DsdiffPcmDecoder>),
 }
 
 struct DsdiffPcmDecoder {
@@ -321,7 +321,7 @@ fn open_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSource
         let reader: Box<dyn ReadSeek> = Box::new(reader);
         let source = DsdiffStream::open(reader)
             .map_err(|error| format!("PAC could not open the DSDIFF source: {error}"))?;
-        DsdiffPcmDecoder::from_stream(source).map(DecoderSource::Dsdiff)
+        DsdiffPcmDecoder::from_stream(source).map(|decoder| DecoderSource::Dsdiff(Box::new(decoder)))
     } else {
         open_audio_reader(reader)
             .map(DecoderSource::Pcm)
@@ -654,7 +654,7 @@ mod dsdiff_jni_tests {
     fn dsdiff_native_source_emits_bounded_s32_pcm_and_reports_non_seekability() {
         let reader: Box<dyn ReadSeek> = Box::new(Cursor::new(stereo_dsdiff()));
         let stream = DsdiffStream::open(reader).unwrap();
-        let mut source = DecoderSource::Dsdiff(DsdiffPcmDecoder::from_stream(stream).unwrap());
+        let mut source = DecoderSource::Dsdiff(Box::new(DsdiffPcmDecoder::from_stream(stream).unwrap()));
 
         assert_eq!(source.format().sample_rate_hz, 44_100);
         assert_eq!(source.format().channels(), 2);

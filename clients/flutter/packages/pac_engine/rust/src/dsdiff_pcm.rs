@@ -55,7 +55,7 @@ enum Converter {
         scratch: Vec<u8>,
     },
     Dst {
-        stream: DstPcmStream,
+        stream: Box<DstPcmStream>,
         frame_index: usize,
         scratch: Vec<u8>,
     },
@@ -110,12 +110,10 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
                     .iter()
                     .map(|frame| frame.length)
                     .max()
-                    .ok_or_else(|| {
-                        DsdiffPcmError::Dst(DstPcmStreamError::Decode(
-                            crate::dst_decode::DstDecodeError::NoFrames,
-                        ))
-                    })?;
-                let stream = DstPcmStream::from_stream_info(&info, config)?;
+                    .ok_or(DsdiffPcmError::Dst(DstPcmStreamError::Decode(
+                        crate::dst_decode::DstDecodeError::NoFrames,
+                    )))?;
+                let stream = Box::new(DstPcmStream::from_stream_info(&info, config)?);
                 let mut scratch = Vec::new();
                 scratch
                     .try_reserve_exact(capacity)
