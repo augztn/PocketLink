@@ -26,7 +26,7 @@ After deployment, copy the `workers.dev` URL printed by Wrangler into PocketLink
 ## Current relay limits
 
 - Request bodies are currently limited to 4 MiB because the current host WebSocket protocol sends each request body in a single frame. Large uploads are not yet supported through this relay.
-- Up to 12 HTTP requests may be in flight per host connection.
+- Up to 8 HTTP requests may be in flight per host connection.
 - A host request has a 60-second idle timeout; active response streams extend the deadline as chunks arrive.
 - Responses are streamed in 48 KiB chunks.
 - The relay is not a file store. All data remains on the Android host.
