@@ -9,7 +9,7 @@ PocketLink Audio Core is developed by Augztn. The following third-party dependen
 - Package: https://crates.io/crates/rtrb
 - SPDX license expression: MIT OR Apache-2.0
 - Scope: linked as a Cargo dependency; PAC does not copy or modify rtrb source.
-- License texts: the upstream package distributes its MIT and Apache-2.0 license texts. The selected license terms and notices must be preserved in redistributed builds.
+- License texts: included at `rust/licenses/rtrb-MIT.txt` and `rust/licenses/rtrb-APACHE-2.0.txt`.
 
 The dependency is deliberately limited to the SPSC queue primitive. PAC owns its PCM format model, session coordination, output contracts, platform integration and tests.
 
@@ -69,7 +69,7 @@ The small synthetic APE/WAV comparison fixtures in `rust/tests/fixtures/ape/` an
 - Package: https://crates.io/crates/jni/0.21.1
 - SPDX license expression: MIT OR Apache-2.0.
 - Scope: consumed as an unmodified Cargo dependency; PAC's JNI entry points are first-party code.
-- License texts: available from the upstream package and repository; retain the selected license and notices in redistributed builds.
+- License texts: included at `rust/licenses/jni-MIT.txt` and `rust/licenses/jni-APACHE-2.0.txt`.
 
 ## wavpack-rs 0.4.0
 
