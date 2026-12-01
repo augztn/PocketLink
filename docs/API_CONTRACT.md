@@ -11,7 +11,7 @@ This document describes the native Android implementation in `clients/flutter/pa
   - IPv6: `fd7a:115c:a1e0::/48`
 - Other LAN/public peers receive HTTP 403. Use a TLS-terminating reverse proxy for non-Tailscale network access; do not expose port 8000 directly.
 - Every route, including `/health`, is subject to the peer policy.
-- All routes except `GET /health` require HTTP Basic authentication (username `admin`). The native server verifies the password against a salted PBKDF2-HMAC-SHA256 verifier. The client stores credentials using platform secure storage.
+- `GET /health`, `GET /`, and `GET /login` are reachable without HTTP Basic authentication so the service probe and browser sign-in page can load. All API, file, media, search, telemetry, and download routes require HTTP Basic authentication (username `admin`). The native server verifies the password against a salted PBKDF2-HMAC-SHA256 verifier. The client stores credentials using platform secure storage.
 - Error responses use JSON: `{"detail":"..."}`.
 
 ## Path and volume rules
@@ -55,6 +55,7 @@ This document describes the native Android implementation in `clients/flutter/pa
 | POST | `/api/index/scan` | — | Request a full index refresh |
 | GET | `/api/index/media` | Query: `category` (`music`, `video`, `photo`), optional `q`, `limit`, `offset` | Search indexed media metadata |
 | GET | `/api/index/files` | Query: optional `q`, `limit`, `offset` | Search indexed files and folders |
+| POST | `/api/diagnostics/browser` | JSON: `{event}` | Record an allow-listed browser navigation event without storing paths, credentials, or search terms |
 
 ## Response shapes
 
@@ -65,6 +66,14 @@ Volume listings return `{"items":[{"id":"...","name":"...","available":true,"wri
 System telemetry returns a timestamp and separate `device`, `cpu`, `memory`, `storage`, and `battery` objects. CPU utilization is sampled from `/proc/stat` counter deltas and may be unavailable on devices that restrict access; the first sample is marked `sampling`. Guest CPU counters are excluded from the total because Linux already includes them in user/nice counters. Memory and shared-storage values are reported in bytes with percentage usage. Battery state is `charging`, `not_charging`, or `unknown`. GPU utilization is not exposed through standard Android APIs and is intentionally not included.
 
 Mutation and upload success responses return `{"ok":true,"name":"..."}` (delete returns `{"ok":true}`). Video metadata returns `duration_ms`, `width`, and `height`. Audio metadata returns `codec`, `codec_mime`, `source_mime`, `sample_rate_hz`, `bit_depth`, `channels`, `bitrate_bps`, duration, embedded tags, and file details. Properties remain null when Android cannot read them; the filename extension is not treated as proof of codec. PCM bit depth is included only when the source track exposes its PCM encoding.
+
+## Browser interface and diagnostics
+
+- `GET /` and `GET /login` serve the same-origin browser interface. The page itself is public only so a user can reach sign-in; storage, media, search, host telemetry, URL-download and diagnostics APIs remain authenticated.
+- Browser navigation exposes Overview, Files, Photos, Music, Videos, Documents, Search, URL downloads, and read-only Host status. Each view uses the same native API and storage/index contracts as the Flutter client.
+- `POST /api/diagnostics/browser` accepts only a fixed allow-list of navigation event names. The native diagnostics journal records the event name and component only; it does not accept arbitrary client-supplied messages, paths, search terms, filenames, URLs, credentials, or tokens.
+- The browser keeps its Basic credential in page memory only. Reloading the page requires sign-in again. It does not persist the password or authorization header in local storage.
+- Browser media preview currently fetches the selected source as a Blob before playback/preview. It preserves source bytes but buffers the selected file in browser memory; use a native client for very large media until authenticated range playback is implemented.
 
 ## Persistent indexing and fallback
 
