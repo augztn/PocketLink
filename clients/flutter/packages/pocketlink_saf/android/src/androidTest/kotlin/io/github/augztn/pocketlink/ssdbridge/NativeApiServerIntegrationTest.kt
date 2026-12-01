@@ -44,6 +44,19 @@ class NativeApiServerIntegrationTest {
             assertEquals(200, health.first)
             assertTrue(health.second.contains("\"status\":\"ok\""))
 
+            val browserPage = request(port, "/")
+            assertEquals("Browser login page must be reachable without credentials", 200, browserPage.first)
+            assertTrue("Browser login page must identify PocketLink", browserPage.second.contains("Sign in to PocketLink"))
+            assertEquals("Auth probe must reject missing credentials", 401, request(port, "/api/auth/check").first)
+
+            val browserAuth = request(
+                port,
+                "/api/auth/check",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP)
+            )
+            assertEquals("Auth probe must accept the configured password", 200, browserAuth.first)
+            assertTrue(browserAuth.second.contains("\\"authenticated\\":true"))
+
             val unauthenticated = request(port, "/api/storage/volumes")
             assertEquals(401, unauthenticated.first)
 
