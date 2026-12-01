@@ -149,21 +149,25 @@ impl<R: Read + Seek> DsfPcmReader<R> {
         let block_bits = u64::from(info.block_size_per_channel)
             .checked_mul(8)
             .ok_or(DsfPcmError::InvalidChunkCapacity)?;
-        if block_bits == 0 || block_bits % decimation != 0 {
-            return Err(DsfPcmError::SeekAlignmentUnsupported);
-        }
-
-        // The 127-tap FIR has a 63-bit half-window. Starting one PCM frame
-        // before the target provides its complete left-side history.
-        let warmup_bit = frame
-            .saturating_sub(1)
-            .checked_mul(decimation)
-            .ok_or(DsfPcmError::InvalidChunkCapacity)?;
-        let start_block = warmup_bit / block_bits;
-        let start_bit = start_block
-            .checked_mul(block_bits)
-            .ok_or(DsfPcmError::InvalidChunkCapacity)?;
-        let start_output_frame = start_bit / decimation;
+        // If a DSF channel-block boundary does not land on the PCM
+        // decimation grid, restarting at that block would shift the FIR phase.
+        // Replay from the beginning instead; this is slower but preserves the
+        // exact sample timeline and FIR history for every legal block size.
+        let (start_block, start_output_frame) = if block_bits == 0 || block_bits % decimation != 0 {
+            (0, 0)
+        } else {
+            // The 127-tap FIR has a 63-bit half-window. Starting one PCM frame
+            // before the target provides its complete left-side history.
+            let warmup_bit = frame
+                .saturating_sub(1)
+                .checked_mul(decimation)
+                .ok_or(DsfPcmError::InvalidChunkCapacity)?;
+            let start_block = warmup_bit / block_bits;
+            let start_bit = start_block
+                .checked_mul(block_bits)
+                .ok_or(DsfPcmError::InvalidChunkCapacity)?;
+            (start_block, start_bit / decimation)
+        };
         let start_frame =
             usize::try_from(start_output_frame).map_err(|_| DsfPcmError::InvalidChunkCapacity)?;
         let total_frames =
