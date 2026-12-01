@@ -378,12 +378,39 @@ impl PcmSource for DecoderSource {
     }
 }
 
+fn has_ape_signature<R: Read + Seek>(reader: &mut R) -> Result<bool, String> {
+    reader
+        .seek(SeekFrom::Start(0))
+        .map_err(|error| format!("PAC could not inspect the selected source: {error}"))?;
+    let mut id3_header = [0u8; 10];
+    let id3_offset = if reader.read_exact(&mut id3_header).is_ok() && &id3_header[..3] == b"ID3" {
+        let size = (u32::from(id3_header[6] & 0x7f) << 21)
+            | (u32::from(id3_header[7] & 0x7f) << 14)
+            | (u32::from(id3_header[8] & 0x7f) << 7)
+            | u32::from(id3_header[9] & 0x7f);
+        u64::from(size) + if id3_header[5] & (1 << 4) != 0 { 20 } else { 10 }
+    } else {
+        0
+    };
+    reader
+        .seek(SeekFrom::Start(id3_offset))
+        .map_err(|error| format!("PAC could not inspect the APE header: {error}"))?;
+    let mut signature = [0u8; 4];
+    let matches = reader.read_exact(&mut signature).is_ok()
+        && (&signature == b"MAC " || &signature == b"MACF");
+    reader
+        .seek(SeekFrom::Start(0))
+        .map_err(|error| format!("PAC could not rewind the selected source: {error}"))?;
+    Ok(matches)
+}
+
 fn open_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSource, String> {
     let mut signature = [0u8; 4];
     let read_signature = reader.read_exact(&mut signature).is_ok();
     reader
         .seek(SeekFrom::Start(0))
         .map_err(|error| format!("PAC could not rewind the selected source: {error}"))?;
+    let ape_signature = has_ape_signature(&mut reader)?;
 
     if read_signature && &signature == b"FRM8" {
         let reader: Box<dyn ReadSeek> = Box::new(reader);
@@ -399,7 +426,7 @@ fn open_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSource
     } else if read_signature && &signature == b"wvpk" {
         let reader: Box<dyn ReadSeek> = Box::new(reader);
         WavpackPcmSource::open(reader).map(|source| DecoderSource::Wavpack(Box::new(source)))
-    } else if read_signature && &signature == b"MAC " {
+    } else if ape_signature {
         let reader: Box<dyn ReadSeek> = Box::new(reader);
         ApePcmSource::open(reader).map(|source| DecoderSource::Ape(Box::new(source)))
     } else {
@@ -819,6 +846,16 @@ mod dsdiff_jni_tests {
         assert_eq!(source.read_frames(&mut pcm).unwrap(), 588);
         assert_eq!(source.position_frames(), 588);
         assert_eq!(source.read_frames(&mut pcm).unwrap(), 0);
+    }
+
+    #[test]
+    fn ape_signature_dispatch_accepts_id3v2_prefixed_ape_files() {
+        const APE: &[u8] = include_bytes!("../tests/fixtures/ape/short_16s_c2000.ape");
+        let mut tagged = b"ID3\x04\x00\x00\x00\x00\x00\x00".to_vec();
+        tagged.extend_from_slice(APE);
+        let source = open_decoder(Cursor::new(tagged)).unwrap();
+        assert_eq!(source.format().sample_rate_hz, 44_100);
+        assert_eq!(source.format().encoding, SampleEncoding::PcmS16Le);
     }
 
     #[test]
