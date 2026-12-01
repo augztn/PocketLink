@@ -70,7 +70,9 @@ impl WavpackPcmSource {
         const MODE_FLOAT: i32 = 0x8;
         let mode = reader.get_mode().map_err(|error| error.to_string())?;
         if mode & MODE_FLOAT != 0 {
-            return Err("floating-point WavPack is not yet supported by PAC's integer PCM contract.".into());
+            return Err(
+                "floating-point WavPack is not yet supported by PAC's integer PCM contract.".into(),
+            );
         }
         let lossy_blocks = reader
             .get_lossy_blocks()
