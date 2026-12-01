@@ -140,6 +140,52 @@ class PacPlaybackSessionTest {
     }
 
     @Test
+    fun seekWaitsForInFlightNativeReadAndDiscardsItsPreSeekPcm() {
+        val readEntered = CountDownLatch(1)
+        val releaseRead = CountDownLatch(1)
+        val completed = CountDownLatch(1)
+        val readCount = AtomicInteger()
+        val decoder = object : PacPlaybackDecoder {
+            override val sampleRateHz = 48_000
+            override val channelCount = 2
+            override val encodingCode = 4
+            @Volatile var lastSeekFrame = -1L
+            override fun readInto(buffer: ByteBuffer): Int {
+                if (readCount.incrementAndGet() > 1) return 0
+                readEntered.countDown()
+                check(releaseRead.await(2, TimeUnit.SECONDS))
+                buffer.clear()
+                buffer.put(ByteArray(16))
+                buffer.flip()
+                return 16
+            }
+            override fun seekToFrame(frame: Long) { lastSeekFrame = frame }
+            override fun close() {}
+        }
+        val output = RecordingOutput()
+        val session = PacPlaybackSession(
+            output = output,
+            onCompleted = { completed.countDown() },
+        )
+
+        session.start { decoder }
+        assertTrue(readEntered.await(2, TimeUnit.SECONDS))
+        val seekThread = Thread { session.seekToFrame(7) }
+        seekThread.start()
+        assertTrue(output.pauseObserved.await(2, TimeUnit.SECONDS))
+        assertEquals(-1L, decoder.lastSeekFrame)
+
+        releaseRead.countDown()
+        seekThread.join(2_000)
+        assertFalse(seekThread.isAlive)
+        assertEquals(7L, decoder.lastSeekFrame)
+        assertTrue(completed.await(2, TimeUnit.SECONDS))
+        assertEquals(0, output.writeCount.get())
+        assertEquals(1, output.flushCount.get())
+        assertTrue(decoder.readCount.get() >= 2)
+    }
+
+    @Test
     fun passesThroughEverySupportedIntegerPcmEncoding() {
         for (encodingCode in listOf(2, 3, 4)) {
             val output = RecordingOutput()

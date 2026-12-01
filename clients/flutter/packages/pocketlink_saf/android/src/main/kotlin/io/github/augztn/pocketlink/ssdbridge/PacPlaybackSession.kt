@@ -43,6 +43,8 @@ internal class PacPlaybackSession(
 
     private val monitor = Object()
     private val lifecycleLock = Any()
+    // JNI decoder handles are mutable; serialize native reads against seeks.
+    private val decoderLock = Any()
     private val stopped = AtomicBoolean(true)
     private val seekGeneration = java.util.concurrent.atomic.AtomicLong(0)
 
@@ -144,7 +146,9 @@ internal class PacPlaybackSession(
             synchronized(monitor) { monitor.notifyAll() }
         }
         try {
-            checkNotNull(decoder) { "PAC decoder is not available." }.seekToFrame(frame)
+            synchronized(decoderLock) {
+                checkNotNull(decoder) { "PAC decoder is not available." }.seekToFrame(frame)
+            }
             output.flush()
             seekGeneration.incrementAndGet()
         } catch (failure: Throwable) {
@@ -228,7 +232,17 @@ internal class PacPlaybackSession(
 
                 if (!hasPcm) {
                     pcm.clear()
-                    val bytesRead = activeDecoder.readInto(pcm)
+                    val bytesRead = synchronized(decoderLock) {
+                        activeDecoder.readInto(pcm)
+                    }
+                    // A seek may pause the session while a native read is in flight.
+                    // Wait for it to finish before allowing any pre-seek PCM to reach output.
+                    if (!awaitPlaying()) break
+                    if (seekGeneration.get() != observedSeekGeneration) {
+                        observedSeekGeneration = seekGeneration.get()
+                        hasPcm = false
+                        continue
+                    }
                     if (bytesRead == 0) {
                         completeSession()
                         return
