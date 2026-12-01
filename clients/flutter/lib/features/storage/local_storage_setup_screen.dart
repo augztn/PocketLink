@@ -51,6 +51,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _cloudflareAutoStart = false;
   bool _cloudflareHasSecret = false;
   Map<String, dynamic> _cloudflareStatus = const {};
+  bool _watchingCloudflareStatus = false;
   bool _refreshingStatus = false;
   DateTime? _lastStatusRefreshAt;
   bool _statusLoaded = false;
@@ -121,6 +122,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         _busy = false;
       });
       if (_scanningMedia) unawaited(_watchMediaScan());
+      if (_cloudflareStatus['state'] == 'CONNECTING' || _cloudflareStatus['state'] == 'CONNECTED') {
+        unawaited(_watchCloudflareStatus());
+      }
     } on MissingPluginException {
       if (mounted) {
         setState(() {
@@ -135,6 +139,28 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           _error = error.message ?? 'Could not read storage status.';
         });
       }
+    }
+  }
+
+  Future<void> _watchCloudflareStatus() async {
+    if (_watchingCloudflareStatus) return;
+    _watchingCloudflareStatus = true;
+    try {
+      while (mounted &&
+          (_cloudflareStatus['state'] == 'CONNECTING' ||
+              _cloudflareStatus['state'] == 'CONNECTED')) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (!mounted) return;
+        final status = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetStatus');
+        if (!mounted) return;
+        setState(() => _cloudflareStatus = status ?? const {});
+      }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(() => _error = error.message ?? 'Could not refresh Cloudflare tunnel status.');
+      }
+    } finally {
+      _watchingCloudflareStatus = false;
     }
   }
 
