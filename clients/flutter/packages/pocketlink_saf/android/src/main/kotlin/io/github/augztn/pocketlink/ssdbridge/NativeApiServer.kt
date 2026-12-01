@@ -194,6 +194,11 @@ internal class NativeApiServer(
         if (session.uri == "/health" && session.method == Method.GET) {
             return json(JSONObject().put("status", "ok").put("service", "pocketlink-native"))
         }
+        // The browser shell is public so a client can reach the login form.
+        // Every API and file operation remains behind the existing password verifier.
+        if ((session.uri == "/" || session.uri == "/login") && session.method == Method.GET) {
+            return NativeWebUi.response()
+        }
         if (!apiAuthentication.isAuthorized(session.headers)) {
             return jsonError(Response.Status.UNAUTHORIZED, "Unauthorized")
                 .apply { addHeader("WWW-Authenticate", "Basic realm=\"PocketLink\"") }
@@ -208,6 +213,8 @@ internal class NativeApiServer(
             }
             fileStorageRoutes.serve(session, query, path)?.let { return it }
             when {
+                session.uri == "/api/auth/check" && session.method == Method.GET ->
+                    json(JSONObject().put("authenticated", true))
                 session.uri == "/api/system/telemetry" && session.method == Method.GET ->
                     json(systemTelemetry.snapshot())
                 else -> jsonError(Response.Status.NOT_FOUND, "Endpoint not found")
