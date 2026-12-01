@@ -34,6 +34,11 @@ internal class PacAudioTrackOutput(
     @Volatile
     private var activeConfig: PacAudioTrackConfig? = null
 
+    @Volatile
+    private var expectedDopDevice: AudioDeviceInfo? = null
+
+    @Volatile
+    private var dopRouteVerified = false
 
     private var floatScratch: ByteBuffer? = null
 
@@ -121,6 +126,8 @@ internal class PacAudioTrackOutput(
         audioTrack = track
         activeFrameBytes = config.bytesPerFrame
         activeConfig = config
+        expectedDopDevice = dopDevice
+        dopRouteVerified = dopDevice == null
         playing = false
         generation.incrementAndGet()
     }
@@ -158,6 +165,7 @@ internal class PacAudioTrackOutput(
         val token = generation.get()
         val initialBytes = pcm.remaining()
         val config = checkNotNull(activeConfig) { "PAC AudioTrack format is unavailable." }
+        verifyDoPRouteBeforeCarrierWrite(track)
         val output = if (config.requiresFloatConversion) {
             val pending = floatScratch
             if (pendingFloatSource === pcm && pendingFloatGeneration == token &&
@@ -218,12 +226,41 @@ internal class PacAudioTrackOutput(
         audioTrack = null
         activeFrameBytes = 0
         activeConfig = null
+        expectedDopDevice = null
+        dopRouteVerified = false
         if (track != null) {
             runCatching { track.pause() }
             runCatching { track.flush() }
             runCatching { track.stop() }
             track.release()
         }
+    }
+
+    /**
+     * A preferred device is only a routing request. Do not send a DoP carrier
+     * until AudioTrack reports that the stream is actually routed to that DAC.
+     */
+    private fun verifyDoPRouteBeforeCarrierWrite(track: AudioTrack) {
+        if (dopRouteVerified) return
+        check(Build.VERSION.SDK_INT >= 23) {
+            "DoP route verification requires Android audio-device routing support."
+        }
+        val expected = checkNotNull(expectedDopDevice) {
+            "DoP output has no selected USB DAC."
+        }
+        val deadline = System.nanoTime() + DOP_ROUTE_TIMEOUT_NANOS
+        var routed = track.routedDevice
+        while (routed?.id != expected.id && System.nanoTime() < deadline) {
+            if (!playing || audioTrack !== track) {
+                throw InterruptedException("DoP route verification was cancelled.")
+            }
+            Thread.sleep(DOP_ROUTE_POLL_MILLIS)
+            routed = track.routedDevice
+        }
+        check(routed?.id == expected.id) {
+            "Android did not route the DoP AudioTrack to the selected USB DAC; carrier output was blocked."
+        }
+        dopRouteVerified = true
     }
 
     @androidx.annotation.RequiresApi(34)
@@ -301,6 +338,12 @@ internal class PacAudioTrackOutput(
     }
 
     override fun close() = stop()
+
+    private companion object {
+        const val DOP_ROUTE_TIMEOUT_NANOS = 1_000_000_000L
+        const val DOP_ROUTE_POLL_MILLIS = 10L
+    }
+
 }
 
 internal data class PacAudioTrackConfig(
