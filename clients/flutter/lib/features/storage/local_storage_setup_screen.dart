@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/logging/app_logger.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import 'widgets/host_section_destination.dart';
 import 'widgets/host_media_scan_card.dart';
@@ -389,7 +390,16 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   }
 
   Future<void> _startCloudflareTunnel() async {
+    final startedAt = DateTime.now();
+    final correlationId = 'quick-connect-${startedAt.microsecondsSinceEpoch}';
     setState(() { _busy = true; _error = null; });
+    unawaited(AppLogger.event(
+      'cloudflare.quick_connect_start_requested',
+      category: 'network',
+      component: 'host_cloudflare',
+      correlationId: correlationId,
+      fields: {'mode': _cloudflareMode},
+    ));
     try {
       final saved = await _channel.invokeMapMethod<String, dynamic>('cloudflareSaveConfig', {
         'workerUrl': _cloudflareUrlController.text.trim(),
@@ -400,21 +410,26 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       _cloudflareSecretController.clear();
       _cloudflareHasSecret = saved?['hasSecret'] == true;
       await _channel.invokeMethod<bool>('cloudflareStart');
-      for (var attempt = 0; attempt < 30; attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-        final status = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetStatus');
-        if (!mounted) return;
-        setState(() => _cloudflareStatus = status ?? const {});
-        final state = status?['state']?.toString();
-        if (state == 'CONNECTED' || state == 'ERROR') break;
-      }
-      if (_cloudflareStatus['state'] == 'ERROR') {
-        setState(() => _error = _cloudflareStatus['lastError']?.toString());
-      } else if (_cloudflareStatus['state'] == 'CONNECTED' ||
-          _cloudflareStatus['state'] == 'CONNECTING') {
-        unawaited(_watchCloudflareStatus());
-      }
+      await _refreshCloudflareStatus();
+      unawaited(AppLogger.event(
+        'cloudflare.start_command_accepted',
+        category: 'network',
+        component: 'host_cloudflare',
+        correlationId: correlationId,
+        fields: {
+          'mode': _cloudflareMode,
+          'start_command_duration_ms': DateTime.now().difference(startedAt).inMilliseconds,
+          'state': _cloudflareStatus['state']?.toString() ?? 'unknown',
+        },
+      ));
     } on PlatformException catch (error) {
+      unawaited(AppLogger.warning(
+        'Cloudflare start command failed',
+        category: 'network',
+        component: 'host_cloudflare',
+        correlationId: correlationId,
+        fields: {'mode': _cloudflareMode, 'error_code': error.code},
+      ));
       if (mounted) setState(() => _error = error.message ?? 'Could not start the Cloudflare tunnel.');
     } finally {
       if (mounted) setState(() => _busy = false);
