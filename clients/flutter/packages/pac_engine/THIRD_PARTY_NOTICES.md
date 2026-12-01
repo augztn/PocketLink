@@ -53,6 +53,24 @@ Symphonia 0.6.1 requires Rust 1.85; the PAC crate's declared minimum Rust versio
 The small synthetic APE/WAV comparison fixtures in `rust/tests/fixtures/ape/` and `rust/tests/fixtures/ref/` are from OMBS-IO/ape-decoder (MIT OR Apache-2.0), specifically `short_16s_c2000.ape` and `short_16s_c2000.wav`. They are used only for bit-exact decoder regression tests.
 
 
+## dst-decoder 0.1.2
+
+- Purpose: pure-Rust MPEG-4 Part 3 Subpart 10 DST frame decoder used by PAC's DSDIFF DST streaming path.
+- Source: https://github.com/bleggett/dst-decoder
+- Package: https://crates.io/crates/dst-decoder/0.1.2
+- SPDX license: Apache-2.0.
+- Scope: consumed as an unmodified Cargo dependency; PAC owns its DSDIFF frame indexing, streaming, CRC verification and PCM conversion.
+- License text: included at `rust/licenses/dst-decoder-APACHE-2.0.txt`.
+
+## jni 0.21.1
+
+- Purpose: Rust JNI bindings used by PAC's Android native decoder bridge.
+- Source: https://github.com/jni-rs/jni-rs
+- Package: https://crates.io/crates/jni/0.21.1
+- SPDX license expression: MIT OR Apache-2.0.
+- Scope: consumed as an unmodified Cargo dependency; PAC's JNI entry points are first-party code.
+- License texts: available from the upstream package and repository; retain the selected license and notices in redistributed builds.
+
 ## wavpack-rs 0.4.0
 
 - Purpose: Rust API wrapper around the WavPack C library, used by PAC's bounded WavPack PCM/DSD source.
