@@ -57,6 +57,27 @@ class NativeApiServerIntegrationTest {
             assertEquals("Auth probe must accept the configured password", 200, browserAuth.first)
             assertTrue(browserAuth.second.contains("\\"authenticated\\":true"))
 
+            val browserEvent = request(
+                port,
+                "/api/diagnostics/browser",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP),
+                method = "POST",
+                body = """{"event":"view_files"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals("Browser diagnostics must accept allow-listed navigation events", 200, browserEvent.first)
+            assertTrue(browserEvent.second.contains("\\"ok\\":true"))
+
+            val invalidBrowserEvent = request(
+                port,
+                "/api/diagnostics/browser",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP),
+                method = "POST",
+                body = """{"event":"password_entered"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals("Browser diagnostics must reject arbitrary event payloads", 400, invalidBrowserEvent.first)
+
             val unauthenticated = request(port, "/api/storage/volumes")
             assertEquals(401, unauthenticated.first)
 
