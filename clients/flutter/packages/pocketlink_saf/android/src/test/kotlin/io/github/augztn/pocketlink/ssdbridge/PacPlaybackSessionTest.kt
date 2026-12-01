@@ -143,6 +143,7 @@ class PacPlaybackSessionTest {
     fun seekWaitsForInFlightNativeReadAndDiscardsItsPreSeekPcm() {
         val readEntered = CountDownLatch(1)
         val releaseRead = CountDownLatch(1)
+        val seekEntered = CountDownLatch(1)
         val completed = CountDownLatch(1)
         val readCount = AtomicInteger()
         val decoder = object : PacPlaybackDecoder {
@@ -159,7 +160,10 @@ class PacPlaybackSessionTest {
                 buffer.flip()
                 return 16
             }
-            override fun seekToFrame(frame: Long) { lastSeekFrame = frame }
+            override fun seekToFrame(frame: Long) {
+                seekEntered.countDown()
+                lastSeekFrame = frame
+            }
             override fun close() {}
         }
         val output = RecordingOutput()
@@ -173,9 +177,11 @@ class PacPlaybackSessionTest {
         val seekThread = Thread { session.seekToFrame(7) }
         seekThread.start()
         assertTrue(output.pauseObserved.await(2, TimeUnit.SECONDS))
+        assertFalse(seekEntered.await(100, TimeUnit.MILLISECONDS))
         assertEquals(-1L, decoder.lastSeekFrame)
 
         releaseRead.countDown()
+        assertTrue(seekEntered.await(2, TimeUnit.SECONDS))
         seekThread.join(2_000)
         assertFalse(seekThread.isAlive)
         assertEquals(7L, decoder.lastSeekFrame)
