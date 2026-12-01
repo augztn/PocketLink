@@ -507,7 +507,7 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         private const val RESPONSE_CHUNK_BYTES = 48 * 1024
         private const val MAX_SOCKET_QUEUE_BYTES = 4L * 1024 * 1024
         private const val HEARTBEAT_SECONDS = 25L
-        private const val RESPONSE_CREDIT_TIMEOUT_SECONDS = 60L
+        private const val RESPONSE_CREDIT_TIMEOUT_SECONDS = 65L
         private val ALLOWED_METHODS = setOf("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 
         @Volatile private var instance: CloudflareEdgeTunnel? = null
