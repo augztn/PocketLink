@@ -15,7 +15,7 @@ test("forwarded request headers remove hop-by-hop and client-IP spoofing headers
     Authorization: "Basic dXNlcjpwYXNz",
     Range: "bytes=0-1023",
     Host: "attacker.example",
-    Connection: "keep-alive",
+    Connection: "keep-alive, x-hop-private",
     "X-Forwarded-For": "203.0.113.1",
     "CF-Connecting-IP": "203.0.113.1",
     "X-PocketLink-Tunnel-Key": "do-not-forward",
@@ -59,7 +59,7 @@ test("relay rejects unsupported methods and reports an offline host", async () =
     assert.equal(offline.status, 503);
     assert.equal((await offline.json()).detail.includes("host is offline"), true);
 
-    const unsupported = await relay.fetch(new Request("https://relay.example/", { method: "TRACE" }));
+    const unsupported = await relay.fetch({ url: "https://relay.example/", method: "TRACE" });
     assert.equal(unsupported.status, 405);
   } finally {
     if (previousWebSocket === undefined) delete globalThis.WebSocket;
