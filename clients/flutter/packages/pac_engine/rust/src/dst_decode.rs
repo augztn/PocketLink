@@ -5,6 +5,7 @@
 //! checksums are verified before the buffer is returned.
 
 use crate::dsd_container::{DsdBitOrder, DsdCompression, DsdContainer, DsdContainerKind, DstFrame};
+use crate::dsdiff_stream::{DsdiffCompression, DsdiffStreamInfo};
 use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig, DsdPcmError, DsdPcmStream};
 use std::fmt;
 
@@ -226,6 +227,62 @@ impl DstPcmStream {
             channels: source.info.channels,
             next_frame_index: 0,
             expected_frames: source.dst_frames.len(),
+            failed: false,
+            finalized: false,
+        })
+    }
+
+    /// Prepare a DST-to-PCM stream from the bounded-memory DSDIFF index.
+    ///
+    /// The caller reads each indexed frame with DsdiffStream::read_dst_frame_into
+    /// and passes its bytes and optional CRC to process_frame. No complete
+    /// DSDIFF file or frame collection is retained by this adapter.
+    pub fn from_stream_info(
+        info: &DsdiffStreamInfo,
+        config: DsdPcmConfig,
+    ) -> Result<Self, DstPcmStreamError> {
+        if info.compression != DsdiffCompression::Dst {
+            return Err(DstDecodeError::NotDstDsdiff.into());
+        }
+        if info.dst_frame_rate != Some(75) {
+            return Err(DstDecodeError::UnsupportedFrameRate(info.dst_frame_rate).into());
+        }
+        if info.dst_frames.is_empty() {
+            return Err(DstDecodeError::NoFrames.into());
+        }
+        if !(1..=6).contains(&info.channels) {
+            return Err(DstDecodeError::UnsupportedChannelCount(info.channels).into());
+        }
+        if !matches!(info.sample_rate_hz, 2_822_400 | 5_644_800 | 11_289_600) {
+            return Err(DstDecodeError::UnsupportedSampleRate(info.sample_rate_hz).into());
+        }
+
+        let decoder = dst_decoder::decoder::DstDecoder::new(
+            usize::from(info.channels),
+            info.sample_rate_hz as usize,
+        )
+        .map_err(|error| DstDecodeError::DecoderInit(error.to_string()))?;
+        let frame_bytes = decoder.dsd_frame_bytes();
+        let mut decoded_frame = Vec::new();
+        decoded_frame
+            .try_reserve_exact(frame_bytes)
+            .map_err(|_| DstDecodeError::AllocationFailed)?;
+        decoded_frame.resize(frame_bytes, 0);
+        let pcm = DsdPcmStream::new(
+            info.sample_rate_hz,
+            info.channels,
+            config,
+            frame_bytes,
+        )?;
+
+        Ok(Self {
+            decoder,
+            decoded_frame,
+            pcm,
+            sample_rate_hz: config.output_sample_rate_hz,
+            channels: info.channels,
+            next_frame_index: 0,
+            expected_frames: info.dst_frames.len(),
             failed: false,
             finalized: false,
         })
@@ -686,6 +743,31 @@ mod tests {
             Err(DstPcmStreamError::TooManyFrames { maximum: 1 })
         );
         assert!(stream.flush().is_ok());
+    }
+
+    #[test]
+    fn constructs_dst_pcm_stream_from_seekable_dsdiff_index() {
+        use crate::dsdiff_stream::{DsdiffCompression, DsdiffStreamInfo, DstFrameLocation};
+
+        let info = DsdiffStreamInfo {
+            sample_rate_hz: 2_822_400,
+            channels: 2,
+            compression: DsdiffCompression::Dst,
+            data_offset: 128,
+            data_length: 20_000,
+            sample_count_per_channel: None,
+            dst_frame_rate: Some(75),
+            dst_frames: vec![
+                DstFrameLocation { offset: 256, length: 9_409, expected_crc32: None },
+                DstFrameLocation { offset: 9_680, length: 9_409, expected_crc32: None },
+            ],
+        };
+        let stream = DstPcmStream::from_stream_info(
+            &info,
+            crate::dsd_pcm::DsdPcmConfig::new(44_100, 1_176),
+        ).unwrap();
+        assert_eq!(stream.decoded_frame_capacity(), 9_408);
+        assert_eq!(stream.frames_processed(), 0);
     }
 
     #[test]
