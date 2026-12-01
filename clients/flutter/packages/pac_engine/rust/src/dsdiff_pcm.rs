@@ -342,11 +342,19 @@ mod tests {
         let Some(directory) = std::env::var_os("PAC_DST_FIXTURE_DIR") else {
             return;
         };
-        let mut paths: Vec<_> = std::fs::read_dir(directory)
-            .expect("PAC DST fixture directory must be readable")
-            .map(|entry| entry.expect("PAC DST fixture entry must be readable").path())
-            .filter(|path| path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("dff")))
-            .collect();
+        fn collect_dff_files(directory: &std::path::Path, paths: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(directory).expect("PAC DST fixture directory must be readable") {
+                let path = entry.expect("PAC DST fixture entry must be readable").path();
+                if path.is_dir() {
+                    collect_dff_files(&path, paths);
+                } else if path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("dff")) {
+                    paths.push(path);
+                }
+            }
+        }
+
+        let mut paths = Vec::new();
+        collect_dff_files(std::path::Path::new(&directory), &mut paths);
         paths.sort();
         assert!(
             paths.len() >= 6,
