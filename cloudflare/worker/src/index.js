@@ -364,6 +364,7 @@ export class PocketLinkRelay {
       } catch (_) {
         clearTimeout(entry.timer);
         this.pending.delete(id);
+        try { this.agent?.send(JSON.stringify({ type: "http_request_cancel", id })); } catch (_) {}
         try { entry.getController()?.error(new Error("Invalid response chunk from host.")); } catch (_) {}
       }
       return;
