@@ -164,6 +164,22 @@ jobs:
           key: ${{ runner.os }}-pac-tests-cmake-policy-3.5-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml') }}
           restore-keys: |
             ${{ runner.os }}-pac-tests-
+      - name: Install CC0 DST conformance fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check "pysacd==0.2.1"
+          fixture_root="$RUNNER_TEMP/pac-dst-fixtures"
+          mkdir -p "$fixture_root"
+          image="$RUNNER_TEMP/dst-features-2ch-6ch.iso"
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/aclater/sacd-spec/main/corpus/images/dst-features-2ch-6ch.iso" \
+            --output "$image"
+          echo "2ce2ae1410533724474e5781c6f0648761b32fc73bc1cbe5ac015291006cf48f  $image" | sha256sum --check -
+          pysacd-extract -2 -m -p -i "$image" -o "$fixture_root"
+          fixture_count="$(find "$fixture_root" -type f -iname '*.dff' | wc -l)"
+          test "$fixture_count" -ge 6
+          echo "PAC_DST_FIXTURE_DIR=$fixture_root" >> "$GITHUB_ENV"
       - name: Format
         run: cargo fmt -- --check
       - name: Test

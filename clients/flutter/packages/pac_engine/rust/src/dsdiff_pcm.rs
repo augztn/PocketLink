@@ -337,4 +337,62 @@ mod tests {
         );
         assert!(matches!(result, Err(DsdiffPcmError::InvalidChunkCapacity)));
     }
+    #[test]
+    fn decodes_cc0_dst_feature_corpus_tracks_when_configured() {
+        let Some(directory) = std::env::var_os("PAC_DST_FIXTURE_DIR") else {
+            return;
+        };
+        let mut paths: Vec<_> = std::fs::read_dir(directory)
+            .expect("PAC DST fixture directory must be readable")
+            .map(|entry| entry.expect("PAC DST fixture entry must be readable").path())
+            .filter(|path| path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("dff")))
+            .collect();
+        paths.sort();
+        assert!(
+            paths.len() >= 6,
+            "the CC0 DST feature image should extract stereo and multichannel tracks"
+        );
+
+        for path in paths {
+            let file = std::fs::File::open(&path).expect("DST fixture must open");
+            let source = DsdiffStream::open(file).expect("DST fixture must parse as DSDIFF");
+            let info = source.info().clone();
+            assert_eq!(info.compression, DsdiffCompression::Dst, "{}", path.display());
+            assert!(matches!(info.channels, 2 | 6), "{}", path.display());
+            assert!(!info.dst_frames.is_empty(), "{}", path.display());
+
+            let output_rate = info.sample_rate_hz / 64;
+            let frames_per_dst_frame = usize::try_from(info.sample_rate_hz / 75 / 64)
+                .expect("DST frame output size must fit usize");
+            let expected_frames = frames_per_dst_frame
+                .checked_mul(info.dst_frames.len())
+                .expect("DST output frame count must not overflow");
+            let config = DsdPcmConfig::new(output_rate, expected_frames);
+            let mut reader = DsdiffPcmReader::from_stream(source, config, 64 * 1024)
+                .expect("PAC must initialize the streaming DST decoder");
+
+            let mut decoded_frames = 0usize;
+            let mut decoded_blocks = 0usize;
+            while let Some(block) = reader.read_next().expect("every DST frame and CRC must decode") {
+                assert_eq!(block.sample_rate_hz, output_rate);
+                assert_eq!(block.channels, info.channels);
+                assert!(block.samples.iter().all(|sample| sample.is_finite()));
+                decoded_frames += block.frames();
+                decoded_blocks += 1;
+            }
+
+            assert!(
+                decoded_blocks >= info.dst_frames.len(),
+                "PAC did not emit every decoded DST frame for {}",
+                path.display()
+            );
+            assert_eq!(
+                decoded_frames,
+                expected_frames,
+                "PAC output duration differs from the DST frame timeline for {}",
+                path.display()
+            );
+        }
+    }
+
 }
