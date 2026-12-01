@@ -180,6 +180,7 @@ impl<R: Read + Seek> DsfPcmReader<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dsd_container::DsdContainer;
     use std::io::Cursor;
 
     fn chunk(id: &[u8; 4], payload: &[u8], output: &mut Vec<u8>) {
@@ -224,19 +225,31 @@ mod tests {
 
     #[test]
     fn streams_dsf_blocks_with_channel_interleave_and_bit_order_conversion() {
+        let file = fixture(255, 4);
+        let expected = crate::dsd_pcm::convert(
+            &DsdContainer::parse(&file).unwrap(),
+            DsdPcmConfig::new(44_100, 3),
+        )
+        .unwrap();
         let mut reader = DsfPcmReader::open(
-            Cursor::new(fixture(255, 4)),
+            Cursor::new(file),
             DsdPcmConfig::new(44_100, 3),
             8,
         )
         .unwrap();
+        let mut actual = Vec::new();
         let mut frames = 0;
         while let Some(block) = reader.read_next().unwrap() {
             assert_eq!(block.sample_rate_hz, 44_100);
             assert_eq!(block.channels, 2);
             frames += block.frames();
+            actual.extend(block.samples);
         }
         assert_eq!(frames, 3);
+        assert_eq!(actual.len(), expected.samples.len());
+        for (actual, expected) in actual.iter().zip(expected.samples.iter()) {
+            assert!((actual - expected).abs() < 1e-6, "{actual} != {expected}");
+        }
         assert!(reader.read_next().unwrap().is_none());
     }
 
