@@ -661,26 +661,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
         onSave: _saveServerPassword,
       ),
-      const SizedBox(height: 14),
-      HostCloudflareTunnelCard(
-        workerUrlController: _cloudflareUrlController,
-        secretController: _cloudflareSecretController,
-        configured: _cloudflareHasSecret,
-        autoStart: _cloudflareAutoStart,
-        obscureSecret: _obscureCloudflareSecret,
-        busy: _busy,
-        status: _cloudflareStatus,
-        onAutoStartChanged: (value) => setState(() => _cloudflareAutoStart = value),
-        onToggleSecretVisibility: () => setState(
-          () => _obscureCloudflareSecret = !_obscureCloudflareSecret,
-        ),
-        onGenerateSecret: _generateCloudflareSecret,
-        onSave: _saveCloudflareConfig,
-        onStart: _startCloudflareTunnel,
-        onStop: _stopCloudflareTunnel,
-        onCopySecret: _copyCloudflareSecret,
-        onCopyUrl: _copyCloudflareUrl,
-      ),
     ];
     final permissionSections = <Widget>[
       const SizedBox(height: 24),
@@ -740,6 +720,28 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             ),
             onCopy: _copyBridgeToken,
           ),
+    ];
+    final cloudflareSections = <Widget>[
+      const SizedBox(height: 18),
+      HostCloudflareTunnelCard(
+        workerUrlController: _cloudflareUrlController,
+        secretController: _cloudflareSecretController,
+        configured: _cloudflareHasSecret,
+        autoStart: _cloudflareAutoStart,
+        obscureSecret: _obscureCloudflareSecret,
+        busy: _busy,
+        status: _cloudflareStatus,
+        onAutoStartChanged: (value) => setState(() => _cloudflareAutoStart = value),
+        onToggleSecretVisibility: () => setState(
+          () => _obscureCloudflareSecret = !_obscureCloudflareSecret,
+        ),
+        onGenerateSecret: _generateCloudflareSecret,
+        onSave: _saveCloudflareConfig,
+        onStart: _startCloudflareTunnel,
+        onStop: _stopCloudflareTunnel,
+        onCopySecret: _copyCloudflareSecret,
+        onCopyUrl: _copyCloudflareUrl,
+      ),
     ];
 
     Widget sectionList(BuildContext layoutContext, String storageKey, List<Widget> sections) => ListView(
@@ -835,6 +837,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           sectionList(layoutContext, 'host-security', [
             ...securitySections,
             ...tokenSections,
+            ...cloudflareSections,
             ...feedbackSections,
           ]),
         ],
