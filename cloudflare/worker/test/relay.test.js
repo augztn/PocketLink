@@ -55,6 +55,10 @@ test("relay rejects unsupported methods and reports an offline host", async () =
       getWebSockets: () => [],
       setWebSocketAutoResponse: () => {},
     }, {});
+    const anonymousApi = await relay.fetch(new Request("https://relay.example/api/files"));
+    assert.equal(anonymousApi.status, 401);
+    assert.equal(anonymousApi.headers.get("www-authenticate"), 'Basic realm="PocketLink"');
+
     const offline = await relay.fetch(new Request("https://relay.example/"));
     assert.equal(offline.status, 503);
     assert.equal((await offline.json()).detail.includes("host is offline"), true);
