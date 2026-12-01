@@ -49,7 +49,7 @@ internal class CloudflareQuickTunnel(context: Context) {
     fun start(): Result<Unit> {
         if (running && process?.isAlive == true) return Result.success(Unit)
         if (!BridgeService.apiRunning) {
-            return Result.failure(IllegalStateException("Start the PocketLink host service before Quick Connect."))
+            return Result.failure(IllegalStateException("Set the Native server password (at least 12 characters) and start the PocketLink host service before Quick Connect."))
         }
         if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) {
             return failStart("Quick Connect currently requires a 64-bit ARM Android device.")
