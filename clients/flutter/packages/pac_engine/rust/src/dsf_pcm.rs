@@ -170,10 +170,14 @@ impl<R: Read + Seek> DsfPcmReader<R> {
             usize::try_from(total_frames).map_err(|_| DsfPcmError::InvalidChunkCapacity)?;
 
         self.stream = DsdPcmStream::new(
-            info.sample_rate_hz, info.channels, self.config, self.raw_scratch.len(),
+            info.sample_rate_hz,
+            info.channels,
+            self.config,
+            self.raw_scratch.len(),
         )?;
         self.block_index = start_block;
-        self.remaining_output_frames = total_frames.checked_sub(start_frame)
+        self.remaining_output_frames = total_frames
+            .checked_sub(start_frame)
             .ok_or(DsfPcmError::InvalidChunkCapacity)?;
         self.discard_output_frames = usize::try_from(frame - start_output_frame)
             .map_err(|_| DsfPcmError::InvalidChunkCapacity)?;
@@ -190,7 +194,8 @@ impl<R: Read + Seek> DsfPcmReader<R> {
             return Err(DsfPcmError::InvalidChunkCapacity);
         }
         let frames = self.discard_output_frames.min(samples.len() / channels);
-        let samples_to_discard = frames.checked_mul(channels)
+        let samples_to_discard = frames
+            .checked_mul(channels)
             .ok_or(DsfPcmError::InvalidChunkCapacity)?;
         samples.drain(..samples_to_discard);
         self.discard_output_frames -= frames;
