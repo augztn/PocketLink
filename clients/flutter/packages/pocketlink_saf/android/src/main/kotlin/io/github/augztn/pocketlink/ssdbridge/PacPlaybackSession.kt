@@ -15,6 +15,9 @@ internal interface PacPlaybackDecoder : Closeable {
     val sampleRateHz: Int
     val channelCount: Int
     val encodingCode: Int
+    val outputSampleRateHz: Int get() = sampleRateHz
+    val outputChannelCount: Int get() = channelCount
+    val outputEncodingCode: Int get() = encodingCode
     val isDopCarrier: Boolean get() = false
     val durationFrames: Long get() = -1L
     val hasKnownDuration: Boolean get() = false
@@ -64,6 +67,9 @@ internal class PacPlaybackSession(
     val sampleRateHz: Int get() = decoder?.sampleRateHz ?: 0
     val channelCount: Int get() = decoder?.channelCount ?: 0
     val encodingCode: Int get() = decoder?.encodingCode ?: 0
+    val outputSampleRateHz: Int get() = decoder?.outputSampleRateHz ?: 0
+    val outputChannelCount: Int get() = decoder?.outputChannelCount ?: 0
+    val outputEncodingCode: Int get() = decoder?.outputEncodingCode ?: 0
     val isDopCarrier: Boolean get() = decoder?.isDopCarrier ?: false
     val durationFrames: Long get() = decoder?.durationFrames ?: -1L
     val hasKnownDuration: Boolean get() = decoder?.hasKnownDuration ?: false
@@ -77,9 +83,9 @@ internal class PacPlaybackSession(
         val opened = openDecoder()
         try {
             output.prepare(
-                sampleRateHz = opened.sampleRateHz,
-                channelCount = opened.channelCount,
-                encodingCode = opened.encodingCode,
+                sampleRateHz = opened.outputSampleRateHz,
+                channelCount = opened.outputChannelCount,
+                encodingCode = opened.outputEncodingCode,
                 isDopCarrier = opened.isDopCarrier,
             )
             outputPrepared = true
@@ -210,13 +216,13 @@ internal class PacPlaybackSession(
     private fun renderLoop(activeDecoder: PacPlaybackDecoder) {
         // Native reads require complete interleaved frames. In particular,
         // stereo packed S24 uses six-byte frames, so 128 KiB must be rounded down.
-        val bytesPerSample = when (activeDecoder.encodingCode) {
+        val bytesPerSample = when (activeDecoder.outputEncodingCode) {
             PCM_S16_LE -> 2
             PCM_S24_LE_PACKED -> 3
             PCM_S32_LE -> 4
             else -> error("PAC decoder returned an unsupported PCM encoding.")
         }
-        val frameBytes = Math.multiplyExact(activeDecoder.channelCount, bytesPerSample)
+        val frameBytes = Math.multiplyExact(activeDecoder.outputChannelCount, bytesPerSample)
         check(frameBytes > 0) { "PAC decoder returned an invalid PCM frame size." }
         val alignedBufferBytes = PCM_BUFFER_BYTES - PCM_BUFFER_BYTES % frameBytes
         val pcm = ByteBuffer.allocateDirect(alignedBufferBytes)
