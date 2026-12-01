@@ -87,6 +87,27 @@ PocketLink references:
 
 Never expose a cleartext Android API directly to the public internet. Use a private overlay such as Tailscale or a correctly configured TLS/reverse-proxy architecture. PocketLink's optional Cloudflare Edge Bridge is a separate, outbound relay path; it does not replace the default private Tailscale setup.
 
+### Capability discovery and forward compatibility
+
+PocketLink exposes an authenticated `GET /api/capabilities` endpoint. It returns a versioned JSON manifest describing the capabilities actually implemented by the running native host, their stable IDs, and the HTTP operations associated with each capability.
+
+The manifest schema has its own `schema_version`. This is deliberately separate from API route versioning: the current API remains under `/api` and is marked `legacy-unversioned`. Do not rename, remove, or silently repoint existing routes to introduce discovery.
+
+A capability's `available: true` means the host build implements the operations. It does not guarantee that a removable volume is connected, that a SAF permission is still valid, that a provider is writable, or that the caller is authorized. Runtime API responses remain authoritative.
+
+Client implementation rules:
+
+- Treat capability discovery as optional. Older hosts may return 404 or be temporarily unreachable; preserve the client's existing behavior in that case.
+- Ignore unknown capability IDs and unknown manifest fields.
+- If the schema version is unknown, do not interpret the manifest; continue using established client behavior.
+- Never hide an existing feature solely because discovery failed.
+- Do not treat a capability manifest as an authorization token or permission grant.
+- Add a capability only after its end-to-end host operation exists and is tested. Keep the manifest, API contract and tests synchronized.
+
+This additive contract allows future clients and optional modules to adapt to host support without breaking existing screens, saved settings, routes or connection methods.
+
+PocketLink reference: `NativeCapabilities.kt` and [API contract: capability discovery](API_CONTRACT.md).
+
 ### File operations and safe writes
 
 A robust upload should not overwrite an existing destination accidentally. A safer sequence is:
@@ -141,7 +162,7 @@ PocketLink references:
 
 - `MediaIndex.kt`
 - `MediaIndexApiRoutes.kt`
-- - [API contract: indexing](API_CONTRACT.md)
+- [API contract: indexing](API_CONTRACT.md)
 
 ### Flutter client
 
