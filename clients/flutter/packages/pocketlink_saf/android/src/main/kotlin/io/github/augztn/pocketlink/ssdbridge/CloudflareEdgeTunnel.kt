@@ -94,14 +94,14 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         require(!autoStart || normalized.isNotBlank() && (cleanSecret.length >= MIN_SECRET_LENGTH || readSecret().length >= MIN_SECRET_LENGTH)) {
             "Auto-start requires a Worker URL and a saved tunnel secret."
         }
-        val wasRunning = running
+        val shouldRunAfterSave = running || (autoStart && BridgeService.apiRunning)
         if (cleanSecret.isNotEmpty()) writeSecret(cleanSecret)
         check(prefs.edit()
             .putString(KEY_WORKER_URL, normalized)
             .putBoolean(KEY_AUTO_START, autoStart)
             .commit()) { "Could not save Cloudflare tunnel settings." }
-        if (wasRunning) {
-            stop()
+        if (shouldRunAfterSave) {
+            if (running) stop()
             start().getOrThrow()
         }
         return configSnapshot()
