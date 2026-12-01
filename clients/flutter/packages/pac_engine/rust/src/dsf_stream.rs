@@ -252,8 +252,8 @@ impl<R: Read + Seek> DsfStream<R> {
             .ok_or(DsfStreamError::SizeOverflow)?;
         let remaining_bits = self.info.sample_count_per_channel - first_bit;
         let valid_bits = remaining_bits.min(block_bits);
-        let bytes_per_channel = usize::try_from(valid_bits.div_ceil(8))
-            .map_err(|_| DsfStreamError::SizeOverflow)?;
+        let bytes_per_channel =
+            usize::try_from(valid_bits.div_ceil(8)).map_err(|_| DsfStreamError::SizeOverflow)?;
         let required = bytes_per_channel
             .checked_mul(usize::from(self.info.channels))
             .ok_or(DsfStreamError::SizeOverflow)?;
@@ -309,8 +309,7 @@ mod tests {
 
     fn fixture(sample_count: u64, block_size: u32) -> Vec<u8> {
         let channels = 2u32;
-        let blocks = (sample_count + u64::from(block_size) * 8 - 1)
-            / (u64::from(block_size) * 8);
+        let blocks = sample_count.div_ceil(u64::from(block_size) * 8);
         let mut format = Vec::new();
         format.extend_from_slice(&1u32.to_le_bytes());
         format.extend_from_slice(&0u32.to_le_bytes());

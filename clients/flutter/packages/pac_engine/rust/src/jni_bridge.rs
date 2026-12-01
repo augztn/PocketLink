@@ -379,8 +379,7 @@ fn open_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSource
         let reader: Box<dyn ReadSeek> = Box::new(reader);
         let source = DsfStream::open(reader)
             .map_err(|error| format!("PAC could not open the DSF source: {error}"))?;
-        DsdPcmDecoder::from_dsf_stream(source)
-            .map(|decoder| DecoderSource::Dsd(Box::new(decoder)))
+        DsdPcmDecoder::from_dsf_stream(source).map(|decoder| DecoderSource::Dsd(Box::new(decoder)))
     } else {
         open_audio_reader(reader)
             .map(DecoderSource::Pcm)
