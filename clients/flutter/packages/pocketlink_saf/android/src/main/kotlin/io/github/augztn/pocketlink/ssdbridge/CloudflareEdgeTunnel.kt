@@ -495,6 +495,10 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
     }
 
     companion object {
+        private const val STATE_STOPPED = "STOPPED"
+        private const val STATE_CONNECTING = "CONNECTING"
+        private const val STATE_CONNECTED = "CONNECTED"
+        private const val STATE_ERROR = "ERROR"
         private const val PREFS_NAME = "pocketlink_cloudflare"
         private const val KEY_ALIAS = "pocketlink_cloudflare_tunnel_key"
         private const val KEY_WORKER_URL = "worker_url"
