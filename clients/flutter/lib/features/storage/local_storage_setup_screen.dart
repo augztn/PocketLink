@@ -436,6 +436,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   }
 
   Future<void> _copyCloudflareUrl() async {
+    if (_cloudflareStatus['mode'] != _cloudflareMode) return;
     final current = _cloudflareStatus['publicUrl']?.toString() ?? '';
     final url = current.trim();
     if (url.isEmpty) return;
