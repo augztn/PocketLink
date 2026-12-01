@@ -21,8 +21,14 @@ impl fmt::Display for DsfPcmError {
             Self::Source(error) => write!(f, "DSF source failed: {error}"),
             Self::Pcm(error) => write!(f, "DSF-to-PCM conversion failed: {error}"),
             Self::InvalidChunkCapacity => write!(f, "DSF PCM chunk capacity is invalid"),
-            Self::SeekOutOfRange { requested, total } => write!(f, "DSF seek frame {requested} exceeds {total} output frames"),
-            Self::SeekAlignmentUnsupported => write!(f, "DSF block boundaries cannot preserve the DSD decimation phase for seeking"),
+            Self::SeekOutOfRange { requested, total } => write!(
+                f,
+                "DSF seek frame {requested} exceeds {total} output frames"
+            ),
+            Self::SeekAlignmentUnsupported => write!(
+                f,
+                "DSF block boundaries cannot preserve the DSD decimation phase for seeking"
+            ),
             Self::AllocationFailed => write!(f, "could not allocate bounded DSF block buffers"),
         }
     }
@@ -135,7 +141,10 @@ impl<R: Read + Seek> DsfPcmReader<R> {
         let decimation = u64::from(info.sample_rate_hz / self.config.output_sample_rate_hz);
         let total_frames = info.sample_count_per_channel / decimation;
         if frame > total_frames {
-            return Err(DsfPcmError::SeekOutOfRange { requested: frame, total: total_frames });
+            return Err(DsfPcmError::SeekOutOfRange {
+                requested: frame,
+                total: total_frames,
+            });
         }
         let block_bits = u64::from(info.block_size_per_channel)
             .checked_mul(8)
@@ -146,17 +155,19 @@ impl<R: Read + Seek> DsfPcmReader<R> {
 
         // The 127-tap FIR has a 63-bit half-window. Starting one PCM frame
         // before the target provides its complete left-side history.
-        let warmup_bit = frame.saturating_sub(1)
+        let warmup_bit = frame
+            .saturating_sub(1)
             .checked_mul(decimation)
             .ok_or(DsfPcmError::InvalidChunkCapacity)?;
         let start_block = warmup_bit / block_bits;
-        let start_bit = start_block.checked_mul(block_bits)
+        let start_bit = start_block
+            .checked_mul(block_bits)
             .ok_or(DsfPcmError::InvalidChunkCapacity)?;
         let start_output_frame = start_bit / decimation;
-        let start_frame = usize::try_from(start_output_frame)
-            .map_err(|_| DsfPcmError::InvalidChunkCapacity)?;
-        let total_frames = usize::try_from(total_frames)
-            .map_err(|_| DsfPcmError::InvalidChunkCapacity)?;
+        let start_frame =
+            usize::try_from(start_output_frame).map_err(|_| DsfPcmError::InvalidChunkCapacity)?;
+        let total_frames =
+            usize::try_from(total_frames).map_err(|_| DsfPcmError::InvalidChunkCapacity)?;
 
         self.stream = DsdPcmStream::new(
             info.sample_rate_hz, info.channels, self.config, self.raw_scratch.len(),
@@ -171,9 +182,13 @@ impl<R: Read + Seek> DsfPcmReader<R> {
     }
 
     fn discard_seek_preroll(&mut self, mut samples: Vec<f32>) -> Result<Vec<f32>, DsfPcmError> {
-        if self.discard_output_frames == 0 { return Ok(samples); }
+        if self.discard_output_frames == 0 {
+            return Ok(samples);
+        }
         let channels = usize::from(self.channels);
-        if samples.len() % channels != 0 { return Err(DsfPcmError::InvalidChunkCapacity); }
+        if samples.len() % channels != 0 {
+            return Err(DsfPcmError::InvalidChunkCapacity);
+        }
         let frames = self.discard_output_frames.min(samples.len() / channels);
         let samples_to_discard = frames.checked_mul(channels)
             .ok_or(DsfPcmError::InvalidChunkCapacity)?;
@@ -340,14 +355,16 @@ mod tests {
         let expected = crate::dsd_pcm::convert(
             &DsdContainer::parse(&file).unwrap(),
             DsdPcmConfig::new(44_100, 15),
-        ).unwrap();
-        let mut reader = DsfPcmReader::open(
-            Cursor::new(file), DsdPcmConfig::new(44_100, 15), 16,
-        ).unwrap();
+        )
+        .unwrap();
+        let mut reader =
+            DsfPcmReader::open(Cursor::new(file), DsdPcmConfig::new(44_100, 15), 16).unwrap();
 
         reader.seek_to_output_frame(5).unwrap();
         let mut actual = Vec::new();
-        while let Some(block) = reader.read_next().unwrap() { actual.extend(block.samples); }
+        while let Some(block) = reader.read_next().unwrap() {
+            actual.extend(block.samples);
+        }
         assert_eq!(actual.len(), (15 - 5) * 2);
         for (actual, expected) in actual.iter().zip(&expected.samples[10..]) {
             assert!((actual - expected).abs() < 1e-6, "{actual} != {expected}");
@@ -357,9 +374,8 @@ mod tests {
     #[test]
     fn rejects_dsf_seek_when_block_boundaries_do_not_preserve_decimation_phase() {
         let file = fixture(255, 5);
-        let mut reader = DsfPcmReader::open(
-            Cursor::new(file), DsdPcmConfig::new(44_100, 3), 10,
-        ).unwrap();
+        let mut reader =
+            DsfPcmReader::open(Cursor::new(file), DsdPcmConfig::new(44_100, 3), 10).unwrap();
         assert!(matches!(
             reader.seek_to_output_frame(1),
             Err(DsfPcmError::SeekAlignmentUnsupported)

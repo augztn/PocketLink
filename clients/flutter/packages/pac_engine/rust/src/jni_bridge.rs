@@ -135,7 +135,8 @@ impl<R: Read + Seek + Send> DsdPcmReaderSource for DsfPcmReader<R> {
         self.read_next().map_err(|error| error.to_string())
     }
     fn seek_to_output_frame(&mut self, frame: u64) -> Result<(), String> {
-        self.seek_to_output_frame(frame).map_err(|error| error.to_string())
+        self.seek_to_output_frame(frame)
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -263,7 +264,9 @@ impl DsdPcmDecoder {
                 "PAC DSD seek frame {frame} exceeds the track duration of {total_frames} frames."
             )));
         }
-        self.reader.seek_to_output_frame(frame).map_err(PcmSourceError::Decode)?;
+        self.reader
+            .seek_to_output_frame(frame)
+            .map_err(PcmSourceError::Decode)?;
         self.pending_samples.clear();
         self.pending_offset = 0;
         self.position_frames = frame;
