@@ -35,7 +35,7 @@ export function sanitizeForwardedHeaders(input) {
 }
 
 export function constantTimeEqual(left, right) {
-  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length === 0 || left.length !== right.length) {
     return false;
   }
   let diff = 0;
@@ -43,6 +43,35 @@ export function constantTimeEqual(left, right) {
     diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
   }
   return diff === 0;
+}
+
+
+export async function readLimitedBody(request, limit = MAX_REQUEST_BODY_BYTES) {
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel("Request body limit exceeded.");
+        throw new RangeError("Request body exceeds the relay limit.");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const result = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
 }
 
 function bytesToBase64(bytes) {
@@ -96,9 +125,11 @@ export class PocketLinkRelay {
 
     let body = new Uint8Array(0);
     if (request.method !== "GET" && request.method !== "HEAD") {
-      body = new Uint8Array(await request.arrayBuffer());
-      if (body.byteLength > MAX_REQUEST_BODY_BYTES) {
-        return jsonError(413, "Request body exceeds the current 4 MiB relay limit.");
+      try {
+        body = await readLimitedBody(request);
+      } catch (error) {
+        if (error instanceof RangeError) return jsonError(413, "Request body exceeds the current 4 MiB relay limit.");
+        return jsonError(400, "Could not read the request body.");
       }
     }
 
