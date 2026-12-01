@@ -434,9 +434,6 @@ fn open_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSource
             .map_err(|error| format!("PAC could not open the DSDIFF source: {error}"))?;
         DsdPcmDecoder::from_dsdiff_stream(source)
             .map(|decoder| DecoderSource::Dsd(Box::new(decoder)))
-    } else if read_signature && &signature == b"wvpk" {
-        let reader: Box<dyn ReadSeek> = Box::new(reader);
-        DopPcmSource::open_wavpack(reader).map(|source| DecoderSource::Dop(Box::new(source)))
     } else if read_signature && &signature == b"DSD " {
         let reader: Box<dyn ReadSeek> = Box::new(reader);
         let source = DsfStream::open(reader)
@@ -469,6 +466,9 @@ fn open_dop_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSo
     } else if read_signature && &signature == b"DSD " {
         let reader: Box<dyn ReadSeek> = Box::new(reader);
         DopPcmSource::open_dsf(reader).map(|source| DecoderSource::Dop(Box::new(source)))
+    } else if read_signature && &signature == b"wvpk" {
+        let reader: Box<dyn ReadSeek> = Box::new(reader);
+        DopPcmSource::open_wavpack(reader).map(|source| DecoderSource::Dop(Box::new(source)))
     } else {
         Err(
             "DoP output is currently available for DSD-flagged WavPack, DSF and DSDIFF sources."
