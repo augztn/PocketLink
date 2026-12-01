@@ -116,11 +116,16 @@ impl<R: Read + Seek> DsdInput<R> {
                 *payload_offset = payload_offset
                     .checked_add(read as u64)
                     .ok_or(PcmSourceError::OffsetOverflow)?;
+                reorder_dsd_pairs_for_dop(&mut output[..read], channels)?;
                 Ok(read)
             }
-            Self::Wavpack { reader } => reader
-                .read_dsd_bytes(output)
-                .map_err(PcmSourceError::Decode),
+            Self::Wavpack { reader } => {
+                let read = reader
+                    .read_dsd_bytes(output)
+                    .map_err(PcmSourceError::Decode)?;
+                reorder_dsd_pairs_for_dop(&mut output[..read], channels)?;
+                Ok(read)
+            },
             Self::DsdiffDst {
                 stream,
                 frame_index,
@@ -171,6 +176,7 @@ impl<R: Read + Seek> DsdInput<R> {
                             )));
                         }
                     }
+                    reorder_dsd_pairs_for_dop(decoded_frame, channels)?;
                     *frame_index += 1;
                     *decoded_offset = 0;
                 }
@@ -178,6 +184,40 @@ impl<R: Read + Seek> DsdInput<R> {
             }
         }
     }
+}
+
+/// Convert channel-interleaved DSD byte frames into the per-channel
+/// two-byte groups consumed by one DoP carrier frame. DSF's channel-block
+/// reader already performs this normalization.
+fn reorder_dsd_pairs_for_dop(
+    bytes: &mut [u8],
+    channels: usize,
+) -> Result<(), PcmSourceError> {
+    if !(1..=8).contains(&channels) {
+        return Err(PcmSourceError::Decode(
+            "PAC DoP channel count is outside the supported range.".into(),
+        ));
+    }
+    let frame_bytes = channels
+        .checked_mul(2)
+        .ok_or(PcmSourceError::OffsetOverflow)?;
+    if bytes.len() % frame_bytes != 0 {
+        return Err(PcmSourceError::Decode(
+            "PAC DSD input is not aligned to complete DoP frames.".into(),
+        ));
+    }
+
+    let mut first = [0u8; 8];
+    let mut second = [0u8; 8];
+    for frame in bytes.chunks_exact_mut(frame_bytes) {
+        first[..channels].copy_from_slice(&frame[..channels]);
+        second[..channels].copy_from_slice(&frame[channels..]);
+        for channel in 0..channels {
+            frame[channel * 2] = first[channel];
+            frame[channel * 2 + 1] = second[channel];
+        }
+    }
+    Ok(())
 }
 
 /// Sequential DoP source for DSD-flagged WavPack, DSF and DSDIFF containers.
@@ -579,8 +619,8 @@ mod tests {
         assert_eq!(source.total_frames(), 16);
         let mut output = vec![0u8; 16 * 2 * 3];
         assert_eq!(source.read_frames(&mut output).unwrap(), 16);
-        assert_eq!(&output[..6], &[0, 1, 0x05, 2, 3, 0x05]);
-        assert_eq!(&output[6..12], &[4, 5, 0xFA, 6, 7, 0xFA]);
+        assert_eq!(&output[..6], &[0, 2, 0x05, 1, 3, 0x05]);
+        assert_eq!(&output[6..12], &[4, 6, 0xFA, 5, 7, 0xFA]);
         assert_eq!(source.read_frames(&mut output).unwrap(), 0);
     }
 
