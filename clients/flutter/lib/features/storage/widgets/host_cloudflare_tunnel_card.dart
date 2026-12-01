@@ -45,11 +45,14 @@ class HostCloudflareTunnelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final state = status['state']?.toString() ?? 'STOPPED';
-    final connected = status['connected'] == true;
+    final activeStatus = status['mode'] == null || status['mode'] == mode
+        ? status
+        : const <String, dynamic>{};
+    final state = activeStatus['state']?.toString() ?? 'STOPPED';
+    final connected = activeStatus['connected'] == true;
     final connecting = state == 'CONNECTING';
-    final publicUrl = status['publicUrl']?.toString() ?? '';
-    final error = status['lastError']?.toString();
+    final publicUrl = activeStatus['publicUrl']?.toString() ?? '';
+    final error = activeStatus['lastError']?.toString();
     final quick = mode == 'quick';
 
     return Container(
