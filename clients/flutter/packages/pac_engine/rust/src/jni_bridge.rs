@@ -662,7 +662,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
         let file = File::open(&path)
             .map_err(|error| format!("Could not open the selected DoP source: {error}"))?;
         let source = open_dop_decoder(file)?;
-        Ok(Box::into_raw(Box::new(DecoderHandle { source })) as jlong)
+        Ok(Box::into_raw(Box::new(DecoderHandle::new(source)?)) as jlong)
     }));
     match result {
         Ok(Ok(handle)) => handle,
@@ -697,7 +697,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             .map_err(|_| "PAC DoP file descriptor offset must be non-negative.".to_string())?;
         let source = BoundedFdSource::new(file, offset, length)?;
         let source = open_dop_decoder(source)?;
-        Ok(Box::into_raw(Box::new(DecoderHandle { source })) as jlong)
+        Ok(Box::into_raw(Box::new(DecoderHandle::new(source)?)) as jlong)
     }));
     match result {
         Ok(Ok(handle)) => handle,
@@ -733,7 +733,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             .map_err(|_| "PAC file descriptor offset must be non-negative.".to_string())?;
         let source = BoundedFdSource::new(file, offset, length)?;
         let source = open_decoder(source)?;
-        Ok(Box::into_raw(Box::new(DecoderHandle { source })) as jlong)
+        Ok(Box::into_raw(Box::new(DecoderHandle::new(source)?)) as jlong)
     }));
     match result {
         Ok(Ok(handle)) => handle,
