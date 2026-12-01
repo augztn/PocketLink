@@ -216,6 +216,8 @@ internal class NativeApiServer(
             when {
                 session.uri == "/api/auth/check" && session.method == Method.GET ->
                     json(JSONObject().put("authenticated", true))
+                session.uri == "/api/diagnostics/browser" && session.method == Method.POST ->
+                    recordBrowserEvent(session)
                 session.uri == "/api/system/telemetry" && session.method == Method.GET ->
                     json(systemTelemetry.snapshot())
                 else -> jsonError(Response.Status.NOT_FOUND, "Endpoint not found")
@@ -225,6 +227,29 @@ internal class NativeApiServer(
         } catch (error: Exception) {
             jsonError(Response.Status.INTERNAL_ERROR, error.message ?: "Storage operation failed")
         }
+    }
+
+
+    private fun recordBrowserEvent(session: IHTTPSession): Response {
+        val body = try {
+            requestBodyParser.jsonBody(session)
+        } catch (_: Exception) {
+            null
+        } ?: return bad("A valid browser event payload is required")
+        val event = body.optString("event")
+        val allowedEvents = setOf(
+            "view_home", "view_files", "view_photos", "view_music", "view_videos",
+            "view_documents", "view_search", "view_downloads", "view_host"
+        )
+        if (event !in allowedEvents) return bad("Unsupported browser event")
+        NativeDiagnostics.record(
+            level = "INFO",
+            category = "browser",
+            component = "web_ui",
+            message = "Browser view opened",
+            fields = mapOf("event" to event)
+        )
+        return json(JSONObject().put("ok", true))
     }
 
     private fun listInternal(relative: String): Response = internalOperations.list(relative)
