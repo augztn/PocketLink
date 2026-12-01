@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - testing-ground
+      - feature/cloudflare-implementation
     tags:
       - "v*"
     paths:
