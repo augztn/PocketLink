@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
-import { constantTimeEqual, sanitizeForwardedHeaders } from "../src/index.js";
+import { constantTimeEqual, readLimitedBody, sanitizeForwardedHeaders } from "../src/index.js";
 
 test("tunnel secret comparison requires equal non-empty values", () => {
   assert.equal(constantTimeEqual("abc123", "abc123"), true);
   assert.equal(constantTimeEqual("abc123", "abc124"), false);
   assert.equal(constantTimeEqual("abc", "abcd"), false);
-  assert.equal(constantTimeEqual("", ""), true);
+  assert.equal(constantTimeEqual("", ""), false);
 });
 
 test("forwarded request headers remove hop-by-hop and client-IP spoofing headers", () => {
@@ -28,4 +28,18 @@ test("forwarded request headers remove hop-by-hop and client-IP spoofing headers
   assert.equal(result.has("x-forwarded-for"), false);
   assert.equal(result.has("cf-connecting-ip"), false);
   assert.equal(result.has("x-pocketlink-tunnel-key"), false);
+});
+
+test("request body reader enforces its cap while streaming", async () => {
+  const request = new Request("https://relay.example/upload", {
+    method: "POST",
+    body: new Uint8Array([1, 2, 3, 4]),
+  });
+  assert.deepEqual([...await readLimitedBody(request, 4)], [1, 2, 3, 4]);
+
+  const oversized = new Request("https://relay.example/upload", {
+    method: "POST",
+    body: new Uint8Array([1, 2, 3, 4, 5]),
+  });
+  await assert.rejects(readLimitedBody(oversized, 4), RangeError);
 });
