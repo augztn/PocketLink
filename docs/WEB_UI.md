@@ -25,7 +25,7 @@ The intended workflow is:
 | --- | --- | --- |
 | Overview | Shows device, internal-storage, battery, index and removable-volume summaries; links to common views | `GET /api/system/telemetry`, `GET /api/storage/volumes`, `GET /api/index/status` |
 | Files | Lists internal and available SAF volumes; folder navigation, breadcrumbs, local folder filtering, upload, download, preview, create folder, rename and delete | `/api/files/*`, `/api/storage/*`, `GET /api/storage/volumes` |
-| Photos | Browses indexed photo items and previews supported images | `GET /api/index/media?category=photo`, file download/stream routes |
+| Photos | Browses up to 40 indexed photo items and previews the first 12 supported images per view | `GET /api/index/media?category=photo`, file download/stream routes |
 | Music | Browses indexed audio items and plays selected tracks | `GET /api/index/media?category=music`, file stream routes |
 | Videos | Browses indexed video items and plays selected videos | `GET /api/index/media?category=video`, file stream routes |
 | Documents | Searches indexed files for common document extensions and downloads matches | `GET /api/index/files`, file download routes |
@@ -149,6 +149,9 @@ The browser sends only allow-listed navigation event names to authenticated `POS
 - `url_download_added`
 - `url_download_action`
 - `index_scan_requested`
+- `file_mutation_completed`
+- `file_mutation_failed`
+- `folder_created`
 
 The endpoint rejects arbitrary event names and does not accept a client-supplied message or arbitrary fields. Diagnostics must never contain user passwords, Basic authorization headers, Cloudflare secrets, tunnel URLs, file names, search queries, or private file paths.
 
