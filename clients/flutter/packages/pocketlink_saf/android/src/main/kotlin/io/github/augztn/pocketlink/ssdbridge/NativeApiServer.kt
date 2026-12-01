@@ -239,7 +239,10 @@ internal class NativeApiServer(
         val event = body.optString("event")
         val allowedEvents = setOf(
             "view_home", "view_files", "view_photos", "view_music", "view_videos",
-            "view_documents", "view_search", "view_downloads", "view_host"
+            "view_documents", "view_search", "view_downloads", "view_host",
+            "files_refreshed", "file_upload_started", "file_upload_completed", "file_upload_failed",
+            "media_play_requested", "search_submitted", "url_download_added",
+            "url_download_action", "index_scan_requested"
         )
         if (event !in allowedEvents) return bad("Unsupported browser event")
         NativeDiagnostics.record(
