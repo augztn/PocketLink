@@ -1848,9 +1848,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                       ctaLabel: activePlayer.isPlaying ? 'Pause' : 'Play',
                       onTap: () {
                         if (activePlayer.isPlaying) {
-                          activePlayer.player.pause();
+                          activePlayer.pause();
                         } else {
-                          activePlayer.player.play();
+                          activePlayer.play();
                         }
                       },
                     );

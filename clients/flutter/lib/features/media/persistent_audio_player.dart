@@ -982,7 +982,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
 
     // Stop the playlist's automatic advance while a failed Discover stream is retried.
     if (item.streamUrl != null && item.lyricsVideoId != null) {
-      await player.pause();
+      await pause();
     }
     await AppLogger.error(
       'Native media playback failed',
