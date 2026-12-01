@@ -31,7 +31,7 @@ PAC is PocketLink's independent native audio-core project. Its Rust decoder and 
 
 PAC is **not yet a production playback replacement**. The Android JNI decoder and AudioTrack playback session are present, but the current Kotlin session is a validation path—not the final PAC runtime. In particular:
 
-- The Kotlin playback session currently connects the Symphonia decoder PCM directly to AudioTrack; it does not yet execute the Rust format planner, DSP pipeline, SPSC queue or producer-worker graph.
+- The Kotlin playback session currently connects Symphonia and sequential DSDIFF decoder PCM directly to AudioTrack; it does not yet execute the Rust format planner, DSP pipeline, SPSC queue or producer-worker graph.
 - DSDIFF/DFF is exposed through JNI for sequential mono/stereo PCM playback, but seeking and multichannel channel-order mapping are not implemented on this path. DSF still uses the byte-slice parser and is not exposed through JNI; a seekable DSF reader and JNI integration are still required.
 - No Flutter playback-control bridge routes the existing production queue/player API through PAC. MPV remains the production engine.
 - Production scheduler ownership, route changes, transactional backend handoff and recovery remain incomplete.

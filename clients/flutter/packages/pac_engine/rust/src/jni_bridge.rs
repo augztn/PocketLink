@@ -588,6 +588,35 @@ mod dsdiff_jni_tests {
         file
     }
 
+    fn stereo_dst_dsdiff() -> Vec<u8> {
+        let mut properties = b"SND ".to_vec();
+        chunk(b"FS  ", &2_822_400u32.to_be_bytes(), &mut properties);
+        let mut channels = 2u16.to_be_bytes().to_vec();
+        channels.extend_from_slice(b"L   R   ");
+        chunk(b"CHNL", &channels, &mut properties);
+        let mut compression = b"DST ".to_vec();
+        compression.push(0);
+        chunk(b"CMPR", &compression, &mut properties);
+
+        let mut dst = Vec::new();
+        let mut frame_table = Vec::new();
+        frame_table.extend_from_slice(&1u32.to_be_bytes());
+        frame_table.extend_from_slice(&75u16.to_be_bytes());
+        chunk(b"FRTE", &frame_table, &mut dst);
+        let mut frame = vec![0; 1 + 9_408];
+        frame[1..].fill(0x69);
+        chunk(b"DSTF", &frame, &mut dst);
+
+        let mut body = Vec::new();
+        chunk(b"PROP", &properties, &mut body);
+        chunk(b"DST ", &dst, &mut body);
+        let mut file = b"FRM8".to_vec();
+        file.extend_from_slice(&((4 + body.len()) as u64).to_be_bytes());
+        file.extend_from_slice(b"DSD ");
+        file.extend_from_slice(&body);
+        file
+    }
+
     #[test]
     fn dsdiff_native_source_emits_bounded_s32_pcm_and_reports_non_seekability() {
         let reader: Box<dyn ReadSeek> = Box::new(Cursor::new(stereo_dsdiff()));
@@ -607,6 +636,20 @@ mod dsdiff_jni_tests {
         assert_eq!(source.position_frames(), 4);
         assert_eq!(source.read_frames(&mut second).unwrap(), 0);
         assert!(source.seek_frame(0).is_err());
+    }
+
+    #[test]
+    fn dst_dsdiff_native_source_decodes_one_bounded_frame_to_pcm() {
+        let reader: Box<dyn ReadSeek> = Box::new(Cursor::new(stereo_dst_dsdiff()));
+        let stream = DsdiffStream::open(reader).unwrap();
+        let mut source = DecoderSource::Dsdiff(DsdiffPcmDecoder::from_stream(stream).unwrap());
+        assert_eq!(source.format().sample_rate_hz, 44_100);
+        assert_eq!(source.total_frames(), 588);
+
+        let mut pcm = vec![0u8; 588 * 2 * 4];
+        assert_eq!(source.read_frames(&mut pcm).unwrap(), 588);
+        assert_eq!(source.position_frames(), 588);
+        assert_eq!(source.read_frames(&mut pcm).unwrap(), 0);
     }
 }
 
