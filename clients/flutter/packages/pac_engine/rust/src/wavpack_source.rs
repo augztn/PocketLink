@@ -510,11 +510,11 @@ impl PcmSource for WavpackPcmSource {
             let config = self.dsd_config.ok_or_else(|| {
                 PcmSourceError::Decode("missing WavPack DSD conversion configuration".into())
             })?;
-            let input_rate = self.dsd_input_sample_rate_hz.ok_or_else(|| {
-                PcmSourceError::Decode("missing WavPack DSD input rate".into())
-            })?;
-            let channels = u16::try_from(self.channels)
-                .map_err(|_| PcmSourceError::OffsetOverflow)?;
+            let input_rate = self
+                .dsd_input_sample_rate_hz
+                .ok_or_else(|| PcmSourceError::Decode("missing WavPack DSD input rate".into()))?;
+            let channels =
+                u16::try_from(self.channels).map_err(|_| PcmSourceError::OffsetOverflow)?;
             self.dsd_stream = Some(
                 DsdPcmStream::new(input_rate, channels, config, DSD_INPUT_CHUNK_BYTES)
                     .map_err(|error| PcmSourceError::Decode(error.to_string()))?,
@@ -536,16 +536,12 @@ impl PcmSource for WavpackPcmSource {
                 .ok_or(PcmSourceError::OffsetOverflow)?;
             let mut discard = vec![0u8; chunk_bytes];
             while self.position_frames < frame {
-                let remaining = usize::try_from(frame - self.position_frames)
-                    .unwrap_or(usize::MAX);
+                let remaining = usize::try_from(frame - self.position_frames).unwrap_or(usize::MAX);
                 let requested = remaining.min(chunk_frames);
                 let requested_bytes = requested
                     .checked_mul(frame_bytes)
                     .ok_or(PcmSourceError::OffsetOverflow)?;
-                let decoded = self.read_dsd_frames(
-                    &mut discard[..requested_bytes],
-                    requested,
-                )?;
+                let decoded = self.read_dsd_frames(&mut discard[..requested_bytes], requested)?;
                 if decoded == 0 {
                     return Err(PcmSourceError::Decode(
                         "WavPack DSD stream ended before the requested seek position.".into(),
