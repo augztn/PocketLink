@@ -25,6 +25,7 @@ pub mod session;
 pub mod source;
 pub mod symphonia_source;
 pub mod wav;
+pub mod wavpack_source;
 
 use std::fmt;
 

@@ -9,6 +9,7 @@ use crate::dsdiff_pcm::DsdiffPcmReader;
 use crate::dsdiff_stream::{DsdiffCompression, DsdiffStream};
 use crate::dsf_pcm::DsfPcmReader;
 use crate::dsf_stream::DsfStream;
+use crate::wavpack_source::WavpackPcmSource;
 use crate::source::{PcmSource, PcmSourceError};
 use crate::{ChannelLayout, PcmFormat, SampleEncoding};
 use jni::objects::{JByteBuffer, JObject, JString};
@@ -130,6 +131,7 @@ impl<R: Read + Seek + Send> DsdPcmReaderSource for DsfPcmReader<R> {
 enum DecoderSource {
     Pcm(AudioSource<'static>),
     Dsd(Box<DsdPcmDecoder>),
+    Wavpack(Box<WavpackPcmSource>),
 }
 
 struct DsdPcmDecoder {
@@ -321,6 +323,7 @@ impl PcmSource for DecoderSource {
         match self {
             Self::Pcm(source) => source.format(),
             Self::Dsd(source) => source.format,
+            Self::Wavpack(source) => source.format(),
         }
     }
 
@@ -328,6 +331,7 @@ impl PcmSource for DecoderSource {
         match self {
             Self::Pcm(source) => source.total_frames(),
             Self::Dsd(source) => source.total_frames.unwrap_or(0),
+            Self::Wavpack(source) => source.total_frames(),
         }
     }
 
@@ -335,6 +339,7 @@ impl PcmSource for DecoderSource {
         match self {
             Self::Pcm(source) => source.has_known_duration(),
             Self::Dsd(source) => source.total_frames.is_some(),
+            Self::Wavpack(source) => source.has_known_duration(),
         }
     }
 
@@ -342,6 +347,7 @@ impl PcmSource for DecoderSource {
         match self {
             Self::Pcm(source) => source.position_frames(),
             Self::Dsd(source) => source.position_frames,
+            Self::Wavpack(source) => source.position_frames(),
         }
     }
 
@@ -351,6 +357,7 @@ impl PcmSource for DecoderSource {
             Self::Dsd(_) => Err(PcmSourceError::Decode(
                 "Seeking is not yet supported for streaming DSD playback.".into(),
             )),
+            Self::Wavpack(source) => source.seek_frame(frame),
         }
     }
 
@@ -358,6 +365,7 @@ impl PcmSource for DecoderSource {
         match self {
             Self::Pcm(source) => source.read_frames(destination),
             Self::Dsd(source) => source.read_frames(destination),
+            Self::Wavpack(source) => source.read_frames(destination),
         }
     }
 }
@@ -380,6 +388,10 @@ fn open_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSource
         let source = DsfStream::open(reader)
             .map_err(|error| format!("PAC could not open the DSF source: {error}"))?;
         DsdPcmDecoder::from_dsf_stream(source).map(|decoder| DecoderSource::Dsd(Box::new(decoder)))
+    } else if read_signature && &signature == b"wvpk" {
+        let reader: Box<dyn ReadSeek> = Box::new(reader);
+        WavpackPcmSource::open(reader)
+            .map(|source| DecoderSource::Wavpack(Box::new(source)))
     } else {
         open_audio_reader(reader)
             .map(DecoderSource::Pcm)
