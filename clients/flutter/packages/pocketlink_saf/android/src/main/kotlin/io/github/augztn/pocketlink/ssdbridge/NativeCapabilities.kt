@@ -1,0 +1,125 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Describes the native API features that are implemented by this host build.
+ *
+ * This is a discovery contract, not an authorization grant: callers still
+ * authenticate normally and each operation retains its existing checks.
+ * Keep this list synchronized with NativeApiServer and the API contract.
+ */
+internal object NativeCapabilities {
+    const val SCHEMA_VERSION = 1
+
+    fun manifest(): JSONObject {
+        val capabilities = JSONArray()
+        capability(
+            capabilities,
+            id = "auth.check",
+            title = "Authentication check",
+            operations = listOf("GET /api/auth/check")
+        )
+        capability(
+            capabilities,
+            id = "storage.internal",
+            title = "Internal storage",
+            operations = listOf(
+                "GET /api/files/",
+                "GET /api/files/download",
+                "GET /api/files/stream",
+                "POST /api/files/upload",
+                "POST /api/files/mkdir",
+                "PATCH /api/files/rename",
+                "DELETE /api/files/item"
+            )
+        )
+        capability(
+            capabilities,
+            id = "storage.saf",
+            title = "SAF removable storage",
+            operations = listOf(
+                "GET /api/storage/volumes",
+                "GET /api/storage/list",
+                "GET /api/storage/download",
+                "POST /api/storage/upload",
+                "POST /api/storage/mkdir",
+                "POST /api/storage/rename",
+                "DELETE /api/storage/item"
+            ),
+            note = "Availability and write access depend on the granted Android SAF tree and provider."
+        )
+        capability(
+            capabilities,
+            id = "media.metadata",
+            title = "Media metadata and previews",
+            operations = listOf(
+                "GET /api/media/metadata",
+                "GET /api/media/audio-metadata",
+                "GET /api/media/thumbnail"
+            )
+        )
+        capability(
+            capabilities,
+            id = "media.index",
+            title = "Persistent media and file index",
+            operations = listOf(
+                "GET /api/index/status",
+                "GET /api/index/settings",
+                "POST /api/index/settings",
+                "POST /api/index/retry",
+                "POST /api/index/scan",
+                "GET /api/index/media",
+                "GET /api/index/files"
+            )
+        )
+        capability(
+            capabilities,
+            id = "downloads.host",
+            title = "Host-side URL downloads",
+            operations = listOf(
+                "GET /api/downloads",
+                "POST /api/downloads",
+                "POST /api/downloads/{id}/pause",
+                "POST /api/downloads/{id}/resume",
+                "POST /api/downloads/{id}/cancel",
+                "DELETE /api/downloads/{id}"
+            )
+        )
+        capability(
+            capabilities,
+            id = "system.telemetry",
+            title = "Host telemetry",
+            operations = listOf("GET /api/system/telemetry")
+        )
+        capability(
+            capabilities,
+            id = "diagnostics.browser",
+            title = "Allow-listed browser diagnostics",
+            operations = listOf("POST /api/diagnostics/browser")
+        )
+
+        return JSONObject()
+            .put("schema_version", SCHEMA_VERSION)
+            .put("api_base_path", "/api")
+            .put("api_versioning", "legacy-unversioned")
+            .put("capabilities", capabilities)
+    }
+
+    private fun capability(
+        target: JSONArray,
+        id: String,
+        title: String,
+        operations: List<String>,
+        note: String? = null
+    ) {
+        val item = JSONObject()
+            .put("id", id)
+            .put("title", title)
+            .put("available", true)
+            .put("operations", JSONArray(operations))
+        if (note != null) item.put("note", note)
+        target.put(item)
+    }
+}
