@@ -43,9 +43,16 @@ class PacAudioTrackFormatTest {
         assertEquals(AudioFormat.ENCODING_PCM_32BIT, pcm32Native.encoding)
         assertEquals(false, pcm32Native.requiresFloatConversion)
         assertEquals(8, pcm32Native.outputBytesPerFrame)
-        assertThrows(IllegalArgumentException::class.java) {
-            PacAudioTrackFormat.resolve(48_000, 2, 8, 35)
-        }
+
+        val surround51 = PacAudioTrackFormat.resolve(48_000, 6, 4, 35)
+        assertEquals(AudioFormat.CHANNEL_OUT_5POINT1, surround51.channelMask)
+        assertEquals(6, surround51.channelCount)
+        assertEquals(24, surround51.bytesPerFrame)
+
+        val surround71 = PacAudioTrackFormat.resolve(48_000, 8, 4, 35)
+        assertEquals(AudioFormat.CHANNEL_OUT_7POINT1_SURROUND, surround71.channelMask)
+        assertEquals(8, surround71.channelCount)
+        assertEquals(32, surround71.bytesPerFrame)
     }
 
     @Test
