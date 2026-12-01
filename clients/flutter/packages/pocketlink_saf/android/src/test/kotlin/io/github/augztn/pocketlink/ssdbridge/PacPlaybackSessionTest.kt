@@ -182,7 +182,7 @@ class PacPlaybackSessionTest {
         assertTrue(completed.await(2, TimeUnit.SECONDS))
         assertEquals(0, output.writeCount.get())
         assertEquals(1, output.flushCount.get())
-        assertTrue(decoder.readCount.get() >= 2)
+        assertTrue(readCount.get() >= 2)
     }
 
     @Test
