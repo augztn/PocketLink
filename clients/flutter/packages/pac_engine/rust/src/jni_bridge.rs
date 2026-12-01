@@ -119,6 +119,9 @@ impl<T: Read + Seek + Send + Sync> ReadSeek for T {}
 
 trait DsdPcmReaderSource: Send {
     fn read_next_pcm(&mut self) -> Result<Option<DsdPcmBuffer>, String>;
+    fn seek_to_output_frame(&mut self, _frame: u64) -> Result<(), String> {
+        Err("Seeking is not yet supported for this streaming DSD container.".into())
+    }
 }
 
 impl<R: Read + Seek + Send> DsdPcmReaderSource for DsdiffPcmReader<R> {
@@ -130,6 +133,9 @@ impl<R: Read + Seek + Send> DsdPcmReaderSource for DsdiffPcmReader<R> {
 impl<R: Read + Seek + Send> DsdPcmReaderSource for DsfPcmReader<R> {
     fn read_next_pcm(&mut self) -> Result<Option<DsdPcmBuffer>, String> {
         self.read_next().map_err(|error| error.to_string())
+    }
+    fn seek_to_output_frame(&mut self, frame: u64) -> Result<(), String> {
+        self.seek_to_output_frame(frame).map_err(|error| error.to_string())
     }
 }
 
@@ -246,6 +252,23 @@ impl DsdPcmDecoder {
             pending_offset: 0,
             finished: false,
         }
+    }
+
+    fn seek_frame(&mut self, frame: u64) -> Result<(), PcmSourceError> {
+        let total_frames = self.total_frames.ok_or_else(|| {
+            PcmSourceError::Decode("PAC cannot seek DSD without a known duration.".into())
+        })?;
+        if frame > total_frames {
+            return Err(PcmSourceError::Decode(format!(
+                "PAC DSD seek frame {frame} exceeds the track duration of {total_frames} frames."
+            )));
+        }
+        self.reader.seek_to_output_frame(frame).map_err(PcmSourceError::Decode)?;
+        self.pending_samples.clear();
+        self.pending_offset = 0;
+        self.position_frames = frame;
+        self.finished = false;
+        Ok(())
     }
 
     fn read_frames(&mut self, destination: &mut [u8]) -> Result<usize, PcmSourceError> {
@@ -369,9 +392,7 @@ impl PcmSource for DecoderSource {
     fn seek_frame(&mut self, frame: u64) -> Result<(), PcmSourceError> {
         match self {
             Self::Pcm(source) => source.seek_frame(frame),
-            Self::Dsd(_) => Err(PcmSourceError::Decode(
-                "Seeking is not yet supported for streaming DSD playback.".into(),
-            )),
+            Self::Dsd(source) => source.seek_frame(frame),
             Self::Dop(source) => source.seek_frame(frame),
             Self::Wavpack(source) => source.seek_frame(frame),
             Self::Ape(source) => source.seek_frame(frame),
