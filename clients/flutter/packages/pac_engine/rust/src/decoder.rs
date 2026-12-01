@@ -217,7 +217,7 @@ mod tests {
         bytes.extend_from_slice(&samples);
         let mut source = open_audio_reader(Cursor::new(bytes)).unwrap();
         source.seek_frame(1).unwrap();
-        let mut output = [0u8; 8];
+        let mut output = [0u8; 4];
         assert_eq!(source.read_frames(&mut output).unwrap(), 1);
         assert_eq!(output, [0x78, 0x56, 0x98, 0xba]);
     }
