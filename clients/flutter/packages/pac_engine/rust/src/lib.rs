@@ -10,6 +10,7 @@ pub mod aiff;
 pub mod ape_source;
 pub mod decoder;
 pub mod dop;
+pub mod dop_source;
 pub mod dsd_container;
 pub mod dsd_pcm;
 pub mod dsdiff_pcm;
