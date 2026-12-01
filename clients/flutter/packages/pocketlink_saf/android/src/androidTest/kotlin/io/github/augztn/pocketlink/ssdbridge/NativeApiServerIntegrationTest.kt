@@ -91,6 +91,16 @@ class NativeApiServerIntegrationTest {
                 contentType = "application/json"
             )
             assertEquals("Browser pagination diagnostics must accept allow-listed events", 200, paginationEvent.first)
+            val favoriteEvent = request(
+                port,
+                "/api/diagnostics/browser",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP),
+                method = "POST",
+                body = """{"event":"media_favorite_toggled"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals("Browser favourite diagnostics must accept allow-listed events", 200, favoriteEvent.first)
+
 
 
             val invalidBrowserEvent = request(
