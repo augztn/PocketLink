@@ -194,59 +194,54 @@ impl PcmSource for WavpackPcmSource {
         }
 
         let maximum_frames = destination.len() / frame_bytes;
-        let mut written_frames = 0usize;
-        while written_frames < maximum_frames {
-            let frames_written_before_chunk =
-                u64::try_from(written_frames).map_err(|_| PcmSourceError::OffsetOverflow)?;
-            let current_position = self
-                .position_frames
-                .checked_add(frames_written_before_chunk)
-                .ok_or(PcmSourceError::OffsetOverflow)?;
-            if self.total_frames.is_some_and(|total| current_position >= total) {
-                break;
-            }
-            let remaining = maximum_frames - written_frames;
-            let request_frames = remaining.min(DECODE_CHUNK_FRAMES);
-            let request_samples = request_frames
-                .checked_mul(self.channels)
-                .ok_or(PcmSourceError::OffsetOverflow)?;
-            let frames_read = self
-                .reader
-                .unpack_samples(&mut self.scratch[..request_samples])
-                .map_err(|error| PcmSourceError::Decode(error.to_string()))?;
-            let frames_read = usize::try_from(frames_read)
-                .map_err(|_| PcmSourceError::OffsetOverflow)?;
-            if frames_read == 0 {
-                break;
-            }
-            if frames_read > request_frames {
-                return Err(PcmSourceError::Decode(
-                    "libwavpack returned more frames than the supplied buffer.".into(),
-                ));
-            }
-
-            let sample_count = frames_read
-                .checked_mul(self.channels)
-                .ok_or(PcmSourceError::OffsetOverflow)?;
-            let shift = u32::from(32 - self.bits_per_sample);
-            for (index, sample) in self.scratch[..sample_count].iter().enumerate() {
-                let scaled = sample.wrapping_shl(shift);
-                let offset = (written_frames * self.channels + index) * 4;
-                destination[offset..offset + 4].copy_from_slice(&scaled.to_le_bytes());
-            }
-            written_frames += frames_read;
-            if frames_read < request_frames {
-                break;
-            }
+        if maximum_frames == 0
+            || self
+                .total_frames
+                .is_some_and(|total| self.position_frames >= total)
+        {
+            return Ok(0);
         }
 
-        let written_frames =
-            u64::try_from(written_frames).map_err(|_| PcmSourceError::OffsetOverflow)?;
+        let mut request_frames = maximum_frames.min(DECODE_CHUNK_FRAMES);
+        if let Some(total) = self.total_frames {
+            let remaining = usize::try_from(total - self.position_frames).unwrap_or(usize::MAX);
+            request_frames = request_frames.min(remaining);
+        }
+        let request_samples = request_frames
+            .checked_mul(self.channels)
+            .ok_or(PcmSourceError::OffsetOverflow)?;
+        let frames_read = self
+            .reader
+            .unpack_samples(&mut self.scratch[..request_samples])
+            .map_err(|error| PcmSourceError::Decode(error.to_string()))?;
+        let frames_read =
+            usize::try_from(frames_read).map_err(|_| PcmSourceError::OffsetOverflow)?;
+        if frames_read == 0 {
+            return Ok(0);
+        }
+        if frames_read > request_frames {
+            return Err(PcmSourceError::Decode(
+                "libwavpack returned more frames than the supplied buffer.".into(),
+            ));
+        }
+
+        let sample_count = frames_read
+            .checked_mul(self.channels)
+            .ok_or(PcmSourceError::OffsetOverflow)?;
+        let shift = u32::from(32 - self.bits_per_sample);
+        for (index, sample) in self.scratch[..sample_count].iter().enumerate() {
+            let scaled = sample.wrapping_shl(shift);
+            let offset = index * 4;
+            destination[offset..offset + 4].copy_from_slice(&scaled.to_le_bytes());
+        }
+
+        let frames_read =
+            u64::try_from(frames_read).map_err(|_| PcmSourceError::OffsetOverflow)?;
         self.position_frames = self
             .position_frames
-            .checked_add(written_frames)
+            .checked_add(frames_read)
             .ok_or(PcmSourceError::OffsetOverflow)?;
-        Ok(written_frames)
+        usize::try_from(frames_read).map_err(|_| PcmSourceError::OffsetOverflow)
     }
 }
 
