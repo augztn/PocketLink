@@ -226,12 +226,8 @@ mod tests {
             DsdPcmConfig::new(44_100, 3),
         )
         .unwrap();
-        let mut reader = DsfPcmReader::open(
-            Cursor::new(file),
-            DsdPcmConfig::new(44_100, 3),
-            8,
-        )
-        .unwrap();
+        let mut reader =
+            DsfPcmReader::open(Cursor::new(file), DsdPcmConfig::new(44_100, 3), 8).unwrap();
         let mut actual = Vec::new();
         let mut frames = 0;
         while let Some(block) = reader.read_next().unwrap() {
