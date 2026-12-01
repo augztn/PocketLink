@@ -1,0 +1,210 @@
+# PocketLink Web UI Guide
+
+**Project author and developer:** augztn (aka nightx24)  
+**Source:** `clients/flutter/packages/pocketlink_saf/android/src/main/kotlin/io/github/augztn/pocketlink/ssdbridge/NativeWebUi.kt`
+
+This guide describes the browser interface that is served directly by PocketLink's native Android host. It is written for end users, maintainers, contributors, and AI coding assistants that need an accurate description of the implementation.
+
+## 1. What the Web UI is
+
+PocketLink's Web UI is a same-origin browser client embedded in the native Android server. The host serves the HTML from `GET /` and `GET /login`. The browser then calls the same native HTTP API used by the Flutter client.
+
+It is not a separate backend, and it does not require a separate Node.js, Python, or web-server process.
+
+The intended workflow is:
+
+1. Start the PocketLink host on the Android device.
+2. Connect from a trusted device using the host's Tailscale address, or use the configured Cloudflare Edge Bridge URL.
+3. Open the host URL in a modern browser.
+4. Sign in with the PocketLink native server username and password.
+5. Use the browser views to access files, indexed media, search, host-side URL downloads, and read-only host status.
+
+## 2. Feature map
+
+| Browser view | What it does | Native API used |
+| --- | --- | --- |
+| Overview | Shows device, internal-storage, battery, index and removable-volume summaries; links to common views | `GET /api/system/telemetry`, `GET /api/storage/volumes`, `GET /api/index/status` |
+| Files | Lists internal and available SAF volumes; folder navigation, breadcrumbs, local folder filtering, upload, download, preview, create folder, rename and delete | `/api/files/*`, `/api/storage/*`, `GET /api/storage/volumes` |
+| Photos | Browses indexed photo items and previews supported images | `GET /api/index/media?category=photo`, file download/stream routes |
+| Music | Browses indexed audio items and plays selected tracks | `GET /api/index/media?category=music`, file stream routes |
+| Videos | Browses indexed video items and plays selected videos | `GET /api/index/media?category=video`, file stream routes |
+| Documents | Searches indexed files for common document extensions and downloads matches | `GET /api/index/files`, file download routes |
+| Search | Searches indexed files and folders across indexed storage | `GET /api/index/files?q=...` |
+| URL downloads | Adds a URL for the host to fetch and manages queued, active, paused, completed, failed and cancelled jobs | `/api/downloads` |
+| Host status | Displays device telemetry, storage volumes and index status; requests a media/file index scan | `/api/system/telemetry`, `/api/storage/volumes`, `/api/index/status`, `POST /api/index/scan` |
+
+The Files view retains the native storage contract: internal paths are relative to Android shared storage; external paths use the exact volume IDs returned by `/api/storage/volumes`. A volume can be unavailable or read-only. The browser disables write actions when the selected external volume is not writable.
+
+### Features intentionally not represented as available
+
+The browser is not yet a complete replacement for every Flutter screen. In particular:
+
+- Host service start/stop, password changes, boot-start settings, Android permissions, SAF tree grants and Cloudflare tunnel configuration remain Android-host controls.
+- The browser does not expose the Flutter transfer manager's local-device transfer history. The URL downloads view manages host-side URL jobs only.
+- The browser does not yet synchronize Flutter photo favourites, music favourites, playlists, or photo people/location groupings.
+- Document preview is not implemented; document results can be downloaded.
+- Browser media preview currently fetches the selected source as a Blob before playback. It preserves original bytes and does not transcode, but buffers the selected file in browser memory. Very large media files may consume substantial browser memory. Authenticated byte-range playback in the browser is a future improvement.
+- Search is backed by the host index. It is not an unrestricted filesystem search and may not show results until an index scan has completed.
+- The browser does not provide arbitrary shell access, copy/move operations, or offline cache management.
+
+Do not add a visual control for any of these until a real, supported API and behavior exist.
+
+## 3. Architecture and request flow
+
+```text
+Browser
+  |
+  | same-origin HTML + authenticated HTTP requests
+  v
+NativeApiServer (NanoHTTPD, Android)
+  |
+  +-- NetworkAccessPolicy
+  |     +-- cleartext loopback / Tailscale peer policy
+  |
+  +-- NativeApiAuthentication
+  |     +-- HTTP Basic envelope
+  |     +-- salted PBKDF2 password verifier
+  |
+  +-- NativeFileStorageApiRoutes
+  |     +-- internal shared storage operations
+  |     +-- SAF removable-volume operations
+  |     +-- original media/file responses
+  |
+  +-- MediaIndexApiRoutes
+  |     +-- persistent SQLite-backed file/media index
+  |
+  +-- ServerDownloadApiRoutes
+  |     +-- persistent host-side URL download queue
+  |
+  +-- SystemTelemetryReader
+  |
+  +-- NativeDiagnostics
+        +-- allow-listed browser navigation events
+```
+
+Important source files:
+
+| File | Responsibility |
+| --- | --- |
+| `NativeWebUi.kt` | Embedded HTML, CSS, browser navigation, API calls and browser-side state |
+| `NativeApiServer.kt` | HTTP listener, peer policy, authentication and top-level route dispatch |
+| `NativeApiAuthentication.kt` | HTTP Basic header parsing and password-verifier delegation |
+| `NativeApiRequestBodyParser.kt` | Bounded JSON and multipart request parsing |
+| `NativeFileStorageApiRoutes.kt` | Internal and external storage route dispatch |
+| `InternalStorageOperations.kt` | Internal shared-storage listing and mutations |
+| `ExternalStorageOperations.kt` | SAF-backed removable storage operations |
+| `NativeFileResponseOperations.kt` | Original file responses and HTTP byte-range handling |
+| `MediaIndexApiRoutes.kt` | Media/file index status, search and scan routes |
+| `MediaIndex.kt` | Persistent index, scanning and index status |
+| `ServerDownloadApiRoutes.kt` | Host-side URL-download HTTP routes |
+| `ServerDownloadManager.kt` | Persistent URL-download queue and transfer lifecycle |
+| `SystemTelemetryReader.kt` | Device, CPU, memory, storage and battery snapshots |
+| `NativeDiagnostics.kt` | Bounded, redacted native diagnostic journal |
+
+### Authentication lifecycle
+
+1. The sign-in form accepts the username and password.
+2. The browser builds an HTTP Basic authorization value in page memory.
+3. It validates the credentials using `GET /api/auth/check`.
+4. Subsequent API calls attach the authorization header.
+5. On HTTP 401, the browser clears the in-memory credential and returns to sign-in.
+6. Sign-out clears the credential and media object URLs.
+7. Reloading the page requires signing in again. Credentials are not saved in local storage.
+
+The login page itself is reachable without Basic authentication so users can reach the form. The API and storage routes remain authenticated. The native listener's peer policy still applies to the browser page and all other requests.
+
+## 4. Security model
+
+- Keep the browser and API same-origin. Do not add permissive CORS headers.
+- Do not expose native port 8000 directly to the public internet.
+- Use Tailscale for private access, or the documented Cloudflare Edge Bridge for its intended HTTPS browser access.
+- The native cleartext listener only accepts loopback and Tailscale peer ranges. This policy is enforced by `NetworkAccessPolicy`.
+- Preserve the native server password verifier and HTTP Basic authentication on all API routes.
+- Never persist browser credentials or authorization headers in local storage, cookies, URLs, diagnostic events, or filenames.
+- Keep the Content Security Policy, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, and `Cache-Control: no-store` response headers.
+- Render names, paths, job errors and other server-provided strings using `textContent` or safe DOM properties. Do not interpolate untrusted file names into `innerHTML`.
+- Keep browser diagnostics event names allow-listed. The browser must not send passwords, tokens, URLs, search terms, file names, or private paths as diagnostic fields.
+
+The optional Cloudflare relay has a 4 MiB request-body limit documented in [the Cloudflare Edge Bridge guide](CLOUDFLARE_EDGE_BRIDGE.md). That relay limit is independent of the native local/Tailscale storage API.
+
+## 5. Diagnostics
+
+The browser sends only allow-listed navigation event names to authenticated `POST /api/diagnostics/browser`. The server records the event under component `web_ui`, category `browser`. Current event names are:
+
+- `view_home`
+- `view_files`
+- `view_photos`
+- `view_music`
+- `view_videos`
+- `view_documents`
+- `view_search`
+- `view_downloads`
+- `view_host`
+
+The endpoint rejects arbitrary event names and does not accept a client-supplied message or arbitrary fields. Diagnostics must never contain user passwords, Basic authorization headers, Cloudflare secrets, tunnel URLs, file names, search queries, or private file paths.
+
+When adding browser features, add only operational event names that help diagnose that feature. Update the allow-list, integration tests, this document, and the API contract together.
+
+## 6. Build and test
+
+The Web UI is packaged inside the Android native plugin; there is no separate web build step.
+
+From the Flutter package:
+
+```sh
+cd clients/flutter
+flutter pub get
+flutter analyze
+flutter test
+```
+
+Run the Android plugin unit and instrumentation tests using the repository's Gradle workflow. The browser-serving and API authentication integration coverage is in:
+
+```text
+clients/flutter/packages/pocketlink_saf/android/src/androidTest/kotlin/io/github/augztn/pocketlink/ssdbridge/NativeApiServerIntegrationTest.kt
+```
+
+The integration test should verify at least:
+
+- `GET /` returns the PocketLink sign-in page without credentials.
+- All expected navigation views are present in the served browser HTML.
+- `/api/auth/check` rejects missing/wrong credentials and accepts the configured password.
+- Browser diagnostics accept allow-listed events and reject arbitrary events.
+- Storage, index and telemetry APIs reject unauthenticated requests.
+- Authenticated API behavior remains intact.
+
+After changing the embedded HTML or JavaScript, parse/check the script and manually test the page in a desktop browser and a mobile browser. Automated Kotlin tests verify the served shell and API contracts; they do not prove visual quality or browser playback on every device.
+
+## 7. Extending the Web UI safely
+
+Use this order for a new browser feature:
+
+1. Confirm that the native API already exposes the required operation. Read [the API contract](API_CONTRACT.md) and the route implementation.
+2. Reuse the existing endpoint and authentication helper. Do not create a parallel server or bypass the password verifier.
+3. Add a navigation view only when the feature is functional end-to-end.
+4. Build DOM nodes with `createElement`, `textContent`, and safe properties. Treat file names, paths, metadata and server errors as untrusted data.
+5. Handle loading, empty, unavailable, read-only, permission-denied, expired-session and network-error states.
+6. Avoid unbounded concurrent media fetches and avoid loading large media files into memory without making that limitation explicit.
+7. Add a privacy-safe allow-listed diagnostic event if it materially improves troubleshooting.
+8. Update `NativeApiServerIntegrationTest.kt` or a focused test for the behavior.
+9. Update this guide, `docs/API_CONTRACT.md`, and the README when feature scope or behavior changes.
+10. Run Flutter analysis/tests and the relevant Android Gradle tests; record what was and was not verified.
+
+## 8. AI coding assistant hand-off
+
+For an AI assistant working on the Web UI, provide:
+
+- This guide: `docs/WEB_UI.md`
+- API contract: `docs/API_CONTRACT.md`
+- Browser source: `NativeWebUi.kt`
+- Server dispatcher: `NativeApiServer.kt`
+- Route implementation relevant to the requested feature
+- Integration test: `NativeApiServerIntegrationTest.kt`
+
+Suggested task prompt:
+
+> You are modifying PocketLink, an Android-first self-hosted storage and media application. Read the supplied Web UI guide and API contract before editing. The browser client is embedded in NativeWebUi.kt and served by NativeApiServer.kt. Reuse the existing authenticated native APIs. Do not add fake controls, a parallel backend, permissive CORS, URL-embedded credentials, or diagnostic payloads containing secrets, search terms, filenames or private paths. Preserve Tailscale as the default private connection path and keep Cloudflare optional. Implement the smallest complete change, add a focused test, update privacy-safe diagnostics when operational behavior changes, and update the human- and AI-facing documentation. Work only on the currently authorized working branch; do not edit main, merge, create branches, or touch backup-main without explicit approval.
+
+## 9. Known implementation status
+
+This document describes the current browser implementation, not a promise of feature parity with every native screen. The browser view list and API mapping above are implemented. The limitations section is deliberate: controls should be added only when the server exposes a supported operation and the browser can handle it safely.
