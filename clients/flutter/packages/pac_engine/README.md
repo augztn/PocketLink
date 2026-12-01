@@ -17,7 +17,7 @@ PAC is PocketLink's independent native audio-core project. Its Rust decoder and 
 - Capability-based RAW, Adaptive and Custom format planning. RAW rejects conversion; Adaptive preserves the source format when supported and otherwise makes conversions explicit; Custom requires explicit permission for each conversion.
 - Integer PCM decode/encode conversion, saturation and clipping reporting, and opt-in deterministic TPDF dither.
 - Stateful bounded polyphase sinc resampling with chunk continuity, anti-alias cutoff for downsampling, and end-of-stream tail draining.
-- DSF and DSDIFF/DFF container parsing, including uncompressed DSD payload layout, DST frame extraction, frame-rate checks and optional DSDIFF DSTC CRC metadata.
+- DSF and DSDIFF/DFF container parsing, including uncompressed DSD payload layout, DST frame extraction, frame-rate checks and optional DSDIFF DSTC CRC metadata. DSDIFF also has a seekable bounded-memory reader that indexes DST frames and reads DSD/DST payload chunks into caller-owned buffers.
 - DSD-to-PCM FIR conversion for uncompressed DSD, plus a bounded streaming converter for decoded DSD chunks.
 - DST frame decoding with bounded one-frame scratch storage, optional decoded-frame CRC verification, and incremental DST-to-PCM streaming. Current end-to-end DST tests use synthetic plain/uncompressed DST frames; real arithmetic-coded compressed DST fixture interoperability is not yet validated.
 - Bounded producer-worker processing pipeline, source reader, SPSC queue and session epoch/cancellation checks. Queue backpressure is preflighted before source consumption, and stale workers are prevented from publishing.
@@ -32,7 +32,7 @@ PAC is PocketLink's independent native audio-core project. Its Rust decoder and 
 PAC is **not yet a production playback replacement**. The Android JNI decoder and AudioTrack playback session are present, but the current Kotlin session is a validation path—not the final PAC runtime. In particular:
 
 - The Kotlin playback session currently connects the Symphonia decoder PCM directly to AudioTrack; it does not yet execute the Rust format planner, DSP pipeline, SPSC queue or producer-worker graph.
-- DSDIFF parsing currently consumes a byte slice, and the DSD/DST path is not exposed through the Android JNI decoder bridge. A seekable, bounded-memory DSDIFF source/parser and JNI integration are required before DSD/DST playback can be exercised in the Android session.
+- The DSD/DST path is not exposed through the Android JNI decoder bridge. DSDIFF now has a seekable, bounded-memory reader, but DSF still uses the byte-slice parser; JNI integration and a seekable DSF reader are required before DSD/DST playback can be exercised in the Android session.
 - No Flutter playback-control bridge routes the existing production queue/player API through PAC. MPV remains the production engine.
 - Production scheduler ownership, route changes, transactional backend handoff and recovery remain incomplete.
 - PAC does not yet have full audio-focus, foreground/background playback, notification/MediaSession and interruption parity with the current player.
