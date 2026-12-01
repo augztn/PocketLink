@@ -23,6 +23,10 @@ class CloudflareQuickTunnelProtocolTest {
             null,
             CloudflareQuickTunnelProtocol.extractUrl("https://trycloudflare.com")
         )
+        assertEquals(
+            null,
+            CloudflareQuickTunnelProtocol.extractUrl("https://quiet-marble.trycloudflare.com.evil.example")
+        )
     }
 
     @Test
