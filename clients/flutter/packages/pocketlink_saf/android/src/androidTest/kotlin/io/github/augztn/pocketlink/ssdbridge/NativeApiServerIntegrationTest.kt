@@ -78,6 +78,16 @@ class NativeApiServerIntegrationTest {
             )
             assertEquals("Browser diagnostics must accept allow-listed navigation events", 200, browserEvent.first)
             assertTrue(browserEvent.second.contains("\\"ok\\":true"))
+            val paginationEvent = request(
+                port,
+                "/api/diagnostics/browser",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP),
+                method = "POST",
+                body = """{"event":"index_page_requested"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals("Browser pagination diagnostics must accept allow-listed events", 200, paginationEvent.first)
+
 
             val invalidBrowserEvent = request(
                 port,
