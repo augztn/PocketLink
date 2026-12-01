@@ -7,6 +7,7 @@
 //! PCM remains in native memory; Flutter carries commands and metadata only.
 
 pub mod aiff;
+pub mod ape_source;
 pub mod decoder;
 pub mod dop;
 pub mod dsd_container;

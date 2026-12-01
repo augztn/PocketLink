@@ -25,3 +25,18 @@ The dependency is deliberately limited to the SPSC queue primitive. PAC owns its
 - Distribution: retain the MPL-2.0 license and required notices, and make the corresponding Symphonia 0.6.1 source available to recipients of distributed builds as required by the license. Review the complete dependency tree and notices for each release.
 
 Symphonia 0.6.1 requires Rust 1.85; the PAC crate's declared minimum Rust version is therefore 1.85. Opus is not included in this dependency feature set.
+
+
+## ape-decoder 0.3.2
+
+- Purpose: pure-Rust Monkey's Audio (APE) lossless decoder used by PAC's streaming APE source adapter.
+- Source: https://github.com/OMBS-IO/ape-decoder
+- Package: https://crates.io/crates/ape-decoder/0.3.2
+- SPDX license expression: MIT OR Apache-2.0.
+- Scope: consumed as an unmodified Cargo dependency; PAC does not copy decoder implementation source.
+- License texts: included at `licenses/ape-decoder-MIT.txt` and `licenses/ape-decoder-APACHE-2.0.txt`.
+- Compatibility: upstream declares Rust 1.70; PAC keeps its Rust 1.85 minimum.
+
+### APE decoder test fixtures
+
+The small synthetic APE/WAV comparison fixtures in `rust/tests/fixtures/ape/` and `rust/tests/fixtures/ref/` are from OMBS-IO/ape-decoder (MIT OR Apache-2.0), specifically `short_16s_c2000.ape` and `short_16s_c2000.wav`. They are used only for bit-exact decoder regression tests.
