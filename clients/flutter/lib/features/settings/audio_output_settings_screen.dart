@@ -33,6 +33,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   void initState() {
     super.initState();
     _songRate = AppSettings.instance.audioPlaybackRate;
+    PersistentAudioPlayer.instance.addListener(_onPlayerChanged);
     _audioOutputSubscription = AudioOutputStatus.changes.listen((status) {
       if (!mounted) return;
       setState(() {
@@ -41,6 +42,10 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       });
     });
     unawaited(_refresh());
+  }
+
+  void _onPlayerChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _refresh() async {
@@ -157,6 +162,20 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     await _refresh();
   }
 
+  String _pacFormatLabel(PersistentAudioPlayer player) {
+    if (!player.isPacActive) return 'Inactive';
+    if (player.isPacDopActive) {
+      return 'DoP carrier · ${player.pacSampleRateHz} Hz · ${player.pacChannelCount} ch';
+    }
+    final encoding = switch (player.pacEncodingCode) {
+      2 => '16-bit PCM',
+      3 => '24-bit packed PCM',
+      4 => '32-bit PCM',
+      _ => 'Unknown PCM',
+    };
+    return '$encoding · ${player.pacSampleRateHz} Hz · ${player.pacChannelCount} ch';
+  }
+
   String _format(AudioOutputFormat format) {
     final rate = format.sampleRateHz % 1000 == 0
         ? '${format.sampleRateHz ~/ 1000} kHz'
@@ -182,6 +201,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
 
   @override
   void dispose() {
+    PersistentAudioPlayer.instance.removeListener(_onPlayerChanged);
     unawaited(_audioOutputSubscription?.cancel());
     super.dispose();
   }
@@ -676,6 +696,8 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     AudioOutputStatus? status,
   ) {
     final engine = _engine;
+    final player = PersistentAudioPlayer.instance;
+    final pacActive = player.isPacActive;
     final profiles = status?.bitPerfectProfiles;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -703,10 +725,24 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
         ]),
         const SizedBox(height: 14),
         _groupCard(context, [
-          _detailRow(context, 'Playback engine', 'MPV'),
-          _detailRow(context, 'Output driver', engine?.driver ?? 'Unavailable'),
-          _detailRow(context, 'Output device', engine?.device ?? 'Unavailable'),
-          _detailRow(context, 'Engine PCM', engine?.formatLabel ?? 'Unavailable'),
+          _detailRow(
+            context,
+            'Playback engine',
+            pacActive ? 'PocketLink Audio Core (PAC)' : 'MPV',
+          ),
+          _detailRow(
+            context,
+            'Output driver',
+            pacActive ? 'Android AudioTrack · PAC' : engine?.driver ?? 'Unavailable',
+          ),
+          _detailRow(context, 'Output device', engine?.device ?? 'Android managed route'),
+          _detailRow(
+            context,
+            pacActive ? 'PAC stream format' : 'Engine PCM',
+            pacActive ? _pacFormatLabel(player) : engine?.formatLabel ?? 'Unavailable',
+          ),
+          if (pacActive)
+            _detailRow(context, 'MPV role', 'Queue and timeline coordinator · fallback'),
         ]),
         const SizedBox(height: 14),
         OutlinedButton.icon(
@@ -719,7 +755,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           context,
           icon: Icons.info_outline_rounded,
           title: 'Diagnostic boundary',
-          body: 'This snapshot reports Android capabilities and MPV output properties. It cannot read the final USB DAC hardware signal or certify bit-perfect playback.',
+          body: 'This snapshot reports Android capabilities and the active PocketLink playback path. It cannot read the final USB DAC hardware signal or certify bit-perfect playback.',
         ),
       ],
     );
@@ -727,15 +763,36 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
 
   Widget _enginePage(BuildContext context) {
     final engine = _engine;
+    final player = PersistentAudioPlayer.instance;
+    final pacActive = player.isPacActive;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionTitle(context, 'Playback engine', 'The engine currently connected to the player.'),
+        _sectionTitle(
+          context,
+          'Playback engine',
+          pacActive
+              ? 'PAC is rendering the current local Android queue.'
+              : 'MPV is active; PAC starts automatically for eligible local Android queues.',
+        ),
         _groupCard(context, [
-          _detailRow(context, 'Active engine', 'MPV', icon: Icons.play_circle_outline_rounded),
-          _detailRow(context, 'Output driver', engine?.driver ?? 'Unavailable'),
-          _detailRow(context, 'Output device', engine?.device ?? 'Unavailable'),
-          _detailRow(context, 'PCM format', engine?.formatLabel ?? 'Unavailable'),
+          _detailRow(
+            context,
+            'Active engine',
+            pacActive ? 'PocketLink Audio Core (PAC)' : 'MPV',
+            icon: Icons.play_circle_outline_rounded,
+          ),
+          _detailRow(
+            context,
+            'Output driver',
+            pacActive ? 'Android AudioTrack · PAC' : engine?.driver ?? 'Unavailable',
+          ),
+          _detailRow(context, 'Output device', engine?.device ?? 'Android managed route'),
+          _detailRow(
+            context,
+            pacActive ? 'PAC stream format' : 'PCM format',
+            pacActive ? _pacFormatLabel(player) : engine?.formatLabel ?? 'Unavailable',
+          ),
         ]),
         const SizedBox(height: 18),
         _sectionTitle(context, 'PocketLink Audio Core', 'PAC · native playback engine'),
@@ -743,21 +800,33 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           ListTile(
             leading: const Icon(Icons.memory_rounded),
             title: const Text('PAC Engine'),
-            subtitle: const Text(
-              'Native decoder and PCM pipeline are under integration. MPV remains the active playback engine.',
+            subtitle: Text(
+              pacActive
+                  ? 'Native decoder → Android AudioTrack. MPV remains the queue/timeline coordinator and fallback.'
+                  : 'PAC is connected to eligible local Android queues. MPV remains active for unsupported sources and output modes.',
             ),
-            trailing: _statusPill(context, 'INTEGRATING', false),
+            trailing: _statusPill(
+              context,
+              pacActive ? 'ACTIVE' : 'STANDBY',
+              pacActive,
+            ),
           ),
           const Divider(height: 1),
           _detailRow(context, 'Fallback engine', 'MPV'),
-          _detailRow(context, 'PCM handling', 'Native pipeline target · not yet player-connected'),
+          _detailRow(
+            context,
+            'PCM handling',
+            pacActive
+                ? _pacFormatLabel(player)
+                : 'Native PCM decoder and AudioTrack path · waiting for an eligible local queue',
+          ),
         ]),
         const SizedBox(height: 14),
         _notice(
           context,
           icon: Icons.swap_horiz_rounded,
           title: 'Automatic fallback',
-          body: 'MPV remains available while PAC output integration is completed. PAC-only modes are not exposed until they can control a real playback session.',
+          body: 'PAC is selected only for eligible local Android queues. Unsupported codecs, output failures, AAudio selection and non-local sources continue through MPV.',
         ),
       ],
     );
