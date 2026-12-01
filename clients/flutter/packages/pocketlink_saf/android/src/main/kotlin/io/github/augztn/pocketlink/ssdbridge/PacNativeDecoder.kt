@@ -42,6 +42,7 @@ internal class PacNativeDecoder private constructor(
         dop
     )
 
+    // Source-rate frames remain the seek coordinate system.
     override val sampleRateHz: Int
         get() = withHandle { bridge.nativeSampleRate(it) }
 
@@ -50,6 +51,15 @@ internal class PacNativeDecoder private constructor(
 
     override val encodingCode: Int
         get() = withHandle { bridge.nativeEncoding(it) }
+
+    override val outputSampleRateHz: Int
+        get() = withHandle { bridge.nativeOutputSampleRate(it) }
+
+    override val outputChannelCount: Int
+        get() = withHandle { bridge.nativeOutputChannelCount(it) }
+
+    override val outputEncodingCode: Int
+        get() = withHandle { bridge.nativeOutputEncoding(it) }
 
     override val durationFrames: Long
         get() = withHandle { bridge.nativeDurationFrames(it) }
@@ -135,6 +145,9 @@ private class PacNativeBridge {
     external fun nativeSampleRate(handle: Long): Int
     external fun nativeChannelCount(handle: Long): Int
     external fun nativeEncoding(handle: Long): Int
+    external fun nativeOutputSampleRate(handle: Long): Int
+    external fun nativeOutputChannelCount(handle: Long): Int
+    external fun nativeOutputEncoding(handle: Long): Int
     external fun nativeDurationFrames(handle: Long): Long
     external fun nativeHasKnownDuration(handle: Long): Boolean
     external fun nativeRead(handle: Long, buffer: ByteBuffer, maxBytes: Int): Int
