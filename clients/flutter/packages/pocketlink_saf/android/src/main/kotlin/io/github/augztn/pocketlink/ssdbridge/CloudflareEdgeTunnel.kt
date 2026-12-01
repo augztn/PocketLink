@@ -190,13 +190,15 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
                     }
 
                     override fun onResponse(call: okhttp3.Call, healthResponse: Response) {
-                        val healthy = healthResponse.use { result ->
-                            result.code == 200 && runCatching {
-                                val payload = JSONObject(result.body?.string().orEmpty())
-                                payload.optString("status") == "ok" &&
-                                    payload.optString("service") == "pocketlink-native"
-                            }.getOrDefault(false)
-                        }
+                        val healthy = runCatching {
+                            healthResponse.use { result ->
+                                result.code == 200 && runCatching {
+                                    val payload = JSONObject(result.body?.string().orEmpty())
+                                    payload.optString("status") == "ok" &&
+                                        payload.optString("service") == "pocketlink-native"
+                                }.getOrDefault(false)
+                            }
+                        }.getOrDefault(false)
                         if (!running || socket !== webSocket) return
                         if (!healthy) {
                             lastError = "Cloudflare relay connected, but the PocketLink host API health check failed."
