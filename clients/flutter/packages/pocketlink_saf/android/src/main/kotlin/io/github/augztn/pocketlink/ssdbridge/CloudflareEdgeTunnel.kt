@@ -111,9 +111,8 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         return secret
     }
 
-    fun startIfConfigured() {
-        if (prefs.getBoolean(KEY_AUTO_START, false)) start()
-    }
+    fun startIfConfigured(): Result<Unit>? =
+        if (prefs.getBoolean(KEY_AUTO_START, false)) start() else null
 
     @Synchronized
     fun start(): Result<Unit> {
