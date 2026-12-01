@@ -5,8 +5,8 @@
 //! checksums are verified before the buffer is returned.
 
 use crate::dsd_container::{DsdBitOrder, DsdCompression, DsdContainer, DsdContainerKind, DstFrame};
-use crate::dsdiff_stream::{DsdiffCompression, DsdiffStreamInfo};
 use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig, DsdPcmError, DsdPcmStream};
+use crate::dsdiff_stream::{DsdiffCompression, DsdiffStreamInfo};
 use std::fmt;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -268,12 +268,7 @@ impl DstPcmStream {
             .try_reserve_exact(frame_bytes)
             .map_err(|_| DstDecodeError::AllocationFailed)?;
         decoded_frame.resize(frame_bytes, 0);
-        let pcm = DsdPcmStream::new(
-            info.sample_rate_hz,
-            info.channels,
-            config,
-            frame_bytes,
-        )?;
+        let pcm = DsdPcmStream::new(info.sample_rate_hz, info.channels, config, frame_bytes)?;
 
         Ok(Self {
             decoder,
@@ -758,14 +753,21 @@ mod tests {
             sample_count_per_channel: None,
             dst_frame_rate: Some(75),
             dst_frames: vec![
-                DstFrameLocation { offset: 256, length: 9_409, expected_crc32: None },
-                DstFrameLocation { offset: 9_680, length: 9_409, expected_crc32: None },
+                DstFrameLocation {
+                    offset: 256,
+                    length: 9_409,
+                    expected_crc32: None,
+                },
+                DstFrameLocation {
+                    offset: 9_680,
+                    length: 9_409,
+                    expected_crc32: None,
+                },
             ],
         };
-        let stream = DstPcmStream::from_stream_info(
-            &info,
-            crate::dsd_pcm::DsdPcmConfig::new(44_100, 1_176),
-        ).unwrap();
+        let stream =
+            DstPcmStream::from_stream_info(&info, crate::dsd_pcm::DsdPcmConfig::new(44_100, 1_176))
+                .unwrap();
         assert_eq!(stream.decoded_frame_capacity(), 9_408);
         assert_eq!(stream.frames_processed(), 0);
     }
