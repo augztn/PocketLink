@@ -197,12 +197,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Native server password'), findsOneWidget);
     expect(find.text('Backend bridge token'), findsOneWidget);
+    expect(find.text('Cloudflare remote access'), findsOneWidget);
     expect(find.text('test-token'), findsNothing);
-    await tester.drag(
-      find.byKey(const PageStorageKey<String>('host-security')),
-      const Offset(0, -420),
+    final securityScrollable = find.descendant(
+      of: find.byKey(const PageStorageKey<String>('host-security')),
+      matching: find.byType(Scrollable),
     );
-    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('Show bridge token'),
+      280,
+      scrollable: securityScrollable,
+    );
     await tester.tap(find.byTooltip('Show bridge token'));
     await tester.pumpAndSettle();
     expect(find.text('test-token'), findsOneWidget);
