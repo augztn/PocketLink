@@ -3,6 +3,7 @@
 //! File I/O and decoding remain on the native side. PCM is written directly
 //! into a caller-owned direct ByteBuffer; it never crosses a Flutter channel.
 
+use crate::ape_source::ApePcmSource;
 use crate::decoder::{open_audio_reader, AudioSource};
 use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig};
 use crate::dsdiff_pcm::DsdiffPcmReader;
@@ -132,6 +133,7 @@ enum DecoderSource {
     Pcm(AudioSource<'static>),
     Dsd(Box<DsdPcmDecoder>),
     Wavpack(Box<WavpackPcmSource>),
+    Ape(Box<ApePcmSource<Box<dyn ReadSeek>>>),
 }
 
 struct DsdPcmDecoder {
@@ -324,6 +326,7 @@ impl PcmSource for DecoderSource {
             Self::Pcm(source) => source.format(),
             Self::Dsd(source) => source.format,
             Self::Wavpack(source) => source.format(),
+            Self::Ape(source) => source.format(),
         }
     }
 
@@ -332,6 +335,7 @@ impl PcmSource for DecoderSource {
             Self::Pcm(source) => source.total_frames(),
             Self::Dsd(source) => source.total_frames.unwrap_or(0),
             Self::Wavpack(source) => source.total_frames(),
+            Self::Ape(source) => source.total_frames(),
         }
     }
 
@@ -340,6 +344,7 @@ impl PcmSource for DecoderSource {
             Self::Pcm(source) => source.has_known_duration(),
             Self::Dsd(source) => source.total_frames.is_some(),
             Self::Wavpack(source) => source.has_known_duration(),
+            Self::Ape(source) => source.has_known_duration(),
         }
     }
 
@@ -348,6 +353,7 @@ impl PcmSource for DecoderSource {
             Self::Pcm(source) => source.position_frames(),
             Self::Dsd(source) => source.position_frames,
             Self::Wavpack(source) => source.position_frames(),
+            Self::Ape(source) => source.position_frames(),
         }
     }
 
@@ -358,6 +364,7 @@ impl PcmSource for DecoderSource {
                 "Seeking is not yet supported for streaming DSD playback.".into(),
             )),
             Self::Wavpack(source) => source.seek_frame(frame),
+            Self::Ape(source) => source.seek_frame(frame),
         }
     }
 
@@ -366,6 +373,7 @@ impl PcmSource for DecoderSource {
             Self::Pcm(source) => source.read_frames(destination),
             Self::Dsd(source) => source.read_frames(destination),
             Self::Wavpack(source) => source.read_frames(destination),
+            Self::Ape(source) => source.read_frames(destination),
         }
     }
 }
@@ -391,6 +399,9 @@ fn open_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSource
     } else if read_signature && &signature == b"wvpk" {
         let reader: Box<dyn ReadSeek> = Box::new(reader);
         WavpackPcmSource::open(reader).map(|source| DecoderSource::Wavpack(Box::new(source)))
+    } else if read_signature && &signature == b"MAC " {
+        let reader: Box<dyn ReadSeek> = Box::new(reader);
+        ApePcmSource::open(reader).map(|source| DecoderSource::Ape(Box::new(source)))
     } else {
         open_audio_reader(reader)
             .map(DecoderSource::Pcm)
@@ -808,7 +819,26 @@ mod dsdiff_jni_tests {
         assert_eq!(source.read_frames(&mut pcm).unwrap(), 588);
         assert_eq!(source.position_frames(), 588);
         assert_eq!(source.read_frames(&mut pcm).unwrap(), 0);
+    } 
+    #[test]
+    fn ape_signature_dispatch_streams_bit_exact_pcm_and_supports_sample_seek() {
+        const APE: &[u8] = include_bytes!("../tests/fixtures/ape/short_16s_c2000.ape");
+        const WAV: &[u8] = include_bytes!("../tests/fixtures/ref/short_16s_c2000.wav");
+        let expected = &WAV[44..];
+        let mut source = open_decoder(Cursor::new(APE)).unwrap();
+        assert_eq!(source.format().sample_rate_hz, 44_100);
+        assert_eq!(source.format().channels(), 2);
+        assert_eq!(source.format().encoding, SampleEncoding::PcmS16Le);
+        assert_eq!(source.total_frames(), (expected.len() / 4) as u64);
+        let mut decoded = vec![0u8; expected.len()];
+        assert_eq!(source.read_frames(&mut decoded).unwrap(), expected.len() / 4);
+        assert_eq!(decoded, expected);
+        source.seek_frame(37).unwrap();
+        let mut seeked = [0u8; 40];
+        assert_eq!(source.read_frames(&mut seeked).unwrap(), 10);
+        assert_eq!(&seeked, &expected[37 * 4..47 * 4]);
     }
+
 }
 
 #[cfg(test)]
