@@ -39,7 +39,8 @@ impl<R: Read + Seek> WavpackRead for PacWavpackReader<R> {
     }
 }
 
-/// Sequential WavPack integer PCM decoder. Output is normalized to S32LE
+/// Sequential WavPack integer PCM decoder. DSD streams are opened in
+/// libwavpack's DSD-to-PCM mode. Integer output is normalized to S32LE
 /// without reducing the source's integer precision.
 pub struct WavpackPcmSource {
     reader: WavpackReader,
@@ -63,14 +64,14 @@ impl WavpackPcmSource {
         let input = PacWavpackReader::new(reader)
             .map_err(|error| format!("could not inspect WavPack source: {error}"))?;
         let mut reader = WavpackReader::with_reader(input)
+            .dsd_as_pcm()
             .build()
             .map_err(|error| format!("could not open WavPack source: {error}"))?;
 
-        if reader
-            .get_float_norm_exp()
-            .map_err(|error| error.to_string())?
-            != 0
-        {
+        // MODE_FLOAT is part of WavPack's public C API (wavpack.h).
+        const MODE_FLOAT: i32 = 0x8;
+        let mode = reader.get_mode().map_err(|error| error.to_string())?;
+        if mode & MODE_FLOAT != 0 {
             return Err(
                 "floating-point WavPack is not yet supported by PAC's integer PCM contract."
                     .into(),
