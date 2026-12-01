@@ -65,6 +65,7 @@ A Cloudflare URL is reachable from the public internet. The Worker secret authen
 - Response bodies are streamed in 48 KiB chunks, including file downloads and range responses.
 - Each connected host supports up to 24 in-flight Worker requests; the Android proxy executor is bounded to 8 active requests and 32 queued requests.
 - A proxied request has a 60-second Worker deadline.
+- Each Worker deployment currently supports one active PocketLink host connection. Deploy a separate Worker for each host device; a second host connecting to the same Worker replaces the first host session.
 - The relay does not provide user identity, file storage, or a separate authorization layer. It forwards requests to the existing PocketLink API.
 - A Worker deployment is required. The app does not create Cloudflare resources automatically because that would require a Cloudflare account API token and explicit account authorization.
 
