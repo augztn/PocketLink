@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Augztn
+//
+// PocketLink Cloudflare Worker + Durable Object relay.
+// The host opens an authenticated outbound WebSocket; public HTTPS requests
+// are forwarded only to that connected host's loopback PocketLink API.
+
+const TUNNEL_PATH = "/__pocketlink_tunnel";
+const MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
+const MAX_PENDING_REQUESTS = 24;
+const REQUEST_TIMEOUT_MS = 60_000;
+const RESPONSE_CHUNK_BYTES = 48 * 1024;
+const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
+const HOP_BY_HOP_HEADERS = new Set([
+  "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
+  "te", "trailer", "transfer-encoding", "upgrade", "host",
+  "cf-connecting-ip", "x-forwarded-for", "x-real-ip", "true-client-ip",
+  "x-pocketlink-tunnel-key",
+]);
+
+function jsonError(status, detail) {
+  return new Response(JSON.stringify({ detail }), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+export function sanitizeForwardedHeaders(input) {
+  const headers = new Headers();
+  for (const [name, value] of input.entries()) {
+    if (HOP_BY_HOP_HEADERS.has(name.toLowerCase())) continue;
+    headers.append(name, value);
+  }
+  return headers;
+}
+
+export function constantTimeEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) {
+    return false;
+  }
+  let diff = 0;
+  for (let i = 0; i < left.length; i += 1) {
+    diff |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(encoded) {
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+export default {
+  async fetch(request, env) {
+    const id = env.POCKETLINK_RELAY.idFromName("primary");
+    return env.POCKETLINK_RELAY.get(id).fetch(request);
+  },
+};
+
+export class PocketLinkRelay {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+    this.agent = null;
+    this.pending = new Map();
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === TUNNEL_PATH) return this.acceptHost(request);
+
+    if (!ALLOWED_METHODS.has(request.method)) {
+      return jsonError(405, "Method not supported by PocketLink relay.");
+    }
+    if (!this.agent || this.agent.readyState !== WebSocket.OPEN) {
+      return jsonError(503, "PocketLink host is offline. Start the host tunnel and retry.");
+    }
+    if (this.pending.size >= MAX_PENDING_REQUESTS) {
+      return jsonError(503, "PocketLink relay is busy. Retry shortly.");
+    }
+
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > MAX_REQUEST_BODY_BYTES) {
+      return jsonError(413, "Request body exceeds the current 4 MiB relay limit.");
+    }
+
+    let body = new Uint8Array(0);
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      body = new Uint8Array(await request.arrayBuffer());
+      if (body.byteLength > MAX_REQUEST_BODY_BYTES) {
+        return jsonError(413, "Request body exceeds the current 4 MiB relay limit.");
+      }
+    }
+
+    const id = crypto.randomUUID();
+    const headers = sanitizeForwardedHeaders(request.headers);
+    const controllerRef = { current: null };
+    let resolved = false;
+    let timer;
+    let resolveResponse;
+    const responsePromise = new Promise((resolve) => { resolveResponse = resolve; });
+    const readable = new ReadableStream({
+      start(controller) { controllerRef.current = controller; },
+      cancel: () => {
+        const entry = this.pending.get(id);
+        if (entry) {
+          clearTimeout(entry.timer);
+          this.pending.delete(id);
+          try { this.agent?.send(JSON.stringify({ type: "http_request_cancel", id })); } catch (_) {}
+        }
+      },
+    });
+
+    timer = setTimeout(() => {
+      const entry = this.pending.get(id);
+      if (!entry) return;
+      this.pending.delete(id);
+      if (!entry.resolved) {
+        entry.resolve(jsonError(504, "PocketLink host request timed out."));
+      } else {
+        try { entry.controller.error(new Error("PocketLink host request timed out.")); } catch (_) {}
+      }
+    }, REQUEST_TIMEOUT_MS);
+
+    this.pending.set(id, {
+      resolve: resolveResponse,
+      controller: controllerRef.current,
+      getController: () => controllerRef.current,
+      get resolved() { return resolved; },
+      set resolved(value) { resolved = value; },
+      timer,
+    });
+
+    const frame = {
+      type: "http_request",
+      id,
+      method: request.method,
+      path: url.pathname + url.search,
+      headers: Object.fromEntries(headers.entries()),
+      body_b64: body.byteLength ? bytesToBase64(body) : "",
+    };
+
+    try {
+      this.agent.send(JSON.stringify(frame));
+    } catch (_) {
+      clearTimeout(timer);
+      this.pending.delete(id);
+      return jsonError(502, "Could not forward the request to the PocketLink host.");
+    }
+
+    const response = await responsePromise;
+    // The host response is streamed into this controller after response headers arrive.
+    if (response instanceof Response) return response;
+    return new Response(readable, { status: response.status, headers: response.headers });
+  }
+
+  acceptHost(request) {
+    const expected = this.env.TUNNEL_SECRET || "";
+    const provided = request.headers.get("X-PocketLink-Tunnel-Key") || "";
+    if (expected.length < 32 || !constantTimeEqual(provided, expected)) {
+      return jsonError(401, "Invalid PocketLink tunnel secret.");
+    }
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+      return jsonError(426, "WebSocket upgrade required.");
+    }
+
+    const pair = new WebSocketPair();
+    const client = pair[0];
+    const server = pair[1];
+    server.accept();
+
+    const previous = this.agent;
+    this.agent = server;
+    if (previous && previous.readyState === WebSocket.OPEN) {
+      try { previous.close(1012, "Replaced by a new host connection."); } catch (_) {}
+    }
+
+    server.addEventListener("message", (event) => this.handleHostMessage(server, event.data));
+    server.addEventListener("close", () => this.handleHostClose(server));
+    server.addEventListener("error", () => this.handleHostClose(server));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  handleHostClose(socket) {
+    if (this.agent === socket) this.agent = null;
+    for (const [id, entry] of this.pending) {
+      clearTimeout(entry.timer);
+      if (!entry.resolved) {
+        entry.resolve(jsonError(502, "PocketLink host tunnel disconnected."));
+      } else {
+        try { entry.getController()?.error(new Error("PocketLink host tunnel disconnected.")); } catch (_) {}
+      }
+      this.pending.delete(id);
+    }
+  }
+
+  handleHostMessage(socket, raw) {
+    if (socket !== this.agent || typeof raw !== "string" || raw.length > 96 * 1024) return;
+    let message;
+    try { message = JSON.parse(raw); } catch (_) { return; }
+    if (message.type === "ping") {
+      try { socket.send(JSON.stringify({ type: "pong" })); } catch (_) {}
+      return;
+    }
+    const id = typeof message.id === "string" ? message.id : "";
+    const entry = this.pending.get(id);
+    if (!entry) return;
+
+    if (message.type === "http_response_start") {
+      const status = Number(message.status);
+      if (!Number.isInteger(status) || status < 100 || status > 599 || entry.resolved) return;
+      const headers = new Headers();
+      if (message.headers && typeof message.headers === "object") {
+        for (const [name, value] of Object.entries(message.headers)) {
+          if (HOP_BY_HOP_HEADERS.has(name.toLowerCase())) continue;
+          if (typeof value === "string") {
+            try { headers.append(name, value); } catch (_) {}
+          }
+        }
+      }
+      entry.resolved = true;
+      entry.resolve({ status, headers });
+      return;
+    }
+
+    if (message.type === "http_response_chunk") {
+      if (!entry.resolved || typeof message.data_b64 !== "string") return;
+      try {
+        const bytes = base64ToBytes(message.data_b64);
+        if (bytes.byteLength > RESPONSE_CHUNK_BYTES) throw new Error("Oversized response frame");
+        entry.getController()?.enqueue(bytes);
+      } catch (_) {
+        clearTimeout(entry.timer);
+        this.pending.delete(id);
+        try { entry.getController()?.error(new Error("Invalid response chunk from host.")); } catch (_) {}
+      }
+      return;
+    }
+
+    if (message.type === "http_response_end") {
+      clearTimeout(entry.timer);
+      this.pending.delete(id);
+      try { entry.getController()?.close(); } catch (_) {}
+      return;
+    }
+
+    if (message.type === "http_response_error") {
+      clearTimeout(entry.timer);
+      this.pending.delete(id);
+      const detail = typeof message.message === "string" ? message.message.slice(0, 500) : "Host proxy failed.";
+      if (!entry.resolved) {
+        entry.resolve(jsonError(502, detail));
+      } else {
+        try { entry.getController()?.error(new Error(detail)); } catch (_) {}
+      }
+    }
+  }
+}
