@@ -121,7 +121,11 @@ impl SymphoniaPcmReader {
             1..=16 => SampleEncoding::PcmS16Le,
             17..=24 => SampleEncoding::Pcm24LePacked,
             25..=32 => SampleEncoding::PcmS32Le,
-            bits => return Err(format!("PAC does not support {bits}-bit decoded integer PCM.")),
+            bits => {
+                return Err(format!(
+                    "PAC does not support {bits}-bit decoded integer PCM."
+                ))
+            }
         };
         let pcm_format = PcmFormat::new(sample_rate, channel_layout, output_encoding)
             .map_err(|error| error.to_string())?;
@@ -363,8 +367,7 @@ impl PcmSource for SymphoniaPcmReader {
                             let value = *sample >> 8;
                             let bytes = value.to_le_bytes();
                             let byte_start = output_start + index * 3;
-                            destination[byte_start..byte_start + 3]
-                                .copy_from_slice(&bytes[..3]);
+                            destination[byte_start..byte_start + 3].copy_from_slice(&bytes[..3]);
                         }
                         SampleEncoding::PcmS32Le => {
                             let byte_start = output_start + index * 4;

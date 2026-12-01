@@ -222,7 +222,6 @@ mod tests {
         assert_eq!(output, [0x78, 0x56, 0x98, 0xba]);
     }
 
-
     #[test]
     fn symphonia_reader_preserves_packed_24_bit_pcm_samples() {
         let mut bytes = Vec::new();

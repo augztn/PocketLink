@@ -19,6 +19,7 @@ pub enum DopError {
         frame_bytes: usize,
     },
     InvalidPcmFormat,
+    OutputBufferTooSmall { required: usize, actual: usize },
     InvalidMarker {
         frame: usize,
         channel: usize,
@@ -42,6 +43,10 @@ impl std::fmt::Display for DopError {
                 "DoP PCM length {bytes} is not aligned to {frame_bytes}-byte frames"
             ),
             Self::InvalidPcmFormat => write!(f, "DoP requires packed 24-bit PCM"),
+            Self::OutputBufferTooSmall { required, actual } => write!(
+                f,
+                "DoP output buffer has {actual} bytes; {required} bytes are required"
+            ),
             Self::InvalidMarker {
                 frame,
                 channel,
@@ -86,7 +91,11 @@ pub fn pack_dsd_to_dop(dsd: &[u8], channels: usize, first_marker: u8) -> Result<
     }
 
     let frames = dsd.len() / input_frame_bytes;
-    let mut output = Vec::with_capacity(frames * channels * 3);
+    let output_capacity = frames
+        .checked_mul(channels)
+        .and_then(|samples| samples.checked_mul(3))
+        .ok_or(DopError::UnsupportedLayout)?;
+    let mut output = Vec::with_capacity(output_capacity);
     for (frame_index, frame) in dsd.chunks_exact(input_frame_bytes).enumerate() {
         let marker = if frame_index % 2 == 0 {
             first_marker
@@ -102,7 +111,6 @@ pub fn pack_dsd_to_dop(dsd: &[u8], channels: usize, first_marker: u8) -> Result<
     }
     Ok(output)
 }
-
 
 /// Stateful, allocation-free DoP encoder for streaming DSD sources.
 ///
@@ -155,14 +163,20 @@ impl DopEncoder {
         }
         let frames = dsd.len() / input_frame_bytes;
         let output_frame_bytes = self.channels * 3;
-        let required = frames.checked_mul(output_frame_bytes)
+        let required = frames
+            .checked_mul(output_frame_bytes)
             .ok_or(DopError::UnsupportedLayout)?;
         if output.len() < required {
-            return Err(DopError::InvalidPcmLength {
-                bytes: output.len(),
-                frame_bytes: output_frame_bytes,
+            return Err(DopError::OutputBufferTooSmall {
+                required,
+                actual: output.len(),
             });
         }
+        let frame_count = u64::try_from(frames).map_err(|_| DopError::UnsupportedLayout)?;
+        let next_frames_encoded = self
+            .frames_encoded
+            .checked_add(frame_count)
+            .ok_or(DopError::UnsupportedLayout)?;
 
         for (frame_index, frame) in dsd.chunks_exact(input_frame_bytes).enumerate() {
             let marker = if frame_index % 2 == 0 {
@@ -183,9 +197,7 @@ impl DopEncoder {
         if frames % 2 != 0 {
             self.next_marker = if self.next_marker == 0x05 { 0xFA } else { 0x05 };
         }
-        self.frames_encoded = self.frames_encoded
-            .checked_add(frames as u64)
-            .ok_or(DopError::UnsupportedLayout)?;
+        self.frames_encoded = next_frames_encoded;
         Ok(required)
     }
 }
@@ -215,7 +227,11 @@ pub fn unpack_dop_to_dsd(
     }
 
     let frames = pcm.len() / pcm_frame_bytes;
-    let mut output = Vec::with_capacity(frames * channels * 2);
+    let output_capacity = frames
+        .checked_mul(channels)
+        .and_then(|samples| samples.checked_mul(2))
+        .ok_or(DopError::UnsupportedLayout)?;
+    let mut output = Vec::with_capacity(output_capacity);
     for (frame_index, frame) in pcm.chunks_exact(pcm_frame_bytes).enumerate() {
         let expected = if frame_index % 2 == 0 {
             first_marker
@@ -292,7 +308,8 @@ mod tests {
     fn rejects_invalid_marker_seed_and_channel_count() {
         assert!(pack_dsd_to_dop(&[1, 2], 1, 0x00).is_err());
         assert!(pack_dsd_to_dop(&[1, 2], 9, 0x05).is_err());
-    } 
+    }
+
     #[test]
     fn streaming_encoder_preserves_marker_phase_across_odd_sized_chunks() {
         let mut encoder = DopEncoder::new(2, 0x05).unwrap();
@@ -302,15 +319,23 @@ mod tests {
         assert_eq!(first, [1, 2, 0x05, 3, 4, 0x05]);
         assert_eq!(encoder.next_marker(), 0xFA);
         assert_eq!(
-            encoder.process(&[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], &mut second).unwrap(),
+            encoder
+                .process(&[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], &mut second)
+                .unwrap(),
             18
         );
         assert_eq!(
             &second[..18],
             &[5, 6, 0xFA, 7, 8, 0xFA, 9, 10, 0x05, 11, 12, 0x05, 13, 14, 0xFA, 15, 16, 0xFA]
         );
-        assert_eq!(encoder.frames_encoded(), 3);
-        assert_eq!(encoder.next_marker(), 0xFA);
+        let mut packed = first.to_vec();
+        packed.extend_from_slice(&second);
+        assert_eq!(
+            unpack_dop_to_dsd(&packed, 2, 0x05).unwrap(),
+            (1u8..=16).collect::<Vec<_>>()
+        );
+        assert_eq!(encoder.frames_encoded(), 4);
+        assert_eq!(encoder.next_marker(), 0x05);
     }
 
     #[test]
@@ -329,9 +354,11 @@ mod tests {
     fn streaming_encoder_rejects_short_output_before_writing() {
         let mut encoder = DopEncoder::new(2, 0x05).unwrap();
         let mut output = [0xAA; 5];
-        assert!(encoder.process(&[1, 2, 3, 4], &mut output).is_err());
+        assert!(matches!(
+            encoder.process(&[1, 2, 3, 4], &mut output),
+            Err(DopError::OutputBufferTooSmall { .. })
+        ));
         assert_eq!(output, [0xAA; 5]);
         assert_eq!(encoder.frames_encoded(), 0);
     }
-
 }

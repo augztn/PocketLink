@@ -342,12 +342,23 @@ mod tests {
         let Some(directory) = std::env::var_os("PAC_DST_FIXTURE_DIR") else {
             return;
         };
-        fn collect_dff_files(directory: &std::path::Path, paths: &mut Vec<std::path::PathBuf>) {
-            for entry in std::fs::read_dir(directory).expect("PAC DST fixture directory must be readable") {
-                let path = entry.expect("PAC DST fixture entry must be readable").path();
+
+        fn collect_dff_files(
+            directory: &std::path::Path,
+            paths: &mut Vec<std::path::PathBuf>,
+        ) {
+            for entry in
+                std::fs::read_dir(directory).expect("PAC DST fixture directory must be readable")
+            {
+                let path = entry
+                    .expect("PAC DST fixture entry must be readable")
+                    .path();
                 if path.is_dir() {
                     collect_dff_files(&path, paths);
-                } else if path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("dff")) {
+                } else if path
+                    .extension()
+                    .is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("dff"))
+                {
                     paths.push(path);
                 }
             }
@@ -370,18 +381,23 @@ mod tests {
             assert!(!info.dst_frames.is_empty(), "{}", path.display());
 
             let output_rate = info.sample_rate_hz / 64;
-            let frames_per_dst_frame = usize::try_from(info.sample_rate_hz / 75 / 64)
-                .expect("DST frame output size must fit usize");
+            let frames_per_dst_frame =
+                usize::try_from(info.sample_rate_hz / 75 / 64)
+                    .expect("DST frame output size must fit usize");
             let expected_frames = frames_per_dst_frame
                 .checked_mul(info.dst_frames.len())
                 .expect("DST output frame count must not overflow");
             let config = DsdPcmConfig::new(output_rate, expected_frames);
-            let mut reader = DsdiffPcmReader::from_stream(source, config, 64 * 1024)
-                .expect("PAC must initialize the streaming DST decoder");
+            let mut reader =
+                DsdiffPcmReader::from_stream(source, config, 64 * 1024)
+                    .expect("PAC must initialize the streaming DST decoder");
 
             let mut decoded_frames = 0usize;
             let mut decoded_blocks = 0usize;
-            while let Some(block) = reader.read_next().expect("every DST frame and CRC must decode") {
+            while let Some(block) = reader
+                .read_next()
+                .expect("every DST frame and CRC must decode")
+            {
                 assert_eq!(block.sample_rate_hz, output_rate);
                 assert_eq!(block.channels, info.channels);
                 assert!(block.samples.iter().all(|sample| sample.is_finite()));
@@ -402,5 +418,4 @@ mod tests {
             );
         }
     }
-
 }
