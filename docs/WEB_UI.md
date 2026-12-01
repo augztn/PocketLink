@@ -140,6 +140,15 @@ The browser sends only allow-listed navigation event names to authenticated `POS
 - `view_search`
 - `view_downloads`
 - `view_host`
+- `files_refreshed`
+- `file_upload_started`
+- `file_upload_completed`
+- `file_upload_failed`
+- `media_play_requested`
+- `search_submitted`
+- `url_download_added`
+- `url_download_action`
+- `index_scan_requested`
 
 The endpoint rejects arbitrary event names and does not accept a client-supplied message or arbitrary fields. Diagnostics must never contain user passwords, Basic authorization headers, Cloudflare secrets, tunnel URLs, file names, search queries, or private file paths.
 
