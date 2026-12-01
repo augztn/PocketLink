@@ -37,7 +37,7 @@ enum DsdInput<R> {
         frame_scratch: Vec<u8>,
         decoded_frame: Vec<u8>,
         decoded_offset: usize,
-        decoder: dst_decoder::decoder::DstDecoder,
+        decoder: Box<dst_decoder::decoder::DstDecoder>,
     },
 }
 
@@ -387,7 +387,7 @@ impl<R: Read + Seek> DopPcmSource<R> {
                         frame_scratch,
                         decoded_frame,
                         decoded_offset: decoded_len,
-                        decoder,
+                        decoder: Box::new(decoder),
                     },
                     sample_count,
                 )
