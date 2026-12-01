@@ -677,7 +677,8 @@ mod dsdiff_jni_tests {
     fn dst_dsdiff_native_source_decodes_one_bounded_frame_to_pcm() {
         let reader: Box<dyn ReadSeek> = Box::new(Cursor::new(stereo_dst_dsdiff()));
         let stream = DsdiffStream::open(reader).unwrap();
-        let mut source = DecoderSource::Dsdiff(DsdiffPcmDecoder::from_stream(stream).unwrap());
+        let mut source =
+            DecoderSource::Dsdiff(Box::new(DsdiffPcmDecoder::from_stream(stream).unwrap()));
         assert_eq!(source.format().sample_rate_hz, 44_100);
         assert_eq!(source.total_frames(), 588);
 
