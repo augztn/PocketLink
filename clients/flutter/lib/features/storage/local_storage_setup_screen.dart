@@ -393,6 +393,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       }
       if (_cloudflareStatus['state'] == 'ERROR') {
         setState(() => _error = _cloudflareStatus['lastError']?.toString());
+      } else if (_cloudflareStatus['state'] == 'CONNECTED' ||
+          _cloudflareStatus['state'] == 'CONNECTING') {
+        unawaited(_watchCloudflareStatus());
       }
     } on PlatformException catch (error) {
       if (mounted) setState(() => _error = error.message ?? 'Could not start the Cloudflare tunnel.');
