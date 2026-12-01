@@ -54,7 +54,7 @@ class HostStatusCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Host status',
+                  'Host readiness',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -63,10 +63,16 @@ class HostStatusCard extends StatelessWidget {
               PocketLinkStatusPill(
                 label: !statusLoaded
                     ? 'Checking'
-                    : running
-                        ? 'Running'
-                        : 'Stopped',
-                granted: running,
+                    : !serverPasswordConfigured || !internalGranted
+                        ? 'Needs setup'
+                        : !running || !apiRunning
+                            ? 'Stopped'
+                            : 'Ready',
+                granted: statusLoaded &&
+                    serverPasswordConfigured &&
+                    internalGranted &&
+                    running &&
+                    apiRunning,
               ),
               const SizedBox(width: 2),
               IconButton(
@@ -83,7 +89,15 @@ class HostStatusCard extends StatelessWidget {
             ],
           ),
           Text(
-            'Live status reported by the Android host service.',
+            !statusLoaded
+                ? 'Checking the Android host service.'
+                : !serverPasswordConfigured
+                    ? 'Set a native server password before accepting client connections.'
+                    : !internalGranted
+                        ? 'Grant internal storage access to make host files available.'
+                        : !running || !apiRunning
+                            ? 'Configuration is present; start the host service to accept connections.'
+                            : 'Required host services and access checks are ready.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
