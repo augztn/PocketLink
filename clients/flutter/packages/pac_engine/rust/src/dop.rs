@@ -20,7 +20,10 @@ pub enum DopError {
     },
     InvalidPcmFormat,
     InvalidCarrierSampleRate(u32),
-    OutputBufferTooSmall { required: usize, actual: usize },
+    OutputBufferTooSmall {
+        required: usize,
+        actual: usize,
+    },
     InvalidMarker {
         frame: usize,
         channel: usize,
@@ -400,7 +403,8 @@ mod tests {
         ));
         assert_eq!(output, [0xAA; 5]);
         assert_eq!(encoder.frames_encoded(), 0);
-    } 
+    }
+
     #[test]
     fn dop_carrier_format_supports_dsd256_and_dsd1024_rates() {
         let dsd256 = dop_pcm_format(705_600, ChannelLayout::Stereo).unwrap();
@@ -419,5 +423,4 @@ mod tests {
             Err(DopError::InvalidCarrierSampleRate(48_000))
         ));
     }
-
 }

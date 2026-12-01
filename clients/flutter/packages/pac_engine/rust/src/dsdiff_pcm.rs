@@ -343,10 +343,7 @@ mod tests {
             return;
         };
 
-        fn collect_dff_files(
-            directory: &std::path::Path,
-            paths: &mut Vec<std::path::PathBuf>,
-        ) {
+        fn collect_dff_files(directory: &std::path::Path, paths: &mut Vec<std::path::PathBuf>) {
             for entry in
                 std::fs::read_dir(directory).expect("PAC DST fixture directory must be readable")
             {
@@ -355,10 +352,9 @@ mod tests {
                     .path();
                 if path.is_dir() {
                     collect_dff_files(&path, paths);
-                } else if path
-                    .extension()
-                    .is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("dff"))
-                {
+                } else if path.extension().is_some_and(|extension| {
+                    extension.to_string_lossy().eq_ignore_ascii_case("dff")
+                }) {
                     paths.push(path);
                 }
             }
@@ -376,27 +372,32 @@ mod tests {
             let file = std::fs::File::open(&path).expect("DST fixture must open");
             let source = DsdiffStream::open(file).expect("DST fixture must parse as DSDIFF");
             let info = source.info().clone();
-            assert_eq!(info.compression, DsdiffCompression::Dst, "{}", path.display());
+            assert_eq!(
+                info.compression,
+                DsdiffCompression::Dst,
+                "{}",
+                path.display()
+            );
             assert_eq!(info.dst_frame_rate, Some(75), "{}", path.display());
             assert!(matches!(info.channels, 2 | 6), "{}", path.display());
             assert!(!info.dst_frames.is_empty(), "{}", path.display());
             assert!(
-                info.dst_frames.iter().all(|frame| frame.expected_crc32.is_some()),
+                info.dst_frames
+                    .iter()
+                    .all(|frame| frame.expected_crc32.is_some()),
                 "the conformance tracks must preserve a DSTC CRC for every frame: {}",
                 path.display()
             );
 
             let output_rate = info.sample_rate_hz / 64;
-            let frames_per_dst_frame =
-                usize::try_from(info.sample_rate_hz / 75 / 64)
-                    .expect("DST frame output size must fit usize");
+            let frames_per_dst_frame = usize::try_from(info.sample_rate_hz / 75 / 64)
+                .expect("DST frame output size must fit usize");
             let expected_frames = frames_per_dst_frame
                 .checked_mul(info.dst_frames.len())
                 .expect("DST output frame count must not overflow");
             let config = DsdPcmConfig::new(output_rate, expected_frames);
-            let mut reader =
-                DsdiffPcmReader::from_stream(source, config, 64 * 1024)
-                    .expect("PAC must initialize the streaming DST decoder");
+            let mut reader = DsdiffPcmReader::from_stream(source, config, 64 * 1024)
+                .expect("PAC must initialize the streaming DST decoder");
 
             let mut decoded_frames = 0usize;
             let mut decoded_blocks = 0usize;
