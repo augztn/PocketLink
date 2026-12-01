@@ -153,8 +153,13 @@ internal class CloudflareQuickTunnel(context: Context) {
     @Synchronized
     private fun acceptCandidate(url: String) {
         if (!running || candidateUrl != null) return
-        candidateUrl = url.trimEnd('/')
-        verifyHealth(candidateUrl!!, 0)
+        val candidate = url.trimEnd('/')
+        candidateUrl = candidate
+        healthTask = scheduler.schedule(
+            { verifyHealth(candidate, 0) },
+            0,
+            TimeUnit.SECONDS
+        )
     }
 
     private fun verifyHealth(url: String, attempt: Int) {
