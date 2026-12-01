@@ -26,7 +26,10 @@ impl fmt::Display for DsdiffPcmError {
                 write!(f, "DSDIFF PCM chunk capacity is invalid")
             }
             Self::SeekingUnsupportedForCompression => {
-                write!(f, "DSDIFF DST seeking is not supported by the current decoder")
+                write!(
+                    f,
+                    "DSDIFF DST seeking is not supported by the current decoder"
+                )
             }
         }
     }
@@ -205,12 +208,17 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
         let start_offset = start_byte
             .checked_mul(u64::from(info.channels))
             .ok_or(DsdiffPcmError::InvalidChunkCapacity)?;
-        let total_frames = usize::try_from(total_frames)
-            .map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?;
+        let total_frames =
+            usize::try_from(total_frames).map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?;
         let start_output_frame = usize::try_from(start_output_frame)
             .map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?;
 
-        let Converter::Dsd { stream, offset, scratch } = &mut self.converter else {
+        let Converter::Dsd {
+            stream,
+            offset,
+            scratch,
+        } = &mut self.converter
+        else {
             return Err(DsdiffPcmError::SeekingUnsupportedForCompression);
         };
         *stream = DsdPcmStream::new(
@@ -427,8 +435,7 @@ mod tests {
             expected.extend(block.samples);
         }
 
-        let mut sought =
-            DsdiffPcmReader::open(Cursor::new(fixture(&payload)), config, 16).unwrap();
+        let mut sought = DsdiffPcmReader::open(Cursor::new(fixture(&payload)), config, 16).unwrap();
         let _ = sought.read_next().unwrap();
         sought.seek_to_output_frame(5).unwrap();
         let mut actual = Vec::new();
