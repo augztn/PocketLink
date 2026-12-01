@@ -95,7 +95,12 @@ impl WavpackPcmSource {
         let bytes_per_sample = reader
             .get_bytes_per_sample()
             .map_err(|error| error.to_string())?;
-        if bytes_per_sample != bits_per_sample.div_ceil(8) {
+        let expected_bytes = u32::try_from(bits_per_sample)
+            .map_err(|_| "WavPack bit depth is out of range.")?
+            .div_ceil(8);
+        let bytes_per_sample = u32::try_from(bytes_per_sample)
+            .map_err(|_| "WavPack byte depth is out of range.")?;
+        if bytes_per_sample != expected_bytes {
             return Err("WavPack sample container metadata is inconsistent.".into());
         }
 
@@ -164,6 +169,7 @@ impl PcmSource for WavpackPcmSource {
                 total_frames: self.total_frames.unwrap_or(0),
             });
         }
+        let frame = i64::try_from(frame).map_err(|_| PcmSourceError::OffsetOverflow)?;
         let result = self
             .reader
             .seek_sample(frame)
@@ -267,7 +273,7 @@ mod tests {
     struct SharedBuffer(Rc<RefCell<Cursor<Vec<u8>>>>);
 
     impl SharedBuffer {
-        fn bytes(&self) -> Vec<u8> {
+        fn snapshot_bytes(&self) -> Vec<u8> {
             self.0.borrow().get_ref().clone()
         }
     }
@@ -311,7 +317,7 @@ mod tests {
             let mut input = samples.to_vec();
             writer.pack_samples(&mut input).unwrap();
         }
-        buffer.bytes()
+        buffer.snapshot_bytes()
     }
 
     fn encoded_stereo_wavpack(samples: &[i32]) -> Vec<u8> {
