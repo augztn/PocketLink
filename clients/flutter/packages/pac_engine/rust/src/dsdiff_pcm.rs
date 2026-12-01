@@ -33,7 +33,10 @@ impl fmt::Display for DsdiffPcmError {
                 )
             }
             Self::SeekOutOfRange { requested, total } => {
-                write!(f, "DSDIFF seek frame {requested} exceeds {total} output frames")
+                write!(
+                    f,
+                    "DSDIFF seek frame {requested} exceeds {total} output frames"
+                )
             }
         }
     }
