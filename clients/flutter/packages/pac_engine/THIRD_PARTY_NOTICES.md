@@ -40,3 +40,14 @@ Symphonia 0.6.1 requires Rust 1.85; the PAC crate's declared minimum Rust versio
 ### APE decoder test fixtures
 
 The small synthetic APE/WAV comparison fixtures in `rust/tests/fixtures/ape/` and `rust/tests/fixtures/ref/` are from OMBS-IO/ape-decoder (MIT OR Apache-2.0), specifically `short_16s_c2000.ape` and `short_16s_c2000.wav`. They are used only for bit-exact decoder regression tests.
+
+
+## wavpack-rs 0.4.0
+
+- Purpose: Rust API wrapper around the WavPack C library, used by PAC's bounded WavPack PCM/DSD source.
+- Source: https://github.com/irh/wavpack-rs
+- Package: https://crates.io/crates/wavpack/0.4.0
+- SPDX license: BSD-3-Clause.
+- Scope: the upstream `wavpack` wrapper crate is vendored under `rust/vendor/wavpack` with a minimal Android FFI pointer-type compatibility patch. The `wavpack-sys` 0.4.0 dependency remains an unmodified Cargo dependency and builds the BSD-licensed WavPack 5.6.0 C library.
+- Patch: binary tag buffer callbacks use the generated `uint8_t*` ABI, and the binary tag name pointer is explicitly cast to the platform C-character pointer type. No decoder behavior or C library source is changed.
+- License text: included at `rust/vendor/wavpack/LICENSE`; the bundled WavPack C library notice remains at `rust/licenses/wavpack-BSD-3-Clause.txt`.
