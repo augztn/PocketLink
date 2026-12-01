@@ -363,6 +363,62 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 }
 
 #[cfg(test)]
+mod dsdiff_jni_tests {
+    use super::*;
+    use std::io::Cursor;
+
+    fn chunk(id: &[u8; 4], payload: &[u8], output: &mut Vec<u8>) {
+        output.extend_from_slice(id);
+        output.extend_from_slice(&(payload.len() as u64).to_be_bytes());
+        output.extend_from_slice(payload);
+        if payload.len() & 1 != 0 {
+            output.push(0);
+        }
+    }
+
+    fn stereo_dsdiff() -> Vec<u8> {
+        let mut properties = b"SND ".to_vec();
+        chunk(b"FS  ", &2_822_400u32.to_be_bytes(), &mut properties);
+        let mut channels = 2u16.to_be_bytes().to_vec();
+        channels.extend_from_slice(b"L   R   ");
+        chunk(b"CHNL", &channels, &mut properties);
+        let mut compression = b"DSD ".to_vec();
+        compression.push(0);
+        chunk(b"CMPR", &compression, &mut properties);
+
+        let mut body = Vec::new();
+        chunk(b"PROP", &properties, &mut body);
+        chunk(b"DSD ", &[0xff; 64], &mut body);
+        let mut file = b"FRM8".to_vec();
+        file.extend_from_slice(&((4 + body.len()) as u64).to_be_bytes());
+        file.extend_from_slice(b"DSD ");
+        file.extend_from_slice(&body);
+        file
+    }
+
+    #[test]
+    fn dsdiff_native_source_emits_bounded_s32_pcm_and_reports_non_seekability() {
+        let reader: Box<dyn ReadSeek> = Box::new(Cursor::new(stereo_dsdiff()));
+        let stream = DsdiffStream::open(reader).unwrap();
+        let mut source = DecoderSource::Dsdiff(DsdiffPcmDecoder::from_stream(stream).unwrap());
+
+        assert_eq!(source.format().sample_rate_hz, 44_100);
+        assert_eq!(source.format().channels(), 2);
+        assert_eq!(source.format().encoding, SampleEncoding::PcmS32Le);
+        assert!(source.has_known_duration());
+        assert_eq!(source.total_frames(), 4);
+
+        let mut first = [0u8; 16];
+        let mut second = [0u8; 16];
+        assert_eq!(source.read_frames(&mut first).unwrap(), 2);
+        assert_eq!(source.read_frames(&mut second).unwrap(), 2);
+        assert_eq!(source.position_frames(), 4);
+        assert_eq!(source.read_frames(&mut second).unwrap(), 0);
+        assert!(source.seek_frame(0).is_err());
+    }
+}
+
+#[cfg(test)]
 mod fd_source_tests {
     use super::BoundedFdSource;
     use std::fs::{File, OpenOptions};

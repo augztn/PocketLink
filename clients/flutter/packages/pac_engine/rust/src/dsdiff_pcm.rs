@@ -31,7 +31,9 @@ pub struct DsdiffPcmReader<R> {
 }
 impl<R:Read+Seek> DsdiffPcmReader<R> {
  pub fn open(reader:R,config:DsdPcmConfig,max_input_chunk_bytes:usize)->Result<Self,DsdiffPcmError>{
-  let mut source=DsdiffStream::open(reader)?;
+  Self::from_stream(DsdiffStream::open(reader)?,config,max_input_chunk_bytes)
+ }
+ pub fn from_stream(mut source:DsdiffStream<R>,config:DsdPcmConfig,max_input_chunk_bytes:usize)->Result<Self,DsdiffPcmError>{
   let info=source.info().clone();
   let channels=usize::from(info.channels);
   if channels==0 || max_input_chunk_bytes<channels { return Err(DsdiffPcmError::InvalidChunkCapacity); }
@@ -55,6 +57,7 @@ impl<R:Read+Seek> DsdiffPcmReader<R> {
  }
  pub fn sample_rate_hz(&self)->u32{self.output_sample_rate_hz}
  pub fn channels(&self)->u16{self.channels}
+ pub fn info(&self)->&crate::dsdiff_stream::DsdiffStreamInfo{self.source.info()}
  pub fn read_next(&mut self)->Result<Option<DsdPcmBuffer>,DsdiffPcmError>{
   if self.finished{return Ok(None)}
   let samples=match &mut self.converter {

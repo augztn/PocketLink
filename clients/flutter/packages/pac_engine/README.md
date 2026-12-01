@@ -17,12 +17,12 @@ PAC is PocketLink's independent native audio-core project. Its Rust decoder and 
 - Capability-based RAW, Adaptive and Custom format planning. RAW rejects conversion; Adaptive preserves the source format when supported and otherwise makes conversions explicit; Custom requires explicit permission for each conversion.
 - Integer PCM decode/encode conversion, saturation and clipping reporting, and opt-in deterministic TPDF dither.
 - Stateful bounded polyphase sinc resampling with chunk continuity, anti-alias cutoff for downsampling, and end-of-stream tail draining.
-- DSF and DSDIFF/DFF container parsing, including uncompressed DSD payload layout, DST frame extraction, frame-rate checks and optional DSDIFF DSTC CRC metadata. DSDIFF also has a seekable bounded-memory reader that indexes DST frames and reads DSD/DST payload chunks into caller-owned buffers.
+- DSF and DSDIFF/DFF container parsing, including uncompressed DSD payload layout, DST frame extraction, frame-rate checks and optional DSDIFF DSTC CRC metadata. DSDIFF also has a seekable bounded-memory reader that indexes DST frames and reads DSD/DST payload chunks into caller-owned buffers, plus a sequential DSD/DST-to-PCM reader.
 - DSD-to-PCM FIR conversion for uncompressed DSD, plus a bounded streaming converter for decoded DSD chunks.
 - DST frame decoding with bounded one-frame scratch storage, optional decoded-frame CRC verification, and incremental DST-to-PCM streaming. Current end-to-end DST tests use synthetic plain/uncompressed DST frames; real arithmetic-coded compressed DST fixture interoperability is not yet validated.
 - Bounded producer-worker processing pipeline, source reader, SPSC queue and session epoch/cancellation checks. Queue backpressure is preflighted before source consumption, and stale workers are prevented from publishing.
 - Streaming reader entry points accept seekable media readers without requiring whole-file loading. The byte-slice convenience entry point may copy compressed input into memory.
-- Android JNI decoder bridge is implemented and the Rust shared library is built for Android ARM64. Native reads write decoded PCM into caller-owned direct ByteBuffers; PCM does not cross the Flutter/Dart boundary.
+- Android JNI decoder bridge is implemented and the Rust shared library is built for Android ARM64. Native reads write decoded PCM into caller-owned direct ByteBuffers; PCM does not cross the Flutter/Dart boundary. The JNI bridge now dispatches DSDIFF/DFF to the bounded DSD/DST-to-PCM reader and emits S32LE PCM for mono/stereo sources.
 - Android descriptor source adapter accepts seekable ParcelFileDescriptor and AssetFileDescriptor inputs. AssetFileDescriptor start offset and declared length are enforced in native code, including bounded seeks.
 - Kotlin playback session connects the native decoder to Android AudioTrack and covers play, pause, resume, seek, stop, completion and failure cleanup. Android AudioTrack supports S16 and API-gated packed S24/S32 output.
 - Android tests cover local WAV decode/seek, descriptor-bounded decode/seek, non-seekable descriptor rejection, output lifecycle and active-seek cancellation.
@@ -32,7 +32,7 @@ PAC is PocketLink's independent native audio-core project. Its Rust decoder and 
 PAC is **not yet a production playback replacement**. The Android JNI decoder and AudioTrack playback session are present, but the current Kotlin session is a validation path—not the final PAC runtime. In particular:
 
 - The Kotlin playback session currently connects the Symphonia decoder PCM directly to AudioTrack; it does not yet execute the Rust format planner, DSP pipeline, SPSC queue or producer-worker graph.
-- The DSD/DST path is not exposed through the Android JNI decoder bridge. DSDIFF now has a seekable, bounded-memory reader, but DSF still uses the byte-slice parser; JNI integration and a seekable DSF reader are required before DSD/DST playback can be exercised in the Android session.
+- DSDIFF/DFF is exposed through JNI for sequential mono/stereo PCM playback, but seeking and multichannel channel-order mapping are not implemented on this path. DSF still uses the byte-slice parser and is not exposed through JNI; a seekable DSF reader and JNI integration are still required.
 - No Flutter playback-control bridge routes the existing production queue/player API through PAC. MPV remains the production engine.
 - Production scheduler ownership, route changes, transactional backend handoff and recovery remain incomplete.
 - PAC does not yet have full audio-focus, foreground/background playback, notification/MediaSession and interruption parity with the current player.
