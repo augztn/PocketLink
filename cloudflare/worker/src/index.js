@@ -192,6 +192,11 @@ export class PocketLinkRelay {
     const response = await responsePromise;
     // The host response is streamed into this controller after response headers arrive.
     if (response instanceof Response) return response;
+    const bodyAllowed = ![204, 205, 304].includes(response.status);
+    if (!bodyAllowed) {
+      try { controllerRef.current?.close(); } catch (_) {}
+      return new Response(null, { status: response.status, headers: response.headers });
+    }
     return new Response(readable, { status: response.status, headers: response.headers });
   }
 
