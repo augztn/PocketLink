@@ -135,6 +135,7 @@ export class PocketLinkRelay {
     this.incoming += 1;
     let body = new Uint8Array(0);
     let id;
+    let headers;
     let controllerRef;
     let resolved = false;
     let timer;
@@ -151,7 +152,7 @@ export class PocketLinkRelay {
       }
 
       id = crypto.randomUUID();
-      const headers = sanitizeForwardedHeaders(request.headers);
+      headers = sanitizeForwardedHeaders(request.headers);
       controllerRef = { current: null };
       responsePromise = new Promise((resolve) => { resolveResponse = resolve; });
       readable = new ReadableStream({
@@ -203,7 +204,7 @@ export class PocketLinkRelay {
       id,
       method: request.method,
       path: url.pathname + url.search,
-      headers: Object.fromEntries(sanitizeForwardedHeaders(request.headers).entries()),
+      headers: Object.fromEntries(headers.entries()),
       body_b64: body.byteLength ? bytesToBase64(body) : "",
     };
 
