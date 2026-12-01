@@ -67,7 +67,7 @@ The relay uses a SQLite-backed Durable Object, which is available on Cloudflare 
 
 - Request bodies are capped at 4 MiB because the current host protocol sends each request body in one WebSocket message. Large browser uploads are rejected with HTTP 413. Local and Tailscale transfers are unaffected.
 - Response bodies are streamed in 48 KiB chunks, including file downloads and range responses.
-- Each connected host supports up to 24 in-flight Worker requests; the Android proxy executor is bounded to 8 active requests and 32 queued requests.
+- Each connected host supports up to 12 in-flight Worker requests; the Android proxy executor is bounded to 8 active requests and 32 queued requests.
 - A proxied request has a 60-second Worker deadline.
 - Each Worker deployment currently supports one active PocketLink host connection. Deploy a separate Worker for each host device; a second host connecting to the same Worker replaces the first host session.
 - The relay does not provide user identity, file storage, or a separate authorization layer. It forwards requests to the existing PocketLink API.
