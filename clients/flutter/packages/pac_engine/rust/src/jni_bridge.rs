@@ -547,34 +547,68 @@ impl DecoderHandle {
         if self.finished {
             return Ok(0);
         }
-        let frame_bytes = self
+        let input_frame_bytes = self
             .plan
             .source_format
             .bytes_per_frame()
             .map_err(|error| error.to_string())?;
-        if destination.len() % frame_bytes != 0 {
-            return Err("PAC output buffer must contain complete PCM frames.".into());
+        let output_frame_bytes = self
+            .plan
+            .output_format
+            .bytes_per_frame()
+            .map_err(|error| error.to_string())?;
+        if destination.len() % output_frame_bytes != 0 {
+            return Err("PAC output buffer must contain complete negotiated PCM frames.".into());
         }
-        let requested_frames = (destination.len() / frame_bytes).min(4_096);
-        if requested_frames == 0 {
+        if destination.is_empty() {
             return Ok(0);
         }
-        let requested_bytes = requested_frames
-            .checked_mul(frame_bytes)
+
+        // Bound each decoder read by the output buffer after accounting for
+        // resampling expansion and any FIR history released by this call.
+        // required_output_capacity is a read-only preflight, so binary search
+        // does not consume decoder or pipeline state.
+        let maximum_input_frames = (self.input_scratch.len() / input_frame_bytes).min(4_096);
+        let mut low = 0usize;
+        let mut high = maximum_input_frames;
+        while low < high {
+            let candidate = low + (high - low + 1) / 2;
+            let candidate_bytes = candidate
+                .checked_mul(input_frame_bytes)
+                .ok_or_else(|| "PAC processing input size overflow.".to_string())?;
+            let required = self
+                .pipeline
+                .required_output_capacity(candidate_bytes)
+                .map_err(|error| error.to_string())?;
+            if required <= destination.len() {
+                low = candidate;
+            } else {
+                high = candidate - 1;
+            }
+        }
+
+        if low == 0 {
+            return Err("PAC output buffer is too small for one negotiated PCM input chunk.".into());
+        }
+        let requested_bytes = low
+            .checked_mul(input_frame_bytes)
             .ok_or_else(|| "PAC processing input size overflow.".to_string())?;
         let frames = self
             .source
             .read_frames(&mut self.input_scratch[..requested_bytes])
             .map_err(|error| error.to_string())?;
+
         if frames == 0 {
-            self.pipeline
-                .process(&[], &mut [], true)
+            let result = self
+                .pipeline
+                .process(&[], destination, true)
                 .map_err(|error| error.to_string())?;
-            self.finished = true;
-            return Ok(0);
+            self.finished = result.finished;
+            return Ok(result.produced_output_frames);
         }
+
         let input_bytes = frames
-            .checked_mul(frame_bytes)
+            .checked_mul(input_frame_bytes)
             .ok_or_else(|| "PAC processing byte count overflow.".to_string())?;
         let end_of_input = self.source.has_known_duration()
             && self.source.position_frames() >= self.source.total_frames();
@@ -582,7 +616,7 @@ impl DecoderHandle {
             .pipeline
             .process(
                 &self.input_scratch[..input_bytes],
-                &mut destination[..input_bytes],
+                destination,
                 end_of_input,
             )
             .map_err(|error| error.to_string())?;
@@ -816,6 +850,47 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 }
 
 #[no_mangle]
+pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOutputSampleRate(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+) -> jint {
+    with_decoder(&mut env, handle, |decoder| {
+        Ok(decoder.plan.output_format.sample_rate_hz as jint)
+    })
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOutputChannelCount(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+) -> jint {
+    with_decoder(&mut env, handle, |decoder| {
+        Ok(decoder.plan.output_format.channels() as jint)
+    })
+    .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOutputEncoding(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+) -> jint {
+    with_decoder(&mut env, handle, |decoder| {
+        use crate::SampleEncoding::*;
+        Ok(match decoder.plan.output_format.encoding {
+            PcmS16Le => 2,
+            Pcm24LePacked => 3,
+            PcmS32Le => 4,
+        })
+    })
+    .unwrap_or(0)
+}
+
+#[no_mangle]
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeDurationFrames(
     mut env: JNIEnv<'_>,
     _this: JObject<'_>,
@@ -872,12 +947,13 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     }
     with_decoder(&mut env, handle, |decoder| {
         let format = decoder.source.format();
-        let frame_bytes = format
+        let output_format = decoder.plan.output_format;
+        let frame_bytes = output_format
             .bytes_per_frame()
             .map_err(|error| error.to_string())?;
         let length = max_bytes as usize;
         if length % frame_bytes != 0 {
-            return Err("PAC PCM buffer must contain complete sample frames.".into());
+            return Err("PAC PCM buffer must contain complete negotiated sample frames.".into());
         }
         let output = unsafe { std::slice::from_raw_parts_mut(address, length) };
         let frames = decoder.read_frames(output)?;
