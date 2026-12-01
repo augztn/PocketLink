@@ -176,24 +176,15 @@ export class PocketLinkRelay {
         },
       });
 
-      timer = setTimeout(() => {
-        const entry = this.pending.get(id);
-        if (!entry) return;
-        this.pending.delete(id);
-        if (!entry.resolved) {
-          entry.resolve(jsonError(504, "PocketLink host request timed out."));
-        } else {
-          try { entry.getController()?.error(new Error("PocketLink host request timed out.")); } catch (_) {}
-        }
-      }, REQUEST_TIMEOUT_MS);
-
       this.pending.set(id, {
         resolve: resolveResponse,
         getController: () => controllerRef.current,
         get resolved() { return resolved; },
         set resolved(value) { resolved = value; },
-        timer,
+        timer: null,
       });
+      this.refreshPendingTimeout(id);
+      timer = this.pending.get(id).timer;
     } catch (error) {
       if (id) {
         const entry = this.pending.get(id);
@@ -294,6 +285,22 @@ export class PocketLinkRelay {
     this.failPending("PocketLink host tunnel disconnected.");
   }
 
+  refreshPendingTimeout(id) {
+    const entry = this.pending.get(id);
+    if (!entry) return;
+    clearTimeout(entry.timer);
+    entry.timer = setTimeout(() => {
+      const current = this.pending.get(id);
+      if (!current) return;
+      this.pending.delete(id);
+      if (!current.resolved) {
+        current.resolve(jsonError(504, "PocketLink host request timed out."));
+      } else {
+        try { current.getController()?.error(new Error("PocketLink host request timed out.")); } catch (_) {}
+      }
+    }, REQUEST_TIMEOUT_MS);
+  }
+
   handleHostMessage(socket, raw) {
     if (socket !== this.agent || typeof raw !== "string" || raw.length > 96 * 1024) return;
     if (raw === "pong") return;
@@ -315,6 +322,7 @@ export class PocketLinkRelay {
           }
         }
       }
+      this.refreshPendingTimeout(id);
       entry.resolved = true;
       entry.resolve({ status, headers });
       return;
@@ -326,6 +334,7 @@ export class PocketLinkRelay {
         const bytes = base64ToBytes(message.data_b64);
         if (bytes.byteLength > RESPONSE_CHUNK_BYTES) throw new Error("Oversized response frame");
         entry.getController()?.enqueue(bytes);
+        this.refreshPendingTimeout(id);
       } catch (_) {
         clearTimeout(entry.timer);
         this.pending.delete(id);
