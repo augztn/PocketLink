@@ -257,7 +257,7 @@ internal class PacAudioTrackOutput(
             Thread.sleep(DOP_ROUTE_POLL_MILLIS)
             routed = track.routedDevice
         }
-        check(routed?.id == expected.id) {
+        check(isExpectedDoPRoute(expected.id, routed?.id)) {
             "Android did not route the DoP AudioTrack to the selected USB DAC; carrier output was blocked."
         }
         dopRouteVerified = true
@@ -345,6 +345,9 @@ internal class PacAudioTrackOutput(
     }
 
 }
+
+internal fun isExpectedDoPRoute(expectedDeviceId: Int, routedDeviceId: Int?): Boolean =
+    routedDeviceId == expectedDeviceId
 
 internal data class PacAudioTrackConfig(
     val sampleRateHz: Int,

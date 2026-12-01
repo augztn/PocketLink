@@ -56,6 +56,13 @@ class PacAudioTrackFormatTest {
     }
 
     @Test
+    fun verifiesDoPOnlyWhenAndroidReportsTheSelectedUsbDeviceAsTheRoute() {
+        assertEquals(true, isExpectedDoPRoute(expectedDeviceId = 17, routedDeviceId = 17))
+        assertEquals(false, isExpectedDoPRoute(expectedDeviceId = 17, routedDeviceId = 18))
+        assertEquals(false, isExpectedDoPRoute(expectedDeviceId = 17, routedDeviceId = null))
+    }
+
+    @Test
     fun rejectsUnsupportedChannelLayoutsAndSampleRates() {
         assertThrows(IllegalArgumentException::class.java) {
             PacAudioTrackFormat.resolve(48_000, 4, 4, 35)
