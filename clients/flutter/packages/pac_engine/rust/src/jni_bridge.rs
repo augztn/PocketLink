@@ -128,6 +128,10 @@ impl<R: Read + Seek + Send> DsdPcmReaderSource for DsdiffPcmReader<R> {
     fn read_next_pcm(&mut self) -> Result<Option<DsdPcmBuffer>, String> {
         self.read_next().map_err(|error| error.to_string())
     }
+    fn seek_to_output_frame(&mut self, frame: u64) -> Result<(), String> {
+        self.seek_to_output_frame(frame)
+            .map_err(|error| error.to_string())
+    }
 }
 
 impl<R: Read + Seek + Send> DsdPcmReaderSource for DsfPcmReader<R> {

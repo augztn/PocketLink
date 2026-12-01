@@ -13,6 +13,7 @@ pub enum DsdiffPcmError {
     Pcm(DsdPcmError),
     Dst(DstPcmStreamError),
     InvalidChunkCapacity,
+    SeekingUnsupportedForCompression,
 }
 
 impl fmt::Display for DsdiffPcmError {
@@ -23,6 +24,9 @@ impl fmt::Display for DsdiffPcmError {
             Self::Dst(error) => write!(f, "DST-to-PCM conversion failed: {error}"),
             Self::InvalidChunkCapacity => {
                 write!(f, "DSDIFF PCM chunk capacity is invalid")
+            }
+            Self::SeekingUnsupportedForCompression => {
+                write!(f, "DSDIFF DST seeking is not supported by the current decoder")
             }
         }
     }
@@ -63,14 +67,16 @@ enum Converter {
 
 /// Reads DSDIFF audio incrementally and emits interleaved float PCM.
 ///
-/// The FIR tail is emitted once. Seeking is intentionally not exposed until
-/// decoder and FIR state can be reconstructed at a verified frame boundary.
+/// The FIR tail is emitted once. Uncompressed DSD seeking rebuilds FIR history
+/// from a preceding byte-aligned PCM frame; DST seeking remains unsupported.
 pub struct DsdiffPcmReader<R> {
     source: DsdiffStream<R>,
     converter: Converter,
     output_sample_rate_hz: u32,
     channels: u16,
     remaining_output_frames: Option<usize>,
+    discard_output_frames: usize,
+    config: DsdPcmConfig,
     finished: bool,
 }
 
@@ -154,6 +160,8 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
             output_sample_rate_hz: config.output_sample_rate_hz,
             channels: info.channels,
             remaining_output_frames,
+            discard_output_frames: 0,
+            config,
             finished: false,
         })
     }
@@ -168,6 +176,76 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
 
     pub fn info(&self) -> &crate::dsdiff_stream::DsdiffStreamInfo {
         self.source.info()
+    }
+
+    /// Seek uncompressed DSD by rebuilding the FIR from one preceding PCM
+    /// frame. DST is frame-coded and requires a decoder restart strategy.
+    pub fn seek_to_output_frame(&mut self, frame: u64) -> Result<(), DsdiffPcmError> {
+        let info = self.source.info();
+        if info.compression != DsdiffCompression::Dsd {
+            return Err(DsdiffPcmError::SeekingUnsupportedForCompression);
+        }
+        let sample_count = info
+            .sample_count_per_channel
+            .ok_or(DsdiffPcmError::InvalidChunkCapacity)?;
+        let decimation = u64::from(info.sample_rate_hz / self.config.output_sample_rate_hz);
+        if decimation == 0 || decimation % 8 != 0 {
+            return Err(DsdiffPcmError::InvalidChunkCapacity);
+        }
+        let total_frames = sample_count / decimation;
+        if frame > total_frames {
+            return Err(DsdiffPcmError::InvalidChunkCapacity);
+        }
+
+        let start_output_frame = frame.saturating_sub(1);
+        let start_bit = start_output_frame
+            .checked_mul(decimation)
+            .ok_or(DsdiffPcmError::InvalidChunkCapacity)?;
+        let start_byte = start_bit / 8;
+        let start_offset = start_byte
+            .checked_mul(u64::from(info.channels))
+            .ok_or(DsdiffPcmError::InvalidChunkCapacity)?;
+        let total_frames = usize::try_from(total_frames)
+            .map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?;
+        let start_output_frame = usize::try_from(start_output_frame)
+            .map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?;
+
+        let Converter::Dsd { stream, offset, scratch } = &mut self.converter else {
+            return Err(DsdiffPcmError::SeekingUnsupportedForCompression);
+        };
+        *stream = DsdPcmStream::new(
+            info.sample_rate_hz,
+            info.channels,
+            self.config,
+            scratch.len(),
+        )?;
+        *offset = start_offset;
+        self.remaining_output_frames = Some(
+            total_frames
+                .checked_sub(start_output_frame)
+                .ok_or(DsdiffPcmError::InvalidChunkCapacity)?,
+        );
+        self.discard_output_frames = usize::try_from(frame - start_output_frame as u64)
+            .map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?;
+        self.finished = false;
+        Ok(())
+    }
+
+    fn discard_seek_preroll(&mut self, mut samples: Vec<f32>) -> Result<Vec<f32>, DsdiffPcmError> {
+        if self.discard_output_frames == 0 {
+            return Ok(samples);
+        }
+        let channels = usize::from(self.channels);
+        if samples.len() % channels != 0 {
+            return Err(DsdiffPcmError::InvalidChunkCapacity);
+        }
+        let discard_frames = (samples.len() / channels).min(self.discard_output_frames);
+        let discard_samples = discard_frames
+            .checked_mul(channels)
+            .ok_or(DsdiffPcmError::InvalidChunkCapacity)?;
+        samples.drain(..discard_samples);
+        self.discard_output_frames -= discard_frames;
+        Ok(samples)
     }
 
     fn limit_output(&mut self, mut samples: Vec<f32>) -> Result<Vec<f32>, DsdiffPcmError> {
@@ -237,6 +315,7 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
             }
         };
 
+        let samples = self.discard_seek_preroll(samples)?;
         let samples = self.limit_output(samples)?;
         Ok(Some(DsdPcmBuffer {
             sample_rate_hz: self.output_sample_rate_hz,
@@ -337,6 +416,28 @@ mod tests {
         );
         assert!(matches!(result, Err(DsdiffPcmError::InvalidChunkCapacity)));
     }
+    #[test]
+    fn uncompressed_seek_matches_the_uninterrupted_decode_slice() {
+        let payload: Vec<u8> = (0..128).map(|index| (index * 37) as u8).collect();
+        let config = DsdPcmConfig::new(44_100, 128);
+        let mut baseline =
+            DsdiffPcmReader::open(Cursor::new(fixture(&payload)), config, 16).unwrap();
+        let mut expected = Vec::new();
+        while let Some(block) = baseline.read_next().unwrap() {
+            expected.extend(block.samples);
+        }
+
+        let mut sought =
+            DsdiffPcmReader::open(Cursor::new(fixture(&payload)), config, 16).unwrap();
+        let _ = sought.read_next().unwrap();
+        sought.seek_to_output_frame(5).unwrap();
+        let mut actual = Vec::new();
+        while let Some(block) = sought.read_next().unwrap() {
+            actual.extend(block.samples);
+        }
+        assert_eq!(actual, expected[5 * 2..]);
+    }
+
     #[test]
     fn decodes_cc0_dst_feature_corpus_against_independent_dsd_reference() {
         let Some(directory) = std::env::var_os("PAC_DST_FIXTURE_DIR") else {
