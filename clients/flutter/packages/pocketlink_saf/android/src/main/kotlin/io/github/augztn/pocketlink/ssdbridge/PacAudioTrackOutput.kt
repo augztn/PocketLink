@@ -59,13 +59,20 @@ internal class PacAudioTrackOutput(
             androidApi = Build.VERSION.SDK_INT
         )
         val dopDevice = if (isDopCarrier) requireBitPerfectUsbRoute(config) else null
-        val minimumBytes = AudioTrack.getMinBufferSize(
+        val reportedMinimumBytes = AudioTrack.getMinBufferSize(
             config.sampleRateHz,
             config.channelMask,
             config.encoding
         )
-        check(minimumBytes > 0) {
-            "Android AudioTrack rejected the PAC PCM output format ($minimumBytes)."
+        val minimumBytes = if (reportedMinimumBytes > 0) {
+            reportedMinimumBytes
+        } else if (isDopCarrier) {
+            // Some Android audio HALs do not report high-rate USB formats
+            // through the default-device query even when the selected USB
+            // BIT_PERFECT mixer profile explicitly advertises the format.
+            config.outputBytesPerFrame * 4096
+        } else {
+            error("Android AudioTrack rejected the PAC PCM output format ($reportedMinimumBytes).")
         }
 
         val outputFrameBytes = config.outputBytesPerFrame
@@ -197,8 +204,7 @@ internal class PacAudioTrackOutput(
         val manager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val attributes = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-            .build()
+                    .build()
         val usbTypes = setOf(
             AudioDeviceInfo.TYPE_USB_DEVICE,
             AudioDeviceInfo.TYPE_USB_HEADSET,

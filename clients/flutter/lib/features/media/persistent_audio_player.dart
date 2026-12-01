@@ -607,7 +607,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
             output!.androidApi! >= 34 &&
             output.expectedIsUsbDac &&
             profile?.mixerBehavior == 1 &&
-            profile?.encoding == 'PCM_24BIT_PACKED' &&
+            profile?.encoding == '24-bit packed PCM' &&
             const {176400, 352800}.contains(profile?.sampleRateHz) &&
             const {1, 2}.contains(profile?.channelCount);
       }
