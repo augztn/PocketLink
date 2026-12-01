@@ -42,10 +42,10 @@ internal class PacNativeDecoder private constructor(
     override val encodingCode: Int
         get() = withHandle { bridge.nativeEncoding(it) }
 
-    val durationFrames: Long
+    override val durationFrames: Long
         get() = withHandle { bridge.nativeDurationFrames(it) }
 
-    val hasKnownDuration: Boolean
+    override val hasKnownDuration: Boolean
         get() = withHandle { bridge.nativeHasKnownDuration(it) }
 
     @Synchronized

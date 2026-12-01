@@ -101,6 +101,21 @@ class PacPlaybackSessionTest {
     }
 
     @Test
+    fun seeksFromMillisecondsUsingTheDecodedSourceSampleRate() {
+        val output = RecordingOutput().apply { blockWrites = true }
+        val decoder = RecordingDecoder(blocksBeforeEof = 100)
+        val session = PacPlaybackSession(output = output, decoderFactory = { decoder })
+
+        session.start("test-audio")
+        assertTrue(output.writeEntered.await(2, TimeUnit.SECONDS))
+        session.pause()
+        session.seekToMilliseconds(1)
+
+        assertEquals(48L, decoder.lastSeekFrame)
+        session.close()
+    }
+
+    @Test
     fun seekDuringPlaybackDiscardsPendingPcmAndContinuesAtTargetFrame() {
         val output = RecordingOutput().apply { blockWrites = true }
         val decoder = RecordingDecoder(blocksBeforeEof = 2)

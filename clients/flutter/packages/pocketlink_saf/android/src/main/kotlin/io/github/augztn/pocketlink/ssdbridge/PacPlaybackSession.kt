@@ -8,14 +8,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  * End-to-end local-file PAC session:
  * Symphonia/JNI decoder -> direct PCM buffer -> Android AudioTrack.
  *
- * This session is intentionally not wired into the production Flutter player
- * yet. It is the native playback unit to validate before routing user playback
- * away from MPV.
+ * The Android media-channel adapter owns this session for local PAC playback;
+ * MPV remains the fallback and playlist/timeline coordinator.
  */
 internal interface PacPlaybackDecoder : Closeable {
     val sampleRateHz: Int
     val channelCount: Int
     val encodingCode: Int
+    val durationFrames: Long get() = -1L
+    val hasKnownDuration: Boolean get() = false
     fun readInto(buffer: ByteBuffer): Int
     fun seekToFrame(frame: Long)
 }
@@ -54,6 +55,12 @@ internal class PacPlaybackSession(
 
     @Volatile
     private var worker: Thread? = null
+
+    val sampleRateHz: Int get() = decoder?.sampleRateHz ?: 0
+    val channelCount: Int get() = decoder?.channelCount ?: 0
+    val encodingCode: Int get() = decoder?.encodingCode ?: 0
+    val durationFrames: Long get() = decoder?.durationFrames ?: -1L
+    val hasKnownDuration: Boolean get() = decoder?.hasKnownDuration ?: false
 
     /** Opens a local path and starts rendering. Replaces any previous session. */
     fun start(path: String) = start { decoderFactory(path) }
@@ -99,6 +106,15 @@ internal class PacPlaybackSession(
             throw failure
         }
         synchronized(monitor) { monitor.notifyAll() }
+    }
+
+    /** Converts milliseconds to source frames and seeks without leaking pre-seek PCM. */
+    fun seekToMilliseconds(positionMs: Long) {
+        require(positionMs >= 0) { "PAC seek position must be non-negative." }
+        val sampleRate = sampleRateHz
+        check(sampleRate > 0) { "PAC decoder sample rate is unavailable." }
+        val frame = Math.multiplyExact(positionMs, sampleRate.toLong()) / 1_000L
+        seekToFrame(frame)
     }
 
     /** Seek to an absolute source frame without allowing buffered pre-seek PCM to escape. */
