@@ -773,6 +773,40 @@ mod tests {
     }
 
     #[test]
+    fn seekable_dsdiff_dst_frames_decode_directly_into_pcm_stream() {
+        use crate::dsdiff_stream::DsdiffStream;
+        use std::io::Cursor;
+
+        let compressed_frame = plain_dst_frame(0xff);
+        let bytes = dsdiff_dst_fixture(&compressed_frame);
+        let mut source = DsdiffStream::open(Cursor::new(bytes)).unwrap();
+        let info = source.info().clone();
+        assert_eq!(info.dst_frames.len(), 1);
+
+        let frame_length = info.dst_frames[0].length;
+        let mut frame_data = vec![0; frame_length];
+        assert_eq!(source.read_dst_frame_into(0, &mut frame_data).unwrap(), frame_length);
+
+        let mut pcm = DstPcmStream::from_stream_info(
+            &info,
+            crate::dsd_pcm::DsdPcmConfig::new(44_100, 588),
+        )
+        .unwrap();
+        let frame = DstFrame {
+            data: &frame_data,
+            expected_crc32: info.dst_frames[0].expected_crc32,
+        };
+        let decoded_block = pcm.process_frame(&frame).unwrap();
+        let tail = pcm.flush().unwrap();
+
+        assert_eq!(decoded_block.sample_rate_hz, 44_100);
+        assert_eq!(decoded_block.channels, 2);
+        assert_eq!(decoded_block.frames() + tail.frames(), 588);
+        assert!(decoded_block.samples.iter().all(|sample| sample.is_finite()));
+        assert!(decoded_block.samples.iter().any(|sample| sample.abs() > 0.001));
+    }
+
+    #[test]
     fn crc32_matches_standard_check_value() {
         assert_eq!(crc32_ieee(b"123456789"), 0xcbf4_3926);
     }
