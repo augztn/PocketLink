@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package io.github.augztn.pocketlink.ssdbridge
+
+import android.content.Context
+import android.os.Build
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+
+/**
+ * Runs the official cloudflared Quick Tunnel connector as an Android ARM64 executable.
+ * The public URL is withheld until it reaches this device's native API health endpoint.
+ */
+internal class CloudflareQuickTunnel(context: Context) {
+    private val appContext = context.applicationContext
+    private val scheduler = Executors.newSingleThreadScheduledExecutor()
+    private val outputReader = Executors.newSingleThreadExecutor()
+    private val healthClient = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(12, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .retryOnConnectionFailure(false)
+        .build()
+
+    @Volatile private var process: Process? = null
+    @Volatile private var running = false
+    @Volatile private var state = STATE_STOPPED
+    @Volatile private var lastError: String? = null
+    @Volatile private var candidateUrl: String? = null
+    @Volatile private var verifiedUrl: String? = null
+    @Volatile private var healthTask: ScheduledFuture<*>? = null
+
+    val isRunning: Boolean get() = running
+
+    fun statusSnapshot(): Map<String, Any?> = mapOf(
+        "state" to state,
+        "connected" to (state == STATE_CONNECTED),
+        "running" to running,
+        "publicUrl" to verifiedUrl.takeIf { state == STATE_CONNECTED },
+        "lastError" to lastError
+    )
+
+    @Synchronized
+    fun start(): Result<Unit> {
+        if (running && process?.isAlive == true) return Result.success(Unit)
+        if (!BridgeService.apiRunning) {
+            return Result.failure(IllegalStateException("Start the PocketLink host service before Quick Connect."))
+        }
+        if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) {
+            return failStart("Quick Connect currently requires a 64-bit ARM Android device.")
+        }
+        val executable = File(appContext.applicationInfo.nativeLibraryDir, "libcloudflared.so")
+        if (!executable.isFile || !executable.canExecute()) {
+            return failStart(
+                "The Android Quick Connect runtime is missing. Install the current PocketLink ARM64 build with the bundled cloudflared runtime."
+            )
+        }
+
+        return try {
+            verifiedUrl = null
+            candidateUrl = null
+            lastError = null
+            state = STATE_CONNECTING
+            running = true
+            val home = File(appContext.filesDir, "cloudflared").apply { mkdirs() }
+            val processBuilder = ProcessBuilder(
+                executable.absolutePath,
+                "--no-autoupdate",
+                "tunnel",
+                "--url", "http://127.0.0.1:${NativeApiServer.PORT}",
+                "--protocol", "http2",
+                "--loglevel", "info"
+            ).redirectErrorStream(true).directory(home)
+            processBuilder.environment()["HOME"] = home.absolutePath
+            processBuilder.environment()["TMPDIR"] = appContext.cacheDir.absolutePath
+            val started = processBuilder.start()
+            process = started
+            outputReader.execute { readOutput(started) }
+            NativeDiagnostics.record(
+                level = "INFO",
+                category = "network",
+                component = "cloudflare_quick_tunnel",
+                message = "Cloudflare Quick Tunnel process started"
+            )
+            Result.success(Unit)
+        } catch (error: Exception) {
+            running = false
+            state = STATE_ERROR
+            lastError = "Could not launch cloudflared: ${error.message ?: error.javaClass.simpleName}"
+            Result.failure(error)
+        }
+    }
+
+    @Synchronized
+    fun stop() {
+        running = false
+        healthTask?.cancel(false)
+        healthTask = null
+        candidateUrl = null
+        verifiedUrl = null
+        state = STATE_STOPPED
+        lastError = null
+        val stopping = process
+        process = null
+        if (stopping != null) {
+            stopping.destroy()
+            outputReader.execute {
+                runCatching {
+                    if (!stopping.waitFor(3, TimeUnit.SECONDS)) stopping.destroyForcibly()
+                }
+            }
+        }
+        NativeDiagnostics.record(
+            level = "INFO",
+            category = "network",
+            component = "cloudflare_quick_tunnel",
+            message = "Cloudflare Quick Tunnel stopped"
+        )
+    }
+
+    private fun failStart(message: String): Result<Unit> {
+        running = false
+        state = STATE_ERROR
+        lastError = message
+        return Result.failure(IllegalStateException(message))
+    }
+
+    private fun readOutput(started: Process) {
+        try {
+            started.inputStream.bufferedReader(Charsets.UTF_8).useLines { lines ->
+                lines.forEach { line ->
+                    if (!running || process !== started) return@forEach
+                    val match = CloudflareQuickTunnelProtocol.extractUrl(line) ?: return@forEach
+                    acceptCandidate(match)
+                }
+            }
+            val exitCode = started.waitFor()
+            if (running && process === started) {
+                fail("cloudflared exited before the tunnel was stopped (exit code $exitCode).")
+            }
+        } catch (error: Exception) {
+            if (running && process === started) {
+                fail("cloudflared output ended unexpectedly: ${error.message ?: "unknown error"}")
+            }
+        }
+    }
+
+    @Synchronized
+    private fun acceptCandidate(url: String) {
+        if (!running || candidateUrl != null) return
+        candidateUrl = url.trimEnd('/')
+        verifyHealth(candidateUrl!!, 0)
+    }
+
+    private fun verifyHealth(url: String, attempt: Int) {
+        if (!running || candidateUrl != url || state == STATE_CONNECTED) return
+        val healthy = runCatching {
+            val request = Request.Builder().url("$url/health").get().build()
+            healthClient.newCall(request).execute().use { response ->
+                CloudflareQuickTunnelProtocol.isHealthy(response.code, response.body?.string().orEmpty())
+            }
+        }.getOrDefault(false)
+
+        if (!running || candidateUrl != url) return
+        if (healthy) {
+            verifiedUrl = url
+            state = STATE_CONNECTED
+            lastError = null
+            NativeDiagnostics.record(
+                level = "INFO",
+                category = "network",
+                component = "cloudflare_quick_tunnel",
+                message = "Quick Tunnel passed the public PocketLink host health check",
+                fields = mapOf("url" to url)
+            )
+        } else if (attempt >= MAX_HEALTH_ATTEMPTS) {
+            fail("Cloudflare created a Quick Tunnel URL, but it did not reach the PocketLink host health endpoint.")
+        } else {
+            healthTask = scheduler.schedule(
+                { verifyHealth(url, attempt + 1) },
+                HEALTH_RETRY_SECONDS,
+                TimeUnit.SECONDS
+            )
+        }
+    }
+
+    @Synchronized
+    private fun fail(message: String) {
+        if (!running) return
+        running = false
+        state = STATE_ERROR
+        lastError = message
+        verifiedUrl = null
+        healthTask?.cancel(false)
+        healthTask = null
+        val failedProcess = process
+        process = null
+        failedProcess?.destroy()
+        NativeDiagnostics.record(
+            level = "ERROR",
+            category = "network",
+            component = "cloudflare_quick_tunnel",
+            message = message
+        )
+    }
+
+    companion object {
+        private const val STATE_STOPPED = "STOPPED"
+        private const val STATE_CONNECTING = "CONNECTING"
+        private const val STATE_CONNECTED = "CONNECTED"
+        private const val STATE_ERROR = "ERROR"
+        private const val MAX_HEALTH_ATTEMPTS = 30
+        private const val HEALTH_RETRY_SECONDS = 2L
+    }
+}
+
+internal object CloudflareQuickTunnelProtocol {
+    private val URL_PATTERN = Regex(
+        "https://[a-z0-9-]+\\.trycloudflare\\.com",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun extractUrl(line: String): String? = URL_PATTERN.find(line)?.value?.trimEnd('/')
+
+    fun isHealthy(statusCode: Int, body: String): Boolean {
+        if (statusCode != 200) return false
+        return runCatching {
+            val payload = JSONObject(body)
+            payload.optString("status") == "ok" &&
+                payload.optString("service") == "pocketlink-native"
+        }.getOrDefault(false)
+    }
+}
