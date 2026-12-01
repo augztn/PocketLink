@@ -78,7 +78,7 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
             "Android could not initialize the PAC AudioTrack output."
         }
         audioTrack = track
-        activeFrameBytes = outputFrameBytes
+        activeFrameBytes = config.bytesPerFrame
         activeConfig = config
         playing = false
         generation.incrementAndGet()

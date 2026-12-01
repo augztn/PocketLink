@@ -49,5 +49,5 @@ The small synthetic APE/WAV comparison fixtures in `rust/tests/fixtures/ape/` an
 - Package: https://crates.io/crates/wavpack/0.4.0
 - SPDX license: BSD-3-Clause.
 - Scope: the upstream `wavpack` wrapper crate is vendored under `rust/vendor/wavpack` with a minimal Android FFI pointer-type compatibility patch. The `wavpack-sys` 0.4.0 dependency remains an unmodified Cargo dependency and builds the BSD-licensed WavPack 5.6.0 C library.
-- Patch: binary tag buffer callbacks use the generated `uint8_t*` ABI, and the binary tag name pointer is explicitly cast to the platform C-character pointer type. No decoder behavior or C library source is changed.
+- Patch: binary tag callbacks use bindgen's `std::os::raw::c_char` ABI; the C-string bridge casts only the raw pointer type required by `std::ffi::CStr`, without changing the underlying bytes. No decoder behavior or C library source is changed.
 - License text: included at `rust/vendor/wavpack/LICENSE`; the bundled WavPack C library notice remains at `rust/licenses/wavpack-BSD-3-Clause.txt`.
