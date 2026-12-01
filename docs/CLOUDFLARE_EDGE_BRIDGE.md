@@ -34,7 +34,7 @@ npx wrangler secret put TUNNEL_SECRET
 
 Paste the exact same value into the Cloudflare secret prompt. Do not put the secret in source control, `wrangler.toml`, a public URL, a QR code, or a PocketLink connection link.
 
-Copy the deployed `workers.dev` URL into the Worker URL field in PocketLink and save. Start the local host service, then start the Cloudflare tunnel. The UI reports CONNECTED only after the host WebSocket has opened. Copy the public URL and open it in a browser; sign in using the PocketLink server username and password.
+Copy the deployed `workers.dev` URL into the Worker URL field in PocketLink and save. Start the local host service, then start the Cloudflare tunnel. The UI reports CONNECTED only after the host WebSocket opens and the Worker successfully proxies a `/health` request to the Android API, which must return the expected PocketLink service identity. Copy the public URL and open it in a browser; sign in using the PocketLink server username and password.
 
 For future deployments, run `npx wrangler deploy` from the same directory. Durable Object migration metadata is in `wrangler.toml`.
 
