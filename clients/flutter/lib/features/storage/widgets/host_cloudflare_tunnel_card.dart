@@ -62,11 +62,11 @@ class HostCloudflareTunnelCard extends StatelessWidget {
                 ? '$activeModeLabel error'
                 : '$activeModeLabel stopped'
         : connected
-            ? 'Connected'
+            ? 'Link working'
             : connecting
-                ? 'Connecting'
+                ? 'Verifying link'
                 : state == 'ERROR'
-                    ? 'Error'
+                    ? 'Link not working'
                     : 'Stopped';
 
     return Container(
