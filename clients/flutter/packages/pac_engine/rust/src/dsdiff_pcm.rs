@@ -1,0 +1,113 @@
+//! Bounded sequential DSDIFF-to-PCM reader.
+use crate::dsd_pcm::{DsdPcmBuffer,DsdPcmConfig,DsdPcmError,DsdPcmStream};
+use crate::dsd_container::DstFrame;
+use crate::dsdiff_stream::{DsdiffCompression,DsdiffStream,DsdiffStreamError};
+use crate::dst_decode::{DstPcmStream,DstPcmStreamError};
+use std::{fmt,io::{Read,Seek}};
+
+#[derive(Debug)]
+pub enum DsdiffPcmError { Source(DsdiffStreamError), Pcm(DsdPcmError), Dst(DstPcmStreamError), InvalidChunkCapacity }
+impl fmt::Display for DsdiffPcmError {
+ fn fmt(&self,f:&mut fmt::Formatter<'_>)->fmt::Result { match self {
+  Self::Source(e)=>write!(f,"DSDIFF source failed: {e}"), Self::Pcm(e)=>write!(f,"DSD-to-PCM conversion failed: {e}"),
+  Self::Dst(e)=>write!(f,"DST-to-PCM conversion failed: {e}"), Self::InvalidChunkCapacity=>write!(f,"DSDIFF PCM chunk capacity is invalid")
+ }}
+}
+impl std::error::Error for DsdiffPcmError {}
+impl From<DsdiffStreamError> for DsdiffPcmError { fn from(e:DsdiffStreamError)->Self{Self::Source(e)} }
+impl From<DsdPcmError> for DsdiffPcmError { fn from(e:DsdPcmError)->Self{Self::Pcm(e)} }
+impl From<DstPcmStreamError> for DsdiffPcmError { fn from(e:DstPcmStreamError)->Self{Self::Dst(e)} }
+
+enum Converter {
+ Dsd { stream:DsdPcmStream, offset:u64, scratch:Vec<u8> },
+ Dst { stream:DstPcmStream, frame_index:usize, scratch:Vec<u8> },
+}
+
+/// Reads DSDIFF audio incrementally and emits interleaved float PCM.
+/// The FIR tail is emitted once. Seeking is intentionally not exposed until
+/// decoder and FIR state can be reconstructed at a verified frame boundary.
+pub struct DsdiffPcmReader<R> {
+ source:DsdiffStream<R>, converter:Converter, output_sample_rate_hz:u32, channels:u16, finished:bool,
+}
+impl<R:Read+Seek> DsdiffPcmReader<R> {
+ pub fn open(reader:R,config:DsdPcmConfig,max_input_chunk_bytes:usize)->Result<Self,DsdiffPcmError>{
+  let mut source=DsdiffStream::open(reader)?;
+  let info=source.info().clone();
+  let channels=usize::from(info.channels);
+  if channels==0 || max_input_chunk_bytes<channels { return Err(DsdiffPcmError::InvalidChunkCapacity); }
+  let converter=match info.compression {
+   DsdiffCompression::Dsd=>{
+    let capacity=max_input_chunk_bytes-max_input_chunk_bytes%channels;
+    let stream=DsdPcmStream::new(info.sample_rate_hz,info.channels,config,capacity)?;
+    Converter::Dsd{stream,offset:0,scratch:vec![0;capacity]}
+   },
+   DsdiffCompression::Dst=>{
+    let capacity=info.dst_frames.iter().map(|f|f.length).max()
+      .ok_or_else(||DsdiffPcmError::Dst(DstPcmStreamError::Decode(crate::dst_decode::DstDecodeError::NoFrames)))?;
+    let stream=DstPcmStream::from_stream_info(&info,config)?;
+    let mut scratch=Vec::new();
+    scratch.try_reserve_exact(capacity).map_err(|_|DsdiffPcmError::InvalidChunkCapacity)?;
+    scratch.resize(capacity,0);
+    Converter::Dst{stream,frame_index:0,scratch}
+   }
+  };
+  Ok(Self{source,converter,output_sample_rate_hz:config.output_sample_rate_hz,channels:info.channels,finished:false})
+ }
+ pub fn sample_rate_hz(&self)->u32{self.output_sample_rate_hz}
+ pub fn channels(&self)->u16{self.channels}
+ pub fn read_next(&mut self)->Result<Option<DsdPcmBuffer>,DsdiffPcmError>{
+  if self.finished{return Ok(None)}
+  let samples=match &mut self.converter {
+   Converter::Dsd{stream,offset,scratch}=>{
+    let read=self.source.read_dsd_into(*offset,scratch)?;
+    if read==0 { let tail=stream.flush()?; self.finished=true; tail }
+    else { *offset=(*offset).checked_add(read as u64).ok_or(DsdiffPcmError::InvalidChunkCapacity)?; stream.process_chunk(&scratch[..read])? }
+   },
+   Converter::Dst{stream,frame_index,scratch}=>{
+    if *frame_index>=self.source.info().dst_frames.len(){
+     let tail=stream.flush()?; self.finished=true; tail.samples
+    } else {
+     let index=*frame_index;
+     let meta=self.source.info().dst_frames[index];
+     let read=self.source.read_dst_frame_into(index,scratch)?;
+     if read!=meta.length{return Err(DsdiffPcmError::InvalidChunkCapacity)}
+     let frame=DstFrame{data:&scratch[..read],expected_crc32:meta.expected_crc32};
+     *frame_index+=1;
+     return Ok(Some(stream.process_frame(&frame)?))
+    }
+   }
+  };
+  Ok(Some(DsdPcmBuffer{sample_rate_hz:self.output_sample_rate_hz,channels:self.channels,samples}))
+ }
+}
+
+#[cfg(test)]
+mod tests {
+ use super::*;
+ use std::io::Cursor;
+ fn chunk(id:&[u8;4],payload:&[u8],out:&mut Vec<u8>){
+  out.extend_from_slice(id);out.extend_from_slice(&(payload.len() as u64).to_be_bytes());out.extend_from_slice(payload);
+  if payload.len()&1!=0{out.push(0)}
+ }
+ fn fixture(payload:&[u8])->Vec<u8>{
+  let mut props=Vec::new();props.extend_from_slice(b"SND ");
+  chunk(b"FS  ",&2_822_400u32.to_be_bytes(),&mut props);
+  let mut channels=2u16.to_be_bytes().to_vec();channels.extend_from_slice(b"L   R   ");
+  chunk(b"CHNL",&channels,&mut props);
+  let mut compression=b"DSD ".to_vec();compression.push(0);chunk(b"CMPR",&compression,&mut props);
+  let mut body=Vec::new();chunk(b"PROP",&props,&mut body);chunk(b"DSD ",payload,&mut body);
+  let mut file=b"FRM8".to_vec();file.extend_from_slice(&((4+body.len()) as u64).to_be_bytes());file.extend_from_slice(b"DSD ");file.extend_from_slice(&body);file
+ }
+ #[test]
+ fn streams_uncompressed_dsdiff_in_bounded_chunks_and_emits_tail(){
+  let mut reader=DsdiffPcmReader::open(Cursor::new(fixture(&[0x69;64])),DsdPcmConfig::new(44_100,128),8).unwrap();
+  let mut frames=0;
+  while let Some(block)=reader.read_next().unwrap(){assert_eq!(block.sample_rate_hz,44_100);assert_eq!(block.channels,2);frames+=block.frames();}
+  assert_eq!(frames,4);assert!(reader.read_next().unwrap().is_none());
+ }
+ #[test]
+ fn rejects_chunk_capacity_smaller_than_channel_group(){
+  let result=DsdiffPcmReader::open(Cursor::new(fixture(&[0x69;64])),DsdPcmConfig::new(44_100,128),1);
+  assert!(matches!(result,Err(DsdiffPcmError::InvalidChunkCapacity)));
+ }
+}
