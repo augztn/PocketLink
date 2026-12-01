@@ -385,7 +385,7 @@ mod tests {
         assert_eq!(source.total_frames(), 16);
         let mut output = vec![0u8; 16 * 2 * 3];
         assert_eq!(source.read_frames(&mut output).unwrap(), 16);
-        assert_eq!(&output[..12], &[0x69, 0x96, 0x05, 0x69, 0x96, 0x05, 0x69, 0x96, 0x05, 0x69, 0x96, 0x05]);
+        assert_eq!(&output[..12], &[0x69, 0x69, 0x05, 0x96, 0x96, 0x05, 0x69, 0x69, 0xFA, 0x96, 0x96, 0xFA]);
         assert_eq!(output[2], 0x05);
         assert_eq!(output[8], 0xFA);
         assert_eq!(source.read_frames(&mut output).unwrap(), 0);
