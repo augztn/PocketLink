@@ -732,8 +732,8 @@ mod tests {
             let mut writer = WavpackWriter::with_writer(buffer.clone())
                 .add_bytes_per_sample(2)
                 .add_bits_per_sample(16)
-                .add_num_channels(channels)
-                .add_channel_mask(channel_mask)
+                .add_num_channels(i32::from(channels))
+                .add_channel_mask(i32::try_from(channel_mask).unwrap())
                 .add_sample_rate(48_000)
                 .build()
                 .unwrap();
