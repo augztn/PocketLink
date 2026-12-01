@@ -196,15 +196,15 @@ mod tests {
     }
 
     #[test]
-    fn symphonia_reader_decodes_pcm_wav_into_pac_s32le_without_float_rounding() {
+    fn symphonia_reader_preserves_16_bit_pcm_wav_precision_without_float_rounding() {
         let bytes = pcm_wav();
         let mut source = open_audio_reader(Cursor::new(bytes)).unwrap();
         assert_eq!(source.format().sample_rate_hz, 48_000);
         assert_eq!(source.format().channel_layout, ChannelLayout::Stereo);
-        assert_eq!(source.format().encoding, SampleEncoding::PcmS32Le);
-        let mut output = [0u8; 8];
+        assert_eq!(source.format().encoding, SampleEncoding::PcmS16Le);
+        let mut output = [0u8; 4];
         assert_eq!(source.read_frames(&mut output).unwrap(), 1);
-        assert_eq!(output, [0x00, 0x00, 0x34, 0x12, 0x00, 0x00, 0xcc, 0xed]);
+        assert_eq!(output, [0x34, 0x12, 0xcc, 0xed]);
     }
 
     #[test]
@@ -219,7 +219,33 @@ mod tests {
         source.seek_frame(1).unwrap();
         let mut output = [0u8; 8];
         assert_eq!(source.read_frames(&mut output).unwrap(), 1);
-        assert_eq!(output, [0x00, 0x00, 0x78, 0x56, 0x00, 0x00, 0x98, 0xba]);
+        assert_eq!(output, [0x78, 0x56, 0x98, 0xba]);
+    }
+
+
+    #[test]
+    fn symphonia_reader_preserves_packed_24_bit_pcm_samples() {
+        let mut bytes = Vec::new();
+        let data = [0x56, 0x34, 0x12, 0xaa, 0xcb, 0xed];
+        bytes.extend_from_slice(b"RIFF");
+        bytes.extend_from_slice(&((36 + data.len()) as u32).to_le_bytes());
+        bytes.extend_from_slice(b"WAVEfmt ");
+        bytes.extend_from_slice(&16u32.to_le_bytes());
+        bytes.extend_from_slice(&1u16.to_le_bytes());
+        bytes.extend_from_slice(&2u16.to_le_bytes());
+        bytes.extend_from_slice(&48_000u32.to_le_bytes());
+        bytes.extend_from_slice(&(48_000u32 * 6).to_le_bytes());
+        bytes.extend_from_slice(&6u16.to_le_bytes());
+        bytes.extend_from_slice(&24u16.to_le_bytes());
+        bytes.extend_from_slice(b"data");
+        bytes.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&data);
+
+        let mut source = open_audio_reader(Cursor::new(bytes)).unwrap();
+        assert_eq!(source.format().encoding, SampleEncoding::Pcm24LePacked);
+        let mut output = [0u8; 6];
+        assert_eq!(source.read_frames(&mut output).unwrap(), 1);
+        assert_eq!(output, data);
     }
 
     #[test]

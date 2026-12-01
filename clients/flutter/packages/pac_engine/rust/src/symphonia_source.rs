@@ -1,9 +1,9 @@
 //! Symphonia-backed streaming decoder adapter for PAC.
 //!
 //! Decoder and demuxer work runs on a PAC producer thread. Decoded samples are
-//! normalized to signed 32-bit little-endian interleaved PCM. Integer sources
-//! are extended to 32-bit without losing integer sample precision; floating
-//! sources are quantized to signed 32-bit PCM by Symphonia's sample converter.
+//! retained at the narrowest supported integer precision (16, packed 24 or 32
+//! bits). Symphonia's decoded i32 samples are left-aligned, so the adapter packs
+//! them without a float round-trip or loss of source integer precision.
 
 use crate::source::{PcmSource, PcmSourceError};
 use crate::{ChannelLayout, PcmFormat, SampleEncoding};
@@ -116,7 +116,14 @@ impl SymphoniaPcmReader {
         let pending_capacity = max_packet_frames
             .checked_mul(channel_count)
             .ok_or_else(|| "decoder sample buffer size overflow".to_string())?;
-        let pcm_format = PcmFormat::new(sample_rate, channel_layout, SampleEncoding::PcmS32Le)
+        let source_bits = audio_params.bits_per_sample.unwrap_or(32);
+        let output_encoding = match source_bits {
+            1..=16 => SampleEncoding::PcmS16Le,
+            17..=24 => SampleEncoding::Pcm24LePacked,
+            25..=32 => SampleEncoding::PcmS32Le,
+            bits => return Err(format!("PAC does not support {bits}-bit decoded integer PCM.")),
+        };
+        let pcm_format = PcmFormat::new(sample_rate, channel_layout, output_encoding)
             .map_err(|error| error.to_string())?;
         let mut codec_registry = CodecRegistry::new();
         symphonia::default::register_enabled_codecs(&mut codec_registry);
@@ -345,8 +352,26 @@ impl PcmSource for SymphoniaPcmReader {
                     .iter()
                     .enumerate()
                 {
-                    let byte_start = output_start + index * 4;
-                    destination[byte_start..byte_start + 4].copy_from_slice(&sample.to_le_bytes());
+                    match self.pcm_format.encoding {
+                        SampleEncoding::PcmS16Le => {
+                            let value = (*sample >> 16) as i16;
+                            let byte_start = output_start + index * 2;
+                            destination[byte_start..byte_start + 2]
+                                .copy_from_slice(&value.to_le_bytes());
+                        }
+                        SampleEncoding::Pcm24LePacked => {
+                            let value = *sample >> 8;
+                            let bytes = value.to_le_bytes();
+                            let byte_start = output_start + index * 3;
+                            destination[byte_start..byte_start + 3]
+                                .copy_from_slice(&bytes[..3]);
+                        }
+                        SampleEncoding::PcmS32Le => {
+                            let byte_start = output_start + index * 4;
+                            destination[byte_start..byte_start + 4]
+                                .copy_from_slice(&sample.to_le_bytes());
+                        }
+                    }
                 }
                 self.pending_offset += samples;
                 written_frames += frames;
