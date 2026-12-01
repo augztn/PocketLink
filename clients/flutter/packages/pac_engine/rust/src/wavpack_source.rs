@@ -890,16 +890,24 @@ mod tests {
         let flags = u32::from_le_bytes([bytes[24], bytes[25], bytes[26], bytes[27]]);
         assert_ne!(flags & WAVPACK_DSD_FLAG, 0);
 
-        let mut source = WavpackPcmSource::open(Cursor::new(bytes)).unwrap();
-        assert_eq!(source.format().encoding, SampleEncoding::PcmS32Le);
-        assert_eq!(source.format().sample_rate_hz, 44_100);
-        assert_eq!(source.total_frames(), 32);
-        assert!(source.seek_frame(1).is_err());
+        let mut uninterrupted = WavpackPcmSource::open(Cursor::new(bytes.clone())).unwrap();
+        assert_eq!(uninterrupted.format().encoding, SampleEncoding::PcmS32Le);
+        assert_eq!(uninterrupted.format().sample_rate_hz, 44_100);
+        assert_eq!(uninterrupted.total_frames(), 32);
 
-        let frame_bytes = source.format().bytes_per_frame().unwrap();
-        let mut output = vec![0u8; 128 * frame_bytes];
-        assert_eq!(source.read_frames(&mut output).unwrap(), 32);
-        assert_eq!(source.read_frames(&mut output).unwrap(), 0);
+        let frame_bytes = uninterrupted.format().bytes_per_frame().unwrap();
+        let mut reference = vec![0u8; 32 * frame_bytes];
+        assert_eq!(uninterrupted.read_frames(&mut reference).unwrap(), 32);
+        assert_eq!(uninterrupted.read_frames(&mut reference).unwrap(), 0);
+
+        let mut seeked = WavpackPcmSource::open(Cursor::new(bytes)).unwrap();
+        seeked.seek_frame(1).unwrap();
+        assert_eq!(seeked.position_frames(), 1);
+        let mut after_seek = vec![0u8; 31 * frame_bytes];
+        assert_eq!(seeked.read_frames(&mut after_seek).unwrap(), 31);
+        assert_eq!(&after_seek, &reference[frame_bytes..]);
+        assert_eq!(seeked.read_frames(&mut after_seek).unwrap(), 0);
+        assert!(seeked.seek_frame(33).is_err());
     }
 
     #[test]
