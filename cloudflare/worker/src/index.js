@@ -7,7 +7,7 @@
 
 const TUNNEL_PATH = "/__pocketlink_tunnel";
 const MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
-const MAX_PENDING_REQUESTS = 24;
+const MAX_PENDING_REQUESTS = 12;
 const REQUEST_TIMEOUT_MS = 60_000;
 const RESPONSE_CHUNK_BYTES = 48 * 1024;
 const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
@@ -106,6 +106,7 @@ export class PocketLinkRelay {
     this.state = state;
     this.env = env;
     this.pending = new Map();
+    this.incoming = 0;
     const sessions = this.state.getWebSockets()
       .map((socket) => ({ socket, attachment: socket.deserializeAttachment() }))
       .filter((item) => item.attachment?.role === "host" && item.socket.readyState === WebSocket.OPEN)
@@ -125,27 +126,68 @@ export class PocketLinkRelay {
     if (!agent || agent.readyState !== WebSocket.OPEN) {
       return jsonError(503, "PocketLink host is offline. Start the host tunnel and retry.");
     }
-    if (this.pending.size >= MAX_PENDING_REQUESTS) {
+    if (this.pending.size + this.incoming >= MAX_PENDING_REQUESTS) {
       return jsonError(503, "PocketLink relay is busy. Retry shortly.");
     }
 
-    const declaredLength = Number(request.headers.get("content-length") || 0);
-    if (declaredLength > MAX_REQUEST_BODY_BYTES) {
-      return jsonError(413, "Request body exceeds the current 4 MiB relay limit.");
-    }
-
+    this.incoming += 1;
     let body = new Uint8Array(0);
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      try {
-        body = await readLimitedBody(request);
-      } catch (error) {
-        if (error instanceof RangeError) return jsonError(413, "Request body exceeds the current 4 MiB relay limit.");
-        return jsonError(400, "Could not read the request body.");
+    let id;
+    let headers;
+    let controllerRef;
+    let resolved = false;
+    let timer;
+    let resolveResponse;
+    let responsePromise;
+    let readable;
+    try {
+      const declaredLength = Number(request.headers.get("content-length") || 0);
+      if (declaredLength > MAX_REQUEST_BODY_BYTES) {
+        return jsonError(413, "Request body exceeds the current 4 MiB relay limit.");
       }
-    }
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        body = await readLimitedBody(request);
+      }
 
-    if (this.pending.size >= MAX_PENDING_REQUESTS) {
-      return jsonError(503, "PocketLink relay is busy. Retry shortly.");
+      id = crypto.randomUUID();
+      headers = sanitizeForwardedHeaders(request.headers);
+      controllerRef = { current: null };
+      responsePromise = new Promise((resolve) => { resolveResponse = resolve; });
+      readable = new ReadableStream({
+        start(controller) { controllerRef.current = controller; },
+        cancel: () => {
+          const entry = this.pending.get(id);
+          if (entry) {
+            clearTimeout(entry.timer);
+            this.pending.delete(id);
+            try { this.agent?.send(JSON.stringify({ type: "http_request_cancel", id })); } catch (_) {}
+          }
+        },
+      });
+
+      timer = setTimeout(() => {
+        const entry = this.pending.get(id);
+        if (!entry) return;
+        this.pending.delete(id);
+        if (!entry.resolved) {
+          entry.resolve(jsonError(504, "PocketLink host request timed out."));
+        } else {
+          try { entry.getController()?.error(new Error("PocketLink host request timed out.")); } catch (_) {}
+        }
+      }, REQUEST_TIMEOUT_MS);
+
+      this.pending.set(id, {
+        resolve: resolveResponse,
+        getController: () => controllerRef.current,
+        get resolved() { return resolved; },
+        set resolved(value) { resolved = value; },
+        timer,
+      });
+    } catch (error) {
+      if (error instanceof RangeError) return jsonError(413, "Request body exceeds the current 4 MiB relay limit.");
+      return jsonError(400, "Could not prepare the request for the PocketLink host.");
+    } finally {
+      this.incoming -= 1;
     }
 
     const id = crypto.randomUUID();
@@ -180,7 +222,6 @@ export class PocketLinkRelay {
 
     this.pending.set(id, {
       resolve: resolveResponse,
-      controller: controllerRef.current,
       getController: () => controllerRef.current,
       get resolved() { return resolved; },
       set resolved(value) { resolved = value; },
