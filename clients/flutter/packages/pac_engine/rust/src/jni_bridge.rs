@@ -1126,7 +1126,7 @@ mod dsdiff_jni_tests {
     }
 
     #[test]
-    fn dsdiff_native_source_emits_bounded_s32_pcm_and_reports_non_seekability() {
+    fn dsdiff_native_source_emits_bounded_s32_pcm_and_supports_fir_safe_seeking() {
         let reader: Box<dyn ReadSeek> = Box::new(Cursor::new(stereo_dsdiff()));
         let stream = DsdiffStream::open(reader).unwrap();
         let mut source =
@@ -1144,7 +1144,10 @@ mod dsdiff_jni_tests {
         assert_eq!(source.read_frames(&mut second).unwrap(), 2);
         assert_eq!(source.position_frames(), 4);
         assert_eq!(source.read_frames(&mut second).unwrap(), 0);
-        assert!(source.seek_frame(0).is_err());
+        source.seek_frame(1).unwrap();
+        assert_eq!(source.position_frames(), 1);
+        let mut sought = [0u8; 8];
+        assert_eq!(source.read_frames(&mut sought).unwrap(), 1);
     }
 
     #[test]
@@ -1160,7 +1163,10 @@ mod dsdiff_jni_tests {
         assert_eq!(source.read_frames(&mut pcm).unwrap(), 3);
         assert_eq!(source.position_frames(), 3);
         assert_eq!(source.read_frames(&mut pcm).unwrap(), 0);
-        assert!(source.seek_frame(0).is_err());
+        source.seek_frame(1).unwrap();
+        assert_eq!(source.position_frames(), 1);
+        let mut sought = [0u8; 8];
+        assert_eq!(source.read_frames(&mut sought).unwrap(), 1);
     }
 
     #[test]
