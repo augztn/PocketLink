@@ -304,6 +304,9 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
         _scannedDirectories = status.scannedDirectories;
         _skippedDirectories = status.skipped;
         _scanLocation = _indexLocation(status);
+        _indexScanning = status.isScanning;
+        // Existing indexed tracks are usable while the host reconciles new files.
+        _loading = false;
       });
 
       final wasScanning = status.isScanning;
