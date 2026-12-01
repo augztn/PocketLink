@@ -12,11 +12,19 @@ on:
     paths:
       - "clients/flutter/**"
       - "server/**"
+      - "docs/**"
+      - "LICENSE"
+      - "README.md"
+      - ".github/scripts/**"
       - ".github/workflows/flutter.yml"
   pull_request:
     paths:
       - "clients/flutter/**"
       - "server/**"
+      - "docs/**"
+      - "LICENSE"
+      - "README.md"
+      - ".github/scripts/**"
       - ".github/workflows/flutter.yml"
   workflow_dispatch:
   schedule:
@@ -31,6 +39,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  license-metadata:
+    name: Validate GPL project metadata and legal notices
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.ref }}
+      - name: Check first-party licence declarations and UI notices
+        run: python3 .github/scripts/check-license-policy.py
+
   refresh-pub-dependencies:
     name: Refresh and validate Flutter dependencies
     if: github.ref == 'refs/heads/testing-ground' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
