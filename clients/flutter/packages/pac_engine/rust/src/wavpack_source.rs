@@ -380,11 +380,11 @@ mod tests {
 
         assert_eq!(source.format().encoding, SampleEncoding::PcmS32Le);
         assert_eq!(source.format().sample_rate_hz, 44_100);
-        assert!(source.total_frames() > 0);
+        assert_eq!(source.total_frames(), 32);
 
         let frame_bytes = source.format().bytes_per_frame().unwrap();
         let mut output = vec![0u8; 128 * frame_bytes];
-        assert!(source.read_frames(&mut output).unwrap() > 0);
+        assert_eq!(source.read_frames(&mut output).unwrap(), 32);
     }
 
     #[test]
