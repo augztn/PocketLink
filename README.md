@@ -98,8 +98,8 @@ The Android storage and host integration is implemented in the local plugin at `
 
 PocketLink is created and maintained by [augztn](https://github.com/augztn).
 
-If PocketLink is useful to you, a mention of the project and a link to [this repository](https://github.com/augztn/PocketLink) are appreciated. This is a friendly request, not an additional condition of the MIT License.
+If PocketLink is useful to you, a mention of the project and a link to [this repository](https://github.com/augztn/PocketLink) are appreciated. This is a friendly request, not an additional condition of the licence.
 
 ## License
 
-PocketLink is licensed under the [MIT License](LICENSE).
+PocketLink's original first-party code is licensed under the GNU General Public License, version 3 only ([GPL-3.0-only](LICENSE)). Third-party components retain their respective licences; see their accompanying notices and package metadata.
