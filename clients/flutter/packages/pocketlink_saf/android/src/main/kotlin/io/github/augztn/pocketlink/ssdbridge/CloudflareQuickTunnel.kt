@@ -226,7 +226,7 @@ internal class CloudflareQuickTunnel(context: Context) {
 
 internal object CloudflareQuickTunnelProtocol {
     private val URL_PATTERN = Regex(
-        "https://[a-z0-9-]+\\.trycloudflare\\.com",
+        "https://[a-z0-9-]+\\.trycloudflare\\.com(?=$|[\\s/?:,.;)])",
         RegexOption.IGNORE_CASE
     )
 
