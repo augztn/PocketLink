@@ -221,8 +221,10 @@ class _AboutScreenState extends State<AboutScreen> {
                   children: [
                     ListTile(
                       leading: const Icon(Icons.person_outline_rounded),
-                      title: const Text('Developer'),
-                      subtitle: const Text('augztn · GitHub profile'),
+                      title: const Text('Creator & developer'),
+                      subtitle: const Text(
+                        'augztn (aka nightx24) · Original concept, product ideas and development',
+                      ),
                       trailing: const Icon(Icons.open_in_new_rounded, size: 18),
                       onTap: () => _openLink(context, _developerUrl),
                     ),
