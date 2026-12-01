@@ -100,7 +100,7 @@ The Android storage and host integration is implemented in the local plugin at `
 
 ## Using AI coding assistants
 
-PocketLink documentation is intended for both people and AI coding assistants. Start with this README, then provide [the Web UI guide](docs/WEB_UI.md), [the native API contract](docs/API_CONTRACT.md), and the relevant source files to your assistant. The documentation explains actual routes, architecture, constraints and known limitations; always verify proposed changes against the current implementation and tests.
+PocketLink documentation is intended for both people and AI coding assistants. Start with this README, then provide [the AI development guide](docs/AI_DEVELOPMENT_GUIDE.md), [the Web UI guide](docs/WEB_UI.md), [the native API contract](docs/API_CONTRACT.md), and the relevant source files to your assistant. The documentation explains actual routes, architecture, constraints and known limitations; always verify proposed changes against the current implementation and tests.
 
 ## Project principles
 
