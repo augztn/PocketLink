@@ -159,8 +159,7 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         lastError = null
         socket?.close(1000, "Stopped by PocketLink host")
         socket = null
-        calls.values.forEach { it.cancel() }
-        calls.clear()
+        cancelPendingCalls()
     }
 
     private fun connect(workerUrl: String, secret: String) {
@@ -300,8 +299,11 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
     }
 
     private fun cancelPendingCalls() {
+        cancelledRequests.addAll(activeRequests)
         calls.values.forEach { it.cancel() }
         calls.clear()
+        responseCredits.values.forEach { it.release() }
+        responseCredits.clear()
     }
 
     private fun cancelRequest(id: String) {
