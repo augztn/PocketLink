@@ -1,7 +1,8 @@
 use crate::{Error, Result};
 use std::{
     collections::BTreeMap,
-    ffi::{c_char, c_int, c_void, CStr, CString},
+    ffi::{c_int, c_void, CStr, CString},
+    os::raw::c_char,
     fmt,
     fs::File,
     io::{BufReader, Read, Seek, SeekFrom},
@@ -472,8 +473,8 @@ impl WavpackReader {
             Ok(r)
         };
         let mut v = check_and_get_binary(func)?;
-        let v_ptr = v.as_mut_ptr();
-        let name = char_ptr_to_cstring(v_ptr.cast())?;
+        let v_ptr = v.as_mut_ptr() as *mut c_char;
+        let name = char_ptr_to_cstring(v_ptr)?;
         let name_len = name.to_bytes_with_nul().len();
         Ok((name, v[name_len..].to_vec()))
     }
@@ -544,12 +545,12 @@ where
 
 fn check_and_get_binary<F>(mut func: F) -> Result<Vec<u8>>
 where
-    F: FnMut(*mut u8, i32) -> Result<i32>,
+    F: FnMut(*mut c_char, i32) -> Result<i32>,
 {
-    let nullptr = std::ptr::null::<u8>() as *mut u8;
+    let nullptr = std::ptr::null::<c_char>() as *mut c_char;
     let len = func(nullptr, 0)?;
     let mut buf = vec![0u8; len as usize];
-    let buf_ptr = buf.as_mut_ptr();
+    let buf_ptr = buf.as_mut_ptr() as *mut c_char;
     let n_len = func(buf_ptr, len)?;
     assert_eq!(len, n_len);
     Ok(buf)
@@ -559,7 +560,7 @@ fn char_ptr_to_cstring(src: *const c_char) -> Result<CString> {
     if src.is_null() {
         Err(Error::NullPointer)
     } else {
-        let cstr = unsafe { CStr::from_ptr(src) };
+        let cstr = unsafe { CStr::from_ptr(src.cast()) };
         Ok(cstr.to_owned())
     }
 }
