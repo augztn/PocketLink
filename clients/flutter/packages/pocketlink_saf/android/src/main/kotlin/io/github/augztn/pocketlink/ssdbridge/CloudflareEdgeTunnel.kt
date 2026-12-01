@@ -170,21 +170,52 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         socket?.cancel()
         socket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                if (!running) {
+                if (!running || socket !== webSocket) {
                     webSocket.close(1000, "Host stopped")
                     return
                 }
-                socket = webSocket
                 reconnectAttempt = 0
-                state = STATE_CONNECTED
+                state = STATE_CONNECTING
                 lastError = null
-                NativeDiagnostics.record(
-                    level = "INFO",
-                    category = "network",
-                    component = "cloudflare_tunnel",
-                    message = "Cloudflare Edge Bridge connected",
-                    fields = mapOf("worker" to workerUrl)
-                )
+
+                // A WebSocket handshake proves only that the Worker accepted the host.
+                // Verify the complete Worker -> host -> local API path before publishing the URL.
+                val healthRequest = Request.Builder().url("$workerUrl/health").get().build()
+                client.newCall(healthRequest).enqueue(object : okhttp3.Callback {
+                    override fun onFailure(call: okhttp3.Call, error: IOException) {
+                        if (!running || socket !== webSocket) return
+                        lastError = "Tunnel opened, but the PocketLink host health check failed: " +
+                            (error.message ?: "No response from the local API.")
+                        webSocket.close(1011, "Host health check failed")
+                    }
+
+                    override fun onResponse(call: okhttp3.Call, healthResponse: Response) {
+                        val healthy = healthResponse.use { result ->
+                            result.code == 200 && runCatching {
+                                val payload = JSONObject(result.body?.string().orEmpty())
+                                payload.optString("status") == "ok" &&
+                                    payload.optString("service") == "pocketlink-native"
+                            }.getOrDefault(false)
+                        }
+                        if (!running || socket !== webSocket) return
+                        if (!healthy) {
+                            lastError = "Cloudflare relay connected, but the PocketLink host API health check failed."
+                            webSocket.close(1011, "Host health check failed")
+                            return
+                        }
+
+                        reconnectAttempt = 0
+                        state = STATE_CONNECTED
+                        lastError = null
+                        NativeDiagnostics.record(
+                            level = "INFO",
+                            category = "network",
+                            component = "cloudflare_tunnel",
+                            message = "Cloudflare Edge Bridge passed end-to-end host health check",
+                            fields = mapOf("worker" to workerUrl)
+                        )
+                    }
+                })
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -205,13 +236,18 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                if (socket === webSocket) socket = null
+                if (socket !== webSocket) return
+                socket = null
                 cancelPendingCalls()
-                if (running) scheduleReconnect(workerUrl, secret, "Cloudflare socket closed ($code).")
+                if (running) {
+                    val detail = lastError ?: "Cloudflare socket closed ($code)."
+                    scheduleReconnect(workerUrl, secret, detail)
+                }
             }
 
             override fun onFailure(webSocket: WebSocket, error: Throwable, response: Response?) {
-                if (socket === webSocket) socket = null
+                if (socket !== webSocket) return
+                socket = null
                 cancelPendingCalls()
                 if (!running) return
                 val message = when (response?.code) {
