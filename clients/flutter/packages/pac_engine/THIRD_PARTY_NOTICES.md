@@ -80,3 +80,7 @@ The small synthetic APE/WAV comparison fixtures in `rust/tests/fixtures/ape/` an
 - Scope: the upstream `wavpack` wrapper crate is vendored under `rust/vendor/wavpack` with a minimal Android FFI pointer-type compatibility patch. The `wavpack-sys` 0.4.0 dependency remains an unmodified Cargo dependency and builds the BSD-licensed WavPack 5.6.0 C library.
 - Patch: binary tag callbacks use bindgen's `std::os::raw::c_char` ABI; the C-string bridge casts only the raw pointer type required by `std::ffi::CStr`, without changing the underlying bytes. No decoder behavior or C library source is changed.
 - License text: included at `rust/vendor/wavpack/LICENSE`; the bundled WavPack C library notice remains at `rust/licenses/wavpack-BSD-3-Clause.txt`.
+
+## Project licence boundary
+
+PAC's original first-party source is licensed under GPL-3.0-only. This does not relicense any third-party dependency. The notices and licence texts above remain applicable and must be preserved in source and binary distributions. Symphonia and symphonia-opus are MPL-2.0 components; rtrb and jni offer MIT OR Apache-2.0; ape-decoder offers MIT OR Apache-2.0; dst-decoder is Apache-2.0; and WavPack components are BSD-3-Clause. The project-level GPL-3.0-only grant applies to PocketLink's original work and any covered combined work only to the extent permitted by each upstream licence. Keep each upstream copyright and licence notice intact.
