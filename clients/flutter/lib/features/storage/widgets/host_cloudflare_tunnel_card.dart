@@ -45,15 +45,29 @@ class HostCloudflareTunnelCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final activeStatus = status['mode'] == null || status['mode'] == mode
-        ? status
-        : const <String, dynamic>{};
-    final state = activeStatus['state']?.toString() ?? 'STOPPED';
-    final connected = activeStatus['connected'] == true;
+    final activeMode = status['mode']?.toString();
+    final modeMismatch = activeMode != null && activeMode != mode;
+    final state = status['state']?.toString() ?? 'STOPPED';
+    final connected = status['connected'] == true;
     final connecting = state == 'CONNECTING';
-    final publicUrl = activeStatus['publicUrl']?.toString() ?? '';
-    final error = activeStatus['lastError']?.toString();
+    final running = status['running'] == true;
+    final publicUrl = modeMismatch ? '' : status['publicUrl']?.toString() ?? '';
+    final error = status['lastError']?.toString();
     final quick = mode == 'quick';
+    final activeModeLabel = activeMode == 'quick' ? 'Quick' : 'Permanent';
+    final stateLabel = modeMismatch
+        ? running
+            ? '$activeModeLabel active'
+            : state == 'ERROR'
+                ? '$activeModeLabel error'
+                : '$activeModeLabel stopped'
+        : connected
+            ? 'Connected'
+            : connecting
+                ? 'Connecting'
+                : state == 'ERROR'
+                    ? 'Error'
+                    : 'Stopped';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -82,8 +96,12 @@ class HostCloudflareTunnelCard extends StatelessWidget {
                 ),
               ),
               _StateLabel(
-                label: connected ? 'Connected' : connecting ? 'Connecting' : state == 'ERROR' ? 'Error' : 'Stopped',
-                color: connected ? colors.primary : state == 'ERROR' ? colors.error : colors.onSurfaceVariant,
+                label: stateLabel,
+                color: running && modeMismatch || connected
+                    ? colors.primary
+                    : state == 'ERROR'
+                        ? colors.error
+                        : colors.onSurfaceVariant,
               ),
             ],
           ),
@@ -191,9 +209,22 @@ class HostCloudflareTunnelCard extends StatelessWidget {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: busy ? null : (connected || connecting ? onStop : onStart),
-                  icon: Icon(connected || connecting ? Icons.stop_rounded : Icons.play_arrow_rounded, size: 18),
-                  label: Text(connected || connecting ? 'Stop tunnel' : 'Start tunnel'),
+                  onPressed: busy ? null : (modeMismatch ? onStart : connected || connecting ? onStop : onStart),
+                  icon: Icon(
+                    modeMismatch
+                        ? Icons.swap_horiz_rounded
+                        : connected || connecting
+                            ? Icons.stop_rounded
+                            : Icons.play_arrow_rounded,
+                    size: 18,
+                  ),
+                  label: Text(
+                    modeMismatch
+                        ? 'Switch to ${quick ? 'Quick' : 'Permanent'} Connect'
+                        : connected || connecting
+                            ? 'Stop tunnel'
+                            : 'Start tunnel',
+                  ),
                 ),
               ),
               if (publicUrl.isNotEmpty) ...[
