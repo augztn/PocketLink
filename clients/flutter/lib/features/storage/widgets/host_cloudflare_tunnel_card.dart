@@ -68,7 +68,7 @@ class HostCloudflareTunnelCard extends StatelessWidget {
                     Text('Cloudflare remote access',
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 2),
-                    Text('Secure HTTPS access without router port forwarding.',
+                    Text('Optional remote access. Tailscale remains the default connection.',
                         style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
                   ],
                 ),
