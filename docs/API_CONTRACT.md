@@ -55,7 +55,7 @@ This document describes the native Android implementation in `clients/flutter/pa
 | POST | `/api/index/scan` | — | Request a full index refresh |
 | GET | `/api/index/media` | Query: `category` (`music`, `video`, `photo`), optional `q`, `limit`, `offset` | Search indexed media metadata |
 | GET | `/api/index/files` | Query: optional `q`, `limit`, `offset` | Search indexed files and folders |
-| POST | `/api/diagnostics/browser` | JSON: `{event}` | Record an allow-listed browser navigation event without storing paths, credentials, or search terms |
+| POST | `/api/diagnostics/browser` | JSON: `{event}` | Record allow-listed browser navigation and operation events without storing paths, credentials, or search terms |
 
 ## Response shapes
 
