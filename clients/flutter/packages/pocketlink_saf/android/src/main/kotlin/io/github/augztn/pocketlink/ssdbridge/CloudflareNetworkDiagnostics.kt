@@ -49,8 +49,8 @@ internal object CloudflareNetworkDiagnostics {
             message = "Android network and device snapshot",
             fields = mapOf(
                 "snapshot_reason" to reason,
-                "wifi_available" to hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
-                "cellular_available" to hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+                "wifi_connected" to hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+                "cellular_connected" to hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
                 "ethernet_available" to hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
                 "vpn_active" to (activeCapabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true),
                 "active_transport" to transport,
