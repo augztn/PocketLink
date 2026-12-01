@@ -28,7 +28,7 @@ After deployment, copy the `workers.dev` URL printed by Wrangler into PocketLink
 - Request bodies are currently limited to 4 MiB because the current host WebSocket protocol sends each request body in a single frame. Large uploads are not yet supported through this relay.
 - Up to 8 HTTP requests may be in flight per host connection.
 - A host request has a 60-second idle timeout; active response streams extend the deadline as chunks arrive.
-- Responses are streamed in 48 KiB chunks.
+- Responses are streamed in 48 KiB chunks with one-chunk-at-a-time browser-demand flow control.
 - The relay is not a file store. All data remains on the Android host.
 
 Do not expose this URL or tunnel secret publicly. The HTTPS endpoint is reachable from the internet; the PocketLink server's Basic Authentication remains required for API and file operations. Use a long, unique server password and keep the host Android device updated.
