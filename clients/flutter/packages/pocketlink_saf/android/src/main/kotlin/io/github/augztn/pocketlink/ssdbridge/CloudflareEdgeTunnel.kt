@@ -97,7 +97,7 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
     fun saveConfig(workerUrl: String, secret: String, autoStart: Boolean, mode: String): Map<String, Any> {
         require(mode == MODE_PERMANENT || mode == MODE_QUICK) { "Choose Permanent Connect or Quick Connect." }
         val normalized = if (workerUrl.isBlank()) "" else CloudflareTunnelProtocol.normalizeWorkerUrl(workerUrl)
-        val cleanSecret = secret.trim()
+        val cleanSecret = if (mode == MODE_PERMANENT) secret.trim() else ""
         if (cleanSecret.isNotEmpty()) {
             require(cleanSecret.length in MIN_SECRET_LENGTH..MAX_SECRET_LENGTH) {
                 "Tunnel secret must be 32–256 characters. Generate one in PocketLink."
