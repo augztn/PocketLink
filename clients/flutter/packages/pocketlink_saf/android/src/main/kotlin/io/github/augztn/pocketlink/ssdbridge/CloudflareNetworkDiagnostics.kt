@@ -57,7 +57,7 @@ internal object CloudflareNetworkDiagnostics {
                 "active_has_internet_capability" to (activeCapabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true),
                 "active_network_validated" to (activeCapabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true),
                 "active_captive_portal" to (activeCapabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL) == true),
-                "active_dns_server_count" to (activeLinkProperties?.dnsServers?.size ?: 0),
+                "active_dns_record_count" to (activeLinkProperties?.dnsServers?.size ?: 0),
                 "private_dns_mode" to privateDnsMode,
                 "device_manufacturer" to Build.MANUFACTURER,
                 "device_model" to Build.MODEL,
