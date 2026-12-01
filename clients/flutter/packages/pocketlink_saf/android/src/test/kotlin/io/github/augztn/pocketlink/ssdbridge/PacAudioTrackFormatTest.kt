@@ -51,7 +51,7 @@ class PacAudioTrackFormatTest {
     @Test
     fun rejectsUnsupportedChannelLayoutsAndSampleRates() {
         assertThrows(IllegalArgumentException::class.java) {
-            PacAudioTrackFormat.resolve(48_000, 6, 4, 35)
+            PacAudioTrackFormat.resolve(48_000, 4, 4, 35)
         }
         assertThrows(IllegalArgumentException::class.java) {
             PacAudioTrackFormat.resolve(7_999, 2, 4, 35)

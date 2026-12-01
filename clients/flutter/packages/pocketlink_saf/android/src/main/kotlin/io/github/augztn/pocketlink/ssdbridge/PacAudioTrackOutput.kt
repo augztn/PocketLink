@@ -332,8 +332,8 @@ internal object PacAudioTrackFormat {
         require(sampleRateHz in 8_000..384_000) {
             "PAC output sample rate is outside the supported range."
         }
-        require(channelCount == 1 || channelCount == 2) {
-            "PAC AudioTrack currently supports mono and stereo output only."
+        require(channelCount == 1 || channelCount == 2 || channelCount == 6 || channelCount == 8) {
+            "PAC AudioTrack supports mono, stereo, 5.1 and 7.1 output only."
         }
         val (encoding, bytesPerSample, requiresFloatConversion) = when (encodingCode) {
             2 -> Triple(AudioFormat.ENCODING_PCM_16BIT, 2, false)
@@ -352,10 +352,12 @@ internal object PacAudioTrackFormat {
         return PacAudioTrackConfig(
             sampleRateHz = sampleRateHz,
             channelCount = channelCount,
-            channelMask = if (channelCount == 1) {
-                AudioFormat.CHANNEL_OUT_MONO
-            } else {
-                AudioFormat.CHANNEL_OUT_STEREO
+            channelMask = when (channelCount) {
+                1 -> AudioFormat.CHANNEL_OUT_MONO
+                2 -> AudioFormat.CHANNEL_OUT_STEREO
+                6 -> AudioFormat.CHANNEL_OUT_5POINT1
+                8 -> AudioFormat.CHANNEL_OUT_7POINT1_SURROUND
+                else -> error("Unsupported PAC channel layout.")
             },
             encoding = encoding,
             bytesPerSample = bytesPerSample,

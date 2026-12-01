@@ -12,13 +12,13 @@ PAC is the native decoding and output path for eligible local audio queues on An
 - Symphonia 0.6.1 formats/codecs enabled by the crate, including WAV/AIFF demuxing, FLAC, ALAC, AAC, ADPCM, MPEG audio, Vorbis, Opus, CAF, ISO/MP4, Matroska/WebM and Ogg.
 - Dedicated WAV and AIFF readers preserve supported 16-, packed 24- and 32-bit integer PCM.
 - Monkey's Audio (APE) streaming decode with integer PCM output and sample seeking.
-- WavPack integer PCM streaming decode, source-depth-aware S16/S24/S32 output, and seeking. Hybrid files without their correction stream fail closed rather than silently playing lossy base data.
+- WavPack integer PCM streaming decode, source-depth-aware S16/S24/S32 output, and seeking. Mono/stereo/5.1/7.1 channel layouts are wired through the production Android AudioTrack session. Hybrid files without their correction stream fail closed rather than silently playing lossy base data.
 - WavPack DSD-flagged input is decoded through the PAC DSD-to-PCM path. This is not native DSD output.
 - DSF and DSDIFF/DFF parsing and bounded streaming for uncompressed DSD.
 - DSDIFF DST frame indexing, frame decoding and optional DSTC CRC verification.
 - Streaming DSD-to-PCM FIR conversion for DSF, uncompressed DSDIFF and DST-backed DSDIFF.
 
-Codec support means the source implementation exists; it does not imply every codec profile, channel layout, sample depth or damaged-file variant has been validated. The Android DSD PCM bridge currently accepts mono and stereo. CI downloads the CC0 synthetic DST feature corpus, extracts stereo and six-channel compressed DSDIFF tracks, and creates independent uncompressed DSDIFF references with the GPL-2.0-or-later pysacd utility in a temporary test-only virtual environment. PAC decodes every DST frame and compares the resulting PCM sample-for-sample with the independent DSD reference; embedded DSTC CRCs are also checked wherever the extracted track contains them. The GPL utility is not a Cargo dependency, is not linked or packaged, and is not used at runtime. These are synthetic conformance signals, not recordings from a commercial disc.
+Codec support means the source implementation exists; it does not imply every codec profile, channel layout, sample depth or damaged-file variant has been validated. The Android DSD PCM bridge currently accepts mono and stereo; multichannel WavPack integer PCM is supported for 5.1 and 7.1 output. CI downloads the CC0 synthetic DST feature corpus, extracts stereo and six-channel compressed DSDIFF tracks, and creates independent uncompressed DSDIFF references with the GPL-2.0-or-later pysacd utility in a temporary test-only virtual environment. PAC decodes every DST frame and compares the resulting PCM sample-for-sample with the independent DSD reference; embedded DSTC CRCs are also checked wherever the extracted track contains them. The GPL utility is not a Cargo dependency, is not linked or packaged, and is not used at runtime. These are synthetic conformance signals, not recordings from a commercial disc.
 
 ### Android/JNI playback
 
