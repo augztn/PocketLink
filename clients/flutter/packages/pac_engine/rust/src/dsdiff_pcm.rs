@@ -147,10 +147,8 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
                     .ok()
                     .and_then(|count| count.checked_mul(frames_per_dst_frame))
                     .ok_or(DsdiffPcmError::InvalidChunkCapacity)?;
-                Some(
-                    usize::try_from(total_frames)
-                        .map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?,
-                )
+                Some(usize::try_from(total_frames)
+                    .map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?)
             },
         };
 
@@ -667,10 +665,7 @@ mod tests {
                 .seek_to_output_frame(seek_frame)
                 .expect("PAC must reconstruct DST decoder and FIR state for seeking");
             let mut sought_samples = Vec::new();
-            while let Some(block) = sought
-                .read_next()
-                .expect("PAC must decode the DST seek tail")
-            {
+            while let Some(block) = sought.read_next().expect("PAC must decode the DST seek tail") {
                 sought_samples.extend_from_slice(&block.samples);
             }
             let seek_sample = usize::try_from(seek_frame)
