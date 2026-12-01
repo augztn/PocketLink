@@ -136,12 +136,13 @@ impl<R: Read + Seek> DsfPcmReader<R> {
             return Err(DsfPcmError::InvalidChunkCapacity);
         }
         let bytes_per_channel = read / channels;
-        for byte_index in 0..bytes_per_channel {
-            for channel in 0..channels {
+        for (byte_index, interleaved_frame) in self.interleaved_scratch[..read]
+            .chunks_exact_mut(channels)
+            .enumerate()
+        {
+            for (channel, output_byte) in interleaved_frame.iter_mut().enumerate() {
                 let source_index = channel * bytes_per_channel + byte_index;
-                let destination_index = byte_index * channels + channel;
-                self.interleaved_scratch[destination_index] =
-                    self.raw_scratch[source_index].reverse_bits();
+                *output_byte = self.raw_scratch[source_index].reverse_bits();
             }
         }
 

@@ -272,7 +272,10 @@ impl<R: Read + Seek> DsfStream<R> {
             });
         }
 
-        for channel in 0..usize::from(self.info.channels) {
+        for (channel, channel_output) in output[..required]
+            .chunks_exact_mut(bytes_per_channel)
+            .enumerate()
+        {
             let block_number = block_index
                 .checked_mul(u64::from(self.info.channels))
                 .and_then(|base| base.checked_add(channel as u64))
@@ -286,9 +289,7 @@ impl<R: Read + Seek> DsfStream<R> {
                 .checked_add(relative_offset)
                 .ok_or(DsfStreamError::SizeOverflow)?;
             self.reader.seek(SeekFrom::Start(absolute_offset))?;
-            let start = channel * bytes_per_channel;
-            self.reader
-                .read_exact(&mut output[start..start + bytes_per_channel])?;
+            self.reader.read_exact(channel_output)?;
         }
 
         Ok(required)
