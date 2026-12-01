@@ -109,6 +109,7 @@ jobs:
     timeout-minutes: 20
     env:
       CARGO_TERM_COLOR: always
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     defaults:
       run:
         working-directory: clients/flutter/packages/pac_engine/rust
@@ -300,6 +301,8 @@ jobs:
     name: Android APK Build
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     defaults:
       run:
         working-directory: clients/flutter
