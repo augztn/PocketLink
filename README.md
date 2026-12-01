@@ -4,7 +4,7 @@
 
 PocketLink is an Android-first, self-hosted file and media app. It combines a Flutter interface with a native Android host, so one app can make your device's storage available to your other trusted devices—without Termux, Python, or a separately managed server.
 
-Browse files, work with USB/SSD storage, and play your original media over a private connection.
+Browse files, work with USB/SSD storage, and play your original media over a private connection. A same-origin browser interface provides access to the host's core file, media, search and download workflows.
 
 ## What PocketLink does
 
@@ -29,6 +29,10 @@ PocketLink is designed around a simple rule: features and settings should repres
 The host runs inside PocketLink's native Android component. You do not need to maintain a separate terminal session or install a Python server.
 
 > **Development status:** PocketLink is actively developed. Features, platform support and setup flows may change. This repository is the source code; check the latest releases and project notes before relying on it for important data.
+
+## Browser interface
+
+Open the host address in a browser to use the built-in PocketLink web interface. Sign in with the native server credentials to access Overview, Files, Photos, Music, Videos, Documents, Search, URL downloads and read-only Host status. The browser uses the same authenticated native API as the Flutter client; it is not a second backend. See the [Web UI guide](docs/WEB_UI.md) for the feature map, architecture, security model, limitations and extension instructions.
 
 ## Storage
 
@@ -94,6 +98,10 @@ The Android storage and host integration is implemented in the local plugin at `
 | `cloudflare/worker` | Cloudflare Worker and Durable Object HTTPS relay |
 | `.github/workflows` | Continuous integration and build workflows |
 
+## Using AI coding assistants
+
+PocketLink documentation is intended for both people and AI coding assistants. Start with this README, then provide [the Web UI guide](docs/WEB_UI.md), [the native API contract](docs/API_CONTRACT.md), and the relevant source files to your assistant. The documentation explains actual routes, architecture, constraints and known limitations; always verify proposed changes against the current implementation and tests.
+
 ## Project principles
 
 - Keep file access predictable and scoped to explicitly granted storage.
@@ -104,7 +112,7 @@ The Android storage and host integration is implemented in the local plugin at `
 
 ## Credits
 
-PocketLink is created and maintained by [augztn](https://github.com/augztn).
+PocketLink is created and maintained by **augztn (aka nightx24)**, including the original app concept, product ideas, development and feature direction. GitHub: [augztn](https://github.com/augztn).
 
 If PocketLink is useful to you, a mention of the project and a link to [this repository](https://github.com/augztn/PocketLink) are appreciated. This is a friendly request, not an additional condition of the licence.
 
