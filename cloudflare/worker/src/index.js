@@ -130,10 +130,11 @@ export class PocketLinkRelay {
       return jsonError(503, "PocketLink relay is busy. Retry shortly.");
     }
 
+    // Reserve capacity before reading the body. Concurrent requests otherwise
+    // all pass the pending-map check and can buffer far beyond the intended cap.
     this.incoming += 1;
     let body = new Uint8Array(0);
     let id;
-    let headers;
     let controllerRef;
     let resolved = false;
     let timer;
@@ -150,7 +151,7 @@ export class PocketLinkRelay {
       }
 
       id = crypto.randomUUID();
-      headers = sanitizeForwardedHeaders(request.headers);
+      const headers = sanitizeForwardedHeaders(request.headers);
       controllerRef = { current: null };
       responsePromise = new Promise((resolve) => { resolveResponse = resolve; });
       readable = new ReadableStream({
@@ -160,7 +161,7 @@ export class PocketLinkRelay {
           if (entry) {
             clearTimeout(entry.timer);
             this.pending.delete(id);
-            try { this.agent?.send(JSON.stringify({ type: "http_request_cancel", id })); } catch (_) {}
+            try { agent.send(JSON.stringify({ type: "http_request_cancel", id })); } catch (_) {}
           }
         },
       });
@@ -184,56 +185,25 @@ export class PocketLinkRelay {
         timer,
       });
     } catch (error) {
+      if (id) {
+        const entry = this.pending.get(id);
+        if (entry) {
+          clearTimeout(entry.timer);
+          this.pending.delete(id);
+        }
+      }
       if (error instanceof RangeError) return jsonError(413, "Request body exceeds the current 4 MiB relay limit.");
       return jsonError(400, "Could not prepare the request for the PocketLink host.");
     } finally {
       this.incoming -= 1;
     }
 
-    const id = crypto.randomUUID();
-    const headers = sanitizeForwardedHeaders(request.headers);
-    const controllerRef = { current: null };
-    let resolved = false;
-    let timer;
-    let resolveResponse;
-    const responsePromise = new Promise((resolve) => { resolveResponse = resolve; });
-    const readable = new ReadableStream({
-      start(controller) { controllerRef.current = controller; },
-      cancel: () => {
-        const entry = this.pending.get(id);
-        if (entry) {
-          clearTimeout(entry.timer);
-          this.pending.delete(id);
-          try { this.agent?.send(JSON.stringify({ type: "http_request_cancel", id })); } catch (_) {}
-        }
-      },
-    });
-
-    timer = setTimeout(() => {
-      const entry = this.pending.get(id);
-      if (!entry) return;
-      this.pending.delete(id);
-      if (!entry.resolved) {
-        entry.resolve(jsonError(504, "PocketLink host request timed out."));
-      } else {
-        try { entry.controller.error(new Error("PocketLink host request timed out.")); } catch (_) {}
-      }
-    }, REQUEST_TIMEOUT_MS);
-
-    this.pending.set(id, {
-      resolve: resolveResponse,
-      getController: () => controllerRef.current,
-      get resolved() { return resolved; },
-      set resolved(value) { resolved = value; },
-      timer,
-    });
-
     const frame = {
       type: "http_request",
       id,
       method: request.method,
       path: url.pathname + url.search,
-      headers: Object.fromEntries(headers.entries()),
+      headers: Object.fromEntries(sanitizeForwardedHeaders(request.headers).entries()),
       body_b64: body.byteLength ? bytesToBase64(body) : "",
     };
 
@@ -246,14 +216,12 @@ export class PocketLinkRelay {
     }
 
     const response = await responsePromise;
-    // The host response is streamed into this controller after response headers arrive.
     if (response instanceof Response) return response;
-    const bodyAllowed = ![204, 205, 304].includes(response.status);
-    if (!bodyAllowed) {
-      try { controllerRef.current?.close(); } catch (_) {}
-      return new Response(null, { status: response.status, headers: response.headers });
+    if (![204, 205, 304].includes(response.status)) {
+      return new Response(readable, { status: response.status, headers: response.headers });
     }
-    return new Response(readable, { status: response.status, headers: response.headers });
+    try { controllerRef.current?.close(); } catch (_) {}
+    return new Response(null, { status: response.status, headers: response.headers });
   }
 
   acceptHost(request) {
