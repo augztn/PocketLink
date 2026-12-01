@@ -895,7 +895,69 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 #[cfg(test)]
 mod dsdiff_jni_tests {
     use super::*;
-    use std::io::Cursor;
+    use std::cell::RefCell;
+    use std::io::{Cursor, Read, Seek, SeekFrom, Write};
+    use std::rc::Rc;
+    use wavpack::{WavpackWrite, WavpackWriter};
+
+    #[derive(Clone, Default)]
+    struct SharedWavpackBuffer(Rc<RefCell<Cursor<Vec<u8>>>>);
+
+    impl SharedWavpackBuffer {
+        fn snapshot(&self) -> Vec<u8> {
+            self.0.borrow().get_ref().clone()
+        }
+    }
+
+    impl Read for SharedWavpackBuffer {
+        fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+            self.0.borrow_mut().read(buffer)
+        }
+    }
+
+    impl Write for SharedWavpackBuffer {
+        fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+            self.0.borrow_mut().write(buffer)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            self.0.borrow_mut().flush()
+        }
+    }
+
+    impl Seek for SharedWavpackBuffer {
+        fn seek(&mut self, position: SeekFrom) -> std::io::Result<u64> {
+            self.0.borrow_mut().seek(position)
+        }
+    }
+
+    impl WavpackWrite for SharedWavpackBuffer {}
+
+    fn encoded_wavpack(samples: &[i32], dsd: bool) -> Vec<u8> {
+        let buffer = SharedWavpackBuffer::default();
+        {
+            let mut builder = WavpackWriter::with_writer(buffer.clone());
+            builder = if dsd {
+                builder
+                    .add_bytes_per_sample(1)
+                    .add_bits_per_sample(8)
+                    .add_num_channels(2)
+                    .add_channel_mask(3)
+                    .add_sample_rate(352_800)
+                    .add_qmode(0x20)
+            } else {
+                builder
+                    .add_bytes_per_sample(2)
+                    .add_bits_per_sample(16)
+                    .add_num_channels(2)
+                    .add_channel_mask(3)
+                    .add_sample_rate(44_100)
+            };
+            let mut input = samples.to_vec();
+            builder.build().unwrap().pack_samples(&mut input).unwrap();
+        }
+        buffer.snapshot()
+    }
 
     fn chunk(id: &[u8; 4], payload: &[u8], output: &mut Vec<u8>) {
         output.extend_from_slice(id);
@@ -991,6 +1053,48 @@ mod dsdiff_jni_tests {
         file.extend_from_slice(b"DSD ");
         file.extend_from_slice(&body);
         file
+    }
+
+    #[test]
+    fn wavpack_signature_dispatch_uses_integer_pcm_for_regular_files() {
+        let samples = [0, 16_384, -16_384, 32_767, -32_768, 8_192];
+        let bytes = encoded_wavpack(&samples, false);
+        let mut source = open_decoder(Cursor::new(bytes)).unwrap();
+        assert!(matches!(source, DecoderSource::Wavpack(_)));
+        assert_eq!(source.format().sample_rate_hz, 44_100);
+        assert_eq!(source.format().encoding, SampleEncoding::PcmS16Le);
+        assert_eq!(source.total_frames(), 3);
+
+        let mut pcm = [0u8; 12];
+        assert_eq!(source.read_frames(&mut pcm).unwrap(), 3);
+        for (index, sample) in samples.iter().enumerate() {
+            assert_eq!(
+                &pcm[index * 2..index * 2 + 2],
+                &(*sample as i16).to_le_bytes()
+            );
+        }
+    }
+
+    #[test]
+    fn wavpack_dsd_defaults_to_pcm_and_only_uses_dop_when_requested() {
+        let samples: Vec<i32> = (0..512)
+            .map(|index| if index % 2 == 0 { 0xAA } else { 0x55 })
+            .collect();
+        let bytes = encoded_wavpack(&samples, true);
+
+        let mut pcm_source = open_decoder(Cursor::new(bytes.clone())).unwrap();
+        assert!(matches!(pcm_source, DecoderSource::Wavpack(_)));
+        assert_eq!(pcm_source.format().sample_rate_hz, 44_100);
+        assert_eq!(pcm_source.format().encoding, SampleEncoding::PcmS32Le);
+        assert_eq!(pcm_source.total_frames(), 32);
+        let mut pcm = vec![0u8; 32 * 2 * 4];
+        assert_eq!(pcm_source.read_frames(&mut pcm).unwrap(), 32);
+
+        let dop_source = open_dop_decoder(Cursor::new(bytes)).unwrap();
+        assert!(matches!(dop_source, DecoderSource::Dop(_)));
+        assert_eq!(dop_source.format().sample_rate_hz, 176_400);
+        assert_eq!(dop_source.format().encoding, SampleEncoding::Pcm24LePacked);
+        assert_eq!(dop_source.total_frames(), 128);
     }
 
     #[test]
