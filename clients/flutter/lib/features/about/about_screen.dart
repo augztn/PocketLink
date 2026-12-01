@@ -241,7 +241,7 @@ class _AboutScreenState extends State<AboutScreen> {
                       subtitle: const Text('GNU General Public License, version 3'),
                       trailing: const Icon(Icons.open_in_new_rounded, size: 18),
                       onTap: () => _openLink(
-                        context, '$_sourceUrl/blob/feature/cloudflare-implementation/LICENSE',
+                        context, 'https://www.gnu.org/licenses/gpl-3.0.txt',
                       ),
                     ),
                     const Divider(height: 1, indent: 56),
