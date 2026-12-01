@@ -2,6 +2,14 @@
 
 PocketLink's Cloudflare Edge Bridge exposes the native Android host through an HTTPS Worker without opening an inbound port on the user's router or installing a native `cloudflared` binary on Android.
 
+## Connection methods and defaults
+
+- **Tailscale is the default connection method.** Its existing private-network setup and behaviour remain unchanged.
+- **Cloudflare Permanent Connect is optional.** It uses the deployed PocketLink Worker and Durable Object relay described below.
+- **Cloudflare Quick Connect is not implemented yet.** It must use a real, running Cloudflare Quick Tunnel and publish only the hostname returned by that process after an end-to-end health check. A fabricated `trycloudflare.com` hostname is not a valid implementation.
+
+Starting, stopping or configuring either Cloudflare mode must not stop, reset or reconfigure Tailscale. All methods use the same PocketLink server authentication; the native server password remains required for client access.
+
 ## Architecture
 
 1. The Android host runs the native PocketLink API on loopback port 8000.
@@ -72,6 +80,7 @@ The relay uses a SQLite-backed Durable Object, which is available on Cloudflare 
 - Each Worker deployment currently supports one active PocketLink host connection. Deploy a separate Worker for each host device; a second host connecting to the same Worker replaces the first host session.
 - The relay does not provide user identity, file storage, or a separate authorization layer. It forwards requests to the existing PocketLink API.
 - A Worker deployment is required. The app does not create Cloudflare resources automatically because that would require a Cloudflare account API token and explicit account authorization.
+- Quick Connect requires a separate Android-compatible `cloudflared` runtime. It must be packaged and tested for supported Android ABIs and Android 11+ before the mode can be exposed in the UI. Cloudflare Quick Tunnels are temporary, have no uptime guarantee, change hostname on restart, cap at 200 in-flight requests, and do not support Server-Sent Events.
 
 ## Troubleshooting
 
