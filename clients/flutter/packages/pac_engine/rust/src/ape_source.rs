@@ -66,7 +66,9 @@ impl<R: Read + Seek> ApePcmSource<R> {
             .map_err(|error| PcmSourceError::Decode(format!("APE frame {frame_index}: {error}")))?;
         if self.info.bits_per_sample == 8 {
             let mut converted = Vec::with_capacity(
-                pcm.len().checked_mul(2).ok_or(PcmSourceError::OffsetOverflow)?,
+                pcm.len()
+                    .checked_mul(2)
+                    .ok_or(PcmSourceError::OffsetOverflow)?,
             );
             for sample in pcm {
                 let signed = (i16::from(sample) - 128) << 8;
@@ -125,8 +127,8 @@ impl<R: Read + Seek> PcmSource for ApePcmSource<R> {
             return Ok(());
         }
         let blocks_per_frame = u64::from(self.info.blocks_per_frame);
-        let frame_index = u32::try_from(frame / blocks_per_frame)
-            .map_err(|_| PcmSourceError::OffsetOverflow)?;
+        let frame_index =
+            u32::try_from(frame / blocks_per_frame).map_err(|_| PcmSourceError::OffsetOverflow)?;
         let skip_frames = frame % blocks_per_frame;
         self.current_frame = self.decode_frame(frame_index)?;
         let frame_bytes = self
@@ -137,7 +139,9 @@ impl<R: Read + Seek> PcmSource for ApePcmSource<R> {
             .ok()
             .and_then(|frames| frames.checked_mul(frame_bytes))
             .filter(|offset| *offset <= self.current_frame.len())
-            .ok_or_else(|| PcmSourceError::Decode("APE seek offset exceeds decoded frame.".into()))?;
+            .ok_or_else(|| {
+                PcmSourceError::Decode("APE seek offset exceeds decoded frame.".into())
+            })?;
         self.next_frame_index = frame_index + 1;
         Ok(())
     }
@@ -158,9 +162,7 @@ impl<R: Read + Seek> PcmSource for ApePcmSource<R> {
         let requested_frames = destination.len() / frame_bytes;
         let mut written_frames = 0usize;
         while written_frames < requested_frames {
-            if self.current_frame_offset >= self.current_frame.len()
-                && !self.load_next_frame()?
-            {
+            if self.current_frame_offset >= self.current_frame.len() && !self.load_next_frame()? {
                 break;
             }
             let available_frames =
@@ -172,9 +174,8 @@ impl<R: Read + Seek> PcmSource for ApePcmSource<R> {
             let destination_start = written_frames * frame_bytes;
             let destination_end = destination_start + copy_bytes;
             let source_end = self.current_frame_offset + copy_bytes;
-            destination[destination_start..destination_end].copy_from_slice(
-                &self.current_frame[self.current_frame_offset..source_end],
-            );
+            destination[destination_start..destination_end]
+                .copy_from_slice(&self.current_frame[self.current_frame_offset..source_end]);
             self.current_frame_offset = source_end;
             written_frames += copy_frames;
         }

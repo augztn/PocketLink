@@ -819,7 +819,8 @@ mod dsdiff_jni_tests {
         assert_eq!(source.read_frames(&mut pcm).unwrap(), 588);
         assert_eq!(source.position_frames(), 588);
         assert_eq!(source.read_frames(&mut pcm).unwrap(), 0);
-    } 
+    }
+
     #[test]
     fn ape_signature_dispatch_streams_bit_exact_pcm_and_supports_sample_seek() {
         const APE: &[u8] = include_bytes!("../tests/fixtures/ape/short_16s_c2000.ape");
