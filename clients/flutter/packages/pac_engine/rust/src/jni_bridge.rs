@@ -388,7 +388,12 @@ fn has_ape_signature<R: Read + Seek>(reader: &mut R) -> Result<bool, String> {
             | (u32::from(id3_header[7] & 0x7f) << 14)
             | (u32::from(id3_header[8] & 0x7f) << 7)
             | u32::from(id3_header[9] & 0x7f);
-        u64::from(size) + if id3_header[5] & (1 << 4) != 0 { 20 } else { 10 }
+        u64::from(size)
+            + if id3_header[5] & (1 << 4) != 0 {
+                20
+            } else {
+                10
+            }
     } else {
         0
     };
@@ -869,14 +874,16 @@ mod dsdiff_jni_tests {
         assert_eq!(source.format().encoding, SampleEncoding::PcmS16Le);
         assert_eq!(source.total_frames(), (expected.len() / 4) as u64);
         let mut decoded = vec![0u8; expected.len()];
-        assert_eq!(source.read_frames(&mut decoded).unwrap(), expected.len() / 4);
+        assert_eq!(
+            source.read_frames(&mut decoded).unwrap(),
+            expected.len() / 4
+        );
         assert_eq!(decoded, expected);
         source.seek_frame(37).unwrap();
         let mut seeked = [0u8; 40];
         assert_eq!(source.read_frames(&mut seeked).unwrap(), 10);
         assert_eq!(&seeked, &expected[37 * 4..47 * 4]);
     }
-
 }
 
 #[cfg(test)]
