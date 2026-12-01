@@ -25,6 +25,7 @@ test("forwarded request headers remove hop-by-hop and client-IP spoofing headers
   assert.equal(result.get("range"), "bytes=0-1023");
   assert.equal(result.has("host"), false);
   assert.equal(result.has("connection"), false);
+  assert.equal(result.has("x-hop-private"), false);
   assert.equal(result.has("x-forwarded-for"), false);
   assert.equal(result.has("cf-connecting-ip"), false);
   assert.equal(result.has("x-pocketlink-tunnel-key"), false);
