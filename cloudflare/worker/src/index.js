@@ -306,6 +306,7 @@ export class PocketLinkRelay {
       const current = this.pending.get(id);
       if (!current) return;
       this.pending.delete(id);
+      try { this.agent?.send(JSON.stringify({ type: "http_request_cancel", id })); } catch (_) {}
       if (!current.resolved) {
         current.resolve(jsonError(504, "PocketLink host request timed out."));
       } else {
@@ -342,10 +343,13 @@ export class PocketLinkRelay {
     }
 
     if (message.type === "http_response_chunk") {
-      if (!entry.resolved || typeof message.data_b64 !== "string") return;
+      if (!entry.resolved || !entry.creditOutstanding || typeof message.data_b64 !== "string") return;
       try {
         const bytes = base64ToBytes(message.data_b64);
-        if (bytes.byteLength > RESPONSE_CHUNK_BYTES) throw new Error("Oversized response frame");
+        if (bytes.byteLength === 0 || bytes.byteLength > RESPONSE_CHUNK_BYTES) {
+          throw new Error("Invalid response frame size");
+        }
+        entry.creditOutstanding = false;
         entry.getController()?.enqueue(bytes);
         this.refreshPendingTimeout(id);
       } catch (_) {
