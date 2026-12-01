@@ -48,6 +48,7 @@ pub struct DsfPcmReader<R> {
     interleaved_scratch: Vec<u8>,
     output_sample_rate_hz: u32,
     channels: u16,
+    remaining_output_frames: usize,
     finished: bool,
 }
 
@@ -77,6 +78,9 @@ impl<R: Read + Seek> DsfPcmReader<R> {
         }
 
         let stream = DsdPcmStream::new(info.sample_rate_hz, info.channels, config, capacity)?;
+        let decimation = info.sample_rate_hz / config.output_sample_rate_hz;
+        let remaining_output_frames = usize::try_from(info.sample_count_per_channel / u64::from(decimation))
+            .map_err(|_| DsdPcmError::InvalidChunkCapacity)?;
         let mut raw_scratch = Vec::new();
         raw_scratch
             .try_reserve_exact(capacity)
@@ -96,6 +100,7 @@ impl<R: Read + Seek> DsfPcmReader<R> {
             interleaved_scratch,
             output_sample_rate_hz: config.output_sample_rate_hz,
             channels: info.channels,
+            remaining_output_frames,
             finished: false,
         })
     }
@@ -112,13 +117,29 @@ impl<R: Read + Seek> DsfPcmReader<R> {
         self.source.info()
     }
 
+    fn limit_output(&mut self, mut samples: Vec<f32>) -> Result<Vec<f32>, DsfPcmError> {
+        let channels = usize::from(self.channels);
+        if samples.len() % channels != 0 {
+            return Err(DsfPcmError::InvalidChunkCapacity);
+        }
+        let available_frames = samples.len() / channels;
+        let output_frames = available_frames.min(self.remaining_output_frames);
+        samples.truncate(
+            output_frames
+                .checked_mul(channels)
+                .ok_or(DsfPcmError::InvalidChunkCapacity)?,
+        );
+        self.remaining_output_frames -= output_frames;
+        Ok(samples)
+    }
+
     pub fn read_next(&mut self) -> Result<Option<DsdPcmBuffer>, DsfPcmError> {
         if self.finished {
             return Ok(None);
         }
 
         if self.block_index >= self.source.info().block_count {
-            let samples = self.stream.flush()?;
+            let samples = self.limit_output(self.stream.flush()?)?;
             self.finished = true;
             return Ok(Some(DsdPcmBuffer {
                 sample_rate_hz: self.output_sample_rate_hz,
@@ -159,10 +180,10 @@ impl<R: Read + Seek> DsfPcmReader<R> {
             .ok_or(DsfPcmError::InvalidChunkCapacity)?;
         let valid_bits = remaining_bits.min(block_bits);
         let valid_bits_last_byte = ((valid_bits - 1) % 8 + 1) as u8;
-        let samples = self.stream.process_chunk_with_valid_bits(
+        let samples = self.limit_output(self.stream.process_chunk_with_valid_bits(
             &self.interleaved_scratch[..read],
             valid_bits_last_byte,
-        )?;
+        )?)?;
         self.block_index += 1;
 
         Ok(Some(DsdPcmBuffer {
