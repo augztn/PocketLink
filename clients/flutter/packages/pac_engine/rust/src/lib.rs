@@ -13,6 +13,8 @@ pub mod dsd_container;
 pub mod dsd_pcm;
 pub mod dsdiff_pcm;
 pub mod dsdiff_stream;
+pub mod dsf_pcm;
+pub mod dsf_stream;
 pub mod dst_decode;
 pub mod format;
 pub mod jni_bridge;

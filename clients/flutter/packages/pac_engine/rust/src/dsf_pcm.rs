@@ -1,0 +1,255 @@
+//! Bounded sequential DSF-to-PCM reader.
+
+use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig, DsdPcmError, DsdPcmStream};
+use crate::dsf_stream::{DsfStream, DsfStreamError};
+use std::fmt;
+use std::io::{Read, Seek};
+
+#[derive(Debug)]
+pub enum DsfPcmError {
+    Source(DsfStreamError),
+    Pcm(DsdPcmError),
+    InvalidChunkCapacity,
+    AllocationFailed,
+}
+
+impl fmt::Display for DsfPcmError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Source(error) => write!(f, "DSF source failed: {error}"),
+            Self::Pcm(error) => write!(f, "DSF-to-PCM conversion failed: {error}"),
+            Self::InvalidChunkCapacity => write!(f, "DSF PCM chunk capacity is invalid"),
+            Self::AllocationFailed => write!(f, "could not allocate bounded DSF block buffers"),
+        }
+    }
+}
+
+impl std::error::Error for DsfPcmError {}
+
+impl From<DsfStreamError> for DsfPcmError {
+    fn from(error: DsfStreamError) -> Self {
+        Self::Source(error)
+    }
+}
+
+impl From<DsdPcmError> for DsfPcmError {
+    fn from(error: DsdPcmError) -> Self {
+        Self::Pcm(error)
+    }
+}
+
+/// Reads DSF channel blocks, interleaves channels and reverses DSF's LSB-first
+/// bit order before feeding the shared MSB-first DSD FIR converter.
+pub struct DsfPcmReader<R> {
+    source: DsfStream<R>,
+    stream: DsdPcmStream,
+    block_index: u64,
+    raw_scratch: Vec<u8>,
+    interleaved_scratch: Vec<u8>,
+    output_sample_rate_hz: u32,
+    channels: u16,
+    finished: bool,
+}
+
+impl<R: Read + Seek> DsfPcmReader<R> {
+    pub fn open(
+        reader: R,
+        config: DsdPcmConfig,
+        max_input_chunk_bytes: usize,
+    ) -> Result<Self, DsfPcmError> {
+        Self::from_stream(DsfStream::open(reader)?, config, max_input_chunk_bytes)
+    }
+
+    pub fn from_stream(
+        source: DsfStream<R>,
+        config: DsdPcmConfig,
+        max_input_chunk_bytes: usize,
+    ) -> Result<Self, DsfPcmError> {
+        let info = source.info().clone();
+        let channels = usize::from(info.channels);
+        let block_size = usize::try_from(info.block_size_per_channel)
+            .map_err(|_| DsfPcmError::InvalidChunkCapacity)?;
+        let capacity = block_size
+            .checked_mul(channels)
+            .ok_or(DsfPcmError::InvalidChunkCapacity)?;
+        if channels == 0 || capacity == 0 || capacity > max_input_chunk_bytes {
+            return Err(DsfPcmError::InvalidChunkCapacity);
+        }
+
+        let stream = DsdPcmStream::new(
+            info.sample_rate_hz,
+            info.channels,
+            config,
+            capacity,
+        )?;
+        let mut raw_scratch = Vec::new();
+        raw_scratch
+            .try_reserve_exact(capacity)
+            .map_err(|_| DsfPcmError::AllocationFailed)?;
+        raw_scratch.resize(capacity, 0);
+        let mut interleaved_scratch = Vec::new();
+        interleaved_scratch
+            .try_reserve_exact(capacity)
+            .map_err(|_| DsfPcmError::AllocationFailed)?;
+        interleaved_scratch.resize(capacity, 0);
+
+        Ok(Self {
+            source,
+            stream,
+            block_index: 0,
+            raw_scratch,
+            interleaved_scratch,
+            output_sample_rate_hz: config.output_sample_rate_hz,
+            channels: info.channels,
+            finished: false,
+        })
+    }
+
+    pub fn sample_rate_hz(&self) -> u32 {
+        self.output_sample_rate_hz
+    }
+
+    pub fn channels(&self) -> u16 {
+        self.channels
+    }
+
+    pub fn info(&self) -> &crate::dsf_stream::DsfStreamInfo {
+        self.source.info()
+    }
+
+    pub fn read_next(&mut self) -> Result<Option<DsdPcmBuffer>, DsfPcmError> {
+        if self.finished {
+            return Ok(None);
+        }
+
+        if self.block_index >= self.source.info().block_count {
+            let samples = self.stream.flush()?;
+            self.finished = true;
+            return Ok(Some(DsdPcmBuffer {
+                sample_rate_hz: self.output_sample_rate_hz,
+                channels: self.channels,
+                samples,
+            }));
+        }
+
+        let read = self
+            .source
+            .read_block_into(self.block_index, &mut self.raw_scratch)?;
+        let channels = usize::from(self.channels);
+        if read == 0 || read % channels != 0 {
+            return Err(DsfPcmError::InvalidChunkCapacity);
+        }
+        let bytes_per_channel = read / channels;
+        for byte_index in 0..bytes_per_channel {
+            for channel in 0..channels {
+                let source_index = channel * bytes_per_channel + byte_index;
+                let destination_index = byte_index * channels + channel;
+                self.interleaved_scratch[destination_index] =
+                    self.raw_scratch[source_index].reverse_bits();
+            }
+        }
+
+        let info = self.source.info();
+        let block_bits = u64::from(info.block_size_per_channel)
+            .checked_mul(8)
+            .ok_or(DsfPcmError::InvalidChunkCapacity)?;
+        let first_bit = self
+            .block_index
+            .checked_mul(block_bits)
+            .ok_or(DsfPcmError::InvalidChunkCapacity)?;
+        let remaining_bits = info
+            .sample_count_per_channel
+            .checked_sub(first_bit)
+            .ok_or(DsfPcmError::InvalidChunkCapacity)?;
+        let valid_bits = remaining_bits.min(block_bits);
+        let valid_bits_last_byte = ((valid_bits - 1) % 8 + 1) as u8;
+        let samples = self.stream.process_chunk_with_valid_bits(
+            &self.interleaved_scratch[..read],
+            valid_bits_last_byte,
+        )?;
+        self.block_index += 1;
+
+        Ok(Some(DsdPcmBuffer {
+            sample_rate_hz: self.output_sample_rate_hz,
+            channels: self.channels,
+            samples,
+        }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    fn chunk(id: &[u8; 4], payload: &[u8], output: &mut Vec<u8>) {
+        output.extend_from_slice(id);
+        output.extend_from_slice(&((payload.len() as u64) + 12).to_le_bytes());
+        output.extend_from_slice(payload);
+    }
+
+    fn fixture(sample_count: u64, block_size: u32) -> Vec<u8> {
+        let blocks = (sample_count + u64::from(block_size) * 8 - 1)
+            / (u64::from(block_size) * 8);
+        let mut format = Vec::new();
+        format.extend_from_slice(&1u32.to_le_bytes());
+        format.extend_from_slice(&0u32.to_le_bytes());
+        format.extend_from_slice(&2u32.to_le_bytes());
+        format.extend_from_slice(&2u32.to_le_bytes());
+        format.extend_from_slice(&2_822_400u32.to_le_bytes());
+        format.extend_from_slice(&1u32.to_le_bytes());
+        format.extend_from_slice(&sample_count.to_le_bytes());
+        format.extend_from_slice(&block_size.to_le_bytes());
+        format.extend_from_slice(&0u32.to_le_bytes());
+
+        let mut body = Vec::new();
+        chunk(b"fmt ", &format, &mut body);
+        let mut data = Vec::new();
+        for _ in 0..blocks {
+            let start = data.len();
+            data.resize(start + block_size as usize, 0x96);
+            let start = data.len();
+            data.resize(start + block_size as usize, 0x69);
+        }
+        chunk(b"data", &data, &mut body);
+
+        let file_size = 28 + body.len() as u64;
+        let mut file = b"DSD ".to_vec();
+        file.extend_from_slice(&28u64.to_le_bytes());
+        file.extend_from_slice(&file_size.to_le_bytes());
+        file.extend_from_slice(&0u64.to_le_bytes());
+        file.extend_from_slice(&body);
+        file
+    }
+
+    #[test]
+    fn streams_dsf_blocks_with_channel_interleave_and_bit_order_conversion() {
+        let mut reader = DsfPcmReader::open(
+            Cursor::new(fixture(255, 4)),
+            DsdPcmConfig::new(44_100, 3),
+            8,
+        )
+        .unwrap();
+        let mut frames = 0;
+        while let Some(block) = reader.read_next().unwrap() {
+            assert_eq!(block.sample_rate_hz, 44_100);
+            assert_eq!(block.channels, 2);
+            frames += block.frames();
+        }
+        assert_eq!(frames, 3);
+        assert!(reader.read_next().unwrap().is_none());
+    }
+
+    #[test]
+    fn rejects_block_groups_larger_than_the_configured_input_buffer() {
+        let result = DsfPcmReader::open(
+            Cursor::new(fixture(255, 4)),
+            DsdPcmConfig::new(44_100, 3),
+            7,
+        );
+        assert!(matches!(
+            result,
+            Err(DsfPcmError::InvalidChunkCapacity)
+        ));
+    }
+}

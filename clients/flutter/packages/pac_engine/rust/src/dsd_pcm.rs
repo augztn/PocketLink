@@ -327,8 +327,21 @@ impl DsdPcmStream {
     /// Consume one channel-interleaved, MSB-first DSD chunk.
     /// Chunk boundaries may occur at any complete per-channel byte boundary.
     pub fn process_chunk(&mut self, data: &[u8]) -> Result<Vec<f32>, DsdPcmError> {
+        self.process_chunk_with_valid_bits(data, 8)
+    }
+
+    /// Consume channel-interleaved DSD where the final byte per channel may
+    /// contain fewer than eight valid sample bits (as in a padded DSF block).
+    pub fn process_chunk_with_valid_bits(
+        &mut self,
+        data: &[u8],
+        valid_bits_last_byte: u8,
+    ) -> Result<Vec<f32>, DsdPcmError> {
         if self.finalized {
             return Err(DsdPcmError::StreamFinalized);
+        }
+        if !(1..=8).contains(&valid_bits_last_byte) {
+            return Err(DsdPcmError::InvalidStreamConfiguration);
         }
         if data.len() > self.max_input_chunk_bytes {
             return Err(DsdPcmError::InputChunkTooLarge {
@@ -339,10 +352,17 @@ impl DsdPcmStream {
         if data.len() % self.channels != 0 {
             return Err(DsdPcmError::InvalidContainerLayout);
         }
-        let bit_frames = u64::try_from(data.len() / self.channels)
-            .map_err(|_| DsdPcmError::SizeOverflow)?
-            .checked_mul(8)
-            .ok_or(DsdPcmError::SizeOverflow)?;
+
+        let byte_frames = data.len() / self.channels;
+        let bit_frames = if byte_frames == 0 {
+            0
+        } else {
+            u64::try_from(byte_frames - 1)
+                .map_err(|_| DsdPcmError::SizeOverflow)?
+                .checked_mul(8)
+                .and_then(|bits| bits.checked_add(u64::from(valid_bits_last_byte)))
+                .ok_or(DsdPcmError::SizeOverflow)?
+        };
         let end_bit = self
             .input_bits
             .checked_add(bit_frames)
@@ -369,8 +389,13 @@ impl DsdPcmStream {
             .ok_or(DsdPcmError::SizeOverflow)?;
         let mut output = Vec::with_capacity(capacity);
 
-        for byte_frame in data.chunks_exact(self.channels) {
-            for bit in 0..8 {
+        for (frame_index, byte_frame) in data.chunks_exact(self.channels).enumerate() {
+            let valid_bits = if frame_index + 1 == byte_frames {
+                valid_bits_last_byte
+            } else {
+                8
+            };
+            for bit in 0..valid_bits {
                 for (channel, byte) in byte_frame.iter().enumerate() {
                     let value = if byte & (1 << (7 - bit)) != 0 {
                         1.0
