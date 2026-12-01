@@ -946,7 +946,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
         return -1;
     }
     with_decoder(&mut env, handle, |decoder| {
-        let format = decoder.source.format();
         let output_format = decoder.plan.output_format;
         let frame_bytes = output_format
             .bytes_per_frame()
