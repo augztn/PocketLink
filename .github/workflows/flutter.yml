@@ -25,6 +25,7 @@ on:
       - "docs/**"
       - "LICENSE"
       - "README.md"
+      - "THIRD_PARTY_NOTICES.md"
       - ".github/scripts/**"
       - ".github/workflows/flutter.yml"
   workflow_dispatch:
