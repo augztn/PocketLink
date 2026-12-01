@@ -25,11 +25,11 @@ The intended workflow is:
 | --- | --- | --- |
 | Overview | Shows device, internal-storage, battery, index and removable-volume summaries; links to common views | `GET /api/system/telemetry`, `GET /api/storage/volumes`, `GET /api/index/status` |
 | Files | Lists internal and available SAF volumes; folder navigation, breadcrumbs, local folder filtering, sequential uploads with byte progress, download, preview, create folder, rename and delete | `/api/files/*`, `/api/storage/*`, `GET /api/storage/volumes` |
-| Photos | Browses up to 40 indexed photo items and previews the first 12 supported images per view | `GET /api/index/media?category=photo`, file download/stream routes |
-| Music | Browses indexed audio items and plays selected tracks | `GET /api/index/media?category=music`, file stream routes |
-| Videos | Browses indexed video items and plays selected videos | `GET /api/index/media?category=video`, file stream routes |
-| Documents | Searches indexed files for common document extensions and downloads matches | `GET /api/index/files`, file download routes |
-| Search | Searches indexed files and folders across indexed storage | `GET /api/index/files?q=...` |
+| Photos | Browses indexed photo items in 40-item pages and previews the first 12 supported images per view | `GET /api/index/media?category=photo`, file download/stream routes |
+| Music | Browses indexed audio items in 40-item pages and plays selected tracks | `GET /api/index/media?category=music`, file stream routes |
+| Videos | Browses indexed video items in 40-item pages and plays selected videos | `GET /api/index/media?category=video`, file stream routes |
+| Documents | Searches indexed files in 100-item pages for common document extensions and downloads matches | `GET /api/index/files`, file download routes |
+| Search | Searches indexed files and folders in 100-item pages across indexed storage | `GET /api/index/files?q=...` |
 | URL downloads | Adds a URL for the host to fetch and manages queued, active, paused, completed, failed and cancelled jobs | `/api/downloads` |
 | Host status | Displays device telemetry, storage volumes and index status; requests a media/file index scan | `/api/system/telemetry`, `/api/storage/volumes`, `/api/index/status`, `POST /api/index/scan` |
 
@@ -44,7 +44,7 @@ The browser is not yet a complete replacement for every Flutter screen. In parti
 - The browser does not yet synchronize Flutter photo favourites, music favourites, playlists, or photo people/location groupings.
 - Document preview is not implemented; document results can be downloaded.
 - Browser media preview currently fetches the selected source as a Blob before playback. It preserves original bytes and does not transcode, but buffers the selected file in browser memory. Very large media files may consume substantial browser memory. Authenticated byte-range playback in the browser is a future improvement.
-- Search is backed by the host index. It is not an unrestricted filesystem search and may not show results until an index scan has completed. The current browser search and document result views request at most 200 matches per query; pagination is not yet exposed.
+- Search is backed by the host index. It is not an unrestricted filesystem search and may not show results until an index scan has completed. The browser exposes Load more pagination: media requests 40 items per page; file search and document search request 100 items per page. The API supports offsets and the browser stops when a page contains fewer than the requested page size.
 - The browser does not provide arbitrary shell access, copy/move operations, or offline cache management.
 
 Do not add a visual control for any of these until a real, supported API and behavior exist.
@@ -152,6 +152,8 @@ The browser sends only allow-listed navigation event names to authenticated `POS
 - `file_mutation_completed`
 - `file_mutation_failed`
 - `folder_created`
+- `index_page_requested`
+- `index_page_failed`
 
 The endpoint rejects arbitrary event names and does not accept a client-supplied message or arbitrary fields. Diagnostics must never contain user passwords, Basic authorization headers, Cloudflare secrets, tunnel URLs, file names, search queries, or private file paths.
 
