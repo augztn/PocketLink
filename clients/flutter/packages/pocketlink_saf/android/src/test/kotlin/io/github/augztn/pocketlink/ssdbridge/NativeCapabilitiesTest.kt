@@ -1,0 +1,49 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NativeCapabilitiesTest {
+    @Test
+    fun manifestDescribesOnlyImplementedApiGroups() {
+        val manifest = NativeCapabilities.manifest()
+        val capabilities = manifest.getJSONArray("capabilities")
+        val ids = (0 until capabilities.length()).map {
+            capabilities.getJSONObject(it).getString("id")
+        }
+
+        assertEquals(1, manifest.getInt("schema_version"))
+        assertEquals("/api", manifest.getString("api_base_path"))
+        assertEquals("legacy-unversioned", manifest.getString("api_versioning"))
+        assertEquals(
+            listOf(
+                "auth.check",
+                "storage.internal",
+                "storage.saf",
+                "media.metadata",
+                "media.index",
+                "downloads.host",
+                "system.telemetry",
+                "diagnostics.browser"
+            ),
+            ids
+        )
+        assertTrue((0 until capabilities.length()).all {
+            val capability = capabilities.getJSONObject(it)
+            capability.getBoolean("available") &&
+                capability.getJSONArray("operations").length() > 0
+        })
+    }
+
+    @Test
+    fun manifestDocumentsSafProviderAvailabilityConstraint() {
+        val capabilities = NativeCapabilities.manifest().getJSONArray("capabilities")
+        val saf = (0 until capabilities.length())
+            .map { capabilities.getJSONObject(it) }
+            .single { it.getString("id") == "storage.saf" }
+
+        assertTrue(saf.getString("note").contains("SAF"))
+        assertTrue(saf.getJSONArray("operations").toString().contains("/api/storage/volumes"))
+    }
+}
