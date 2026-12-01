@@ -70,6 +70,7 @@ pub struct DsdiffPcmReader<R> {
     converter: Converter,
     output_sample_rate_hz: u32,
     channels: u16,
+    remaining_output_frames: Option<usize>,
     finished: bool,
 }
 
@@ -92,6 +93,19 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
         if channels == 0 || max_input_chunk_bytes < channels {
             return Err(DsdiffPcmError::InvalidChunkCapacity);
         }
+
+        let remaining_output_frames = match info.compression {
+            DsdiffCompression::Dsd => {
+                let sample_count = info.sample_count_per_channel
+                    .ok_or(DsdiffPcmError::InvalidChunkCapacity)?;
+                let decimation = info.sample_rate_hz / config.output_sample_rate_hz;
+                Some(
+                    usize::try_from(sample_count / u64::from(decimation))
+                        .map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?,
+                )
+            }
+            DsdiffCompression::Dst => None,
+        };
 
         let converter = match info.compression {
             DsdiffCompression::Dsd => {
@@ -132,6 +146,7 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
             converter,
             output_sample_rate_hz: config.output_sample_rate_hz,
             channels: info.channels,
+            remaining_output_frames,
             finished: false,
         })
     }
@@ -146,6 +161,24 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
 
     pub fn info(&self) -> &crate::dsdiff_stream::DsdiffStreamInfo {
         self.source.info()
+    }
+
+    fn limit_output(&mut self, mut samples: Vec<f32>) -> Result<Vec<f32>, DsdiffPcmError> {
+        let Some(remaining_frames) = self.remaining_output_frames.as_mut() else {
+            return Ok(samples);
+        };
+        let channels = usize::from(self.channels);
+        if samples.len() % channels != 0 {
+            return Err(DsdiffPcmError::InvalidChunkCapacity);
+        }
+        let output_frames = (samples.len() / channels).min(*remaining_frames);
+        samples.truncate(
+            output_frames
+                .checked_mul(channels)
+                .ok_or(DsdiffPcmError::InvalidChunkCapacity)?,
+        );
+        *remaining_frames -= output_frames;
+        Ok(samples)
     }
 
     pub fn read_next(&mut self) -> Result<Option<DsdPcmBuffer>, DsdiffPcmError> {
@@ -197,6 +230,7 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
             }
         };
 
+        let samples = self.limit_output(samples)?;
         Ok(Some(DsdPcmBuffer {
             sample_rate_hz: self.output_sample_rate_hz,
             channels: self.channels,
