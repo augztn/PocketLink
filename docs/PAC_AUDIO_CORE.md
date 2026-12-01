@@ -39,6 +39,7 @@ Codec support means the source implementation exists; it does not imply every co
 
 - Stateless DoP pack/unpack helpers validate alternating 0x05/0xFA markers and packed S24 framing.
 - A stateful, allocation-free streaming DoP encoder now preserves marker phase across caller-sized blocks.
+- A dedicated DoP carrier-format type describes packed-S24 rates for DSD64 through DSD1024 without incorrectly applying the ordinary PCM 384 kHz ceiling.
 - DoP bytes are not yet routed to a physical output backend. Android AudioTrack is not treated as a bit-perfect DoP transport: the system mixer may alter the carrier, and Android 11's float fallback would destroy DoP marker framing.
 
 ## Not implemented / not verified
