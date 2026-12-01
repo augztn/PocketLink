@@ -125,7 +125,7 @@ impl<R: Read + Seek> DsdInput<R> {
                     .map_err(PcmSourceError::Decode)?;
                 reorder_dsd_pairs_for_dop(&mut output[..read], channels)?;
                 Ok(read)
-            },
+            }
             Self::DsdiffDst {
                 stream,
                 frame_index,
@@ -189,10 +189,7 @@ impl<R: Read + Seek> DsdInput<R> {
 /// Convert channel-interleaved DSD byte frames into the per-channel
 /// two-byte groups consumed by one DoP carrier frame. DSF's channel-block
 /// reader already performs this normalization.
-fn reorder_dsd_pairs_for_dop(
-    bytes: &mut [u8],
-    channels: usize,
-) -> Result<(), PcmSourceError> {
+fn reorder_dsd_pairs_for_dop(bytes: &mut [u8], channels: usize) -> Result<(), PcmSourceError> {
     if !(1..=8).contains(&channels) {
         return Err(PcmSourceError::Decode(
             "PAC DoP channel count is outside the supported range.".into(),
