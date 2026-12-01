@@ -391,12 +391,14 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Future<void> _startCloudflareTunnel() async {
     setState(() { _busy = true; _error = null; });
     try {
-      await _channel.invokeMapMethod<String, dynamic>('cloudflareSaveConfig', {
+      final saved = await _channel.invokeMapMethod<String, dynamic>('cloudflareSaveConfig', {
         'workerUrl': _cloudflareUrlController.text.trim(),
         'secret': _cloudflareSecretController.text,
         'autoStart': _cloudflareAutoStart,
         'mode': _cloudflareMode,
       });
+      _cloudflareSecretController.clear();
+      _cloudflareHasSecret = saved?['hasSecret'] == true;
       await _channel.invokeMethod<bool>('cloudflareStart');
       for (var attempt = 0; attempt < 30; attempt++) {
         await Future<void>.delayed(const Duration(milliseconds: 500));
