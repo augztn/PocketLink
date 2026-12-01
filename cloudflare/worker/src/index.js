@@ -127,8 +127,9 @@ export class PocketLinkRelay {
     // Reject anonymous API requests before buffering or relaying their bodies.
     // The Android API still verifies the actual Basic credentials.
     if (!publicShell && !request.headers.has("authorization")) {
-      return jsonError(401, "PocketLink credentials are required.")
-        .headers.set("www-authenticate", 'Basic realm="PocketLink"');
+      const unauthorized = jsonError(401, "PocketLink credentials are required.");
+      unauthorized.headers.set("www-authenticate", 'Basic realm="PocketLink"');
+      return unauthorized;
     }
     const agent = this.agent;
     if (!agent || agent.readyState !== WebSocket.OPEN) {
