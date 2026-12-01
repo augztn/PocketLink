@@ -39,27 +39,30 @@ Codec support means the source implementation exists; it does not imply every co
 
 - Stateless DoP pack/unpack helpers validate alternating 0x05/0xFA markers and packed S24 framing.
 - A stateful, allocation-free streaming DoP encoder now preserves marker phase across caller-sized blocks.
-- A dedicated DoP carrier-format type describes packed-S24 rates for DSD64 through DSD1024 without incorrectly applying the ordinary PCM 384 kHz ceiling.
-- DoP bytes are not yet routed to a physical output backend. Android AudioTrack is not treated as a bit-perfect DoP transport: the system mixer may alter the carrier, and Android 11's float fallback would destroy DoP marker framing.
+- Dedicated streaming DoP sources now cover DSD-flagged WavPack, DSF, and DSDIFF/DFF in both uncompressed DSD and DST-compressed forms. DSF LSB-first bytes are bit-reversed; DSDIFF and decoded DST bytes remain MSB-first. Marker phase is retained across bounded reads.
+- Android 14+ DoP output uses the Android-managed USB AudioTrack route only when the user has configured an exact USB `AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT` profile matching carrier sample rate, channel mask, channel count and packed-S24 encoding. PAC only attempts DoP for a matching configured profile; unsupported containers, mismatched profiles and unsupported carrier rates fall back to PAC DSD-to-PCM.
+- The current Android output ceiling supports DSD64 and DSD128 DoP carriers (176.4 kHz and 352.8 kHz). Higher-rate DoP carriers are rejected by the current AudioTrack format contract.
+- Android documents BIT_PERFECT as bypassing mixing, volume adjustment and audio effects and sending data unchanged to the HAL/USB device. This is a framework-level contract, not physical DAC verification: https://developer.android.com/media/platform/improve-audio-playback.
 
 ## Not implemented / not verified
 
 - Direct USB UAC1/UAC2/UAC3 output, USB permission/ownership, descriptor and clock negotiation, isochronous transfer scheduling, feedback pacing, detach recovery and DAC hardware volume.
 - Native DSD output and physical DAC verification.
-- DoP transport to a direct USB backend.
-- A genuine, redistribution-cleared compressed DST test fixture and reference-output comparison.
-- A genuine external WavPack DSD fixture/reference comparison.
+- Native DSD transport. Android's documented BIT_PERFECT path supports DSD-over-PCM; it does not implement native DSD.
+- A redistribution-cleared WavPack DSD recording/reference fixture. The current WavPack DSD/DoP tests use generated fixtures.
 - Multichannel DSF/DSDIFF DSD playback through the current Android JNI output path.
 - Seeking within DSF/DSDIFF DSD streams; the current DSD PCM stream path is sequential.
-- PAC's Rust format-planning/DSP/resampling pipeline is not yet connected to the production JNI-to-AudioTrack path. The current production path emits the decoder's negotiated PCM directly.
+- The production JNI decoder handle now executes a validated RAW `FormatPlan` through `PcmProcessingPipeline`, preserving source PCM bytes. Adaptive/Custom resampling and encoding conversion are not yet selected from Android output capabilities or exposed as playback settings. The separate Rust SPSC producer-worker scheduler remains a tested primitive rather than the production scheduler.
 - PAC-owned gapless transitions and a PAC-native queue clock. MPV currently supplies queue timing and track transitions.
 - Physical-device validation of long playback, background recovery, DAC detach/reconnect, USB DAC formats, DoP or native DSD.
 
 ## Direct USB architecture and licensing
 
-Direct USB must be a separate backend from AudioTrack. USB Audio Class playback uses isochronous transfers and asynchronous devices may require feedback-paced scheduling; a device list or Android mixer capability report is not evidence of direct USB ownership or bit-perfect delivery. Android's USB Audio documentation describes the class transport and its isochronous behavior: https://source.android.com/docs/core/audio/usb.
+Android 14+ provides an Android-managed DoP-over-PCM route through `AudioMixerAttributes`. When an app's AudioTrack format matches the preferred USB mixer profile, Android attaches playback to that output stream. With `BIT_PERFECT`, Android documents that no mixing, volume adjustment or audio effect is applied and the data is sent as-is to the HAL and USB device. This is not a custom direct-USB backend and does not provide native DSD. See https://developer.android.com/media/platform/improve-audio-playback.
 
-AAudio is a separate Android-managed output candidate, not a direct USB driver. The NDK supports exclusive sharing mode and packed 24-bit PCM; an opened stream must be queried for its actual sharing mode, format, sample rate, channel count and routed device. Hardware-format and hardware-sample-rate queries are only available from API 34, so Android 11 cannot prove the hardware endpoint is consuming the requested DoP carrier unchanged. AAudio exclusive mode can be investigated for low-latency PCM and, on API 34+, guarded DoP experiments; it is not evidence of bit-perfect output and does not provide native DSD. See https://developer.android.com/ndk/guides/audio/aaudio/aaudio and https://developer.android.com/ndk/reference/group/audio.
+A separate direct USB backend remains necessary for native DSD or transports not supported by Android's managed mixer path. USB Audio Class playback uses isochronous transfers and asynchronous devices may require feedback-paced scheduling; a device list or Android mixer capability report is not evidence of direct USB ownership. Android's USB Audio documentation describes the class transport and its isochronous behavior: https://source.android.com/docs/core/audio/usb.
+
+AAudio remains a separate Android-managed output candidate for low-latency PCM, not a direct USB driver and not the current DoP path. The NDK supports exclusive sharing mode and packed 24-bit PCM; an opened stream must be queried for its actual sharing mode, format, sample rate, channel count and routed device. AAudio does not provide native DSD. See https://developer.android.com/ndk/guides/audio/aaudio/aaudio and https://developer.android.com/ndk/reference/group/audio.
 
 The recently researched `usbdac-core` project exposes PCM, DoP and native DSD over usbfs, but its workspace manifest declares GPL-3.0-only. It is therefore not a dependency candidate for this MIT PAC crate without an explicit project licensing decision. PAC must use a separately licensed implementation or a clean-room transport built from the USB Audio Class specifications. Do not copy upstream source into PAC under the guise of reference use.
 
@@ -67,6 +70,6 @@ The recently researched `usbdac-core` project exposes PCM, DoP and native DSD ov
 
 1. Keep MPV fallback available until PAC local playback is repeatedly validated on Android 11 and later.
 2. Preserve source sample values and source precision where the selected output can represent them; report any platform conversion accurately.
-3. Never label Android-managed AudioTrack as bit-perfect or direct USB.
-4. Do not expose DoP/native DSD as working playback modes until a direct USB backend negotiates the actual DAC format and streams verified payloads.
+3. Describe DoP only as an Android-managed USB BIT_PERFECT mixer route when the exact configured profile is accepted; do not call it a custom direct-USB backend or claim physical DAC verification.
+4. Keep native DSD unavailable. It requires a separately implemented and physically validated transport; DoP support does not imply native DSD support.
 5. Run Rust tests, Flutter analysis/tests, Android APK/ABI builds and physical-device tests. A green CI build is not a substitute for DAC hardware validation.

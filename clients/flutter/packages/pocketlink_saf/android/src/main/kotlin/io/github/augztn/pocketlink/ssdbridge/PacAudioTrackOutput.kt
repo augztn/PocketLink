@@ -224,11 +224,18 @@ internal class PacAudioTrackOutput(
         check(
             format.sampleRate == config.sampleRateHz &&
                 format.channelCount == config.channelCount &&
+                format.channelMask == config.channelMask &&
                 format.encoding == AudioFormat.ENCODING_PCM_24BIT_PACKED
         ) {
             "The configured USB BIT_PERFECT profile does not match the DoP carrier format."
         }
-        check(manager.getSupportedMixerAttributes(device).any { it == preferred }) {
+        check(manager.getSupportedMixerAttributes(device).any { candidate ->
+            candidate.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT &&
+                candidate.format.sampleRate == config.sampleRateHz &&
+                candidate.format.channelCount == config.channelCount &&
+                candidate.format.channelMask == config.channelMask &&
+                candidate.format.encoding == AudioFormat.ENCODING_PCM_24BIT_PACKED
+        }) {
             "The USB DAC no longer advertises the configured BIT_PERFECT profile."
         }
         return device

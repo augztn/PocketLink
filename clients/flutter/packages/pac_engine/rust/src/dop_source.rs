@@ -7,10 +7,12 @@ use crate::dop::DopEncoder;
 use crate::dsdiff_stream::{DsdiffCompression, DsdiffStream};
 use crate::dsf_stream::DsfStream;
 use crate::source::{PcmSource, PcmSourceError};
+use crate::wavpack_source::WavpackDsdReader;
 use crate::{ChannelLayout, PcmFormat, SampleEncoding};
 use std::io::{Read, Seek};
 
 const MAX_DOP_FRAMES_PER_READ: usize = 4096;
+const MAX_WAVPACK_DOP_FRAMES_PER_READ: usize = 2048;
 
 enum DsdInput<R> {
     Dsf {
@@ -25,6 +27,9 @@ enum DsdInput<R> {
     Dsdiff {
         stream: DsdiffStream<R>,
         payload_offset: u64,
+    },
+    Wavpack {
+        reader: WavpackDsdReader,
     },
     DsdiffDst {
         stream: DsdiffStream<R>,
@@ -105,6 +110,9 @@ impl<R: Read + Seek> DsdInput<R> {
                     .ok_or(PcmSourceError::OffsetOverflow)?;
                 Ok(read)
             }
+            Self::Wavpack { reader } => reader
+                .read_dsd_bytes(output)
+                .map_err(PcmSourceError::Decode),
             Self::DsdiffDst {
                 stream,
                 frame_index,
@@ -173,6 +181,7 @@ pub struct DopPcmSource<R> {
     total_frames: u64,
     position_frames: u64,
     channels: usize,
+    max_frames_per_read: usize,
     encoder: DopEncoder,
     dsd_scratch: Vec<u8>,
 }
@@ -227,6 +236,43 @@ impl<R: Read + Seek> DopPcmSource<R> {
             total_frames,
             position_frames: 0,
             channels,
+            max_frames_per_read: MAX_DOP_FRAMES_PER_READ,
+            encoder: DopEncoder::new(channels, 0x05).map_err(|error| error.to_string())?,
+            dsd_scratch,
+        })
+    }
+
+    pub fn open_wavpack(reader: R) -> Result<Self, String>
+    where
+        R: Send + Sync + 'static,
+    {
+        let reader = WavpackDsdReader::open(reader)?;
+        let channels = reader.channels();
+        let layout = channel_layout(
+            u16::try_from(channels).map_err(|_| "WavPack DSD channel count is out of range.")?,
+        )?;
+        let sample_count = reader.total_dsd_bits_per_channel()?;
+        if sample_count % 16 != 0 {
+            return Err("WavPack DSD length is not aligned to complete DoP frames.".into());
+        }
+        let (format, total_frames) =
+            carrier_format(reader.dsd_sample_rate_hz(), sample_count, layout)?;
+        let scratch_len = MAX_WAVPACK_DOP_FRAMES_PER_READ
+            .checked_mul(channels)
+            .and_then(|value| value.checked_mul(2))
+            .ok_or("DoP scratch size overflow.")?;
+        let mut dsd_scratch = Vec::new();
+        dsd_scratch
+            .try_reserve_exact(scratch_len)
+            .map_err(|_| "Could not allocate the bounded DoP input buffer.")?;
+        dsd_scratch.resize(scratch_len, 0);
+        Ok(Self {
+            input: DsdInput::Wavpack { reader },
+            format,
+            total_frames,
+            position_frames: 0,
+            channels,
+            max_frames_per_read: MAX_WAVPACK_DOP_FRAMES_PER_READ,
             encoder: DopEncoder::new(channels, 0x05).map_err(|error| error.to_string())?,
             dsd_scratch,
         })
@@ -319,6 +365,7 @@ impl<R: Read + Seek> DopPcmSource<R> {
             total_frames,
             position_frames: 0,
             channels,
+            max_frames_per_read: MAX_DOP_FRAMES_PER_READ,
             encoder: DopEncoder::new(channels, 0x05).map_err(|error| error.to_string())?,
             dsd_scratch,
         })
@@ -364,7 +411,7 @@ impl<R: Read + Seek> PcmSource for DopPcmSource<R> {
             ));
         }
         let requested = (destination.len() / frame_bytes)
-            .min(MAX_DOP_FRAMES_PER_READ)
+            .min(self.max_frames_per_read)
             .min(usize::try_from(self.total_frames - self.position_frames).unwrap_or(usize::MAX));
         if requested == 0 {
             return Ok(0);

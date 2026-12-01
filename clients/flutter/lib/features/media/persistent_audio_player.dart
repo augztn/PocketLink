@@ -600,7 +600,9 @@ class PersistentAudioPlayer extends ChangeNotifier {
     try {
       var preferDop = false;
       final sourceIdentity = source.toLowerCase() + ' ' + item!.path.toLowerCase();
-      if (sourceIdentity.contains('.dsf') || sourceIdentity.contains('.dff')) {
+      if (sourceIdentity.contains('.dsf') ||
+          sourceIdentity.contains('.dff') ||
+          sourceIdentity.contains('.wv')) {
         final output = await AudioOutputStatus.read();
         final profile = output?.preferredMixerProfile;
         preferDop = output?.androidApi != null &&

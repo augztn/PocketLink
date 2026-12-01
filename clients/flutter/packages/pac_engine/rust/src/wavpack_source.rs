@@ -62,6 +62,7 @@ pub struct WavpackPcmSource {
     dsd_pending_offset_frames: usize,
     dsd_input_position: u64,
     dsd_total_input_frames: Option<u64>,
+    dsd_input_sample_rate_hz: Option<u32>,
     dsd_eof: bool,
     dsd_flushed: bool,
 }
@@ -143,6 +144,7 @@ impl WavpackPcmSource {
 
         let mut dsd_stream = None;
         let mut dsd_scratch_bytes = Vec::new();
+        let mut dsd_input_sample_rate_hz = None;
         let total_frames;
         let output_sample_rate_hz;
 
@@ -158,6 +160,7 @@ impl WavpackPcmSource {
             let input_sample_rate_hz = sample_rate_hz
                 .checked_mul(8)
                 .ok_or("WavPack DSD input sample rate overflow.")?;
+            dsd_input_sample_rate_hz = Some(input_sample_rate_hz);
             if input_sample_rate_hz > MAX_DSD_INPUT_RATE_HZ {
                 return Err(format!(
                     "WavPack DSD rate {input_sample_rate_hz} Hz exceeds PAC's supported DSD1024 input rate."
@@ -252,8 +255,35 @@ impl WavpackPcmSource {
             dsd_pending_offset_frames: 0,
             dsd_input_position: 0,
             dsd_total_input_frames: if is_dsd { total_input_frames } else { None },
+            dsd_input_sample_rate_hz,
             dsd_eof: false,
             dsd_flushed: false,
+        })
+    }
+
+    /// Consume this already-open DSD-flagged WavPack stream as native DSD bytes.
+    /// The ordinary PCM converter and its buffers are dropped; the underlying
+    /// libwavpack context and bounded decode scratch move into the DoP reader.
+    pub fn into_dsd_reader(self) -> Result<WavpackDsdReader, String> {
+        if self.dsd_stream.is_none() {
+            return Err("WavPack source is not DSD-flagged.".into());
+        }
+        let total_input_frames = self
+            .dsd_total_input_frames
+            .ok_or("WavPack DSD duration is unavailable for DoP output.")?;
+        if total_input_frames % 2 != 0 {
+            return Err("WavPack DSD length is not aligned to complete DoP frames.".into());
+        }
+        let dsd_sample_rate_hz = self
+            .dsd_input_sample_rate_hz
+            .ok_or("WavPack DSD sample rate is unavailable.")?;
+        Ok(WavpackDsdReader {
+            reader: self.reader,
+            channels: self.channels,
+            dsd_sample_rate_hz,
+            total_input_frames,
+            position_input_frames: 0,
+            scratch: self.scratch,
         })
     }
 
@@ -515,6 +545,79 @@ impl PcmSource for WavpackPcmSource {
     }
 }
 
+/// Sequential native-DSD byte reader used by PAC's DoP carrier source.
+pub struct WavpackDsdReader {
+    reader: WavpackReader,
+    channels: usize,
+    dsd_sample_rate_hz: u32,
+    total_input_frames: u64,
+    position_input_frames: u64,
+    scratch: Vec<i32>,
+}
+
+// SAFETY: As with WavpackPcmSource, the libwavpack context owns a boxed
+// Send + Sync input callback and is only accessed under PAC's JNI map mutex.
+unsafe impl Send for WavpackDsdReader {}
+
+impl WavpackDsdReader {
+    pub fn open<R: Read + Seek + Send + Sync + 'static>(source: R) -> Result<Self, String> {
+        WavpackPcmSource::open(source)?.into_dsd_reader()
+    }
+
+    pub fn channels(&self) -> usize {
+        self.channels
+    }
+
+    pub fn dsd_sample_rate_hz(&self) -> u32 {
+        self.dsd_sample_rate_hz
+    }
+
+    pub fn total_dsd_bits_per_channel(&self) -> Result<u64, String> {
+        self.total_input_frames
+            .checked_mul(8)
+            .ok_or_else(|| "WavPack DSD duration overflow.".into())
+    }
+
+    pub fn read_dsd_bytes(&mut self, destination: &mut [u8]) -> Result<usize, String> {
+        if destination.len() % self.channels != 0 {
+            return Err("WavPack DSD output buffer is not channel-frame aligned.".into());
+        }
+        let requested_frames = (destination.len() / self.channels).min(DECODE_CHUNK_FRAMES);
+        let remaining = usize::try_from(self.total_input_frames - self.position_input_frames)
+            .unwrap_or(usize::MAX);
+        let request_frames = requested_frames.min(remaining);
+        if request_frames == 0 {
+            return Ok(0);
+        }
+        let request_samples = request_frames
+            .checked_mul(self.channels)
+            .ok_or_else(|| "WavPack DSD sample count overflow.".to_string())?;
+        let frames_read = self
+            .reader
+            .unpack_samples(&mut self.scratch[..request_samples])
+            .map_err(|error| error.to_string())?;
+        let frames_read = usize::try_from(frames_read)
+            .map_err(|_| "WavPack DSD frame count is out of range.")?;
+        if frames_read > request_frames {
+            return Err("libwavpack returned more DSD frames than the supplied buffer.".into());
+        }
+        let bytes_read = frames_read
+            .checked_mul(self.channels)
+            .ok_or_else(|| "WavPack DSD byte count overflow.".to_string())?;
+        for (output, sample) in destination[..bytes_read]
+            .iter_mut()
+            .zip(self.scratch[..bytes_read].iter())
+        {
+            *output = *sample as u8;
+        }
+        self.position_input_frames = self
+            .position_input_frames
+            .checked_add(frames_read as u64)
+            .ok_or_else(|| "WavPack DSD position overflow.".to_string())?;
+        Ok(bytes_read)
+    }
+}
+
 fn read_wavpack_dsd_flag<R: Read + Seek>(reader: &mut R) -> Result<bool, String> {
     let position = reader
         .stream_position()
@@ -567,6 +670,7 @@ fn channel_layout(channels: i32, channel_mask: u32) -> Result<ChannelLayout, Str
 mod tests {
     use super::*;
     use std::cell::RefCell;
+    use crate::dop_source::DopPcmSource;
     use std::io::{Cursor, Write};
     use std::rc::Rc;
     use wavpack::{WavpackWrite, WavpackWriter};
@@ -690,6 +794,38 @@ mod tests {
         let frame_bytes = source.format().bytes_per_frame().unwrap();
         let mut output = vec![0u8; 128 * frame_bytes];
         assert_eq!(source.read_frames(&mut output).unwrap(), 32);
+        assert_eq!(source.read_frames(&mut output).unwrap(), 0);
+    }
+
+    #[test]
+    fn dsd_wavpack_can_be_streamed_as_dop_without_pcm_conversion() {
+        let samples: Vec<i32> = (0..512)
+            .map(|index| {
+                if index % 2 == 0 {
+                    i32::from(i8::from_ne_bytes([0xAA]))
+                } else {
+                    0x55
+                }
+            })
+            .collect();
+        let bytes = encoded_dsd_wavpack(&samples);
+        let mut reader = WavpackDsdReader::open(Cursor::new(bytes.clone())).unwrap();
+        assert_eq!(reader.dsd_sample_rate_hz(), 2_822_400);
+        assert_eq!(reader.total_dsd_bits_per_channel().unwrap(), 2_048);
+        let mut raw = vec![0u8; samples.len()];
+        assert_eq!(reader.read_dsd_bytes(&mut raw).unwrap(), samples.len());
+        for (actual, expected) in raw.iter().zip(samples.iter()) {
+            assert_eq!(*actual, *expected as u8);
+        }
+
+        let mut source = DopPcmSource::open_wavpack(Cursor::new(bytes)).unwrap();
+        assert_eq!(source.format().sample_rate_hz, 176_400);
+        assert_eq!(source.format().encoding, SampleEncoding::Pcm24LePacked);
+        assert_eq!(source.total_frames(), 128);
+        let mut output = vec![0u8; 128 * 2 * 3];
+        assert_eq!(source.read_frames(&mut output).unwrap(), 128);
+        assert_eq!(&output[..6], &[0xAA, 0xAA, 0x05, 0x55, 0x55, 0x05]);
+        assert_eq!(output[8], 0xFA);
         assert_eq!(source.read_frames(&mut output).unwrap(), 0);
     }
 
