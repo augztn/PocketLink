@@ -201,6 +201,42 @@ void main() {
       }
     });
 
+    test('returns the first indexed snapshot while the host scan is running', () async {
+      final firstPage = _page(List.generate(
+        500,
+        (index) => _indexedFile(
+          name: 'track_$index.mp3',
+          path: 'Music/track_$index.mp3',
+        ),
+      ));
+      (firstPage['status'] as Map<String, dynamic>)['state'] = 'scanning';
+      final adapter = _MediaPageAdapter([
+        firstPage,
+        _page([
+          _indexedFile(name: 'later.mp3', path: 'Music/later.mp3'),
+        ]),
+      ]);
+      final api = ServerApi(
+        baseUrl: 'http://127.0.0.1:8000',
+        username: 'admin',
+        password: 'secret',
+        httpClientAdapter: adapter,
+      );
+
+      try {
+        final result = await MediaLibraryRepository(
+          api: api,
+          type: MediaLibraryType.music,
+        ).readIndexedMedia(stopAfterFirstPageWhileScanning: true);
+
+        expect(result.items, hasLength(500));
+        expect(result.status.isScanning, isTrue);
+        expect(adapter.requests, hasLength(1));
+      } finally {
+        api.close(force: true);
+      }
+    });
+
     test('filters index entries for removable volumes that are no longer mounted', () async {
       final adapter = _MediaPageAdapter([
         _page([
