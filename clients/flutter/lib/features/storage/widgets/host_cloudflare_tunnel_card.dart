@@ -5,11 +5,13 @@ class HostCloudflareTunnelCard extends StatelessWidget {
   const HostCloudflareTunnelCard({
     required this.workerUrlController,
     required this.secretController,
+    required this.mode,
     required this.configured,
     required this.autoStart,
     required this.obscureSecret,
     required this.busy,
     required this.status,
+    required this.onModeChanged,
     required this.onAutoStartChanged,
     required this.onToggleSecretVisibility,
     required this.onGenerateSecret,
@@ -23,11 +25,13 @@ class HostCloudflareTunnelCard extends StatelessWidget {
 
   final TextEditingController workerUrlController;
   final TextEditingController secretController;
+  final String mode;
   final bool configured;
   final bool autoStart;
   final bool obscureSecret;
   final bool busy;
   final Map<String, dynamic> status;
+  final ValueChanged<String> onModeChanged;
   final ValueChanged<bool> onAutoStartChanged;
   final VoidCallback onToggleSecretVisibility;
   final VoidCallback onGenerateSecret;
@@ -46,6 +50,7 @@ class HostCloudflareTunnelCard extends StatelessWidget {
     final connecting = state == 'CONNECTING';
     final publicUrl = status['publicUrl']?.toString() ?? '';
     final error = status['lastError']?.toString();
+    final quick = mode == 'quick';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -80,59 +85,84 @@ class HostCloudflareTunnelCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Text(
-            'Deploy the PocketLink Worker from cloudflare/worker once. Set its TUNNEL_SECRET to the same secret saved below. Generating a replacement secret stops an active tunnel.',
-            style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: workerUrlController,
-            enabled: !busy,
-            keyboardType: TextInputType.url,
-            autocorrect: false,
-            decoration: const InputDecoration(
-              labelText: 'Cloudflare Worker URL',
-              hintText: 'https://pocketlink-relay.example.workers.dev',
-              prefixIcon: Icon(Icons.link_rounded),
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: secretController,
-            enabled: !busy,
-            obscureText: obscureSecret,
-            autocorrect: false,
-            enableSuggestions: false,
-            decoration: InputDecoration(
-              labelText: configured ? 'Tunnel secret (saved encrypted)' : 'Tunnel secret',
-              hintText: 'Generate a unique secret',
-              prefixIcon: const Icon(Icons.key_rounded),
-              border: const OutlineInputBorder(),
-              suffixIcon: IconButton(
-                tooltip: obscureSecret ? 'Show secret' : 'Hide secret',
-                onPressed: onToggleSecretVisibility,
-                icon: Icon(obscureSecret ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment<String>(
+                value: 'permanent',
+                label: Text('Permanent Connect'),
+                icon: Icon(Icons.link_rounded),
               ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: busy ? null : onGenerateSecret,
-                icon: const Icon(Icons.key_rounded, size: 17),
-                label: const Text('Generate secret'),
-              ),
-              OutlinedButton.icon(
-                onPressed: busy || secretController.text.isEmpty ? null : onCopySecret,
-                icon: const Icon(Icons.copy_rounded, size: 17),
-                label: const Text('Copy secret'),
+              ButtonSegment<String>(
+                value: 'quick',
+                label: Text('Quick Connect'),
+                icon: Icon(Icons.bolt_rounded),
               ),
             ],
+            selected: {mode},
+            showSelectedIcon: false,
+            onSelectionChanged: busy ? null : (selection) => onModeChanged(selection.first),
           ),
+          const SizedBox(height: 12),
+          if (quick) ...[
+            Text(
+              'No Cloudflare account or domain required. PocketLink starts the official cloudflared Quick Tunnel and receives a temporary trycloudflare.com link. The link changes whenever the tunnel restarts.',
+              style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
+            ),
+          ] else ...[
+            Text(
+              'Deploy the PocketLink Worker from cloudflare/worker once. Set its TUNNEL_SECRET to the same secret saved below. Permanent Connect keeps a stable Worker address.',
+              style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: workerUrlController,
+              enabled: !busy,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: 'Cloudflare Worker URL',
+                hintText: 'https://pocketlink-relay.example.workers.dev',
+                prefixIcon: Icon(Icons.link_rounded),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: secretController,
+              enabled: !busy,
+              obscureText: obscureSecret,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
+                labelText: configured ? 'Tunnel secret (saved encrypted)' : 'Tunnel secret',
+                hintText: 'Generate a unique secret',
+                prefixIcon: const Icon(Icons.key_rounded),
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  tooltip: obscureSecret ? 'Show secret' : 'Hide secret',
+                  onPressed: onToggleSecretVisibility,
+                  icon: Icon(obscureSecret ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: busy ? null : onGenerateSecret,
+                  icon: const Icon(Icons.key_rounded, size: 17),
+                  label: const Text('Generate secret'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: busy || secretController.text.isEmpty ? null : onCopySecret,
+                  icon: const Icon(Icons.copy_rounded, size: 17),
+                  label: const Text('Copy secret'),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
           Material(
             type: MaterialType.transparency,
@@ -166,7 +196,7 @@ class HostCloudflareTunnelCard extends StatelessWidget {
               if (publicUrl.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  tooltip: 'Copy public login URL',
+                  tooltip: 'Copy verified public login URL',
                   onPressed: onCopyUrl,
                   icon: const Icon(Icons.copy_rounded),
                 ),
@@ -183,7 +213,9 @@ class HostCloudflareTunnelCard extends StatelessWidget {
           ],
           const SizedBox(height: 8),
           Text(
-            'The secret is stored encrypted with Android Keystore. The public URL still requires your PocketLink server username and password.',
+            quick
+                ? 'The public link is shown only after the remote PocketLink health check succeeds. Sign in with the Native server username and password configured above.'
+                : 'The tunnel secret is stored encrypted with Android Keystore. The public Worker URL still requires your Native server username and password.',
             style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant, height: 1.35),
           ),
         ],
