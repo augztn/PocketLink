@@ -128,3 +128,48 @@ test("response streaming waits for browser demand before sending each chunk", as
     else globalThis.WebSocketRequestResponsePair = previousPair;
   }
 });
+
+test("early response end and error are retained before the stream is created", async () => {
+  const previousWebSocket = globalThis.WebSocket;
+  const previousPair = globalThis.WebSocketRequestResponsePair;
+  globalThis.WebSocket = { OPEN: 1 };
+  globalThis.WebSocketRequestResponsePair = class {};
+  const sent = [];
+  const socket = { readyState: 1, send(value) { sent.push(JSON.parse(value)); } };
+  try {
+    const relay = new PocketLinkRelay({
+      getWebSockets: () => [],
+      setWebSocketAutoResponse: () => {},
+    }, {});
+    relay.agent = socket;
+
+    const emptyPromise = relay.fetch(new Request("https://relay.example/health"));
+    const emptyId = sent.find((frame) => frame.type === "http_request").id;
+    relay.handleHostMessage(socket, JSON.stringify({
+      type: "http_response_start", id: emptyId, status: 200, headers: {},
+    }));
+    relay.handleHostMessage(socket, JSON.stringify({
+      type: "http_response_end", id: emptyId,
+    }));
+    const empty = await emptyPromise;
+    assert.equal(empty.status, 200);
+    assert.equal(empty.body, null);
+
+    const failedPromise = relay.fetch(new Request("https://relay.example/health"));
+    const failedId = sent.filter((frame) => frame.type === "http_request").at(-1).id;
+    relay.handleHostMessage(socket, JSON.stringify({
+      type: "http_response_start", id: failedId, status: 200, headers: {},
+    }));
+    relay.handleHostMessage(socket, JSON.stringify({
+      type: "http_response_error", id: failedId, message: "Local stream failed.",
+    }));
+    const failed = await failedPromise;
+    assert.equal(failed.status, 502);
+    assert.match((await failed.json()).detail, /Local stream failed/);
+  } finally {
+    if (previousWebSocket === undefined) delete globalThis.WebSocket;
+    else globalThis.WebSocket = previousWebSocket;
+    if (previousPair === undefined) delete globalThis.WebSocketRequestResponsePair;
+    else globalThis.WebSocketRequestResponsePair = previousPair;
+  }
+});
