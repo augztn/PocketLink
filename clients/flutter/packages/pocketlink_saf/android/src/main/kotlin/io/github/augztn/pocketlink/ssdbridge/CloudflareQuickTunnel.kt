@@ -67,6 +67,7 @@ internal class CloudflareQuickTunnel(context: Context) {
             lastError = null
             state = STATE_CONNECTING
             running = true
+            CloudflareNetworkDiagnostics.recordSnapshot(appContext, "quick_tunnel_start")
             val home = File(appContext.filesDir, "cloudflared").apply { mkdirs() }
             val processBuilder = ProcessBuilder(
                 executable.absolutePath,
@@ -215,6 +216,9 @@ internal class CloudflareQuickTunnel(context: Context) {
                 )
             )
         } else {
+            if (result.failureReason == "dns_resolution_failed" && attempt == 0) {
+                CloudflareNetworkDiagnostics.recordSnapshot(appContext, "quick_tunnel_dns_failure")
+            }
             NativeDiagnostics.record(
                 level = "WARN",
                 category = "network",
