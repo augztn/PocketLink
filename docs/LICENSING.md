@@ -28,10 +28,12 @@ See [PAC third-party notices](../clients/flutter/packages/pac_engine/THIRD_PARTY
 
 ### Android and media dependencies
 
-- NewPipeExtractor is GPL-3.0-or-later. Preserve its upstream notices; GPL-3.0 is an available version under that grant.
-- AndroidX and OkHttp components generally use Apache-2.0; verify the exact resolved artifacts and versions in the release dependency report.
-- NanoHTTPD and other Android dependencies retain their own upstream licences.
-- Flutter/Dart packages retain their own upstream licences. In particular, packages such as media_kit and related wrappers have MIT notices, and mpv_audio_kit has its own BSD-3-Clause notice. The native mpv/FFmpeg libraries and build configurations can carry separate LGPL/GPL and codec notices; do not infer their licence solely from the Dart wrapper's licence.
+- NewPipeExtractor is GPL-3.0-or-later. GPL-3.0 is an available version under that grant; preserve the upstream notices. https://github.com/TeamNewPipe/NewPipeExtractor.
+- AndroidX documentfile/core/media and OkHttp are Apache-2.0 components. Verify the exact resolved artifacts and versions in the release dependency report.
+- NanoHTTPD 2.3.1 is BSD-3-Clause. Preserve its upstream notice.
+- Flutter material_ui 1.11.1 is BSD-3-Clause; media_kit and media_kit_video are MIT; mpv_audio_kit 0.8.1 is BSD-3-Clause; progressive_background_blur 1.0.1 is Apache-2.0. These wrapper/package licences do not automatically describe every native binary they bundle.
+- mpv_audio_kit 0.8.1 documents its bundled libmpv as LGPL-3.0-or-later and requires users to be able to replace libmpv and obtain its source. Preserve its source/replacement mechanism in release builds; verify the exact FFmpeg build configuration and codec notices.
+- All other Flutter/Dart, Android, Rust and Python transitive dependencies remain subject to their exact resolved upstream licence expressions. Do not infer a transitive dependency's licence from its parent package.
 
 ## Release checklist
 
