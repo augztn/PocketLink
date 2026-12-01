@@ -111,17 +111,17 @@ impl MediaSource for BoundedFdSource {
 trait ReadSeek: Read + Seek + Send + Sync {}
 impl<T: Read + Seek + Send + Sync> ReadSeek for T {}
 
-trait DsdPcmReaderSource {
+trait DsdPcmReaderSource: Send {
     fn read_next_pcm(&mut self) -> Result<Option<DsdPcmBuffer>, String>;
 }
 
-impl<R: Read + Seek> DsdPcmReaderSource for DsdiffPcmReader<R> {
+impl<R: Read + Seek + Send> DsdPcmReaderSource for DsdiffPcmReader<R> {
     fn read_next_pcm(&mut self) -> Result<Option<DsdPcmBuffer>, String> {
         self.read_next().map_err(|error| error.to_string())
     }
 }
 
-impl<R: Read + Seek> DsdPcmReaderSource for DsfPcmReader<R> {
+impl<R: Read + Seek + Send> DsdPcmReaderSource for DsfPcmReader<R> {
     fn read_next_pcm(&mut self) -> Result<Option<DsdPcmBuffer>, String> {
         self.read_next().map_err(|error| error.to_string())
     }
