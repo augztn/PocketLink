@@ -216,6 +216,20 @@ internal class NativeApiServer(
             when {
                 session.uri == "/api/auth/check" && session.method == Method.GET ->
                     json(JSONObject().put("authenticated", true))
+                session.uri == "/api/capabilities" && session.method == Method.GET -> {
+                    val manifest = NativeCapabilities.manifest()
+                    NativeDiagnostics.record(
+                        level = "INFO",
+                        category = "api",
+                        component = "capabilities",
+                        message = "Native API capability manifest served",
+                        fields = mapOf(
+                            "schema_version" to NativeCapabilities.SCHEMA_VERSION,
+                            "capability_count" to manifest.getJSONArray("capabilities").length()
+                        )
+                    )
+                    json(manifest)
+                }
                 session.uri == "/api/diagnostics/browser" && session.method == Method.POST ->
                     recordBrowserEvent(session)
                 session.uri == "/api/system/telemetry" && session.method == Method.GET ->
