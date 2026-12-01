@@ -596,8 +596,8 @@ impl WavpackDsdReader {
             .reader
             .unpack_samples(&mut self.scratch[..request_samples])
             .map_err(|error| error.to_string())?;
-        let frames_read = usize::try_from(frames_read)
-            .map_err(|_| "WavPack DSD frame count is out of range.")?;
+        let frames_read =
+            usize::try_from(frames_read).map_err(|_| "WavPack DSD frame count is out of range.")?;
         if frames_read > request_frames {
             return Err("libwavpack returned more DSD frames than the supplied buffer.".into());
         }
@@ -669,8 +669,8 @@ fn channel_layout(channels: i32, channel_mask: u32) -> Result<ChannelLayout, Str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::cell::RefCell;
     use crate::dop_source::DopPcmSource;
+    use std::cell::RefCell;
     use std::io::{Cursor, Write};
     use std::rc::Rc;
     use wavpack::{WavpackWrite, WavpackWriter};

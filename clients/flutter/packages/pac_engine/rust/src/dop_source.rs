@@ -311,8 +311,8 @@ impl<R: Read + Seek> DopPcmSource<R> {
                 let decoder =
                     dst_decoder::decoder::DstDecoder::new(channels, info.sample_rate_hz as usize)
                         .map_err(|error| {
-                            format!("Could not initialize the PAC DST decoder: {error}")
-                        })?;
+                        format!("Could not initialize the PAC DST decoder: {error}")
+                    })?;
                 let decoded_len = decoder.dsd_frame_bytes();
                 let max_compressed = info
                     .dst_frames

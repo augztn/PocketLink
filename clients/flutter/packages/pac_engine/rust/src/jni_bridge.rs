@@ -7,13 +7,13 @@ use crate::ape_source::ApePcmSource;
 use crate::decoder::{open_audio_reader, AudioSource};
 use crate::dop_source::DopPcmSource;
 use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig};
-use crate::format::{plan_output, FormatPlan, FormatRequest, OutputCapabilities};
-use crate::pcm_convert::PcmDither;
-use crate::pipeline::PcmProcessingPipeline;
 use crate::dsdiff_pcm::DsdiffPcmReader;
 use crate::dsdiff_stream::{DsdiffCompression, DsdiffStream};
 use crate::dsf_pcm::DsfPcmReader;
 use crate::dsf_stream::DsfStream;
+use crate::format::{plan_output, FormatPlan, FormatRequest, OutputCapabilities};
+use crate::pcm_convert::PcmDither;
+use crate::pipeline::PcmProcessingPipeline;
 use crate::source::{PcmSource, PcmSourceError};
 use crate::wavpack_source::WavpackPcmSource;
 use crate::{ChannelLayout, PcmFormat, SampleEncoding};
@@ -488,17 +488,13 @@ struct DecoderHandle {
 impl DecoderHandle {
     fn new(source: DecoderSource) -> Result<Self, String> {
         let source_format = source.format();
-        let capabilities = OutputCapabilities::new(vec![source_format])
-            .map_err(|error| error.to_string())?;
+        let capabilities =
+            OutputCapabilities::new(vec![source_format]).map_err(|error| error.to_string())?;
         let plan = plan_output(source_format, &capabilities, FormatRequest::raw())
             .map_err(|error| error.to_string())?;
-        let pipeline = PcmProcessingPipeline::new(
-            plan.clone(),
-            4_096,
-            PcmDither::None,
-            0x5041_4301,
-        )
-        .map_err(|error| error.to_string())?;
+        let pipeline =
+            PcmProcessingPipeline::new(plan.clone(), 4_096, PcmDither::None, 0x5041_4301)
+                .map_err(|error| error.to_string())?;
         let frame_bytes = source_format
             .bytes_per_frame()
             .map_err(|error| error.to_string())?;
@@ -570,13 +566,9 @@ impl DecoderHandle {
         self.source
             .seek_frame(frame)
             .map_err(|error| error.to_string())?;
-        self.pipeline = PcmProcessingPipeline::new(
-            self.plan.clone(),
-            4_096,
-            PcmDither::None,
-            0x5041_4301,
-        )
-        .map_err(|error| error.to_string())?;
+        self.pipeline =
+            PcmProcessingPipeline::new(self.plan.clone(), 4_096, PcmDither::None, 0x5041_4301)
+                .map_err(|error| error.to_string())?;
         self.finished = false;
         Ok(())
     }
