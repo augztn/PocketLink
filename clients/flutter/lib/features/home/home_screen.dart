@@ -130,6 +130,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _closeHostSetup() {
     if (!_hostSetupOpen) return;
+    AppLogger.event('navigation.host_setup_closed', category: 'navigation',
+      component: 'home_shell', fields: {'destination': 'dashboard'});
     PocketLinkNavigation.dashboardDockSuppressed.value = false;
     setState(() {
       _hostSetupOpen = false;
