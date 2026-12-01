@@ -726,11 +726,7 @@ mod tests {
         buffer.snapshot_bytes()
     }
 
-    fn encoded_multichannel_wavpack(
-        channels: u16,
-        channel_mask: u32,
-        samples: &[i32],
-    ) -> Vec<u8> {
+    fn encoded_multichannel_wavpack(channels: u16, channel_mask: u32, samples: &[i32]) -> Vec<u8> {
         let buffer = SharedBuffer::default();
         {
             let mut writer = WavpackWriter::with_writer(buffer.clone())
@@ -815,10 +811,7 @@ mod tests {
             assert_eq!(source.read_frames(&mut output).unwrap(), 2);
             for (index, sample) in samples.iter().enumerate() {
                 let offset = index * 2;
-                assert_eq!(
-                    &output[offset..offset + 2],
-                    &(*sample as i16).to_le_bytes(),
-                );
+                assert_eq!(&output[offset..offset + 2], &(*sample as i16).to_le_bytes(),);
             }
         }
     }
