@@ -5,7 +5,7 @@
 //! between 0x05 and 0xFA once per stereo frame (or multichannel frame).
 //! Input and output samples are interleaved by channel.
 
-use crate::{ChannelLayout, PcmFormat, SampleEncoding};
+use crate::{ChannelLayout, SampleEncoding};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DopError {
@@ -19,6 +19,7 @@ pub enum DopError {
         frame_bytes: usize,
     },
     InvalidPcmFormat,
+    InvalidCarrierSampleRate(u32),
     OutputBufferTooSmall { required: usize, actual: usize },
     InvalidMarker {
         frame: usize,
@@ -43,6 +44,10 @@ impl std::fmt::Display for DopError {
                 "DoP PCM length {bytes} is not aligned to {frame_bytes}-byte frames"
             ),
             Self::InvalidPcmFormat => write!(f, "DoP requires packed 24-bit PCM"),
+            Self::InvalidCarrierSampleRate(rate) => write!(
+                f,
+                "unsupported DoP carrier rate {rate} Hz; expected a DSD64-DSD1024 carrier rate"
+            ),
             Self::OutputBufferTooSmall { required, actual } => write!(
                 f,
                 "DoP output buffer has {actual} bytes; {required} bytes are required"
@@ -254,10 +259,45 @@ pub fn unpack_dop_to_dsd(
     Ok(output)
 }
 
-/// Return the PCM transport format used to carry DoP frames.
-pub fn dop_pcm_format(sample_rate_hz: u32, layout: ChannelLayout) -> Result<PcmFormat, DopError> {
-    PcmFormat::new(sample_rate_hz, layout, SampleEncoding::Pcm24LePacked)
-        .map_err(|_| DopError::InvalidPcmFormat)
+/// DoP carrier format, kept separate from ordinary PCM because high-rate
+/// DSD512/DSD1024 carriers exceed the normal PCM output-rate ceiling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DopPcmFormat {
+    pub sample_rate_hz: u32,
+    pub channel_layout: ChannelLayout,
+    pub encoding: SampleEncoding,
+}
+
+impl DopPcmFormat {
+    pub const fn channels(self) -> usize {
+        self.channel_layout.channels() as usize
+    }
+
+    pub const fn bytes_per_frame(self) -> usize {
+        self.channels() * 3
+    }
+}
+
+/// Return the packed-S24 carrier format for a supported DSD rate.
+///
+/// DSD64/128/256/512/1024 map to 176.4/352.8/705.6/1411.2/2822.4 kHz
+/// respectively. This describes the carrier only; it does not claim that an
+/// Android output backend or attached DAC accepts the requested rate.
+pub fn dop_pcm_format(
+    sample_rate_hz: u32,
+    layout: ChannelLayout,
+) -> Result<DopPcmFormat, DopError> {
+    if !matches!(
+        sample_rate_hz,
+        176_400 | 352_800 | 705_600 | 1_411_200 | 2_822_400
+    ) {
+        return Err(DopError::InvalidCarrierSampleRate(sample_rate_hz));
+    }
+    Ok(DopPcmFormat {
+        sample_rate_hz,
+        channel_layout: layout,
+        encoding: SampleEncoding::Pcm24LePacked,
+    })
 }
 
 #[cfg(test)]
@@ -360,5 +400,24 @@ mod tests {
         ));
         assert_eq!(output, [0xAA; 5]);
         assert_eq!(encoder.frames_encoded(), 0);
+    } 
+    #[test]
+    fn dop_carrier_format_supports_dsd256_and_dsd1024_rates() {
+        let dsd256 = dop_pcm_format(705_600, ChannelLayout::Stereo).unwrap();
+        assert_eq!(dsd256.encoding, SampleEncoding::Pcm24LePacked);
+        assert_eq!(dsd256.bytes_per_frame(), 6);
+
+        let dsd1024 = dop_pcm_format(2_822_400, ChannelLayout::Surround7_1).unwrap();
+        assert_eq!(dsd1024.channels(), 8);
+        assert_eq!(dsd1024.bytes_per_frame(), 24);
     }
+
+    #[test]
+    fn dop_carrier_format_rejects_non_dsd_rates() {
+        assert!(matches!(
+            dop_pcm_format(48_000, ChannelLayout::Stereo),
+            Err(DopError::InvalidCarrierSampleRate(48_000))
+        ));
+    }
+
 }
