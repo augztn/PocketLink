@@ -764,12 +764,14 @@ internal class MediaIndexScanner(
         return snapshot
     }
 
-    fun status(): org.json.JSONObject {
-        val stats = database.statsSnapshot()
-        val counts = stats.counts
-        val sizes = stats.sizes
+    fun status(includeDatabaseStats: Boolean = true): org.json.JSONObject {
+        // Media page responses need scan progress, not whole-database aggregates.
+        // Keep full counts and byte totals for the dedicated diagnostics endpoint.
+        val stats = if (includeDatabaseStats) database.statsSnapshot() else null
+        val counts = stats?.counts.orEmpty()
+        val sizes = stats?.sizes.orEmpty()
         val history = readScanHistory()
-        return org.json.JSONObject()
+        val result = org.json.JSONObject()
             .put("state", state)
             .put("last_attempt_started_at", lastAttemptStartedAt)
             .put("last_attempt_finished_at", lastAttemptFinishedAt)
@@ -792,7 +794,7 @@ internal class MediaIndexScanner(
                 snapshotVolumeReports().sortedBy { it.optString("volume") }
                     .forEach { items.put(org.json.JSONObject(it.toString())) }
             })
-            .put("scan_history", readScanHistory())
+            .put("scan_history", history)
             .put("elapsed_ms", when (state) {
                 "scanning" -> System.currentTimeMillis() - lastScanStartedAt
                 "interrupted" -> (System.currentTimeMillis() - lastAttemptStartedAt).coerceAtLeast(0L)
@@ -813,16 +815,6 @@ internal class MediaIndexScanner(
                     }
                 }
             })
-            .put("file_count", counts["files"] ?: 0)
-            .put("directory_count", counts["directories"] ?: 0)
-            .put("regular_file_count", counts["regular_files"] ?: 0)
-            .put("media_count", counts["media"] ?: 0)
-            .put("photo_count", counts["photo"] ?: 0)
-            .put("video_count", counts["video"] ?: 0)
-            .put("music_count", counts["music"] ?: 0)
-            .put("other_file_count", counts["other"] ?: 0)
-            .put("indexed_bytes", sizes["indexed_bytes"] ?: 0L)
-            .put("media_bytes", sizes["media_bytes"] ?: 0L)
             .put("automatic_scanning", automaticSettings())
             .put("last_automatic_scan_at", run {
                 (0 until history.length()).mapNotNull { index ->
@@ -853,6 +845,20 @@ internal class MediaIndexScanner(
                     if (baseline <= 0.0) 0 else (((completed.first() - baseline) / baseline) * 100.0).toInt()
                 }
             })
+
+        if (stats != null) {
+            result.put("file_count", counts["files"] ?: 0)
+                .put("directory_count", counts["directories"] ?: 0)
+                .put("regular_file_count", counts["regular_files"] ?: 0)
+                .put("media_count", counts["media"] ?: 0)
+                .put("photo_count", counts["photo"] ?: 0)
+                .put("video_count", counts["video"] ?: 0)
+                .put("music_count", counts["music"] ?: 0)
+                .put("other_file_count", counts["other"] ?: 0)
+                .put("indexed_bytes", sizes["indexed_bytes"] ?: 0L)
+                .put("media_bytes", sizes["media_bytes"] ?: 0L)
+        }
+        return result
     }
 
     private fun readScanHistory(): org.json.JSONArray = try {
