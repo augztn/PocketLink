@@ -3,6 +3,7 @@ package io.github.augztn.pocketlink.ssdbridge
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -34,6 +35,8 @@ internal class CloudflareQuickTunnel(context: Context) {
     @Volatile private var candidateUrl: String? = null
     @Volatile private var verifiedUrl: String? = null
     @Volatile private var healthTask: ScheduledFuture<*>? = null
+    @Volatile private var startedAtElapsedMs: Long? = null
+    @Volatile private var candidateDetectedAtElapsedMs: Long? = null
 
     val isRunning: Boolean get() = running
 
@@ -64,6 +67,8 @@ internal class CloudflareQuickTunnel(context: Context) {
         return try {
             verifiedUrl = null
             candidateUrl = null
+            startedAtElapsedMs = SystemClock.elapsedRealtime()
+            candidateDetectedAtElapsedMs = null
             lastError = null
             state = STATE_CONNECTING
             running = true
@@ -157,7 +162,16 @@ internal class CloudflareQuickTunnel(context: Context) {
         if (!running || candidateUrl != null) return
         val candidate = url.trimEnd('/')
         candidateUrl = candidate
-        NativeDiagnostics.record(level = "INFO", category = "network", component = "cloudflare_quick_tunnel", message = "Quick Tunnel URL detected; beginning public host verification")
+        candidateDetectedAtElapsedMs = SystemClock.elapsedRealtime()
+        NativeDiagnostics.record(
+            level = "INFO",
+            category = "network",
+            component = "cloudflare_quick_tunnel",
+            message = "Quick Tunnel URL detected; beginning public host verification",
+            fields = mapOf(
+                "tunnel_startup_elapsed_ms" to startedAtElapsedMs?.let { candidateDetectedAtElapsedMs!! - it }
+            )
+        )
         healthTask = scheduler.schedule(
             { verifyHealth(candidate, 0) },
             0,
@@ -212,7 +226,13 @@ internal class CloudflareQuickTunnel(context: Context) {
                     "attempt" to attempt + 1,
                     "http_status" to result.statusCode,
                     "content_type" to result.contentType,
-                    "response_body_length" to result.bodyLength
+                    "response_body_length" to result.bodyLength,
+                    "public_verification_elapsed_ms" to candidateDetectedAtElapsedMs?.let {
+                        SystemClock.elapsedRealtime() - it
+                    },
+                    "total_startup_elapsed_ms" to startedAtElapsedMs?.let {
+                        SystemClock.elapsedRealtime() - it
+                    }
                 )
             )
         } else {
@@ -290,7 +310,12 @@ internal class CloudflareQuickTunnel(context: Context) {
             level = "ERROR",
             category = "network",
             component = "cloudflare_quick_tunnel",
-            message = message
+            message = message,
+            fields = mapOf(
+                "total_startup_elapsed_ms" to startedAtElapsedMs?.let {
+                    SystemClock.elapsedRealtime() - it
+                }
+            )
         )
     }
 
