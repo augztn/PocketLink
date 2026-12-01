@@ -29,30 +29,22 @@ class PacNativeDecoderInstrumentedTest {
             PacNativeDecoder(file.absolutePath).use { decoder ->
                 assertEquals(48_000, decoder.sampleRateHz)
                 assertEquals(2, decoder.channelCount)
-                assertEquals(4, decoder.encodingCode)
+                assertEquals(2, decoder.encodingCode)
                 assertTrue(decoder.hasKnownDuration)
                 assertEquals(2L, decoder.durationFrames)
 
                 val pcm = ByteBuffer.allocateDirect(32).order(ByteOrder.LITTLE_ENDIAN)
-                assertEquals(16, decoder.readInto(pcm))
-                val firstFrames = ByteArray(16)
+                assertEquals(8, decoder.readInto(pcm))
+                val firstFrames = ByteArray(8)
                 pcm.get(firstFrames)
-                assertArrayEquals(
-                    byteArrayOf(
-                        0x00, 0x00, 0x34, 0x12,
-                        0x00, 0x00, 0xcc.toByte(), 0xed.toByte(),
-                        0x00, 0x00, 0x78, 0x56,
-                        0x00, 0x00, 0x98.toByte(), 0xba.toByte(),
-                    ),
-                    firstFrames
-                )
+                assertArrayEquals(samples, firstFrames)
 
                 decoder.seekToFrame(1)
-                assertEquals(8, decoder.readInto(pcm))
-                val lastFrame = ByteArray(8)
+                assertEquals(4, decoder.readInto(pcm))
+                val lastFrame = ByteArray(4)
                 pcm.get(lastFrame)
                 assertArrayEquals(
-                    byteArrayOf(0x00, 0x00, 0x78, 0x56, 0x00, 0x00, 0x98.toByte(), 0xba.toByte()),
+                    byteArrayOf(0x78, 0x56, 0x98.toByte(), 0xba.toByte()),
                     lastFrame
                 )
                 assertEquals(0, decoder.readInto(pcm))
@@ -82,30 +74,19 @@ class PacNativeDecoderInstrumentedTest {
                 assertEquals(48_000, decoder.sampleRateHz)
                 assertEquals(2L, decoder.durationFrames)
                 val pcm = ByteBuffer.allocateDirect(32).order(ByteOrder.LITTLE_ENDIAN)
-                assertEquals(16, decoder.readInto(pcm))
-                val decoded = ByteArray(16)
+                assertEquals(8, decoder.readInto(pcm))
+                val decoded = ByteArray(8)
                 pcm.get(decoded)
-                assertArrayEquals(
-                    byteArrayOf(
-                        0x00, 0x00, 0x34, 0x12,
-                        0x00, 0x00, 0xcc.toByte(), 0xed.toByte(),
-                        0x00, 0x00, 0x78, 0x56,
-                        0x00, 0x00, 0x98.toByte(), 0xba.toByte(),
-                    ),
-                    decoded,
-                )
+                assertArrayEquals(samples, decoded)
 
                 // Seeking must remain relative to the AssetFileDescriptor slice,
                 // not the beginning of the backing file.
                 decoder.seekToFrame(1)
-                assertEquals(8, decoder.readInto(pcm))
-                val soughtFrame = ByteArray(8)
+                assertEquals(4, decoder.readInto(pcm))
+                val soughtFrame = ByteArray(4)
                 pcm.get(soughtFrame)
                 assertArrayEquals(
-                    byteArrayOf(
-                        0x00, 0x00, 0x78, 0x56,
-                        0x00, 0x00, 0x98.toByte(), 0xba.toByte(),
-                    ),
+                    byteArrayOf(0x78, 0x56, 0x98.toByte(), 0xba.toByte()),
                     soughtFrame,
                 )
                 assertEquals(0, decoder.readInto(pcm))
