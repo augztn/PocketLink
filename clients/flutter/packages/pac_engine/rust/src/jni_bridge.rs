@@ -5,8 +5,8 @@
 
 use crate::ape_source::ApePcmSource;
 use crate::decoder::{open_audio_reader, AudioSource};
-use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig};
 use crate::dop_source::DopPcmSource;
+use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig};
 use crate::dsdiff_pcm::DsdiffPcmReader;
 use crate::dsdiff_stream::{DsdiffCompression, DsdiffStream};
 use crate::dsf_pcm::DsfPcmReader;
@@ -459,14 +459,15 @@ fn open_dop_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSo
         .map_err(|error| format!("PAC could not rewind the selected DoP source: {error}"))?;
     if read_signature && &signature == b"FRM8" {
         let reader: Box<dyn ReadSeek> = Box::new(reader);
-        DopPcmSource::open_dsdiff(reader)
-            .map(|source| DecoderSource::Dop(Box::new(source)))
+        DopPcmSource::open_dsdiff(reader).map(|source| DecoderSource::Dop(Box::new(source)))
     } else if read_signature && &signature == b"DSD " {
         let reader: Box<dyn ReadSeek> = Box::new(reader);
-        DopPcmSource::open_dsf(reader)
-            .map(|source| DecoderSource::Dop(Box::new(source)))
+        DopPcmSource::open_dsf(reader).map(|source| DecoderSource::Dop(Box::new(source)))
     } else {
-        Err("DoP output is currently available only for uncompressed DSF and DSDIFF sources.".into())
+        Err(
+            "DoP output is currently available only for uncompressed DSF and DSDIFF sources."
+                .into(),
+        )
     }
 }
 
@@ -566,7 +567,10 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             0
         }
         Err(_) => {
-            throw(&mut env, "PAC native DoP decoder failed while opening the file.");
+            throw(
+                &mut env,
+                "PAC native DoP decoder failed while opening the file.",
+            );
             0
         }
     }
@@ -598,7 +602,10 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             0
         }
         Err(_) => {
-            throw(&mut env, "PAC native DoP decoder failed while opening the file descriptor.");
+            throw(
+                &mut env,
+                "PAC native DoP decoder failed while opening the file descriptor.",
+            );
             0
         }
     }
