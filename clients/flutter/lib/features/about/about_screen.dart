@@ -45,7 +45,7 @@ class _AboutScreenState extends State<AboutScreen> {
         builder: (_) => LicensePage(
           applicationName: info.appName,
           applicationVersion: _displayVersion(info),
-          applicationLegalese: 'MIT License · PocketLink contributors',
+          applicationLegalese: 'Copyright © 2026 Augztn · GNU GPL-3.0-only',
         ),
       ),
     );
@@ -237,11 +237,11 @@ class _AboutScreenState extends State<AboutScreen> {
                     const Divider(height: 1, indent: 56),
                     ListTile(
                       leading: const Icon(Icons.article_outlined),
-                      title: const Text('MIT License'),
-                      subtitle: const Text('PocketLink project license'),
+                      title: const Text('GPL-3.0-only License'),
+                      subtitle: const Text('GNU General Public License, version 3'),
                       trailing: const Icon(Icons.open_in_new_rounded, size: 18),
                       onTap: () => _openLink(
-                        context, '$_sourceUrl/blob/main/LICENSE',
+                        context, '$_sourceUrl/blob/feature/cloudflare-implementation/LICENSE',
                       ),
                     ),
                     const Divider(height: 1, indent: 56),
@@ -261,8 +261,9 @@ class _AboutScreenState extends State<AboutScreen> {
               ),
               const SizedBox(height: 18),
               Text(
-                'PocketLink is an open-source project. See the source repository '
-                'for project details, contributions and license information.',
+                'Copyright © 2026 Augztn. PocketLink is licensed under GNU GPL-3.0-only. '
+                'This software is provided WITHOUT ANY WARRANTY, to the extent permitted by law. '
+                'You may redistribute and modify it under the terms of the GPL-3.0-only license.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colors.onSurfaceVariant,
