@@ -7,6 +7,9 @@ use crate::ape_source::ApePcmSource;
 use crate::decoder::{open_audio_reader, AudioSource};
 use crate::dop_source::DopPcmSource;
 use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig};
+use crate::format::{plan_output, FormatPlan, FormatRequest, OutputCapabilities};
+use crate::pcm_convert::PcmDither;
+use crate::pipeline::PcmProcessingPipeline;
 use crate::dsdiff_pcm::DsdiffPcmReader;
 use crate::dsdiff_stream::{DsdiffCompression, DsdiffStream};
 use crate::dsf_pcm::DsfPcmReader;
@@ -473,6 +476,107 @@ fn open_dop_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSo
 
 struct DecoderHandle {
     source: DecoderSource,
+    plan: FormatPlan,
+    pipeline: PcmProcessingPipeline,
+    input_scratch: Vec<u8>,
+    finished: bool,
+}
+
+impl DecoderHandle {
+    fn new(source: DecoderSource) -> Result<Self, String> {
+        let source_format = source.format();
+        let capabilities = OutputCapabilities::new(vec![source_format])
+            .map_err(|error| error.to_string())?;
+        let plan = plan_output(source_format, &capabilities, FormatRequest::raw())
+            .map_err(|error| error.to_string())?;
+        let pipeline = PcmProcessingPipeline::new(
+            plan.clone(),
+            4_096,
+            PcmDither::None,
+            0x5041_4301,
+        )
+        .map_err(|error| error.to_string())?;
+        let frame_bytes = source_format
+            .bytes_per_frame()
+            .map_err(|error| error.to_string())?;
+        let scratch_bytes = frame_bytes
+            .checked_mul(4_096)
+            .ok_or_else(|| "PAC processing scratch size overflow.".to_string())?;
+        let mut input_scratch = Vec::new();
+        input_scratch
+            .try_reserve_exact(scratch_bytes)
+            .map_err(|_| "Could not allocate bounded PAC processing scratch.".to_string())?;
+        input_scratch.resize(scratch_bytes, 0);
+        Ok(Self {
+            source,
+            plan,
+            pipeline,
+            input_scratch,
+            finished: false,
+        })
+    }
+
+    fn read_frames(&mut self, destination: &mut [u8]) -> Result<usize, String> {
+        if self.finished {
+            return Ok(0);
+        }
+        let frame_bytes = self
+            .plan
+            .source_format
+            .bytes_per_frame()
+            .map_err(|error| error.to_string())?;
+        if destination.len() % frame_bytes != 0 {
+            return Err("PAC output buffer must contain complete PCM frames.".into());
+        }
+        let requested_frames = (destination.len() / frame_bytes).min(4_096);
+        if requested_frames == 0 {
+            return Ok(0);
+        }
+        let requested_bytes = requested_frames
+            .checked_mul(frame_bytes)
+            .ok_or_else(|| "PAC processing input size overflow.".to_string())?;
+        let frames = self
+            .source
+            .read_frames(&mut self.input_scratch[..requested_bytes])
+            .map_err(|error| error.to_string())?;
+        if frames == 0 {
+            self.pipeline
+                .process(&[], &mut [], true)
+                .map_err(|error| error.to_string())?;
+            self.finished = true;
+            return Ok(0);
+        }
+        let input_bytes = frames
+            .checked_mul(frame_bytes)
+            .ok_or_else(|| "PAC processing byte count overflow.".to_string())?;
+        let end_of_input = self.source.has_known_duration()
+            && self.source.position_frames() >= self.source.total_frames();
+        let result = self
+            .pipeline
+            .process(
+                &self.input_scratch[..input_bytes],
+                &mut destination[..input_bytes],
+                end_of_input,
+            )
+            .map_err(|error| error.to_string())?;
+        self.finished = result.finished;
+        Ok(result.produced_output_frames)
+    }
+
+    fn seek_frame(&mut self, frame: u64) -> Result<(), String> {
+        self.source
+            .seek_frame(frame)
+            .map_err(|error| error.to_string())?;
+        self.pipeline = PcmProcessingPipeline::new(
+            self.plan.clone(),
+            4_096,
+            PcmDither::None,
+            0x5041_4301,
+        )
+        .map_err(|error| error.to_string())?;
+        self.finished = false;
+        Ok(())
+    }
 }
 
 fn throw(env: &mut JNIEnv<'_>, message: impl AsRef<str>) {
@@ -523,7 +627,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
         let file = File::open(&path)
             .map_err(|error| format!("Could not open the selected audio file: {error}"))?;
         let source = open_decoder(file)?;
-        Ok(Box::into_raw(Box::new(DecoderHandle { source })) as jlong)
+        Ok(Box::into_raw(Box::new(DecoderHandle::new(source)?)) as jlong)
     }));
     match result {
         Ok(Ok(handle)) => handle,
@@ -753,10 +857,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             return Err("PAC PCM buffer must contain complete sample frames.".into());
         }
         let output = unsafe { std::slice::from_raw_parts_mut(address, length) };
-        let frames = decoder
-            .source
-            .read_frames(output)
-            .map_err(|error| error.to_string())?;
+        let frames = decoder.read_frames(output)?;
         let bytes = frames
             .checked_mul(frame_bytes)
             .ok_or_else(|| "PAC PCM byte count overflow.".to_string())?;
@@ -776,10 +877,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     with_decoder(&mut env, handle, |decoder| {
         let frame = u64::try_from(frame)
             .map_err(|_| "PAC seek position must be non-negative.".to_string())?;
-        decoder
-            .source
-            .seek_frame(frame)
-            .map_err(|error| error.to_string())?;
+        decoder.seek_frame(frame)?;
         Ok(true)
     })
     .unwrap_or(false) as jboolean
