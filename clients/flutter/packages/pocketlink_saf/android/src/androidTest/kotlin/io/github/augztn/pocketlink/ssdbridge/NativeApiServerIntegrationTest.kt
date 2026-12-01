@@ -47,6 +47,17 @@ class NativeApiServerIntegrationTest {
             val browserPage = request(port, "/")
             assertEquals("Browser login page must be reachable without credentials", 200, browserPage.first)
             assertTrue("Browser login page must identify PocketLink", browserPage.second.contains("Sign in to PocketLink"))
+            listOf(
+                "data-view=\\"home\\"",
+                "data-view=\\"files\\"",
+                "data-view=\\"photos\\"",
+                "data-view=\\"music\\"",
+                "data-view=\\"videos\\"",
+                "data-view=\\"documents\\"",
+                "data-view=\\"search\\"",
+                "data-view=\\"downloads\\"",
+                "data-view=\\"host\\""
+            ).forEach { view -> assertTrue("Browser navigation is missing $view", browserPage.second.contains(view)) }
             assertEquals("Auth probe must reject missing credentials", 401, request(port, "/api/auth/check").first)
 
             val browserAuth = request(
