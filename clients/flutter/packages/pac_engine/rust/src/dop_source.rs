@@ -1,4 +1,4 @@
-//! Bounded DoP PCM source for DSF and DSDIFF streams, including DST frames.
+//! Bounded DoP PCM source for DSD-flagged WavPack, DSF and DSDIFF streams, including DST frames.
 //!
 //! DoP is a packed-S24 carrier, not ordinary PCM. This source is only useful
 //! when the Android output has an exact USB BIT_PERFECT mixer profile.

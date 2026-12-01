@@ -55,6 +55,33 @@ class PacNativeDecoderInstrumentedTest {
     }
 
     @Test
+    fun decodesDsfIntoDoPCarrierThroughTheNativeJniBridge() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(context.cacheDir, "pac-native-dop-test.dsf")
+        file.writeBytes(dsfFixture())
+
+        try {
+            PacNativeDecoder(file.absolutePath, dop = true).use { decoder ->
+                assertEquals(176_400, decoder.sampleRateHz)
+                assertEquals(2, decoder.channelCount)
+                assertEquals(3, decoder.encodingCode)
+                assertTrue(decoder.hasKnownDuration)
+                assertEquals(16L, decoder.durationFrames)
+
+                val dop = ByteBuffer.allocateDirect(16 * 2 * 3).order(ByteOrder.LITTLE_ENDIAN)
+                assertEquals(16 * 2 * 3, decoder.readInto(dop))
+                assertEquals(0x05, dop.get(2).toInt() and 0xff)
+                assertEquals(0x05, dop.get(5).toInt() and 0xff)
+                assertEquals(0xFA, dop.get(8).toInt() and 0xff)
+                assertEquals(0xFA, dop.get(11).toInt() and 0xff)
+                assertEquals(0, decoder.readInto(dop))
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun decodesAssetFileDescriptorUsingOnlyItsDeclaredOffsetAndLength() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File(context.cacheDir, "pac-native-descriptor-test.bin")
@@ -110,6 +137,41 @@ class PacNativeDecoderInstrumentedTest {
             runCatching { pipe[0].close() }
             pipe[1].close()
         }
+    }
+
+    private fun dsfFixture(): ByteArray {
+        val channels = 2
+        val blockSize = 4
+        val sampleCountPerChannel = 256L
+        val dataBytes = 8 * blockSize * channels
+        val fileSize = 28 + 52 + 12 + dataBytes
+        val header = ByteBuffer.allocate(28).order(ByteOrder.LITTLE_ENDIAN)
+        header.put("DSD ".toByteArray(Charsets.US_ASCII))
+        header.putLong(28)
+        header.putLong(fileSize.toLong())
+        header.putLong(0)
+
+        val format = ByteBuffer.allocate(52).order(ByteOrder.LITTLE_ENDIAN)
+        format.put("fmt ".toByteArray(Charsets.US_ASCII))
+        format.putLong(52)
+        format.putInt(1)
+        format.putInt(0)
+        format.putInt(2)
+        format.putInt(channels)
+        format.putInt(2_822_400)
+        format.putInt(1)
+        format.putLong(sampleCountPerChannel)
+        format.putInt(blockSize)
+        format.putInt(0)
+
+        val data = ByteBuffer.allocate(12 + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
+        data.put("data".toByteArray(Charsets.US_ASCII))
+        data.putLong((12 + dataBytes).toLong())
+        repeat(8) {
+            repeat(blockSize) { data.put(0x96.toByte()) }
+            repeat(blockSize) { data.put(0x69.toByte()) }
+        }
+        return header.array() + format.array() + data.array()
     }
 
     private fun pcmWav(samples: ByteArray): ByteArray {
