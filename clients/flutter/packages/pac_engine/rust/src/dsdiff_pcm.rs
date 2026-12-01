@@ -127,7 +127,31 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
                         .map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?,
                 )
             }
-            DsdiffCompression::Dst => None,
+            DsdiffCompression::Dst => {
+                if config.output_sample_rate_hz == 0 {
+                    return Err(DsdiffPcmError::Pcm(DsdPcmError::InvalidOutputRate));
+                }
+                if info.sample_rate_hz % config.output_sample_rate_hz != 0 {
+                    return Err(DsdiffPcmError::Pcm(DsdPcmError::NonIntegerDecimation));
+                }
+                let decimation = info.sample_rate_hz / config.output_sample_rate_hz;
+                let bits_per_frame = info.sample_rate_hz / 75;
+                if info.dst_frame_rate != Some(75)
+                    || decimation == 0
+                    || bits_per_frame % decimation != 0
+                {
+                    return Err(DsdiffPcmError::InvalidChunkCapacity);
+                }
+                let frames_per_dst_frame = u64::from(bits_per_frame / decimation);
+                let total_frames = u64::try_from(info.dst_frames.len())
+                    .ok()
+                    .and_then(|count| count.checked_mul(frames_per_dst_frame))
+                    .ok_or(DsdiffPcmError::InvalidChunkCapacity)?;
+                Some(
+                    usize::try_from(total_frames)
+                        .map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?,
+                )
+            },
         };
 
         let converter = match info.compression {
@@ -188,10 +212,50 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
         self.source.info()
     }
 
-    /// Seek uncompressed DSD by rebuilding the FIR from one preceding PCM
-    /// frame. DST is frame-coded and requires a decoder restart strategy.
+    /// Seek by rebuilding decoder and FIR state. Uncompressed DSD starts
+    /// from one preceding PCM frame; DST safely replays its indexed frames
+    /// from the beginning to reconstruct codec and FIR history.
     pub fn seek_to_output_frame(&mut self, frame: u64) -> Result<(), DsdiffPcmError> {
         let info = self.source.info();
+        if info.compression == DsdiffCompression::Dst {
+            let decimation = info.sample_rate_hz / self.config.output_sample_rate_hz;
+            let bits_per_frame = info.sample_rate_hz / 75;
+            if info.dst_frame_rate != Some(75)
+                || decimation == 0
+                || bits_per_frame % decimation != 0
+            {
+                return Err(DsdiffPcmError::InvalidChunkCapacity);
+            }
+            let frames_per_dst_frame = u64::from(bits_per_frame / decimation);
+            let total_frames = u64::try_from(info.dst_frames.len())
+                .ok()
+                .and_then(|count| count.checked_mul(frames_per_dst_frame))
+                .ok_or(DsdiffPcmError::InvalidChunkCapacity)?;
+            if frame > total_frames {
+                return Err(DsdiffPcmError::SeekOutOfRange {
+                    requested: frame,
+                    total: total_frames,
+                });
+            }
+            let Converter::Dst {
+                stream,
+                frame_index,
+                ..
+            } = &mut self.converter
+            else {
+                return Err(DsdiffPcmError::SeekingUnsupportedForCompression);
+            };
+            *stream = Box::new(DstPcmStream::from_stream_info(info, self.config)?);
+            *frame_index = 0;
+            self.remaining_output_frames = Some(
+                usize::try_from(total_frames - frame)
+                    .map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?,
+            );
+            self.discard_output_frames =
+                usize::try_from(frame).map_err(|_| DsdiffPcmError::InvalidChunkCapacity)?;
+            self.finished = false;
+            return Ok(());
+        }
         if info.compression != DsdiffCompression::Dsd {
             return Err(DsdiffPcmError::SeekingUnsupportedForCompression);
         }
@@ -328,7 +392,7 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
                         expected_crc32: metadata.expected_crc32,
                     };
                     *frame_index += 1;
-                    return Ok(Some(stream.process_frame(&frame)?));
+                    stream.process_frame(&frame)?.samples
                 }
             }
         };
@@ -589,6 +653,33 @@ mod tests {
                 dst_samples,
                 reference_samples,
                 "DST decode does not match the independent uncompressed DSD reference for {}",
+                path.display()
+            );
+
+            let seek_frame = (expected_frames / 2) as u64;
+            let seek_source = DsdiffStream::open(
+                std::fs::File::open(&path).expect("DST seek fixture must reopen"),
+            )
+            .expect("DST seek fixture must parse");
+            let mut sought = DsdiffPcmReader::from_stream(seek_source, config, 64 * 1024)
+                .expect("PAC must initialize the DST seek decoder");
+            sought
+                .seek_to_output_frame(seek_frame)
+                .expect("PAC must reconstruct DST decoder and FIR state for seeking");
+            let mut sought_samples = Vec::new();
+            while let Some(block) = sought
+                .read_next()
+                .expect("PAC must decode the DST seek tail")
+            {
+                sought_samples.extend_from_slice(&block.samples);
+            }
+            let seek_sample = usize::try_from(seek_frame)
+                .expect("DST seek frame must fit usize")
+                * usize::from(info.channels);
+            assert_eq!(
+                sought_samples,
+                dst_samples[seek_sample..],
+                "DST seek output differs from uninterrupted decoding for {}",
                 path.display()
             );
         }
