@@ -182,11 +182,13 @@ class _MusicLibraryScreenState extends State<MusicLibraryScreen> {
 
   int get _likedCount => _scope == _LibraryScope.cached ? 0 : _visibleTracks.where((item) => _favoriteKeys.contains((item.volume ?? 'internal') + ':' + item.path)).length;
 
-  int get _songCount => switch (_scope) {
-    _LibraryScope.all => (_indexedSongCount ?? _visibleTracks.length) + _cachedCount,
-    _LibraryScope.local => (_indexedSongCount ?? _visibleTracks.length) + _cachedCount,
-    _LibraryScope.cached => _cachedCount,
-  };
+  int get _songCount {
+    if (_scope == _LibraryScope.cached) return _cachedCount;
+    final count = _search.text.trim().isEmpty
+        ? (_indexedSongCount ?? _visibleTracks.length)
+        : _visibleTracks.length;
+    return count + _cachedCount;
+  }
 
   int get _recentCount {
     final cutoff = DateTime.now().subtract(const Duration(days: 30));
