@@ -192,6 +192,48 @@ class PacPlaybackSessionTest {
     }
 
     @Test
+    fun preparesNegotiatedOutputFormatButKeepsSeekCoordinatesInSourceFrames() {
+        val output = RecordingOutput().apply { blockWrites = true }
+        val readCount = AtomicInteger()
+        val decoder = object : PacPlaybackDecoder {
+            override val sampleRateHz = 96_000
+            override val channelCount = 2
+            override val encodingCode = 4
+            override val outputSampleRateHz = 48_000
+            override val outputChannelCount = 2
+            override val outputEncodingCode = 2
+            @Volatile var lastSeekFrame = -1L
+
+            override fun readInto(buffer: ByteBuffer): Int {
+                if (readCount.getAndIncrement() > 0) return 0
+                buffer.clear()
+                buffer.put(ByteArray(8))
+                buffer.flip()
+                return 8
+            }
+
+            override fun seekToFrame(frame: Long) {
+                lastSeekFrame = frame
+                readCount.set(0)
+            }
+
+            override fun close() {}
+        }
+        val session = PacPlaybackSession(output = output)
+
+        session.start { decoder }
+        assertTrue(output.writeEntered.await(2, TimeUnit.SECONDS))
+        session.pause()
+        session.seekToMilliseconds(1)
+
+        assertEquals(96L, decoder.lastSeekFrame)
+        assertEquals(48_000, output.preparedSampleRateHz)
+        assertEquals(2, output.preparedChannelCount)
+        assertEquals(2, output.preparedEncodingCode)
+        session.close()
+    }
+
+    @Test
     fun passesThroughEverySupportedIntegerPcmEncoding() {
         for (encodingCode in listOf(2, 3, 4)) {
             val output = RecordingOutput()
@@ -309,6 +351,7 @@ class PacPlaybackSessionTest {
         val prepareCount = AtomicInteger()
         val stopCount = AtomicInteger()
         val flushCount = AtomicInteger()
+        @Volatile var preparedSampleRateHz = 0
         @Volatile var preparedEncodingCode = 0
         @Volatile var preparedChannelCount = 0
         val writeEntered = CountDownLatch(1)
@@ -325,6 +368,7 @@ class PacPlaybackSessionTest {
             assertEquals(48_000, sampleRateHz)
             assertEquals(2, channelCount)
             assertTrue(encodingCode in setOf(2, 3, 4))
+            preparedSampleRateHz = sampleRateHz
             preparedEncodingCode = encodingCode
             preparedChannelCount = channelCount
             prepareCount.incrementAndGet()
