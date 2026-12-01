@@ -80,6 +80,9 @@ NativeApiServer (NanoHTTPD, Android)
   |
   +-- SystemTelemetryReader
   |
+  +-- NativeCapabilities
+  |     +-- authenticated capability manifest at GET /api/capabilities
+  |
   +-- NativeDiagnostics
         +-- allow-listed browser navigation events
 ```
@@ -89,7 +92,7 @@ Important source files:
 | File | Responsibility |
 | --- | --- |
 | `NativeWebUi.kt` | Embedded HTML, CSS, browser navigation, API calls and browser-side state |
-| `NativeApiServer.kt` | HTTP listener, peer policy, authentication and top-level route dispatch |
+| `NativeApiServer.kt` | HTTP listener, peer policy, authentication and top-level route dispatch |\n| `NativeCapabilities.kt` | Authenticated, additive discovery manifest for implemented API capabilities |
 | `NativeApiAuthentication.kt` | HTTP Basic header parsing and password-verifier delegation |
 | `NativeApiRequestBodyParser.kt` | Bounded JSON and multipart request parsing |
 | `NativeFileStorageApiRoutes.kt` | Internal and external storage route dispatch |
@@ -159,7 +162,7 @@ The browser sends only allow-listed navigation event names to authenticated `POS
 - `media_favorite_toggled`
 - `favorites_filter_toggled`
 
-The endpoint rejects arbitrary event names and does not accept a client-supplied message or arbitrary fields. Diagnostics must never contain user passwords, Basic authorization headers, Cloudflare secrets, tunnel URLs, file names, search queries, or private file paths.
+The endpoint rejects arbitrary event names and does not accept a client-supplied message or arbitrary fields. The native API also records a bounded operational event when `GET /api/capabilities` serves the capability manifest; the event contains only the schema version and capability count. Diagnostics must never contain user passwords, Basic authorization headers, Cloudflare secrets, tunnel URLs, file names, search queries, or private file paths.
 
 When adding browser features, add only operational event names that help diagnose that feature. Update the allow-list, integration tests, this document, and the API contract together.
 
@@ -197,7 +200,7 @@ After changing the embedded HTML or JavaScript, parse/check the script and manua
 
 Use this order for a new browser feature:
 
-1. Confirm that the native API already exposes the required operation. Read [the API contract](API_CONTRACT.md) and the route implementation.
+1. Confirm that the native API already exposes the required operation. Keep `GET /api/capabilities` synchronized when adding or changing an implemented capability. Read [the API contract](API_CONTRACT.md) and the route implementation.
 2. Reuse the existing endpoint and authentication helper. Do not create a parallel server or bypass the password verifier.
 3. Add a navigation view only when the feature is functional end-to-end.
 4. Build DOM nodes with `createElement`, `textContent`, and safe properties. Treat file names, paths, metadata and server errors as untrusted data.
