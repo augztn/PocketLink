@@ -328,13 +328,13 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Future<void> _saveCloudflareConfig() async {
     setState(() { _busy = true; _error = null; });
     try {
-      await _channel.invokeMapMethod<String, dynamic>('cloudflareSaveConfig', {
+      final saved = await _channel.invokeMapMethod<String, dynamic>('cloudflareSaveConfig', {
         'workerUrl': _cloudflareUrlController.text.trim(),
         'secret': _cloudflareSecretController.text,
         'autoStart': _cloudflareAutoStart,
       });
       _cloudflareSecretController.clear();
-      _cloudflareHasSecret = true;
+      _cloudflareHasSecret = saved?['hasSecret'] == true;
       await _refreshCloudflareStatus();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
