@@ -15,6 +15,7 @@ internal interface PacPlaybackDecoder : Closeable {
     val sampleRateHz: Int
     val channelCount: Int
     val encodingCode: Int
+    val isDopCarrier: Boolean get() = false
     val durationFrames: Long get() = -1L
     val hasKnownDuration: Boolean get() = false
     fun readInto(buffer: ByteBuffer): Int
@@ -23,6 +24,8 @@ internal interface PacPlaybackDecoder : Closeable {
 
 internal interface PacPlaybackOutput : Closeable {
     fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int)
+    fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int, isDopCarrier: Boolean) =
+        prepare(sampleRateHz, channelCount, encodingCode)
     fun play()
     fun pause()
     fun write(pcm: ByteBuffer): Int
@@ -59,6 +62,7 @@ internal class PacPlaybackSession(
     val sampleRateHz: Int get() = decoder?.sampleRateHz ?: 0
     val channelCount: Int get() = decoder?.channelCount ?: 0
     val encodingCode: Int get() = decoder?.encodingCode ?: 0
+    val isDopCarrier: Boolean get() = decoder?.isDopCarrier ?: false
     val durationFrames: Long get() = decoder?.durationFrames ?: -1L
     val hasKnownDuration: Boolean get() = decoder?.hasKnownDuration ?: false
 
@@ -74,6 +78,7 @@ internal class PacPlaybackSession(
                 sampleRateHz = opened.sampleRateHz,
                 channelCount = opened.channelCount,
                 encodingCode = opened.encodingCode,
+                isDopCarrier = opened.isDopCarrier,
             )
             outputPrepared = true
             decoder = opened

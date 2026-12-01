@@ -234,6 +234,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     stopPacSession()
                     pacSessionId = sessionId
                     val session = PacPlaybackSession(
+                        output = PacAudioTrackOutput(context),
                         onCompleted = { publishPacEvent("pacCompleted", sessionId) },
                         onFailure = { failure ->
                             publishPacEvent(
@@ -244,13 +245,25 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                         }
                     )
                     pacSession = session
-                    session.start { openPacDecoder(source) }
+                    val preferDop = call.argument<Boolean>("preferDop") == true
+                    if (preferDop) {
+                        try {
+                            session.start { openPacDecoder(source, dop = true) }
+                        } catch (_: Throwable) {
+                            // A non-matching USB profile or unsupported DSD container
+                            // falls back to PAC's ordinary DSD-to-PCM path.
+                            session.start { openPacDecoder(source, dop = false) }
+                        }
+                    } else {
+                        session.start { openPacDecoder(source, dop = false) }
+                    }
                     result.success(
                         mapOf(
                             "sessionId" to sessionId,
                             "sampleRateHz" to session.sampleRateHz,
                             "channelCount" to session.channelCount,
                             "encodingCode" to session.encodingCode,
+                            "isDopCarrier" to session.isDopCarrier,
                             "durationFrames" to session.durationFrames,
                             "hasKnownDuration" to session.hasKnownDuration
                         )
@@ -730,16 +743,16 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         return true
     }
 
-    private fun openPacDecoder(source: String): PacPlaybackDecoder {
+    private fun openPacDecoder(source: String, dop: Boolean = false): PacPlaybackDecoder {
         val uri = Uri.parse(source)
         return when (uri.scheme?.lowercase()) {
             "content" -> {
                 val descriptor = context.contentResolver.openAssetFileDescriptor(uri, "r")
                     ?: error("PAC could not open the selected content URI.")
-                PacNativeDecoder.fromAssetFileDescriptor(descriptor)
+                PacNativeDecoder.fromAssetFileDescriptor(descriptor, dop)
             }
-            "file" -> PacNativeDecoder(uri.path ?: error("PAC file URI has no path."))
-            else -> PacNativeDecoder(source)
+            "file" -> PacNativeDecoder(uri.path ?: error("PAC file URI has no path."), dop)
+            else -> PacNativeDecoder(source, dop)
         }
     }
 

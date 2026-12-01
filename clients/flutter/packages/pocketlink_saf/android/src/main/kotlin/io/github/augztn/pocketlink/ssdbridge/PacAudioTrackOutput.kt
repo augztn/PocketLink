@@ -1,7 +1,11 @@
 package io.github.augztn.pocketlink.ssdbridge
 
+import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.AudioMixerAttributes
 import android.media.AudioTrack
 import android.os.Build
 import java.nio.ByteBuffer
@@ -15,7 +19,9 @@ import java.util.concurrent.atomic.AtomicLong
  * S32 output. Android 11 uses PCM_FLOAT conversion when packed S24/S32
  * AudioTrack encodings are unavailable; Android 12+ keeps native integer PCM.
  */
-internal class PacAudioTrackOutput : PacPlaybackOutput {
+internal class PacAudioTrackOutput(
+    private val context: Context? = null,
+) : PacPlaybackOutput {
     @Volatile
     private var audioTrack: AudioTrack? = null
 
@@ -28,12 +34,23 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
     @Volatile
     private var activeConfig: PacAudioTrackConfig? = null
 
+    @Volatile
+    private var dopRouteDeviceId: Int? = null
+
     private var floatScratch: ByteBuffer? = null
 
     private val generation = AtomicLong(0)
 
+    override fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int) =
+        prepare(sampleRateHz, channelCount, encodingCode, false)
+
     @Synchronized
-    override fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int) {
+    override fun prepare(
+        sampleRateHz: Int,
+        channelCount: Int,
+        encodingCode: Int,
+        isDopCarrier: Boolean,
+    ) {
         stop()
         val config = PacAudioTrackFormat.resolve(
             sampleRateHz = sampleRateHz,
@@ -41,6 +58,7 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
             encodingCode = encodingCode,
             androidApi = Build.VERSION.SDK_INT
         )
+        val dopDevice = if (isDopCarrier) requireBitPerfectUsbRoute(config) else null
         val minimumBytes = AudioTrack.getMinBufferSize(
             config.sampleRateHz,
             config.channelMask,
@@ -77,7 +95,14 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
             track.release()
             "Android could not initialize the PAC AudioTrack output."
         }
+        if (dopDevice != null) {
+            check(track.setPreferredDevice(dopDevice)) {
+                track.release()
+                "Android rejected the USB route required for DoP output."
+            }
+        }
         audioTrack = track
+        dopRouteDeviceId = dopDevice?.id
         activeFrameBytes = config.bytesPerFrame
         activeConfig = config
         playing = false
@@ -152,12 +177,53 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
         audioTrack = null
         activeFrameBytes = 0
         activeConfig = null
+        dopRouteDeviceId = null
         if (track != null) {
             runCatching { track.pause() }
             runCatching { track.flush() }
             runCatching { track.stop() }
             track.release()
         }
+    }
+
+    @androidx.annotation.RequiresApi(34)
+    private fun requireBitPerfectUsbRoute(config: PacAudioTrackConfig): AudioDeviceInfo {
+        require(config.encoding == AudioFormat.ENCODING_PCM_24BIT_PACKED) {
+            "DoP requires packed 24-bit PCM carrier output."
+        }
+        val appContext = checkNotNull(context) {
+            "DoP output requires the Android audio service context."
+        }
+        val manager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        val usbTypes = setOf(
+            AudioDeviceInfo.TYPE_USB_DEVICE,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_USB_ACCESSORY
+        )
+        val device = manager.getAudioDevicesForAttributes(attributes)
+            .firstOrNull { it.isSink && it.type in usbTypes }
+            ?: error("DoP requires Android media routing to an attached USB DAC.")
+        val preferred = manager.getPreferredMixerAttributes(attributes, device)
+            ?: error("Configure a USB BIT_PERFECT mixer profile before DoP playback.")
+        val format = preferred.format
+        check(preferred.mixerBehavior == AudioMixerAttributes.MIXER_BEHAVIOR_BIT_PERFECT) {
+            "The selected USB mixer profile is not BIT_PERFECT."
+        }
+        check(
+            format.sampleRate == config.sampleRateHz &&
+                format.channelCount == config.channelCount &&
+                format.encoding == AudioFormat.ENCODING_PCM_24BIT_PACKED
+        ) {
+            "The configured USB BIT_PERFECT profile does not match the DoP carrier format."
+        }
+        check(manager.getSupportedMixerAttributes(device).any { it == preferred }) {
+            "The USB DAC no longer advertises the configured BIT_PERFECT profile."
+        }
+        return device
     }
 
     private fun convertToFloat(source: ByteBuffer, config: PacAudioTrackConfig): ByteBuffer {
