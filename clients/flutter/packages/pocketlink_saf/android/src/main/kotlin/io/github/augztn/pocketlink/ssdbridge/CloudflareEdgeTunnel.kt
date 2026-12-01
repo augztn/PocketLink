@@ -222,6 +222,10 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
                 }
                 if (response?.code == 401 || response?.code == 404) {
                     running = false
+                    heartbeatTask?.cancel(false)
+                    heartbeatTask = null
+                    reconnectTask?.cancel(false)
+                    reconnectTask = null
                     state = STATE_ERROR
                     lastError = message
                     NativeDiagnostics.record(
