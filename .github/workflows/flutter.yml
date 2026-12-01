@@ -325,7 +325,7 @@ jobs:
           <component type="desktop-application">
             <id>io.github.augztn.pocketlink</id>
             <metadata_license>CC0-1.0</metadata_license>
-            <project_license>MIT</project_license>
+            <project_license>GPL-3.0-only</project_license>
             <name>PocketLink</name>
             <summary>Manage your private PocketLink server</summary>
             <description>
