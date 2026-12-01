@@ -201,7 +201,7 @@ void main() {
     final securityScrollable = find.descendant(
       of: find.byKey(const PageStorageKey<String>('host-security')),
       matching: find.byType(Scrollable),
-    );
+    ).first;
     await tester.scrollUntilVisible(
       find.text('Cloudflare remote access'),
       280,
