@@ -412,8 +412,9 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     val workerUrl = call.argument<String>("workerUrl").orEmpty()
                     val secret = call.argument<String>("secret").orEmpty()
                     val autoStart = call.argument<Boolean>("autoStart") ?: false
+                    val mode = call.argument<String>("mode") ?: "permanent"
                     result.success(
-                        CloudflareEdgeTunnel.getInstance(context).saveConfig(workerUrl, secret, autoStart)
+                        CloudflareEdgeTunnel.getInstance(context).saveConfig(workerUrl, secret, autoStart, mode)
                     )
                 } catch (error: Exception) {
                     result.error("CLOUDFLARE_CONFIG_FAILED", error.message ?: "Could not save Cloudflare settings.", null)
