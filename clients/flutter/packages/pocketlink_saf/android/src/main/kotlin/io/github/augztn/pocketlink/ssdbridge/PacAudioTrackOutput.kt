@@ -56,7 +56,14 @@ internal class PacAudioTrackOutput(
             encodingCode = encodingCode,
             androidApi = Build.VERSION.SDK_INT
         )
-        val dopDevice = if (isDopCarrier) requireBitPerfectUsbRoute(config) else null
+        val dopDevice = if (isDopCarrier) {
+            check(Build.VERSION.SDK_INT >= 34) {
+                "DoP requires Android 14 or newer for USB BIT_PERFECT mixer attributes."
+            }
+            requireBitPerfectUsbRoute(config)
+        } else {
+            null
+        }
         val reportedMinimumBytes = AudioTrack.getMinBufferSize(
             config.sampleRateHz,
             config.channelMask,
