@@ -96,12 +96,8 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
         let converter = match info.compression {
             DsdiffCompression::Dsd => {
                 let capacity = max_input_chunk_bytes - max_input_chunk_bytes % channels;
-                let stream = DsdPcmStream::new(
-                    info.sample_rate_hz,
-                    info.channels,
-                    config,
-                    capacity,
-                )?;
+                let stream =
+                    DsdPcmStream::new(info.sample_rate_hz, info.channels, config, capacity)?;
                 Converter::Dsd {
                     stream,
                     offset: 0,
