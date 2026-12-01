@@ -6,6 +6,7 @@
 use crate::ape_source::ApePcmSource;
 use crate::decoder::{open_audio_reader, AudioSource};
 use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig};
+use crate::dop_source::DopPcmSource;
 use crate::dsdiff_pcm::DsdiffPcmReader;
 use crate::dsdiff_stream::{DsdiffCompression, DsdiffStream};
 use crate::dsf_pcm::DsfPcmReader;
@@ -132,6 +133,7 @@ impl<R: Read + Seek + Send> DsdPcmReaderSource for DsfPcmReader<R> {
 enum DecoderSource {
     Pcm(AudioSource<'static>),
     Dsd(Box<DsdPcmDecoder>),
+    Dop(Box<DopPcmSource<Box<dyn ReadSeek>>>),
     Wavpack(Box<WavpackPcmSource>),
     Ape(Box<ApePcmSource<Box<dyn ReadSeek>>>),
 }
@@ -325,6 +327,7 @@ impl PcmSource for DecoderSource {
         match self {
             Self::Pcm(source) => source.format(),
             Self::Dsd(source) => source.format,
+            Self::Dop(source) => source.format(),
             Self::Wavpack(source) => source.format(),
             Self::Ape(source) => source.format(),
         }
@@ -334,6 +337,7 @@ impl PcmSource for DecoderSource {
         match self {
             Self::Pcm(source) => source.total_frames(),
             Self::Dsd(source) => source.total_frames.unwrap_or(0),
+            Self::Dop(source) => source.total_frames(),
             Self::Wavpack(source) => source.total_frames(),
             Self::Ape(source) => source.total_frames(),
         }
@@ -343,6 +347,7 @@ impl PcmSource for DecoderSource {
         match self {
             Self::Pcm(source) => source.has_known_duration(),
             Self::Dsd(source) => source.total_frames.is_some(),
+            Self::Dop(source) => source.has_known_duration(),
             Self::Wavpack(source) => source.has_known_duration(),
             Self::Ape(source) => source.has_known_duration(),
         }
@@ -352,6 +357,7 @@ impl PcmSource for DecoderSource {
         match self {
             Self::Pcm(source) => source.position_frames(),
             Self::Dsd(source) => source.position_frames,
+            Self::Dop(source) => source.position_frames(),
             Self::Wavpack(source) => source.position_frames(),
             Self::Ape(source) => source.position_frames(),
         }
@@ -363,6 +369,7 @@ impl PcmSource for DecoderSource {
             Self::Dsd(_) => Err(PcmSourceError::Decode(
                 "Seeking is not yet supported for streaming DSD playback.".into(),
             )),
+            Self::Dop(source) => source.seek_frame(frame),
             Self::Wavpack(source) => source.seek_frame(frame),
             Self::Ape(source) => source.seek_frame(frame),
         }
@@ -372,6 +379,7 @@ impl PcmSource for DecoderSource {
         match self {
             Self::Pcm(source) => source.read_frames(destination),
             Self::Dsd(source) => source.read_frames(destination),
+            Self::Dop(source) => source.read_frames(destination),
             Self::Wavpack(source) => source.read_frames(destination),
             Self::Ape(source) => source.read_frames(destination),
         }
@@ -443,6 +451,25 @@ fn open_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSource
     }
 }
 
+fn open_dop_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSource, String> {
+    let mut signature = [0u8; 4];
+    let read_signature = reader.read_exact(&mut signature).is_ok();
+    reader
+        .seek(SeekFrom::Start(0))
+        .map_err(|error| format!("PAC could not rewind the selected DoP source: {error}"))?;
+    if read_signature && &signature == b"FRM8" {
+        let reader: Box<dyn ReadSeek> = Box::new(reader);
+        DopPcmSource::open_dsdiff(reader)
+            .map(|source| DecoderSource::Dop(Box::new(source)))
+    } else if read_signature && &signature == b"DSD " {
+        let reader: Box<dyn ReadSeek> = Box::new(reader);
+        DopPcmSource::open_dsf(reader)
+            .map(|source| DecoderSource::Dop(Box::new(source)))
+    } else {
+        Err("DoP output is currently available only for uncompressed DSF and DSDIFF sources.".into())
+    }
+}
+
 struct DecoderHandle {
     source: DecoderSource,
 }
@@ -508,6 +535,70 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
                 &mut env,
                 "PAC native decoder failed while opening the file.",
             );
+            0
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOpenDop(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    path: JString<'_>,
+) -> jlong {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<jlong, String> {
+        let path: String = env
+            .get_string(&path)
+            .map_err(|error| error.to_string())?
+            .into();
+        if path.trim().is_empty() {
+            return Err("PAC requires a non-empty local DoP source path.".into());
+        }
+        let file = File::open(&path)
+            .map_err(|error| format!("Could not open the selected DoP source: {error}"))?;
+        let source = open_dop_decoder(file)?;
+        Ok(Box::into_raw(Box::new(DecoderHandle { source })) as jlong)
+    }));
+    match result {
+        Ok(Ok(handle)) => handle,
+        Ok(Err(error)) => {
+            throw(&mut env, error);
+            0
+        }
+        Err(_) => {
+            throw(&mut env, "PAC native DoP decoder failed while opening the file.");
+            0
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOpenDopFd(
+    mut env: JNIEnv<'_>,
+    _this: JObject<'_>,
+    fd: jint,
+    offset: jlong,
+    length: jlong,
+) -> jlong {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<jlong, String> {
+        if fd < 0 {
+            return Err("PAC received an invalid DoP file descriptor.".into());
+        }
+        let file = unsafe { File::from_raw_fd(fd) };
+        let offset = u64::try_from(offset)
+            .map_err(|_| "PAC DoP file descriptor offset must be non-negative.".to_string())?;
+        let source = BoundedFdSource::new(file, offset, length)?;
+        let source = open_dop_decoder(source)?;
+        Ok(Box::into_raw(Box::new(DecoderHandle { source })) as jlong)
+    }));
+    match result {
+        Ok(Ok(handle)) => handle,
+        Ok(Err(error)) => {
+            throw(&mut env, error);
+            0
+        }
+        Err(_) => {
+            throw(&mut env, "PAC native DoP decoder failed while opening the file descriptor.");
             0
         }
     }
