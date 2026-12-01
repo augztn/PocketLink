@@ -105,8 +105,13 @@ export class PocketLinkRelay {
   constructor(state, env) {
     this.state = state;
     this.env = env;
-    this.agent = null;
     this.pending = new Map();
+    const sessions = this.state.getWebSockets()
+      .map((socket) => ({ socket, attachment: socket.deserializeAttachment() }))
+      .filter((item) => item.attachment?.role === "host")
+      .sort((a, b) => (b.attachment.connectedAt || 0) - (a.attachment.connectedAt || 0));
+    this.agent = sessions[0]?.socket || null;
+    this.state.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
 
   async fetch(request) {
@@ -116,7 +121,8 @@ export class PocketLinkRelay {
     if (!ALLOWED_METHODS.has(request.method)) {
       return jsonError(405, "Method not supported by PocketLink relay.");
     }
-    if (!this.agent || this.agent.readyState !== WebSocket.OPEN) {
+    const agent = this.agent;
+    if (!agent || agent.readyState !== WebSocket.OPEN) {
       return jsonError(503, "PocketLink host is offline. Start the host tunnel and retry.");
     }
     if (this.pending.size >= MAX_PENDING_REQUESTS) {
@@ -191,7 +197,7 @@ export class PocketLinkRelay {
     };
 
     try {
-      this.agent.send(JSON.stringify(frame));
+      agent.send(JSON.stringify(frame));
     } catch (_) {
       clearTimeout(timer);
       this.pending.delete(id);
@@ -222,41 +228,58 @@ export class PocketLinkRelay {
     const pair = new WebSocketPair();
     const client = pair[0];
     const server = pair[1];
-    server.accept();
 
     const previous = this.agent;
-    this.agent = server;
     if (previous && previous.readyState === WebSocket.OPEN) {
+      this.failPending("PocketLink host tunnel was replaced.");
       try { previous.close(1012, "Replaced by a new host connection."); } catch (_) {}
     }
-
-    server.addEventListener("message", (event) => this.handleHostMessage(server, event.data));
-    server.addEventListener("close", () => this.handleHostClose(server));
-    server.addEventListener("error", () => this.handleHostClose(server));
+    server.serializeAttachment({ role: "host", connectedAt: Date.now() });
+    this.state.acceptWebSocket(server);
+    this.agent = server;
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  handleHostClose(socket) {
-    if (this.agent === socket) this.agent = null;
+  webSocketMessage(socket, message) {
+    this.handleHostMessage(socket, message);
+  }
+
+  webSocketClose(socket, code, reason) {
+    this.handleHostClose(socket);
+    if (code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)) {
+      try { socket.close(code, reason); } catch (_) {}
+    } else {
+      try { socket.close(); } catch (_) {}
+    }
+  }
+
+  webSocketError(socket) {
+    this.handleHostClose(socket);
+  }
+
+  failPending(message) {
     for (const [id, entry] of this.pending) {
       clearTimeout(entry.timer);
       if (!entry.resolved) {
-        entry.resolve(jsonError(502, "PocketLink host tunnel disconnected."));
+        entry.resolve(jsonError(502, message));
       } else {
-        try { entry.getController()?.error(new Error("PocketLink host tunnel disconnected.")); } catch (_) {}
+        try { entry.getController()?.error(new Error(message)); } catch (_) {}
       }
       this.pending.delete(id);
     }
   }
 
+  handleHostClose(socket) {
+    if (this.agent !== socket) return;
+    this.agent = null;
+    this.failPending("PocketLink host tunnel disconnected.");
+  }
+
   handleHostMessage(socket, raw) {
     if (socket !== this.agent || typeof raw !== "string" || raw.length > 96 * 1024) return;
+    if (raw === "pong") return;
     let message;
     try { message = JSON.parse(raw); } catch (_) { return; }
-    if (message.type === "ping") {
-      try { socket.send(JSON.stringify({ type: "pong" })); } catch (_) {}
-      return;
-    }
     const id = typeof message.id === "string" ? message.id : "";
     const entry = this.pending.get(id);
     if (!entry) return;
