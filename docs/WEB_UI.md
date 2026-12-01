@@ -92,7 +92,8 @@ Important source files:
 | File | Responsibility |
 | --- | --- |
 | `NativeWebUi.kt` | Embedded HTML, CSS, browser navigation, API calls and browser-side state |
-| `NativeApiServer.kt` | HTTP listener, peer policy, authentication and top-level route dispatch |\n| `NativeCapabilities.kt` | Authenticated, additive discovery manifest for implemented API capabilities |
+| `NativeApiServer.kt` | HTTP listener, peer policy, authentication and top-level route dispatch |
+| `NativeCapabilities.kt` | Authenticated, additive discovery manifest for implemented API capabilities |
 | `NativeApiAuthentication.kt` | HTTP Basic header parsing and password-verifier delegation |
 | `NativeApiRequestBodyParser.kt` | Bounded JSON and multipart request parsing |
 | `NativeFileStorageApiRoutes.kt` | Internal and external storage route dispatch |
