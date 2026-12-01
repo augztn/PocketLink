@@ -225,6 +225,7 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
+                if (!running || webSocket !== socket) return
                 if (text.length > MAX_FRAME_CHARS) {
                     webSocket.close(1009, "Frame too large")
                     return
@@ -324,13 +325,14 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
             proxyExecutor.execute { proxyRequest(webSocket, id, frame) }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
             activeRequests.remove(id)
+            cancelledRequests.remove(id)
             sendError(webSocket, id, 503, "PocketLink host is busy. Retry shortly.")
         }
     }
 
     private fun proxyRequest(webSocket: WebSocket, id: String, frame: JSONObject) {
         try {
-            if (cancelledRequests.contains(id)) return
+            if (!running || webSocket !== socket || cancelledRequests.contains(id)) return
             val method = frame.optString("method", "GET").uppercase(Locale.US)
             require(method in ALLOWED_METHODS) { "HTTP method is not supported." }
             val path = CloudflareTunnelProtocol.validatePath(frame.optString("path", "/"))
@@ -359,7 +361,7 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
             requestBuilder.method(method, requestBody)
             val call = localClient.newCall(requestBuilder.build())
             calls[id] = call
-            if (cancelledRequests.contains(id)) {
+            if (!running || webSocket !== socket || cancelledRequests.contains(id)) {
                 call.cancel()
                 return
             }
