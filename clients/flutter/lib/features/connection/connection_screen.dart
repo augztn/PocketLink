@@ -42,6 +42,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   CancelToken? _authenticationCancelToken;
   String? _connectingProfileId;
   bool _obscurePassword = true;
+  bool _serverUsesHttps = false;
   String? _message;
 
   String _profileId(String address, String username) =>
@@ -118,23 +119,17 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   /// the dashboard can render immediately and normal data requests determine
   /// whether the server is reachable.
   Future<void> _openSavedSession() async {
-    final host = _addressController.text.trim();
-    final port = int.tryParse(_portController.text.trim());
+    final endpoint = _resolveEndpoint();
     final username = _usernameController.text.trim();
     final password = _passwordController.text;
-    if (host.isEmpty ||
-        port == null ||
-        port < 1 ||
-        port > 65535 ||
-        username.isEmpty ||
-        password.isEmpty) {
-      return;
-    }
+    if (endpoint == null || username.isEmpty || password.isEmpty) return;
+    final host = endpoint.host;
+    final port = endpoint.port;
 
     late final ServerApi api;
     try {
       api = ServerApi(
-        baseUrl: '$host:$port',
+        baseUrl: endpoint.baseUrl,
         username: username,
         password: password,
       );
@@ -162,14 +157,50 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   }
 
   void _applyAddress(String address) {
+    final trimmed = address.trim();
     final uri = Uri.tryParse(
-      address.startsWith('http://') || address.startsWith('https://')
-          ? address
-          : 'http://$address',
+      trimmed.startsWith('http://') || trimmed.startsWith('https://')
+          ? trimmed
+          : 'http://$trimmed',
     );
-    if (uri == null) return;
+    if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return;
+    _serverUsesHttps = uri.scheme == 'https';
     _addressController.text = uri.host;
-    _portController.text = uri.hasPort ? uri.port.toString() : '8000';
+    _portController.text = uri.hasPort
+        ? uri.port.toString()
+        : _serverUsesHttps
+            ? '443'
+            : '8000';
+  }
+
+  ({String host, int port, String baseUrl})? _resolveEndpoint() {
+    final raw = _addressController.text.trim();
+    if (raw.isEmpty) return null;
+    final hasScheme = raw.startsWith('http://') || raw.startsWith('https://');
+    final uri = Uri.tryParse(hasScheme ? raw : 'http://$raw');
+    if (uri == null || !uri.hasAuthority || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+      return null;
+    }
+    final host = uri.host;
+    final isCloudflareHost = host.endsWith('.workers.dev') ||
+        host.endsWith('.trycloudflare.com') ||
+        host.endsWith('.cfargotunnel.com');
+    final useHttps = hasScheme
+        ? uri.scheme == 'https'
+        : _serverUsesHttps || isCloudflareHost;
+    if (hasScheme && uri.scheme != 'http' && uri.scheme != 'https') return null;
+    final fieldPort = int.tryParse(_portController.text.trim());
+    final port = uri.hasPort
+        ? uri.port
+        : hasScheme
+            ? (useHttps ? 443 : 80)
+            : useHttps && fieldPort == 8000
+                ? 443
+                : fieldPort ?? (useHttps ? 443 : 8000);
+    if (port < 1 || port > 65535) return null;
+    final scheme = useHttps ? 'https' : 'http';
+    final baseUrl = Uri(scheme: scheme, host: host, port: port).toString();
+    return (host: host, port: port, baseUrl: baseUrl);
   }
 
   Future<void> _persistProfiles() async {
@@ -196,6 +227,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     _serverNameController.clear();
     _addressController.clear();
     _portController.text = '8000';
+    _serverUsesHttps = false;
     _usernameController.text = 'admin';
     _passwordController.clear();
     setState(() => _message = null);
@@ -203,6 +235,10 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
   String _networkLabel(String address) {
     final parsed = Uri.tryParse(address.contains('://') ? address : 'http://$address');
+    final host = parsed?.host.toLowerCase() ?? '';
+    if (host.endsWith('.workers.dev') ||
+        host.endsWith('.trycloudflare.com') ||
+        host.endsWith('.cfargotunnel.com')) return 'Cloudflare';
     final ip = parsed == null ? null : InternetAddress.tryParse(parsed.host);
     if (ip == null || ip.type != InternetAddressType.IPv4) return 'LAN';
     final octets = ip.rawAddress;
@@ -300,20 +336,16 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   Future<void> _connect({bool restoringSession = false}) async {
     // Ignore repeated taps while an authentication or navigation attempt is active.
     if (_isConnecting) return;
-    final host = _addressController.text.trim();
-    final port = int.tryParse(_portController.text.trim());
+    final endpoint = _resolveEndpoint();
     final username = _usernameController.text.trim();
     final password = _passwordController.text;
 
-    if (host.isEmpty ||
-        port == null ||
-        port < 1 ||
-        port > 65535 ||
-        username.isEmpty ||
-        password.isEmpty) {
-      setState(() => _message = 'Enter the server, port, username, and password.');
+    if (endpoint == null || username.isEmpty || password.isEmpty) {
+      setState(() => _message = 'Enter a valid server URL or address, username, and password.');
       return;
     }
+    final host = endpoint.host;
+    final port = endpoint.port;
 
     unawaited(AppLogger.info('Connection attempt started', fields: {'host': host, 'port': port, 'username': username}));
     setState(() {
@@ -321,11 +353,11 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       _message = null;
     });
 
-    final address = '$host:$port';
+    final address = endpoint.baseUrl;
     late final ServerApi api;
     try {
       api = ServerApi(
-        baseUrl: address,
+        baseUrl: endpoint.baseUrl,
         username: username,
         password: password,
       );
