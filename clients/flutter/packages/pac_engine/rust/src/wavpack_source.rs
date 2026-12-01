@@ -86,8 +86,7 @@ impl WavpackPcmSource {
         let mode = reader.get_mode().map_err(|error| error.to_string())?;
         if mode & WAVPACK_MODE_FLOAT != 0 {
             return Err(
-                "floating-point WavPack is not yet supported by PAC's integer PCM contract."
-                    .into(),
+                "floating-point WavPack is not yet supported by PAC's integer PCM contract.".into(),
             );
         }
         let lossy_blocks = reader
@@ -149,7 +148,9 @@ impl WavpackPcmSource {
 
         if is_dsd {
             if bits_per_sample != 8 || bytes_per_sample != 1 {
-                return Err("WavPack DSD native output must be 8-bit interleaved DSD bytes.".into());
+                return Err(
+                    "WavPack DSD native output must be 8-bit interleaved DSD bytes.".into(),
+                );
             }
             if sample_rate_hz % 8 != 0 {
                 return Err("WavPack DSD byte rate is not divisible by eight.".into());
@@ -205,7 +206,9 @@ impl WavpackPcmSource {
                     dsd_config,
                     DSD_INPUT_CHUNK_BYTES,
                 )
-                .map_err(|error| format!("could not initialize PAC WavPack DSD conversion: {error}"))?,
+                .map_err(|error| {
+                    format!("could not initialize PAC WavPack DSD conversion: {error}")
+                })?,
             );
             dsd_scratch_bytes
                 .try_reserve_exact(scratch_len)
@@ -311,9 +314,8 @@ impl WavpackPcmSource {
                 let copy_frames = available.min(maximum_frames - written_frames);
                 for frame in 0..copy_frames {
                     for channel in 0..self.channels {
-                        let pending_index = (self.dsd_pending_offset_frames + frame)
-                            * self.channels
-                            + channel;
+                        let pending_index =
+                            (self.dsd_pending_offset_frames + frame) * self.channels + channel;
                         let sample = normalized_f32_to_s32(self.dsd_pending_pcm[pending_index]);
                         let output_index = (written_frames + frame) * self.channels + channel;
                         let byte_offset = output_index * 4;
