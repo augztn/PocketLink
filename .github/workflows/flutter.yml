@@ -128,7 +128,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-tests-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml') }}
+          key: ${{ runner.os }}-pac-tests-cmake-policy-3.5-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml') }}
           restore-keys: |
             ${{ runner.os }}-pac-tests-
       - name: Format
