@@ -156,6 +156,7 @@ internal class CloudflareQuickTunnel(context: Context) {
         if (!running || candidateUrl != null) return
         val candidate = url.trimEnd('/')
         candidateUrl = candidate
+        NativeDiagnostics.record(level = "INFO", category = "network", component = "cloudflare_quick_tunnel", message = "Quick Tunnel URL detected; beginning public host verification")
         healthTask = scheduler.schedule(
             { verifyHealth(candidate, 0) },
             0,
@@ -186,8 +187,7 @@ internal class CloudflareQuickTunnel(context: Context) {
                 level = "INFO",
                 category = "network",
                 component = "cloudflare_quick_tunnel",
-                message = "Quick Tunnel passed the public PocketLink host health check",
-                fields = mapOf("url" to url)
+                message = "Quick Tunnel passed the public PocketLink host health check"
             )
         } else if (attempt >= MAX_HEALTH_ATTEMPTS) {
             fail("Cloudflare created a Quick Tunnel URL, but it did not reach the PocketLink host health endpoint.")
@@ -244,7 +244,7 @@ internal class CloudflareQuickTunnel(context: Context) {
 
 internal object CloudflareQuickTunnelProtocol {
     private val URL_PATTERN = Regex(
-        "https://[a-z0-9-]+\\.trycloudflare\\.com(?=$|[\\s/?:,.;)])",
+        "https://[a-z0-9-]+\\.trycloudflare\\.com(?=$|[\\s/?:,;)])",
         RegexOption.IGNORE_CASE
     )
 
