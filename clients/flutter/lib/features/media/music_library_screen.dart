@@ -38,6 +38,7 @@ class MusicLibraryScreen extends StatefulWidget {
 class _MusicLibraryScreenState extends State<MusicLibraryScreen> {
   final TextEditingController _search = TextEditingController();
   List<MediaFileItem> _tracks = const [];
+  int? _indexedSongCount;
   int _cachedCount = 0;
   int _importedPlaylistCount = 0;
   Set<String> _favoriteKeys = <String>{};
@@ -130,6 +131,14 @@ class _MusicLibraryScreenState extends State<MusicLibraryScreen> {
     _indexRequestToken = requestToken;
     setState(() { _loading = true; _error = null; });
     try {
+      try {
+        final status = await widget.api.mediaIndexStatus(cancelToken: requestToken);
+        if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
+        setState(() => _indexedSongCount = status.musicCount);
+      } on DioException {
+        // The indexed page read below remains the source of truth if status is unavailable.
+      }
+      if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
       final result = await MediaLibraryRepository(
         api: widget.api,
         type: MediaLibraryType.music,
@@ -138,7 +147,11 @@ class _MusicLibraryScreenState extends State<MusicLibraryScreen> {
         shouldContinue: () => mounted && _routeIsCurrent,
       );
       if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
-      setState(() { _tracks = result.items; _loading = false; });
+      setState(() {
+        _tracks = result.items;
+        _indexedSongCount ??= result.items.length;
+        _loading = false;
+      });
     } on DioException {
       if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
       setState(() {
@@ -170,8 +183,8 @@ class _MusicLibraryScreenState extends State<MusicLibraryScreen> {
   int get _likedCount => _scope == _LibraryScope.cached ? 0 : _visibleTracks.where((item) => _favoriteKeys.contains((item.volume ?? 'internal') + ':' + item.path)).length;
 
   int get _songCount => switch (_scope) {
-    _LibraryScope.all => _visibleTracks.length + _cachedCount,
-    _LibraryScope.local => _visibleTracks.length + _cachedCount,
+    _LibraryScope.all => (_indexedSongCount ?? _visibleTracks.length) + _cachedCount,
+    _LibraryScope.local => (_indexedSongCount ?? _visibleTracks.length) + _cachedCount,
     _LibraryScope.cached => _cachedCount,
   };
 
