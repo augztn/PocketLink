@@ -8,12 +8,12 @@ use crate::dsd_pcm::DsdPcmConfig;
 use crate::dsdiff_pcm::DsdiffPcmReader;
 use crate::dsdiff_stream::{DsdiffCompression, DsdiffStream};
 use crate::source::{PcmSource, PcmSourceError};
+use crate::{ChannelLayout, PcmFormat, SampleEncoding};
 use jni::objects::{JByteBuffer, JObject, JString};
 use jni::sys::{jboolean, jint, jlong};
 use jni::JNIEnv;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use crate::{ChannelLayout, PcmFormat, SampleEncoding};
 use std::os::fd::FromRawFd;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use symphonia::core::io::MediaSource;
@@ -137,32 +137,45 @@ impl DsdiffPcmDecoder {
             }
         };
         if info.sample_rate_hz % 64 != 0 {
-            return Err("PAC DSDIFF sample rate cannot be converted with the current 64:1 FIR decimator.".into());
+            return Err(
+                "PAC DSDIFF sample rate cannot be converted with the current 64:1 FIR decimator."
+                    .into(),
+            );
         }
+
         let output_rate = info.sample_rate_hz / 64;
         let total_frames = match info.compression {
             DsdiffCompression::Dsd => info.sample_count_per_channel.map(|bits| bits / 64),
             DsdiffCompression::Dst => {
                 let bits_per_frame = info.sample_rate_hz / 75;
                 if bits_per_frame % 64 != 0 {
-                    return Err("PAC DST frame size is not aligned to the 64:1 PCM decimator.".into());
+                    return Err(
+                        "PAC DST frame size is not aligned to the 64:1 PCM decimator.".into(),
+                    );
                 }
                 let frames = u64::try_from(info.dst_frames.len())
                     .map_err(|_| "PAC DST frame count exceeds the supported range.")?;
-                Some(frames.checked_mul(u64::from(bits_per_frame / 64))
-                    .ok_or_else(|| "PAC DST output frame count overflow.".to_string())?)
+                Some(
+                    frames
+                        .checked_mul(u64::from(bits_per_frame / 64))
+                        .ok_or_else(|| "PAC DST output frame count overflow.".to_string())?,
+                )
             }
         };
         let maximum_frames = usize::try_from(
-            total_frames.ok_or_else(|| "PAC DSDIFF duration metadata is unavailable.".to_string())?
-        ).map_err(|_| "PAC DSDIFF output frame count exceeds the supported range.")?;
+            total_frames
+                .ok_or_else(|| "PAC DSDIFF duration metadata is unavailable.".to_string())?,
+        )
+        .map_err(|_| "PAC DSDIFF output frame count exceeds the supported range.")?;
         let format = PcmFormat::new(output_rate, layout, SampleEncoding::PcmS32Le)
             .map_err(|error| error.to_string())?;
         let reader = DsdiffPcmReader::from_stream(
             source,
             DsdPcmConfig::new(output_rate, maximum_frames),
             32 * 1024,
-        ).map_err(|error| error.to_string())?;
+        )
+        .map_err(|error| error.to_string())?;
+
         Ok(Self {
             reader,
             format,
@@ -175,16 +188,19 @@ impl DsdiffPcmDecoder {
     }
 
     fn read_frames(&mut self, destination: &mut [u8]) -> Result<usize, PcmSourceError> {
-        let frame_bytes = self.format.bytes_per_frame()
+        let frame_bytes = self
+            .format
+            .bytes_per_frame()
             .map_err(PcmSourceError::InvalidDestination)?;
         if destination.len() % frame_bytes != 0 {
             return Err(PcmSourceError::InvalidDestination(
                 crate::PcmFormatError::PartialFrame {
                     buffer_bytes: destination.len(),
                     frame_bytes,
-                }
+                },
             ));
         }
+
         let channels = usize::from(self.format.channels());
         let maximum_frames = destination.len() / frame_bytes;
         let mut written_frames = 0usize;
@@ -192,10 +208,18 @@ impl DsdiffPcmDecoder {
             if self.pending_offset == self.pending_samples.len() {
                 self.pending_samples.clear();
                 self.pending_offset = 0;
-                match self.reader.read_next().map_err(|error| PcmSourceError::Decode(error.to_string()))? {
+                match self
+                    .reader
+                    .read_next()
+                    .map_err(|error| PcmSourceError::Decode(error.to_string()))?
+                {
                     Some(block) => {
-                        if block.channels as usize != channels || block.samples.len() % channels != 0 {
-                            return Err(PcmSourceError::Decode("PAC DSDIFF converter returned an invalid PCM block.".into()));
+                        if block.channels as usize != channels
+                            || block.samples.len() % channels != 0
+                        {
+                            return Err(PcmSourceError::Decode(
+                                "PAC DSDIFF converter returned an invalid PCM block.".into(),
+                            ));
                         }
                         self.pending_samples = block.samples;
                         if self.pending_samples.is_empty() {
@@ -208,25 +232,34 @@ impl DsdiffPcmDecoder {
                     }
                 }
             }
-            let remaining_frames = (self.pending_samples.len() - self.pending_offset) / channels;
+
+            let remaining_frames =
+                (self.pending_samples.len() - self.pending_offset) / channels;
             let copy_frames = remaining_frames.min(maximum_frames - written_frames);
             let sample_count = copy_frames * channels;
-            for (index, sample) in self.pending_samples[
-                self.pending_offset..self.pending_offset + sample_count
-            ].iter().enumerate() {
+            for (index, sample) in self.pending_samples
+                [self.pending_offset..self.pending_offset + sample_count]
+                .iter()
+                .enumerate()
+            {
                 if !sample.is_finite() {
-                    return Err(PcmSourceError::Decode("PAC DSDIFF converter produced a non-finite PCM sample.".into()));
+                    return Err(PcmSourceError::Decode(
+                        "PAC DSDIFF converter produced a non-finite PCM sample.".into(),
+                    ));
                 }
                 let scaled = (f64::from(sample.clamp(-1.0, 1.0)) * 2_147_483_648.0)
                     .round()
-                    .clamp(i32::MIN as f64, i32::MAX as f64) as i32;
+                    .clamp(i32::MIN as f64, i32::MAX as f64)
+                    as i32;
                 let offset = (written_frames * channels + index) * 4;
                 destination[offset..offset + 4].copy_from_slice(&scaled.to_le_bytes());
             }
             self.pending_offset += sample_count;
             written_frames += copy_frames;
         }
-        self.position_frames = self.position_frames
+
+        self.position_frames = self
+            .position_frames
             .checked_add(written_frames as u64)
             .ok_or(PcmSourceError::OffsetOverflow)?;
         Ok(written_frames)
@@ -266,7 +299,7 @@ impl PcmSource for DecoderSource {
         match self {
             Self::Pcm(source) => source.seek_frame(frame),
             Self::Dsdiff(_) => Err(PcmSourceError::Decode(
-                "Seeking is not yet supported for streaming DSDIFF playback.".into()
+                "Seeking is not yet supported for streaming DSDIFF playback.".into(),
             )),
         }
     }
@@ -282,8 +315,10 @@ impl PcmSource for DecoderSource {
 fn open_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSource, String> {
     let mut signature = [0u8; 4];
     let is_dsdiff = reader.read_exact(&mut signature).is_ok() && &signature == b"FRM8";
-    reader.seek(SeekFrom::Start(0))
+    reader
+        .seek(SeekFrom::Start(0))
         .map_err(|error| format!("PAC could not rewind the selected source: {error}"))?;
+
     if is_dsdiff {
         let reader: Box<dyn ReadSeek> = Box::new(reader);
         let source = DsdiffStream::open(reader)
