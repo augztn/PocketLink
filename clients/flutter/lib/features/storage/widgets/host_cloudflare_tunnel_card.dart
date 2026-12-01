@@ -208,6 +208,11 @@ class HostCloudflareTunnelCard extends StatelessWidget {
           ),
           if (publicUrl.isNotEmpty) ...[
             const SizedBox(height: 8),
+            Text(
+              'Host device link',
+              style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+            ),
+            const SizedBox(height: 3),
             SelectableText(publicUrl, style: theme.textTheme.bodySmall?.copyWith(color: colors.primary)),
           ],
           if (error != null && error.isNotEmpty) ...[
