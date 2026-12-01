@@ -25,13 +25,21 @@ class PacAudioTrackFormatTest {
     }
 
     @Test
-    fun rejectsHighResolutionPcmBeforeAndroid12AndUnknownEncodings() {
-        assertThrows(IllegalStateException::class.java) {
-            PacAudioTrackFormat.resolve(48_000, 2, 3, 30)
-        }
-        assertThrows(IllegalStateException::class.java) {
-            PacAudioTrackFormat.resolve(48_000, 2, 4, 30)
-        }
+    fun usesFloatFallbackForHighResolutionPcmOnAndroid11AndPreservesNativeFormatsOnAndroid12() {
+        val packed24Fallback = PacAudioTrackFormat.resolve(48_000, 2, 3, 30)
+        assertEquals(AudioFormat.ENCODING_PCM_FLOAT, packed24Fallback.encoding)
+        assertEquals(3, packed24Fallback.bytesPerSample)
+        assertEquals(6, packed24Fallback.bytesPerFrame)
+        assertEquals(true, packed24Fallback.requiresFloatConversion)
+
+        val pcm32Fallback = PacAudioTrackFormat.resolve(48_000, 2, 4, 30)
+        assertEquals(AudioFormat.ENCODING_PCM_FLOAT, pcm32Fallback.encoding)
+        assertEquals(4, pcm32Fallback.bytesPerSample)
+        assertEquals(true, pcm32Fallback.requiresFloatConversion)
+
+        val pcm32Native = PacAudioTrackFormat.resolve(48_000, 2, 4, 31)
+        assertEquals(AudioFormat.ENCODING_PCM_32BIT, pcm32Native.encoding)
+        assertEquals(false, pcm32Native.requiresFloatConversion)
         assertThrows(IllegalArgumentException::class.java) {
             PacAudioTrackFormat.resolve(48_000, 2, 8, 35)
         }

@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Build
 import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -22,6 +23,11 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
 
     @Volatile
     private var activeFrameBytes = 0
+
+    @Volatile
+    private var activeConfig: PacAudioTrackConfig? = null
+
+    private var floatScratch: ByteBuffer? = null
 
     private val generation = AtomicLong(0)
 
@@ -72,6 +78,7 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
         }
         audioTrack = track
         activeFrameBytes = outputFrameBytes
+        activeConfig = config
         playing = false
         generation.incrementAndGet()
     }
@@ -108,11 +115,17 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
 
         val token = generation.get()
         val initialBytes = pcm.remaining()
-        while (pcm.hasRemaining()) {
+        val config = checkNotNull(activeConfig) { "PAC AudioTrack format is unavailable." }
+        val output = if (config.requiresFloatConversion) {
+            convertToFloat(pcm, config)
+        } else {
+            pcm
+        }
+        while (output.hasRemaining()) {
             if (generation.get() != token || audioTrack !== track || !playing) {
                 throw InterruptedException("PAC AudioTrack write was cancelled by an output state change.")
             }
-            val written = track.write(pcm, pcm.remaining(), AudioTrack.WRITE_NON_BLOCKING)
+            val written = track.write(output, output.remaining(), AudioTrack.WRITE_NON_BLOCKING)
             when {
                 written < 0 -> error("PAC AudioTrack write failed with status $written.")
                 written == 0 -> Thread.sleep(2)
@@ -137,12 +150,42 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
         val track = audioTrack
         audioTrack = null
         activeFrameBytes = 0
+        activeConfig = null
         if (track != null) {
             runCatching { track.pause() }
             runCatching { track.flush() }
             runCatching { track.stop() }
             track.release()
         }
+    }
+
+    private fun convertToFloat(source: ByteBuffer, config: PacAudioTrackConfig): ByteBuffer {
+        val sampleCount = source.remaining() / config.bytesPerSample
+        val outputBytes = Math.multiplyExact(sampleCount, Float.SIZE_BYTES)
+        var target = floatScratch
+        if (target == null || target.capacity() < outputBytes) {
+            target = ByteBuffer.allocateDirect(outputBytes).order(ByteOrder.LITTLE_ENDIAN)
+            floatScratch = target
+        }
+        target.clear()
+        target.limit(outputBytes)
+        val input = source.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+        when (config.sourceEncodingCode) {
+            3 -> while (input.hasRemaining()) {
+                var sample = (input.get().toInt() and 0xff) or
+                    ((input.get().toInt() and 0xff) shl 8) or
+                    ((input.get().toInt() and 0xff) shl 16)
+                if ((sample and 0x800000) != 0) sample = sample or -0x1000000
+                target.putFloat(sample / 8_388_608f)
+            }
+            4 -> while (input.hasRemaining()) {
+                target.putFloat(input.int / 2_147_483_648f)
+            }
+            else -> error("PAC float conversion received an unsupported source encoding.")
+        }
+        source.position(source.limit())
+        target.flip()
+        return target
     }
 
     override fun close() = stop()
@@ -153,7 +196,9 @@ internal data class PacAudioTrackConfig(
     val channelCount: Int,
     val channelMask: Int,
     val encoding: Int,
-    val bytesPerSample: Int
+    val bytesPerSample: Int,
+    val sourceEncodingCode: Int,
+    val requiresFloatConversion: Boolean,
 ) {
     val bytesPerFrame: Int
         get() = channelCount * bytesPerSample
@@ -172,14 +217,19 @@ internal object PacAudioTrackFormat {
         require(channelCount == 1 || channelCount == 2) {
             "PAC AudioTrack currently supports mono and stereo output only."
         }
-        val (encoding, bytesPerSample, minimumApi) = when (encodingCode) {
-            2 -> Triple(AudioFormat.ENCODING_PCM_16BIT, 2, 1)
-            3 -> Triple(AudioFormat.ENCODING_PCM_24BIT_PACKED, 3, 31)
-            4 -> Triple(AudioFormat.ENCODING_PCM_32BIT, 4, 31)
+        val (encoding, bytesPerSample, requiresFloatConversion) = when (encodingCode) {
+            2 -> Triple(AudioFormat.ENCODING_PCM_16BIT, 2, false)
+            3 -> if (androidApi >= 31) {
+                Triple(AudioFormat.ENCODING_PCM_24BIT_PACKED, 3, false)
+            } else {
+                Triple(AudioFormat.ENCODING_PCM_FLOAT, 3, true)
+            }
+            4 -> if (androidApi >= 31) {
+                Triple(AudioFormat.ENCODING_PCM_32BIT, 4, false)
+            } else {
+                Triple(AudioFormat.ENCODING_PCM_FLOAT, 4, true)
+            }
             else -> throw IllegalArgumentException("PAC does not support PCM encoding code $encodingCode.")
-        }
-        check(androidApi >= minimumApi) {
-            "PAC PCM encoding code $encodingCode requires Android API $minimumApi or newer."
         }
         return PacAudioTrackConfig(
             sampleRateHz = sampleRateHz,
@@ -190,7 +240,9 @@ internal object PacAudioTrackFormat {
                 AudioFormat.CHANNEL_OUT_STEREO
             },
             encoding = encoding,
-            bytesPerSample = bytesPerSample
+            bytesPerSample = bytesPerSample,
+            sourceEncodingCode = encodingCode,
+            requiresFloatConversion = requiresFloatConversion,
         )
     }
 }
