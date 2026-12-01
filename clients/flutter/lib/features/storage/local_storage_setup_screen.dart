@@ -799,7 +799,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           PocketLinkAppBarAction(
             label: 'Return to Client / Home',
             icon: Icons.home_rounded,
-            onPressed: () => PocketLinkAppBar.goToDashboard(context),
+            onPressed: widget.onHome ?? () => PocketLinkAppBar.goToDashboard(context),
           ),
           PocketLinkAppBarAction(
             label: 'About PocketLink',
