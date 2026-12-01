@@ -90,18 +90,26 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
             require(cleanSecret.length in MIN_SECRET_LENGTH..MAX_SECRET_LENGTH) {
                 "Tunnel secret must be 32–256 characters. Generate one in PocketLink."
             }
-            writeSecret(cleanSecret)
         }
+        require(!autoStart || normalized.isNotBlank() && (cleanSecret.length >= MIN_SECRET_LENGTH || readSecret().length >= MIN_SECRET_LENGTH)) {
+            "Auto-start requires a Worker URL and a saved tunnel secret."
+        }
+        val wasRunning = running
+        if (cleanSecret.isNotEmpty()) writeSecret(cleanSecret)
         check(prefs.edit()
             .putString(KEY_WORKER_URL, normalized)
             .putBoolean(KEY_AUTO_START, autoStart)
             .commit()) { "Could not save Cloudflare tunnel settings." }
-        if (running) stop()
+        if (wasRunning) {
+            stop()
+            start().getOrThrow()
+        }
         return configSnapshot()
     }
 
     @Synchronized
     fun generateSecret(): String {
+        if (running) stop()
         val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
         val secret = Base64.encodeToString(
             bytes,
@@ -199,11 +207,13 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (socket === webSocket) socket = null
+                cancelPendingCalls()
                 if (running) scheduleReconnect(workerUrl, secret, "Cloudflare socket closed ($code).")
             }
 
             override fun onFailure(webSocket: WebSocket, error: Throwable, response: Response?) {
                 if (socket === webSocket) socket = null
+                cancelPendingCalls()
                 if (!running) return
                 val message = when (response?.code) {
                     401 -> "Tunnel secret does not match the Cloudflare Worker TUNNEL_SECRET."
@@ -241,6 +251,11 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         }
         reconnectTask?.cancel(false)
         reconnectTask = scheduler.schedule({ if (running) connect(workerUrl, secret) }, delaySeconds, TimeUnit.SECONDS)
+    }
+
+    private fun cancelPendingCalls() {
+        calls.values.forEach { it.cancel() }
+        calls.clear()
     }
 
     private fun dispatchRequest(webSocket: WebSocket, frame: JSONObject) {
@@ -433,7 +448,7 @@ internal object CloudflareTunnelProtocol {
         require(uri.rawQuery == null && uri.rawFragment == null && uri.port in listOf(-1, 443)) {
             "Worker URL must not include a query, fragment or non-standard port."
         }
-        require(host != "localhost" && host != "127.0.0.1") {
+        require('.' in host && host != "localhost" && host != "127.0.0.1") {
             "Enter the public Cloudflare Worker hostname."
         }
         return "https://$host"
