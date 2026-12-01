@@ -572,7 +572,7 @@ impl DecoderHandle {
         let mut low = 0usize;
         let mut high = maximum_input_frames;
         while low < high {
-            let candidate = low + (high - low + 1) / 2;
+            let candidate = low + (high - low).div_ceil(2);
             let candidate_bytes = candidate
                 .checked_mul(input_frame_bytes)
                 .ok_or_else(|| "PAC processing input size overflow.".to_string())?;
