@@ -50,6 +50,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _obscureBridgeToken = true;
   bool _obscureCloudflareSecret = true;
   bool _cloudflareAutoStart = false;
+  String _cloudflareMode = 'permanent';
   bool _cloudflareHasSecret = false;
   Map<String, dynamic> _cloudflareStatus = const {};
   bool _watchingCloudflareStatus = false;
@@ -116,6 +117,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         _cloudflareUrlController.text = cloudflareConfig?['workerUrl']?.toString() ?? '';
         _cloudflareHasSecret = cloudflareConfig?['hasSecret'] == true;
         _cloudflareAutoStart = cloudflareConfig?['autoStart'] == true;
+        _cloudflareMode = cloudflareConfig?['mode']?.toString() == 'quick' ? 'quick' : 'permanent';
         _cloudflareStatus = cloudflareStatus ?? const {};
         _scanningMedia = scanStatus['state'] == 'scanning';
         _serverPasswordConfigured = status?['serverPasswordConfigured'] == true;
@@ -359,6 +361,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         'workerUrl': _cloudflareUrlController.text.trim(),
         'secret': _cloudflareSecretController.text,
         'autoStart': _cloudflareAutoStart,
+        'mode': _cloudflareMode,
       });
       _cloudflareSecretController.clear();
       _cloudflareHasSecret = saved?['hasSecret'] == true;
@@ -434,7 +437,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
   Future<void> _copyCloudflareUrl() async {
     final current = _cloudflareStatus['publicUrl']?.toString() ?? '';
-    final url = current.trim().isNotEmpty ? current : _cloudflareUrlController.text.trim();
+    final url = current.trim();
     if (url.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
@@ -727,11 +730,13 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       HostCloudflareTunnelCard(
         workerUrlController: _cloudflareUrlController,
         secretController: _cloudflareSecretController,
+        mode: _cloudflareMode,
         configured: _cloudflareHasSecret,
         autoStart: _cloudflareAutoStart,
         obscureSecret: _obscureCloudflareSecret,
         busy: _busy,
         status: _cloudflareStatus,
+        onModeChanged: (value) => setState(() => _cloudflareMode = value),
         onAutoStartChanged: (value) => setState(() => _cloudflareAutoStart = value),
         onToggleSecretVisibility: () => setState(
           () => _obscureCloudflareSecret = !_obscureCloudflareSecret,
