@@ -237,6 +237,28 @@ class HostCloudflareTunnelCard extends StatelessWidget {
               ],
             ],
           ),
+          if (quick && connecting) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const SizedBox(
+                  width: 15,
+                  height: 15,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Generating temporary link and verifying remote access. This can take a little time on slower networks.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (publicUrl.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
