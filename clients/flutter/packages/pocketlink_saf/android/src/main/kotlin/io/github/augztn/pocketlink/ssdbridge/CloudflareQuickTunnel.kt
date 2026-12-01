@@ -180,11 +180,15 @@ internal class CloudflareQuickTunnel(context: Context) {
                 )
             }
         } catch (error: Exception) {
+            val failureReason = when (error) {
+                is java.net.UnknownHostException -> "dns_resolution_failed"
+                is java.net.SocketTimeoutException -> "request_timeout"
+                else -> "request_exception"
+            }
             HealthCheckResult(
                 healthy = false,
-                failureReason = "request_exception",
-                errorType = error.javaClass.simpleName,
-                errorMessage = error.message
+                failureReason = failureReason,
+                errorType = error.javaClass.simpleName
             )
         }
 
@@ -231,6 +235,8 @@ internal class CloudflareQuickTunnel(context: Context) {
                 val reason = when (result.failureReason) {
                     "unexpected_http_status" -> "HTTP ${result.statusCode ?: "unknown"}"
                     "unexpected_health_response" -> "unexpected response from the PocketLink health endpoint"
+                    "dns_resolution_failed" -> "DNS lookup failed; check the Android network or Private DNS configuration"
+                    "request_timeout" -> "network request timed out"
                     else -> "network request failed (${result.errorType ?: "unknown error"})"
                 }
                 fail("Cloudflare created a Quick Tunnel URL, but public health verification failed: $reason.")
