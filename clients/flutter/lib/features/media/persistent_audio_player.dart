@@ -94,6 +94,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
       _currentIndex = playlist.index.clamp(0, _queue.isEmpty ? 0 : _queue.length - 1).toInt();
       if (previousIndex != _currentIndex) {
         _lastCompletedPlaybackKey = null;
+        if (_pacQueueEnabled) unawaited(_startPacForCurrentItem(force: true));
         if (_storageFailureStreak > 0) {
           _storageFailureResetTimer?.cancel();
           _storageFailureResetTimer = Timer(const Duration(seconds: 5), () {
@@ -124,7 +125,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         AppLogger.warning('Ignored playback start after track completion',
           category: 'media', component: 'persistent_player',
           fields: {'queue_index': _currentIndex, 'queue_session': _queueSession});
-        unawaited(player.pause());
+        unawaited(pause());
         return;
       }
       AppLogger.event(playing ? 'playback.started' : 'playback.paused',
@@ -144,6 +145,18 @@ class PersistentAudioPlayer extends ChangeNotifier {
       }
       notifyListeners();
       unawaited(_syncMediaSession());
+    });
+    _pacPlayingSubscription = player.stream.playing.listen((playing) {
+      if (!_pacQueueEnabled) return;
+      if (playing) {
+        if (_pacActive) {
+          unawaited(_resumePacSession());
+        } else {
+          unawaited(_startPacForCurrentItem(force: true));
+        }
+      } else if (_pacActive) {
+        unawaited(_pausePacSession());
+      }
     });
     _completedSubscription = player.stream.completed.listen((completed) {
       // The engine emits both true and false completion-state changes. Only
@@ -271,7 +284,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         await player.reloadAudio();
       }
       if (wasPlaying && !player.state.playback.playing) {
-        await player.play();
+        await play();
       }
       AppLogger.warning(
         'AAudio output failed during playback; switched to system output',
@@ -318,7 +331,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
       }
       if (player.state.playback.playWhenReady &&
           !player.state.playback.playing) {
-        await player.play();
+        await play();
       }
       AppLogger.warning(
         'AAudio did not become the active output; reverted to Android AudioTrack',
@@ -343,8 +356,14 @@ class PersistentAudioPlayer extends ChangeNotifier {
     if (!value.isFinite) throw ArgumentError.value(value, 'value', 'Must be finite');
     final rate = value.clamp(0.5, 2.0).toDouble();
     await _engineReady;
+    if (rate != 1.0 && _pacQueueEnabled) {
+      await _fallbackPacToMpv(cause: 'PAC does not currently support time stretching.');
+    }
     await player.setRawProperty('speed', rate.toStringAsFixed(2));
     await AppSettings.instance.setAudioPlaybackRate(rate);
+    if (rate == 1.0 && _canUsePacQueue(_queue)) {
+      await _configurePacForQueue(forceRestart: true);
+    }
   }
 
   Future<AudioOutputModeResult> setAudioOutputDriver(String mode) async {
@@ -362,6 +381,9 @@ class PersistentAudioPlayer extends ChangeNotifier {
       );
     }
     final previous = AppSettings.instance.audioOutputDriver;
+    if (mode == 'aaudio' && _pacQueueEnabled) {
+      await _fallbackPacToMpv(cause: 'AAudio output was selected.');
+    }
     final output = mode == 'aaudio' ? await AudioOutputStatus.read() : null;
     if (mode == 'aaudio' &&
         output?.androidApi != null &&
@@ -374,8 +396,17 @@ class PersistentAudioPlayer extends ChangeNotifier {
     await _engineReady;
     final wasPlaying = player.state.playback.playWhenReady;
     final previousOutputDriver = player.state.output.currentAo;
+    if (mode == 'aaudio' && _pacQueueEnabled) {
+      await _fallbackPacToMpv(cause: 'AAudio output was selected.');
+    }
     try {
       await _configureAudioOutputDriver(mode);
+      final usePac = defaultTargetPlatform == TargetPlatform.android &&
+          mode == 'system' && _music &&
+          AppSettings.instance.audioPlaybackRate == 1.0 &&
+          _hasLocalPacQueue(_queue);
+      _pacQueueEnabled = usePac;
+      if (usePac) await player.setAudioDriver('null');
       if (player.state.file.path.isNotEmpty) {
         await player.reloadAudio();
         if (mode == 'aaudio' &&
@@ -389,8 +420,9 @@ class PersistentAudioPlayer extends ChangeNotifier {
         }
       }
       await AppSettings.instance.setAudioOutputDriver(mode);
+      if (usePac) await _startPacForCurrentItem(force: true);
       if (wasPlaying && !player.state.playback.playing) {
-        await player.play();
+        await play();
       }
       return AudioOutputModeResult(
         success: true,
@@ -398,9 +430,13 @@ class PersistentAudioPlayer extends ChangeNotifier {
             ? 'Mode saved. It will be applied when the next track starts.'
             : mode == 'aaudio'
                 ? 'AAudio output is active. Exclusive low-latency access remains device-dependent.'
-                : 'Android AudioTrack output selected.',
+                : usePac
+                    ? 'PocketLink Audio Core output is active.'
+                    : 'Android AudioTrack output selected.',
       );
     } catch (error) {
+      _pacQueueEnabled = false;
+      await _stopPacSessionOnly();
       try {
         await _configureAudioOutputDriver(previous);
         if (player.state.file.path.isNotEmpty) {
@@ -410,7 +446,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         // Preserve the original failure; the engine may need a new track.
       }
       if (wasPlaying && !player.state.playback.playing) {
-        await player.play();
+        await play();
       }
       return AudioOutputModeResult(success: false, reason: error.toString());
     }
@@ -466,6 +502,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   }
   StreamSubscription<mpv.Playlist>? _playlistSubscription;
   StreamSubscription<bool>? _playingSubscription;
+  StreamSubscription<bool>? _pacPlayingSubscription;
   StreamSubscription<bool>? _completedSubscription;
   StreamSubscription<mpv.PlayerError>? _errorSubscription;
   bool _nativeSessionStarted = false;
@@ -493,6 +530,14 @@ class PersistentAudioPlayer extends ChangeNotifier {
   Timer? _storageFailureResetTimer;
   bool _refreshingStoragePlayback = false;
   String? _storagePlaybackIssue;
+  bool _pacQueueEnabled = false;
+  bool _pacActive = false;
+  int _pacSessionId = 0;
+  String? _pacTrackKey;
+  String? _pacStartingTrackKey;
+  int _pacSampleRateHz = 0;
+  int _pacChannelCount = 0;
+  int _pacEncodingCode = 0;
 
   List<MediaQueueItem> get queue => _queue;
   int get queueSession => _queueSession;
@@ -503,14 +548,211 @@ class PersistentAudioPlayer extends ChangeNotifier {
     return '$_queueSession:$_currentIndex:${item.stableTrackId}';
   }
 
+  bool _canUsePacQueue(List<MediaQueueItem> queue) =>
+      defaultTargetPlatform == TargetPlatform.android &&
+      AppSettings.instance.audioOutputDriver == 'system' &&
+      AppSettings.instance.audioPlaybackRate == 1.0 &&
+      _hasLocalPacQueue(queue);
+
+  bool _hasLocalPacQueue(List<MediaQueueItem> queue) =>
+      queue.isNotEmpty &&
+      queue.every((item) =>
+          item.localPath != null && item.localPath!.trim().isNotEmpty);
+
+  Future<void> _stopPacSessionOnly() async {
+    _pacSessionId++;
+    _pacActive = false;
+    _pacTrackKey = null;
+    _pacStartingTrackKey = null;
+    _pacSampleRateHz = 0;
+    _pacChannelCount = 0;
+    _pacEncodingCode = 0;
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await _mediaChannel.invokeMethod<void>('pacStop');
+    } on PlatformException {
+      // The PAC session may already have failed or completed.
+    } on MissingPluginException {
+      // Non-Android test targets do not register the PAC channel.
+    }
+  }
+
+  Future<void> _startPacForCurrentItem({bool force = false}) async {
+    if (!_pacQueueEnabled) return;
+    final item = currentItem;
+    final source = item?.localPath?.trim();
+    final key = _currentPlaybackKey;
+    if (source == null || source.isEmpty || key == null) {
+      await _fallbackPacToMpv(cause: 'Current queue item has no local PAC source.');
+      return;
+    }
+    if (!force && ((_pacActive && _pacTrackKey == key) ||
+        _pacStartingTrackKey == key)) {
+      return;
+    }
+
+    final sessionId = ++_pacSessionId;
+    _pacStartingTrackKey = key;
+    _pacActive = false;
+    try {
+      final info = await _mediaChannel.invokeMapMethod<String, dynamic>(
+        'pacStart',
+        {'source': source, 'sessionId': sessionId},
+      );
+      if (sessionId != _pacSessionId) return;
+      _pacActive = true;
+      _pacTrackKey = key;
+      _pacSampleRateHz = (info?['sampleRateHz'] as num?)?.toInt() ?? 0;
+      _pacChannelCount = (info?['channelCount'] as num?)?.toInt() ?? 0;
+      _pacEncodingCode = (info?['encodingCode'] as num?)?.toInt() ?? 0;
+      if (!player.state.playback.playing) {
+        await _mediaChannel.invokeMethod<void>('pacPause');
+      }
+    } catch (error) {
+      if (sessionId == _pacSessionId) {
+        await _fallbackPacToMpv(cause: error.toString());
+      }
+    } finally {
+      if (_pacSessionId == sessionId && _pacStartingTrackKey == key) {
+        _pacStartingTrackKey = null;
+      }
+    }
+  }
+
+  Future<void> _fallbackPacToMpv({String? cause}) async {
+    if (!_pacQueueEnabled && !_pacActive) return;
+    final wasPlaying = player.state.playback.playWhenReady;
+    final position = player.state.playback.position;
+    _pacQueueEnabled = false;
+    await _stopPacSessionOnly();
+    try {
+      await _configureAudioOutputDriver(AppSettings.instance.audioOutputDriver);
+      if (player.state.file.path.isNotEmpty) {
+        await player.reloadAudio();
+        if (position > Duration.zero) await seek(position);
+      }
+      if (wasPlaying && !player.state.playback.playing) {
+        await play();
+      }
+    } catch (error) {
+      AppLogger.warning(
+        'PAC playback failed; MPV fallback could not be fully restored',
+        category: 'media',
+        component: 'pac_engine',
+        fields: {'error': error.toString(), if (cause != null) 'pac_error': cause},
+      );
+    }
+    if (cause != null) {
+      AppLogger.warning(
+        'PAC playback failed; switched to MPV fallback',
+        category: 'media',
+        component: 'pac_engine',
+        fields: {'error': cause, 'queue_index': _currentIndex},
+      );
+    }
+  }
+
+  Future<void> _configurePacForQueue({bool forceRestart = false}) async {
+    if (!_canUsePacQueue(_queue)) {
+      _pacQueueEnabled = false;
+      await _stopPacSessionOnly();
+      await _configureAudioOutputDriver(AppSettings.instance.audioOutputDriver);
+      return;
+    }
+    _pacQueueEnabled = true;
+    await player.setAudioDriver('null');
+    if (forceRestart || !_pacActive) {
+      await _startPacForCurrentItem(force: forceRestart);
+    }
+  }
+
+  Future<void> _resumePacSession() async {
+    if (!_pacActive) return;
+    try {
+      await _mediaChannel.invokeMethod<void>('pacResume');
+    } on PlatformException {
+      await _fallbackPacToMpv(cause: 'PAC resume command failed.');
+    }
+  }
+
+  Future<void> _pausePacSession() async {
+    if (!_pacActive) return;
+    try {
+      await _mediaChannel.invokeMethod<void>('pacPause');
+    } on PlatformException {
+      await _fallbackPacToMpv(cause: 'PAC pause command failed.');
+    }
+  }
+
+  Future<void> play() async {
+    if (_pacQueueEnabled && !_pacActive) {
+      await _startPacForCurrentItem(force: true);
+    }
+    await player.play();
+    if (_pacActive) {
+      try {
+        await _mediaChannel.invokeMethod<void>('pacResume');
+      } on PlatformException {
+        await _fallbackPacToMpv(cause: 'PAC resume command failed.');
+      }
+    }
+  }
+
+  Future<void> pause() async {
+    if (_pacActive) {
+      try {
+        await _mediaChannel.invokeMethod<void>('pacPause');
+      } on PlatformException {
+        await _fallbackPacToMpv(cause: 'PAC pause command failed.');
+      }
+    }
+    await player.pause();
+  }
+
+  Future<void> seek(Duration position) async {
+    await player.seek(position);
+    if (_pacQueueEnabled && !_pacActive) {
+      await _startPacForCurrentItem(force: true);
+    }
+    if (_pacActive) {
+      try {
+        await _mediaChannel.invokeMethod<void>(
+          'pacSeek',
+          {'positionMs': position.inMilliseconds},
+        );
+      } on PlatformException {
+        await _fallbackPacToMpv(cause: 'PAC seek command failed.');
+      }
+    }
+  }
+
+  Future<void> stopPlayback() async {
+    _pacQueueEnabled = false;
+    await _stopPacSessionOnly();
+    await player.stop();
+  }
+
+  Future<void> setPlaybackRate(double rate) async {
+    if (!rate.isFinite || rate <= 0) {
+      throw ArgumentError.value(rate, 'rate', 'Must be a positive finite value.');
+    }
+    if (rate != 1.0 && _pacQueueEnabled) {
+      await _fallbackPacToMpv(cause: 'PAC does not currently support time stretching.');
+    }
+    await player.setRate(rate);
+    if (rate == 1.0 && _canUsePacQueue(_queue)) {
+      await _configurePacForQueue(forceRestart: true);
+    }
+  }
+
   Future<void> _playFromCurrentPosition() async {
     if (_lastCompletedPlaybackKey == _currentPlaybackKey) {
       // Explicit Play after completion means replay the current item; app
       // lifecycle restoration is handled separately by the stream guard.
-      await player.seek(Duration.zero);
+      await seek(Duration.zero);
       _lastCompletedPlaybackKey = null;
     }
-    await player.play();
+    await play();
   }
 
   Future<void> _serializeQueueMutation(Future<void> Function() operation) {
@@ -562,6 +804,10 @@ class PersistentAudioPlayer extends ChangeNotifier {
   bool get shouldShowMiniPlayer =>
       _music && _active && currentItem != null && !_miniPlayerDismissed;
   bool get isPlaying => player.state.playback.playWhenReady;
+  bool get isPacActive => _pacActive;
+  int get pacSampleRateHz => _pacSampleRateHz;
+  int get pacChannelCount => _pacChannelCount;
+  int get pacEncodingCode => _pacEncodingCode;
   bool get hasSleepTimer => _sleepTimer?.isActive ?? false;
 
   /// Pauses playback after [duration], even if the Now Playing screen is closed.
@@ -569,7 +815,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
     _sleepTimer?.cancel();
     _sleepTimer = Timer(duration, () {
       _sleepTimer = null;
-      unawaited(player.pause());
+      unawaited(pause());
     });
   }
 
@@ -647,11 +893,20 @@ class PersistentAudioPlayer extends ChangeNotifier {
       await _serializeQueueMutation(() async {
         if (session != _queueSession) return;
         await _engineReady;
+        await _stopPacSessionOnly();
+        _pacQueueEnabled = isMusic && _canUsePacQueue(_queue);
+        if (_pacQueueEnabled) {
+          await player.setAudioDriver('null');
+        } else {
+          await _configureAudioOutputDriver(AppSettings.instance.audioOutputDriver);
+        }
         final previousOutputDriver = player.state.output.currentAo;
         await player.openAll(tracks, index: _currentIndex, play: true);
+        if (_pacQueueEnabled) await _startPacForCurrentItem();
         await _verifyAudioOutputDriver(previousDriver: previousOutputDriver);
       });
     } catch (_) {
+      if (_pacQueueEnabled) await _fallbackPacToMpv(cause: 'MPV could not open the PAC shadow queue.');
       if (session == _queueSession) {
         _selectionLoading = false;
         notifyListeners();
@@ -671,6 +926,15 @@ class PersistentAudioPlayer extends ChangeNotifier {
   Future<void> _handlePlaybackError(String message) async {
     final item = currentItem;
     if (item == null) return;
+    if (_pacActive) {
+      await AppLogger.warning(
+        'MPV shadow playback reported an error while PAC output remains active',
+        category: 'media',
+        component: 'pac_engine',
+        fields: {'message': message, 'queue_index': _currentIndex},
+      );
+      return;
+    }
     _api?.cancelPendingMetadataRequests(
       reason: 'Playback failed; prioritizing audio recovery',
     );
@@ -694,7 +958,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         // through every queued file. Pause, refresh the volume map, and retry
         // this exact queue item only when a replacement ID is found.
         final failedIndex = _currentIndex;
-        await player.pause();
+        await pause();
         final recovered = await _refreshStoragePlayback(
           requireRemap: true,
           expectedSession: session,
@@ -708,7 +972,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         return;
       }
       if (_storageFailureStreak >= 3) {
-        await player.pause();
+        await pause();
         _storagePlaybackIssue =
             'Storage volume disconnected or remounted — tap to refresh';
         notifyListeners();
@@ -903,8 +1167,8 @@ class PersistentAudioPlayer extends ChangeNotifier {
           },
         )).toList(growable: false);
         await player.openAll(media, index: index, play: true);
-        if (position > Duration.zero) await player.seek(position);
-        await player.play();
+        if (position > Duration.zero) await seek(position);
+        await play();
       });
       if (session != _queueSession) return false;
       _storageFailureResetTimer?.cancel();
@@ -971,6 +1235,9 @@ class PersistentAudioPlayer extends ChangeNotifier {
         updated.add(item);
       }
       _queue = List.unmodifiable(updated);
+      if (_pacQueueEnabled && !_canUsePacQueue(_queue)) {
+        await _fallbackPacToMpv(cause: 'Queue now contains a non-local source.');
+      }
       notifyListeners();
     });
   }
@@ -984,12 +1251,12 @@ class PersistentAudioPlayer extends ChangeNotifier {
   Future<void> closePlayerScreen({required bool isVideo}) async {
     // Keep the queue and position when a player surface closes.
     // Pause video when its surface closes; audio continues in the background.
-    if (isVideo && player.state.playback.playWhenReady) await player.pause();
+    if (isVideo && player.state.playback.playWhenReady) await pause();
   }
 
   Future<void> togglePlayback() async {
     if (player.state.playback.playWhenReady) {
-      await player.pause();
+      await pause();
     } else {
       await _playFromCurrentPosition();
     }
@@ -1032,7 +1299,9 @@ class PersistentAudioPlayer extends ChangeNotifier {
 
   Future<void> dismiss() async {
     cancelSleepTimer();
-    await player.stop();
+    _pacQueueEnabled = false;
+    await _stopPacSessionOnly();
+    await stopPlayback();
     if (defaultTargetPlatform == TargetPlatform.android) {
       try {
         await _mediaChannel.invokeMethod<void>('mediaStop');
@@ -1062,6 +1331,22 @@ class PersistentAudioPlayer extends ChangeNotifier {
 
 
   Future<void> _handleMediaCommand(MethodCall call) async {
+    if ((call.method == 'pacFailed' || call.method == 'pacCompleted') &&
+        call.arguments is Map) {
+      final args = Map<Object?, Object?>.from(call.arguments as Map);
+      final sessionId = (args['sessionId'] as num?)?.toInt();
+      if (sessionId != _pacSessionId) return;
+      if (call.method == 'pacCompleted') {
+        _pacActive = false;
+        _pacTrackKey = null;
+        notifyListeners();
+      } else {
+        await _fallbackPacToMpv(
+          cause: args['message']?.toString() ?? 'PAC renderer reported an error.',
+        );
+      }
+      return;
+    }
     if (call.method == 'audioOutputChanged') {
       AudioOutputStatus.publishFromPlatform(call.arguments);
       return;
@@ -1080,7 +1365,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         await _playFromCurrentPosition();
         break;
       case 'io.github.augztn.pocketlink.media.PAUSE':
-        await player.pause();
+        await pause();
         break;
       case 'io.github.augztn.pocketlink.media.NEXT':
         await skipToNext();
@@ -1090,7 +1375,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         break;
       case 'io.github.augztn.pocketlink.media.SEEK':
         final position = args['position'];
-        if (position is num) await player.seek(Duration(milliseconds: position.toInt()));
+        if (position is num) await seek(Duration(milliseconds: position.toInt()));
         break;
       case 'io.github.augztn.pocketlink.media.STOP':
         await dismiss();
@@ -1128,11 +1413,13 @@ class PersistentAudioPlayer extends ChangeNotifier {
     cancelSleepTimer();
     unawaited(_playlistSubscription?.cancel());
     unawaited(_playingSubscription?.cancel());
+    unawaited(_pacPlayingSubscription?.cancel());
     unawaited(_completedSubscription?.cancel());
     unawaited(_errorSubscription?.cancel());
     _storageFailureResetTimer?.cancel();
     _mediaChannel.setMethodCallHandler(null);
     unawaited(_systemMediaVolumeController.close());
+    unawaited(_stopPacSessionOnly());
     unawaited(player.dispose());
     super.dispose();
   }

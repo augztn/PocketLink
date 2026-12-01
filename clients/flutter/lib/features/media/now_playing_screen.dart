@@ -1729,7 +1729,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   bufferedPosition: bufferSnapshot.data ?? Duration.zero,
                   isPlaying: playingSnapshot.data ?? false,
                   isBuffering: bufferingSnapshot.data ?? false,
-                  onSeek: (value) => unawaited(_player.seek(value)),
+                  onSeek: (value) => unawaited(_persistent.seek(value)),
                 ),
               );
             },
@@ -2010,7 +2010,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           loading: _lyricsLoading,
           results: _lyricsProviderStates,
           providers: _lyricsRepository.providers,
-          onSeek: (position) => unawaited(_player.seek(position)),
+          onSeek: (position) => unawaited(_persistent.seek(position)),
           onChooseProvider: _chooseLyricsProvider,
           onToggleTranslation: _toggleLyricsTranslation,
           onRetry: () => unawaited(_loadTrackLyrics(retry: true)),
@@ -2615,7 +2615,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     _posterHoldOriginalRate = originalRate;
     if (mounted) setState(() => _posterHoldRateLabel = label);
     unawaited(
-      _player.setRate((originalRate * factor).clamp(0.25, 4.0).toDouble()),
+      _persistent.setPlaybackRate((originalRate * factor).clamp(0.25, 4.0).toDouble()),
     );
   }
 
@@ -2624,7 +2624,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     if (originalRate == null) return;
     _posterHoldOriginalRate = null;
     if (mounted) setState(() => _posterHoldRateLabel = null);
-    unawaited(_player.setRate(originalRate));
+    unawaited(_persistent.setPlaybackRate(originalRate));
   }
 
   Widget _posterPill({
@@ -2949,7 +2949,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     landscape: landscape,
                     position: snapshot.data ?? Duration.zero,
                     duration: _player.state.playback.duration,
-                    onSeek: (position) => unawaited(_player.seek(position)),
+                    onSeek: (position) => unawaited(_persistent.seek(position)),
                     expansion: _posterRingExpansion,
                     isPlaying: playingSnapshot.data ?? false,
                     trackIdentity: _trackIdentity,
@@ -3552,7 +3552,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     _posterRingExpansion.dispose();
     final heldRate = _posterHoldOriginalRate;
     _posterHoldOriginalRate = null;
-    if (heldRate != null) unawaited(_player.setRate(heldRate));
+    if (heldRate != null) unawaited(_persistent.setPlaybackRate(heldRate));
     super.dispose();
   }
 }
