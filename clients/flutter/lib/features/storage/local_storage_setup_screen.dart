@@ -376,7 +376,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
   Future<void> _refreshCloudflareStatus() async {
     final status = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetStatus');
-    if (mounted) setState(() => _cloudflareStatus = status ?? const {});
+    if (!mounted) return;
+    setState(() => _cloudflareStatus = status ?? const {});
+    if (_cloudflareStatus['state'] == 'CONNECTING' ||
+        _cloudflareStatus['state'] == 'CONNECTED') {
+      unawaited(_watchCloudflareStatus());
+    }
   }
 
   Future<void> _startCloudflareTunnel() async {
