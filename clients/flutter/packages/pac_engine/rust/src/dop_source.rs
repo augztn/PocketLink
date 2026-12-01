@@ -26,6 +26,14 @@ enum DsdInput<R> {
         stream: DsdiffStream<R>,
         payload_offset: u64,
     },
+    DsdiffDst {
+        stream: DsdiffStream<R>,
+        frame_index: usize,
+        frame_scratch: Vec<u8>,
+        decoded_frame: Vec<u8>,
+        decoded_offset: usize,
+        decoder: dst_decoder::decoder::DstDecoder,
+    },
 }
 
 impl<R: Read + Seek> DsdInput<R> {
@@ -87,7 +95,6 @@ impl<R: Read + Seek> DsdInput<R> {
             Self::Dsdiff {
                 stream,
                 payload_offset,
-                scratch: _,
             } => {
                 let read = stream
                     .read_dsd_into(*payload_offset, output)
@@ -96,6 +103,57 @@ impl<R: Read + Seek> DsdInput<R> {
                     .checked_add(read as u64)
                     .ok_or(PcmSourceError::OffsetOverflow)?;
                 Ok(read)
+            }
+            Self::DsdiffDst {
+                stream,
+                frame_index,
+                frame_scratch,
+                decoded_frame,
+                decoded_offset,
+                decoder,
+            } => {
+                let mut written = 0usize;
+                while written < output.len() {
+                    if *decoded_offset < decoded_frame.len() {
+                        let count = (decoded_frame.len() - *decoded_offset)
+                            .min(output.len() - written);
+                        output[written..written + count]
+                            .copy_from_slice(&decoded_frame[*decoded_offset..*decoded_offset + count]);
+                        *decoded_offset += count;
+                        written += count;
+                        continue;
+                    }
+                    let Some(location) = stream.info().dst_frames.get(*frame_index).copied() else {
+                        break;
+                    };
+                    let compressed = stream
+                        .read_dst_frame_into(*frame_index, frame_scratch)
+                        .map_err(|error| PcmSourceError::Decode(error.to_string()))?;
+                    let decoded = decoder
+                        .decode_frame(&frame_scratch[..compressed], decoded_frame)
+                        .map_err(|error| PcmSourceError::Decode(format!(
+                            "DST frame {} failed: {error}", *frame_index
+                        )))?;
+                    if decoded != decoded_frame.len() {
+                        return Err(PcmSourceError::Decode(format!(
+                            "DST frame {} decoded {decoded} bytes; expected {}.",
+                            *frame_index,
+                            decoded_frame.len()
+                        )));
+                    }
+                    if let Some(expected) = location.expected_crc32 {
+                        let actual = crate::dst_decode::crc32_ieee(decoded_frame);
+                        if actual != expected {
+                            return Err(PcmSourceError::Decode(format!(
+                                "DST frame {} CRC32 mismatch: expected {expected:08x}, got {actual:08x}.",
+                                *frame_index
+                            )));
+                        }
+                    }
+                    *frame_index += 1;
+                    *decoded_offset = 0;
+                }
+                Ok(written)
             }
         }
     }
@@ -171,18 +229,66 @@ impl<R: Read + Seek> DopPcmSource<R> {
     pub fn open_dsdiff(reader: R) -> Result<Self, String> {
         let stream = DsdiffStream::open(reader).map_err(|error| error.to_string())?;
         let info = stream.info().clone();
-        if info.compression != DsdiffCompression::Dsd {
-            return Err("DoP currently requires uncompressed DSDIFF; DST DoP is not supported.".into());
-        }
-        let sample_count = info
-            .sample_count_per_channel
-            .ok_or("DSDIFF DSD sample count is unavailable.")?;
-        if sample_count % 16 != 0 {
-            return Err("DSDIFF DSD length is not aligned to complete DoP frames.".into());
-        }
         let channels = usize::from(info.channels);
         let layout = channel_layout(info.channels)?;
-        let (format, total_frames) = carrier_format(info.sample_rate_hz, sample_count, layout)?;
+        let (input, dsd_sample_count) = match info.compression {
+            DsdiffCompression::Dsd => {
+                let sample_count = info
+                    .sample_count_per_channel
+                    .ok_or("DSDIFF DSD sample count is unavailable.")?;
+                (
+                    DsdInput::Dsdiff {
+                        stream,
+                        payload_offset: 0,
+                    },
+                    sample_count,
+                )
+            }
+            DsdiffCompression::Dst => {
+                if info.sample_rate_hz % 75 != 0 {
+                    return Err("DSDIFF DST sample rate is not aligned to 75 frames per second.".into());
+                }
+                let bits_per_frame = u64::from(info.sample_rate_hz / 75);
+                let frame_count = u64::try_from(info.dst_frames.len())
+                    .map_err(|_| "DSDIFF DST frame count exceeds the supported range.")?;
+                let sample_count = frame_count
+                    .checked_mul(bits_per_frame)
+                    .ok_or("DSDIFF DST sample count overflow.")?;
+                let decoder = dst_decoder::decoder::DstDecoder::new(
+                    channels,
+                    info.sample_rate_hz as usize,
+                )
+                .map_err(|error| format!("Could not initialize the PAC DST decoder: {error}"))?;
+                let decoded_len = decoder.dsd_frame_bytes();
+                let max_compressed = info.dst_frames.iter().map(|frame| frame.length).max().unwrap_or(0);
+                if max_compressed == 0 || decoded_len == 0 {
+                    return Err("DSDIFF DST stream contains an empty frame.".into());
+                }
+                let mut frame_scratch = Vec::new();
+                frame_scratch.try_reserve_exact(max_compressed)
+                    .map_err(|_| "Could not allocate the bounded DST frame buffer.")?;
+                frame_scratch.resize(max_compressed, 0);
+                let mut decoded_frame = Vec::new();
+                decoded_frame.try_reserve_exact(decoded_len)
+                    .map_err(|_| "Could not allocate the bounded decoded DSD frame buffer.")?;
+                decoded_frame.resize(decoded_len, 0);
+                (
+                    DsdInput::DsdiffDst {
+                        stream,
+                        frame_index: 0,
+                        frame_scratch,
+                        decoded_frame,
+                        decoded_offset: 0,
+                        decoder,
+                    },
+                    sample_count,
+                )
+            }
+        };
+        if dsd_sample_count % 16 != 0 {
+            return Err("DSDIFF DSD length is not aligned to complete DoP frames.".into());
+        }
+        let (format, total_frames) = carrier_format(info.sample_rate_hz, dsd_sample_count, layout)?;
         let scratch_len = MAX_DOP_FRAMES_PER_READ
             .checked_mul(channels)
             .and_then(|value| value.checked_mul(2))
@@ -193,10 +299,7 @@ impl<R: Read + Seek> DopPcmSource<R> {
             .map_err(|_| "Could not allocate the bounded DoP input buffer.")?;
         dsd_scratch.resize(scratch_len, 0);
         Ok(Self {
-            input: DsdInput::Dsdiff {
-                stream,
-                payload_offset: 0,
-            },
+            input,
             format,
             total_frames,
             position_frames: 0,
@@ -400,6 +503,42 @@ mod tests {
         assert_eq!(source.read_frames(&mut output).unwrap(), 16);
         assert_eq!(&output[..6], &[0, 1, 0x05, 2, 3, 0x05]);
         assert_eq!(&output[6..12], &[4, 5, 0xFA, 6, 7, 0xFA]);
+        assert_eq!(source.read_frames(&mut output).unwrap(), 0);
+    }
+
+    #[test]
+    fn dst_dop_decodes_one_bounded_dst_frame_and_preserves_markers() {
+        let mut properties = b"SND ".to_vec();
+        dsdiff_chunk(b"FS  ", &2_822_400u32.to_be_bytes(), &mut properties);
+        let mut channels = 2u16.to_be_bytes().to_vec();
+        channels.extend_from_slice(b"L   R   ");
+        dsdiff_chunk(b"CHNL", &channels, &mut properties);
+        let mut compression = b"DST ".to_vec();
+        compression.push(1);
+        compression.push(b'D');
+        dsdiff_chunk(b"CMPR", &compression, &mut properties);
+        let mut body = Vec::new();
+        dsdiff_chunk(b"PROP", &properties, &mut body);
+        let mut dst = Vec::new();
+        let mut frame_rate = Vec::new();
+        frame_rate.extend_from_slice(&1u32.to_be_bytes());
+        frame_rate.extend_from_slice(&75u16.to_be_bytes());
+        dsdiff_chunk(b"FRTE", &frame_rate, &mut dst);
+        let mut compressed_frame = vec![0; 9_409];
+        compressed_frame[1..].fill(0x69);
+        dsdiff_chunk(b"DSTF", &compressed_frame, &mut dst);
+        dsdiff_chunk(b"DST ", &dst, &mut body);
+        let mut file = b"FRM8".to_vec();
+        file.extend_from_slice(&((4 + body.len()) as u64).to_be_bytes());
+        file.extend_from_slice(b"DSD ");
+        file.extend_from_slice(&body);
+
+        let mut source = DopPcmSource::open_dsdiff(Cursor::new(file)).unwrap();
+        assert_eq!(source.format().sample_rate_hz, 176_400);
+        assert_eq!(source.total_frames(), 2_352);
+        let mut output = vec![0u8; 2_352 * 2 * 3];
+        assert_eq!(source.read_frames(&mut output).unwrap(), 2_352);
+        assert_eq!(&output[..12], &[0x69, 0x69, 0x05, 0x69, 0x69, 0x05, 0x69, 0x69, 0xFA, 0x69, 0x69, 0xFA]);
         assert_eq!(source.read_frames(&mut output).unwrap(), 0);
     }
 
