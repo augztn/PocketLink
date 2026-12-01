@@ -688,6 +688,34 @@ jobs:
           print("Enabled AGP built-in Kotlin after migrating app plugins")
           PY
       - run: flutter pub get --enforce-lockfile
+      - name: Install Go for the Android cloudflared runtime
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.27.2"
+          cache: false
+      - name: Build official cloudflared Quick Tunnel runtime for Android ARM64
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
+          NDK="$SDK_ROOT/ndk/27.3.13750724"
+          TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$TOOLCHAIN/aarch64-linux-android30-clang"
+          git clone --depth 1 --branch 2026.11.2 https://github.com/cloudflare/cloudflared.git "$RUNNER_TEMP/cloudflared"
+          OUTPUT="clients/flutter/packages/pocketlink_saf/android/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$OUTPUT" clients/flutter/packages/pocketlink_saf/android/src/main/assets/cloudflared
+          cp "$RUNNER_TEMP/cloudflared/LICENSE" clients/flutter/packages/pocketlink_saf/android/src/main/assets/cloudflared/LICENSE
+          (
+            cd "$RUNNER_TEMP/cloudflared"
+            GOOS=android GOARCH=arm64 CGO_ENABLED=1 \
+              CC="$TOOLCHAIN/aarch64-linux-android30-clang" \
+              CXX="$TOOLCHAIN/aarch64-linux-android30-clang++" \
+              go build -trimpath -buildvcs=false -ldflags="-s -w" \
+              -o "$GITHUB_WORKSPACE/$OUTPUT/libcloudflared.so" ./cmd/cloudflared
+          )
+          chmod 755 "$OUTPUT/libcloudflared.so"
+          file "$OUTPUT/libcloudflared.so"
+          readelf -h "$OUTPUT/libcloudflared.so" | grep -E 'Class:.*ELF64|Machine:.*AArch64'
       - name: Align Android plugin compile SDK
         run: |
           python3 - <<'PY'
