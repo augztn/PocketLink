@@ -291,7 +291,9 @@ impl<R: Read + Seek> DsdiffStream<R> {
         if length == 0 {
             return Ok(0);
         }
-        let absolute = self.info.data_offset
+        let absolute = self
+            .info
+            .data_offset
             .checked_add(payload_offset)
             .ok_or(DsdiffStreamError::SizeOverflow)?;
         self.reader.seek(SeekFrom::Start(absolute))?;
