@@ -55,7 +55,7 @@ internal object NativeWebUi {
 <div id="loginView" class="login-wrap">
 <section class="card login-card">
 <div class="brand" style="padding:0 0 22px"><div class="logo">PL</div><div>PocketLink<small>Private storage, wherever you are</small></div></div>
-<h1>Sign in</h1><p>Use your PocketLink server credentials to access your files.</p>
+<h1>Sign in to PocketLink</h1><p>Use your PocketLink server credentials to access your files.</p>
 <form id="loginForm">
 <label class="field" for="username">Username</label><input class="field-input" id="username" value="admin" autocomplete="username" required>
 <label class="field" for="password">Password</label><input class="field-input" id="password" type="password" autocomplete="current-password" required>
