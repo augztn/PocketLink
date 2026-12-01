@@ -51,6 +51,7 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
 
   List<MediaFileItem> _media = const [];
   bool _loading = true;
+  bool _indexScanning = false;
   bool _routeIsCurrent = true;
   String? _error;
   int _scannedDirectories = 0;
@@ -255,6 +256,7 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
         query: _searchQuery,
         cancelToken: cancelToken,
         shouldContinue: () => mounted && _routeIsCurrent,
+        stopAfterFirstPageWhileScanning: _isMusic,
       );
 
   Future<void> _refreshMusic() async {
@@ -290,6 +292,7 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
         _scannedDirectories = 0;
         _skippedDirectories = 0;
         _scanLocation = '';
+        _indexScanning = false;
       });
 
       var result = await _readIndexedMedia(cancelToken: requestToken);
@@ -314,6 +317,7 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
           _scannedDirectories = status.scannedDirectories;
           _skippedDirectories = status.skipped;
           _scanLocation = status.isScanning ? _indexLocation(status) : '';
+          _indexScanning = status.isScanning;
         });
       }
       if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
@@ -334,6 +338,7 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
         _scannedDirectories = status.scannedDirectories;
         _skippedDirectories = status.skipped;
         _scanLocation = '';
+        _indexScanning = false;
         _loading = false;
         _error = status.state == 'partial' && found.isEmpty
             ? status.lastError
@@ -978,7 +983,7 @@ tooltip: 'Choose video view',
                   ' • ${_selectedVolume == null ? 'All storage' : _volumeName(_selectedVolume)}'
                   '${_scannedDirectories > 0 ? ' • $_scannedDirectories scanned' : ''}'
                   '${_skippedDirectories > 0 ? ' · $_skippedDirectories skipped' : ''}'
-                  '${_loading && _scanLocation.isNotEmpty ? ' · $_scanLocation' : ''}',
+                  '${_indexScanning && _scanLocation.isNotEmpty ? ' · $_scanLocation' : ''}',
               menuOpen: _musicMenuOpen,
               titleColor: titleColor,
             )
@@ -999,7 +1004,7 @@ tooltip: 'Choose video view',
               child: CompactSearchField(controller: _searchController,
                 hintText: 'Search videos or folders',
                 onChanged: (value) => setState(() => _searchQuery = value))),
-          if (_loading && _media.isNotEmpty) const LinearProgressIndicator(minHeight: 2),
+          if ((_loading || _indexScanning) && _media.isNotEmpty) const LinearProgressIndicator(minHeight: 2),
           if (_error != null)
             Padding(
               padding: const EdgeInsets.all(16),
@@ -1016,7 +1021,7 @@ tooltip: 'Choose video view',
                       child: const Text('Retry scan'),
                     ),
                   )
-                : _loading && _media.isEmpty
+                : (_loading || _indexScanning) && _media.isEmpty
                     ? isFolderView
                         ? PocketLinkSkeleton.fileList(
                             padding: EdgeInsets.fromLTRB(
