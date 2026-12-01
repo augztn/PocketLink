@@ -381,14 +381,25 @@ mod tests {
     }
 
     #[test]
-    fn rejects_dsf_seek_when_block_boundaries_do_not_preserve_decimation_phase() {
+    fn replays_unaligned_dsf_blocks_and_preserves_decimation_phase_on_seek() {
         let file = fixture(255, 5);
+        let expected = crate::dsd_pcm::convert(
+            &DsdContainer::parse(&file).unwrap(),
+            DsdPcmConfig::new(44_100, 3),
+        )
+        .unwrap();
         let mut reader =
             DsfPcmReader::open(Cursor::new(file), DsdPcmConfig::new(44_100, 3), 10).unwrap();
-        assert!(matches!(
-            reader.seek_to_output_frame(1),
-            Err(DsfPcmError::SeekAlignmentUnsupported)
-        ));
+
+        reader.seek_to_output_frame(1).unwrap();
+        let mut actual = Vec::new();
+        while let Some(block) = reader.read_next().unwrap() {
+            actual.extend(block.samples);
+        }
+        assert_eq!(actual.len(), 2 * 2);
+        for (actual, expected) in actual.iter().zip(&expected.samples[2..]) {
+            assert!((actual - expected).abs() < 1e-6, "{actual} != {expected}");
+        }
     }
 
     #[test]
