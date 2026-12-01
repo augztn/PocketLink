@@ -103,6 +103,93 @@ pub fn pack_dsd_to_dop(dsd: &[u8], channels: usize, first_marker: u8) -> Result<
     Ok(output)
 }
 
+
+/// Stateful, allocation-free DoP encoder for streaming DSD sources.
+///
+/// Marker phase is preserved across calls. Each input block must contain whole
+/// DoP frames (two DSD bytes per channel); the caller supplies the output
+/// storage and keeps this encoder alive for the complete stream.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DopEncoder {
+    channels: usize,
+    next_marker: u8,
+    frames_encoded: u64,
+}
+
+impl DopEncoder {
+    pub fn new(channels: usize, first_marker: u8) -> Result<Self, DopError> {
+        if !(1..=8).contains(&channels) {
+            return Err(DopError::UnsupportedLayout);
+        }
+        if !matches!(first_marker, 0x05 | 0xFA) {
+            return Err(DopError::InvalidMarker {
+                frame: 0,
+                channel: 0,
+                marker: first_marker,
+            });
+        }
+        Ok(Self {
+            channels,
+            next_marker: first_marker,
+            frames_encoded: 0,
+        })
+    }
+
+    pub const fn frames_encoded(&self) -> u64 {
+        self.frames_encoded
+    }
+
+    pub const fn next_marker(&self) -> u8 {
+        self.next_marker
+    }
+
+    /// Pack one complete interleaved DSD block into caller-owned packed S24.
+    /// Returns the number of output bytes written.
+    pub fn process(&mut self, dsd: &[u8], output: &mut [u8]) -> Result<usize, DopError> {
+        let input_frame_bytes = dsd_frame_bytes(self.channels)?;
+        if dsd.len() % input_frame_bytes != 0 {
+            return Err(DopError::InvalidInputLength {
+                bytes: dsd.len(),
+                frame_bytes: input_frame_bytes,
+            });
+        }
+        let frames = dsd.len() / input_frame_bytes;
+        let output_frame_bytes = self.channels * 3;
+        let required = frames.checked_mul(output_frame_bytes)
+            .ok_or(DopError::UnsupportedLayout)?;
+        if output.len() < required {
+            return Err(DopError::InvalidPcmLength {
+                bytes: output.len(),
+                frame_bytes: output_frame_bytes,
+            });
+        }
+
+        for (frame_index, frame) in dsd.chunks_exact(input_frame_bytes).enumerate() {
+            let marker = if frame_index % 2 == 0 {
+                self.next_marker
+            } else if self.next_marker == 0x05 {
+                0xFA
+            } else {
+                0x05
+            };
+            let output_start = frame_index * output_frame_bytes;
+            for (channel, pair) in frame.chunks_exact(2).enumerate() {
+                let offset = output_start + channel * 3;
+                output[offset..offset + 2].copy_from_slice(pair);
+                output[offset + 2] = marker;
+            }
+        }
+
+        if frames % 2 != 0 {
+            self.next_marker = if self.next_marker == 0x05 { 0xFA } else { 0x05 };
+        }
+        self.frames_encoded = self.frames_encoded
+            .checked_add(frames as u64)
+            .ok_or(DopError::UnsupportedLayout)?;
+        Ok(required)
+    }
+}
+
 /// Validate and unpack DoP PCM to its original interleaved DSD byte stream.
 pub fn unpack_dop_to_dsd(
     pcm: &[u8],
@@ -205,5 +292,46 @@ mod tests {
     fn rejects_invalid_marker_seed_and_channel_count() {
         assert!(pack_dsd_to_dop(&[1, 2], 1, 0x00).is_err());
         assert!(pack_dsd_to_dop(&[1, 2], 9, 0x05).is_err());
+    } 
+    #[test]
+    fn streaming_encoder_preserves_marker_phase_across_odd_sized_chunks() {
+        let mut encoder = DopEncoder::new(2, 0x05).unwrap();
+        let mut first = [0u8; 6];
+        let mut second = [0u8; 18];
+        assert_eq!(encoder.process(&[1, 2, 3, 4], &mut first).unwrap(), 6);
+        assert_eq!(first, [1, 2, 0x05, 3, 4, 0x05]);
+        assert_eq!(encoder.next_marker(), 0xFA);
+        assert_eq!(
+            encoder.process(&[5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16], &mut second).unwrap(),
+            18
+        );
+        assert_eq!(
+            &second[..18],
+            &[5, 6, 0xFA, 7, 8, 0xFA, 9, 10, 0x05, 11, 12, 0x05, 13, 14, 0xFA, 15, 16, 0xFA]
+        );
+        assert_eq!(encoder.frames_encoded(), 3);
+        assert_eq!(encoder.next_marker(), 0xFA);
     }
+
+    #[test]
+    fn streaming_encoder_rejects_partial_frames_without_advancing_phase() {
+        let mut encoder = DopEncoder::new(2, 0x05).unwrap();
+        let mut output = [0u8; 6];
+        assert!(matches!(
+            encoder.process(&[1, 2, 3], &mut output),
+            Err(DopError::InvalidInputLength { .. })
+        ));
+        assert_eq!(encoder.frames_encoded(), 0);
+        assert_eq!(encoder.next_marker(), 0x05);
+    }
+
+    #[test]
+    fn streaming_encoder_rejects_short_output_before_writing() {
+        let mut encoder = DopEncoder::new(2, 0x05).unwrap();
+        let mut output = [0xAA; 5];
+        assert!(encoder.process(&[1, 2, 3, 4], &mut output).is_err());
+        assert_eq!(output, [0xAA; 5]);
+        assert_eq!(encoder.frames_encoded(), 0);
+    }
+
 }
