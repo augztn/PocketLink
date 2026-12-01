@@ -245,7 +245,7 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
             else {
                 return Err(DsdiffPcmError::SeekingUnsupportedForCompression);
             };
-            *stream = Box::new(DstPcmStream::from_stream_info(info, self.config)?);
+            **stream = DstPcmStream::from_stream_info(info, self.config)?;
             *frame_index = 0;
             self.remaining_output_frames = Some(
                 usize::try_from(total_frames - frame)
