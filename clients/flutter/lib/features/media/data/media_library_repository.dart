@@ -41,6 +41,7 @@ class MediaLibraryRepository {
     String query = '',
     bool Function()? shouldContinue,
     CancelToken? cancelToken,
+    bool stopAfterFirstPageWhileScanning = false,
   }) async {
     final category = type == MediaLibraryType.music ? 'music' : 'video';
     final found = <MediaFileItem>[];
@@ -96,7 +97,10 @@ class MediaLibraryRepository {
       );
 
       offset += page.items.length;
-      if (page.items.length < _pageSize) break;
+      if (page.items.length < _pageSize ||
+          (stopAfterFirstPageWhileScanning && page.status.isScanning)) {
+        break;
+      }
     } while (true);
 
     // Keep this indexed-media read self-contained. The optional legacy
