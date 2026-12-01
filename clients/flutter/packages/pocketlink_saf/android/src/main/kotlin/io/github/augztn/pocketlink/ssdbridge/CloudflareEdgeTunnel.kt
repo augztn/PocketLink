@@ -45,7 +45,6 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(60, TimeUnit.SECONDS)
-        .pingInterval(20, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
     private val localClient = OkHttpClient.Builder()
@@ -135,7 +134,7 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         reconnectAttempt = 0
         heartbeatTask?.cancel(false)
         heartbeatTask = scheduler.scheduleAtFixedRate({
-            if (running) socket?.send(JSONObject().put("type", "ping").toString())
+            if (running) socket?.send("ping")
         }, HEARTBEAT_SECONDS, HEARTBEAT_SECONDS, TimeUnit.SECONDS)
         requestsProxied = 0L
         bytesProxied = 0L
