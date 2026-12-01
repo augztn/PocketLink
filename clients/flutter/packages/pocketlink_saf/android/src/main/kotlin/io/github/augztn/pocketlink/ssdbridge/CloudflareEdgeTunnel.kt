@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -54,6 +55,9 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         .followRedirects(false)
         .build()
     private val calls = ConcurrentHashMap<String, okhttp3.Call>()
+    private val responseCredits = ConcurrentHashMap<String, Semaphore>()
+    private val activeRequests = ConcurrentHashMap.newKeySet<String>()
+    private val cancelledRequests = ConcurrentHashMap.newKeySet<String>()
 
     @Volatile private var running = false
     @Volatile private var socket: WebSocket? = null
@@ -229,7 +233,8 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
                 when (frame.optString("type")) {
                     "pong" -> Unit
                     "http_request" -> dispatchRequest(webSocket, frame)
-                    "http_request_cancel" -> calls.remove(frame.optString("id"))?.cancel()
+                    "http_request_cancel" -> cancelRequest(frame.optString("id"))
+                    "http_response_credit" -> responseCredits[frame.optString("id")]?.release()
                 }
             }
 
@@ -299,17 +304,30 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         calls.clear()
     }
 
+    private fun cancelRequest(id: String) {
+        if (!id.matches(Regex("[A-Za-z0-9-]{1,64}")) || !activeRequests.contains(id)) return
+        cancelledRequests.add(id)
+        calls.remove(id)?.cancel()
+        responseCredits.remove(id)?.release()
+    }
+
     private fun dispatchRequest(webSocket: WebSocket, frame: JSONObject) {
         val id = frame.optString("id").takeIf { it.matches(Regex("[A-Za-z0-9-]{1,64}")) } ?: return
+        if (!activeRequests.add(id)) {
+            sendError(webSocket, id, 409, "Duplicate relay request identifier.")
+            return
+        }
         try {
             proxyExecutor.execute { proxyRequest(webSocket, id, frame) }
         } catch (_: java.util.concurrent.RejectedExecutionException) {
+            activeRequests.remove(id)
             sendError(webSocket, id, 503, "PocketLink host is busy. Retry shortly.")
         }
     }
 
     private fun proxyRequest(webSocket: WebSocket, id: String, frame: JSONObject) {
         try {
+            if (cancelledRequests.contains(id)) return
             val method = frame.optString("method", "GET").uppercase(Locale.US)
             require(method in ALLOWED_METHODS) { "HTTP method is not supported." }
             val path = CloudflareTunnelProtocol.validatePath(frame.optString("path", "/"))
@@ -338,8 +356,12 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
             requestBuilder.method(method, requestBody)
             val call = localClient.newCall(requestBuilder.build())
             calls[id] = call
+            if (cancelledRequests.contains(id)) {
+                call.cancel()
+                return
+            }
             call.execute().use { response ->
-                if (webSocket !== socket || !running) return
+                if (webSocket !== socket || !running || cancelledRequests.contains(id)) return
                 val responseHeaders = JSONObject()
                 for (index in 0 until response.headers.size) {
                     val name = response.headers.name(index)
@@ -347,6 +369,16 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
                         responseHeaders.put(name, response.headers.value(index))
                     }
                 }
+                var transferred = bodyBytes.size.toLong()
+                val stream = response.body?.byteStream()
+                val streamBodyAllowed = method != "HEAD" &&
+                    response.code !in setOf(204, 205, 304) && stream != null
+                val credits = if (streamBodyAllowed) {
+                    Semaphore(0).also { responseCredits[id] = it }
+                } else {
+                    null
+                }
+
                 if (!webSocket.send(
                     JSONObject()
                         .put("type", "http_response_start")
@@ -356,13 +388,17 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
                         .toString()
                 )) return
 
-                var transferred = bodyBytes.size.toLong()
-                val stream = response.body?.byteStream()
-                if (method != "HEAD" && stream != null) {
+                if (streamBodyAllowed) {
                     val buffer = ByteArray(RESPONSE_CHUNK_BYTES)
-                    while (running && webSocket === socket) {
-                        val count = stream.read(buffer)
-                        if (count <= 0) break
+                    val creditGate = checkNotNull(credits)
+                    while (running && webSocket === socket && !cancelledRequests.contains(id)) {
+                        if (!creditGate.tryAcquire(RESPONSE_CREDIT_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                            throw IOException("Timed out waiting for the client to receive the next response chunk.")
+                        }
+                        if (!running || webSocket !== socket || cancelledRequests.contains(id)) break
+                        val count = stream!!.read(buffer)
+                        if (count < 0) break
+                        if (count == 0) continue
                         if (webSocket.queueSize() > MAX_SOCKET_QUEUE_BYTES) {
                             throw IOException("Cloudflare tunnel send queue is full.")
                         }
@@ -377,14 +413,21 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
                         transferred += count
                     }
                 }
-                webSocket.send(JSONObject().put("type", "http_response_end").put("id", id).toString())
-                requestsProxied += 1
-                bytesProxied += transferred
+                if (!cancelledRequests.contains(id) && running && webSocket === socket) {
+                    webSocket.send(JSONObject().put("type", "http_response_end").put("id", id).toString())
+                    requestsProxied += 1
+                    bytesProxied += transferred
+                }
             }
         } catch (error: Exception) {
-            sendError(webSocket, id, 502, error.message ?: "Local PocketLink API request failed.")
+            if (!cancelledRequests.contains(id)) {
+                sendError(webSocket, id, 502, error.message ?: "Local PocketLink API request failed.")
+            }
         } finally {
             calls.remove(id)
+            responseCredits.remove(id)
+            cancelledRequests.remove(id)
+            activeRequests.remove(id)
         }
     }
 
@@ -462,6 +505,7 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         private const val RESPONSE_CHUNK_BYTES = 48 * 1024
         private const val MAX_SOCKET_QUEUE_BYTES = 4L * 1024 * 1024
         private const val HEARTBEAT_SECONDS = 25L
+        private const val RESPONSE_CREDIT_TIMEOUT_SECONDS = 60L
         private val ALLOWED_METHODS = setOf("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 
         @Volatile private var instance: CloudflareEdgeTunnel? = null
