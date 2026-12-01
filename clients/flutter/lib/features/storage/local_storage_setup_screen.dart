@@ -830,8 +830,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         },
         children: [
           sectionList(layoutContext, 'host-overview', [
-            ...hostSections,
+            ...hostSections.take(3),
             ...serviceSections,
+            ...hostSections.skip(3),
             ...feedbackSections,
           ]),
           sectionList(layoutContext, 'host-storage', [
