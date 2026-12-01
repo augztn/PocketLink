@@ -58,6 +58,8 @@ Codec support means the source implementation exists; it does not imply every co
 
 Direct USB must be a separate backend from AudioTrack. USB Audio Class playback uses isochronous transfers and asynchronous devices may require feedback-paced scheduling; a device list or Android mixer capability report is not evidence of direct USB ownership or bit-perfect delivery. Android's USB Audio documentation describes the class transport and its isochronous behavior: https://source.android.com/docs/core/audio/usb.
 
+AAudio is a separate Android-managed output candidate, not a direct USB driver. The NDK supports exclusive sharing mode and packed 24-bit PCM; an opened stream must be queried for its actual sharing mode, format, sample rate, channel count and routed device. Hardware-format and hardware-sample-rate queries are only available from API 34, so Android 11 cannot prove the hardware endpoint is consuming the requested DoP carrier unchanged. AAudio exclusive mode can be investigated for low-latency PCM and, on API 34+, guarded DoP experiments; it is not evidence of bit-perfect output and does not provide native DSD. See https://developer.android.com/ndk/guides/audio/aaudio/aaudio and https://developer.android.com/ndk/reference/group/audio.
+
 The recently researched `usbdac-core` project exposes PCM, DoP and native DSD over usbfs, but its workspace manifest declares GPL-3.0-only. It is therefore not a dependency candidate for this MIT PAC crate without an explicit project licensing decision. PAC must use a separately licensed implementation or a clean-room transport built from the USB Audio Class specifications. Do not copy upstream source into PAC under the guise of reference use.
 
 ## Release gates
