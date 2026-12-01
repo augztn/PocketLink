@@ -208,6 +208,8 @@ void main() {
       scrollable: securityScrollable,
     );
     expect(find.text('Cloudflare remote access'), findsOneWidget);
+    expect(find.text('Permanent Connect'), findsOneWidget);
+    expect(find.text('Quick Connect'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byTooltip('Show bridge token'),
       280,
