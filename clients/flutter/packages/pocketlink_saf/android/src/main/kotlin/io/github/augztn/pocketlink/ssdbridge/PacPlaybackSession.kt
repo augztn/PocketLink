@@ -149,8 +149,10 @@ internal class PacPlaybackSession(
             synchronized(decoderLock) {
                 checkNotNull(decoder) { "PAC decoder is not available." }.seekToFrame(frame)
             }
-            output.flush()
+            // Invalidate any renderer buffer as soon as the decoder moves.
+            // Even if output.flush fails, pre-seek PCM must never be replayed.
             seekGeneration.incrementAndGet()
+            output.flush()
         } catch (failure: Throwable) {
             if (resumeAfterSeek) {
                 runCatching { output.play() }.onSuccess {
