@@ -716,6 +716,42 @@ jobs:
           chmod 755 "$OUTPUT/libcloudflared.so"
           file "$OUTPUT/libcloudflared.so"
           readelf -h "$OUTPUT/libcloudflared.so" | grep -E 'Class:.*ELF64|Machine:.*AArch64'
+      - name: Package cloudflared as an executable Android native library
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
+          gradle = next((path for path in candidates if path.exists()), None)
+          if gradle is None:
+              raise SystemExit("Generated Android app Gradle file was not found")
+          content = gradle.read_text()
+          if "libcloudflared.so" in content and "useLegacyPackaging" in content:
+              print("cloudflared native executable packaging is already configured")
+          else:
+              if gradle.suffix == ".kts":
+                  block = """    packaging {
+                  jniLibs {
+                      useLegacyPackaging = true
+                      keepDebugSymbols += "**/libcloudflared.so"
+                  }
+              }
+          """
+              else:
+                  block = """    packaging {
+                  jniLibs {
+                      useLegacyPackaging true
+                      keepDebugSymbols += ['**/libcloudflared.so']
+                  }
+              }
+          """
+              updated, count = re.subn(r"(?m)^android\\s*\\{", lambda match: match.group(0) + "\\n" + block, content, count=1)
+              if count != 1:
+                  raise SystemExit("Could not configure native executable extraction in the Android app")
+              gradle.write_text(updated)
+              print(f"Enabled extracted, unstripped cloudflared runtime in {gradle}")
+          PY
       - name: Align Android plugin compile SDK
         run: |
           python3 - <<'PY'
