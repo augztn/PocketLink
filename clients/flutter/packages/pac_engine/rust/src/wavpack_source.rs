@@ -224,7 +224,17 @@ impl WavpackPcmSource {
             total_frames = total_input_frames;
         }
 
-        let format = PcmFormat::new(output_sample_rate_hz, layout, SampleEncoding::PcmS32Le)
+        let output_encoding = if is_dsd {
+            SampleEncoding::PcmS32Le
+        } else {
+            match bits_per_sample {
+                8..=16 => SampleEncoding::PcmS16Le,
+                17..=24 => SampleEncoding::Pcm24LePacked,
+                25..=32 => SampleEncoding::PcmS32Le,
+                bits => return Err(format!("unsupported WavPack integer depth: {bits} bits")),
+            }
+        };
+        let format = PcmFormat::new(output_sample_rate_hz, layout, output_encoding)
             .map_err(|error| error.to_string())?;
 
         Ok(Self {
@@ -285,11 +295,18 @@ impl WavpackPcmSource {
         let sample_count = frames_read
             .checked_mul(self.channels)
             .ok_or(PcmSourceError::OffsetOverflow)?;
-        let shift = u32::from(32 - self.bits_per_sample);
+        let target_bits = match self.format.encoding {
+            SampleEncoding::PcmS16Le => 16,
+            SampleEncoding::Pcm24LePacked => 24,
+            SampleEncoding::PcmS32Le => 32,
+        };
+        let shift = u32::from(target_bits - self.bits_per_sample);
+        let bytes_per_sample = self.format.encoding.bytes_per_sample();
         for (index, sample) in self.scratch[..sample_count].iter().enumerate() {
-            let scaled = sample.wrapping_shl(shift);
-            let offset = index * 4;
-            destination[offset..offset + 4].copy_from_slice(&scaled.to_le_bytes());
+            let scaled = sample.wrapping_shl(shift).to_le_bytes();
+            let offset = index * bytes_per_sample;
+            destination[offset..offset + bytes_per_sample]
+                .copy_from_slice(&scaled[..bytes_per_sample]);
         }
 
         let frames_read = u64::try_from(frames_read).map_err(|_| PcmSourceError::OffsetOverflow)?;
@@ -623,30 +640,30 @@ mod tests {
     }
 
     #[test]
-    fn decodes_lossless_stereo_wavpack_to_full_scale_s32le_and_seeks() {
+    fn decodes_lossless_stereo_wavpack_at_source_precision_and_seeks() {
         let input = vec![0, 16_384, -16_384, 32_767, -32_768, 8_192];
         let bytes = encoded_stereo_wavpack(&input);
         let mut source = WavpackPcmSource::open(Cursor::new(bytes)).unwrap();
         assert_eq!(source.format().sample_rate_hz, 44_100);
         assert_eq!(source.format().channels(), 2);
-        assert_eq!(source.format().encoding, SampleEncoding::PcmS32Le);
+        assert_eq!(source.format().encoding, SampleEncoding::PcmS16Le);
         assert_eq!(source.total_frames(), 3);
         assert!(source.has_known_duration());
 
-        let mut output = [0u8; 3 * 2 * 4];
+        let mut output = [0u8; 3 * 2 * 2];
         assert_eq!(source.read_frames(&mut output).unwrap(), 3);
         for (index, sample) in input.iter().enumerate() {
-            let expected = sample.wrapping_shl(16).to_le_bytes();
-            assert_eq!(&output[index * 4..index * 4 + 4], &expected);
+            let expected = (*sample as i16).to_le_bytes();
+            assert_eq!(&output[index * 2..index * 2 + 2], &expected);
         }
         assert_eq!(source.position_frames(), 3);
         assert_eq!(source.read_frames(&mut output).unwrap(), 0);
 
         source.seek_frame(1).unwrap();
-        let mut frame = [0u8; 8];
+        let mut frame = [0u8; 4];
         assert_eq!(source.read_frames(&mut frame).unwrap(), 1);
-        assert_eq!(&frame[..4], &input[2].wrapping_shl(16).to_le_bytes());
-        assert_eq!(&frame[4..], &input[3].wrapping_shl(16).to_le_bytes());
+        assert_eq!(&frame[..2], &(input[2] as i16).to_le_bytes());
+        assert_eq!(&frame[2..], &(input[3] as i16).to_le_bytes());
     }
 
     #[test]
