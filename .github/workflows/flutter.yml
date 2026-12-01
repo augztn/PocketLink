@@ -748,7 +748,7 @@ jobs:
               if position < 0:
                   raise SystemExit("Could not locate the Android app configuration block")
               position += len(marker)
-              content = content[:position] + "\\n" + block + content[position:]
+              content = content[:position] + chr(10) + block + content[position:]
               gradle.write_text(content)
               print(f"Enabled extracted, unstripped cloudflared runtime in {gradle}")
           else:
