@@ -166,15 +166,30 @@ internal class CloudflareQuickTunnel(context: Context) {
 
     private fun verifyHealth(url: String, attempt: Int) {
         if (!running || candidateUrl != url) return
-        val healthy = runCatching {
+        val result = try {
             val request = Request.Builder().url("$url/health").get().build()
             healthClient.newCall(request).execute().use { response ->
-                CloudflareQuickTunnelProtocol.isHealthy(response.code, response.body?.string().orEmpty())
+                val body = response.body?.string().orEmpty()
+                val healthy = CloudflareQuickTunnelProtocol.isHealthy(response.code, body)
+                HealthCheckResult(
+                    healthy = healthy,
+                    statusCode = response.code,
+                    contentType = response.header("Content-Type"),
+                    bodyLength = body.length,
+                    failureReason = if (healthy) null else if (response.code != 200) "unexpected_http_status" else "unexpected_health_response"
+                )
             }
-        }.getOrDefault(false)
+        } catch (error: Exception) {
+            HealthCheckResult(
+                healthy = false,
+                failureReason = "request_exception",
+                errorType = error.javaClass.simpleName,
+                errorMessage = error.message
+            )
+        }
 
         if (!running || candidateUrl != url) return
-        if (healthy) {
+        if (result.healthy) {
             verifiedUrl = url
             state = STATE_CONNECTED
             lastError = null
@@ -187,23 +202,61 @@ internal class CloudflareQuickTunnel(context: Context) {
                 level = "INFO",
                 category = "network",
                 component = "cloudflare_quick_tunnel",
-                message = "Quick Tunnel passed the public PocketLink host health check"
+                message = "Quick Tunnel passed the public PocketLink host health check",
+                fields = mapOf(
+                    "attempt" to attempt + 1,
+                    "http_status" to result.statusCode,
+                    "content_type" to result.contentType,
+                    "response_body_length" to result.bodyLength
+                )
             )
-        } else if (attempt >= MAX_HEALTH_ATTEMPTS) {
-            fail("Cloudflare created a Quick Tunnel URL, but it did not reach the PocketLink host health endpoint.")
         } else {
-            if (state == STATE_CONNECTED) {
-                state = STATE_CONNECTING
-                verifiedUrl = null
-            }
-            healthTask = scheduler.schedule(
-                { verifyHealth(url, attempt + 1) },
-                HEALTH_RETRY_SECONDS,
-                TimeUnit.SECONDS
+            NativeDiagnostics.record(
+                level = "WARN",
+                category = "network",
+                component = "cloudflare_quick_tunnel",
+                message = "Quick Tunnel public health check failed",
+                fields = mapOf(
+                    "attempt" to attempt + 1,
+                    "max_attempts" to MAX_HEALTH_ATTEMPTS + 1,
+                    "reason" to result.failureReason,
+                    "http_status" to result.statusCode,
+                    "content_type" to result.contentType,
+                    "response_body_length" to result.bodyLength,
+                    "error_type" to result.errorType,
+                    "error_message" to result.errorMessage
+                )
             )
+            if (attempt >= MAX_HEALTH_ATTEMPTS) {
+                val reason = when (result.failureReason) {
+                    "unexpected_http_status" -> "HTTP ${result.statusCode ?: "unknown"}"
+                    "unexpected_health_response" -> "unexpected response from the PocketLink health endpoint"
+                    else -> "network request failed (${result.errorType ?: "unknown error"})"
+                }
+                fail("Cloudflare created a Quick Tunnel URL, but public health verification failed: $reason.")
+            } else {
+                if (state == STATE_CONNECTED) {
+                    state = STATE_CONNECTING
+                    verifiedUrl = null
+                }
+                healthTask = scheduler.schedule(
+                    { verifyHealth(url, attempt + 1) },
+                    HEALTH_RETRY_SECONDS,
+                    TimeUnit.SECONDS
+                )
+            }
         }
     }
 
+    private data class HealthCheckResult(
+        val healthy: Boolean,
+        val statusCode: Int? = null,
+        val contentType: String? = null,
+        val bodyLength: Int? = null,
+        val failureReason: String? = null,
+        val errorType: String? = null,
+        val errorMessage: String? = null
+    )
     @Synchronized
     private fun fail(message: String) {
         if (!running) return
