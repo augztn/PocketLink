@@ -187,8 +187,7 @@ mod tests {
     }
 
     fn fixture(sample_count: u64, block_size: u32) -> Vec<u8> {
-        let blocks = (sample_count + u64::from(block_size) * 8 - 1)
-            / (u64::from(block_size) * 8);
+        let blocks = sample_count.div_ceil(u64::from(block_size) * 8);
         let mut format = Vec::new();
         format.extend_from_slice(&1u32.to_le_bytes());
         format.extend_from_slice(&0u32.to_le_bytes());

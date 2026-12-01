@@ -205,10 +205,7 @@ impl<R: Read + Seek> DsfStream<R> {
         let bits_per_block = u64::from(block_size_per_channel)
             .checked_mul(8)
             .ok_or(DsfStreamError::SizeOverflow)?;
-        let block_count = sample_count_per_channel
-            .checked_add(bits_per_block - 1)
-            .ok_or(DsfStreamError::SizeOverflow)?
-            / bits_per_block;
+        let block_count = sample_count_per_channel.div_ceil(bits_per_block);
         let required_data_length = block_count
             .checked_mul(u64::from(block_size_per_channel))
             .and_then(|length| length.checked_mul(u64::from(channels)))
@@ -255,13 +252,8 @@ impl<R: Read + Seek> DsfStream<R> {
             .ok_or(DsfStreamError::SizeOverflow)?;
         let remaining_bits = self.info.sample_count_per_channel - first_bit;
         let valid_bits = remaining_bits.min(block_bits);
-        let bytes_per_channel = usize::try_from(
-            valid_bits
-                .checked_add(7)
-                .ok_or(DsfStreamError::SizeOverflow)?
-                / 8,
-        )
-        .map_err(|_| DsfStreamError::SizeOverflow)?;
+        let bytes_per_channel = usize::try_from(valid_bits.div_ceil(8))
+            .map_err(|_| DsfStreamError::SizeOverflow)?;
         let required = bytes_per_channel
             .checked_mul(usize::from(self.info.channels))
             .ok_or(DsfStreamError::SizeOverflow)?;
