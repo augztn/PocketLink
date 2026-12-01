@@ -139,8 +139,8 @@ export class PocketLinkRelay {
       return jsonError(503, "PocketLink relay is busy. Retry shortly.");
     }
 
-    // Reserve capacity before reading the body. Concurrent requests otherwise
-    // all pass the pending-map check and can buffer far beyond the intended cap.
+    // Reserve capacity before reading the body so concurrent uploads cannot
+    // exceed the bounded number of in-flight relay requests.
     this.incoming += 1;
     let body = new Uint8Array(0);
     let id;
@@ -150,7 +150,6 @@ export class PocketLinkRelay {
     let timer;
     let resolveResponse;
     let responsePromise;
-    let readable;
     try {
       const declaredLength = Number(request.headers.get("content-length") || 0);
       if (declaredLength > MAX_REQUEST_BODY_BYTES) {
@@ -164,23 +163,12 @@ export class PocketLinkRelay {
       headers = sanitizeForwardedHeaders(request.headers);
       controllerRef = { current: null };
       responsePromise = new Promise((resolve) => { resolveResponse = resolve; });
-      readable = new ReadableStream({
-        start(controller) { controllerRef.current = controller; },
-        cancel: () => {
-          const entry = this.pending.get(id);
-          if (entry) {
-            clearTimeout(entry.timer);
-            this.pending.delete(id);
-            try { agent.send(JSON.stringify({ type: "http_request_cancel", id })); } catch (_) {}
-          }
-        },
-      });
-
       this.pending.set(id, {
         resolve: resolveResponse,
         getController: () => controllerRef.current,
         get resolved() { return resolved; },
         set resolved(value) { resolved = value; },
+        creditOutstanding: false,
         timer: null,
       });
       this.refreshPendingTimeout(id);
@@ -218,11 +206,36 @@ export class PocketLinkRelay {
 
     const response = await responsePromise;
     if (response instanceof Response) return response;
-    if (![204, 205, 304].includes(response.status)) {
-      return new Response(readable, { status: response.status, headers: response.headers });
+    if (request.method === "HEAD" || [204, 205, 304].includes(response.status)) {
+      return new Response(null, { status: response.status, headers: response.headers });
     }
-    try { controllerRef.current?.close(); } catch (_) {}
-    return new Response(null, { status: response.status, headers: response.headers });
+
+    // Pull-driven response streaming: the host sends one chunk only after the
+    // browser consumes the previous chunk, bounding relay memory for large files.
+    const readable = new ReadableStream({
+      start(controller) { controllerRef.current = controller; },
+      pull: () => {
+        const entry = this.pending.get(id);
+        if (!entry || !entry.resolved || entry.creditOutstanding) return;
+        entry.creditOutstanding = true;
+        try {
+          agent.send(JSON.stringify({ type: "http_response_credit", id }));
+        } catch (_) {
+          clearTimeout(entry.timer);
+          this.pending.delete(id);
+          try { entry.getController()?.error(new Error("Could not request the next host response chunk.")); } catch (_) {}
+        }
+      },
+      cancel: () => {
+        const entry = this.pending.get(id);
+        if (entry) {
+          clearTimeout(entry.timer);
+          this.pending.delete(id);
+          try { agent.send(JSON.stringify({ type: "http_request_cancel", id })); } catch (_) {}
+        }
+      },
+    });
+    return new Response(readable, { status: response.status, headers: response.headers });
   }
 
   acceptHost(request) {
