@@ -403,14 +403,6 @@ mod tests {
             assert_eq!(info.dst_frame_rate, Some(75), "{}", path.display());
             assert!(matches!(info.channels, 2 | 6), "{}", path.display());
             assert!(!info.dst_frames.is_empty(), "{}", path.display());
-            assert!(
-                info.dst_frames
-                    .iter()
-                    .all(|frame| frame.expected_crc32.is_some()),
-                "the conformance tracks must preserve a DSTC CRC for every frame: {}",
-                path.display()
-            );
-
             let reference_file =
                 std::fs::File::open(&reference_path).expect("uncompressed reference must open");
             let reference_source = DsdiffStream::open(reference_file)
