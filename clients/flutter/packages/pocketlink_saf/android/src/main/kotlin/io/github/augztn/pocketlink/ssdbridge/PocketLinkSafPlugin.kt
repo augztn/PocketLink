@@ -398,6 +398,38 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.error("BACKGROUND_SETTINGS_FAILED", error.message ?: "Could not open battery settings.", null)
                 }
             }
+            "cloudflareGetConfig" -> result.success(CloudflareEdgeTunnel.getInstance(context).configSnapshot())
+            "cloudflareGetStatus" -> result.success(CloudflareEdgeTunnel.getInstance(context).statusSnapshot())
+            "cloudflareGenerateSecret" -> {
+                try {
+                    result.success(CloudflareEdgeTunnel.getInstance(context).generateSecret())
+                } catch (error: Exception) {
+                    result.error("CLOUDFLARE_SECRET_FAILED", error.message ?: "Could not generate a tunnel secret.", null)
+                }
+            }
+            "cloudflareSaveConfig" -> {
+                try {
+                    val workerUrl = call.argument<String>("workerUrl").orEmpty()
+                    val secret = call.argument<String>("secret").orEmpty()
+                    val autoStart = call.argument<Boolean>("autoStart") ?: false
+                    result.success(
+                        CloudflareEdgeTunnel.getInstance(context).saveConfig(workerUrl, secret, autoStart)
+                    )
+                } catch (error: Exception) {
+                    result.error("CLOUDFLARE_CONFIG_FAILED", error.message ?: "Could not save Cloudflare settings.", null)
+                }
+            }
+            "cloudflareStart" -> {
+                CloudflareEdgeTunnel.getInstance(context).start()
+                    .onSuccess { result.success(true) }
+                    .onFailure { error ->
+                        result.error("CLOUDFLARE_START_FAILED", error.message ?: "Could not start Cloudflare tunnel.", null)
+                    }
+            }
+            "cloudflareStop" -> {
+                CloudflareEdgeTunnel.getInstance(context).stop()
+                result.success(true)
+            }
             "token" -> result.success(ensureToken())
             "serverPasswordConfigured" -> result.success(ServerCredentials(context).isConfigured())
             "setServerPassword" -> {
