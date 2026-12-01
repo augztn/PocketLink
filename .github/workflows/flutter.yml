@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
       - name: Check first-party licence declarations and UI notices
         run: python3 .github/scripts/check-license-policy.py
 
@@ -103,7 +103,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-python@v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
@@ -138,7 +138,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
       - name: Install stable Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -230,7 +230,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
       - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.1"
@@ -275,7 +275,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
       - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.1"
@@ -296,7 +296,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
       - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.1"
@@ -387,7 +387,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
