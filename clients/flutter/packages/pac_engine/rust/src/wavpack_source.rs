@@ -57,6 +57,7 @@ pub struct WavpackPcmSource {
     bits_per_sample: u8,
     scratch: Vec<i32>,
     dsd_stream: Option<DsdPcmStream>,
+    dsd_config: Option<DsdPcmConfig>,
     dsd_scratch_bytes: Vec<u8>,
     dsd_pending_pcm: Vec<f32>,
     dsd_pending_offset_frames: usize,
@@ -143,6 +144,7 @@ impl WavpackPcmSource {
         scratch.resize(scratch_len, 0);
 
         let mut dsd_stream = None;
+        let mut dsd_config = None;
         let mut dsd_scratch_bytes = Vec::new();
         let mut dsd_input_sample_rate_hz = None;
         let total_frames;
@@ -213,6 +215,7 @@ impl WavpackPcmSource {
                     format!("could not initialize PAC WavPack DSD conversion: {error}")
                 })?,
             );
+            dsd_config = Some(dsd_config);
             dsd_scratch_bytes
                 .try_reserve_exact(scratch_len)
                 .map_err(|_| "could not allocate the bounded WavPack DSD byte buffer.")?;
@@ -250,6 +253,7 @@ impl WavpackPcmSource {
                 .map_err(|_| "WavPack bit depth is out of range.")?,
             scratch,
             dsd_stream,
+            dsd_config,
             dsd_scratch_bytes,
             dsd_pending_pcm: Vec::new(),
             dsd_pending_offset_frames: 0,
@@ -485,17 +489,72 @@ impl PcmSource for WavpackPcmSource {
     }
 
     fn seek_frame(&mut self, frame: u64) -> Result<(), PcmSourceError> {
-        if self.dsd_stream.is_some() {
-            return Err(PcmSourceError::Decode(
-                "seeking is not yet supported for WavPack DSD-to-PCM streams.".into(),
-            ));
-        }
         if self.total_frames.is_some_and(|total| frame > total) {
             return Err(PcmSourceError::SeekOutOfRange {
                 requested_frame: frame,
                 total_frames: self.total_frames.unwrap_or(0),
             });
         }
+        if self.dsd_stream.is_some() {
+            // DSD-to-PCM seeking must rebuild the FIR history. Replay from the
+            // start so the samples after the seek match uninterrupted decoding.
+            let result = self
+                .reader
+                .seek_sample(0)
+                .map_err(|error| PcmSourceError::Decode(error.to_string()))?;
+            if result == 0 {
+                return Err(PcmSourceError::Decode(
+                    "libwavpack could not rewind the DSD stream for seeking.".into(),
+                ));
+            }
+            let config = self.dsd_config.ok_or_else(|| {
+                PcmSourceError::Decode("missing WavPack DSD conversion configuration".into())
+            })?;
+            let input_rate = self.dsd_input_sample_rate_hz.ok_or_else(|| {
+                PcmSourceError::Decode("missing WavPack DSD input rate".into())
+            })?;
+            let channels = u16::try_from(self.channels)
+                .map_err(|_| PcmSourceError::OffsetOverflow)?;
+            self.dsd_stream = Some(
+                DsdPcmStream::new(input_rate, channels, config, DSD_INPUT_CHUNK_BYTES)
+                    .map_err(|error| PcmSourceError::Decode(error.to_string()))?,
+            );
+            self.position_frames = 0;
+            self.dsd_input_position = 0;
+            self.dsd_pending_pcm.clear();
+            self.dsd_pending_offset_frames = 0;
+            self.dsd_eof = false;
+            self.dsd_flushed = false;
+
+            let frame_bytes = self
+                .format
+                .bytes_per_frame()
+                .map_err(PcmSourceError::InvalidDestination)?;
+            let chunk_frames = DECODE_CHUNK_FRAMES;
+            let chunk_bytes = chunk_frames
+                .checked_mul(frame_bytes)
+                .ok_or(PcmSourceError::OffsetOverflow)?;
+            let mut discard = vec![0u8; chunk_bytes];
+            while self.position_frames < frame {
+                let remaining = usize::try_from(frame - self.position_frames)
+                    .unwrap_or(usize::MAX);
+                let requested = remaining.min(chunk_frames);
+                let requested_bytes = requested
+                    .checked_mul(frame_bytes)
+                    .ok_or(PcmSourceError::OffsetOverflow)?;
+                let decoded = self.read_dsd_frames(
+                    &mut discard[..requested_bytes],
+                    requested,
+                )?;
+                if decoded == 0 {
+                    return Err(PcmSourceError::Decode(
+                        "WavPack DSD stream ended before the requested seek position.".into(),
+                    ));
+                }
+            }
+            return Ok(());
+        }
+
         let requested_frame = frame;
         let sample = i64::try_from(frame).map_err(|_| PcmSourceError::OffsetOverflow)?;
         let result = self
