@@ -37,6 +37,7 @@ import javax.crypto.spec.GCMParameterSpec
 internal class CloudflareEdgeTunnel private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val quickTunnel = CloudflareQuickTunnel(appContext)
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
     private val proxyExecutor = ThreadPoolExecutor(
         2, 8, 30L, TimeUnit.SECONDS,
@@ -73,21 +74,28 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
     fun configSnapshot(): Map<String, Any> = mapOf(
         "workerUrl" to prefs.getString(KEY_WORKER_URL, "").orEmpty(),
         "hasSecret" to readSecret().isNotBlank(),
-        "autoStart" to prefs.getBoolean(KEY_AUTO_START, false)
+        "autoStart" to prefs.getBoolean(KEY_AUTO_START, false),
+        "mode" to prefs.getString(KEY_MODE, MODE_PERMANENT).orEmpty()
     )
 
-    fun statusSnapshot(): Map<String, Any?> = mapOf(
-        "state" to state,
-        "connected" to (state == STATE_CONNECTED),
-        "running" to running,
-        "publicUrl" to prefs.getString(KEY_WORKER_URL, "").orEmpty().takeIf { state == STATE_CONNECTED && it.isNotBlank() },
-        "lastError" to lastError,
-        "requestsProxied" to requestsProxied,
-        "bytesProxied" to bytesProxied
-    )
+    fun statusSnapshot(): Map<String, Any?> {
+        val mode = prefs.getString(KEY_MODE, MODE_PERMANENT).orEmpty()
+        if (mode == MODE_QUICK) return quickTunnel.statusSnapshot() + ("mode" to MODE_QUICK)
+        return mapOf(
+            "mode" to MODE_PERMANENT,
+            "state" to state,
+            "connected" to (state == STATE_CONNECTED),
+            "running" to running,
+            "publicUrl" to prefs.getString(KEY_WORKER_URL, "").orEmpty().takeIf { state == STATE_CONNECTED && it.isNotBlank() },
+            "lastError" to lastError,
+            "requestsProxied" to requestsProxied,
+            "bytesProxied" to bytesProxied
+        )
+    }
 
     @Synchronized
-    fun saveConfig(workerUrl: String, secret: String, autoStart: Boolean): Map<String, Any> {
+    fun saveConfig(workerUrl: String, secret: String, autoStart: Boolean, mode: String): Map<String, Any> {
+        require(mode == MODE_PERMANENT || mode == MODE_QUICK) { "Choose Permanent Connect or Quick Connect." }
         val normalized = if (workerUrl.isBlank()) "" else CloudflareTunnelProtocol.normalizeWorkerUrl(workerUrl)
         val cleanSecret = secret.trim()
         if (cleanSecret.isNotEmpty()) {
@@ -95,17 +103,19 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
                 "Tunnel secret must be 32–256 characters. Generate one in PocketLink."
             }
         }
-        require(!autoStart || normalized.isNotBlank() && (cleanSecret.length >= MIN_SECRET_LENGTH || readSecret().length >= MIN_SECRET_LENGTH)) {
-            "Auto-start requires a Worker URL and a saved tunnel secret."
+        require(mode != MODE_PERMANENT || !autoStart || normalized.isNotBlank() &&
+            (cleanSecret.length >= MIN_SECRET_LENGTH || readSecret().length >= MIN_SECRET_LENGTH)) {
+            "Permanent Connect auto-start requires a Worker URL and a saved tunnel secret."
         }
-        val shouldRunAfterSave = running || (autoStart && BridgeService.apiRunning)
+        val shouldRunAfterSave = running || quickTunnel.isRunning || (autoStart && BridgeService.apiRunning)
         if (cleanSecret.isNotEmpty()) writeSecret(cleanSecret)
         check(prefs.edit()
             .putString(KEY_WORKER_URL, normalized)
+            .putString(KEY_MODE, mode)
             .putBoolean(KEY_AUTO_START, autoStart)
             .commit()) { "Could not save Cloudflare tunnel settings." }
         if (shouldRunAfterSave) {
-            if (running) stop()
+            stop()
             start().getOrThrow()
         }
         return configSnapshot()
@@ -113,7 +123,7 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
 
     @Synchronized
     fun generateSecret(): String {
-        if (running) stop()
+        if (running || quickTunnel.isRunning) stop()
         val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
         val secret = Base64.encodeToString(
             bytes,
@@ -128,6 +138,9 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
 
     @Synchronized
     fun start(): Result<Unit> {
+        if (prefs.getString(KEY_MODE, MODE_PERMANENT).orEmpty() == MODE_QUICK) {
+            return quickTunnel.start()
+        }
         val workerUrl = prefs.getString(KEY_WORKER_URL, "").orEmpty()
         val secret = readSecret()
         if (workerUrl.isBlank()) return Result.failure(IllegalStateException("Set the Cloudflare Worker URL first."))
@@ -151,6 +164,7 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
 
     @Synchronized
     fun stop() {
+        quickTunnel.stop()
         running = false
         heartbeatTask?.cancel(false)
         heartbeatTask = null
@@ -504,6 +518,9 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
         private const val KEY_WORKER_URL = "worker_url"
         private const val KEY_SECRET = "worker_secret_gcm"
         private const val KEY_AUTO_START = "auto_start"
+        private const val KEY_MODE = "connection_mode"
+        private const val MODE_PERMANENT = "permanent"
+        private const val MODE_QUICK = "quick"
         private const val TUNNEL_PATH = "/__pocketlink_tunnel"
         private const val MIN_SECRET_LENGTH = 32
         private const val MAX_SECRET_LENGTH = 256
