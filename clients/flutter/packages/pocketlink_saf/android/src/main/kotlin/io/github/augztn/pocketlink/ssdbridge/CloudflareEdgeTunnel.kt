@@ -21,6 +21,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -58,6 +59,8 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
     @Volatile private var running = false
     @Volatile private var socket: WebSocket? = null
     @Volatile private var reconnectAttempt = 0
+    @Volatile private var heartbeatTask: ScheduledFuture<*>? = null
+    @Volatile private var reconnectTask: ScheduledFuture<*>? = null
     @Volatile private var state = STATE_STOPPED
     @Volatile private var lastError: String? = null
     @Volatile private var requestsProxied = 0L
@@ -123,6 +126,10 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
 
         running = true
         reconnectAttempt = 0
+        heartbeatTask?.cancel(false)
+        heartbeatTask = scheduler.scheduleAtFixedRate({
+            if (running) socket?.send(JSONObject().put("type", "ping").toString())
+        }, HEARTBEAT_SECONDS, HEARTBEAT_SECONDS, TimeUnit.SECONDS)
         requestsProxied = 0L
         bytesProxied = 0L
         lastError = null
@@ -134,6 +141,10 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
     @Synchronized
     fun stop() {
         running = false
+        heartbeatTask?.cancel(false)
+        heartbeatTask = null
+        reconnectTask?.cancel(false)
+        reconnectTask = null
         state = STATE_STOPPED
         lastError = null
         socket?.close(1000, "Stopped by PocketLink host")
@@ -215,9 +226,6 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
                 }
             }
         })
-        scheduler.scheduleAtFixedRate({
-            if (running) socket?.send(JSONObject().put("type", "ping").toString())
-        }, HEARTBEAT_SECONDS, HEARTBEAT_SECONDS, TimeUnit.SECONDS)
     }
 
     private fun scheduleReconnect(workerUrl: String, secret: String, message: String) {
@@ -232,7 +240,8 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
             4 -> 15L
             else -> 30L
         }
-        scheduler.schedule({ if (running) connect(workerUrl, secret) }, delaySeconds, TimeUnit.SECONDS)
+        reconnectTask?.cancel(false)
+        reconnectTask = scheduler.schedule({ if (running) connect(workerUrl, secret) }, delaySeconds, TimeUnit.SECONDS)
     }
 
     private fun dispatchRequest(webSocket: WebSocket, frame: JSONObject) {
@@ -419,7 +428,7 @@ internal object CloudflareTunnelProtocol {
         require(uri.scheme.equals("https", ignoreCase = true) && !host.isNullOrBlank()) {
             "Cloudflare Worker URL must be a valid HTTPS URL."
         }
-        require(uri.userInfo == null && uri.rawPath.isNullOrEmpty() || uri.rawPath == "/") {
+        require(uri.userInfo == null && (uri.rawPath.isNullOrEmpty() || uri.rawPath == "/")) {
             "Enter the Worker origin only, without a path."
         }
         require(uri.rawQuery == null && uri.rawFragment == null && uri.port in listOf(-1, 443)) {
