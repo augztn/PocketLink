@@ -14,6 +14,7 @@ pub enum DsdiffPcmError {
     Dst(DstPcmStreamError),
     InvalidChunkCapacity,
     SeekingUnsupportedForCompression,
+    SeekOutOfRange { requested: u64, total: u64 },
 }
 
 impl fmt::Display for DsdiffPcmError {
@@ -30,6 +31,9 @@ impl fmt::Display for DsdiffPcmError {
                     f,
                     "DSDIFF DST seeking is not supported by the current decoder"
                 )
+            }
+            Self::SeekOutOfRange { requested, total } => {
+                write!(f, "DSDIFF seek frame {requested} exceeds {total} output frames")
             }
         }
     }
@@ -197,7 +201,10 @@ impl<R: Read + Seek> DsdiffPcmReader<R> {
         }
         let total_frames = sample_count / decimation;
         if frame > total_frames {
-            return Err(DsdiffPcmError::InvalidChunkCapacity);
+            return Err(DsdiffPcmError::SeekOutOfRange {
+                requested: frame,
+                total: total_frames,
+            });
         }
 
         let start_output_frame = frame.saturating_sub(1);
