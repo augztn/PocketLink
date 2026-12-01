@@ -243,7 +243,7 @@ internal class NativeApiServer(
             "files_refreshed", "file_upload_started", "file_upload_completed", "file_upload_failed",
             "media_play_requested", "search_submitted", "url_download_added",
             "url_download_action", "index_scan_requested",
-            "file_mutation_completed", "file_mutation_failed", "folder_created"
+            "file_mutation_completed", "file_mutation_failed", "folder_created", "index_page_requested", "index_page_failed"
         )
         if (event !in allowedEvents) return bad("Unsupported browser event")
         NativeDiagnostics.record(
