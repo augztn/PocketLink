@@ -1,0 +1,212 @@
+import 'package:material_ui/material_ui.dart';
+
+class HostCloudflareTunnelCard extends StatelessWidget {
+  const HostCloudflareTunnelCard({
+    required this.workerUrlController,
+    required this.secretController,
+    required this.configured,
+    required this.autoStart,
+    required this.obscureSecret,
+    required this.busy,
+    required this.status,
+    required this.onAutoStartChanged,
+    required this.onToggleSecretVisibility,
+    required this.onGenerateSecret,
+    required this.onSave,
+    required this.onStart,
+    required this.onStop,
+    required this.onCopySecret,
+    required this.onCopyUrl,
+    super.key,
+  });
+
+  final TextEditingController workerUrlController;
+  final TextEditingController secretController;
+  final bool configured;
+  final bool autoStart;
+  final bool obscureSecret;
+  final bool busy;
+  final Map<String, dynamic> status;
+  final ValueChanged<bool> onAutoStartChanged;
+  final VoidCallback onToggleSecretVisibility;
+  final VoidCallback onGenerateSecret;
+  final VoidCallback onSave;
+  final VoidCallback onStart;
+  final VoidCallback onStop;
+  final VoidCallback onCopySecret;
+  final VoidCallback onCopyUrl;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final state = status['state']?.toString() ?? 'STOPPED';
+    final connected = status['connected'] == true;
+    final connecting = state == 'CONNECTING';
+    final publicUrl = status['publicUrl']?.toString() ?? '';
+    final error = status['lastError']?.toString();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.cloud_outlined, color: colors.primary, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Cloudflare remote access',
+                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text('Secure HTTPS access without router port forwarding.',
+                        style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+              _StateLabel(
+                label: connected ? 'Connected' : connecting ? 'Connecting' : state == 'ERROR' ? 'Error' : 'Stopped',
+                color: connected ? colors.primary : state == 'ERROR' ? colors.error : colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Deploy the PocketLink Worker from cloudflare/worker once. Set its TUNNEL_SECRET to the same secret saved below.',
+            style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: workerUrlController,
+            enabled: !busy,
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            decoration: const InputDecoration(
+              labelText: 'Cloudflare Worker URL',
+              hintText: 'https://pocketlink-relay.example.workers.dev',
+              prefixIcon: Icon(Icons.link_rounded),
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: secretController,
+            enabled: !busy,
+            obscureText: obscureSecret,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: InputDecoration(
+              labelText: configured ? 'Tunnel secret (saved encrypted)' : 'Tunnel secret',
+              hintText: 'Generate a unique secret',
+              prefixIcon: const Icon(Icons.key_rounded),
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                tooltip: obscureSecret ? 'Show secret' : 'Hide secret',
+                onPressed: onToggleSecretVisibility,
+                icon: Icon(obscureSecret ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                onPressed: busy ? null : onGenerateSecret,
+                icon: const Icon(Icons.key_rounded, size: 17),
+                label: const Text('Generate secret'),
+              ),
+              OutlinedButton.icon(
+                onPressed: busy || secretController.text.isEmpty ? null : onCopySecret,
+                icon: const Icon(Icons.copy_rounded, size: 17),
+                label: const Text('Copy secret'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Start tunnel with host service'),
+            subtitle: const Text('Reconnect automatically when PocketLink host starts.'),
+            value: autoStart,
+            onChanged: busy ? null : onAutoStartChanged,
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: busy ? null : onSave,
+              icon: const Icon(Icons.save_outlined, size: 18),
+              label: const Text('Save Cloudflare settings'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : (connected || connecting ? onStop : onStart),
+                  icon: Icon(connected || connecting ? Icons.stop_rounded : Icons.play_arrow_rounded, size: 18),
+                  label: Text(connected || connecting ? 'Stop tunnel' : 'Start tunnel'),
+                ),
+              ),
+              if (publicUrl.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  tooltip: 'Copy public login URL',
+                  onPressed: onCopyUrl,
+                  icon: const Icon(Icons.copy_rounded),
+                ),
+              ],
+            ],
+          ),
+          if (publicUrl.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            SelectableText(publicUrl, style: theme.textTheme.bodySmall?.copyWith(color: colors.primary)),
+          ],
+          if (error != null && error.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(error, style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            'The secret is stored encrypted with Android Keystore. The public URL still requires your PocketLink server username and password.',
+            style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant, height: 1.35),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StateLabel extends StatelessWidget {
+  const _StateLabel({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w700,
+              ),
+        ),
+      );
+}
