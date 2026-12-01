@@ -390,8 +390,7 @@ fn open_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSource
         DsdPcmDecoder::from_dsf_stream(source).map(|decoder| DecoderSource::Dsd(Box::new(decoder)))
     } else if read_signature && &signature == b"wvpk" {
         let reader: Box<dyn ReadSeek> = Box::new(reader);
-        WavpackPcmSource::open(reader)
-            .map(|source| DecoderSource::Wavpack(Box::new(source)))
+        WavpackPcmSource::open(reader).map(|source| DecoderSource::Wavpack(Box::new(source)))
     } else {
         open_audio_reader(reader)
             .map(DecoderSource::Pcm)

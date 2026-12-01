@@ -58,9 +58,7 @@ pub struct WavpackPcmSource {
 unsafe impl Send for WavpackPcmSource {}
 
 impl WavpackPcmSource {
-    pub fn open<R: Read + Seek + Send + Sync + 'static>(
-        reader: R,
-    ) -> Result<Self, String> {
+    pub fn open<R: Read + Seek + Send + Sync + 'static>(reader: R) -> Result<Self, String> {
         let input = PacWavpackReader::new(reader)
             .map_err(|error| format!("could not inspect WavPack source: {error}"))?;
         let mut reader = WavpackReader::with_reader(input)
@@ -72,10 +70,7 @@ impl WavpackPcmSource {
         const MODE_FLOAT: i32 = 0x8;
         let mode = reader.get_mode().map_err(|error| error.to_string())?;
         if mode & MODE_FLOAT != 0 {
-            return Err(
-                "floating-point WavPack is not yet supported by PAC's integer PCM contract."
-                    .into(),
-            );
+            return Err("floating-point WavPack is not yet supported by PAC's integer PCM contract.".into());
         }
         let lossy_blocks = reader
             .get_lossy_blocks()
@@ -119,8 +114,8 @@ impl WavpackPcmSource {
             .get_num_samples()
             .map_err(|error| error.to_string())?;
         let total_frames = u64::try_from(total_samples).ok();
-        let channels = usize::try_from(channels)
-            .map_err(|_| "WavPack channel count is out of range.")?;
+        let channels =
+            usize::try_from(channels).map_err(|_| "WavPack channel count is out of range.")?;
         let scratch_len = DECODE_CHUNK_FRAMES
             .checked_mul(channels)
             .ok_or("WavPack scratch buffer size overflow.")?;
@@ -236,8 +231,7 @@ impl PcmSource for WavpackPcmSource {
             destination[offset..offset + 4].copy_from_slice(&scaled.to_le_bytes());
         }
 
-        let frames_read =
-            u64::try_from(frames_read).map_err(|_| PcmSourceError::OffsetOverflow)?;
+        let frames_read = u64::try_from(frames_read).map_err(|_| PcmSourceError::OffsetOverflow)?;
         self.position_frames = self
             .position_frames
             .checked_add(frames_read)
@@ -358,14 +352,8 @@ mod tests {
         source.seek_frame(1).unwrap();
         let mut frame = [0u8; 8];
         assert_eq!(source.read_frames(&mut frame).unwrap(), 1);
-        assert_eq!(
-            &frame[..4],
-            &input[2].wrapping_shl(16).to_le_bytes()
-        );
-        assert_eq!(
-            &frame[4..],
-            &input[3].wrapping_shl(16).to_le_bytes()
-        );
+        assert_eq!(&frame[..4], &input[2].wrapping_shl(16).to_le_bytes());
+        assert_eq!(&frame[4..], &input[3].wrapping_shl(16).to_le_bytes());
     }
 
     #[test]
