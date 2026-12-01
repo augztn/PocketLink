@@ -377,8 +377,14 @@ mod tests {
             let source = DsdiffStream::open(file).expect("DST fixture must parse as DSDIFF");
             let info = source.info().clone();
             assert_eq!(info.compression, DsdiffCompression::Dst, "{}", path.display());
+            assert_eq!(info.dst_frame_rate, Some(75), "{}", path.display());
             assert!(matches!(info.channels, 2 | 6), "{}", path.display());
             assert!(!info.dst_frames.is_empty(), "{}", path.display());
+            assert!(
+                info.dst_frames.iter().all(|frame| frame.expected_crc32.is_some()),
+                "the conformance tracks must preserve a DSTC CRC for every frame: {}",
+                path.display()
+            );
 
             let output_rate = info.sample_rate_hz / 64;
             let frames_per_dst_frame =
