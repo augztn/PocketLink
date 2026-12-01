@@ -108,7 +108,7 @@ export class PocketLinkRelay {
     this.pending = new Map();
     const sessions = this.state.getWebSockets()
       .map((socket) => ({ socket, attachment: socket.deserializeAttachment() }))
-      .filter((item) => item.attachment?.role === "host")
+      .filter((item) => item.attachment?.role === "host" && item.socket.readyState === WebSocket.OPEN)
       .sort((a, b) => (b.attachment.connectedAt || 0) - (a.attachment.connectedAt || 0));
     this.agent = sessions[0]?.socket || null;
     this.state.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
