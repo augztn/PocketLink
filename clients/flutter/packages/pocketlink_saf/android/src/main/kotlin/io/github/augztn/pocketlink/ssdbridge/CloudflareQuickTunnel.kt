@@ -164,7 +164,7 @@ internal class CloudflareQuickTunnel(context: Context) {
     }
 
     private fun verifyHealth(url: String, attempt: Int) {
-        if (!running || candidateUrl != url || state == STATE_CONNECTED) return
+        if (!running || candidateUrl != url) return
         val healthy = runCatching {
             val request = Request.Builder().url("$url/health").get().build()
             healthClient.newCall(request).execute().use { response ->
@@ -177,6 +177,11 @@ internal class CloudflareQuickTunnel(context: Context) {
             verifiedUrl = url
             state = STATE_CONNECTED
             lastError = null
+            healthTask = scheduler.schedule(
+                { verifyHealth(url, 0) },
+                HEALTH_MONITOR_SECONDS,
+                TimeUnit.SECONDS
+            )
             NativeDiagnostics.record(
                 level = "INFO",
                 category = "network",
@@ -187,6 +192,10 @@ internal class CloudflareQuickTunnel(context: Context) {
         } else if (attempt >= MAX_HEALTH_ATTEMPTS) {
             fail("Cloudflare created a Quick Tunnel URL, but it did not reach the PocketLink host health endpoint.")
         } else {
+            if (state == STATE_CONNECTED) {
+                state = STATE_CONNECTING
+                verifiedUrl = null
+            }
             healthTask = scheduler.schedule(
                 { verifyHealth(url, attempt + 1) },
                 HEALTH_RETRY_SECONDS,
@@ -229,6 +238,7 @@ internal class CloudflareQuickTunnel(context: Context) {
         private const val STATE_ERROR = "ERROR"
         private const val MAX_HEALTH_ATTEMPTS = 30
         private const val HEALTH_RETRY_SECONDS = 2L
+        private const val HEALTH_MONITOR_SECONDS = 30L
     }
 }
 
