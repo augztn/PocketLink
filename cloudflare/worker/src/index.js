@@ -26,9 +26,14 @@ function jsonError(status, detail) {
 }
 
 export function sanitizeForwardedHeaders(input) {
+  const blocked = new Set(HOP_BY_HOP_HEADERS);
+  for (const name of (input.get("connection") || "").split(",")) {
+    const token = name.trim().toLowerCase();
+    if (token) blocked.add(token);
+  }
   const headers = new Headers();
   for (const [name, value] of input.entries()) {
-    if (HOP_BY_HOP_HEADERS.has(name.toLowerCase())) continue;
+    if (blocked.has(name.toLowerCase())) continue;
     headers.append(name, value);
   }
   return headers;
@@ -131,6 +136,10 @@ export class PocketLinkRelay {
         if (error instanceof RangeError) return jsonError(413, "Request body exceeds the current 4 MiB relay limit.");
         return jsonError(400, "Could not read the request body.");
       }
+    }
+
+    if (this.pending.size >= MAX_PENDING_REQUESTS) {
+      return jsonError(503, "PocketLink relay is busy. Retry shortly.");
     }
 
     const id = crypto.randomUUID();
