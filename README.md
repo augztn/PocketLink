@@ -102,4 +102,6 @@ If PocketLink is useful to you, a mention of the project and a link to [this rep
 
 ## License
 
-PocketLink's original first-party code is licensed under the GNU General Public License, version 3 only ([GPL-3.0-only](LICENSE)). Third-party components retain their respective licences; see their accompanying notices and package metadata.
+Copyright © 2026 Augztn. Original PocketLink code in this repository is licensed under the GNU General Public License, version 3 only ([GPL-3.0-only](LICENSE)). This program is distributed WITHOUT ANY WARRANTY, to the extent permitted by law.
+
+Third-party components are not relicensed by this notice. They remain under their respective upstream licences; retain and comply with their copyright and licence notices. The PAC Engine includes separate third-party licence texts under `clients/flutter/packages/pac_engine/licenses` and `clients/flutter/packages/pac_engine/rust/licenses`, as well as the vendored WavPack binding notice. Review all dependency licences before redistributing a build. See [Licensing and third-party notices](docs/LICENSING.md).
