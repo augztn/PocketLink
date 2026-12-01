@@ -133,12 +133,15 @@ class HostCloudflareTunnelCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          SwitchListTile.adaptive(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Start tunnel with host service'),
-            subtitle: const Text('Reconnect automatically when PocketLink host starts.'),
-            value: autoStart,
-            onChanged: busy ? null : onAutoStartChanged,
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Start tunnel with host service'),
+              subtitle: const Text('Reconnect automatically when PocketLink host starts.'),
+              value: autoStart,
+              onChanged: busy ? null : onAutoStartChanged,
+            ),
           ),
           const SizedBox(height: 8),
           SizedBox(
