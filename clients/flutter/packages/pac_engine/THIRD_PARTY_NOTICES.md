@@ -26,6 +26,17 @@ The dependency is deliberately limited to the SPSC queue primitive. PAC owns its
 
 Symphonia 0.6.1 requires Rust 1.85; the PAC crate's declared minimum Rust version is therefore 1.85. Opus is not included in this dependency feature set.
 
+## symphonia-opus 0.1.1
+
+- Purpose: pure-Rust Opus decoder adapter registered separately with Symphonia 0.6.1.
+- Source: https://github.com/jiztastamablastamarang/symphonia-opus
+- Package: https://crates.io/crates/symphonia-opus/0.1.1
+- SPDX license: MPL-2.0.
+- Scope: consumed as an unmodified Cargo dependency; PAC registers its decoder in the Symphonia codec registry and does not copy its source.
+- License text: the MPL-2.0 text is included at `licenses/MPL-2.0.txt`.
+- Distribution: retain the MPL-2.0 license and required notices, and make the corresponding `symphonia-opus` 0.1.1 source available to recipients of distributed builds as required by the license. This is separate from Symphonia's built-in codec feature set.
+
+
 
 ## ape-decoder 0.3.2
 
