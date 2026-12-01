@@ -80,9 +80,17 @@ impl<R: Read + Seek> DsdInput<R> {
                             "PAC DoP DSF block exceeded its preallocated buffer.".into(),
                         ));
                     }
-                    for byte_index in 0..valid_per_channel {
+                    if valid_per_channel % 2 != 0 {
+                        return Err(PcmSourceError::Decode(
+                            "PAC DoP DSF block is not aligned to complete 16-bit channel samples."
+                                .into(),
+                        ));
+                    }
+                    for byte_index in (0..valid_per_channel).step_by(2) {
                         for channel in 0..channels {
-                            pending.push(raw[channel * *block_size + byte_index].reverse_bits());
+                            let channel_offset = channel * *block_size + byte_index;
+                            pending.push(raw[channel_offset].reverse_bits());
+                            pending.push(raw[channel_offset + 1].reverse_bits());
                         }
                     }
                     if read < required {
@@ -172,9 +180,8 @@ impl<R: Read + Seek> DsdInput<R> {
     }
 }
 
-/// Sequential DoP source for uncompressed DSD containers. DSF's channel blocks
-/// and LSB-first bytes are normalized to interleaved MSB-first DSD before
-/// marker framing. DSDIFF already stores interleaved MSB-first bytes.
+/// Sequential DoP source for DSD-flagged WavPack, DSF and DSDIFF containers.
+/// Container-specific channel and bit ordering is normalized before marker framing.
 pub struct DopPcmSource<R> {
     input: DsdInput<R>,
     format: PcmFormat,
@@ -199,6 +206,9 @@ impl<R: Read + Seek> DopPcmSource<R> {
         }
         let block_size = usize::try_from(info.block_size_per_channel)
             .map_err(|_| "DSF block size exceeds addressable memory.")?;
+        if block_size % 2 != 0 {
+            return Err("DSF block size must be even for DoP framing.".into());
+        }
         let raw_len = block_size
             .checked_mul(channels)
             .ok_or("DSF block buffer size overflow.")?;
@@ -339,7 +349,7 @@ impl<R: Read + Seek> DopPcmSource<R> {
                         frame_index: 0,
                         frame_scratch,
                         decoded_frame,
-                        decoded_offset: 0,
+                        decoded_offset: decoded_len,
                         decoder,
                     },
                     sample_count,
