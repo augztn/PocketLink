@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
-import { constantTimeEqual, readLimitedBody, sanitizeForwardedHeaders } from "../src/index.js";
+import { PocketLinkRelay, constantTimeEqual, readLimitedBody, sanitizeForwardedHeaders } from "../src/index.js";
 
 test("tunnel secret comparison requires equal non-empty values", () => {
   assert.equal(constantTimeEqual("abc123", "abc123"), true);
@@ -43,4 +43,28 @@ test("request body reader enforces its cap while streaming", async () => {
     body: new Uint8Array([1, 2, 3, 4, 5]),
   });
   await assert.rejects(readLimitedBody(oversized, 4), RangeError);
+});
+
+test("relay rejects unsupported methods and reports an offline host", async () => {
+  const previousWebSocket = globalThis.WebSocket;
+  const previousPair = globalThis.WebSocketRequestResponsePair;
+  globalThis.WebSocket = { OPEN: 1 };
+  globalThis.WebSocketRequestResponsePair = class {};
+  try {
+    const relay = new PocketLinkRelay({
+      getWebSockets: () => [],
+      setWebSocketAutoResponse: () => {},
+    }, {});
+    const offline = await relay.fetch(new Request("https://relay.example/"));
+    assert.equal(offline.status, 503);
+    assert.equal((await offline.json()).detail.includes("host is offline"), true);
+
+    const unsupported = await relay.fetch(new Request("https://relay.example/", { method: "TRACE" }));
+    assert.equal(unsupported.status, 405);
+  } finally {
+    if (previousWebSocket === undefined) delete globalThis.WebSocket;
+    else globalThis.WebSocket = previousWebSocket;
+    if (previousPair === undefined) delete globalThis.WebSocketRequestResponsePair;
+    else globalThis.WebSocketRequestResponsePair = previousPair;
+  }
 });
