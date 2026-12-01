@@ -169,17 +169,18 @@ impl PcmSource for WavpackPcmSource {
                 total_frames: self.total_frames.unwrap_or(0),
             });
         }
-        let frame = i64::try_from(frame).map_err(|_| PcmSourceError::OffsetOverflow)?;
+        let requested_frame = frame;
+        let sample = i64::try_from(frame).map_err(|_| PcmSourceError::OffsetOverflow)?;
         let result = self
             .reader
-            .seek_sample(frame)
+            .seek_sample(sample)
             .map_err(|error| PcmSourceError::Decode(error.to_string()))?;
         if result == 0 {
             return Err(PcmSourceError::Decode(
                 "libwavpack could not seek to the requested sample.".into(),
             ));
         }
-        self.position_frames = frame;
+        self.position_frames = requested_frame;
         Ok(())
     }
 
@@ -334,7 +335,7 @@ mod tests {
             let mut input = samples.to_vec();
             writer.pack_samples(&mut input).unwrap();
         }
-        buffer.bytes()
+        buffer.snapshot_bytes()
     }
 
     #[test]
