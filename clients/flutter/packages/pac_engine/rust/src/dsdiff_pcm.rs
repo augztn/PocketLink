@@ -294,6 +294,21 @@ mod tests {
     }
 
     #[test]
+    fn bounds_uncompressed_output_to_declared_sample_duration() {
+        let mut reader = DsdiffPcmReader::open(
+            Cursor::new(fixture(&[0x69; 62])),
+            DsdPcmConfig::new(44_100, 128),
+            8,
+        )
+        .unwrap();
+        let mut frames = 0;
+        while let Some(block) = reader.read_next().unwrap() {
+            frames += block.frames();
+        }
+        assert_eq!(frames, 3);
+    }
+
+    #[test]
     fn rejects_chunk_capacity_smaller_than_channel_group() {
         let result = DsdiffPcmReader::open(
             Cursor::new(fixture(&[0x69; 64])),
