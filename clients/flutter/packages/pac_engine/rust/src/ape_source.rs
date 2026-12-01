@@ -231,7 +231,7 @@ mod tests {
 
     #[test]
     fn converts_unsigned_eight_bit_pcm_to_signed_sixteen_bit_without_offset_loss() {
-        let mut source = ApePcmSource::open(Cursor::new(APE_FIXTURE)).unwrap();
+        let source = ApePcmSource::open(Cursor::new(APE_FIXTURE)).unwrap();
         // The helper is exercised directly because this fixture is 16-bit.
         let converted: Vec<u8> = [0u8, 128, 255]
             .into_iter()

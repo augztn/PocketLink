@@ -433,7 +433,9 @@ fn open_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSource
         WavpackPcmSource::open(reader).map(|source| DecoderSource::Wavpack(Box::new(source)))
     } else if ape_signature {
         let reader: Box<dyn ReadSeek> = Box::new(reader);
-        ApePcmSource::open(reader).map(|source| DecoderSource::Ape(Box::new(source)))
+        ApePcmSource::open(reader)
+            .map(|source| DecoderSource::Ape(Box::new(source)))
+            .map_err(|error| error.to_string())
     } else {
         open_audio_reader(reader)
             .map(DecoderSource::Pcm)
