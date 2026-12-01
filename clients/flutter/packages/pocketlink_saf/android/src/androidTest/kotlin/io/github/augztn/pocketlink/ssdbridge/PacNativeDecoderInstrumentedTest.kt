@@ -55,6 +55,37 @@ class PacNativeDecoderInstrumentedTest {
     }
 
     @Test
+    fun seeksDsfPcmThroughTheNativeJniBridgeWithoutFIRBoundaryArtifacts() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(context.cacheDir, "pac-native-dsf-seek-test.dsf")
+        file.writeBytes(dsfFixture(sampleCountPerChannel = 512, blockSize = 8))
+
+        try {
+            PacNativeDecoder(file.absolutePath).use { decoder ->
+                assertEquals(44_100, decoder.sampleRateHz)
+                assertEquals(2, decoder.channelCount)
+                assertEquals(4, decoder.encodingCode)
+                assertEquals(8L, decoder.durationFrames)
+
+                val complete = ByteBuffer.allocateDirect(8 * 2 * 4).order(ByteOrder.LITTLE_ENDIAN)
+                assertEquals(complete.capacity(), decoder.readInto(complete))
+                val expected = ByteArray(complete.capacity())
+                complete.get(expected)
+
+                decoder.seekToFrame(3)
+                val sought = ByteBuffer.allocateDirect(5 * 2 * 4).order(ByteOrder.LITTLE_ENDIAN)
+                assertEquals(sought.capacity(), decoder.readInto(sought))
+                val actual = ByteArray(sought.capacity())
+                sought.get(actual)
+                assertArrayEquals(expected.copyOfRange(3 * 2 * 4, expected.size), actual)
+                assertEquals(0, decoder.readInto(sought))
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun decodesDsfIntoDoPCarrierThroughTheNativeJniBridge() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File(context.cacheDir, "pac-native-dop-test.dsf")
@@ -139,11 +170,13 @@ class PacNativeDecoderInstrumentedTest {
         }
     }
 
-    private fun dsfFixture(): ByteArray {
+    private fun dsfFixture(
+        sampleCountPerChannel: Long = 256L,
+        blockSize: Int = 4,
+    ): ByteArray {
         val channels = 2
-        val blockSize = 4
-        val sampleCountPerChannel = 256L
-        val dataBytes = 8 * blockSize * channels
+        val blockCount = ((sampleCountPerChannel + blockSize * 8 - 1) / (blockSize * 8)).toInt()
+        val dataBytes = blockCount * blockSize * channels
         val fileSize = 28 + 52 + 12 + dataBytes
         val header = ByteBuffer.allocate(28).order(ByteOrder.LITTLE_ENDIAN)
         header.put("DSD ".toByteArray(Charsets.US_ASCII))
@@ -167,7 +200,7 @@ class PacNativeDecoderInstrumentedTest {
         val data = ByteBuffer.allocate(12 + dataBytes).order(ByteOrder.LITTLE_ENDIAN)
         data.put("data".toByteArray(Charsets.US_ASCII))
         data.putLong((12 + dataBytes).toLong())
-        repeat(8) {
+        repeat(blockCount) {
             repeat(blockSize) { data.put(0x96.toByte()) }
             repeat(blockSize) { data.put(0x69.toByte()) }
         }
