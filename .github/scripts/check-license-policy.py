@@ -17,6 +17,14 @@ checks = {
         ROOT / "clients/flutter/packages/pac_engine/rust/Cargo.toml",
         lambda s: 'license = "GPL-3.0-only"' in s,
     ),
+    "Cloudflare Worker package GPL declaration": (
+        ROOT / "cloudflare/worker/package.json",
+        lambda s: '"license": "GPL-3.0-only"' in s,
+    ),
+    "Cloudflare Worker SPDX header": (
+        ROOT / "cloudflare/worker/src/index.js",
+        lambda s: s.startswith("// SPDX-License-Identifier: GPL-3.0-only"),
+    ),
     "Android About GPL notice": (
         ROOT / "clients/flutter/lib/features/about/about_screen.dart",
         lambda s: "GPL-3.0-only" in s and "WITHOUT ANY WARRANTY" in s and "MIT License" not in s,
