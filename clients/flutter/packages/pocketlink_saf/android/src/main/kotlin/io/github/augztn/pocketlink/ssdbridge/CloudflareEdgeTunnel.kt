@@ -96,7 +96,7 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
     @Synchronized
     fun saveConfig(workerUrl: String, secret: String, autoStart: Boolean, mode: String): Map<String, Any> {
         require(mode == MODE_PERMANENT || mode == MODE_QUICK) { "Choose Permanent Connect or Quick Connect." }
-        val normalized = if (workerUrl.isBlank()) "" else CloudflareTunnelProtocol.normalizeWorkerUrl(workerUrl)
+        val normalized = if (mode == MODE_QUICK) prefs.getString(KEY_WORKER_URL, "").orEmpty() else if (workerUrl.isBlank()) "" else CloudflareTunnelProtocol.normalizeWorkerUrl(workerUrl)
         val cleanSecret = if (mode == MODE_PERMANENT) secret.trim() else ""
         if (cleanSecret.isNotEmpty()) {
             require(cleanSecret.length in MIN_SECRET_LENGTH..MAX_SECRET_LENGTH) {
