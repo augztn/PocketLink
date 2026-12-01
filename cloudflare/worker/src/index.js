@@ -150,6 +150,7 @@ export class PocketLinkRelay {
     let timer;
     let resolveResponse;
     let responsePromise;
+    let pendingEntry;
     try {
       const declaredLength = Number(request.headers.get("content-length") || 0);
       if (declaredLength > MAX_REQUEST_BODY_BYTES) {
@@ -169,10 +170,13 @@ export class PocketLinkRelay {
         get resolved() { return resolved; },
         set resolved(value) { resolved = value; },
         creditOutstanding: false,
+        ended: false,
+        error: null,
         timer: null,
       });
+      pendingEntry = this.pending.get(id);
       this.refreshPendingTimeout(id);
-      timer = this.pending.get(id).timer;
+      timer = pendingEntry.timer;
     } catch (error) {
       if (id) {
         const entry = this.pending.get(id);
@@ -206,7 +210,8 @@ export class PocketLinkRelay {
 
     const response = await responsePromise;
     if (response instanceof Response) return response;
-    if (request.method === "HEAD" || [204, 205, 304].includes(response.status)) {
+    if (pendingEntry?.error) return jsonError(502, pendingEntry.error);
+    if (pendingEntry?.ended || request.method === "HEAD" || [204, 205, 304].includes(response.status)) {
       return new Response(null, { status: response.status, headers: response.headers });
     }
 
@@ -285,8 +290,10 @@ export class PocketLinkRelay {
       clearTimeout(entry.timer);
       if (!entry.resolved) {
         entry.resolve(jsonError(502, message));
+      } else if (entry.getController()) {
+        try { entry.getController().error(new Error(message)); } catch (_) {}
       } else {
-        try { entry.getController()?.error(new Error(message)); } catch (_) {}
+        entry.error = message;
       }
       this.pending.delete(id);
     }
@@ -309,8 +316,10 @@ export class PocketLinkRelay {
       try { this.agent?.send(JSON.stringify({ type: "http_request_cancel", id })); } catch (_) {}
       if (!current.resolved) {
         current.resolve(jsonError(504, "PocketLink host request timed out."));
+      } else if (current.getController()) {
+        try { current.getController().error(new Error("PocketLink host request timed out.")); } catch (_) {}
       } else {
-        try { current.getController()?.error(new Error("PocketLink host request timed out.")); } catch (_) {}
+        current.error = "PocketLink host request timed out.";
       }
     }, REQUEST_TIMEOUT_MS);
   }
@@ -362,6 +371,7 @@ export class PocketLinkRelay {
 
     if (message.type === "http_response_end") {
       clearTimeout(entry.timer);
+      entry.ended = true;
       this.pending.delete(id);
       try { entry.getController()?.close(); } catch (_) {}
       return;
@@ -373,8 +383,10 @@ export class PocketLinkRelay {
       const detail = typeof message.message === "string" ? message.message.slice(0, 500) : "Host proxy failed.";
       if (!entry.resolved) {
         entry.resolve(jsonError(502, detail));
+      } else if (entry.getController()) {
+        try { entry.getController().error(new Error(detail)); } catch (_) {}
       } else {
-        try { entry.getController()?.error(new Error(detail)); } catch (_) {}
+        entry.error = detail;
       }
     }
   }
