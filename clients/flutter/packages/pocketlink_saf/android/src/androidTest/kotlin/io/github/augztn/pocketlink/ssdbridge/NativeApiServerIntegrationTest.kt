@@ -72,6 +72,22 @@ class NativeApiServerIntegrationTest {
             assertEquals("Auth probe must accept the configured password", 200, browserAuth.first)
             assertTrue(browserAuth.second.contains("\\"authenticated\\":true"))
 
+            val unauthenticatedCapabilities = request(port, "/api/capabilities")
+            assertEquals("Capability discovery must require authentication", 401, unauthenticatedCapabilities.first)
+            val capabilities = request(port, "/api/capabilities", "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP))
+            assertEquals(200, capabilities.first)
+            listOf(
+                "\\"schema_version\\":1",
+                "\\"api_versioning\\":\\"legacy-unversioned\\"",
+                "\\"id\\":\\"storage.internal\\"",
+                "\\"id\\":\\"storage.saf\\"",
+                "\\"id\\":\\"media.index\\"",
+                "\\"id\\":\\"downloads.host\\"",
+                "\\"id\\":\\"system.telemetry\\""
+            ).forEach { field ->
+                assertTrue("Capability manifest is missing $field", capabilities.second.contains(field))
+            }
+
             val browserEvent = request(
                 port,
                 "/api/diagnostics/browser",
