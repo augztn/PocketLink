@@ -149,7 +149,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       while (mounted &&
           (_cloudflareStatus['state'] == 'CONNECTING' ||
               _cloudflareStatus['state'] == 'CONNECTED')) {
-        await Future<void>.delayed(const Duration(seconds: 2));
+        await Future<void>.delayed(const Duration(seconds: 5));
         if (!mounted) return;
         final status = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetStatus');
         if (!mounted) return;
