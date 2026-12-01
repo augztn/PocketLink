@@ -1,0 +1,84 @@
+# Cloudflare Edge Bridge
+
+PocketLink's Cloudflare Edge Bridge exposes the native Android host through an HTTPS Worker without opening an inbound port on the user's router or installing a native `cloudflared` binary on Android.
+
+## Architecture
+
+1. The Android host runs the native PocketLink API on loopback port 8000.
+2. The host opens an outbound WSS connection to the user's Cloudflare Worker at `/__pocketlink_tunnel`.
+3. The Worker authenticates the host using the `TUNNEL_SECRET` Cloudflare secret.
+4. The Worker forwards browser/client HTTPS requests to the connected host over that WebSocket.
+5. The Android host forwards each request only to `http://127.0.0.1:8000`; it never accepts a user-supplied upstream host.
+6. The native API applies its normal HTTP Basic authentication to file and API routes.
+
+The existing Tailscale route remains independent. Cloudflare traffic reaches the native API from loopback, so the existing cleartext peer policy is not widened to LAN or public peers.
+
+## One-time deployment
+
+Requirements: a Cloudflare account with Workers and Durable Objects enabled, Node.js 20+, npm, and Wrangler.
+
+From the repository:
+
+```sh
+cd cloudflare/worker
+npm install
+npx wrangler login
+npx wrangler deploy
+```
+
+Generate a tunnel secret in PocketLink Host Setup → Security → Cloudflare remote access. Copy it and configure the Worker secret:
+
+```sh
+npx wrangler secret put TUNNEL_SECRET
+```
+
+Paste the exact same value into the Cloudflare secret prompt. Do not put the secret in source control, `wrangler.toml`, a public URL, a QR code, or a PocketLink connection link.
+
+Copy the deployed `workers.dev` URL into the Worker URL field in PocketLink and save. Start the local host service, then start the Cloudflare tunnel. The UI reports CONNECTED only after the host WebSocket has opened. Copy the public URL and open it in a browser; sign in using the PocketLink server username and password.
+
+For future deployments, run `npx wrangler deploy` from the same directory. Durable Object migration metadata is in `wrangler.toml`.
+
+## Secret handling
+
+- PocketLink generates 32 random bytes and encodes them as a URL-safe Base64 string.
+- The Android host stores the secret encrypted with AES-GCM using a key held by Android Keystore.
+- The Worker stores the corresponding value as a Cloudflare encrypted secret named `TUNNEL_SECRET`.
+- The secret is sent only in the outbound TLS WebSocket upgrade header. It is not included in the public URL or proxy request frames.
+- Rotating the secret requires updating both sides. Generate a new value in PocketLink, update the Worker with `npx wrangler secret put TUNNEL_SECRET`, then save and restart the tunnel.
+
+The Cloudflare Worker URL is public. Treat the PocketLink server password as a separate credential and use a unique password of at least 12 characters. Never send the tunnel secret to a client device.
+
+## Security boundaries
+
+- The relay's upstream is hard-coded to Android loopback; incoming paths cannot select arbitrary hosts.
+- Worker authentication uses a constant-time comparison for equal-length tunnel secrets.
+- Request headers that can spoof client IPs or alter HTTP transport are stripped. Android also strips hop-by-hop and content-length headers before making its local request.
+- The host accepts only known HTTP methods, validates request paths and header sizes, and limits concurrent proxy work.
+- API/file routes remain protected by PocketLink Basic authentication. The browser shell and login form are public by design.
+- Tailscale's peer policy is unchanged; no public or ordinary LAN cleartext peers are added.
+
+A Cloudflare URL is reachable from the public internet. The Worker secret authenticates the host agent, not the browser user. The server password is what protects file and API access. Keep both credentials private, monitor host diagnostics, and stop the tunnel when remote access is not needed.
+
+## Current limitations
+
+- Request bodies are capped at 4 MiB because the current host protocol sends each request body in one WebSocket message. Large browser uploads are rejected with HTTP 413. Local and Tailscale transfers are unaffected.
+- Response bodies are streamed in 48 KiB chunks, including file downloads and range responses.
+- Each connected host supports up to 24 in-flight Worker requests; the Android proxy executor is bounded to 8 active requests and 32 queued requests.
+- A proxied request has a 60-second Worker deadline.
+- The relay does not provide user identity, file storage, or a separate authorization layer. It forwards requests to the existing PocketLink API.
+- A Worker deployment is required. The app does not create Cloudflare resources automatically because that would require a Cloudflare account API token and explicit account authorization.
+
+## Troubleshooting
+
+| Symptom | Likely cause | Action |
+|---|---|---|
+| Worker returns 503 host offline | Host service stopped or WSS tunnel disconnected | Start the host service and Edge Bridge; check diagnostics |
+| Host reports 401 | Worker and Android tunnel secrets differ | Update both sides with the same secret |
+| Host reports 404 | Worker code not deployed or wrong URL | Deploy from `cloudflare/worker` and verify the URL |
+| Host remains CONNECTING | Network blocks WSS, Worker deployment is unavailable, or service not ready | Check internet access, Worker deployment and host service state |
+| Upload returns 413 | Request body exceeds 4 MiB | Use Tailscale/local access for large uploads until chunked upload relay is implemented |
+| Browser shows login but files fail | Server password invalid or storage permission unavailable | Re-enter the PocketLink server password and check host storage status |
+
+## Validation
+
+The Worker protocol helpers are covered by `npm test` in `cloudflare/worker`. Native URL/path/header validation is covered by Kotlin unit tests in the `pocketlink_saf` Android module. CI runs both the Worker tests and native Android unit tests.
