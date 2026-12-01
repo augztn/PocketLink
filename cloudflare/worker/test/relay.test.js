@@ -72,3 +72,59 @@ test("relay rejects unsupported methods and reports an offline host", async () =
     else globalThis.WebSocketRequestResponsePair = previousPair;
   }
 });
+
+test("response streaming waits for browser demand before sending each chunk", async () => {
+  const previousWebSocket = globalThis.WebSocket;
+  const previousPair = globalThis.WebSocketRequestResponsePair;
+  globalThis.WebSocket = { OPEN: 1 };
+  globalThis.WebSocketRequestResponsePair = class {};
+  const sent = [];
+  const socket = {
+    readyState: 1,
+    send(value) { sent.push(JSON.parse(value)); },
+  };
+  try {
+    const relay = new PocketLinkRelay({
+      getWebSockets: () => [],
+      setWebSocketAutoResponse: () => {},
+    }, {});
+    relay.agent = socket;
+    const responsePromise = relay.fetch(new Request("https://relay.example/health"));
+    const requestFrame = sent.find((frame) => frame.type === "http_request");
+    assert.ok(requestFrame);
+
+    relay.handleHostMessage(socket, JSON.stringify({
+      type: "http_response_start",
+      id: requestFrame.id,
+      status: 200,
+      headers: { "content-type": "text/plain" },
+    }));
+    const response = await responsePromise;
+    const reader = response.body.getReader();
+    const firstRead = reader.read();
+    await Promise.resolve();
+    assert.equal(sent.filter((frame) => frame.type === "http_response_credit").length, 1);
+
+    relay.handleHostMessage(socket, JSON.stringify({
+      type: "http_response_chunk",
+      id: requestFrame.id,
+      data_b64: Buffer.from("ok").toString("base64"),
+    }));
+    const first = await firstRead;
+    assert.equal(new TextDecoder().decode(first.value), "ok");
+
+    const finalRead = reader.read();
+    await Promise.resolve();
+    assert.equal(sent.filter((frame) => frame.type === "http_response_credit").length, 2);
+    relay.handleHostMessage(socket, JSON.stringify({
+      type: "http_response_end",
+      id: requestFrame.id,
+    }));
+    assert.equal((await finalRead).done, true);
+  } finally {
+    if (previousWebSocket === undefined) delete globalThis.WebSocket;
+    else globalThis.WebSocket = previousWebSocket;
+    if (previousPair === undefined) delete globalThis.WebSocketRequestResponsePair;
+    else globalThis.WebSocketRequestResponsePair = previousPair;
+  }
+});
