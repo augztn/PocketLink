@@ -47,6 +47,10 @@ class NativeApiServerIntegrationTest {
             val browserPage = request(port, "/")
             assertEquals("Browser login page must be reachable without credentials", 200, browserPage.first)
             assertTrue("Browser login page must identify PocketLink", browserPage.second.contains("Sign in to PocketLink"))
+            assertTrue("Browser media views must expose pagination", browserPage.second.contains("Load more"))
+            assertTrue("Browser media pagination must use API offsets", browserPage.second.contains("limit=40&offset="))
+            assertTrue("Browser search pagination must use API offsets", browserPage.second.contains("limit='+pageSize+'&offset='+offset"))
+
             listOf(
                 "data-view=\\"home\\"",
                 "data-view=\\"files\\"",
