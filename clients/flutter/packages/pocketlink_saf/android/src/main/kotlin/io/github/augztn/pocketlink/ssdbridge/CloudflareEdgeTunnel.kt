@@ -268,7 +268,6 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
     }
 
     private fun proxyRequest(webSocket: WebSocket, id: String, frame: JSONObject) {
-        var call: okhttp3.Call? = null
         try {
             val method = frame.optString("method", "GET").uppercase(Locale.US)
             require(method in ALLOWED_METHODS) { "HTTP method is not supported." }
@@ -296,7 +295,7 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
                 else -> bodyBytes.toRequestBody(mediaType)
             }
             requestBuilder.method(method, requestBody)
-            call = localClient.newCall(requestBuilder.build())
+            val call = localClient.newCall(requestBuilder.build())
             calls[id] = call
             call.execute().use { response ->
                 if (webSocket !== socket || !running) return
