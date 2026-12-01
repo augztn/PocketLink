@@ -107,15 +107,24 @@ internal class CloudflareEdgeTunnel private constructor(context: Context) {
             (cleanSecret.length >= MIN_SECRET_LENGTH || readSecret().length >= MIN_SECRET_LENGTH)) {
             "Permanent Connect auto-start requires a Worker URL and a saved tunnel secret."
         }
-        val shouldRunAfterSave = running || quickTunnel.isRunning || (autoStart && BridgeService.apiRunning)
+        val previousMode = prefs.getString(KEY_MODE, MODE_PERMANENT).orEmpty()
+        val previousWorkerUrl = prefs.getString(KEY_WORKER_URL, "").orEmpty()
+        val previousSecret = readSecret()
+        val wasRunning = running || quickTunnel.isRunning
+        val configChangedWhileRunning = wasRunning && (
+            mode != previousMode ||
+                (mode == MODE_PERMANENT && normalized != previousWorkerUrl) ||
+                (mode == MODE_PERMANENT && cleanSecret.isNotEmpty() && cleanSecret != previousSecret)
+            )
+        val shouldStartAfterSave = !wasRunning && autoStart && BridgeService.apiRunning
         if (cleanSecret.isNotEmpty()) writeSecret(cleanSecret)
         check(prefs.edit()
             .putString(KEY_WORKER_URL, normalized)
             .putString(KEY_MODE, mode)
             .putBoolean(KEY_AUTO_START, autoStart)
             .commit()) { "Could not save Cloudflare tunnel settings." }
-        if (shouldRunAfterSave) {
-            stop()
+        if (configChangedWhileRunning || shouldStartAfterSave) {
+            if (configChangedWhileRunning) stop()
             start().getOrThrow()
         }
         return configSnapshot()
