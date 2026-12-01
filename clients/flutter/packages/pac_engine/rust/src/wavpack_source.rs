@@ -300,6 +300,24 @@ mod tests {
 
     impl WavpackWrite for SharedBuffer {}
 
+    fn encoded_dsd_wavpack(samples: &[i32]) -> Vec<u8> {
+        let buffer = SharedBuffer::default();
+        {
+            let mut writer = WavpackWriter::with_writer(buffer.clone())
+                .add_bytes_per_sample(1)
+                .add_bits_per_sample(8)
+                .add_num_channels(2)
+                .add_channel_mask(3)
+                .add_sample_rate(352_800)
+                .add_qmode(0x20)
+                .build()
+                .unwrap();
+            let mut input = samples.to_vec();
+            writer.pack_samples(&mut input).unwrap();
+        }
+        buffer.bytes()
+    }
+
     fn encoded_stereo_wavpack(samples: &[i32]) -> Vec<u8> {
         let buffer = SharedBuffer::default();
         {
@@ -348,6 +366,29 @@ mod tests {
             &frame[4..],
             &input[3].wrapping_shl(16).to_le_bytes()
         );
+    }
+
+    #[test]
+    fn opens_dsd_wavpack_through_libwavpack_pcm_conversion() {
+        let samples: Vec<i32> = (0..512)
+            .map(|index| {
+                if index % 2 == 0 {
+                    i32::from(i8::from_ne_bytes([0xaa]))
+                } else {
+                    0x55
+                }
+            })
+            .collect();
+        let bytes = encoded_dsd_wavpack(&samples);
+        let mut source = WavpackPcmSource::open(Cursor::new(bytes)).unwrap();
+
+        assert_eq!(source.format().encoding, SampleEncoding::PcmS32Le);
+        assert_eq!(source.format().sample_rate_hz, 44_100);
+        assert!(source.total_frames() > 0);
+
+        let frame_bytes = source.format().bytes_per_frame().unwrap();
+        let mut output = vec![0u8; 128 * frame_bytes];
+        assert!(source.read_frames(&mut output).unwrap() > 0);
     }
 
     #[test]
