@@ -146,6 +146,7 @@ jobs:
           test -f "$NDK_HOME/source.properties"
           {
             echo "ANDROID_NDK_HOME=$NDK_HOME"
+            echo "ANDROID_NDK_ROOT=$NDK_HOME"
             echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android=--target=aarch64-linux-android30 --sysroot=$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
           } >> "$GITHUB_ENV"
       - name: Install cargo-ndk if missing
@@ -170,7 +171,7 @@ jobs:
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
       - name: Android ARM64 compile check
-        run: cargo ndk -t arm64-v8a -p 30 check
+        run: cargo ndk -t arm64-v8a -P 30 check
 
   analyze:
     needs: refresh-pub-dependencies
@@ -396,13 +397,14 @@ jobs:
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
           export ANDROID_NDK_HOME="$SDK_ROOT/ndk/30.0.16248370"
+          export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
           test -f "$ANDROID_NDK_HOME/source.properties"
           NDK_SYSROOT="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
           export BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android="--target=aarch64-linux-android30 --sysroot=$NDK_SYSROOT"
           export BINDGEN_EXTRA_CLANG_ARGS_armv7_linux_androideabi="--target=armv7a-linux-androideabi30 --sysroot=$NDK_SYSROOT"
           export BINDGEN_EXTRA_CLANG_ARGS_x86_64_linux_android="--target=x86_64-linux-android30 --sysroot=$NDK_SYSROOT"
           cd packages/pac_engine/rust
-          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -p 30 \
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 30 \
             -o ../../pocketlink_saf/android/src/main/jniLibs \
             build --release
       - name: Generate Android project
