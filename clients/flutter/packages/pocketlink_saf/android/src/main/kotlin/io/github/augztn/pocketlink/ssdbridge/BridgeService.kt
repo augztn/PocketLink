@@ -19,6 +19,7 @@ import androidx.core.app.NotificationCompat
 class BridgeService : Service() {
     private var bridgeServer: SafHttpServer? = null
     private var apiServer: NativeApiServer? = null
+    private var cloudflareTunnel: CloudflareEdgeTunnel? = null
     private var storageReceiverRegistered = false
     private val scanHandler = Handler(Looper.getMainLooper())
     private val scanCheck = object : Runnable {
@@ -109,6 +110,16 @@ class BridgeService : Service() {
                     )
                 }
                 apiRunning = true
+                cloudflareTunnel = CloudflareEdgeTunnel.getInstance(this)
+                cloudflareTunnel?.startIfConfigured()?.onFailure { failure ->
+                    NativeDiagnostics.record(
+                        level = "WARN",
+                        category = "network",
+                        component = "cloudflare_tunnel",
+                        message = "Cloudflare auto-start could not begin",
+                        error = failure
+                    )
+                }
                 val filter = IntentFilter().apply {
                     addAction(Intent.ACTION_MEDIA_MOUNTED)
                     addAction(Intent.ACTION_MEDIA_UNMOUNTED)
@@ -174,6 +185,8 @@ class BridgeService : Service() {
     }
 
     private fun stopServers() {
+        cloudflareTunnel?.stop()
+        cloudflareTunnel = null
         try { apiServer?.stop() } catch (_: Exception) { }
         try { apiServer?.closeServerDownloads() } catch (_: Exception) { }
         try { apiServer?.closeMediaIndex() } catch (_: Exception) { }
