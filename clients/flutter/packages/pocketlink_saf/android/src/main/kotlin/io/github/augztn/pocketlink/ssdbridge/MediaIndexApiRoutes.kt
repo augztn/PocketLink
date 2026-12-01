@@ -73,7 +73,7 @@ internal class MediaIndexApiRoutes(
                         .put("duration_ms", item.durationMs)
                         .put("metadata_scanned", item.metadataScanned))
                 }
-                jsonResponse(JSONObject().put("items", items).put("status", mediaIndex.status()))
+                jsonResponse(JSONObject().put("items", items).put("status", mediaIndex.status(includeDatabaseStats = false)))
             }
             session.uri == "/api/index/files" && session.method == NanoHTTPD.Method.GET -> {
                 mediaIndex.ensureStarted()
@@ -90,7 +90,7 @@ internal class MediaIndexApiRoutes(
                         .put("modified", formatDate(item.modified))
                         .put("mime", item.mime))
                 }
-                jsonResponse(JSONObject().put("items", items).put("status", mediaIndex.status()))
+                jsonResponse(JSONObject().put("items", items).put("status", mediaIndex.status(includeDatabaseStats = false)))
             }
             else -> null
         }
