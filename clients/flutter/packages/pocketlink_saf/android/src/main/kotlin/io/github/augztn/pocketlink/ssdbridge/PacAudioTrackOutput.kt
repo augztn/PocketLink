@@ -34,8 +34,6 @@ internal class PacAudioTrackOutput(
     @Volatile
     private var activeConfig: PacAudioTrackConfig? = null
 
-    @Volatile
-    private var dopRouteDeviceId: Int? = null
 
     private var floatScratch: ByteBuffer? = null
 
@@ -84,7 +82,6 @@ internal class PacAudioTrackOutput(
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build()
             )
             .setAudioFormat(
@@ -109,7 +106,6 @@ internal class PacAudioTrackOutput(
             }
         }
         audioTrack = track
-        dopRouteDeviceId = dopDevice?.id
         activeFrameBytes = config.bytesPerFrame
         activeConfig = config
         playing = false
@@ -184,7 +180,6 @@ internal class PacAudioTrackOutput(
         audioTrack = null
         activeFrameBytes = 0
         activeConfig = null
-        dopRouteDeviceId = null
         if (track != null) {
             runCatching { track.pause() }
             runCatching { track.flush() }
