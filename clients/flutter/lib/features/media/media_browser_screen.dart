@@ -142,7 +142,7 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
       _cancelAllVideoRequests();
     } else if (mounted) {
       _videoRequestsReady = true;
-      if (_loading) {
+      if (_loading || _indexScanning) {
         unawaited(_scan());
       } else {
         setState(() {});
