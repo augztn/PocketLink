@@ -12,7 +12,8 @@ import java.util.concurrent.atomic.AtomicLong
  * Android PCM output boundary for PAC.
  *
  * The backend preserves the decoder's signed little-endian S16, packed S24 or
- * S32 output. Packed S24 and S32 require Android 12 (API 31) or newer.
+ * S32 output. Android 11 uses PCM_FLOAT conversion when packed S24/S32
+ * AudioTrack encodings are unavailable; Android 12+ keeps native integer PCM.
  */
 internal class PacAudioTrackOutput : PacPlaybackOutput {
     @Volatile
@@ -49,7 +50,7 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
             "Android AudioTrack rejected the PAC PCM output format ($minimumBytes)."
         }
 
-        val outputFrameBytes = config.bytesPerFrame
+        val outputFrameBytes = config.outputBytesPerFrame
         val minimumAligned = ((minimumBytes + outputFrameBytes - 1) / outputFrameBytes) * outputFrameBytes
         val latencyBufferBytes = config.sampleRateHz / 10 * outputFrameBytes
         val bufferBytes = maxOf(minimumAligned * 2, latencyBufferBytes)
@@ -107,9 +108,9 @@ internal class PacAudioTrackOutput : PacPlaybackOutput {
         if (!playing) {
             throw InterruptedException("PAC AudioTrack write paused before output.")
         }
-        val outputFrameBytes = activeFrameBytes
-        check(outputFrameBytes > 0) { "PAC AudioTrack has no active PCM frame format." }
-        require(pcm.remaining() % outputFrameBytes == 0) {
+        val inputFrameBytes = activeFrameBytes
+        check(inputFrameBytes > 0) { "PAC AudioTrack has no active PCM frame format." }
+        require(pcm.remaining() % inputFrameBytes == 0) {
             "PAC PCM block is not aligned to complete output frames."
         }
 
@@ -202,6 +203,12 @@ internal data class PacAudioTrackConfig(
 ) {
     val bytesPerFrame: Int
         get() = channelCount * bytesPerSample
+
+    val outputBytesPerSample: Int
+        get() = if (requiresFloatConversion) Float.SIZE_BYTES else bytesPerSample
+
+    val outputBytesPerFrame: Int
+        get() = channelCount * outputBytesPerSample
 }
 
 internal object PacAudioTrackFormat {

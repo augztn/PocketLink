@@ -30,16 +30,19 @@ class PacAudioTrackFormatTest {
         assertEquals(AudioFormat.ENCODING_PCM_FLOAT, packed24Fallback.encoding)
         assertEquals(3, packed24Fallback.bytesPerSample)
         assertEquals(6, packed24Fallback.bytesPerFrame)
+        assertEquals(8, packed24Fallback.outputBytesPerFrame)
         assertEquals(true, packed24Fallback.requiresFloatConversion)
 
         val pcm32Fallback = PacAudioTrackFormat.resolve(48_000, 2, 4, 30)
         assertEquals(AudioFormat.ENCODING_PCM_FLOAT, pcm32Fallback.encoding)
         assertEquals(4, pcm32Fallback.bytesPerSample)
         assertEquals(true, pcm32Fallback.requiresFloatConversion)
+        assertEquals(8, pcm32Fallback.outputBytesPerFrame)
 
         val pcm32Native = PacAudioTrackFormat.resolve(48_000, 2, 4, 31)
         assertEquals(AudioFormat.ENCODING_PCM_32BIT, pcm32Native.encoding)
         assertEquals(false, pcm32Native.requiresFloatConversion)
+        assertEquals(8, pcm32Native.outputBytesPerFrame)
         assertThrows(IllegalArgumentException::class.java) {
             PacAudioTrackFormat.resolve(48_000, 2, 8, 35)
         }
