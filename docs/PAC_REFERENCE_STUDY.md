@@ -60,6 +60,32 @@ The pub.dev package is a Flutter-facing miniaudio wrapper. It is useful as a ref
 
 Licence observation: package metadata identifies MIT. PAC will not copy its implementation; any future use of the upstream miniaudio library itself would be a separate dependency and licence review.
 
+### mpv — audio-output and playback-core reference
+
+Source reviewed: https://github.com/mpv-player/mpv (master), with static inspection of `audio/out/ao.c`, `audio/out/ao_audiotrack.c`, `audio/out/internal.h`, `audio/out/buffer.c`, `audio/format.c` and `player/audio.c`.
+
+Useful engineering patterns identified:
+
+- **Output probing and negotiation:** mpv tries eligible output drivers in a defined order. A driver can reject a requested format or negotiate a supported format and report the actual result. A forced device selection is treated differently from automatic probing; a forced route failure is not silently disguised as success.
+- **One output contract across drivers:** push-style outputs and callback/pull-style outputs share a common lifecycle and state contract. The core owns buffering and synchronization while the driver owns device-specific behavior.
+- **Bounded output queue and worker:** the push path uses an asynchronous queue and a dedicated refill thread. Writes are bounded by device-reported free space; the core tracks pending frames instead of assuming a whole block was consumed at once.
+- **Real output state:** drivers report free samples, queued samples, delay and whether the device is actually playing. Android AudioTrack support also obtains playback timestamps/head position and latency rather than treating successful writes as proof that samples reached the listener.
+- **Explicit lifecycle and recovery:** pause, reset, start and uninitialization have defined semantics. Device hotplug/reload is represented as an event that causes the core to recreate the output path, rather than allowing a stale output object to continue.
+- **Underrun is not EOF:** the output layer distinguishes a temporary lack of queued samples from end-of-stream and wakes the owning playback state machine when playback stops unexpectedly.
+- **Format conversion is scored:** conversion selection accounts for precision loss and incompatible representations; conversion is not treated as a generic fallback with no quality cost.
+
+PAC adoption decisions:
+
+1. Keep the source format immutable and introduce a separate negotiated output format. The negotiation result must include the actual sample rate, encoding, channel layout, buffer geometry and conversion requirements.
+2. Build the Rust processing pipeline from that exact source-to-output plan. Never let AudioTrack silently choose a different format behind the pipeline's back.
+3. Add a PAC output-state contract for queued/free frames, playback head/timestamp, latency and playing/underrun state. Use it for a PAC clock only after Android measurements are validated; until then MPV remains the queue/timeline shadow.
+4. Move production rendering toward a bounded producer queue plus a dedicated output consumer. The current Kotlin worker reads the decoder and writes AudioTrack serially; the Rust SPSC primitive is not yet the production transport.
+5. Model output pause/reset/recreate and route-change events explicitly. A route change must invalidate queued data and rebuild the output/pipeline contract under a new session generation.
+6. Distinguish decoder EOF, temporary starvation, AudioTrack write failure and dead output device in session events and diagnostics.
+7. Preserve a strict quality policy: try exact source-format output first; only select a conversion when the selected PAC mode permits it and the resulting pipeline is rebuilt for the negotiated format.
+
+Licence boundary: the mpv repository identifies GPL-2.0 and LGPL-2.1 licensing; its README states the default is GPLv2-or-later, or LGPLv2.1-or-later when built with `-Dgpl=false`. This review is architectural only. No mpv source, snippets, generated bindings or project-specific algorithms are copied into PAC. Any future dependency on mpv or one of its components requires a separate version-specific licence and distribution review.
+
 ## Cross-project conclusions
 
 1. The differentiator is not a long feature checklist. It is a correct ownership model: source I/O, decoding, DSP, clocking, transport and UI state must not compete for real-time responsibilities.
