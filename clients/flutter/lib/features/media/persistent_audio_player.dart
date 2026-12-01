@@ -538,6 +538,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   int _pacSampleRateHz = 0;
   int _pacChannelCount = 0;
   int _pacEncodingCode = 0;
+  bool _pacIsDop = false;
 
   List<MediaQueueItem> get queue => _queue;
   int get queueSession => _queueSession;
@@ -567,6 +568,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
     _pacSampleRateHz = 0;
     _pacChannelCount = 0;
     _pacEncodingCode = 0;
+    _pacIsDop = false;
     if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await _mediaChannel.invokeMethod<void>('pacStop');
@@ -594,10 +596,25 @@ class PersistentAudioPlayer extends ChangeNotifier {
     final sessionId = ++_pacSessionId;
     _pacStartingTrackKey = key;
     _pacActive = false;
+    _pacIsDop = false;
     try {
+      var preferDop = false;
+      final sourceIdentity = source.toLowerCase() + ' ' + item!.path.toLowerCase();
+      if (sourceIdentity.contains('.dsf') || sourceIdentity.contains('.dff')) {
+        final output = await AudioOutputStatus.read();
+        final profile = output?.preferredMixerProfile;
+        preferDop = output?.androidApi != null &&
+            output!.androidApi! >= 34 &&
+            output.expectedIsUsbDac &&
+            profile?.mixerBehavior == 1 &&
+            profile?.encoding == 'PCM_24BIT_PACKED' &&
+            const {176400, 352800}.contains(profile?.sampleRateHz) &&
+            const {1, 2}.contains(profile?.channelCount);
+      }
+      if (sessionId != _pacSessionId) return;
       final info = await _mediaChannel.invokeMapMethod<String, dynamic>(
         'pacStart',
-        {'source': source, 'sessionId': sessionId},
+        {'source': source, 'sessionId': sessionId, 'preferDop': preferDop},
       );
       if (sessionId != _pacSessionId) return;
       _pacActive = true;
@@ -605,6 +622,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
       _pacSampleRateHz = (info?['sampleRateHz'] as num?)?.toInt() ?? 0;
       _pacChannelCount = (info?['channelCount'] as num?)?.toInt() ?? 0;
       _pacEncodingCode = (info?['encodingCode'] as num?)?.toInt() ?? 0;
+      _pacIsDop = info?['isDopCarrier'] == true;
       if (!player.state.playback.playing) {
         await _mediaChannel.invokeMethod<void>('pacPause');
       }
@@ -808,6 +826,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   int get pacSampleRateHz => _pacSampleRateHz;
   int get pacChannelCount => _pacChannelCount;
   int get pacEncodingCode => _pacEncodingCode;
+  bool get isPacDopActive => _pacIsDop;
   bool get hasSleepTimer => _sleepTimer?.isActive ?? false;
 
   /// Pauses playback after [duration], even if the Now Playing screen is closed.
