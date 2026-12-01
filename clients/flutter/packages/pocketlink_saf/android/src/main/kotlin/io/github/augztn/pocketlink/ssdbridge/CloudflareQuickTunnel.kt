@@ -98,6 +98,7 @@ internal class CloudflareQuickTunnel(context: Context) {
 
     @Synchronized
     fun stop() {
+        if (!running && process == null && state == STATE_STOPPED) return
         running = false
         healthTask?.cancel(false)
         healthTask = null
@@ -109,7 +110,7 @@ internal class CloudflareQuickTunnel(context: Context) {
         process = null
         if (stopping != null) {
             stopping.destroy()
-            outputReader.execute {
+            scheduler.execute {
                 runCatching {
                     if (!stopping.waitFor(3, TimeUnit.SECONDS)) stopping.destroyForcibly()
                 }
@@ -206,6 +207,13 @@ internal class CloudflareQuickTunnel(context: Context) {
         val failedProcess = process
         process = null
         failedProcess?.destroy()
+        failedProcess?.let { stopping ->
+            scheduler.execute {
+                runCatching {
+                    if (!stopping.waitFor(3, TimeUnit.SECONDS)) stopping.destroyForcibly()
+                }
+            }
+        }
         NativeDiagnostics.record(
             level = "ERROR",
             category = "network",
