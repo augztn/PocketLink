@@ -98,8 +98,8 @@ impl WavpackPcmSource {
         let expected_bytes = u32::try_from(bits_per_sample)
             .map_err(|_| "WavPack bit depth is out of range.")?
             .div_ceil(8);
-        let bytes_per_sample = u32::try_from(bytes_per_sample)
-            .map_err(|_| "WavPack byte depth is out of range.")?;
+        let bytes_per_sample =
+            u32::try_from(bytes_per_sample).map_err(|_| "WavPack byte depth is out of range.")?;
         if bytes_per_sample != expected_bytes {
             return Err("WavPack sample container metadata is inconsistent.".into());
         }
