@@ -89,6 +89,18 @@ internal object NativeCapabilities {
         )
         capability(
             capabilities,
+            id = "ai.models",
+            title = "Host-managed GGUF models",
+            operations = listOf(
+                "GET /api/ai/models",
+                "POST /api/ai/models/import",
+                "GET /api/ai/models/download?filename={filename}",
+                "POST /api/ai/models/download"
+            ),
+            note = "Model load and unload are currently available through the Host Android interface; remote inference endpoints are not implemented yet."
+        )
+        capability(
+            capabilities,
             id = "system.telemetry",
             title = "Host telemetry",
             operations = listOf("GET /api/system/telemetry")
