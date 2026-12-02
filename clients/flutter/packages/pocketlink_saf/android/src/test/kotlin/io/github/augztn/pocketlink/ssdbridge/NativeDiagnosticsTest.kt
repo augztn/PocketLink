@@ -120,4 +120,38 @@ class NativeDiagnosticsTest {
             directory.deleteRecursively()
         }
     }
+
+    @Test
+    fun transferLifecycleEventsKeepCorrelationAndProgressWithoutSourceDetails() {
+        val directory = Files.createTempDirectory("pocketlink-transfer-diagnostics").toFile()
+        try {
+            val log = File(directory, "native.log")
+            NativeDiagnostics.initializeForTesting(log)
+            NativeDiagnostics.record(
+                level = "INFO",
+                category = "transfer",
+                component = "server_downloads",
+                message = "Host download completed",
+                fields = mapOf(
+                    "job_id" to "job-123",
+                    "status" to "completed",
+                    "downloaded_bytes" to 4096L,
+                    "total_bytes" to 4096L
+                )
+            )
+
+            val event = JSONObject(log.readLines().single())
+            val fields = event.getJSONObject("fields")
+            assertEquals("transfer", event.getString("category"))
+            assertEquals("server_downloads", event.getString("component"))
+            assertEquals("job-123", fields.getString("job_id"))
+            assertEquals("completed", fields.getString("status"))
+            assertEquals(4096L, fields.getLong("downloaded_bytes"))
+            assertEquals(4096L, fields.getLong("total_bytes"))
+            assertFalse(log.readText().contains("https://"))
+            assertFalse(log.readText().contains("private-file-name"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
 }
