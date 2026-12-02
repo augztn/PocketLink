@@ -604,7 +604,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             "mcpTunnelSetEnabled" -> {
                 try {
                     val enabled = call.argument<Boolean>("enabled") == true
-                    result.success(BridgeService.setMcpTunnelEnabled(enabled))
+                    result.success(BridgeService.setMcpTunnelEnabled(context, enabled))
                 } catch (error: Exception) {
                     result.error("MCP_TUNNEL_STATE_FAILED", error.message ?: "Could not update Secure MCP Tunnel state.", null)
                 }
