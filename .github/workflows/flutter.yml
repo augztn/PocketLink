@@ -54,7 +54,7 @@ jobs:
 
   refresh-pub-dependencies:
     name: Refresh and validate Flutter dependencies
-    if: github.ref == 'refs/heads/testing-ground' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: (github.ref == 'refs/heads/testing-ground' || github.ref == 'refs/heads/feature/cloudflare-implementation') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-26.04
     timeout-minutes: 35
     permissions:
@@ -65,7 +65,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: testing-ground
+          ref: ${{ github.sha }}
       - uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: "3.50.1"
@@ -73,14 +73,14 @@ jobs:
       - name: Validate locked Flutter dependencies
         run: flutter pub get --enforce-lockfile
       - name: Resolve latest compatible stable Flutter dependencies
-        if: github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/testing-ground' && github.event_name == 'workflow_dispatch'
         run: flutter pub upgrade --major-versions
       - name: Validate refreshed dependencies
         run: |
           flutter analyze --no-fatal-infos
           flutter test
       - name: Commit refreshed Pub manifest and lockfile to the existing working branch
-        if: github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/testing-ground' && github.event_name == 'workflow_dispatch'
         run: |
           if git diff --quiet -- pubspec.yaml pubspec.lock; then
             echo "Flutter dependencies are already current."
