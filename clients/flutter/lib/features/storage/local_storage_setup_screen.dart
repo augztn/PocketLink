@@ -1215,8 +1215,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ),
       const SizedBox(height: 14),
       HostQuickActionsCard(
-        onManageStorage: () => _selectHostSection(2),
-        onSecuritySettings: () => _selectHostSection(3),
+        onManageStorage: () => _selectHostSection(3),
+        onSecuritySettings: () => _selectHostSection(4),
         onDiagnostics: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => const DiagnosticsScreen(),
@@ -1462,6 +1462,88 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ),
     ];
 
+    final setupSections = <Widget>[
+      const HostSetupSectionTitle(
+        title: 'Server',
+        subtitle: 'Start the local Host service and confirm that its API is responding.',
+      ),
+      const SizedBox(height: 10),
+      HostStorageServiceCard(
+        running: running,
+        canStart: canStart,
+        busy: _busy,
+        onStart: _start,
+        onStop: _stop,
+      ),
+      const SizedBox(height: 22),
+      HostSetupSectionTitle(
+        title: 'Permissions',
+        subtitle: 'Grant required Android access. Background activity is recommended, not mandatory.',
+      ),
+      const SizedBox(height: 10),
+      ...permissionSections,
+      const SizedBox(height: 22),
+      const HostSetupSectionTitle(
+        title: 'User & Security',
+        subtitle: 'Set the native Host password before accepting authenticated client connections.',
+      ),
+      const SizedBox(height: 10),
+      HostServerPasswordCard(
+        controller: _serverPasswordController,
+        configured: _serverPasswordConfigured,
+        busy: _busy,
+        obscurePassword: _obscureServerPassword,
+        onToggleVisibility: () => setState(
+          () => _obscureServerPassword = !_obscureServerPassword,
+        ),
+        onSave: _saveServerPassword,
+      ),
+      const SizedBox(height: 22),
+      const HostSetupSectionTitle(
+        title: 'Storage Access',
+        subtitle: 'Verify shared storage and manage removable-drive permissions.',
+      ),
+      const SizedBox(height: 10),
+      HostStorageOverviewCard(
+        internalAccessGranted: internalGranted,
+        modelDirectory: _aiModelDirectory,
+        models: _aiModels,
+        modelInventoryLoaded: _aiModelInventoryLoaded,
+        onCopyPath: _copyAiModelsPath,
+        onOpenAiServices: () => _selectHostSection(2),
+      ),
+      const SizedBox(height: 12),
+      HostExternalStorageSection(
+        volumes: _discoveredVolumes,
+        selectedVolumeCount: selectedVolumeCount,
+        detectedVolumeCount: detectedVolumeCount,
+        busy: _busy,
+        refreshing: _refreshingStorage,
+        onRefresh: _refreshStorage,
+        onChooseFolder: _chooseStorageFolder,
+        onSelectVolume: _select,
+      ),
+      const SizedBox(height: 22),
+      const HostSetupSectionTitle(
+        title: 'Remote Access (Optional)',
+        subtitle: 'Configure Cloudflare for public HTTPS access. Local and existing private-network access remain independent.',
+      ),
+      const SizedBox(height: 8),
+      ExpansionTile(
+        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+        childrenPadding: EdgeInsets.zero,
+        title: const Text('Cloudflare Tunnel'),
+        subtitle: Text(
+          _cloudflareHasSecret ? 'Configuration saved' : 'Not configured · optional',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        leading: const Icon(Icons.cloud_outlined),
+        children: cloudflareSections,
+      ),
+      const SizedBox(height: 18),
+      HostActionFeedbackSection(busy: _busy, error: _error),
+    ];
+
     Widget sectionList(BuildContext layoutContext, String storageKey, List<Widget> sections) => ListView(
       key: PageStorageKey<String>(storageKey),
       padding: EdgeInsets.fromLTRB(
@@ -1520,6 +1602,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             ...hostSections,
             ...feedbackSections,
           ]),
+          sectionList(layoutContext, 'host-setup', setupSections),
           sectionList(layoutContext, 'host-services', [
             ...serviceSections,
             ...mediaSections,
@@ -1538,7 +1621,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               models: _aiModels,
               modelInventoryLoaded: _aiModelInventoryLoaded,
               onCopyPath: _copyAiModelsPath,
-              onOpenAiServices: () => _selectHostSection(1),
+              onOpenAiServices: () => _selectHostSection(2),
             ),
             const SizedBox(height: 24),
             ...permissionSections,
@@ -1592,23 +1675,30 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                       HostSectionDestination(
                         icon: Icons.apps_outlined,
                         selectedIcon: Icons.apps_rounded,
-                        label: 'Services',
+                        label: 'Setup',
                         selected: _selectedSectionIndex == 1,
                         onTap: () => _selectHostSection(1),
+                      ),
+                      HostSectionDestination(
+                        icon: Icons.apps_outlined,
+                        selectedIcon: Icons.apps_rounded,
+                        label: 'Services',
+                        selected: _selectedSectionIndex == 2,
+                        onTap: () => _selectHostSection(2),
                       ),
                       HostSectionDestination(
                         icon: Icons.storage_outlined,
                         selectedIcon: Icons.storage_rounded,
                         label: 'Storage',
-                        selected: _selectedSectionIndex == 2,
-                        onTap: () => _selectHostSection(2),
+                        selected: _selectedSectionIndex == 3,
+                        onTap: () => _selectHostSection(3),
                       ),
                       HostSectionDestination(
                         icon: Icons.settings_outlined,
                         selectedIcon: Icons.settings_rounded,
                         label: 'Settings',
-                        selected: _selectedSectionIndex == 3,
-                        onTap: () => _selectHostSection(3),
+                        selected: _selectedSectionIndex == 4,
+                        onTap: () => _selectHostSection(4),
                       ),
                     ],
                   ),
