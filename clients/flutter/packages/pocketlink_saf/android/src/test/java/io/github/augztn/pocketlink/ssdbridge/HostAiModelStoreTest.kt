@@ -64,4 +64,33 @@ class HostAiModelStoreTest {
             store.resolveModel("missing.gguf")
         }
     }
+    @Test
+    fun importsValidGgufWithoutMovingTheSourceAndRejectsDuplicates() {
+        val source = File(root, "download.gguf")
+        val bytes = byteArrayOf(0x47, 0x47, 0x55, 0x46, 1, 2, 3)
+        source.writeBytes(bytes)
+
+        val imported = store.importModel(source, "portable.gguf")
+
+        assertTrue(source.exists())
+        assertEquals(bytes.toList(), imported.readBytes().toList())
+        assertThrows(ModelAlreadyExistsException::class.java) {
+            store.importModel(source, "portable.gguf")
+        }
+        assertEquals(1, store.list().getJSONArray("items").length())
+        assertTrue(store.directory.listFiles()!!.none { it.name.endsWith(".part") })
+    }
+
+    @Test
+    fun rejectsNonGgufImportsAndCleansStagingFiles() {
+        val source = File(root, "invalid.gguf")
+        source.writeText("not GGUF")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            store.importModel(source, "invalid.gguf")
+        }
+        assertFalse(File(store.ensureDirectory(), "invalid.gguf").exists())
+        assertTrue(store.directory.listFiles()!!.none { it.name.endsWith(".part") })
+    }
+
 }
