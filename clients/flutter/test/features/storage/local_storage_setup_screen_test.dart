@@ -176,9 +176,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        home: LocalStorageSetupScreen(),
+        builder: (context, child) => MaterialUiCompatibilityBridge(
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: const LocalStorageSetupScreen(),
       ),
     );
     await tester.pumpAndSettle();
