@@ -39,6 +39,7 @@ class HostStatusCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final storageReady = internalGranted || selectedVolumeCount > 0;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -63,14 +64,14 @@ class HostStatusCard extends StatelessWidget {
               PocketLinkStatusPill(
                 label: !statusLoaded
                     ? 'Checking'
-                    : !serverPasswordConfigured || !internalGranted
+                    : !serverPasswordConfigured || !storageReady
                         ? 'Needs setup'
                         : !running || !apiRunning
                             ? 'Stopped'
                             : 'Ready',
                 granted: statusLoaded &&
                     serverPasswordConfigured &&
-                    internalGranted &&
+                    storageReady &&
                     running &&
                     apiRunning,
               ),
@@ -93,8 +94,8 @@ class HostStatusCard extends StatelessWidget {
                 ? 'Checking the Android host service.'
                 : !serverPasswordConfigured
                     ? 'Set a native server password before accepting client connections.'
-                    : !internalGranted
-                        ? 'Grant internal storage access to make host files available.'
+                    : !storageReady
+                        ? 'Grant internal storage access or select an approved removable volume to make host files available.'
                         : !running || !apiRunning
                             ? 'Configuration is present; start the host service to accept connections.'
                             : 'Required host services and access checks are ready.',
