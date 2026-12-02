@@ -170,6 +170,67 @@ class NativeApiServerIntegrationTest {
     }
 
     @Test
+    fun browserSessionCookieAuthorizesMediaStreamsAndLogoutRevokesIt() {
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val context = object : ContextWrapper(appContext) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                appContext.getSharedPreferences("browser-session-test-$name", mode)
+        }
+        val root = File(context.cacheDir, "browser-session-test-${UUID.randomUUID()}").apply {
+            check(mkdirs())
+        }
+        File(root, "sample.mp3").writeBytes(ByteArray(128) { it.toByte() })
+        val credentials = ServerCredentials(context)
+        val password = "browser-session-test-password"
+        credentials.setPassword(password)
+        val authorization = "Basic " + Base64.encodeToString(
+            "admin:$password".toByteArray(), Base64.NO_WRAP
+        )
+        val server = NativeApiServer(context, credentials, 0, "0.0.0.0", root)
+        server.start(30_000, false)
+        try {
+            val connection = java.net.URL(
+                "http://127.0.0.1:${server.listeningPort}/api/auth/check"
+            ).openConnection() as java.net.HttpURLConnection
+            connection.setRequestProperty("Authorization", authorization)
+            assertEquals(200, connection.responseCode)
+            val setCookie = connection.getHeaderField("Set-Cookie")
+            connection.inputStream.close()
+            connection.disconnect()
+
+            assertTrue("Browser login must issue an HttpOnly session cookie", setCookie?.contains("HttpOnly") == true)
+            assertTrue("Browser session cookie must be SameSite strict", setCookie?.contains("SameSite=Strict") == true)
+            val cookie = setCookie!!.substringBefore(';')
+            val stream = request(
+                server.listeningPort,
+                "/api/files/stream?path=sample.mp3",
+                extraHeaders = mapOf("Cookie" to cookie)
+            )
+            assertEquals("Native media elements must stream with the browser cookie", 200, stream.first)
+
+            val logout = request(
+                server.listeningPort,
+                "/api/auth/logout",
+                method = "POST",
+                extraHeaders = mapOf("Cookie" to cookie)
+            )
+            assertEquals(200, logout.first)
+
+            val revoked = request(
+                server.listeningPort,
+                "/api/files/stream?path=sample.mp3",
+                extraHeaders = mapOf("Cookie" to cookie)
+            )
+            assertEquals("Logout must revoke the media session", 401, revoked.first)
+        } finally {
+            server.stop()
+            root.deleteRecursively()
+            context.getSharedPreferences("browser-session-test-pocketlink-auth", Context.MODE_PRIVATE)
+                .edit().clear().commit()
+        }
+    }
+
+    @Test
     fun externalStorageAccessResolvesSafeDocumentPaths() {
         val appContext = ApplicationProvider.getApplicationContext<Context>()
         val root = File(appContext.cacheDir, "external-access-test-${UUID.randomUUID()}").apply {
