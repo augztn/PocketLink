@@ -246,11 +246,8 @@ void main() {
       scrollable: settingsScrollable,
     );
     expect(find.text('Backend bridge token'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.byTooltip('Show bridge token'),
-      280,
-      scrollable: settingsScrollable,
-    );
+    await tester.ensureVisible(find.byTooltip('Show bridge token'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Show bridge token'));
     await tester.pumpAndSettle();
     expect(find.text('test-token'), findsOneWidget);
@@ -351,7 +348,8 @@ void main() {
     final phiDownload = find.byKey(const ValueKey<String>(
       'download-ai-model-Phi-3.5-mini-instruct-Q4_K_M.gguf',
     ));
-    await tester.scrollUntilVisible(phiDownload, 220, scrollable: servicesScrollable);
+    await tester.ensureVisible(phiDownload);
+    await tester.pumpAndSettle();
     await tester.tap(phiDownload);
     await tester.pumpAndSettle();
 
