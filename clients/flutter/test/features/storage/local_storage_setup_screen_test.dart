@@ -218,17 +218,17 @@ void main() {
     expect(find.text('PocketLink / AI Models'), findsOneWidget);
     expect(find.text('Manage AI models in Services'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Device permissions'),
+      find.text('Permissions & Access'),
       220,
       scrollable: storageScrollable,
     );
-    expect(find.text('Device permissions'), findsOneWidget);
+    expect(find.text('Permissions & Access'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('USB / External Storage'),
+      find.text('External Drives'),
       220,
       scrollable: storageScrollable,
     );
-    expect(find.text('USB / External Storage'), findsOneWidget);
+    expect(find.text('External Drives'), findsOneWidget);
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
@@ -254,7 +254,7 @@ void main() {
     await tester.tap(find.byTooltip('Show bridge token'));
     await tester.pumpAndSettle();
     expect(find.text('test-token'), findsOneWidget);
-    expect(find.text('Device permissions'), findsNothing);
+    expect(find.text('Permissions & Access'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Network & Remote Access'),
       260,
