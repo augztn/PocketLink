@@ -19,6 +19,13 @@ class NetworkAccessPolicyTest {
         assertTrue(NetworkAccessPolicy.allowsCleartextPeer("[fd7a:115c:a1e0::1234]"))
     }
 
+    @Test fun discoveredAddressesAlwaysPassTheTailscalePeerPolicy() {
+        val addresses = NetworkAccessPolicy.tailscaleAddresses()
+        assertTrue(addresses.distinct().size == addresses.size)
+        assertTrue(addresses.none { it == "127.0.0.1" || it == "::1" })
+        assertTrue(addresses.all { NetworkAccessPolicy.allowsCleartextPeer(it) })
+    }
+
     @Test fun rejectsLanPublicAndMalformedPeers() {
         assertFalse(NetworkAccessPolicy.allowsCleartextPeer("192.168.1.10"))
         assertFalse(NetworkAccessPolicy.allowsCleartextPeer("10.0.0.5"))
