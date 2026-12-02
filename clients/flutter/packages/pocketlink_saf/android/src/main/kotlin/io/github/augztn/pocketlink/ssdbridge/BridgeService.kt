@@ -271,6 +271,9 @@ class BridgeService : Service() {
 
         fun isMcpAvailable(): Boolean = activeApiServer != null
 
+        fun revokeMcpClient(context: Context, clientId: String): Boolean =
+            activeApiServer?.revokeMcpClient(clientId) ?: McpClientIdentityStore(context).revoke(clientId)
+
         fun mcpTunnelStatus(context: Context): Map<String, Any?> =
             activeMcpTunnelRuntime?.statusSnapshot() ?: mapOf(
                 "configured" to runCatching { McpTunnelCredentialStore(context).load() != null }.getOrDefault(false),
