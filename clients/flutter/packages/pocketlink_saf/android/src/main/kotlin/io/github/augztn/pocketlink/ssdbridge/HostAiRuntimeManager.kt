@@ -59,6 +59,7 @@ internal object HostAiRuntimeManager {
                     "Android reports low memory. Close other apps before loading a local model."
                 }
                 state = "loading"
+                modelName = null
                 lastError = null
                 val loaded = NativeLlamaRuntime.load(file.absolutePath, contextSize, threads)
                 check(loaded) { "llama.cpp could not load the selected GGUF model." }
@@ -73,7 +74,7 @@ internal object HostAiRuntimeManager {
         }
     }
 
-    fun unload(callback: (Result<Map<String, Any?>>) -> Unit) {
+    fun unload(callback: (Map<String, Any?>?, Throwable?) -> Unit) {
         executor.execute {
             try {
                 NativeLlamaRuntime.cancel()
@@ -91,7 +92,7 @@ internal object HostAiRuntimeManager {
             } catch (error: Throwable) {
                 state = "error"
                 lastError = error.message ?: "The local model could not be unloaded."
-                callbackOnMain(callback, Result.failure(error))
+                callbackOnMain(callback, null, error)
             }
         }
     }
