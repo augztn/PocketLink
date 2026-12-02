@@ -8,6 +8,8 @@ import android.content.IntentFilter
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Environment
 import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
@@ -582,6 +584,36 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.success(McpClientIdentityStore(context).revoke(clientId))
                 } catch (error: Exception) {
                     result.error("MCP_CLIENT_REVOKE_FAILED", error.message ?: "Could not revoke MCP client.", null)
+                }
+            }
+            "mcpTunnelStatus" -> result.success(BridgeService.mcpTunnelStatus(context))
+            "mcpTunnelConfigure" -> {
+                val tunnelId = call.argument<String>("tunnelId").orEmpty().trim()
+                val apiKey = call.argument<String>("apiKey").orEmpty()
+                Thread({
+                    try {
+                        val status = BridgeService.configureMcpTunnel(tunnelId, apiKey)
+                        Handler(Looper.getMainLooper()).post { result.success(status) }
+                    } catch (error: Exception) {
+                        Handler(Looper.getMainLooper()).post {
+                            result.error("MCP_TUNNEL_CONFIGURE_FAILED", error.message ?: "Could not configure Secure MCP Tunnel.", null)
+                        }
+                    }
+                }, "pocketlink-mcp-tunnel-configure").apply { isDaemon = true; start() }
+            }
+            "mcpTunnelSetEnabled" -> {
+                try {
+                    val enabled = call.argument<Boolean>("enabled") == true
+                    result.success(BridgeService.setMcpTunnelEnabled(enabled))
+                } catch (error: Exception) {
+                    result.error("MCP_TUNNEL_STATE_FAILED", error.message ?: "Could not update Secure MCP Tunnel state.", null)
+                }
+            }
+            "mcpTunnelClear" -> {
+                try {
+                    result.success(BridgeService.clearMcpTunnel(context))
+                } catch (error: Exception) {
+                    result.error("MCP_TUNNEL_CLEAR_FAILED", error.message ?: "Could not clear Secure MCP Tunnel credentials.", null)
                 }
             }
             "cloudflareGetConfig" -> result.success(CloudflareEdgeTunnel.getInstance(context).configSnapshot())
