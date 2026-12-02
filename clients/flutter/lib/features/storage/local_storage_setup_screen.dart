@@ -42,6 +42,7 @@ class LocalStorageSetupScreen extends StatefulWidget {
 class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with WidgetsBindingObserver {
   static const _channel = MethodChannel('pocketlink/saf');
   int _selectedSectionIndex = 0;
+  int _selectedServiceIndex = -1;
   final PageController _sectionPageController = PageController();
   Map<String, dynamic> _status = const {};
   String? _token;
@@ -88,20 +89,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     WidgetsBinding.instance.addObserver(this);
     _channel.setMethodCallHandler(_onNativeEvent);
     _refresh();
-    _refreshAiModels();
-    _refreshAiRuntime();
-    _refreshMcpClients();
-    _refreshMcpServerStatus();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refresh();
-      _refreshAiModels();
-      _refreshAiRuntime();
-      _refreshMcpClients();
-      _refreshMcpServerStatus();
     }
   }
 
@@ -447,7 +440,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       _watchingMediaScan = false;
     }
   }
-
   String? _formatScanTimestamp(dynamic value) {
     final milliseconds = value is num ? value.toInt() : int.tryParse(value?.toString() ?? '');
     if (milliseconds == null || milliseconds <= 0) return null;
@@ -897,8 +889,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       });
       _cloudflareSecretController.clear();
       _cloudflareHasSecret = saved?['hasSecret'] == true;
-      await _channel.invokeMethod<bool>('cloudflareStart');
-      await _refreshCloudflareStatus();
+      await _channel.invokeMethod<bool>('cloudflareStart');      await _refreshCloudflareStatus();
       unawaited(AppLogger.event(
         'cloudflare.start_command_accepted',
         category: 'network',
@@ -1106,6 +1097,65 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     );
   }
 
+  void _selectService(int index) {
+    setState(() => _selectedServiceIndex = index);
+    if (index == 2) {
+      unawaited(_refreshAiModels());
+      unawaited(_refreshAiRuntime());
+    } else if (index == 5) {
+      unawaited(_refreshMcpClients());
+      unawaited(_refreshMcpServerStatus());
+    } else if (index == 4) {
+      unawaited(_refreshCloudflareStatus());
+    }
+  }
+
+  Widget _serviceDestinationCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required String status,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      color: colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 142),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.35)),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Icon(icon, color: colors.primary, size: 23),
+                const Spacer(),
+                Icon(Icons.arrow_outward_rounded, size: 17, color: colors.onSurfaceVariant),
+              ]),
+              const SizedBox(height: 12),
+              Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.3)),
+              const Spacer(),
+              const SizedBox(height: 8),
+              Text(status, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(color: colors.primary, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _selectHostSection(int index) {
     if (_selectedSectionIndex == index) return;
     setState(() => _selectedSectionIndex = index);
@@ -1123,7 +1173,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final running = _status['running'] == true;
     final internalGranted = _status['internalStorageGranted'] == true;
     final backgroundGranted = _status['backgroundAccessGranted'] == true;
-    final requiredAccessReady = _statusLoaded && internalGranted;
+    final requiredAccessReady = _statusLoaded && (internalGranted || _discoveredVolumes.any((volume) => volume['selected'] == true));
     final selectedVolumeCount = _discoveredVolumes.where((v) => v['selected'] == true).length;
     final canStart = internalGranted || legacySelected || selectedVolumeCount > 0;
     final skippedScanItems = (_mediaScanStatus['skipped'] as num?)?.toInt() ?? 0;
@@ -1256,7 +1306,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         icon: Icons.public_rounded,
         title: 'Remote access and connection',
         subtitle: 'Open tunnel configuration, connection mode and tunnel status.',
-        onTap: () => _selectHostSection(2),
+        onTap: () { _selectHostSection(2); _selectService(4); },
       ),
     ];
     final supportSettingsSections = <Widget>[
@@ -1347,8 +1397,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             busy: _aiModelsBusy,
             error: _aiModelsError,
             onRefresh: _refreshAiModels,
-            onImport: _importAiModel,
-            onDownload: _downloadAiModel,
+            onImport: _importAiModel,            onDownload: _downloadAiModel,
             onDownloadCatalog: _downloadCatalogAiModel,
             onExport: _exportAiModel,
             onLoad: _loadAiModel,
@@ -1399,6 +1448,80 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         onCopyUrl: _copyCloudflareUrl,
       ),
     ];
+
+    final serviceDashboard = <Widget>[
+      const SizedBox(height: 18),
+      const HostSetupSectionTitle(title: 'Host services', subtitle: 'Choose a service to configure and manage it independently.'),
+      const SizedBox(height: 12),
+      GridView.count(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.04,
+        shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
+        children: [
+          _serviceDestinationCard(icon: Icons.folder_shared_outlined, title: 'File Server', subtitle: 'File sharing and client access',
+            status: running ? 'Running' : 'Stopped', onTap: () => _selectService(0)),
+          _serviceDestinationCard(icon: Icons.perm_media_outlined, title: 'Media Library', subtitle: 'Indexing and media availability',
+            status: _scanningMedia ? 'Indexing' : 'Manage index', onTap: () => _selectService(1)),
+          _serviceDestinationCard(icon: Icons.psychology_alt_outlined, title: 'Local AI', subtitle: 'GGUF models and inference runtime',
+            status: _aiModels.isEmpty ? 'Model manager' : '${_aiModels.length} models', onTap: () => _selectService(2)),
+          _serviceDestinationCard(icon: Icons.storage_rounded, title: 'Storage', subtitle: 'Internal, USB, SD and folder access',
+            status: selectedVolumeCount > 0 ? '$selectedVolumeCount volume(s) ready' : (internalGranted ? 'Internal storage ready' : 'Access setup'),
+            onTap: () => _selectService(3)),
+          _serviceDestinationCard(icon: Icons.public_rounded, title: 'Remote Access', subtitle: 'Cloudflare and private network access',
+            status: _cloudflareStatus['state']?.toString() ?? 'Not connected', onTap: () => _selectService(4)),
+          _serviceDestinationCard(icon: Icons.hub_outlined, title: 'MCP Integration', subtitle: 'Pair compatible clients and manage scopes',
+            status: _mcpServerEnabled ? 'Enabled' : 'Optional integration', onTap: () => _selectService(5)),
+        ],
+      ),
+    ];
+
+    List<Widget> serviceDetailSections() {
+      switch (_selectedServiceIndex) {
+        case 0: return [...serviceSections];
+        case 1: return [
+          const SizedBox(height: 18),
+          const HostSetupSectionTitle(title: 'Media Library', subtitle: 'Index photos, videos, music and searchable files.'),
+          const SizedBox(height: 10),
+          HostMediaScanCard(status: _mediaScanStatus, scanning: _scanningMedia, skippedItems: skippedScanItems,
+            completedAt: completedScanAt, busy: _busy, onScan: _scanMediaAndFiles),
+        ];
+        case 2: return [
+          const SizedBox(height: 18),
+          const HostSetupSectionTitle(title: 'Local AI', subtitle: 'Manage GGUF models and the on-device inference runtime.'),
+          const SizedBox(height: 10),
+          HostAiModelManagerCard(models: _aiModels, runtime: _aiRuntime, busy: _aiModelsBusy, error: _aiModelsError,
+            onRefresh: _refreshAiModels, onImport: _importAiModel, onDownload: _downloadAiModel,
+            onDownloadCatalog: _downloadCatalogAiModel, onExport: _exportAiModel, onLoad: _loadAiModel, onUnload: _unloadAiModel),
+        ];
+        case 3: return [
+          const SizedBox(height: 18),
+          HostStorageOverviewCard(internalAccessGranted: internalGranted, modelDirectory: _aiModelDirectory,
+            models: _aiModels, modelInventoryLoaded: _aiModelInventoryLoaded, onCopyPath: _copyAiModelsPath,
+            onOpenAiServices: () => _selectService(2)),
+          const SizedBox(height: 20),
+          HostExternalStorageSection(volumes: _discoveredVolumes, selectedVolumeCount: selectedVolumeCount,
+            detectedVolumeCount: detectedVolumeCount, busy: _busy, refreshing: _refreshingStorage,
+            onRefresh: _refreshStorage, onChooseFolder: _chooseStorageFolder, onSelectVolume: _select),
+        ];
+        case 4: return [...cloudflareSections];
+        case 5: return [
+          const SizedBox(height: 18),
+          const HostSetupSectionTitle(title: 'MCP Integration',
+            subtitle: 'Connect any MCP-compatible client. This is not limited to a particular AI provider.'),
+          const SizedBox(height: 10),
+          HostMcpClientsCard(clients: _mcpClients, busy: _mcpClientsBusy, error: _mcpClientsError,
+            serverEnabled: _mcpServerEnabled,
+            serverAddresses: (_mcpServerStatus['tailscaleAddresses'] as List<dynamic>? ?? const [])
+              .map((address) => address.toString()).where((address) => address.isNotEmpty).toList(growable: false),
+            serverBusy: _mcpServerBusy, serverError: _mcpServerError, onServerEnabledChanged: _setMcpServerEnabled,
+            onRefresh: _refreshMcpClients, onPair: _pairMcpClient, onRotate: _rotateMcpClient, onRevoke: _revokeMcpClient),
+          const SizedBox(height: 20),
+          const HostSetupSectionTitle(title: 'Backend bridge', subtitle: 'Authentication for the Termux backend to access Android storage.'),
+          const SizedBox(height: 10),
+          HostBackendBridgeTokenCard(token: _token, statusLoaded: _statusLoaded, obscureToken: _obscureBridgeToken,
+            onToggleVisibility: () => setState(() => _obscureBridgeToken = !_obscureBridgeToken), onCopy: _copyBridgeToken),
+        ];
+        default: return [...serviceDashboard];
+      }
+    }
 
     final setupSections = <Widget>[
       Container(
@@ -1546,7 +1669,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   models: _aiModels,
                   modelInventoryLoaded: _aiModelInventoryLoaded,
                   onCopyPath: _copyAiModelsPath,
-                  onOpenAiServices: () => _selectHostSection(2),
+                  onOpenAiServices: () { _selectHostSection(2); _selectService(2); },
                 ),
                 const SizedBox(height: 12),
                 HostExternalStorageSection(
@@ -1640,7 +1763,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         controller: _sectionPageController,
         onPageChanged: (index) {
           if (_selectedSectionIndex != index) {
-            setState(() => _selectedSectionIndex = index);
+            setState(() { _selectedSectionIndex = index; if (index != 2) _selectedServiceIndex = -1; });
           }
         },
         children: [
@@ -1650,36 +1773,18 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           ]),
           sectionList(layoutContext, 'host-setup', setupSections),
           sectionList(layoutContext, 'host-services', [
-            ...serviceSections,
-            ...mediaSections,
-            const SizedBox(height: 24),
-            const HostSetupSectionTitle(
-              title: 'Remote access',
-              subtitle: 'Connect this Host securely from outside your local network.',
-            ),
-            ...cloudflareSections,
-            ...feedbackSections,
-          ]),
-          sectionList(layoutContext, 'host-storage', [
-            HostStorageOverviewCard(
-              internalAccessGranted: internalGranted,
-              modelDirectory: _aiModelDirectory,
-              models: _aiModels,
-              modelInventoryLoaded: _aiModelInventoryLoaded,
-              onCopyPath: _copyAiModelsPath,
-              onOpenAiServices: () => _selectHostSection(2),
-            ),
-            const SizedBox(height: 24),
-            HostExternalStorageSection(
-              volumes: _discoveredVolumes,
-              selectedVolumeCount: selectedVolumeCount,
-              detectedVolumeCount: detectedVolumeCount,
-              busy: _busy,
-              refreshing: _refreshingStorage,
-              onRefresh: _refreshStorage,
-              onChooseFolder: _chooseStorageFolder,
-              onSelectVolume: _select,
-            ),
+            if (_selectedServiceIndex < 0)
+              ...serviceDashboard
+            else ...[
+              Padding(padding: const EdgeInsets.only(top: 8, bottom: 4),
+                child: Row(children: [
+                  IconButton(tooltip: 'Back to services', onPressed: () => setState(() => _selectedServiceIndex = -1),
+                    icon: const Icon(Icons.arrow_back_rounded)),
+                  const SizedBox(width: 4),
+                  Text('Services', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                ])),
+              ...serviceDetailSections(),
+            ],
             ...feedbackSections,
           ]),
           sectionList(layoutContext, 'host-settings', [
@@ -1713,7 +1818,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                       HostSectionDestination(
                         icon: Icons.dashboard_outlined,
                         selectedIcon: Icons.dashboard_rounded,
-                        label: 'Home',
+                        label: 'Overview',
                         selected: _selectedSectionIndex == 0,
                         onTap: () => _selectHostSection(0),
                       ),
@@ -1725,25 +1830,18 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                         onTap: () => _selectHostSection(1),
                       ),
                       HostSectionDestination(
-                        icon: Icons.apps_outlined,
-                        selectedIcon: Icons.apps_rounded,
+                        icon: Icons.grid_view_outlined,
+                        selectedIcon: Icons.grid_view_rounded,
                         label: 'Services',
                         selected: _selectedSectionIndex == 2,
                         onTap: () => _selectHostSection(2),
                       ),
                       HostSectionDestination(
-                        icon: Icons.storage_outlined,
-                        selectedIcon: Icons.storage_rounded,
-                        label: 'Storage',
-                        selected: _selectedSectionIndex == 3,
-                        onTap: () => _selectHostSection(3),
-                      ),
-                      HostSectionDestination(
                         icon: Icons.settings_outlined,
                         selectedIcon: Icons.settings_rounded,
                         label: 'Settings',
-                        selected: _selectedSectionIndex == 4,
-                        onTap: () => _selectHostSection(4),
+                        selected: _selectedSectionIndex == 3,
+                        onTap: () => _selectHostSection(3),
                       ),
                     ],
                   ),
