@@ -300,3 +300,8 @@ PocketLink is created and developed by **augztn (aka nightx24)**. The project co
 ## Download integrity validation
 
 The host download queue compares the staged file length with the expected HTTP response size before finalizing a download. A prematurely truncated response remains a failed job with its partial file available for a later retry; it is never exposed as a completed file. Instrumentation coverage exercises this case with a deterministic fake transport.
+
+
+### HTTP partial-response validation
+
+The host download queue accepts HTTP 206 responses only when the server supplies a syntactically valid `Content-Range` whose start matches the requested resume offset, whose end is within the declared total, and whose range length matches the response body length when known. Invalid partial responses fail the job and are not finalized. This also prevents a malformed 206 response at byte zero from being mistaken for a complete download. Instrumentation coverage verifies rejection when `Content-Range` is missing.
