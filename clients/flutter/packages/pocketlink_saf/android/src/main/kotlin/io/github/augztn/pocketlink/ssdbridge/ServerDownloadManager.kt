@@ -265,19 +265,27 @@ internal class ServerDownloadManager(
             target.parentFile?.let { if (!it.exists() && !it.mkdirs()) throw IOException("Cannot create download folder") }
             val offset = if (part.exists()) part.length() else 0L
             val partialResponse = result.code == 206
-            val rangeStart = result.header("Content-Range")
-                ?.substringAfter("bytes ")
-                ?.substringBefore('-')
-                ?.toLongOrNull()
-            if (offset > 0 && partialResponse && rangeStart != offset) {
-                part.delete()
-                throw IOException("Download server returned an invalid resume range")
+            val contentRange = result.header("Content-Range")
+            val parsedRange = contentRange?.let {
+                Regex("^bytes (\\d+)-(\\d+)/(\\d+)$").matchEntire(it.trim())
+            }
+            val rangeStart = parsedRange?.groupValues?.get(1)?.toLongOrNull()
+            val rangeEnd = parsedRange?.groupValues?.get(2)?.toLongOrNull()
+            val contentRangeTotal = parsedRange?.groupValues?.get(3)?.toLongOrNull()
+            if (partialResponse) {
+                val validRange = rangeStart == offset &&
+                    rangeEnd != null && contentRangeTotal != null &&
+                    rangeEnd >= offset && contentRangeTotal > rangeEnd &&
+                    (body.contentLength() < 0 || body.contentLength() == rangeEnd - offset + 1)
+                if (!validRange) {
+                    part.delete()
+                    throw IOException("Download server returned an invalid partial content range")
+                }
             }
             val append = offset > 0 && partialResponse
             if (offset > 0 && !partialResponse && !part.delete()) {
                 throw IOException("Cannot restart partial download")
             }
-            val contentRangeTotal = result.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
             synchronized(lock) {
                 job.totalBytes = contentRangeTotal ?: body.contentLength().takeIf { it >= 0 }?.let { it + if (append) offset else 0L }
                 job.downloadedBytes = if (append) offset else 0L
