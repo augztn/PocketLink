@@ -260,13 +260,14 @@ internal class McpTunnelRuntime(
             val response = when (command.commandType) {
                 "jsonrpc" -> {
                     val request = command.jsonrpc ?: return
-                    val result = if (request.toString().toByteArray(Charsets.UTF_8).size > MAX_JSONRPC_REQUEST_BYTES) {
-                        JSONObject()
+                    val tooLarge = request.toString().toByteArray(Charsets.UTF_8).size > MAX_JSONRPC_REQUEST_BYTES
+                    val result = when {
+                        tooLarge && !request.has("id") -> null
+                        tooLarge -> JSONObject()
                             .put("jsonrpc", "2.0")
                             .put("id", request.opt("id") ?: JSONObject.NULL)
                             .put("error", JSONObject().put("code", -32600).put("message", "Request too large"))
-                    } else {
-                        apiServer.handleMcpTunnelRequest(
+                        else -> apiServer.handleMcpTunnelRequest(
                             request,
                             clientId = "openai-secure-tunnel",
                             scopes = setOf("read")
@@ -274,9 +275,8 @@ internal class McpTunnelRuntime(
                     }
                     if (isExpired(deadline)) return
                     when {
+                        tooLarge && result != null -> McpTunnelProtocol.response(command, result, 413, "jsonrpc_response")
                         result == null -> McpTunnelProtocol.response(command, null, 202, "notify_ack")
-                        result.has("error") && result.optJSONObject("error")?.optString("message") == "Request too large" ->
-                            McpTunnelProtocol.response(command, result, 413, "jsonrpc_response")
                         else -> McpTunnelProtocol.response(command, result, 200, "jsonrpc_response")
                     }
                 }
