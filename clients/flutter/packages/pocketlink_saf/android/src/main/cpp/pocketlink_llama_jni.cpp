@@ -113,8 +113,8 @@ Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeLoad(
 
     llama_context_params context_params = llama_context_default_params();
     context_params.n_ctx = static_cast<uint32_t>(context_size);
-    context_params.n_batch = std::min<uint32_t>(256, static_cast<uint32_t>(context_size));
-    context_params.n_ubatch = context_params.n_batch;
+    context_params.n_batch = static_cast<uint32_t>(context_size);
+    context_params.n_ubatch = std::min<uint32_t>(256, static_cast<uint32_t>(context_size));
     context_params.n_threads = thread_count;
     context_params.n_threads_batch = thread_count;
     context_params.offload_kqv = false;
@@ -203,6 +203,10 @@ Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeGenerate(
         return nullptr;
     }
     prompt_tokens.resize(static_cast<size_t>(token_count));
+    if (token_count >= static_cast<int32_t>(llama_n_ctx(g_context))) {
+        throw_java(env, "The prompt exceeds the loaded model context window.");
+        return nullptr;
+    }
 
     llama_memory_clear(llama_get_memory(g_context), true);
     llama_sampler_chain_params sampler_params = llama_sampler_chain_default_params();
