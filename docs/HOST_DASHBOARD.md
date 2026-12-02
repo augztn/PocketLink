@@ -17,7 +17,7 @@ Server Setup is the first card inside Services, not a separate bottom-navigation
 
 1. **Storage & Permissions:** Android all-files access, recommended background-activity exemption, storage readiness and a shortcut to Services → Storage for internal, USB, SD and SAF volume management.
 2. **Security & Authentication:** native server password setup/update. The native API supports a password verifier, not a configurable username; no username field is fabricated.
-3. **Server Control:** existing file-service start/stop controls and the device-boot auto-start preference.
+3. **Server Control:** existing file-service start/stop controls. The device-boot auto-start preference remains in Settings → General to avoid duplicate controls.
 4. **Network & Remote Access:** optional shortcut to Services → Remote Access. Cloudflare configuration remains in one place; existing Tailscale/private-network behavior is unchanged.
 5. **MCP & Integrations:** optional shortcut to Services → MCP Integration for provider-neutral MCP server configuration, external client pairing and access scopes.
 
