@@ -13,6 +13,7 @@ import 'widgets/host_server_password_card.dart';
 import 'widgets/host_cloudflare_tunnel_card.dart';
 import 'widgets/host_backend_bridge_token_card.dart';
 import 'widgets/host_storage_service_card.dart';
+import 'widgets/host_ai_model_manager_card.dart';
 import 'widgets/host_setup_section_title.dart';
 import 'widgets/host_device_permissions_card.dart';
 import 'widgets/host_status_card.dart';
@@ -65,6 +66,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _watchingMediaScan = false;
   Map<String, dynamic> _mediaScanStatus = const {};
   List<Map<String, dynamic>> _discoveredVolumes = const [];
+  List<Map<String, dynamic>> _aiModels = const [];
+  bool _aiModelsBusy = false;
+  String? _aiModelsError;
 
   @override
   void initState() {
@@ -72,11 +76,15 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     WidgetsBinding.instance.addObserver(this);
     _channel.setMethodCallHandler(_onNativeEvent);
     _refresh();
+    _refreshAiModels();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh();
+    if (state == AppLifecycleState.resumed) {
+      _refresh();
+      _refreshAiModels();
+    }
   }
 
   Future<void> _onNativeEvent(MethodCall call) async {
@@ -90,6 +98,64 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       });
     } else if (call.method == 'selectionCancelled') {
       setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _refreshAiModels() async {
+    try {
+      final raw = await _channel.invokeMethod<String>('aiModelsList');
+      if (!mounted || raw == null) return;
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final items = (decoded['items'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+      setState(() {
+        _aiModels = items;
+        _aiModelsError = null;
+      });
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not read the Host AI model directory.');
+    } on FormatException {
+      if (mounted) setState(() => _aiModelsError = 'The Host returned an invalid AI model inventory.');
+    }
+  }
+
+  Future<void> _importAiModel() async {
+    if (_aiModelsBusy) return;
+    setState(() { _aiModelsBusy = true; _aiModelsError = null; });
+    try {
+      final imported = await _channel.invokeMapMethod<String, dynamic>('aiModelImport');
+      if (imported != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Imported ${imported['name']}'), behavior: SnackBarBehavior.floating),
+        );
+      }
+      await _refreshAiModels();
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not import the selected GGUF model.');
+    } finally {
+      if (mounted) setState(() => _aiModelsBusy = false);
+    }
+  }
+
+  Future<void> _exportAiModel(String filename) async {
+    if (_aiModelsBusy) return;
+    setState(() { _aiModelsBusy = true; _aiModelsError = null; });
+    try {
+      final exported = await _channel.invokeMapMethod<String, dynamic>(
+        'aiModelExport',
+        {'filename': filename},
+      );
+      if (exported != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Saved ${exported['name']}'), behavior: SnackBarBehavior.floating),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not export the selected GGUF model.');
+    } finally {
+      if (mounted) setState(() => _aiModelsBusy = false);
     }
   }
 
@@ -718,6 +784,14 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         busy: _busy,
         onStart: _start,
         onStop: _stop,
+      ),
+      HostAiModelManagerCard(
+        models: _aiModels,
+        busy: _aiModelsBusy,
+        error: _aiModelsError,
+        onRefresh: _refreshAiModels,
+        onImport: _importAiModel,
+        onExport: _exportAiModel,
       ),
     ];
     final mediaSections = <Widget>[
