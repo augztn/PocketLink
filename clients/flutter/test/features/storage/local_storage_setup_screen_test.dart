@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart' as flutter_material;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketlink_client/features/storage/local_storage_setup_screen.dart';
@@ -176,7 +177,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      const MaterialApp(home: LocalStorageSetupScreen()),
+      const flutter_material.MaterialApp(home: LocalStorageSetupScreen()),
     );
     await tester.pumpAndSettle();
 
