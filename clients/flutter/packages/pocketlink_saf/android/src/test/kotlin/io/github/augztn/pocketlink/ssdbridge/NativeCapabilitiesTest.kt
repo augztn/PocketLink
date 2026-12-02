@@ -26,6 +26,7 @@ class NativeCapabilitiesTest {
                 "media.index",
                 "downloads.host",
                 "ai.models",
+                "mcp.gateway",
                 "system.telemetry",
                 "diagnostics.browser"
             ),
