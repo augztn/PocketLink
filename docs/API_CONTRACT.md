@@ -121,6 +121,16 @@ PocketLink does not impose an application-level upload or download size limit. A
 - The host rejects non-HTTP(S) URLs, embedded URL credentials, local/private IP addresses, and redirects to those addresses to reduce server-side request forgery risk.
 - URL downloads are not size-limited by PocketLink. Available storage, origin behavior, Android lifecycle and network stability still apply.
 
+## Host download diagnostics
+
+The persistent host-side download queue records lifecycle events in the native diagnostic journal:
+
+- `queued`, `started`, `paused`, `resumed`, `cancelled`, `removed`, `completed`, and `failed` events use category `transfer` and component `server_downloads`.
+- Events include a job correlation ID and safe status/progress counters where available.
+- Interrupted jobs recovered after host startup produce a recovery event with the number of jobs re-queued.
+- Source URLs, filenames, destination paths, credentials, and exception messages are not included in these lifecycle events.
+- Progress is persisted by the queue; diagnostics intentionally do not emit per-chunk or per-second progress events.
+
 ## Original media and byte ranges
 
 - Internal downloads and streams return the source file bytes without transcoding or recompression.
