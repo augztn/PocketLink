@@ -197,9 +197,12 @@ internal class NativeApiServer(
         McpClientIdentityStore(context)
     }
     private val mcpHttpEndpoint by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        McpHttpEndpoint(McpBearerAuthenticator(mcpClientIdentityStore)) { request, principal ->
-            mcpGateway.handle(request, principal.clientId, principal.scopes)
-        }
+        McpHttpEndpoint(
+            authenticator = McpBearerAuthenticator(mcpClientIdentityStore),
+            dispatch = { request, principal ->
+                mcpGateway.handle(request, principal.clientId, principal.scopes)
+            }
+        )
     }
 
     /** In-process Flutter bridge; this entry point exposes only the read-only tool registry. */
