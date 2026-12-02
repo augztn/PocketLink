@@ -1,0 +1,167 @@
+import 'package:material_ui/material_ui.dart';
+
+class HostAiModelManagerCard extends StatelessWidget {
+  const HostAiModelManagerCard({
+    required this.models,
+    required this.busy,
+    required this.error,
+    required this.onRefresh,
+    required this.onImport,
+    required this.onExport,
+    super.key,
+  });
+
+  final List<Map<String, dynamic>> models;
+  final bool busy;
+  final String? error;
+  final VoidCallback onRefresh;
+  final VoidCallback onImport;
+  final ValueChanged<String> onExport;
+
+  String _formatBytes(dynamic value) {
+    final bytes = value is num ? value.toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(Icons.psychology_alt_outlined, color: colors.onPrimaryContainer),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Local AI models', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(
+                      'GGUF files shared by the Host and other compatible apps.',
+                      style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.35),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Refresh models',
+                onPressed: busy ? null : onRefresh,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Text(
+              'Internal storage / PocketLink / AI Models',
+              style: TextStyle(fontSize: 12, fontFamily: 'monospace'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (models.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                'No GGUF models found. Import a model file to make it available in this shared folder.',
+                style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant),
+              ),
+            )
+          else
+            ...models.map((model) {
+              final name = model['name']?.toString() ?? 'Unknown model';
+              final valid = model['valid_gguf'] == true;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.memory_rounded, color: valid ? colors.primary : colors.error),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                            const SizedBox(height: 3),
+                            Text(
+                              '${_formatBytes(model['size_bytes'])} · ${valid ? 'GGUF verified' : 'Invalid GGUF header'}',
+                              style: theme.textTheme.bodySmall?.copyWith(color: valid ? colors.onSurfaceVariant : colors.error),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Export model',
+                        onPressed: busy || !valid ? null : () => onExport(name),
+                        icon: const Icon(Icons.ios_share_rounded),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          if (error != null) ...[
+            const SizedBox(height: 6),
+            Text(error!, style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
+          ],
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: busy ? null : onImport,
+              icon: busy
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.file_download_outlined),
+              label: Text(busy ? 'Working…' : 'Import GGUF model'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            'Imports are validated and never overwrite an existing model. Export saves a separate copy; the original stays in this folder.',
+            style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.35),
+          ),
+        ],
+      ),
+    );
+  }
+}
