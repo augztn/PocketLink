@@ -23,6 +23,13 @@ internal object NativeCapabilities {
         )
         capability(
             capabilities,
+            id = "modules.inventory",
+            title = "Built-in module inventory",
+            operations = listOf("GET /api/modules"),
+            note = "Inventory is read-only for core services; module-specific settings remain managed by their existing APIs."
+        )
+        capability(
+            capabilities,
             id = "storage.internal",
             title = "Internal storage",
             operations = listOf(
