@@ -117,6 +117,7 @@ internal object NativeCapabilities {
         return JSONObject()
             .put("schema_version", SCHEMA_VERSION)
             .put("api_base_path", "/api")
+            .put("openai_compatible_api_base_path", "/v1")
             .put("api_versioning", "legacy-unversioned")
             .put("capabilities", capabilities)
     }
