@@ -75,7 +75,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final overviewScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey<String>('host-overview')),
+      of: find.byKey(const PageStorageKey<String>('host-settings')),
       matching: find.byType(Scrollable),
     );
     await tester.scrollUntilVisible(
@@ -145,10 +145,10 @@ void main() {
       const MaterialApp(home: LocalStorageSetupScreen()),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Device'));
+    await tester.tap(find.text('Storage'));
     await tester.pumpAndSettle();
 
-    // Keep the complete Device page in the test viewport. The production
+    // Keep the complete Storage page in the test viewport. The production
     // ListView remains lazy; a tall viewport avoids coupling this test to
     // nested Scrollable implementation details.
     tester.view.physicalSize = const Size(1200, 4000);
@@ -170,9 +170,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Overview'), findsOneWidget);
-    expect(find.text('Device'), findsOneWidget);
-    expect(find.text('Security'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Services'), findsOneWidget);
+    expect(find.text('Network'), findsOneWidget);
+    expect(find.text('Storage'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Host PocketLink on this device'), findsOneWidget);
     expect(find.text('Host readiness'), findsOneWidget);
     expect(find.text('Android storage bridge'), findsOneWidget);
@@ -195,42 +197,40 @@ void main() {
     expect(find.byTooltip('Refresh host status'), findsOneWidget);
     expect(find.text('Layout'), findsNothing);
     expect(find.text('Device permissions'), findsNothing);
-    expect(find.text('Storage'), findsNothing);
+    expect(find.text('USB / External Storage'), findsNothing);
 
-    await tester.tap(find.text('Device'));
+    await tester.tap(find.text('Storage'));
     await tester.pumpAndSettle();
     expect(find.text('Device permissions'), findsOneWidget);
     expect(find.text('USB / External Storage'), findsOneWidget);
 
-    await tester.tap(find.text('Security'));
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Native server password'), findsOneWidget);
     expect(find.text('Backend bridge token'), findsOneWidget);
     expect(find.text('test-token'), findsNothing);
-    final securityScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey<String>('host-security')),
+    final settingsScrollable = find.descendant(
+      of: find.byKey(const PageStorageKey<String>('host-settings')),
       matching: find.byType(Scrollable),
     ).first;
     await tester.scrollUntilVisible(
-      find.text('Cloudflare remote access'),
-      280,
-      scrollable: securityScrollable,
-    );
-    expect(find.text('Cloudflare remote access'), findsOneWidget);
-    expect(find.text('Permanent Connect'), findsOneWidget);
-    expect(find.text('Quick Connect'), findsOneWidget);
-    await tester.scrollUntilVisible(
       find.byTooltip('Show bridge token'),
       280,
-      scrollable: securityScrollable,
+      scrollable: settingsScrollable,
     );
     await tester.tap(find.byTooltip('Show bridge token'));
     await tester.pumpAndSettle();
     expect(find.text('test-token'), findsOneWidget);
     expect(find.text('Device permissions'), findsNothing);
+
+    await tester.tap(find.text('Network'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cloudflare remote access'), findsOneWidget);
+    expect(find.text('Permanent Connect'), findsOneWidget);
+    expect(find.text('Quick Connect'), findsOneWidget);
   });
 
-  testWidgets('Host glass dock stays bottom anchored and Home is in the menu',
+  testWidgets('Host five-tab glass dock stays bottom anchored',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: LocalStorageSetupScreen()),
