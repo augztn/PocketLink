@@ -1525,18 +1525,13 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         subtitle: Text(running && apiRunning ? 'Server is running' : 'Server is stopped or not ready'),
         children: [Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: Column(children: [
-            HostStorageServiceCard(running: running, canStart: canStart, busy: _busy, onStart: _start, onStop: _stop),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.restart_alt_rounded),
-              title: const Text('Start server on device boot'),
-              subtitle: const Text('Automatically start PocketLink after this phone restarts. Android or battery settings may restrict background startup.'),
-              value: _autoStartOnBoot,
-              onChanged: _statusLoaded && !_busy ? _setAutoStartOnBoot : null,
-            ),
-          ]),
+          child: HostStorageServiceCard(
+            running: running,
+            canStart: canStart,
+            busy: _busy,
+            onStart: _start,
+            onStop: _stop,
+          ),
         )],
       ),
       ExpansionTile(
