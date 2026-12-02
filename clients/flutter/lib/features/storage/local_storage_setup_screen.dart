@@ -958,7 +958,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         onSave: _saveServerPassword,
       ),
     ];
-    final settingsLinks = <Widget>[
+    final networkSettingsSections = <Widget>[
       const SizedBox(height: 24),
       const HostSetupSectionTitle(
         title: 'Network & Remote Access',
@@ -972,6 +972,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         subtitle: 'Open tunnel configuration, connection mode and tunnel status.',
         onTap: () => _selectHostSection(1),
       ),
+    ];
+    final supportSettingsSections = <Widget>[
       const SizedBox(height: 24),
       const HostSetupSectionTitle(
         title: 'Diagnostics & Logs',
@@ -1206,9 +1208,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           ]),
           sectionList(layoutContext, 'host-settings', [
             ...settingsSections,
+            ...networkSettingsSections,
             ...securitySections,
             ...tokenSections,
-            ...settingsLinks,
+            ...supportSettingsSections,
             ...feedbackSections,
           ]),
         ],
