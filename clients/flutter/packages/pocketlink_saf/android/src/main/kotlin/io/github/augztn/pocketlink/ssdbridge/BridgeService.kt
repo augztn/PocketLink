@@ -21,7 +21,9 @@ class BridgeService : Service() {
     private var apiServer: NativeApiServer? = null
     private var cloudflareTunnel: CloudflareEdgeTunnel? = null
     private var storageReceiverRegistered = false
+    private var startupRetryAttempt = 0
     private val scanHandler = Handler(Looper.getMainLooper())
+    private val startupRetry = Runnable { startHostComponents() }
     private val scanCheck = object : Runnable {
         override fun run() {
             apiServer?.runScheduledMediaScanCheck()
@@ -79,11 +81,21 @@ class BridgeService : Service() {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
         startForeground(8765, notification)
+        startHostComponents()
+    }
 
+    /**
+     * Starts the existing listeners from persisted configuration. Transient
+     * listener failures are retried in-place while the foreground service stays
+     * alive; missing configuration is not retried.
+     */
+    private fun startHostComponents() {
+        var configuredServer = false
         try {
             val prefs = getSharedPreferences("ssd-bridge", MODE_PRIVATE)
             val token = prefs.getString("token", null).orEmpty()
             if (token.isNotBlank()) {
+                configuredServer = true
                 bridgeServer = SafHttpServer(this, token).also { it.start() }
                 bridgeRunning = true
                 NativeDiagnostics.record(
@@ -96,6 +108,7 @@ class BridgeService : Service() {
 
             val credentials = ServerCredentials(this)
             if (credentials.isConfigured()) {
+                configuredServer = true
                 apiServer = NativeApiServer(this, credentials).also {
                     it.start()
                     activeApiServer = it
@@ -137,6 +150,7 @@ class BridgeService : Service() {
             check(bridgeRunning || apiRunning) {
                 "Set a native server password or configure USB storage before starting PocketLink."
             }
+            startupRetryAttempt = 0
             lastError = null
             isRunning = true
             NativeDiagnostics.record(
@@ -159,8 +173,38 @@ class BridgeService : Service() {
             )
             stopServers()
             lastError = error.message ?: "Could not start the PocketLink service."
-            stopForegroundCompat()
-            stopSelf()
+
+            val nextAttempt = startupRetryAttempt + 1
+            val delayMs = if (configuredServer) {
+                HostStartupRetryPolicy.delayForRetry(nextAttempt)
+            } else {
+                null
+            }
+            if (delayMs != null) {
+                startupRetryAttempt = nextAttempt
+                NativeDiagnostics.record(
+                    level = "WARN",
+                    category = "lifecycle",
+                    component = "bridge_service",
+                    message = "Scheduling host startup recovery",
+                    fields = mapOf(
+                        "retry_attempt" to nextAttempt,
+                        "retry_limit" to HostStartupRetryPolicy.MAX_RETRIES,
+                        "retry_delay_ms" to delayMs
+                    )
+                )
+                scanHandler.postDelayed(startupRetry, delayMs)
+            } else {
+                NativeDiagnostics.record(
+                    level = "ERROR",
+                    category = "lifecycle",
+                    component = "bridge_service",
+                    message = "Host startup recovery exhausted or configuration missing",
+                    fields = mapOf("retry_attempts" to startupRetryAttempt)
+                )
+                stopForegroundCompat()
+                stopSelf()
+            }
         }
     }
 
@@ -175,16 +219,17 @@ class BridgeService : Service() {
             component = "bridge_service",
             message = "Native host service stopping"
         )
-        scanHandler.removeCallbacks(scanCheck)
-        if (storageReceiverRegistered) {
-            runCatching { unregisterReceiver(storageReceiver) }
-            storageReceiverRegistered = false
-        }
+        scanHandler.removeCallbacks(startupRetry)
         stopServers()
         super.onDestroy()
     }
 
     private fun stopServers() {
+        scanHandler.removeCallbacks(scanCheck)
+        if (storageReceiverRegistered) {
+            runCatching { unregisterReceiver(storageReceiver) }
+            storageReceiverRegistered = false
+        }
         cloudflareTunnel?.stop()
         cloudflareTunnel = null
         try { apiServer?.stop() } catch (_: Exception) { }
