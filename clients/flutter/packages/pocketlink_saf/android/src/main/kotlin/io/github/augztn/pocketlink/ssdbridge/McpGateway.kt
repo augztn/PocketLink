@@ -7,9 +7,17 @@ import org.json.JSONObject
 /** Shared, transport-independent MCP tool registry and JSON-RPC dispatcher. */
 internal class McpGateway(
     private val tools: List<Tool>,
-    private val approvals: McpApprovalCoordinator? = null
+    private val approvals: McpApprovalCoordinator? = null,
+    private val audit: (AuditEvent) -> Unit = {}
 ) {
     internal enum class Risk { READ_ONLY, SENSITIVE, DESTRUCTIVE }
+
+    internal data class AuditEvent(
+        val toolName: String?,
+        val risk: Risk?,
+        val clientAuthenticated: Boolean,
+        val outcome: String
+    )
 
     internal data class Tool(
         val name: String,
@@ -95,6 +103,26 @@ internal class McpGateway(
     }
 
     private fun callTool(id: Any?, params: JSONObject, clientId: String?, scopes: Set<String>): JSONObject {
+        val requestedName = params.opt("name") as? String
+        val registeredTool = requestedName?.let(toolsByName::get)
+        val response = executeTool(id, params, clientId, scopes)
+        val outcome = when {
+            response.has("error") -> "rejected"
+            response.optJSONObject("result")?.optBoolean("isError") == true -> "failed"
+            else -> "succeeded"
+        }
+        runCatching {
+            audit(AuditEvent(
+                toolName = requestedName?.takeIf { it.matches(Regex("[a-z][a-z0-9_]{1,63}")) },
+                risk = registeredTool?.risk,
+                clientAuthenticated = !clientId.isNullOrBlank(),
+                outcome = outcome
+            ))
+        }
+        return response
+    }
+
+    private fun executeTool(id: Any?, params: JSONObject, clientId: String?, scopes: Set<String>): JSONObject {
         val name = params.opt("name") as? String
             ?: return errorResponse(id ?: JSONObject.NULL, -32602, "Tool name is required")
         val tool = toolsByName[name]
