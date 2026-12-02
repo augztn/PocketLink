@@ -27,6 +27,10 @@ This is the shared protocol/tool layer and internal Flutter bridge, not yet a re
 
 The OpenAI Secure MCP Tunnel is a transport, not an identity or consent system. The official tunnel-client currently documents supported release artifacts for Linux, macOS, and Windows, not Android. It also offers a Go SDK for in-process embedding, but the upstream module currently requires Go 1.26.2 and does not document an Android/mobile build target. A PocketLink Android build therefore needs a separately validated Android Go/NDK embedding strategy (or a supported companion-host arrangement) before this transport can be shipped. Do not download and execute an arbitrary Linux ARM64 binary on Android or assume Android compatibility from ARM64 alone. See the [upstream tunnel-client](https://github.com/openai/tunnel-client) and [Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). The existing Cloudflare tunnel must not proxy /mcp by default. The remote tunnel is not implemented or enabled in this branch yet. A tunnel ID and runtime API key are also required at deployment time; they must be supplied through secure local configuration, never committed. No claim of ChatGPT connectivity is made until an end-to-end authenticated tunnel test passes.
 
+## ChatGPT connector availability
+
+The remote tunnel and the ChatGPT connector are separate prerequisites. Current OpenAI Help Center guidance lists custom MCP connections and full MCP support for Business and Enterprise/Edu on ChatGPT web, and states that custom MCP connections are not available on mobile. A running PocketLink tunnel alone does not grant ChatGPT connector access. Re-check the current [ChatGPT custom MCP requirements](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) before deployment. The current Free account cannot be assumed to attach a custom MCP server directly.
+
 ## Planned tool groups
 
 Initial read-only candidates, enabled only when backed by real native APIs:
