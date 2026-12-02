@@ -15,6 +15,7 @@ class NativeCapabilitiesTest {
 
         assertEquals(1, manifest.getInt("schema_version"))
         assertEquals("/api", manifest.getString("api_base_path"))
+        assertEquals("/v1", manifest.getString("openai_compatible_api_base_path"))
         assertEquals("legacy-unversioned", manifest.getString("api_versioning"))
         assertEquals(
             listOf(
@@ -24,6 +25,7 @@ class NativeCapabilitiesTest {
                 "media.metadata",
                 "media.index",
                 "downloads.host",
+                "ai.models",
                 "system.telemetry",
                 "diagnostics.browser"
             ),
@@ -34,6 +36,18 @@ class NativeCapabilitiesTest {
             capability.getBoolean("available") &&
                 capability.getJSONArray("operations").length() > 0
         })
+    }
+
+    @Test
+    fun manifestAdvertisesHostLocalAiChatEndpoints() {
+        val capabilities = NativeCapabilities.manifest().getJSONArray("capabilities")
+        val ai = (0 until capabilities.length())
+            .map { capabilities.getJSONObject(it) }
+            .single { it.getString("id") == "ai.models" }
+        val operations = ai.getJSONArray("operations").toString()
+
+        assertTrue(operations.contains("GET /v1/models"))
+        assertTrue(operations.contains("POST /v1/chat/completions"))
     }
 
     @Test
