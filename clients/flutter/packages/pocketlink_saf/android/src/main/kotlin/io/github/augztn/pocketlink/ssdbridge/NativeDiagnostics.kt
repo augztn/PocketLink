@@ -160,11 +160,11 @@ internal object NativeDiagnostics {
     }
 
     private val SENSITIVE_KEY = Regex(
-        "(^|_)(password|passwd|authorization|token|secret|api_key|username|user|login|cookie|host|hostname|address|server)(_|$)",
+        "(^|_)(password|passwd|authorization|token|secret|api_key|username|user|login|cookie|url|host|hostname|address|server)(_|$)",
         RegexOption.IGNORE_CASE
     )
     private val PRIVATE_PATH_KEY = Regex(
-        "(^|_)(path|filename|directory|folder|uri)(_|$)",
+        "(^|_)(path|file_?name|directory|folder|uri)(_|$)",
         RegexOption.IGNORE_CASE
     )
 
