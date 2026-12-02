@@ -27,7 +27,7 @@ internal class ServerDownloadManager(
     context: Context,
     private val root: () -> File,
     private val markMediaIndexDirty: () -> Unit,
-    httpClient: OkHttpClient? = null
+    callFactory: okhttp3.Call.Factory? = null
 ) : AutoCloseable {
     private data class Job(
         val id: String,
@@ -50,7 +50,7 @@ internal class ServerDownloadManager(
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "PocketLink-server-downloads").apply { isDaemon = true }
     }
-    private val client = httpClient ?: OkHttpClient.Builder()
+    private val client = OkHttpClient.Builder()
         .dns(ValidatingDns)
         .followRedirects(false)
         .followSslRedirects(false)
@@ -59,6 +59,7 @@ internal class ServerDownloadManager(
         .writeTimeout(20, TimeUnit.SECONDS)
         .callTimeout(0, TimeUnit.MILLISECONDS)
         .build()
+    private val callFactory = callFactory ?: client
     @Volatile private var activeCall: okhttp3.Call? = null
     @Volatile private var started = false
     @Volatile private var closed = false
@@ -226,7 +227,7 @@ internal class ServerDownloadManager(
                 val currentPart = job.destinationPath?.let { File("$it.part") }
                 val offset = currentPart?.takeIf { it.isFile }?.length() ?: 0L
                 if (offset > 0) requestBuilder.header("Range", "bytes=$offset-")
-                call = client.newCall(requestBuilder.build())
+                call = callFactory.newCall(requestBuilder.build())
                 activeCall = call
                 response = call.execute()
                 if (response!!.code in 300..399) {
