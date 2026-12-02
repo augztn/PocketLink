@@ -1171,9 +1171,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final running = _status['running'] == true;
     final internalGranted = _status['internalStorageGranted'] == true;
     final backgroundGranted = _status['backgroundAccessGranted'] == true;
+    final selectedVolumeCount = _discoveredVolumes.where((v) => v['selected'] == true).length;
     final storageAccessReady = internalGranted || selectedVolumeCount > 0;
     final requiredAccessReady = _statusLoaded && storageAccessReady;
-    final selectedVolumeCount = _discoveredVolumes.where((v) => v['selected'] == true).length;
     final canStart = internalGranted || legacySelected || selectedVolumeCount > 0;
     final skippedScanItems = (_mediaScanStatus['skipped'] as num?)?.toInt() ?? 0;
     final completedScanAt = _formatScanTimestamp(_mediaScanStatus['last_completed_at']);
@@ -1457,7 +1457,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               running && apiRunning && _serverPasswordConfigured && storageAccessReady
                   ? Icons.check_circle_rounded
                   : Icons.tune_rounded,
-              color: running && apiRunning && _serverPasswordConfigured && internalGranted
+              color: running && apiRunning && _serverPasswordConfigured && storageAccessReady
                   ? Theme.of(context).colorScheme.primary
                   : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -1529,8 +1529,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         subtitle: Text(
           !_statusLoaded
               ? 'Checking Android access'
-              : internalGranted
-                  ? 'Required storage access granted'
+              : storageAccessReady
+                  ? 'An approved storage location is ready'
                   : 'Storage access required',
         ),
         children: [
@@ -1707,8 +1707,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           sectionList(layoutContext, 'host-settings', [
             ...settingsSections,
             ...networkSettingsSections,
-            ...securitySections,
-            ...tokenSections,
             ...supportSettingsSections,
             ...feedbackSections,
           ]),
