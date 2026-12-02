@@ -112,6 +112,32 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
+    fun truncatedResponseIsFailedAndPartialFileIsNotFinalized() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val payload = ByteArray(64 * 1024) { (it % 241).toByte() }
+        val transport = ControlledCallFactory(
+            payload = payload,
+            truncateAfterBytes = 4096,
+            holdFirstResponse = false
+        )
+        val manager = manager(context, root, transport)
+        manager.start()
+        try {
+            val id = manager.enqueue(
+                "https://pocketlink.test/truncated.bin", "Downloads/truncated", "truncated.bin"
+            ).getString("id")
+            awaitStatus(manager, id, "failed")
+            val destination = awaitDestination(manager, id)
+            assertTrue("Truncated download was incorrectly finalized", !File(destination).exists())
+            assertEquals(4096L, File("$destination.part").length())
+            assertTrue(findJob(manager, id).optString("error").contains("expected file size"))
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
     fun cancellationDoesNotFinalizePartialDownload() {
         val context = isolatedContext()
         val root = testRoot(context)
@@ -196,7 +222,11 @@ class ServerDownloadManagerIntegrationTest {
      * the first response after 1 KiB so pause, cancel and host shutdown are
      * exercised without depending on emulator networking or cleartext policy.
      */
-    private class ControlledCallFactory(private val payload: ByteArray) : Call.Factory {
+    private class ControlledCallFactory(
+        private val payload: ByteArray,
+        private val truncateAfterBytes: Int = payload.size,
+        private val holdFirstResponse: Boolean = true
+    ) : Call.Factory {
         private val requestCount = AtomicInteger(0)
         val firstChunkSent = CountDownLatch(1)
         val rangeHeaders = CopyOnWriteArrayList<String?>()
@@ -210,7 +240,8 @@ class ServerDownloadManagerIntegrationTest {
                 request = request,
                 payload = payload,
                 start = start,
-                pauseAfterFirstChunk = index == 0 && start == 0,
+                pauseAfterFirstChunk = holdFirstResponse && index == 0 && start == 0,
+                endAt = minOf(payload.size, truncateAfterBytes),
                 firstChunkSent = firstChunkSent
             )
         }
@@ -221,6 +252,7 @@ class ServerDownloadManagerIntegrationTest {
         private val payload: ByteArray,
         private val start: Int,
         private val pauseAfterFirstChunk: Boolean,
+        private val endAt: Int,
         private val firstChunkSent: CountDownLatch
     ) : Call {
         private val cancelled = AtomicBoolean(false)
@@ -237,6 +269,7 @@ class ServerDownloadManagerIntegrationTest {
                 payload = payload,
                 start = start,
                 pauseAfterFirstChunk = pauseAfterFirstChunk,
+                endAt = endAt,
                 isCancelled = { cancelled.get() },
                 releaseBody = releaseBody,
                 firstChunkSent = firstChunkSent
@@ -267,7 +300,7 @@ class ServerDownloadManagerIntegrationTest {
         override fun isCanceled(): Boolean = cancelled.get()
         override fun timeout(): Timeout = Timeout.NONE
         override fun clone(): Call = ControlledCall(
-            request, payload, start, pauseAfterFirstChunk, firstChunkSent
+            request, payload, start, pauseAfterFirstChunk, endAt, firstChunkSent
         )
     }
 
@@ -275,6 +308,7 @@ class ServerDownloadManagerIntegrationTest {
         payload: ByteArray,
         start: Int,
         pauseAfterFirstChunk: Boolean,
+        endAt: Int,
         isCancelled: () -> Boolean,
         releaseBody: CountDownLatch,
         firstChunkSent: CountDownLatch
@@ -289,7 +323,7 @@ class ServerDownloadManagerIntegrationTest {
             val source = object : Source {
                 override fun read(sink: Buffer, byteCount: Long): Long {
                     if (isCancelled()) throw IOException("Canceled")
-                    if (offset >= payload.size) return -1
+                    if (offset >= endAt) return -1
                     if (pauseAfterFirstChunk && firstChunkDelivered) {
                         if (!releaseBody.await(10, TimeUnit.SECONDS)) {
                             throw IOException("Test response timed out")
@@ -298,7 +332,7 @@ class ServerDownloadManagerIntegrationTest {
                     }
                     val count = minOf(
                         byteCount.toInt(),
-                        payload.size - offset,
+                        endAt - offset,
                         if (pauseAfterFirstChunk && !firstChunkDelivered) 1024 else Int.MAX_VALUE
                     )
                     sink.write(payload, offset, count)
