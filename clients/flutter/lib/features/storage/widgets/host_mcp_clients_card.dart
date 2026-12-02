@@ -78,10 +78,10 @@ class HostMcpClientsCard extends StatelessWidget {
             ),
           const SizedBox(height: 8),
           Text('Endpoint on this device', style: theme.textTheme.labelLarge),
-          const SelectableText('http://127.0.0.1:8000/mcp'),
+          const Text('http://127.0.0.1:8000/mcp', style: TextStyle(fontFamily: 'monospace')),
           const SizedBox(height: 6),
           Text('Endpoint from another device on your Tailscale network', style: theme.textTheme.labelLarge),
-          const SelectableText('http://<Host-Tailscale-IP>:8000/mcp'),
+          const Text('http://<Host-Tailscale-IP>:8000/mcp', style: TextStyle(fontFamily: 'monospace')),
           const SizedBox(height: 6),
           Text(
             'Transport: Streamable HTTP · Authorization: Bearer token. Cleartext access is restricted to this device and Tailscale peers; ordinary LAN peers are blocked.',
