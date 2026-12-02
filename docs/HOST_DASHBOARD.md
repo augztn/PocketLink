@@ -7,12 +7,12 @@ The Flutter Host screen is implemented by `LocalStorageSetupScreen`. Its navigat
 | Destination | Responsibility | Existing implementation reused |
 | --- | --- | --- |
 | Home | Host identity, service readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
-| Services | Native storage service lifecycle and device media/file indexing | `HostStorageServiceCard`, `HostMediaScanCard` |
+| Services | Native storage service lifecycle, device media/file indexing and Local AI GGUF model management | `HostStorageServiceCard`, `HostMediaScanCard`, `HostAiModelManagerCard` |
 | Network | Optional Cloudflare tunnel configuration and connection lifecycle | `HostCloudflareTunnelCard` and existing native method-channel calls |
 | Storage | Android storage permissions, SAF volume selection and removable-volume management | `HostDevicePermissionsCard`, `HostExternalStorageSection` |
 | Settings | Host startup preference, server password and backend bridge-token configuration | Existing auto-start switch, `HostServerPasswordCard`, `HostBackendBridgeTokenCard` |
 
-The five pages are backed by the existing `pocketlink/saf` MethodChannel. This navigation change does not introduce new native methods or change the existing method-channel contract.
+The five pages are backed by the `pocketlink/saf` MethodChannel. Local AI adds dedicated native model inventory, Android document-picker import and Save As export methods; existing storage, authentication and media method contracts remain unchanged.
 
 ## Compatibility constraints
 
@@ -29,7 +29,7 @@ The current native Host API exposes server-password configuration but does not e
 
 ## Local AI integration boundary
 
-Local AI is being migrated to a Host-owned runtime. The Android plugin contains a pinned `llama.cpp` CPU runtime and a Kotlin/JNI boundary for model load, token generation, cancellation and unload. The Host stores shareable GGUF files in `Internal storage/PocketLink/AI Models`. Authenticated `GET /api/ai/models` lists files and validates the GGUF magic header; `POST /api/ai/models/import` imports multipart GGUF files with staging and collision protection; `GET /api/ai/models/download?filename=...` exports the original file; and `POST /api/ai/models/download` queues HTTPS-only downloads into that directory using the existing resumable download manager. The Host model-manager UI, model-load lifecycle, model metadata/memory preflight, OpenAI-compatible chat/SSE routes and Client-to-Host streaming integration remain pending. Keep Local AI controls out of the dashboard until the corresponding UI and lifecycle operations are implemented and tested. GPU acceleration is not enabled.
+Local AI is being migrated to a Host-owned runtime. The Android plugin contains a pinned `llama.cpp` CPU runtime and a Kotlin/JNI boundary for model load, token generation, cancellation and unload. The Host stores shareable GGUF files in `Internal storage/PocketLink/AI Models`. Authenticated `GET /api/ai/models` lists files and validates the GGUF magic header; `POST /api/ai/models/import` imports multipart GGUF files with staging and collision protection; `GET /api/ai/models/download?filename=...` exports the original file; and `POST /api/ai/models/download` queues HTTPS-only downloads into that directory using the existing resumable download manager. The Services page now provides a Local AI model manager with GGUF inventory, Android document-picker import and Save As export. Import stages and validates the selected file, rejects duplicate names, and never overwrites an existing model. Export writes a separate copy and leaves the original untouched. The model-load lifecycle, model metadata/memory preflight, OpenAI-compatible chat/SSE routes and Client-to-Host streaming integration remain pending. GPU acceleration is not enabled. GPU acceleration is not enabled.
 
 ## Validation
 
