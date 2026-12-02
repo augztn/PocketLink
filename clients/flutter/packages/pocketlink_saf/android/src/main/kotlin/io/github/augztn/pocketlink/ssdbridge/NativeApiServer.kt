@@ -24,6 +24,7 @@ internal class NativeApiServer(
     private val prefs = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
     private val requestBodyParser = NativeApiRequestBodyParser()
     private val apiAuthentication = NativeApiAuthentication(USERNAME, credentials::verify)
+    private val browserSessions = NativeBrowserSessions()
     private val fileMetadata = NativeApiFileMetadata()
     private val externalStorage = ExternalStorageAccess(context, prefs, fileMetadata::isValidName)
     private val externalOperations by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
@@ -200,7 +201,20 @@ internal class NativeApiServer(
         if ((session.uri == "/" || session.uri == "/login") && session.method == Method.GET) {
             return NativeWebUi.response()
         }
-        if (!apiAuthentication.isAuthorized(session.headers)) {
+        val cookieHeader = session.headers["cookie"]
+        if (session.uri == "/api/auth/logout" && session.method == Method.POST) {
+            browserSessions.revoke(cookieHeader)
+            return json(JSONObject().put("logged_out", true)).apply {
+                addHeader(
+                    "Set-Cookie",
+                    "${NativeBrowserSessions.COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0"
+                )
+                addHeader("Cache-Control", "no-store")
+            }
+        }
+        val basicAuthorized = apiAuthentication.isAuthorized(session.headers)
+        val browserAuthorized = browserSessions.isValid(cookieHeader)
+        if (!basicAuthorized && !browserAuthorized) {
             return jsonError(Response.Status.UNAUTHORIZED, "Unauthorized")
                 .apply { addHeader("WWW-Authenticate", "Basic realm=\"PocketLink\"") }
         }
@@ -215,7 +229,16 @@ internal class NativeApiServer(
             fileStorageRoutes.serve(session, query, path)?.let { return it }
             when {
                 session.uri == "/api/auth/check" && session.method == Method.GET ->
-                    json(JSONObject().put("authenticated", true))
+                    json(JSONObject().put("authenticated", true)).apply {
+                        if (basicAuthorized) {
+                            val token = browserSessions.create()
+                            addHeader(
+                                "Set-Cookie",
+                                "${NativeBrowserSessions.COOKIE_NAME}=$token; Path=/; HttpOnly; SameSite=Strict; Max-Age=${NativeBrowserSessions.COOKIE_MAX_AGE_SECONDS}"
+                            )
+                        }
+                        addHeader("Cache-Control", "no-store")
+                    }
                 session.uri == "/api/capabilities" && session.method == Method.GET -> {
                     val manifest = NativeCapabilities.manifest()
                     NativeDiagnostics.record(
