@@ -38,10 +38,10 @@ The existing Host connection must use loopback (same device) or a Tailscale addr
 1. Install and open a compatible inference app on the same Android device, or run it on a trusted LAN computer.
 2. Download/load a model inside that provider app.
 3. Enable its OpenAI-compatible local API server.
-4. Enter its API base URL and provider API key in PocketLink → Explore → Local AI → Provider settings.
-5. Select **Test & find models**, choose a model ID, save, and start chatting.
+4. In PocketLink → Explore → Local AI → Provider settings, select **Another provider** (the connected Host remains the default), then enter the provider API base URL and API key.
+5. Select **Test & find models**, choose a model ID, save, and start chatting. Select **PocketLink Host** to switch back without losing the third-party provider configuration.
 
-Endpoint and model settings are stored with Flutter Secure Storage. The API key is stored there as well and is never written to PocketLink diagnostic events. Chat history currently remains in screen memory and is cleared when the screen is disposed or New conversation is selected.
+Third-party endpoint, model and API-key settings are stored with Flutter Secure Storage. The Host model selection is stored separately, so discovering a Host model does not overwrite the third-party model preference. The API key is never written to PocketLink diagnostic events. Chat history currently remains in screen memory and is cleared when the screen is disposed or New conversation is selected.
 
 ## Boundaries and security
 
