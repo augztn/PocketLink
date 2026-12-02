@@ -103,6 +103,10 @@ class ServerApi {
 
   String get baseUrl => _dio.options.baseUrl;
 
+  /// Reuses the authenticated Host session for Host-owned APIs outside /api.
+  String get authorizationHeader =>
+      _dio.options.headers['Authorization']?.toString() ?? '';
+
   /// Releases the underlying HTTP adapter and cached client state.
   void close({bool force = false}) {
     if (_closed) return;
