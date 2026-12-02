@@ -224,13 +224,21 @@ internal class NativeApiServer(
             JSONObject().put("detail", "Invalid or oversized MCP JSON-RPC request").toString()
         )
 
-        val result = mcpHttpEndpoint.handle(session.headers["authorization"], body.toString())
+        val result = mcpHttpEndpoint.handle(
+            authorizationHeader = session.headers["authorization"],
+            rawBody = body.toString(),
+            protocolVersionHeader = session.headers["mcp-protocol-version"],
+            originHeader = session.headers["origin"]
+        )
         val status = Response.Status.lookup(result.statusCode) ?: Response.Status.INTERNAL_ERROR
         val response = newFixedLengthResponse(
             status,
             "application/json; charset=utf-8",
             result.body?.toString().orEmpty()
         )
+        result.body?.optJSONObject("result")?.optString("protocolVersion")
+            ?.takeIf { it.isNotBlank() }
+            ?.let { response.addHeader("MCP-Protocol-Version", it) }
         response.addHeader("Cache-Control", "no-store")
         response.addHeader("X-Content-Type-Options", "nosniff")
         return response
