@@ -5,28 +5,32 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import okhttp3.Dns
-import okhttp3.OkHttpClient
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody
+import okio.Buffer
+import okio.BufferedSource
+import okio.Source
+import okio.Timeout
+import okio.buffer
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.BufferedOutputStream
-import java.io.BufferedReader
-import java.io.Closeable
 import java.io.File
-import java.io.InputStreamReader
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.net.Socket
-import java.nio.charset.StandardCharsets
+import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class ServerDownloadManagerIntegrationTest {
@@ -35,32 +39,28 @@ class ServerDownloadManagerIntegrationTest {
         val context = isolatedContext()
         val root = testRoot(context)
         val payload = ByteArray(96 * 1024) { (it % 251).toByte() }
-        ControlledHttpServer(payload).use { server ->
-            val manager = manager(context, root, server)
-            manager.start()
-            try {
-                val queued = manager.enqueue(server.url, "Downloads/test", "payload.bin")
-                val id = queued.getString("id")
-                assertTrue("The first response did not start", server.firstChunkSent.await(5, TimeUnit.SECONDS))
-                val destination = awaitDestination(manager, id)
-                awaitCondition("Partial file was not written") {
-                    File("$destination.part").length() >= 1024
-                }
+        val transport = ControlledCallFactory(payload)
+        val manager = manager(context, root, transport)
+        manager.start()
+        try {
+            val id = manager.enqueue("https://pocketlink.test/payload.bin", "Downloads/test", "payload.bin")
+                .getString("id")
+            assertTrue("The first response did not start", transport.firstChunkSent.await(5, TimeUnit.SECONDS))
+            val destination = awaitDestination(manager, id)
+            awaitCondition("Partial file was not written") { File("$destination.part").length() >= 1024 }
 
-                manager.pause(id)
-                awaitStatus(manager, id, "paused")
-                server.releaseFirstResponse()
-                manager.resume(id)
-                awaitStatus(manager, id, "completed")
+            manager.pause(id)
+            awaitStatus(manager, id, "paused")
+            manager.resume(id)
+            awaitStatus(manager, id, "completed")
 
-                assertArrayEquals(payload, File(destination).readBytes())
-                assertTrue(
-                    "Resume request did not include a byte range: ${server.ranges}",
-                    server.ranges.any { it?.startsWith("bytes=") == true }
-                )
-            } finally {
-                manager.close()
-            }
+            assertArrayEquals(payload, File(destination).readBytes())
+            assertTrue(
+                "Resume request did not include a byte range: ${transport.rangeHeaders}",
+                transport.rangeHeaders.any { it?.startsWith("bytes=") == true }
+            )
+        } finally {
+            manager.close()
         }
     }
 
@@ -69,34 +69,30 @@ class ServerDownloadManagerIntegrationTest {
         val context = isolatedContext()
         val root = testRoot(context)
         val payload = ByteArray(128 * 1024) { ((it * 7) % 253).toByte() }
-        ControlledHttpServer(payload).use { server ->
-            val firstManager = manager(context, root, server)
-            firstManager.start()
-            val queued = firstManager.enqueue(server.url, "Downloads/recovery", "recovered.bin")
-            val id = queued.getString("id")
-            assertTrue("The first response did not start", server.firstChunkSent.await(5, TimeUnit.SECONDS))
-            val destination = awaitDestination(firstManager, id)
-            awaitCondition("Partial file was not written") {
-                File("$destination.part").length() >= 1024
-            }
+        val transport = ControlledCallFactory(payload)
+        val firstManager = manager(context, root, transport)
+        firstManager.start()
+        val id = firstManager.enqueue(
+            "https://pocketlink.test/recovery.bin", "Downloads/recovery", "recovered.bin"
+        ).getString("id")
+        assertTrue("The first response did not start", transport.firstChunkSent.await(5, TimeUnit.SECONDS))
+        val destination = awaitDestination(firstManager, id)
+        awaitCondition("Partial file was not written") { File("$destination.part").length() >= 1024 }
 
-            // Closing the host manager persists the active job as queued and cancels
-            // its HTTP call, exactly as a foreground-service shutdown should.
-            firstManager.close()
-            server.releaseFirstResponse()
-
-            val restartedManager = manager(context, root, server)
-            restartedManager.start()
-            try {
-                awaitStatus(restartedManager, id, "completed")
-                assertArrayEquals(payload, File(destination).readBytes())
-                assertTrue(
-                    "Recovered job did not resume with a Range request: ${server.ranges}",
-                    server.ranges.any { it?.startsWith("bytes=") == true }
-                )
-            } finally {
-                restartedManager.close()
-            }
+        // Closing the manager persists the active job as queued and cancels its
+        // in-flight call, matching foreground-host shutdown behavior.
+        firstManager.close()
+        val restartedManager = manager(context, root, transport)
+        restartedManager.start()
+        try {
+            awaitStatus(restartedManager, id, "completed")
+            assertArrayEquals(payload, File(destination).readBytes())
+            assertTrue(
+                "Recovered job did not resume with a Range request: ${transport.rangeHeaders}",
+                transport.rangeHeaders.any { it?.startsWith("bytes=") == true }
+            )
+        } finally {
+            restartedManager.close()
         }
     }
 
@@ -104,44 +100,34 @@ class ServerDownloadManagerIntegrationTest {
     fun cancellationDoesNotFinalizePartialDownload() {
         val context = isolatedContext()
         val root = testRoot(context)
-        val payload = ByteArray(64 * 1024) { (it % 239).toByte() }
-        ControlledHttpServer(payload).use { server ->
-            val manager = manager(context, root, server)
-            manager.start()
-            try {
-                val queued = manager.enqueue(server.url, "Downloads/cancel", "cancelled.bin")
-                val id = queued.getString("id")
-                assertTrue("The first response did not start", server.firstChunkSent.await(5, TimeUnit.SECONDS))
-                val destination = awaitDestination(manager, id)
-                awaitCondition("Partial file was not written") {
-                    File("$destination.part").length() >= 1024
-                }
+        val transport = ControlledCallFactory(ByteArray(64 * 1024) { (it % 239).toByte() })
+        val manager = manager(context, root, transport)
+        manager.start()
+        try {
+            val id = manager.enqueue(
+                "https://pocketlink.test/cancel.bin", "Downloads/cancel", "cancelled.bin"
+            ).getString("id")
+            assertTrue("The first response did not start", transport.firstChunkSent.await(5, TimeUnit.SECONDS))
+            val destination = awaitDestination(manager, id)
+            awaitCondition("Partial file was not written") { File("$destination.part").length() >= 1024 }
 
-                manager.cancel(id)
-                awaitStatus(manager, id, "cancelled")
-                server.releaseFirstResponse()
-                Thread.sleep(150)
+            manager.cancel(id)
+            awaitStatus(manager, id, "cancelled")
+            Thread.sleep(100)
 
-                assertTrue("Cancelled download was incorrectly finalized", !File(destination).exists())
-                assertEquals("cancelled", findJob(manager, id).getString("status"))
-            } finally {
-                manager.close()
-            }
+            assertTrue("Cancelled download was incorrectly finalized", !File(destination).exists())
+            assertEquals("cancelled", findJob(manager, id).getString("status"))
+        } finally {
+            manager.close()
         }
     }
 
-    private fun manager(context: Context, root: File, server: ControlledHttpServer) =
+    private fun manager(context: Context, root: File, transport: ControlledCallFactory) =
         ServerDownloadManager(
             context = context,
             root = { root },
             markMediaIndexDirty = {},
-            httpClient = OkHttpClient.Builder()
-                .dns(Dns { listOf(InetAddress.getByName("127.0.0.1")) })
-                .followRedirects(false)
-                .followSslRedirects(false)
-                .connectTimeout(3, TimeUnit.SECONDS)
-                .readTimeout(10, TimeUnit.SECONDS)
-                .build()
+            callFactory = transport
         )
 
     private fun isolatedContext(): Context {
@@ -159,7 +145,8 @@ class ServerDownloadManagerIntegrationTest {
     private fun awaitDestination(manager: ServerDownloadManager, id: String): String {
         var destination: String? = null
         awaitCondition("Download destination was not assigned") {
-            destination = findJob(manager, id).optString("destination_path").takeIf { it.isNotBlank() && it != "null" }
+            destination = findJob(manager, id).optString("destination_path")
+                .takeIf { it.isNotBlank() && it != "null" }
             destination != null
         }
         return requireNotNull(destination)
@@ -190,85 +177,132 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     /**
-     * Minimal loopback HTTP origin. Tests inject a DNS mapping for this reserved
-     * hostname so production SSRF checks remain enabled for real host downloads.
+     * Deterministic fake HTTP transport. It records Range headers and can hold
+     * the first response after 1 KiB so pause, cancel and host shutdown are
+     * exercised without depending on emulator networking or cleartext policy.
      */
-    private class ControlledHttpServer(private val payload: ByteArray) : Closeable {
-        private val socket = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
-        private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
-        private val requestIndex = java.util.concurrent.atomic.AtomicInteger(0)
-        private val releaseFirst = CountDownLatch(1)
+    private class ControlledCallFactory(private val payload: ByteArray) : Call.Factory {
+        private val requestCount = AtomicInteger(0)
         val firstChunkSent = CountDownLatch(1)
-        val ranges = CopyOnWriteArrayList<String?>()
-        val url: String = "http://pocketlink.test:${socket.localPort}/payload.bin"
+        val rangeHeaders = CopyOnWriteArrayList<String?>()
 
-        private val worker = Thread({
-            while (!closed.get()) {
-                val client = try { socket.accept() } catch (_: Exception) { break }
-                try {
-                    serve(client)
-                } catch (_: Exception) {
-                    // A cancelled client closes its socket while the test server is
-                    // deliberately holding the first response open.
-                } finally {
-                    runCatching { client.close() }
-                }
-            }
-        }, "PocketLink-download-test-http").apply {
-            isDaemon = true
-            start()
-        }
-
-        private fun serve(client: Socket) {
-            val reader = BufferedReader(InputStreamReader(client.getInputStream(), StandardCharsets.ISO_8859_1))
-            reader.readLine() ?: return
-            var range: String? = null
-            while (true) {
-                val line = reader.readLine() ?: return
-                if (line.isEmpty()) break
-                if (line.startsWith("Range:", ignoreCase = true)) range = line.substringAfter(':').trim()
-            }
-            ranges += range
-            val requestNumber = requestIndex.getAndIncrement()
+        override fun newCall(request: Request): Call {
+            val index = requestCount.getAndIncrement()
+            val range = request.header("Range")
+            rangeHeaders.add(range)
             val start = range?.substringAfter("bytes=")?.substringBefore('-')?.toIntOrNull() ?: 0
-            if (start !in 0..payload.size) return
-            val partial = start > 0
-            val length = payload.size - start
-            val output = BufferedOutputStream(client.getOutputStream())
-            val status = if (partial) "206 Partial Content" else "200 OK"
-            output.write(
-                buildString {
-                    append("HTTP/1.1 $status\r\n")
-                    append("Content-Type: application/octet-stream\r\n")
-                    append("Accept-Ranges: bytes\r\n")
-                    append("Content-Length: $length\r\n")
-                    if (partial) append("Content-Range: bytes $start-${payload.size - 1}/${payload.size}\r\n")
-                    append("Connection: close\r\n\r\n")
-                }.toByteArray(StandardCharsets.ISO_8859_1)
+            return ControlledCall(
+                request = request,
+                payload = payload,
+                start = start,
+                pauseAfterFirstChunk = index == 0 && start == 0,
+                firstChunkSent = firstChunkSent
             )
-            if (requestNumber == 0 && start == 0) {
-                val firstLength = minOf(1024, length)
-                output.write(payload, start, firstLength)
-                output.flush()
-                firstChunkSent.countDown()
-                releaseFirst.await(10, TimeUnit.SECONDS)
-                output.write(payload, firstLength, length - firstLength)
-            } else {
-                output.write(payload, start, length)
+        }
+    }
+
+    private class ControlledCall(
+        private val request: Request,
+        private val payload: ByteArray,
+        private val start: Int,
+        private val pauseAfterFirstChunk: Boolean,
+        private val firstChunkSent: CountDownLatch
+    ) : Call {
+        private val cancelled = AtomicBoolean(false)
+        private val releaseBody = CountDownLatch(1)
+        @Volatile private var executed = false
+
+        override fun request(): Request = request
+
+        override fun execute(): Response {
+            if (cancelled.get()) throw IOException("Canceled")
+            executed = true
+            val partial = start > 0
+            val body = ControlledResponseBody(
+                payload = payload,
+                start = start,
+                pauseAfterFirstChunk = pauseAfterFirstChunk,
+                isCancelled = { cancelled.get() },
+                releaseBody = releaseBody,
+                firstChunkSent = firstChunkSent
+            )
+            val builder = Response.Builder()
+                .request(request)
+                .protocol(Protocol.HTTP_1_1)
+                .code(if (partial) 206 else 200)
+                .message(if (partial) "Partial Content" else "OK")
+                .header("Accept-Ranges", "bytes")
+                .header("Content-Length", (payload.size - start).toString())
+            if (partial) {
+                builder.header("Content-Range", "bytes $start-${payload.size - 1}/${payload.size}")
             }
-            output.flush()
+            return builder.body(body).build()
         }
 
-        fun releaseFirstResponse() {
-            releaseFirst.countDown()
+        override fun enqueue(responseCallback: Callback) {
+            responseCallback.onFailure(this, IOException("Asynchronous execution is not used by this test"))
         }
 
-        override fun close() {
-            if (closed.compareAndSet(false, true)) {
-                releaseFirst.countDown()
-                runCatching { socket.close() }
-                runCatching { worker.join(1_000) }
-            }
+        override fun cancel() {
+            cancelled.set(true)
+            releaseBody.countDown()
         }
+
+        override fun isExecuted(): Boolean = executed
+        override fun isCanceled(): Boolean = cancelled.get()
+        override fun timeout(): Timeout = Timeout.NONE
+        override fun clone(): Call = ControlledCall(
+            request, payload, start, pauseAfterFirstChunk, firstChunkSent
+        )
+    }
+
+    private class ControlledResponseBody(
+        payload: ByteArray,
+        start: Int,
+        pauseAfterFirstChunk: Boolean,
+        isCancelled: () -> Boolean,
+        releaseBody: CountDownLatch,
+        firstChunkSent: CountDownLatch
+    ) : ResponseBody() {
+        private val mediaType = "application/octet-stream".toMediaType()
+        private val length = (payload.size - start).toLong()
+        private val buffered: BufferedSource
+
+        init {
+            var offset = start
+            var firstChunkDelivered = false
+            val source = object : Source {
+                override fun read(sink: Buffer, byteCount: Long): Long {
+                    if (isCancelled()) throw IOException("Canceled")
+                    if (offset >= payload.size) return -1
+                    if (pauseAfterFirstChunk && firstChunkDelivered) {
+                        if (!releaseBody.await(10, TimeUnit.SECONDS)) {
+                            throw IOException("Test response timed out")
+                        }
+                        if (isCancelled()) throw IOException("Canceled")
+                    }
+                    val count = minOf(
+                        byteCount.toInt(),
+                        payload.size - offset,
+                        if (pauseAfterFirstChunk && !firstChunkDelivered) 1024 else Int.MAX_VALUE
+                    )
+                    sink.write(payload, offset, count)
+                    offset += count
+                    if (pauseAfterFirstChunk && !firstChunkDelivered) {
+                        firstChunkDelivered = true
+                        firstChunkSent.countDown()
+                    }
+                    return count.toLong()
+                }
+
+                override fun timeout(): Timeout = Timeout.NONE
+                override fun close() = Unit
+            }
+            buffered = source.buffer()
+        }
+
+        override fun contentType() = mediaType
+        override fun contentLength() = length
+        override fun source(): BufferedSource = buffered
     }
 }
