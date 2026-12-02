@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -176,9 +178,10 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
     try {
       final response = await _client().post(
         '$endpoint/chat/completions',
+        options: Options(responseType: ResponseType.stream),
         data: {
           'model': model,
-          'stream': false,
+          'stream': true,
           'messages': [
             {'role': 'system', 'content': 'You are PocketLink Local AI. Be accurate and concise. You are a chat assistant only; do not claim to control the PocketLink host or execute tools.'},
             ..._messages.map((message) => {
@@ -188,16 +191,45 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
           ],
         },
       );
-      final data = response.data;
-      final choices = data is Map ? data['choices'] : null;
-      final first = choices is List && choices.isNotEmpty ? choices.first : null;
-      final message = first is Map ? first['message'] : null;
-      final answer = message is Map ? message['content']?.toString().trim() : null;
-      if (answer == null || answer.isEmpty) {
+      final body = response.data;
+      if (body is! ResponseBody) {
+        throw const FormatException('The provider did not return a streaming response.');
+      }
+
+      final assistantIndex = _messages.length;
+      final streamedText = StringBuffer();
+      if (mounted) {
+        setState(() => _messages.add(
+          const _ChatMessage(role: 'assistant', content: ''),
+        ));
+      }
+      await for (final line in body.stream
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())) {
+        if (!line.startsWith('data:')) continue;
+        final payload = line.substring(5).trim();
+        if (payload.isEmpty || payload == '[DONE]') continue;
+        final event = jsonDecode(payload);
+        final choices = event is Map ? event['choices'] : null;
+        final first = choices is List && choices.isNotEmpty ? choices.first : null;
+        final delta = first is Map ? first['delta'] : null;
+        final text = delta is Map ? delta['content'] : null;
+        if (text is String && text.isNotEmpty) {
+          streamedText.write(text);
+          if (mounted) {
+            setState(() {
+              _messages[assistantIndex] = _ChatMessage(
+                role: 'assistant',
+                content: streamedText.toString(),
+              );
+            });
+            _scrollToBottom();
+          }
+        }
+      }
+      if (streamedText.isEmpty) {
         throw const FormatException('The model returned an empty response.');
       }
-      if (!mounted) return;
-      setState(() => _messages.add(_ChatMessage(role: 'assistant', content: answer)));
       AppLogger.event('local_ai.response_received', category: 'ai',
           component: 'local_ai_chat');
     } on DioException catch (error) {
