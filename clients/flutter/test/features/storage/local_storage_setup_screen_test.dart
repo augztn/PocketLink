@@ -205,9 +205,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Server'), findsOneWidget);
     expect(find.text('Permissions'), findsOneWidget);
-    expect(find.text('Native server password'), findsOneWidget);
     expect(find.text('Storage Access'), findsOneWidget);
     expect(find.text('Remote Access (Optional)'), findsOneWidget);
+    await tester.tap(find.text('User & Security'));
+    await tester.pumpAndSettle();
+    expect(find.text('Native server password'), findsOneWidget);
 
     await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
