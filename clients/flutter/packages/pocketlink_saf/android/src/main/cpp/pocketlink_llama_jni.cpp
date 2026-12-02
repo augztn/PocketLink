@@ -335,12 +335,12 @@ Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeGenerate(
     std::vector<llama_token> prompt_tokens(std::max<size_t>(prompt.size() + 16, 64));
     int32_t token_count = llama_tokenize(
         vocab, prompt.c_str(), static_cast<int32_t>(prompt.size()),
-        prompt_tokens.data(), static_cast<int32_t>(prompt_tokens.size()), true, false);
+        prompt_tokens.data(), static_cast<int32_t>(prompt_tokens.size()), true, true);
     if (token_count < 0) {
         prompt_tokens.resize(static_cast<size_t>(-token_count));
         token_count = llama_tokenize(
             vocab, prompt.c_str(), static_cast<int32_t>(prompt.size()),
-            prompt_tokens.data(), static_cast<int32_t>(prompt_tokens.size()), true, false);
+            prompt_tokens.data(), static_cast<int32_t>(prompt_tokens.size()), true, true);
     }
     if (token_count <= 0) {
         throw_java(env, "The prompt could not be tokenized.");
