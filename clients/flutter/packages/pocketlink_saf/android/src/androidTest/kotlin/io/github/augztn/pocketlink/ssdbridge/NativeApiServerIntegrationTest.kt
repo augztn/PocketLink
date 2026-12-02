@@ -50,6 +50,9 @@ class NativeApiServerIntegrationTest {
             assertTrue("Browser media views must expose pagination", browserPage.second.contains("Load more"))
             assertTrue("Browser media pagination must use API offsets", browserPage.second.contains("limit=40&offset="))
             assertTrue("Browser search pagination must use API offsets", browserPage.second.contains("limit='+pageSize+'&offset='+offset"))
+            assertTrue("Browser previews must use direct native stream URLs", browserPage.second.contains("/api/files/stream?path="))
+            assertTrue("Browser must not buffer full media into Blob URLs", !browserPage.second.contains("createObjectURL"))
+            assertTrue("Browser must expose an embedded PDF preview path", browserPage.second.contains("'pdf':'pdf'"))
 
             listOf(
                 "data-view=\"home\"",
