@@ -1,36 +1,35 @@
 # PocketLink Host dashboard
 
-The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses a persistent, bottom-anchored four-destination Host dock. This navigation is scoped to Host; the main PocketLink Client navigation and mini-player remain owned by the app shell.
+The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses a persistent, bottom-anchored three-destination Host dock. This navigation is scoped to Host; the main PocketLink Client navigation and mini-player remain owned by the app shell.
 
 ## Main navigation
 
 | Destination | Responsibility | Existing implementation |
 | --- | --- | --- |
 | Overview | Host identity, service readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
-| Setup | Guided first-run readiness: server lifecycle, Android permissions, native server password, storage access and optional remote-access entry point | Existing functional setup controls composed into one guided page |
-| Services | Six-card, two-column service directory with dedicated detail views for File Server, Media Library, Local AI, Storage, Remote Access and MCP Integration | Existing service, indexing, AI, storage, Cloudflare, MCP and backend-bridge controls |
+| Services | Seven-card, two-column directory with dedicated detail views for Server Setup, File Server, Media Library, Local AI, Storage, Remote Access and MCP Integration | Existing setup, service, indexing, AI, storage, Cloudflare, MCP and backend-bridge controls |
 | Settings | General startup behavior, remote-access shortcut, diagnostics and About | Existing auto-start switch, remote-access shortcut, diagnostics and About routes |
 
 
-## Guided Setup
+## Server Setup
 
-Setup is a compact readiness summary followed by five expandable steps. Only the chosen step expands, reducing the amount of scrolling on a phone. Setup composes existing functional controls; it does not introduce placeholder setup toggles or a second configuration backend.
+Server Setup is the first card inside Services, not a separate bottom-navigation destination. It contains five expandable categories:
 
-The order is:
-1. **Server:** existing file-service start/stop controls and readiness gating.
-2. **Permissions:** Android all-files access and the recommended background-activity exemption. Permission state is refreshed from Android; opening Settings is not treated as a grant.
-3. **User & Security:** native server password setup/update. The native API currently supports a password verifier, not a configurable username; do not invent a username field.
-4. **Storage Access:** current readiness summary and a shortcut to Services → Storage for location selection, model-folder details and removable-volume/SAF management.
-5. **Remote Access (optional):** shortcut to Services → Remote Access. Cloudflare's existing configuration UI remains in one place. Existing Tailscale/private-network behavior is unchanged and is not represented as a new in-app configuration flow.
-   
-Local server operation does not require Cloudflare or Tailscale. Background activity exemption is recommended rather than a hard prerequisite. Server start remains gated by actual storage access/selected-volume availability and the existing native implementation.
+1. **Storage & Permissions:** Android all-files access, recommended background-activity exemption, storage readiness and a shortcut to Services → Storage for internal, USB, SD and SAF volume management.
+2. **Security & Authentication:** native server password setup/update. The native API supports a password verifier, not a configurable username; no username field is fabricated.
+3. **Server Control:** existing file-service start/stop controls and the device-boot auto-start preference.
+4. **Network & Remote Access:** optional shortcut to Services → Remote Access. Cloudflare configuration remains in one place; existing Tailscale/private-network behavior is unchanged.
+5. **MCP & Integrations:** optional shortcut to Services → MCP Integration for provider-neutral MCP server configuration, external client pairing and access scopes.
 
-The Setup page reuses the same underlying state and callbacks as the operational sections. Password, permission and Cloudflare configuration controls are not duplicated across destinations.
+The readiness summary is derived from actual native Host status, storage access and password configuration. It does not display a fabricated percentage or make optional integrations mandatory. Local server operation does not require Cloudflare, Tailscale or MCP. Background activity exemption remains recommended rather than a hard prerequisite. Server start remains gated by actual storage access/selected-volume availability and the existing native implementation.
+
+Setup reuses the same underlying state and callbacks as the operational service sections. Configuration controls are not duplicated.
 
 ## Services responsibilities
 
-Services is a compact two-column dashboard with six cards. Selecting a card opens its own management view; advanced controls and long inventories are not stacked on the directory page.
+Services is a compact two-column dashboard with seven cards. Selecting a card opens its own management view; advanced controls and long inventories are not stacked on the directory page.
 
+- **Server Setup:** guided first-run configuration and current readiness.
 - **File Server:** start/stop the existing native storage service and view its readiness.
 - **Media Library:** scan and index photos, videos, music and searchable files.
 - **Local AI:** import, download, export, inspect and load/unload GGUF models.
@@ -48,7 +47,7 @@ Storage is the single destination for physical and logical storage management:
 - **PocketLink / AI Models:** actual GGUF inventory count, GGUF verification count and summed file size from the native model store. The folder path can be copied; model download/import/export/load actions remain in Services → Local AI.
 - **External Drives:** discovered removable volumes, access mode, selected-volume status and manual folder selection.
 
-The Setup destination surfaces the storage readiness step and removable-drive approval controls for first-run convenience; Storage remains the operational destination for ongoing volume management. The full `StorageBrowserScreen` is a connected-server browser, not a local Host file manager. Host-local arbitrary file browsing, file rename/delete operations and a total-device storage capacity meter are not implemented by this screen and must not be presented as available. The Storage overview does not invent capacity values.
+Server Setup surfaces storage readiness and a shortcut to Storage for first-run convenience; Storage remains the operational destination for ongoing volume management. The full `StorageBrowserScreen` is a connected-server browser, not a local Host file manager. Host-local arbitrary file browsing, file rename/delete operations and a total-device storage capacity meter are not implemented by this screen and must not be presented as available. The Storage overview does not invent capacity values.
 
 ## Settings responsibilities
 
@@ -58,14 +57,15 @@ The Settings destination contains:
 - **Diagnostics & Logs:** opens the existing diagnostics screen.
 - **About PocketLink Host:** opens the existing About and license information.
 
-Security, M## Navigation and behavior constraints
+## Navigation and behavior constraints
 
-- Four bottom destinations, in this order: Overview, Setup, Services, Settings.
-- Services uses a two-column grid with six service cards and separate detail views.
+- Three bottom destinations, in this order: Overview, Services, Settings.
+- Server Setup is the first card in the two-column Services dashboard, not a separate navigation destination.
+- Services uses seven cards with separate detail views.
 - Storage is a service destination, not a separate top-level navigation item.
-- The dock remains visible on the four root sections, except while the keyboard is open.
-- PageView swiping and destination taps select the same four sections. Each page uses a stable PageStorageKey so its scroll position is retained while switching sections.
-- Overview quick actions route to Services → Storage and Settings.
+- The dock remains visible on the three root sections, except while the keyboard is open.
+- PageView swiping and destination taps select the same three sections. Each page uses a stable PageStorageKey so its scroll position is retained while switching sections.
+- Overview quick actions route to Services → Storage and Services → Server Setup.
 - Preserve existing Android storage permissions, SAF grants, removable-volume IDs, media indexing and storage service start/stop behavior.
 - An approved removable volume satisfies Host storage readiness even when Android all-files access for internal storage is unavailable.
 - Preserve the server password and backend bridge-token flows.
@@ -95,6 +95,6 @@ flutter analyze
 flutter test
 ```
 
-Run the Android plugin's relevant Gradle unit and instrumentation tests for native Host changes. Widget tests cover the four-destination Host navigation, the six-card Services directory, service detail navigation, Local AI model actions, storage access, auto-start persistence and removable-volume readiness. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle.
+Run the Android plugin's relevant Gradle unit and instrumentation tests for native Host changes. Widget tests cover the three-destination Host navigation, the seven-card Services directory and five Server Setup categories, service detail navigation, Local AI model actions, storage access, auto-start persistence and removable-volume readiness. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle.
 
 Developer credit: **augztn (aka nightx24)**.
