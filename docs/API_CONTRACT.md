@@ -43,6 +43,7 @@ This document describes the native Android implementation in `clients/flutter/pa
 | GET | `/api/storage/volumes` | — | List SAF volumes and availability |
 | GET | `/api/system/telemetry` | — | Read host device, CPU utilization, memory, shared-storage, and battery telemetry |
 | GET | `/api/capabilities` | — | Return the authenticated host's implemented capability manifest and API discovery schema |
+| GET | `/api/modules` | — | Return the authenticated inventory and runtime state of built-in PocketLink modules |
 | GET | `/api/storage/list` | Query: `volume`, `path` | List external directory |
 | GET | `/api/storage/download` | Query: `volume`, `path` | Download/stream original external file |
 | POST | `/api/storage/upload` | Query: `volume`, `path`; multipart: `file` | Upload to external directory |
@@ -57,6 +58,14 @@ This document describes the native Android implementation in `clients/flutter/pa
 | GET | `/api/index/media` | Query: `category` (`music`, `video`, `photo`), optional `q`, `limit`, `offset` | Search indexed media metadata |
 | GET | `/api/index/files` | Query: optional `q`, `limit`, `offset` | Search indexed files and folders |
 | POST | `/api/diagnostics/browser` | JSON: `{event}` | Record allow-listed browser navigation and operation events without storing paths, credentials, or search terms |
+
+## Built-in module inventory
+
+`GET /api/modules` returns the authenticated host's built-in module inventory. The response has `schema_version: 1` and a `modules` array. Each entry reports a stable module ID, title, category, description, installation state, enabled state, runtime state, and management mode.
+
+The initial inventory covers internal storage, SAF removable storage, media/file indexing, host-side downloads, system telemetry, the browser interface, and diagnostics. The media-index entry also reports whether automatic scanning is enabled. Its existing settings and scan endpoints remain the source of truth; the browser Modules view uses those existing endpoints to change automatic scanning or request a scan.
+
+This first version is deliberately conservative: the inventory does not pretend every component can be installed, removed, started, or stopped independently. Core services remain protected and retain their existing lifecycle. SAF availability continues to depend on Android permissions and the selected provider. Tailscale and Cloudflare remain connection integrations managed by their existing Android controls, not independently installed server modules. Future modules may add explicit lifecycle actions only when their implementation supports safe independent startup, shutdown, persistence, and recovery.
 
 ## Capability discovery
 
