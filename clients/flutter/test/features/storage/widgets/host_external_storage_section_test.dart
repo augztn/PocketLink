@@ -24,7 +24,7 @@ void main() {
       ),
     ));
 
-    expect(find.text('USB / External Storage'), findsOneWidget);
+    expect(find.text('External Drives'), findsOneWidget);
     expect(find.text('No removable drive detected'), findsOneWidget);
     expect(find.text('Not connected'), findsOneWidget);
 
