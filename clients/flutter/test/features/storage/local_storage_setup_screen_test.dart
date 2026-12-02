@@ -147,6 +147,8 @@ void main() {
       const MaterialApp(home: LocalStorageSetupScreen()),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Services'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Storage'));
     await tester.pumpAndSettle();
 
@@ -166,10 +168,7 @@ void main() {
     expect(find.text('Choose a folder manually'), findsOneWidget);
   });
 
-  testWidgets('Host navigation switches sections and keeps one layout', (tester) async {
-    // This test verifies section navigation and content, not scroll physics.
-    // A tall viewport keeps every eager ListView child mounted and avoids
-    // retaining Scrollable finders while PageView swaps its active child.
+  testWidgets('Host navigation uses four destinations and a six-card Services dashboard', (tester) async {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -186,20 +185,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Overview'), findsOneWidget);
     expect(find.text('Setup'), findsOneWidget);
     expect(find.text('Services'), findsOneWidget);
-    expect(find.text('Storage'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Host PocketLink on this device'), findsOneWidget);
+    expect(find.text('Storage'), findsNothing);
     expect(find.text('Host readiness'), findsOneWidget);
-    expect(find.text('Android storage bridge'), findsOneWidget);
     expect(find.text('Manage storage'), findsOneWidget);
-    expect(find.text('Security settings'), findsOneWidget);
-    expect(find.byTooltip('Refresh host status'), findsOneWidget);
-    expect(find.text('Layout'), findsNothing);
-    expect(find.text('Permissions & Access'), findsNothing);
-    expect(find.text('External Drives'), findsNothing);
 
     await tester.tap(find.text('Setup'));
     await tester.pumpAndSettle();
@@ -213,42 +205,33 @@ void main() {
 
     await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
-    expect(find.text('Media Services'), findsOneWidget);
+    expect(find.text('File Server'), findsOneWidget);
+    expect(find.text('Media Library'), findsOneWidget);
+    expect(find.text('Local AI'), findsOneWidget);
+    expect(find.text('Storage'), findsOneWidget);
+    expect(find.text('Remote Access'), findsOneWidget);
+    expect(find.text('MCP Integration'), findsOneWidget);
 
     await tester.tap(find.text('Storage'));
     await tester.pumpAndSettle();
     expect(find.text('PocketLink / AI Models'), findsOneWidget);
-    expect(find.text('Manage AI models in Services'), findsOneWidget);
-    expect(find.text('Permissions & Access'), findsNothing);
     expect(find.text('External Drives'), findsOneWidget);
-
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byTooltip('Back to services'));
     await tester.pumpAndSettle();
-    expect(find.text('Native server password'), findsNothing);
-    expect(find.text('Security & Access'), findsOneWidget);
-    expect(find.text('General'), findsOneWidget);
-    expect(find.text('test-token'), findsNothing);
-    expect(find.text('Backend bridge token'), findsOneWidget);
-    expect(find.text('Permissions & Access'), findsNothing);
-    expect(find.text('Network & Remote Access'), findsOneWidget);
-    expect(find.text('Diagnostics & Logs'), findsOneWidget);
-    expect(find.text('About PocketLink Host'), findsOneWidget);
 
-    // Reveal the token after the scroll assertions. Toggling visibility rebuilds
-    // the settings page; keeping that state change last avoids using a
-    // Scrollable finder across a PageView child rebuild.
-    await tester.ensureVisible(find.byTooltip('Show bridge token'));
-    await tester.pump();
-    await tester.tap(find.byTooltip('Show bridge token'));
+    await tester.tap(find.text('Remote Access'));
     await tester.pumpAndSettle();
-    expect(find.text('test-token'), findsOneWidget);
-
-    await tester.tap(find.text('Services'));
-    await tester.pumpAndSettle();
-    expect(find.text('Remote access'), findsOneWidget);
     expect(find.text('Cloudflare remote access'), findsOneWidget);
     expect(find.text('Permanent Connect'), findsOneWidget);
     expect(find.text('Quick Connect'), findsOneWidget);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('General'), findsOneWidget);
+    expect(find.text('Network & Remote Access'), findsOneWidget);
+    expect(find.text('Diagnostics & Logs'), findsOneWidget);
+    expect(find.text('About PocketLink Host'), findsOneWidget);
+    expect(find.text('Backend bridge token'), findsNothing);
   });
 
   testWidgets('curated AI models can be queued on the Host', (tester) async {
@@ -290,6 +273,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Local AI'));
+    await tester.pumpAndSettle();
 
     final servicesScrollable = find.descendant(
       of: find.byKey(const PageStorageKey<String>('host-services')),
@@ -324,7 +309,7 @@ void main() {
     );
   });
 
-  testWidgets('Host five-tab glass dock stays bottom anchored',
+  testWidgets('Host four-tab glass dock stays bottom anchored',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: LocalStorageSetupScreen()),
@@ -334,11 +319,11 @@ void main() {
     final dock = find.byKey(const ValueKey<String>('host-section-dock'));
     expect(dock, findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Overview'), findsOneWidget);
     expect(find.text('Setup'), findsOneWidget);
     expect(find.text('Services'), findsOneWidget);
-    expect(find.text('Storage'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Storage'), findsNothing);
     expect(find.text('Network'), findsNothing);
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
