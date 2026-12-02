@@ -26,7 +26,7 @@ internal object NativeModuleRegistry {
             title = "Internal storage",
             category = "Storage",
             description = "Browse and manage files in Android shared storage.",
-            state = if ( hostRunning) "available" else "stopped",
+            state = if (hostRunning) "available" else "stopped",
             enabled = true,
             management = "core"
         )
