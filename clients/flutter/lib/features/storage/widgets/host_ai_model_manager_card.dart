@@ -8,6 +8,8 @@ class HostAiModelCatalogEntry {
     required this.size,
     required this.description,
     required this.recommendation,
+    required this.category,
+    required this.ramGuidance,
   });
 
   final String name;
@@ -16,6 +18,8 @@ class HostAiModelCatalogEntry {
   final String size;
   final String description;
   final String recommendation;
+  final String category;
+  final String ramGuidance;
 
   static const available = <HostAiModelCatalogEntry>[
     HostAiModelCatalogEntry(
@@ -23,16 +27,60 @@ class HostAiModelCatalogEntry {
       filename: 'SmolLM2-360M-Instruct-Q4_K_M.gguf',
       url: 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/ddde4293f6050e8b81cca2ea2438c2fe444a0d5b/SmolLM2-360M-Instruct-Q4_K_M.gguf',
       size: '271 MB',
-      description: 'Compact instruction model for lower-memory devices.',
-      recommendation: 'Smallest download',
+      description: 'Compact standard instruction model for basic offline tasks.',
+      recommendation: 'ULTRA LIGHTWEIGHT',
+      category: 'STANDARD',
+      ramGuidance: '2 GB+ device RAM · runtime check required',
     ),
     HostAiModelCatalogEntry(
       name: 'Qwen2.5 0.5B Instruct',
       filename: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',
       url: 'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',
       size: '398 MB',
-      description: 'A slightly larger general-purpose instruction model.',
-      recommendation: 'More capable option',
+      description: 'Small general-purpose model with multilingual support.',
+      recommendation: 'LIGHTWEIGHT',
+      category: 'STANDARD',
+      ramGuidance: '2 GB+ device RAM · runtime check required',
+    ),
+    HostAiModelCatalogEntry(
+      name: 'SmolLM2 1.7B Uncensored',
+      filename: 'SmolLM2-1.7B-Instruct-Uncensored-Q4_K_M.gguf',
+      url: 'https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-Uncensored-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Uncensored-Q4_K_M.gguf',
+      size: '~1.0 GB',
+      description: 'Compact uncensored fine-tune for general offline chat.',
+      recommendation: 'LIGHTWEIGHT',
+      category: 'UNCENSORED',
+      ramGuidance: '4 GB+ recommended · runtime check required',
+    ),
+    HostAiModelCatalogEntry(
+      name: 'Qwen2.5 1.5B Instruct',
+      filename: 'Qwen2.5-1.5B-Instruct-Q4_K_M.gguf',
+      url: 'https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf',
+      size: '986 MB',
+      description: 'Balanced standard model with stronger multilingual chat.',
+      recommendation: 'LIGHTWEIGHT · MULTILINGUAL',
+      category: 'STANDARD',
+      ramGuidance: '4 GB+ recommended · runtime check required',
+    ),
+    HostAiModelCatalogEntry(
+      name: 'Gemma 2 2B Abliterated',
+      filename: 'gemma-2-2b-it-abliterated-Q4_K_M.gguf',
+      url: 'https://huggingface.co/bartowski/gemma-2-2b-it-abliterated-GGUF/resolve/main/gemma-2-2b-it-abliterated-Q4_K_M.gguf',
+      size: '1.71 GB',
+      description: 'Abliterated 2B model from the Uncensored AI Android list.',
+      recommendation: 'UNCENSORED',
+      category: 'UNCENSORED',
+      ramGuidance: '4 GB+ recommended · runtime check required',
+    ),
+    HostAiModelCatalogEntry(
+      name: 'Phi-3.5 Mini 3.8B',
+      filename: 'Phi-3.5-mini-instruct-Q4_K_M.gguf',
+      url: 'https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF/resolve/main/Phi-3.5-mini-instruct-Q4_K_M.gguf',
+      size: '2.2 GB',
+      description: 'Standard model focused on reasoning, analysis and coding.',
+      recommendation: 'LIGHTWEIGHT · REASONING',
+      category: 'STANDARD',
+      ramGuidance: 'Minimum 4 GB device RAM · runtime check required',
     ),
   ];
 }
@@ -289,9 +337,29 @@ class HostAiModelManagerCard extends StatelessWidget {
                       style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                     ),
                     const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        Text(
+                          entry.category,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: entry.category == 'UNCENSORED'
+                                ? colors.tertiary
+                                : colors.primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          entry.recommendation,
+                          style: theme.textTheme.labelSmall?.copyWith(color: colors.primary),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
                     Text(
-                      entry.recommendation,
-                      style: theme.textTheme.labelSmall?.copyWith(color: colors.primary),
+                      entry.ramGuidance,
+                      style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                     ),
                     const SizedBox(height: 8),
                     SizedBox(
