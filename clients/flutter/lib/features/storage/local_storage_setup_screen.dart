@@ -1370,7 +1370,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       const SizedBox(height: 18),
       const HostSetupSectionTitle(title: 'Host services', subtitle: 'Choose a service to configure and manage it independently.'),
       const SizedBox(height: 12),
-      GridView.count(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.04,
+      GridView.count(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.92,
         shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
         children: [
           _serviceDestinationCard(icon: Icons.folder_shared_outlined, title: 'File Server', subtitle: 'File sharing and client access',
