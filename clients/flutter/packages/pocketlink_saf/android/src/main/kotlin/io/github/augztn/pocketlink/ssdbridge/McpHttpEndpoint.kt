@@ -44,8 +44,9 @@ internal class McpHttpEndpoint(
             return Result(400)
         }
 
-        if (rawBody.isNullOrBlank()) return Result(400)
-        if (rawBody.length > MAX_REQUEST_CHARS) return Result(413)
+        if (rawBody == null) return Result(400)
+        if (rawBody.toByteArray(Charsets.UTF_8).size > MAX_REQUEST_BYTES) return Result(413)
+        if (rawBody.isBlank()) return Result(400)
         val request = try {
             JSONObject(rawBody)
         } catch (_: Exception) {
@@ -60,11 +61,11 @@ internal class McpHttpEndpoint(
         return if (response == null) Result(202) else Result(200, response)
     }
 
-
     companion object {
-        const val MAX_REQUEST_CHARS = 256 * 1024
+        const val MAX_REQUEST_BYTES = 256 * 1024
+        const val MAX_REQUEST_CHARS = MAX_REQUEST_BYTES
 
-internal fun originAllowed(origin: String?): Boolean {
+        internal fun originAllowed(origin: String?): Boolean {
             if (origin == null) return true
             if (origin == "null") return false
             return runCatching {
@@ -77,7 +78,6 @@ internal fun originAllowed(origin: String?): Boolean {
                     uri.rawFragment == null
             }.getOrDefault(false)
         }
-
 
         private val SUPPORTED_HTTP_VERSIONS = setOf("2025-03-26", "2025-06-18")
     }
