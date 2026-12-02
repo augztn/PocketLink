@@ -16,6 +16,11 @@ class McpGatewayApprovalTest {
         listOf(McpGateway.Tool(
             name = "export_file",
             description = "Export a selected file.",
+            inputSchema = JSONObject()
+                .put("type", "object")
+                .put("properties", JSONObject().put("fileId", JSONObject().put("type", "string")))
+                .put("required", org.json.JSONArray().put("fileId"))
+                .put("additionalProperties", false),
             readOnly = false,
             handler = { JSONObject().put("exported", it.getString("fileId")) },
             risk = McpGateway.Risk.SENSITIVE
