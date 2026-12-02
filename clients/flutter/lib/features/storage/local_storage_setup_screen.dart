@@ -1218,7 +1218,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       const SizedBox(height: 14),
       HostQuickActionsCard(
         onManageStorage: () { _selectHostSection(2); _selectService(3); },
-        onSecuritySettings: () => _selectHostSection(3),
+        onSecuritySettings: () => _selectHostSection(1),
         onDiagnostics: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => const DiagnosticsScreen(),
@@ -1621,7 +1621,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               icon: Icons.cloud_outlined,
               title: 'Configure remote access',
               subtitle: 'Open Services to configure Cloudflare. Local server access does not require a tunnel.',
-              onTap: () => _selectHostSection(2),
+              onTap: () { _selectHostSection(2); _selectService(4); },
             ),
           ),
         ],
