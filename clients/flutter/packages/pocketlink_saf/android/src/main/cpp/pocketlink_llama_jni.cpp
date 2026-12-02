@@ -245,7 +245,7 @@ Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeFormatChat(
         return nullptr;
     }
     const char * chat_template = llama_model_chat_template(g_model, nullptr);
-    if (chat_template == nullptr || chat_template[0] == '\\0') {
+    if (chat_template == nullptr || chat_template[0] == '\0') {
         throw_java(env, "This GGUF model does not provide a default chat template.");
         return nullptr;
     }
