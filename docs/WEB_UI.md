@@ -25,10 +25,10 @@ The intended workflow is:
 | --- | --- | --- |
 | Overview | Shows device, internal-storage, battery, index and removable-volume summaries; links to common views | `GET /api/system/telemetry`, `GET /api/storage/volumes`, `GET /api/index/status` |
 | Files | Lists internal and available SAF volumes; folder navigation, breadcrumbs, local folder filtering, sequential uploads with byte progress, download, preview, create folder, rename and delete | `/api/files/*`, `/api/storage/*`, `GET /api/storage/volumes` |
-| Photos | Browses indexed photo items in 40-item pages, supports browser-local favourites, and previews the first 12 supported images per view | `GET /api/index/media?category=photo`, file download/stream routes |
-| Music | Browses indexed audio items in 40-item pages, supports browser-local favourites, and plays selected tracks | `GET /api/index/media?category=music`, file stream routes |
-| Videos | Browses indexed video items in 40-item pages, supports browser-local favourites, and plays selected videos | `GET /api/index/media?category=video`, file stream routes |
-| Documents | Searches indexed files in 100-item pages for common document extensions and downloads matches | `GET /api/index/files`, file download routes |
+| Photos | Browses indexed photo items in 40-item pages, supports browser-local favourites, and loads the first 12 supported image previews directly from the host | `GET /api/index/media?category=photo`, file stream routes |
+| Music | Browses indexed audio items in 40-item pages, supports browser-local favourites, and plays selected tracks directly from the host with browser-native seeking where supported | `GET /api/index/media?category=music`, file stream routes |
+| Videos | Browses indexed video items in 40-item pages, supports browser-local favourites, and plays selected videos directly from the host with browser-native seeking where supported | `GET /api/index/media?category=video`, file stream routes |
+| Documents | Searches indexed files in 100-item pages; opens PDF and text-based files in an embedded browser viewer where supported, with a download fallback | `GET /api/index/files`, file stream/download routes |
 | Search | Searches indexed files and folders in 100-item pages across indexed storage | `GET /api/index/files?q=...` |
 | URL downloads | Adds a URL for the host to fetch and manages queued, active, paused, completed, failed and cancelled jobs | `/api/downloads` |
 | Host status | Displays device telemetry, storage volumes and index status; requests a media/file index scan | `/api/system/telemetry`, `/api/storage/volumes`, `/api/index/status`, `POST /api/index/scan` |
@@ -44,8 +44,10 @@ The browser is not yet a complete replacement for every Flutter screen. In parti
 - Browser media favourites are stored in that browser's local storage, separately for the current host and media category. They do not synchronize with Flutter favourites or another browser/device.
 - Imported playlists are stored by the Flutter client as `PocketLink/Discover/Playlists/playlists.json`; the browser does not yet expose playlist management or imported playlist playback.
 - Photo people/location groupings are not yet available in the browser.
-- Document preview is not implemented; document results can be downloaded.
-- Browser media preview currently fetches the selected source as a Blob before playback. It preserves original bytes and does not transcode, but buffers the selected file in browser memory. Very large media files may consume substantial browser memory. Authenticated byte-range playback in the browser is a future improvement.
+- Browser previews now use direct same-origin file URLs instead of fetching complete media files into JavaScript Blob objects. Audio, video and image elements can request the original file progressively; audio/video seeking uses the host's HTTP byte-range support when the browser requests ranges. PDF and text documents open in an embedded browser viewer where the browser supports that MIME type.
+- Browser-native playback is codec- and browser-dependent. Matroska/MKV, uncommon audio codecs, Office formats and some mobile PDF viewers may not render inline; those files retain the Download fallback. This implementation does not transcode, recompress or impose artificial file-size caps.
+- SAF providers that cannot report a stable file length or seek to a requested byte range may not support reliable seeking. The native SAF response path retains its existing streaming fallback; byte-range seeking depends on the provider exposing a seekable descriptor.
+- The embedded PDF viewer uses the browser's built-in PDF renderer and controls. Page navigation and zoom availability therefore vary by browser; PocketLink does not bundle a separate PDF rendering engine.
 - Search is backed by the host index. It is not an unrestricted filesystem search and may not show results until an index scan has completed. The browser exposes Load more pagination: media requests 40 items per page; file search and document search request 100 items per page. The API supports offsets and the browser stops when a page contains fewer than the requested page size.
 - The browser does not provide arbitrary shell access, copy/move operations, or offline cache management.
 
@@ -66,6 +68,9 @@ NativeApiServer (NanoHTTPD, Android)
   +-- NativeApiAuthentication
   |     +-- HTTP Basic envelope
   |     +-- salted PBKDF2 password verifier
+  |
+  +-- NativeBrowserSessions
+        +-- random, expiring, revocable HttpOnly media-session cookie
   |
   +-- NativeFileStorageApiRoutes
   |     +-- internal shared storage operations
@@ -95,6 +100,7 @@ Important source files:
 | `NativeApiServer.kt` | HTTP listener, peer policy, authentication and top-level route dispatch |
 | `NativeCapabilities.kt` | Authenticated, additive discovery manifest for implemented API capabilities |
 | `NativeApiAuthentication.kt` | HTTP Basic header parsing and password-verifier delegation |
+| `NativeBrowserSessions.kt` | Opaque, expiring browser session cookies for native media elements |
 | `NativeApiRequestBodyParser.kt` | Bounded JSON and multipart request parsing |
 | `NativeFileStorageApiRoutes.kt` | Internal and external storage route dispatch |
 | `InternalStorageOperations.kt` | Internal shared-storage listing and mutations |
@@ -126,7 +132,7 @@ The login page itself is reachable without Basic authentication so users can rea
 - Use Tailscale for private access, or the documented Cloudflare Edge Bridge for its intended HTTPS browser access.
 - The native cleartext listener only accepts loopback and Tailscale peer ranges. This policy is enforced by `NetworkAccessPolicy`.
 - Preserve the native server password verifier and HTTP Basic authentication on all API routes.
-- Never persist browser credentials or authorization headers in local storage, cookies, URLs, diagnostic events, or filenames.
+- Never persist browser credentials or Basic authorization headers in local storage, URLs, diagnostic events, or filenames. The opaque browser-session cookie is intentionally HttpOnly, SameSite=Strict, scoped to `/`, short-lived (12 hours), revocable, and not readable by page JavaScript.
 - Keep the Content Security Policy, `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, and `Cache-Control: no-store` response headers.
 - Render names, paths, job errors and other server-provided strings using `textContent` or safe DOM properties. Do not interpolate untrusted file names into `innerHTML`.
 - Keep browser diagnostics event names allow-listed. The browser must not send passwords, tokens, URLs, search terms, file names, or private paths as diagnostic fields.
@@ -190,7 +196,9 @@ The integration test should verify at least:
 
 - `GET /` returns the PocketLink sign-in page without credentials.
 - All expected navigation views are present in the served browser HTML.
-- `/api/auth/check` rejects missing/wrong credentials and accepts the configured password.
+- `/api/auth/check` rejects missing/wrong credentials, accepts the configured password and issues a browser session cookie on Basic-authenticated login.
+- Browser-session cookies authenticate native media requests without exposing credentials in URLs; logout revokes the session.
+- Full and ranged file streams remain available to cookie-authenticated browser media elements.
 - Browser diagnostics accept allow-listed events and reject arbitrary events.
 - Storage, index and telemetry APIs reject unauthenticated requests.
 - Authenticated API behavior remains intact.
