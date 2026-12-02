@@ -73,7 +73,7 @@ class HostDevicePermissionsCard extends StatelessWidget {
                           ? 'Checking Android access…'
                           : requiredAccessReady
                               ? 'Required access is ready'
-                              : 'Internal storage access is not enabled',
+                              : 'No approved storage location is ready',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
