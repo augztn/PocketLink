@@ -111,11 +111,10 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 if (request.isNullOrBlank() || request.length > 256 * 1024) {
                     result.error("INVALID_MCP_REQUEST", "A non-empty MCP JSON-RPC request under 256 KiB is required.", null)
                 } else {
-                    val response = BridgeService.mcpRequest(request)
-                    if (response == null) {
+                    if (!BridgeService.isMcpAvailable()) {
                         result.error("HOST_UNAVAILABLE", "Start the PocketLink Host service before using its MCP gateway.", null)
                     } else {
-                        result.success(response)
+                        result.success(BridgeService.mcpRequest(request))
                     }
                 }
             }
