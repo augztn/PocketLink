@@ -190,8 +190,11 @@ internal class NativeApiServer(
         })
     }
 
+    private val mcpClientIdentityStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        McpClientIdentityStore(context)
+    }
     private val mcpHttpEndpoint by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
-        McpHttpEndpoint(McpBearerAuthenticator(McpClientIdentityStore(context))) { request, principal ->
+        McpHttpEndpoint(McpBearerAuthenticator(mcpClientIdentityStore)) { request, principal ->
             mcpGateway.handle(request, principal.clientId, principal.scopes)
         }
     }
@@ -200,6 +203,12 @@ internal class NativeApiServer(
     fun handleMcpRequest(request: JSONObject): JSONObject? = mcpGateway.handle(request)
 
     private fun handleMcpHttpRequest(session: IHTTPSession): Response {
+        val pairedClients = runCatching { mcpClientIdentityStore.listClients() }.getOrElse {
+            return jsonError(Response.Status.SERVICE_UNAVAILABLE, "MCP client registry is unavailable")
+        }
+        if (pairedClients.isEmpty()) {
+            return jsonError(Response.Status.NOT_FOUND, "Pair an MCP client in Host Security & Access first")
+        }
         if (session.method != Method.POST) {
             return newFixedLengthResponse(
                 Response.Status.METHOD_NOT_ALLOWED,
@@ -213,7 +222,14 @@ internal class NativeApiServer(
                 "application/json; charset=utf-8",
                 JSONObject().put("detail", "MCP requests must include Content-Length").toString()
             )
-        if (contentLength <= 0 || contentLength > McpHttpEndpoint.MAX_REQUEST_CHARS) {
+        if (contentLength <= 0) {
+            return newFixedLengthResponse(
+                Response.Status.BAD_REQUEST,
+                "application/json; charset=utf-8",
+                JSONObject().put("detail", "MCP request body must not be empty").toString()
+            )
+        }
+        if (contentLength > McpHttpEndpoint.MAX_REQUEST_CHARS) {
             return newFixedLengthResponse(
                 Response.Status.PAYLOAD_TOO_LARGE,
                 "application/json; charset=utf-8",
