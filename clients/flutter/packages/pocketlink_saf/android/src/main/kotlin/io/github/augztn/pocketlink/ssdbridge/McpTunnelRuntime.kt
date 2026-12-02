@@ -245,6 +245,10 @@ internal class McpTunnelRuntime(
     ) {
         if (!running || Thread.currentThread().isInterrupted) return
         val command = received.command
+        if (command.channel != "main") {
+            recordDiagnostic("Unsupported MCP tunnel channel", "unsupported_channel")
+            return
+        }
         val deadline = command.responseTimeoutMillis?.let {
             val duration = TimeUnit.MILLISECONDS.toNanos(it)
             if (duration > Long.MAX_VALUE - received.receivedAtNanos) Long.MAX_VALUE
@@ -256,16 +260,24 @@ internal class McpTunnelRuntime(
             val response = when (command.commandType) {
                 "jsonrpc" -> {
                     val request = command.jsonrpc ?: return
-                    val result = apiServer.handleMcpTunnelRequest(
-                        request,
-                        clientId = "openai-secure-tunnel",
-                        scopes = setOf("read")
-                    )
-                    if (isExpired(deadline)) return
-                    if (result == null) {
-                        McpTunnelProtocol.response(command, null, 202, "notify_ack")
+                    val result = if (request.toString().toByteArray(Charsets.UTF_8).size > MAX_JSONRPC_REQUEST_BYTES) {
+                        JSONObject()
+                            .put("jsonrpc", "2.0")
+                            .put("id", request.opt("id") ?: JSONObject.NULL)
+                            .put("error", JSONObject().put("code", -32600).put("message", "Request too large"))
                     } else {
-                        McpTunnelProtocol.response(command, result, 200, "jsonrpc_response")
+                        apiServer.handleMcpTunnelRequest(
+                            request,
+                            clientId = "openai-secure-tunnel",
+                            scopes = setOf("read")
+                        )
+                    }
+                    if (isExpired(deadline)) return
+                    when {
+                        result == null -> McpTunnelProtocol.response(command, null, 202, "notify_ack")
+                        result.has("error") && result.optJSONObject("error")?.optString("message") == "Request too large" ->
+                            McpTunnelProtocol.response(command, result, 413, "jsonrpc_response")
+                        else -> McpTunnelProtocol.response(command, result, 200, "jsonrpc_response")
                     }
                 }
                 "session_termination" -> JSONObject()
@@ -423,7 +435,7 @@ internal class McpTunnelRuntime(
 
     private fun recordDiagnostic(message: String, category: String) {
         NativeDiagnostics.record(
-            level = if (category in setOf("authorization", "not_found", "unsupported_command", "control_plane_rejected")) "WARN" else "INFO",
+            level = if (category in setOf("authorization", "not_found", "unsupported_command", "unsupported_channel", "control_plane_rejected")) "WARN" else "INFO",
             category = "network",
             component = "mcp_tunnel",
             message = message,
@@ -447,6 +459,7 @@ internal class McpTunnelRuntime(
         private const val WORKER_COUNT = 4
         private const val WORK_QUEUE_CAPACITY = 32
         private const val MAX_POLL_BODY_BYTES = 1024 * 1024
+        private const val MAX_JSONRPC_REQUEST_BYTES = 256 * 1024
         private const val MAX_RESPONSE_RETRIES = 4
         private const val INITIAL_BACKOFF_MS = 500L
         private const val MAX_BACKOFF_MS = 30_000L
