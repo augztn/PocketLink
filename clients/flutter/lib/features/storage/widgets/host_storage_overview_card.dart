@@ -7,6 +7,7 @@ class HostStorageOverviewCard extends StatelessWidget {
     required this.internalAccessGranted,
     required this.modelDirectory,
     required this.models,
+    required this.modelInventoryLoaded,
     required this.onCopyPath,
     required this.onOpenAiServices,
     super.key,
@@ -15,6 +16,7 @@ class HostStorageOverviewCard extends StatelessWidget {
   final bool internalAccessGranted;
   final String modelDirectory;
   final List<Map<String, dynamic>> models;
+  final bool modelInventoryLoaded;
   final VoidCallback onCopyPath;
   final VoidCallback onOpenAiServices;
 
@@ -112,9 +114,9 @@ class HostStorageOverviewCard extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(child: _Metric(label: 'GGUF files', value: models.length.toString())),
-                  Expanded(child: _Metric(label: 'Verified', value: verifiedCount.toString())),
-                  Expanded(child: _Metric(label: 'Total size', value: _formatBytes(totalBytes))),
+                  Expanded(child: _Metric(label: 'GGUF files', value: modelInventoryLoaded ? models.length.toString() : '—')),
+                  Expanded(child: _Metric(label: 'Verified', value: modelInventoryLoaded ? verifiedCount.toString() : '—')),
+                  Expanded(child: _Metric(label: 'Total size', value: modelInventoryLoaded ? _formatBytes(totalBytes) : '—')),
                 ],
               ),
               const SizedBox(height: 12),
