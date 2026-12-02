@@ -230,6 +230,8 @@ internal class NativeApiServer(
                     )
                     json(manifest)
                 }
+                session.uri == "/api/modules" && session.method == Method.GET ->
+                    json(moduleManifest())
                 session.uri == "/api/diagnostics/browser" && session.method == Method.POST ->
                     recordBrowserEvent(session)
                 session.uri == "/api/system/telemetry" && session.method == Method.GET ->
@@ -243,6 +245,17 @@ internal class NativeApiServer(
         }
     }
 
+
+    private fun moduleManifest(): JSONObject {
+        val indexStatus = mediaIndex.status()
+        val indexSettings = mediaIndex.automaticSettings()
+        return NativeModuleRegistry.manifest(
+            hostRunning = true,
+            mediaIndexState = indexStatus.optString("state", "unknown"),
+            automaticScanningEnabled = indexSettings.optBoolean("enabled", false),
+            downloadServiceRunning = serverDownloads.isRunning()
+        )
+    }
 
     private fun recordBrowserEvent(session: IHTTPSession): Response {
         val body = try {
