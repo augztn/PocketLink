@@ -1,7 +1,7 @@
 package io.github.augztn.pocketlink.ssdbridge
 
-import android.util.Base64
 import java.security.SecureRandom
+import java.util.Base64
 
 /**
  * Short-lived, revocable same-origin browser sessions.
@@ -21,10 +21,7 @@ internal class NativeBrowserSessions(
     fun create(): String {
         purgeExpired()
         val bytes = ByteArray(TOKEN_BYTES).also(random::nextBytes)
-        val token = Base64.encodeToString(
-            bytes,
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-        )
+        val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
         sessions[token] = nowMillis() + lifetimeMillis
         return token
     }
