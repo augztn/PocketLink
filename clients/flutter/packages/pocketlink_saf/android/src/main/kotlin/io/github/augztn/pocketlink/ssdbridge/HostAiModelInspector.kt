@@ -102,13 +102,14 @@ internal object HostAiModelInspector {
             if (version !in 2L..3L) throw IOException("Unsupported GGUF version: $version.")
             val tensorCount = input.readLongLe()
             val metadataCount = input.readLongLe()
-            if (tensorCount < 0 || metadataCount !in 0..MAX_METADATA_ENTRIES) {
+            if (tensorCount < 0L || metadataCount < 0L || metadataCount > MAX_METADATA_ENTRIES) {
                 throw IOException("GGUF header contains invalid counts.")
             }
 
             val metadata = HashMap<String, Any?>()
             repeat(metadataCount.toInt()) {
                 val key = input.readUtf8(MAX_KEY_BYTES, "metadata key")
+                    ?: throw IOException("GGUF metadata key is missing.")
                 val type = input.readUnsignedIntLe()
                 val capture = isRelevantKey(key)
                 val value = input.readValue(type, capture)
