@@ -9,7 +9,7 @@
 
 ## Current implementation slice
 
-The Android native module now contains a transport-independent JSON-RPC dispatcher named McpGateway, registered with read-only tools for device telemetry, media-index status, GGUF model inventory, and local AI runtime status. NativeApiServer exposes the dispatcher only through BridgeService and the pocketlink/saf Flutter MethodChannel method mcpRequest; the Flutter NativeMcpGateway wrapper is an in-process bridge, not a network endpoint. It implements MCP initialize, ping, tools/list, tools/call, and notification handling using protocol version 2025-03-26. Tool definitions carry read-only annotations. The registry rejects duplicate names and refuses write-capable tools until an approval coordinator is supplied. Tool exceptions are returned without leaking stack traces or internal exception messages.
+The Android native module now contains a transport-independent JSON-RPC dispatcher named McpGateway, registered with read-only tools for device telemetry, redacted media-index status, and local AI runtime status. NativeApiServer exposes the dispatcher only through BridgeService and the pocketlink/saf Flutter MethodChannel method mcpRequest; the Flutter NativeMcpGateway wrapper is an in-process bridge, not a network endpoint. It implements MCP initialize, ping, tools/list, tools/call, and notification handling using protocol version 2025-03-26. Tool definitions carry read-only annotations. The registry rejects duplicate names and refuses write-capable tools until an approval coordinator is supplied. Tool exceptions are returned without leaking stack traces or internal exception messages.
 
 This is the shared protocol/tool layer, not yet a remotely reachable MCP service. The dispatcher is deliberately not mounted on the existing HTTP listener: that listener authenticates with the Host password, and reusing that credential as a remote MCP identity would violate the separate-identity requirement. The Cloudflare Edge Tunnel is also not the OpenAI Secure MCP Tunnel.
 
@@ -34,7 +34,7 @@ Initial read-only candidates, enabled only when backed by real native APIs:
 - Device: device, battery, memory, and storage telemetry.
 - Storage: approved volume discovery and bounded directory listing/search.
 - Media: indexed media search, metadata, and index status.
-- AI: installed model inventory and runtime status.
+- AI: installed model inventory and runtime status (model inventory is not yet exposed through MCP).
 - Diagnostics: service state and redacted diagnostic summaries.
 - PAC: playback and output status only where the runtime exposes verified state.
 
@@ -42,4 +42,4 @@ Mutations (file import/export, downloads, model switching, playback control, ind
 
 ## Validation
 
-McpGatewayTest covers initialization, tool discovery, structured tool results, unknown-tool rejection, notifications, duplicate registration, and the write-tool guard. The Flutter native_mcp_gateway_test covers channel dispatch, request size limits, and malformed responses. Android Gradle tests and device-level transport/authentication tests are still required before enabling any external connection.
+The registered read-only tools are get_device_status, get_media_index_status, and get_ai_runtime_status. McpGatewayTest covers initialization, tool discovery, structured tool results, unknown-tool rejection, notifications, duplicate registration, and the write-tool guard. The Flutter native_mcp_gateway_test covers channel dispatch, request size limits, and malformed responses. Android Gradle tests and device-level transport/authentication tests are still required before enabling any external connection.
