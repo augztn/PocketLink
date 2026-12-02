@@ -9,7 +9,7 @@ class NativeMcpGateway {
 
   static const MethodChannel _channel = MethodChannel('pocketlink/saf');
 
-  static Future<Map<String, dynamic>> request(
+  static Future<Map<String, dynamic>?> request(
     Map<String, dynamic> jsonRpcRequest,
   ) async {
     final encoded = jsonEncode(jsonRpcRequest);
@@ -24,8 +24,9 @@ class NativeMcpGateway {
       'mcpRequest',
       <String, Object?>{'request': encoded},
     );
-    if (response == null || response.isEmpty) {
-      throw StateError('The PocketLink Host MCP gateway returned no response.');
+    if (response == null) return null;
+    if (response.isEmpty) {
+      throw StateError('The PocketLink Host MCP gateway returned an empty response.');
     }
     final decoded = jsonDecode(response);
     if (decoded is! Map<String, dynamic>) {
