@@ -233,7 +233,7 @@ internal class NativeApiServer(
                             .put("type", "server_error")))
                     } else {
                         writeSse(output, chatChunk(id, created, model, JSONObject(), "stop"))
-                        output.write("data: [DONE]\\n\\n".toByteArray(Charsets.UTF_8))
+                        output.write("data: [DONE]\n\n".toByteArray(Charsets.UTF_8))
                         output.flush()
                     }
                 } catch (_: IOException) {
@@ -307,7 +307,7 @@ internal class NativeApiServer(
             .put("finish_reason", finishReason)))
 
     private fun writeSse(output: PipedOutputStream, value: JSONObject) {
-        output.write("data: ${value}\\n\\n".toByteArray(Charsets.UTF_8))
+        output.write("data: ${value}\n\n".toByteArray(Charsets.UTF_8))
         output.flush()
     }
 
