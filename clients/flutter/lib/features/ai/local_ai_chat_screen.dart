@@ -77,8 +77,13 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
     if (mounted && widget.hostApi != null) await _discoverModels();
   }
 
-  String get _hostEndpoint =>
-      '${widget.hostApi!.baseUrl.replaceFirst(RegExp(r'/+
+  String get _hostEndpoint {
+    var base = widget.hostApi!.baseUrl;
+    while (base.endsWith('/')) {
+      base = base.substring(0, base.length - 1);
+    }
+    return '$base/v1';
+  }
 
   String? _normalizedEndpoint() {
     if (widget.hostApi != null) return _hostEndpoint;
