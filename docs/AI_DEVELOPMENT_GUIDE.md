@@ -295,3 +295,8 @@ Whenever a feature, API, architecture, configuration, setup step, limitation, di
 ## 9. Authorship
 
 PocketLink is created and developed by **augztn (aka nightx24)**. The project concept, original product ideas, feature direction and implementation are part of the project's authored history. Contributors should receive separate, accurate credit for their work.
+
+
+## Download integrity validation
+
+The host download queue compares the staged file length with the expected HTTP response size before finalizing a download. A prematurely truncated response remains a failed job with its partial file available for a later retry; it is never exposed as a completed file. Instrumentation coverage exercises this case with a deterministic fake transport.
