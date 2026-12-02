@@ -64,6 +64,9 @@ internal class McpGateway(private val tools: List<Tool>) {
             return errorResponse(id ?: JSONObject.NULL, -32602, "Tool arguments must be an object")
         }
         val arguments = params.optJSONObject("arguments") ?: JSONObject()
+        if (arguments.length() != 0) {
+            return errorResponse(id ?: JSONObject.NULL, -32602, "This read-only tool does not accept arguments")
+        }
         return try {
             val result = tool.handler(arguments)
             success(id, JSONObject()
