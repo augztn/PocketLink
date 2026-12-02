@@ -157,4 +157,42 @@ class McpGatewayTest {
             handler = { _ -> JSONObject() }
         )))
     }
+
+    @Test fun toolCallsEmitPrivacySafeAuditMetadata() {
+        val events = mutableListOf<McpGateway.AuditEvent>()
+        val audited = McpGateway(
+            listOf(McpGateway.Tool(
+                name = "read_status",
+                description = "Read status.",
+                handler = { _ -> JSONObject().put("ok", true) }
+            )),
+            audit = events::add
+        )
+        val response = audited.handle(JSONObject()
+            .put("jsonrpc", "2.0").put("id", 9).put("method", "tools/call")
+            .put("params", JSONObject().put("name", "read_status")))!!
+
+        assertFalse(response.getJSONObject("result").getBoolean("isError"))
+        assertEquals(1, events.size)
+        assertEquals("read_status", events.single().toolName)
+        assertEquals(McpGateway.Risk.READ_ONLY, events.single().risk)
+        assertEquals("succeeded", events.single().outcome)
+        assertFalse(events.single().clientAuthenticated)
+    }
+
+    @Test fun auditCallbackFailureDoesNotInterruptToolExecution() {
+        val audited = McpGateway(
+            listOf(McpGateway.Tool(
+                name = "read_status",
+                description = "Read status.",
+                handler = { _ -> JSONObject().put("ok", true) }
+            )),
+            audit = { throw IllegalStateException("diagnostics unavailable") }
+        )
+        val response = audited.handle(JSONObject()
+            .put("jsonrpc", "2.0").put("id", 10).put("method", "tools/call")
+            .put("params", JSONObject().put("name", "read_status")))!!
+        assertFalse(response.getJSONObject("result").getBoolean("isError"))
+    }
+
 }
