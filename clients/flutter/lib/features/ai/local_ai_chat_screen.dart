@@ -204,6 +204,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
         ));
       }
       await for (final line in body.stream
+          .cast<List<int>>()
           .transform(utf8.decoder)
           .transform(const LineSplitter())) {
         if (!line.startsWith('data:')) continue;
