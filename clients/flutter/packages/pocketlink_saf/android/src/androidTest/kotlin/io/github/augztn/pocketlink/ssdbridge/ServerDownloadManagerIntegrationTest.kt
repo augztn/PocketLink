@@ -17,6 +17,7 @@ import okio.BufferedSource
 import okio.Source
 import okio.Timeout
 import okio.buffer
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -65,34 +66,48 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
-    fun hostRestartRecoversActiveJobAndResumesPartialFile() {
+    fun hostRestartRecoversPersistedDownloadingJobAndResumesPartialFile() {
         val context = isolatedContext()
         val root = testRoot(context)
         val payload = ByteArray(128 * 1024) { ((it * 7) % 253).toByte() }
-        val transport = ControlledCallFactory(payload)
-        val firstManager = manager(context, root, transport)
-        firstManager.start()
-        val id = firstManager.enqueue(
-            "https://pocketlink.test/recovery.bin", "Downloads/recovery", "recovered.bin"
-        ).getString("id")
-        assertTrue("The first response did not start", transport.firstChunkSent.await(5, TimeUnit.SECONDS))
-        val destination = awaitDestination(firstManager, id)
-        awaitCondition("Partial file was not written") { File("$destination.part").length() >= 1024 }
+        val destination = File(root, "Downloads/recovery/recovered.bin")
+        check(destination.parentFile?.mkdirs() == true)
+        val partialBytes = 4096
+        File("${destination.path}.part").write(payload, 0, partialBytes)
+        val id = UUID.randomUUID().toString()
 
-        // Closing the manager persists the active job as queued and cancels its
-        // in-flight call, matching foreground-host shutdown behavior.
-        firstManager.close()
-        val restartedManager = manager(context, root, transport)
-        restartedManager.start()
+        // This is the durable state left by an abrupt process death: the job is
+        // still marked downloading and its staging file contains the first bytes.
+        val persistedJob = JSONObject()
+            .put("id", id)
+            .put("url", "https://pocketlink.test/recovery.bin")
+            .put("file_name", "recovered.bin")
+            .put("requested_directory", "Downloads/recovery")
+            .put("requested_file_name", "recovered.bin")
+            .put("destination_path", destination.canonicalPath)
+            .put("created_at", System.currentTimeMillis())
+            .put("downloaded_bytes", partialBytes)
+            .put("total_bytes", payload.size)
+            .put("speed_bytes_per_second", 1024)
+            .put("status", "downloading")
+            .put("error", JSONObject.NULL)
+        context.getSharedPreferences("server-downloads", Context.MODE_PRIVATE)
+            .edit()
+            .putString("jobs_v1", JSONArray().put(persistedJob).toString())
+            .commit()
+
+        val transport = ControlledCallFactory(payload)
+        val manager = manager(context, root, transport)
+        manager.start()
         try {
-            awaitStatus(restartedManager, id, "completed")
-            assertArrayEquals(payload, File(destination).readBytes())
+            awaitStatus(manager, id, "completed")
+            assertArrayEquals(payload, destination.readBytes())
             assertTrue(
-                "Recovered job did not resume with a Range request: ${transport.rangeHeaders}",
-                transport.rangeHeaders.any { it?.startsWith("bytes=") == true }
+                "Recovered job did not resume from the persisted offset: ${transport.rangeHeaders}",
+                transport.rangeHeaders.any { it == "bytes=$partialBytes-" }
             )
         } finally {
-            restartedManager.close()
+            manager.close()
         }
     }
 
