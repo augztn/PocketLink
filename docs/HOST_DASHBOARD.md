@@ -50,7 +50,7 @@ The Setup destination surfaces the storage readiness step and removable-drive ap
 The Settings destination is organized into:
 - **General:** automatic Host startup on device boot.
 - **Network & Remote Access:** a shortcut to Services → Remote Access, where the existing Cloudflare configuration and tunnel lifecycle controls live.
-- **Security & Access:** provider-neutral MCP server enablement, client pairing/tokens, scopes and revocation; native server password setup is centralized in Setup.
+- **Security & Access:** provider-neutral MCP server enablement, client pairing/tokens, scopes and revocation; see `docs/MCP_GATEWAY.md` for connection examples and client configuration; native server password setup is centralized in Setup.
 - **Backend bridge:** existing backend bridge token control.
 - **Diagnostics & Logs:** opens the existing diagnostics screen.
 - **About PocketLink Host:** opens the existing About and license information.
