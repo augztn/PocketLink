@@ -446,7 +446,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             title: 'Local AI', subtitle: 'Chat with your local model',
             icon: Icons.auto_awesome_rounded, tint: const Color(0xFF9B8CFF),
             badge: 'LOCAL',
-            onTap: () => onOpen(const LocalAiChatScreen()),
+            onTap: () => onOpen(LocalAiChatScreen(hostApi: api)),
           ),
           AnimatedBuilder(
             animation: DownloadManagerService.instance,
