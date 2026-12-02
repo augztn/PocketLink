@@ -1306,7 +1306,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         icon: Icons.public_rounded,
         title: 'Remote access and connection',
         subtitle: 'Open tunnel configuration, connection mode and tunnel status.',
-        onTap: () => _selectHostSection(1),
+        onTap: () => _selectHostSection(2),
       ),
     ];
     final supportSettingsSections = <Widget>[
