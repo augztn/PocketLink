@@ -145,12 +145,8 @@ internal class NativeApiServer(
             ) { systemTelemetry.snapshot() },
             McpGateway.Tool(
                 name = "get_media_index_status",
-                description = "Read the current PocketLink media index scan status."
-            ) { JSONObject(mediaIndexStatus()) },
-            McpGateway.Tool(
-                name = "list_ai_models",
-                description = "List GGUF models imported into PocketLink Host storage."
-            ) { aiModelStore.list() },
+                description = "Read the current PocketLink media index scan status without starting a scan."
+            ) { mediaIndex.status(includeDatabaseStats = false) },
             McpGateway.Tool(
                 name = "get_ai_runtime_status",
                 description = "Read whether the PocketLink local AI runtime has a model loaded."
