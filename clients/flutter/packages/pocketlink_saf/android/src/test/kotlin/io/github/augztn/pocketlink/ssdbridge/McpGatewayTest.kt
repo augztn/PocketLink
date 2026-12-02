@@ -49,6 +49,17 @@ class McpGatewayTest {
     }
 
     @Test
+    fun initializeRejectsNonStringProtocolVersion() {
+        val response = gateway().handle(JSONObject()
+            .put("jsonrpc", "2.0")
+            .put("id", 1)
+            .put("method", "initialize")
+            .put("params", JSONObject().put("protocolVersion", 2025)))!!
+
+        assertEquals(-32602, response.getJSONObject("error").getInt("code"))
+    }
+
+    @Test
     fun toolsCallValidatesRequiredTypesAndAdditionalProperties() {
         val valid = gateway().handle(JSONObject()
             .put("jsonrpc", "2.0")
