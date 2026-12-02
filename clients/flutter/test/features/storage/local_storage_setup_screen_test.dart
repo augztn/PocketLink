@@ -252,23 +252,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('test-token'), findsOneWidget);
     expect(find.text('Permissions & Access'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Network & Remote Access'),
-      260,
-      scrollable: settingsScrollable,
-    );
+    final settingsList = find.byKey(const PageStorageKey<String>('host-settings'));
+    await tester.drag(settingsList, const Offset(0, -420));
+    await tester.pumpAndSettle();
     expect(find.text('Network & Remote Access'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Diagnostics & Logs'),
-      260,
-      scrollable: settingsScrollable,
-    );
+    await tester.drag(settingsList, const Offset(0, -420));
+    await tester.pumpAndSettle();
     expect(find.text('Diagnostics & Logs'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('About PocketLink Host'),
-      260,
-      scrollable: settingsScrollable,
-    );
+    await tester.drag(settingsList, const Offset(0, -420));
+    await tester.pumpAndSettle();
     expect(find.text('About PocketLink Host'), findsOneWidget);
 
     await tester.tap(find.text('Services'));
