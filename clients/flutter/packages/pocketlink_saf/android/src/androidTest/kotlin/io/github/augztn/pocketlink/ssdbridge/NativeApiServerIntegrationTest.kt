@@ -88,6 +88,24 @@ class NativeApiServerIntegrationTest {
                 assertTrue("Capability manifest is missing $field", capabilities.second.contains(field))
             }
 
+            val unauthenticatedModules = request(port, "/api/modules")
+            assertEquals("Module inventory must require authentication", 401, unauthenticatedModules.first)
+            val modules = request(
+                port,
+                "/api/modules",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP)
+            )
+            assertEquals(200, modules.first)
+            listOf(
+                "\\"schema_version\\":1",
+                "\\"id\\":\\"storage.internal\\"",
+                "\\"id\\":\\"media.index\\"",
+                "\\"id\\":\\"downloads.host\\"",
+                "\\"management_note\\""
+            ).forEach { field ->
+                assertTrue("Module inventory is missing $field", modules.second.contains(field))
+            }
+
             val browserEvent = request(
                 port,
                 "/api/diagnostics/browser",
