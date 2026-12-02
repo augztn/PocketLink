@@ -218,6 +218,8 @@ Diagnostics are part of feature implementation. A useful event should help answe
 
 Do not log passwords, Basic authorization headers, tokens, tunnel URLs, raw private IPs, private file paths, filenames, or search terms. Redact secrets before persistence and export. Bound log size and ensure logging failure never interrupts file operations.
 
+Host-side URL downloads use a persistent single-worker queue. The manager records lifecycle events (queued, started, paused, resumed, cancelled, removed, completed, and failed) plus interrupted-job recovery in native diagnostics. Events correlate by job ID and may include byte counters, but deliberately exclude source URLs, filenames, destination paths and exception messages. The queue itself persists detailed progress; diagnostics do not log every progress update.
+
 PocketLink references:
 
 - `clients/flutter/lib/core/logging/app_logger.dart`
