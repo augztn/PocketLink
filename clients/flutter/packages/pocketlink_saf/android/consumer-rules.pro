@@ -8,3 +8,7 @@
 
 # JNI method names are resolved from the PAC native symbol table.
 -keep class io.github.augztn.pocketlink.ssdbridge.PacNativeBridge { *; }
+
+# JNI resolves the token callback by its method name at runtime.
+-keep interface io.github.augztn.pocketlink.ssdbridge.NativeLlamaRuntime$TokenCallback { *; }
+-keep class io.github.augztn.pocketlink.ssdbridge.NativeLlamaRuntime { *; }
