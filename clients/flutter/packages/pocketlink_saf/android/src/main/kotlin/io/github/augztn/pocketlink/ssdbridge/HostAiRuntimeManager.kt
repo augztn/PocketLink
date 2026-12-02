@@ -42,7 +42,7 @@ internal object HostAiRuntimeManager {
         filename: String,
         contextSize: Int,
         threads: Int,
-        callback: (Result<Map<String, Any?>>) -> Unit
+        callback: (Map<String, Any?>?, Throwable?) -> Unit
     ) {
         executor.execute {
             try {
@@ -64,11 +64,11 @@ internal object HostAiRuntimeManager {
                 check(loaded) { "llama.cpp could not load the selected GGUF model." }
                 modelName = file.name
                 state = "loaded"
-                callbackOnMain(callback, Result.success(snapshot(context)))
+                callbackOnMain(callback, snapshot(context), null)
             } catch (error: Throwable) {
                 state = if (NativeLlamaRuntime.isLoaded()) "loaded" else "error"
                 lastError = error.message ?: "The local model could not be loaded."
-                callbackOnMain(callback, Result.failure(error))
+                callbackOnMain(callback, null, error)
             }
         }
     }
@@ -81,13 +81,13 @@ internal object HostAiRuntimeManager {
                 modelName = null
                 state = "unloaded"
                 lastError = null
-                callbackOnMain(callback, Result.success(mapOf(
+                callbackOnMain(callback, mapOf(
                     "available" to NativeLlamaRuntime.isAvailable(),
                     "loaded" to false,
                     "state" to state,
                     "model" to null,
                     "last_error" to null
-                )))
+                ), null)
             } catch (error: Throwable) {
                 state = "error"
                 lastError = error.message ?: "The local model could not be unloaded."
@@ -97,9 +97,10 @@ internal object HostAiRuntimeManager {
     }
 
     private fun callbackOnMain(
-        callback: (Result<Map<String, Any?>>) -> Unit,
-        result: Result<Map<String, Any?>>
+        callback: (Map<String, Any?>?, Throwable?) -> Unit,
+        value: Map<String, Any?>?,
+        error: Throwable?
     ) {
-        mainHandler.post { callback(result) }
+        mainHandler.post { callback(value, error) }
     }
 }
