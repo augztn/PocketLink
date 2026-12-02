@@ -83,7 +83,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Start server on device boot'),
       240,
-      scrollable: overviewScrollable,
+      scrollable: overviewScrollable.first,
     );
     expect(find.text('Start server on device boot'), findsOneWidget);
     final toggle = tester.widget<SwitchListTile>(
@@ -213,12 +213,17 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Native server password'), findsOneWidget);
-    expect(find.text('Backend bridge token'), findsOneWidget);
     expect(find.text('test-token'), findsNothing);
     final settingsScrollable = find.descendant(
       of: find.byKey(const PageStorageKey<String>('host-settings')),
       matching: find.byType(Scrollable),
     ).first;
+    await tester.scrollUntilVisible(
+      find.text('Backend bridge token'),
+      280,
+      scrollable: settingsScrollable,
+    );
+    expect(find.text('Backend bridge token'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byTooltip('Show bridge token'),
       280,
