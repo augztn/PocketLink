@@ -260,6 +260,20 @@ class BridgeService : Service() {
             Intent.ACTION_MEDIA_REMOVED
         )
 
+        fun mcpRequest(request: String): String? {
+            val server = activeApiServer ?: return null
+            val payload = try {
+                org.json.JSONObject(request)
+            } catch (_: Exception) {
+                return org.json.JSONObject()
+                    .put("jsonrpc", "2.0")
+                    .put("id", org.json.JSONObject.NULL)
+                    .put("error", org.json.JSONObject().put("code", -32700).put("message", "Parse error"))
+                    .toString()
+            }
+            return server.handleMcpRequest(payload)?.toString()
+        }
+
         fun mediaIndexStatus(): String? = activeApiServer?.mediaIndexStatus()
 
         fun refreshMediaIndex(): String? = activeApiServer?.refreshMediaIndex()
