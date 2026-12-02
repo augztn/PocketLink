@@ -27,7 +27,6 @@ Storage is the single destination for physical and logical storage access:
 - **PocketLink / AI Models:** actual GGUF inventory count, GGUF verification count and summed file size from the native model store. The folder path can be copied; model download/import/export/load actions remain in Services > Local AI.
 - **Permissions & Access:** Android all-files access, background activity recommendation and SAF grants.
 - **External Drives:** discovered removable volumes, access mode, selected-volume status and manual folder selection.
-- **External Drives:** discovered removable volumes, access mode, selected-volume status and manual folder selection.
 
 The full `StorageBrowserScreen` is a connected-server browser, not a local Host file manager. Host-local arbitrary file browsing, file rename/delete operations and a total-device storage capacity meter are not implemented by this screen and must not be presented as available. The Storage overview does not invent capacity values.
 
