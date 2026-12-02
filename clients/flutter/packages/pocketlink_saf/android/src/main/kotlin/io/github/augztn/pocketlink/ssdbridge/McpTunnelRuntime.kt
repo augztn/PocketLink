@@ -189,6 +189,13 @@ internal class McpTunnelRuntime(
                     recordDiagnostic("Configured tunnel was not found", "not_found")
                     running = false
                     break
+                } catch (error: TunnelRejectedException) {
+                    failures.incrementAndGet()
+                    state = STATE_ERROR
+                    lastError = "control_plane_rejected"
+                    recordDiagnostic("OpenAI rejected the tunnel client request", "control_plane_rejected")
+                    running = false
+                    break
                 } catch (error: Exception) {
                     failures.incrementAndGet()
                     attempt += 1
@@ -227,7 +234,7 @@ internal class McpTunnelRuntime(
                     val body = readBoundedBody(response, MAX_POLL_BODY_BYTES)
                     McpTunnelProtocol.parseCommands(body, receivedAt)
                 }
-                else -> throw IllegalStateException("non_retryable_http_${response.code}")
+                else -> throw TunnelRejectedException(response.code)
             }
         }
     }
@@ -237,7 +244,11 @@ internal class McpTunnelRuntime(
         credentials: McpTunnelCredentialStore.Credentials
     ) {
         val command = received.command
-        val deadline = command.responseTimeoutMillis?.let { received.receivedAtNanos + TimeUnit.MILLISECONDS.toNanos(it) }
+        val deadline = command.responseTimeoutMillis?.let {
+            val duration = TimeUnit.MILLISECONDS.toNanos(it)
+            if (duration > Long.MAX_VALUE - received.receivedAtNanos) Long.MAX_VALUE
+            else received.receivedAtNanos + duration
+        }
         if (isExpired(deadline)) return
 
         try {
@@ -295,12 +306,14 @@ internal class McpTunnelRuntime(
                 .post(body)
                 .build()
             try {
-                val delivered = execute(request) { response ->
+                val remainingNanos = deadlineNanos?.minus(System.nanoTime())
+                if (remainingNanos != null && remainingNanos <= 0) return
+                val delivered = execute(request, remainingNanos) { response ->
                     when {
                         response.isSuccessful -> true
                         response.code == 404 -> true
                         response.code in RETRYABLE_RESPONSE_CODES -> throw IOException("retryable_http_${response.code}")
-                        else -> throw IllegalStateException("response_rejected_http_${response.code}")
+                        else -> throw TunnelRejectedException(response.code)
                     }
                 }
                 if (delivered) return
@@ -343,8 +356,13 @@ internal class McpTunnelRuntime(
         .header("X-Tunnel-Client-Instance-Id", instanceId)
         .header("X-Tunnel-MCP-Server-Info", MCP_SERVER_INFO)
 
-    private fun <T> execute(request: Request, block: (Response) -> T): T {
+    private fun <T> execute(
+        request: Request,
+        timeoutNanos: Long? = null,
+        block: (Response) -> T
+    ): T {
         val call = http.newCall(request)
+        if (timeoutNanos != null) call.timeout().timeout(timeoutNanos, TimeUnit.NANOSECONDS)
         activeCalls.add(call)
         try {
             call.execute().use(block)
@@ -408,6 +426,7 @@ internal class McpTunnelRuntime(
 
     private class TunnelAuthorizationException : IOException("tunnel_authorization_failed")
     private class TunnelNotFoundException : IOException("tunnel_not_found")
+    private class TunnelRejectedException(val status: Int) : IOException("control_plane_rejected_http_$status")
 
     companion object {
         private const val PREFS_NAME = "pocketlink_mcp_tunnel"
@@ -436,5 +455,6 @@ internal class McpTunnelRuntime(
         private const val STATE_RECONNECTING = "reconnecting"
         private const val STATE_AUTH_FAILED = "auth_failed"
         private const val STATE_TUNNEL_NOT_FOUND = "tunnel_not_found"
+        private const val STATE_ERROR = "error"
     }
 }
