@@ -5,6 +5,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
 import java.io.IOException
+import java.util.UUID
 
 /**
  * User-visible GGUF model directory on shared internal storage.
@@ -64,6 +65,33 @@ internal class HostAiModelStore(sharedStorageRoot: File) {
         return fileName
     }
 
+    /**
+     * Imports a staged upload without replacing an existing model. The source
+     * is never moved; callers own and clean up the temporary upload.
+     */
+    fun importModel(source: File, fileName: String): File {
+        val safeName = validateModelFileName(fileName)
+        require(source.isFile && source.canRead()) { "Uploaded model file is unavailable" }
+        val folder = ensureDirectory()
+        val target = File(folder, safeName).canonicalFile
+        require(target.parentFile == folder) { "Model path is outside PocketLink/AI Models" }
+        if (target.exists()) throw ModelAlreadyExistsException(safeName)
+
+        val staging = File(folder, ".pocketlink-ai-${UUID.randomUUID()}.part")
+        try {
+            source.copyTo(staging, overwrite = false)
+            require(hasGgufMagic(staging)) { "The selected file does not have GGUF file magic" }
+            if (target.exists()) throw ModelAlreadyExistsException(safeName)
+            if (!staging.renameTo(target)) {
+                if (target.exists()) throw ModelAlreadyExistsException(safeName)
+                throw IOException("Could not finalize imported GGUF model")
+            }
+            return target
+        } finally {
+            if (staging.exists()) staging.delete()
+        }
+    }
+
     fun resolveModel(fileName: String): File {
         validateModelFileName(fileName)
         val folder = ensureDirectory()
@@ -90,3 +118,5 @@ internal class HostAiModelStore(sharedStorageRoot: File) {
         const val DIRECTORY_RELATIVE_PATH = "PocketLink/AI Models"
     }
 }
+
+internal class ModelAlreadyExistsException(fileName: String) : IOException("A model named '$fileName' already exists")
