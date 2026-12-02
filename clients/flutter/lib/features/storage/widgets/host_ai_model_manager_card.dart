@@ -39,6 +39,9 @@ class HostAiModelManagerCard extends StatelessWidget {
     final runtimeAvailable = runtime['available'] == true;
     final runtimeLoaded = runtime['loaded'] == true;
     final loadedModel = runtime['model']?.toString();
+    final memoryEstimate = runtime['memory_estimate'] is Map
+        ? Map<String, dynamic>.from(runtime['memory_estimate'] as Map)
+        : const <String, dynamic>{};
     return Container(
       margin: const EdgeInsets.only(top: 18),
       padding: const EdgeInsets.all(18),
@@ -111,6 +114,17 @@ class HostAiModelManagerCard extends StatelessWidget {
                       child: const Text('Unload'),
                     ),
                 ]),
+                if (memoryEstimate.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    'Estimated working set: ${_formatBytes(memoryEstimate['estimated_working_set_bytes'])} · KV cache: ${_formatBytes(memoryEstimate['kv_cache_bytes'])}',
+                    style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                  ),
+                  Text(
+                    'Available now: ${_formatBytes(memoryEstimate['available_memory_bytes'])} · 75% memory budget',
+                    style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                  ),
+                ],
                 if (runtime['low_memory'] == true)
                   Text('Android reports low available memory. Loading may fail until memory is freed.',
                     style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
