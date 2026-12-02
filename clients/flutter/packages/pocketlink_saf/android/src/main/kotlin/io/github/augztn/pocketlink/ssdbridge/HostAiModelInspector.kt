@@ -213,7 +213,6 @@ internal object HostAiModelInspector {
         if (bytes > length() - filePointer) throw IOException("GGUF metadata is truncated.")
     }
 
-    private fun RandomAccessFile.readUnsignedByte(): Int = readUnsignedByte()
     private fun RandomAccessFile.readUnsignedShortLe(): Int {
         val a = read()
         val b = read()
