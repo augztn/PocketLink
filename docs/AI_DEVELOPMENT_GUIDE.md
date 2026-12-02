@@ -46,6 +46,8 @@ PocketLink references:
 
 Do not assume that a background process can run forever. Android lifecycle and battery restrictions vary by device and OS version.
 
+PocketLink keeps the host in its foreground service while recovering from transient listener-start failures. It retries configured host listeners in-place with bounded exponential backoff (2, 4, and 8 seconds; three retries), records each retry and the terminal outcome in native diagnostics, and stops retrying when no server configuration exists or the retry budget is exhausted. A successful retry clears the previous startup error. This is startup recovery, not a guarantee against OEM process termination, device shutdown, revoked permissions, or later runtime listener failure.
+
 ### Android storage and USB access
 
 Internal shared storage and removable storage are different permission models.
