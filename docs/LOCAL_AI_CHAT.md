@@ -9,7 +9,7 @@ The configured API base URL is normalized to end in `/v1`. The client uses:
 - `GET /v1/models` to test the connection and discover model IDs.
 - `POST /v1/chat/completions` with Server-Sent Events (SSE) streaming. PocketLink reads OpenAI-compatible `data:` events and appends streamed `choices[0].delta.content` chunks as they arrive.
 
-The provider must implement both endpoints and return the OpenAI-compatible response shapes. Provider versions can differ; if model discovery or chat fails, check that the provider's local API server is enabled and consult that provider's own endpoint documentation.
+The PocketLink Host now implements these endpoints for its loaded llama.cpp model. It also accepts compatible third-party providers. Provider versions can differ; if model discovery or chat fails, check that the provider's local API server is enabled and consult that provider's own endpoint documentation.
 
 Providers that can expose this API include:
 
@@ -23,14 +23,23 @@ Uncensored Local AI documents `http://127.0.0.1:4891/v1` as its local API base U
 
 ## Setup
 
-1. Install and open the inference app on the same Android device, or run a compatible inference server on a trusted LAN computer.
+### PocketLink Host
+
+1. On the Host device, open Host → Services → Local AI Models.
+2. Import a `.gguf` file or download one through the Host model manager.
+3. Select the model and load it. Wait for the Host to report the model as loaded.
+4. On the Client, open Explore → Local AI → Provider settings.
+5. Set the API base URL to the Host address and port, ending in `/v1` (for example, `http://HOST-TAILSCALE-IP:8000/v1`). Use the Host's Tailscale address or a trusted LAN address; the native API rejects cleartext peers outside loopback/Tailscale.
+6. Enter the Host server password in the API key field. The Host accepts it as a Bearer token and verifies it against the existing salted password hash.
+7. Select **Test & find models**, choose the loaded model, save, and start chatting.
+
+### Third-party provider
+
+1. Install and open a compatible inference app on the same Android device, or run it on a trusted LAN computer.
 2. Download/load a model inside that provider app.
 3. Enable its OpenAI-compatible local API server.
-4. Open PocketLink → Explore → Local AI → Provider settings.
-5. Enter the provider's API base URL. For an on-device server bound to loopback, use the provider's loopback address; for a LAN server, use its reachable LAN address.
-6. Enter an API key only if the provider requires one.
-7. Select **Test & find models**, choose or enter the model ID, then save.
-8. Start chatting.
+4. Enter its API base URL and provider API key in PocketLink → Explore → Local AI → Provider settings.
+5. Select **Test & find models**, choose a model ID, save, and start chatting.
 
 Endpoint and model settings are stored with Flutter Secure Storage. The API key is stored there as well and is never written to PocketLink diagnostic events. Chat history currently remains in screen memory and is cleared when the screen is disposed or New conversation is selected.
 
@@ -43,12 +52,13 @@ Endpoint and model settings are stored with Flutter Secure Storage. The API key 
 - This chat is a local model interface, not an MCP client. It does not execute PocketLink host actions, access files, or call tools. Use a separate MCP-capable client/model for MCP workflows.
 - Local inference can consume substantial RAM, CPU and battery. On low-memory phones, use a small quantized model and close other heavy apps. PocketLink does not claim a model is suitable until the provider reports it loaded and responds successfully.
 
-## Host-managed runtime migration
+## Host-managed runtime
 
-The Android Host plugin now contains a pinned `llama.cpp` CMake dependency and a JNI boundary for loading a GGUF file, generating tokens, cancellation and unloading. The Host also has a shared model store at `Internal storage/PocketLink/AI Models`, an authenticated `GET /api/ai/models` inventory endpoint, `POST /api/ai/models/import` for validated multipart GGUF imports, `GET /api/ai/models/download?filename=...` for exporting an existing model, and `POST /api/ai/models/download` for HTTPS-only, resumable downloads into that folder. Imports are staged, checked for GGUF magic, and never overwrite an existing model; exports stream the original bytes and do not move the source file. Model inventory checks the GGUF magic header; a file is not loadable merely because its extension is `.gguf`. The Host Services screen now includes a Local AI model manager with Android document-picker import and Save As export. Import validates the GGUF magic header, refuses duplicates, and leaves the source file untouched. Export writes a separate copy through Android's document picker. The Host Services screen can load and unload a selected GGUF model through the pinned llama.cpp JNI runtime. Load/unload operations run on a dedicated worker thread, and loading checks Android's All files access permission and low-memory signal. The current default is a 1024-token context and two CPU threads. Generation, model metadata and robust memory preflight, authenticated OpenAI-compatible chat/SSE routes, and Client-to-Host connection remain pending. Do not treat the provider connector as migrated until those pieces are implemented and device-tested.
+The Android Host plugin contains a pinned `llama.cpp` CMake dependency and JNI runtime for loading a GGUF model, formatting prompts with the model's embedded chat template, generating tokens, cancellation and unloading. The Host stores shared models in `Internal storage/PocketLink/AI Models`. Its authenticated model-management endpoints are `GET /api/ai/models`, `POST /api/ai/models/import`, `GET /api/ai/models/download?filename=...`, and HTTPS-only `POST /api/ai/models/download`. Imports are staged, checked for GGUF magic, and never overwrite an existing model; exports stream original bytes without moving the source file.
 
-The shared model folder is intentionally outside app-private storage so compatible third-party apps can select the same GGUF files through Android's file picker. The Host API's existing password authentication and network access policy protect model inventory and download requests. Model download redirects must remain HTTPS. The initial native build is CPU-only. Context size is bounded to 256–4096 tokens and generation to 2048 output tokens; these are safety bounds, not a promise that every model within them fits a device. A real model-load preflight must account for available RAM, model metadata, context/KV cache and storage before the Host enables model loading.
+The Host Services screen provides model inventory, Android document-picker import, Save As export, and load/unload controls. Before loading, PocketLink parses GGUF architecture and attention metadata, estimates the model file working set plus KV cache and runtime overhead, checks Android's available-memory and low-memory signals, and rejects loads that exceed 75% of currently available memory. This is a conservative estimate, not a guarantee against Android process termination. Current defaults are a 1024-token context and two CPU threads.
 
+The Host also exposes authenticated OpenAI-compatible `GET /v1/models` and `POST /v1/chat/completions` endpoints, including SSE streaming and non-streaming text responses. The existing Host password can be supplied as the Client's Bearer API key. The Client can therefore connect directly to the Host without downloading the GGUF file or running inference locally. The connection is configured manually in the Local AI provider settings; automatic discovery of the already-connected Host is not implemented yet. The native runtime is CPU-only; GPU acceleration and physical-device validation remain outstanding.
 ## Implementation
 
 The screen is implemented in `clients/flutter/lib/features/ai/local_ai_chat_screen.dart` and linked from the Explore grid in `clients/flutter/lib/features/home/explore_search_screens.dart`.
