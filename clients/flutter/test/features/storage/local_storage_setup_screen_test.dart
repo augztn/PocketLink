@@ -73,6 +73,8 @@ void main() {
       const MaterialApp(home: LocalStorageSetupScreen()),
     );
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
 
     final overviewScrollable = find.descendant(
       of: find.byKey(const PageStorageKey<String>('host-settings')),
