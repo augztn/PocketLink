@@ -21,7 +21,7 @@ class HostAiModelCatalogEntry {
     HostAiModelCatalogEntry(
       name: 'SmolLM2 360M Instruct',
       filename: 'SmolLM2-360M-Instruct-Q4_K_M.gguf',
-      url: 'https://huggingface.co/tensorblock/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf',
+      url: 'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/ddde4293f6050e8b81cca2ea2438c2fe444a0d5b/SmolLM2-360M-Instruct-Q4_K_M.gguf',
       size: '271 MB',
       description: 'Compact instruction model for lower-memory devices.',
       recommendation: 'Smallest download',
