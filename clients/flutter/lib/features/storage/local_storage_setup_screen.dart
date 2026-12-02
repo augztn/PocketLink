@@ -1267,18 +1267,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         subtitle: 'Protect Host connections and manage trusted backend access.',
       ),
       const SizedBox(height: 10),
-      HostServerPasswordCard(
-        controller: _serverPasswordController,
-        configured: _serverPasswordConfigured,
-        busy: _busy,
-        obscurePassword: _obscureServerPassword,
-        onToggleVisibility: () => setState(
-          () => _obscureServerPassword = !_obscureServerPassword,
-        ),
-
-        onSave: _saveServerPassword,
-      ),
-      const SizedBox(height: 18),
       const HostSetupSectionTitle(
         title: 'MCP client access',
         subtitle: 'Pair trusted clients and manage their individual access scopes.',
@@ -1529,16 +1517,14 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         subtitle: 'Configure Cloudflare for public HTTPS access. Local and existing private-network access remain independent.',
       ),
       const SizedBox(height: 8),
-      ExpansionTile(
-        tilePadding: const EdgeInsets.symmetric(horizontal: 12),
-        childrenPadding: EdgeInsets.zero,
-        title: const Text('Cloudflare Tunnel'),
-        subtitle: Text(
-          _cloudflareHasSecret ? 'Configuration saved' : 'Not configured · optional',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        leading: const Icon(Icons.cloud_outlined),
-        children: cloudflareSections,
+      _hostSettingsLinkCard(
+        context,
+        icon: Icons.cloud_outlined,
+        title: 'Configure remote access',
+        subtitle: _cloudflareHasSecret
+            ? 'Cloudflare configuration is saved. Open Services to manage the tunnel.'
+            : 'Optional Cloudflare setup. Tailscale/private access remains separate.',
+        onTap: () => _selectHostSection(2),
       ),
       const SizedBox(height: 18),
       HostActionFeedbackSection(busy: _busy, error: _error),
@@ -1624,7 +1610,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               onOpenAiServices: () => _selectHostSection(2),
             ),
             const SizedBox(height: 24),
-            ...permissionSections,
             HostExternalStorageSection(
               volumes: _discoveredVolumes,
               selectedVolumeCount: selectedVolumeCount,
