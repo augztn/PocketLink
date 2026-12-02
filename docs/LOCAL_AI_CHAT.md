@@ -73,7 +73,7 @@ The catalogue queues downloads through the existing authenticated Host download 
 After the download finishes, refresh the model inventory, confirm that the file is marked GGUF verified, and tap its load action. The Host's memory preflight can reject a model when the current available-memory budget is insufficient. File size is not the same as runtime RAM use; keep additional memory available for the Android system and KV cache.
 
 Model sources and file details:
-- [SmolLM2 360M Instruct GGUF (Apache-2.0)](https://huggingface.co/tensorblock/SmolLM2-360M-Instruct-GGUF), Q4_K_M file listed at approximately 0.271 GB.
+- [SmolLM2 360M Instruct GGUF (Apache-2.0)](https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF), Q4_K_M file listed at approximately 0.271 GB.
 - [Qwen2.5 0.5B Instruct GGUF](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF), Q4_K_M file listed at approximately 398 MB; model card identifies Apache-2.0.
 
 These are starter catalogue entries, not a claim that every device can load them. Successful inference still depends on available RAM, the Host build's llama.cpp support and physical-device validation.
