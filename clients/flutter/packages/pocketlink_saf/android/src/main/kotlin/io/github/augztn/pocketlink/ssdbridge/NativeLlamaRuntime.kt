@@ -50,6 +50,20 @@ internal object NativeLlamaRuntime {
         return nativeLoad(modelPath, contextSize, threads)
     }
 
+    data class ChatMessage(val role: String, val content: String)
+
+    fun formatChat(messages: List<ChatMessage>): String {
+        check(libraryLoaded) { "The native GGUF runtime is not included in this build." }
+        require(messages.isNotEmpty() && messages.size <= 64) { "Between 1 and 64 chat messages are required." }
+        require(messages.all { it.role in setOf("system", "user", "assistant") && it.content.length <= MAX_PROMPT_CHARACTERS }) {
+            "Chat messages contain an unsupported role or oversized content."
+        }
+        return nativeFormatChat(
+            messages.map { it.role }.toTypedArray(),
+            messages.map { it.content }.toTypedArray()
+        )
+    }
+
     fun generate(prompt: String, maxTokens: Int = 256, onToken: TokenCallback): String {
         check(libraryLoaded) { "The native GGUF runtime is not included in this build." }
         require(prompt.isNotBlank()) { "A non-empty prompt is required." }
@@ -68,6 +82,7 @@ internal object NativeLlamaRuntime {
 
     private external fun nativeLoad(modelPath: String, contextSize: Int, threads: Int): Boolean
     private external fun nativeGenerate(prompt: String, maxTokens: Int, callback: TokenCallback): String
+    private external fun nativeFormatChat(roles: Array<String>, contents: Array<String>): String
     private external fun nativeCancel()
     private external fun nativeUnload(): Boolean
     private external fun nativeIsLoaded(): Boolean
