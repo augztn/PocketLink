@@ -1,0 +1,67 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import java.io.File
+import java.nio.file.Files
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class HostAiModelStoreTest {
+    private lateinit var root: File
+    private lateinit var store: HostAiModelStore
+
+    @Before
+    fun setUp() {
+        root = Files.createTempDirectory("pocketlink-model-store").toFile()
+        store = HostAiModelStore(root)
+    }
+
+    @After
+    fun tearDown() {
+        root.deleteRecursively()
+    }
+
+    @Test
+    fun createsTheUserVisiblePocketLinkModelFolder() {
+        val directory = store.ensureDirectory()
+
+        assertEquals("PocketLink/AI Models", directory.relativeTo(root).invariantSeparatorsPath)
+        assertTrue(directory.isDirectory)
+    }
+
+    @Test
+    fun listsGgufFilesAndMarksInvalidFiles() {
+        val directory = store.ensureDirectory()
+        File(directory, "valid.gguf").writeBytes(byteArrayOf(0x47, 0x47, 0x55, 0x46))
+        File(directory, "invalid.gguf").writeText("not a model")
+        File(directory, "notes.txt").writeText("ignore")
+
+        val items = store.list().getJSONArray("items")
+
+        assertEquals(2, items.length())
+        val valid = (0 until items.length()).map { items.getJSONObject(it) }
+            .single { it.getString("name") == "valid.gguf" }
+        val invalid = (0 until items.length()).map { items.getJSONObject(it) }
+            .single { it.getString("name") == "invalid.gguf" }
+        assertTrue(valid.getBoolean("valid_gguf"))
+        assertFalse(invalid.getBoolean("valid_gguf"))
+    }
+
+    @Test
+    fun resolvesOnlyValidGgufFilesInsideTheModelFolder() {
+        val file = File(store.ensureDirectory(), "local.gguf")
+        file.writeBytes(byteArrayOf(0x47, 0x47, 0x55, 0x46))
+
+        assertEquals(file.canonicalFile, store.resolveModel("local.gguf"))
+        assertThrows(IllegalArgumentException::class.java) {
+            store.resolveModel("../outside.gguf")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            store.resolveModel("missing.gguf")
+        }
+    }
+}
