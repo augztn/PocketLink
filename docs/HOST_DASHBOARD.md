@@ -29,7 +29,7 @@ The current native Host API exposes server-password configuration but does not e
 
 ## Local AI integration boundary
 
-Local AI Chat currently lives in the Flutter client and connects directly to an OpenAI-compatible provider endpoint. It does not download GGUF files or expose a Host-side model-management runtime. A Host → Services → Local AI management page must be added only alongside a real model/runtime or provider-management API; do not present model download, runtime or GPU controls as functional before those capabilities exist.
+Local AI is being migrated to a Host-owned runtime. The Android plugin now builds a pinned `llama.cpp` CPU runtime and exposes a Kotlin/JNI boundary for model load, token generation, cancellation and unload. The authenticated Host HTTP API, model download/catalogue manager, foreground inference lifecycle, model metadata/memory preflight and Client-to-Host streaming integration remain pending. Keep Local AI controls out of the dashboard until the corresponding API operations are implemented and tested. GPU acceleration is not enabled.
 
 ## Validation
 
