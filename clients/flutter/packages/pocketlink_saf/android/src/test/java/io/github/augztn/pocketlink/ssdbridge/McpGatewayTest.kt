@@ -117,6 +117,28 @@ class McpGatewayTest {
         assertEquals(-32600, invalidParams.getJSONObject("error").getInt("code"))
     }
 
+    @Test fun toolExceptionsAreSanitized() {
+        val failing = McpGateway(listOf(
+            McpGateway.Tool("read_status", "Read status.") {
+                throw IllegalStateException("private filesystem path /data/user/0/private")
+            }
+        ))
+        val response = failing.handle(JSONObject()
+            .put("jsonrpc", "2.0").put("id", 8).put("method", "tools/call")
+            .put("params", JSONObject().put("name", "read_status")))!!
+        val result = response.getJSONObject("result")
+        assertTrue(result.getBoolean("isError"))
+        val text = result.getJSONArray("content").getJSONObject(0).getString("text")
+        assertEquals("Tool execution failed", text)
+        assertFalse(text.contains("/data/user/0"))
+    }
+
+    @Test fun rejectsNonFiniteNumericRequestIds() {
+        val response = gateway().handle(JSONObject()
+            .put("jsonrpc", "2.0").put("id", Double.NaN).put("method", "ping"))!!
+        assertEquals(-32600, response.getJSONObject("error").getInt("code"))
+    }
+
     @Test fun notificationsDoNotReturnAResponse() {
         assertNull(gateway().handle(JSONObject()
             .put("jsonrpc", "2.0").put("method", "notifications/initialized")))
