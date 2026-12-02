@@ -11,22 +11,37 @@ import java.net.URI
  */
 internal class McpHttpEndpoint(
     private val authenticator: McpBearerAuthenticator,
-    private val dispatch: (JSONObject, McpBearerAuthenticator.Principal) -> JSONObject?
+    private val dispatch: (JSONObject, McpBearerAuthenticator.Principal) -> JSONObject?,
+    private val authRateLimiter: McpAuthRateLimiter = McpAuthRateLimiter()
 ) {
-    internal data class Result(val statusCode: Int, val body: JSONObject? = null)
+    internal data class Result(
+        val statusCode: Int,
+        val body: JSONObject? = null,
+        val retryAfterSeconds: Long? = null
+    )
 
     fun handle(
         authorizationHeader: String?,
         rawBody: String?,
         protocolVersionHeader: String? = null,
-        originHeader: String? = null
+        originHeader: String? = null,
+        remotePeer: String? = null
     ): Result {
         if (!isAllowedOrigin(originHeader)) return Result(403)
         if (protocolVersionHeader != null && protocolVersionHeader !in SUPPORTED_HTTP_VERSIONS) {
             return Result(400)
         }
+        val peer = remotePeer.orEmpty()
+        if (authRateLimiter.isBlocked(peer)) {
+            val remaining = authRateLimiter.remainingCooldownMillis(peer)
+            return Result(429, retryAfterSeconds = ((remaining + 999) / 1000).coerceAtLeast(1))
+        }
         val principal = authenticator.authenticate(authorizationHeader)
-            ?: return Result(401)
+        if (principal == null) {
+            authRateLimiter.recordFailure(peer)
+            return Result(401)
+        }
+        authRateLimiter.recordSuccess(peer)
         if ("read" !in principal.scopes) return Result(403)
 
         if (rawBody.isNullOrBlank()) return Result(400)
