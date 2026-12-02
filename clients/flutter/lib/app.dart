@@ -237,6 +237,7 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
       ],
       child: MaterialApp(
       title: 'PocketLink',
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       navigatorKey: PocketLinkNavigation.navigatorKey,
       navigatorObservers: [
