@@ -95,9 +95,11 @@ internal object NativeCapabilities {
                 "GET /api/ai/models",
                 "POST /api/ai/models/import",
                 "GET /api/ai/models/download?filename={filename}",
-                "POST /api/ai/models/download"
+                "POST /api/ai/models/download",
+                "GET /v1/models",
+                "POST /v1/chat/completions"
             ),
-            note = "Model load and unload are currently available through the Host Android interface; remote inference endpoints are not implemented yet."
+            note = "OpenAI-compatible model discovery and text chat use the loaded Host model. Authenticate with the Host password as a Bearer token or the existing HTTP Basic credentials. Streaming and non-streaming text completions are supported."
         )
         capability(
             capabilities,
