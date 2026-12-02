@@ -1,8 +1,8 @@
 package io.github.augztn.pocketlink.ssdbridge
 
+import com.google.re2j.Pattern
 import org.json.JSONArray
 import org.json.JSONObject
-import com.google.re2j.Pattern
 
 /** Shared, transport-independent MCP tool registry and JSON-RPC dispatcher. */
 internal class McpGateway(private val tools: List<Tool>) {
@@ -50,12 +50,8 @@ internal class McpGateway(private val tools: List<Tool>) {
         }
         val params = request.optJSONObject("params") ?: JSONObject()
 
-        // A notification never receives a JSON-RPC response.
-        if (!hasId) {
-            if (method.startsWith("notifications/")) return null
-            return null
-        }
-        if (method.startsWith("notifications/")) return null
+        // Notifications never receive a JSON-RPC response.
+        if (!hasId || method.startsWith("notifications/")) return null
 
         return when (method) {
             "initialize" -> initialize(id, params)
@@ -67,6 +63,9 @@ internal class McpGateway(private val tools: List<Tool>) {
     }
 
     private fun initialize(id: Any?, params: JSONObject): JSONObject {
+        if (params.has("protocolVersion") && params.opt("protocolVersion") !is String) {
+            return errorResponse(id, -32602, "protocolVersion must be a string")
+        }
         val requested = params.optString("protocolVersion", PROTOCOL_VERSION)
         val negotiated = if (requested in SUPPORTED_PROTOCOL_VERSIONS) requested else PROTOCOL_VERSION
         return success(id, JSONObject()
