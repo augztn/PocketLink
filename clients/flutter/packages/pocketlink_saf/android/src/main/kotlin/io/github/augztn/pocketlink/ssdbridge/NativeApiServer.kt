@@ -113,6 +113,9 @@ internal class NativeApiServer(
             videoThumbnail = ::videoThumbnail
         )
     }
+    private val aiModelStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        HostAiModelStore(internalRoot)
+    }
     private val serverDownloadsDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         ServerDownloadManager(context, { internalRoot }, ::markMediaIndexDirty)
     }
@@ -222,6 +225,29 @@ internal class NativeApiServer(
         return try {
             val query = session.parameters.mapValues { (_, values) -> values.firstOrNull().orEmpty() }
             val path = query["path"].orEmpty()
+            if (session.uri == "/api/ai/models" && session.method == Method.GET) {
+                return json(aiModelStore.list()).apply { addHeader("Cache-Control", "no-store") }
+            }
+            if (session.uri == "/api/ai/models/download" && session.method == Method.POST) {
+                val body = requestBodyParser.jsonBody(session)
+                    ?: return bad("A JSON GGUF download request is required")
+                val url = body.optString("url").trim()
+                if (!url.startsWith("https://", ignoreCase = true)) {
+                    return bad("GGUF model downloads must use HTTPS")
+                }
+                val filename = try {
+                    aiModelStore.validateModelFileName(body.optString("filename").trim())
+                } catch (error: IllegalArgumentException) {
+                    return bad(error.message ?: "A valid GGUF filename is required")
+                }
+                aiModelStore.ensureDirectory()
+                return json(serverDownloads.enqueue(
+                    url,
+                    HostAiModelStore.DIRECTORY_RELATIVE_PATH,
+                    filename,
+                    requireHttps = true
+                )).apply { addHeader("Cache-Control", "no-store") }
+            }
             serverDownloadRoutes.serve(session)?.let { return it }
             if (session.uri.startsWith("/api/index/")) {
                 mediaIndexRoutes.serve(session, query)?.let { return it }
