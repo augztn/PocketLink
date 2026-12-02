@@ -141,36 +141,39 @@ internal class NativeApiServer(
         McpGateway(listOf(
             McpGateway.Tool(
                 name = "get_device_status",
-                description = "Read Android device, CPU, memory, storage, and battery telemetry."
-            ) { systemTelemetry.snapshot() },
+                description = "Read Android device, CPU, memory, storage, and battery telemetry.",
+                handler = { _ -> systemTelemetry.snapshot() }
+            ),
             McpGateway.Tool(
                 name = "get_media_index_status",
-                description = "Read redacted media index progress without exposing file paths or starting a scan."
-            ) {
-                val status = mediaIndex.status(includeDatabaseStats = false)
-                JSONObject()
-                    .put("state", status.optString("state"))
-                    .put("scanned", status.optLong("scanned"))
-                    .put("scanned_directories", status.optLong("scanned_directories"))
-                    .put("indexed_count", status.optLong("indexed_count"))
-                    .put("skipped", status.optLong("skipped"))
-                    .put("last_successful_at", status.optLong("last_successful_at"))
-                    .put("scan_trigger", status.optString("scan_trigger"))
-                    .put("elapsed_ms", status.optLong("elapsed_ms"))
-            },
+                description = "Read redacted media index progress without exposing file paths or starting a scan.",
+                handler = { _ ->
+                    val status = mediaIndex.status(includeDatabaseStats = false)
+                    JSONObject()
+                        .put("state", status.optString("state"))
+                        .put("scanned", status.optLong("scanned"))
+                        .put("scanned_directories", status.optLong("scanned_directories"))
+                        .put("indexed_count", status.optLong("indexed_count"))
+                        .put("skipped", status.optLong("skipped"))
+                        .put("last_successful_at", status.optLong("last_successful_at"))
+                        .put("scan_trigger", status.optString("scan_trigger"))
+                        .put("elapsed_ms", status.optLong("elapsed_ms"))
+                }
+            ),
             McpGateway.Tool(
                 name = "get_ai_runtime_status",
-                description = "Read local AI runtime availability and loaded-model state without exposing diagnostics."
-            ) {
-                val runtime = HostAiRuntimeManager.snapshot(context)
-                JSONObject()
-                    .put("available", runtime["available"])
-                    .put("loaded", runtime["loaded"])
-                    .put("state", runtime["state"])
-                    .put("model", runtime["model"] ?: JSONObject.NULL)
-                    .put("available_memory_bytes", runtime["available_memory_bytes"])
-                    .put("low_memory", runtime["low_memory"])
-            }
+                description = "Read local AI runtime availability and loaded-model state without exposing diagnostics.",
+                handler = { _ ->
+                    val runtime = HostAiRuntimeManager.snapshot(context)
+                    JSONObject()
+                        .put("available", runtime["available"])
+                        .put("loaded", runtime["loaded"])
+                        .put("state", runtime["state"])
+                        .put("model", runtime["model"] ?: JSONObject.NULL)
+                        .put("available_memory_bytes", runtime["available_memory_bytes"])
+                        .put("low_memory", runtime["low_memory"])
+                }
+            )
         ))
     }
 
