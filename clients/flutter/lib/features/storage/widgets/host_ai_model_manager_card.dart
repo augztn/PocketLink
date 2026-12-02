@@ -44,9 +44,9 @@ class HostAiModelCatalogEntry {
     ),
     HostAiModelCatalogEntry(
       name: 'SmolLM2 1.7B Uncensored',
-      filename: 'SmolLM2-1.7B-Instruct-Uncensored-Q4_K_M.gguf',
-      url: 'https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-Uncensored-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Uncensored-Q4_K_M.gguf',
-      size: '~1.0 GB',
+      filename: 'SmolLM2-1.7B-Instruct-Uncensored.Q4_K_M.gguf',
+      url: 'https://huggingface.co/mradermacher/SmolLM2-1.7B-Instruct-Uncensored-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Uncensored.Q4_K_M.gguf',
+      size: '1.11 GB',
       description: 'Compact uncensored fine-tune for general offline chat.',
       recommendation: 'LIGHTWEIGHT',
       category: 'UNCENSORED',
