@@ -7,7 +7,7 @@ PocketLink provides an optional Local AI chat screen from **Explore → Local AI
 The configured API base URL is normalized to end in `/v1`. The client uses:
 
 - `GET /v1/models` to test the connection and discover model IDs.
-- `POST /v1/chat/completions` for non-streaming chat completions.
+- `POST /v1/chat/completions` with Server-Sent Events (SSE) streaming. PocketLink reads OpenAI-compatible `data:` events and appends streamed `choices[0].delta.content` chunks as they arrive.
 
 The provider must implement both endpoints and return the OpenAI-compatible response shapes. Provider versions can differ; if model discovery or chat fails, check that the provider's local API server is enabled and consult that provider's own endpoint documentation.
 
