@@ -30,6 +30,9 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     private var activity: Activity? = null
     private var binding: ActivityPluginBinding? = null
     private var pendingVolumeId: String? = null
+    private var pendingAiOperation: String? = null
+    private var pendingAiFileName: String? = null
+    private var pendingAiResult: MethodChannel.Result? = null
     private var originalVideoBrightness: Float? = null
     private var audioOutputMonitor: UsbAudioOutputMonitor? = null
     private var pacSession: PacPlaybackSession? = null
@@ -371,6 +374,59 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
                 result.success(systemMediaVolume())
             }
+            "aiModelsList" -> {
+                try {
+                    val store = HostAiModelStore(Environment.getExternalStorageDirectory())
+                    result.success(store.list().toString())
+                } catch (error: Exception) {
+                    result.error("AI_MODELS_LIST_FAILED", error.message ?: "Could not list local AI models.", null)
+                }
+            }
+            "aiModelImport" -> {
+                val current = activity
+                if (current == null || pendingAiResult != null) {
+                    result.error("AI_PICKER_UNAVAILABLE", "The Android file picker is unavailable.", null)
+                    return
+                }
+                pendingAiOperation = "import"
+                pendingAiResult = result
+                try {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/x-gguf"))
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    current.startActivityForResult(intent, REQUEST_AI_IMPORT)
+                } catch (error: Exception) {
+                    clearPendingAi()
+                    result.error("AI_IMPORT_PICKER_FAILED", error.message ?: "Could not open the model file picker.", null)
+                }
+            }
+            "aiModelExport" -> {
+                val current = activity
+                val filename = call.argument<String>("filename").orEmpty()
+                if (current == null || pendingAiResult != null || filename.isBlank()) {
+                    result.error("AI_EXPORT_UNAVAILABLE", "A model and available Android file picker are required.", null)
+                    return
+                }
+                pendingAiOperation = "export"
+                pendingAiFileName = filename
+                pendingAiResult = result
+                try {
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/octet-stream"
+                        putExtra(Intent.EXTRA_TITLE, filename)
+                        addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    }
+                    current.startActivityForResult(intent, REQUEST_AI_EXPORT)
+                } catch (error: Exception) {
+                    clearPendingAi()
+                    result.error("AI_EXPORT_PICKER_FAILED", error.message ?: "Could not open the export destination picker.", null)
+                }
+            }
             "status" -> result.success(status())
             "readNativeDiagnostics" -> result.success(NativeDiagnostics.read())
             "nativeDiagnosticsSize" -> result.success(NativeDiagnostics.read().toByteArray(Charsets.UTF_8).size)
@@ -691,6 +747,10 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     override fun onDetachedFromActivity() = detachActivity()
     private fun detachActivity() {
         binding?.removeActivityResultListener(this)
+        if (pendingAiResult != null) {
+            pendingAiResult?.success(null)
+            clearPendingAi()
+        }
         if (pendingVolumeId != null) {
             pendingVolumeId = null
             channel.invokeMethod("selectionCancelled", null)
@@ -700,6 +760,46 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == REQUEST_AI_IMPORT || requestCode == REQUEST_AI_EXPORT) {
+            val operation = pendingAiOperation
+            val callback = pendingAiResult
+            val filename = pendingAiFileName
+            clearPendingAi()
+            if (callback == null) return true
+            if (resultCode != Activity.RESULT_OK || data?.data == null) {
+                callback.success(null)
+                return true
+            }
+            try {
+                val uri = data.data!!
+                if (operation == "import") {
+                    val displayName = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                        ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                        ?.takeIf { it.isNotBlank() } ?: "imported-model.gguf"
+                    require(displayName.endsWith(".gguf", ignoreCase = true)) { "Select a .gguf model file." }
+                    val staged = File.createTempFile("pocketlink-ai-import-", ".gguf", context.cacheDir)
+                    try {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            staged.outputStream().use { output -> input.copyTo(output) }
+                        } ?: error("Could not read the selected model file.")
+                        val imported = HostAiModelStore(Environment.getExternalStorageDirectory()).importModel(staged, displayName)
+                        callback.success(mapOf("name" to imported.name, "sizeBytes" to imported.length()))
+                    } finally {
+                        staged.delete()
+                    }
+                } else {
+                    val safeName = requireNotNull(filename)
+                    val model = HostAiModelStore(Environment.getExternalStorageDirectory()).resolveModel(safeName)
+                    context.contentResolver.openOutputStream(uri, "w")?.use { output ->
+                        model.inputStream().use { input -> input.copyTo(output) }
+                    } ?: error("Could not write to the selected export destination.")
+                    callback.success(mapOf("name" to safeName, "sizeBytes" to model.length()))
+                }
+            } catch (error: Exception) {
+                callback.error("AI_MODEL_FILE_OPERATION_FAILED", error.message ?: "The model file operation failed.", null)
+            }
+            return true
+        }
         if (requestCode != REQUEST_TREE) return false
         val volumeId = pendingVolumeId
         pendingVolumeId = null
@@ -776,6 +876,12 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         return true
     }
 
+    private fun clearPendingAi() {
+        pendingAiOperation = null
+        pendingAiFileName = null
+        pendingAiResult = null
+    }
+
     private fun openPacDecoder(source: String, dop: Boolean = false): PacPlaybackDecoder {
         val uri = Uri.parse(source)
         return when (uri.scheme?.lowercase()) {
@@ -834,6 +940,8 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
 
     companion object {
         private const val REQUEST_TREE = 8764
+        private const val REQUEST_AI_IMPORT = 8765
+        private const val REQUEST_AI_EXPORT = 8766
         const val KEY_AUTO_START_ON_BOOT = "auto_start_on_boot"
     }
 }
