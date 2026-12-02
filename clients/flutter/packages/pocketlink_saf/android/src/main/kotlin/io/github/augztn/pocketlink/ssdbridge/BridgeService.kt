@@ -287,9 +287,17 @@ class BridgeService : Service() {
             (activeMcpTunnelRuntime ?: throw IllegalStateException("Start PocketLink Host before configuring the Secure MCP Tunnel."))
                 .configure(tunnelId, apiKey)
 
-        fun setMcpTunnelEnabled(enabled: Boolean): Map<String, Any?> =
-            (activeMcpTunnelRuntime ?: throw IllegalStateException("Start PocketLink Host before changing the Secure MCP Tunnel."))
-                .setEnabled(enabled)
+        fun setMcpTunnelEnabled(context: Context, enabled: Boolean): Map<String, Any?> {
+            activeMcpTunnelRuntime?.let { return it.setEnabled(enabled) }
+            val preferences = context.getSharedPreferences("pocketlink_mcp_tunnel", Context.MODE_PRIVATE)
+            if (enabled && runCatching { McpTunnelCredentialStore(context).load() == null }.getOrDefault(true)) {
+                throw IllegalStateException("Configure a Secure MCP Tunnel before enabling it.")
+            }
+            check(preferences.edit().putBoolean("enabled", enabled).commit()) {
+                "Could not save Secure MCP Tunnel state."
+            }
+            return mcpTunnelStatus(context)
+        }
 
         fun clearMcpTunnel(context: Context): Map<String, Any?> {
             activeMcpTunnelRuntime?.let { return it.clear() }
