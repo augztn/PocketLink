@@ -23,7 +23,7 @@ void main() {
       ),
     ));
 
-    expect(find.text('Device permissions'), findsOneWidget);
+    expect(find.text('Permissions & Access'), findsOneWidget);
     expect(find.text('Checking Android access…'), findsOneWidget);
     expect(find.text('Checking'), findsNWidgets(3));
     expect(tester.widget<TextButton>(find.byType(TextButton)).onPressed, isNotNull);
