@@ -62,22 +62,32 @@ The Host Services screen provides model inventory, HTTPS URL downloads through t
 The Host also exposes authenticated OpenAI-compatible `GET /v1/models` and `POST /v1/chat/completions` endpoints, including SSE streaming and non-streaming text responses. The existing Host password can be supplied as the Client's Bearer API key. The Client can therefore connect directly to the Host without downloading the GGUF file or running inference locally. When opened from Explore, the Local AI screen automatically reuses the already-connected Host session. Third-party providers remain manually configurable. The native runtime is CPU-only; GPU acceleration and physical-device validation remain outstanding.
 ## Curated model catalogue
 
-The Host Services > Local AI screen includes a small starter catalogue with direct Hugging Face GGUF downloads:
+The Host Services > Local AI screen provides a curated catalogue of standard and uncensored GGUF options. The list includes the Android-sized selections from the [USB-Uncensored-LLM model configuration](https://github.com/techjarves/USB-Uncensored-LLM/blob/main/Shared/config/models.json), plus smaller standard starter models:
 
-| Model | Quantization | Approximate file size | Intended use |
-| --- | --- | ---: | --- |
-| SmolLM2 360M Instruct | Q4_K_M | 271 MB | Smallest starter option |
-| Qwen2.5 0.5B Instruct | Q4_K_M | 398 MB | Slightly larger general-purpose option |
+| Model | Type | Quantization | Approximate file size | RAM guidance |
+| --- | --- | --- | ---: | --- |
+| SmolLM2 360M Instruct | Standard | Q4_K_M | 271 MB | 2 GB+ device RAM; runtime check required |
+| Qwen2.5 0.5B Instruct | Standard | Q4_K_M | 398 MB | 2 GB+ device RAM; runtime check required |
+| SmolLM2 1.7B Uncensored | Uncensored | Q4_K_M | ~1.0 GB | 4 GB+ recommended |
+| Qwen2.5 1.5B Instruct | Standard | Q4_K_M | 986 MB | 4 GB+ recommended |
+| Gemma 2 2B Abliterated | Uncensored | Q4_K_M | 1.71 GB | 4 GB+ recommended |
+| Phi-3.5 Mini 3.8B | Standard | Q4_K_M | 2.2 GB | Minimum 4 GB device RAM |
 
 The catalogue queues downloads through the existing authenticated Host download manager. Downloads use HTTPS and are saved to `Internal storage/PocketLink/AI Models`. They are not downloaded to the Client. The existing **Download URL** action remains available for other compatible GGUF files.
 
-After the download finishes, refresh the model inventory, confirm that the file is marked GGUF verified, and tap its load action. The Host's memory preflight can reject a model when the current available-memory budget is insufficient. File size is not the same as runtime RAM use; keep additional memory available for the Android system and KV cache.
+RAM guidance is a conservative device-level recommendation, not a guaranteed load result. The Host's live memory preflight remains authoritative and can reject a model when available memory is insufficient. File size is not runtime RAM use: inference also needs memory for model tensors, context/KV cache, native runtime overhead and Android itself. A phone with 4 GB total RAM may still fail to load Phi-3.5 if too little memory is free.
 
-Model sources and file details:
-- [SmolLM2 360M Instruct GGUF (Apache-2.0)](https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF), Q4_K_M file listed at approximately 0.271 GB.
-- [Qwen2.5 0.5B Instruct GGUF](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF), Q4_K_M file listed at approximately 398 MB; model card identifies Apache-2.0.
+After a download finishes, refresh the model inventory, confirm that the file is marked GGUF verified, and tap its load action. Only one model is loaded in the Host runtime at a time.
 
-These are starter catalogue entries, not a claim that every device can load them. Successful inference still depends on available RAM, the Host build's llama.cpp support and physical-device validation.
+Model sources:
+- [SmolLM2 360M Instruct GGUF](https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF)
+- [Qwen2.5 0.5B Instruct GGUF](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF)
+- [SmolLM2 1.7B Uncensored GGUF](https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-Uncensored-GGUF)
+- [Qwen2.5 1.5B Instruct GGUF](https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF)
+- [Gemma 2 2B Abliterated GGUF](https://huggingface.co/bartowski/gemma-2-2b-it-abliterated-GGUF)
+- [Phi-3.5 Mini 3.8B GGUF](https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF)
+
+The uncensored/abliterated label describes the upstream fine-tune, not a PocketLink promise that the model will answer every request. Model behavior remains dependent on the weights and prompt template. Successful inference still depends on available RAM, llama.cpp compatibility and physical-device validation.
 
 ## Implementation
 
