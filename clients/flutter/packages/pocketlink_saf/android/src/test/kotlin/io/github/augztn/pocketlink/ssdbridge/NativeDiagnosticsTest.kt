@@ -136,7 +136,10 @@ class NativeDiagnosticsTest {
                     "job_id" to "job-123",
                     "status" to "completed",
                     "downloaded_bytes" to 4096L,
-                    "total_bytes" to 4096L
+                    "total_bytes" to 4096L,
+                    "source_url" to "https://private.example:8443/download?token=secret-value",
+                    "file_name" to "private-file-name.zip",
+                    "destination_path" to "/storage/emulated/0/Downloads/private-file-name.zip"
                 )
             )
 
@@ -148,8 +151,15 @@ class NativeDiagnosticsTest {
             assertEquals("completed", fields.getString("status"))
             assertEquals(4096L, fields.getLong("downloaded_bytes"))
             assertEquals(4096L, fields.getLong("total_bytes"))
-            assertFalse(log.readText().contains("https://"))
-            assertFalse(log.readText().contains("private-file-name"))
+            val raw = log.readText()
+            assertFalse(raw.contains("https://"))
+            assertFalse(raw.contains("private.example"))
+            assertFalse(raw.contains("secret-value"))
+            assertFalse(raw.contains("private-file-name"))
+            assertFalse(raw.contains("/storage/emulated"))
+            assertEquals("[REDACTED]", fields.getString("source_url"))
+            assertEquals("[REDACTED_PATH]", fields.getString("file_name"))
+            assertEquals("[REDACTED_PATH]", fields.getString("destination_path"))
         } finally {
             directory.deleteRecursively()
         }
