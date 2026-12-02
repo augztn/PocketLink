@@ -311,7 +311,7 @@ void main() {
     expect(queued!['filename'], 'SmolLM2-360M-Instruct-Q4_K_M.gguf');
     expect(
       queued!['url'],
-      'https://huggingface.co/tensorblock/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf',
+      'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/ddde4293f6050e8b81cca2ea2438c2fe444a0d5b/SmolLM2-360M-Instruct-Q4_K_M.gguf',
     );
   });
 
