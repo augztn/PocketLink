@@ -68,4 +68,18 @@ class McpHttpEndpointTest {
         assertEquals(400, endpoint.handle(token, "{").statusCode)
         assertEquals(413, endpoint.handle(token, " ".repeat(McpHttpEndpoint.MAX_REQUEST_CHARS + 1)).statusCode)
     }
+
+    @Test fun rejectsUntrustedBrowserOrigins() {
+        val (endpoint, token) = endpoint()
+        assertEquals(403, endpoint.handle(token, "{}", originHeader = "https://attacker.example").statusCode)
+        assertEquals(403, endpoint.handle(token, "{}", originHeader = "null").statusCode)
+        assertEquals(200, endpoint.handle(token, "{}", originHeader = "http://localhost:8000").statusCode)
+    }
+
+    @Test fun rejectsUnsupportedProtocolHeader() {
+        val (endpoint, token) = endpoint()
+        assertEquals(400, endpoint.handle(token, "{}", protocolVersionHeader = "unsupported").statusCode)
+        assertEquals(200, endpoint.handle(token, "{}", protocolVersionHeader = "2025-06-18").statusCode)
+    }
+
 }
