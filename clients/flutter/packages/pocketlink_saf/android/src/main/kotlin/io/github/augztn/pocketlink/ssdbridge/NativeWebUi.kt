@@ -79,7 +79,8 @@ internal object NativeWebUi {
 <button class="nav-item" type="button" data-view="documents"><span class="nav-icon">▤</span>Documents</button>
 <button class="nav-item" type="button" data-view="search"><span class="nav-icon">⌕</span>Search</button>
 <button class="nav-item" type="button" data-view="downloads"><span class="nav-icon">↓</span>URL downloads</button>
-<button class="nav-item" type="button" data-view="host"><span class="nav-icon">◉</span>Host status</button>\n<button class="nav-item" type="button" data-view="modules"><span class="nav-icon">▣</span>Modules</button>
+<button class="nav-item" type="button" data-view="host"><span class="nav-icon">◉</span>Host status</button>
+<button class="nav-item" type="button" data-view="modules"><span class="nav-icon">▣</span>Modules</button>
 </div>
 <div class="side-bottom"><div><span class="dot" style="display:inline-block;margin-right:7px"></span><strong>Server connected</strong></div><div style="margin-top:5px">Authenticated browser session</div></div>
 </aside>
