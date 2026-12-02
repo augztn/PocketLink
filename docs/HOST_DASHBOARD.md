@@ -20,7 +20,7 @@ The order is:
 1. **Server:** existing file-service start/stop controls and readiness gating.
 2. **Permissions:** Android all-files access and the recommended background-activity exemption. Permission state is refreshed from Android; opening Settings is not treated as a grant.
 3. **User & Security:** native server password setup/update. The native API currently supports a password verifier, not a configurable username; do not invent a username field.
-4. **Storage Access:** selected storage location, shared-storage/model-folder overview and removable-volume discovery/SAF access.
+4. **Storage Access:** current readiness summary and a shortcut to Services → Storage for location selection, model-folder details and removable-volume/SAF management.
 5. **Remote Access (optional):** shortcut to Services → Remote Access. Cloudflare's existing configuration UI remains in one place. Existing Tailscale/private-network behavior is unchanged and is not represented as a new in-app configuration flow.
    
 Local server operation does not require Cloudflare or Tailscale. Background activity exemption is recommended rather than a hard prerequisite. Server start remains gated by actual storage access/selected-volume availability and the existing native implementation.
