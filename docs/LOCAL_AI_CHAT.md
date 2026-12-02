@@ -28,10 +28,10 @@ Uncensored Local AI documents `http://127.0.0.1:4891/v1` as its local API base U
 1. On the Host device, open Host → Services → Local AI Models.
 2. Import a `.gguf` file or download one through the Host model manager.
 3. Select the model and load it. Wait for the Host to report the model as loaded.
-4. On the Client, open Explore → Local AI → Provider settings.
-5. Set the API base URL to the Host address and port, ending in `/v1` (for example, `http://HOST-TAILSCALE-IP:8000/v1`). Use the Host's Tailscale address (100.64.0.0/10 or its Tailscale IPv6 address), or loopback when Client and Host are on the same device. The native API rejects ordinary LAN cleartext peers.
-6. Enter the Host server password in the API key field. The Host accepts it as a Bearer token and verifies it against the existing salted password hash.
-7. Select **Test & find models**, choose the loaded model, save, and start chatting.
+4. On the Client, open Explore → Local AI. PocketLink automatically reuses the active authenticated Host connection and discovers its loaded model.
+5. Start chatting. The Client sends requests to the Host; it does not download the GGUF file or run inference locally.
+
+The existing Host connection must use loopback (same device) or a Tailscale address (100.64.0.0/10 or Tailscale IPv6). The native API rejects ordinary LAN cleartext peers. The Local AI screen reuses the existing HTTP Basic Host session; the Host also accepts its existing server password as a Bearer token for compatible clients.
 
 ### Third-party provider
 
@@ -45,7 +45,7 @@ Endpoint and model settings are stored with Flutter Secure Storage. The API key 
 
 ## Boundaries and security
 
-- Chat requests go directly from the Flutter client to the configured inference endpoint; they do not pass through the PocketLink host API.
+- Chat requests go directly from the Flutter client to the configured inference endpoint. For PocketLink Host, this is the active Host API connection; third-party providers use their own configured endpoints.
 - Use loopback for an on-device provider where supported. Do not expose an unauthenticated inference API to the public internet.
 - For a LAN provider, use a trusted private network and the provider's authentication controls.
 - HTTPS is preferred for remote endpoints. Plain HTTP should be limited to trusted local development/network environments.
@@ -58,7 +58,7 @@ The Android Host plugin contains a pinned `llama.cpp` CMake dependency and JNI r
 
 The Host Services screen provides model inventory, Android document-picker import, Save As export, and load/unload controls. Before loading, PocketLink parses GGUF architecture and attention metadata, estimates the model file working set plus KV cache and runtime overhead, checks Android's available-memory and low-memory signals, and rejects loads that exceed 75% of currently available memory. This is a conservative estimate, not a guarantee against Android process termination. Current defaults are a 1024-token context and two CPU threads.
 
-The Host also exposes authenticated OpenAI-compatible `GET /v1/models` and `POST /v1/chat/completions` endpoints, including SSE streaming and non-streaming text responses. The existing Host password can be supplied as the Client's Bearer API key. The Client can therefore connect directly to the Host without downloading the GGUF file or running inference locally. The connection is configured manually in the Local AI provider settings; automatic discovery of the already-connected Host is not implemented yet. The native runtime is CPU-only; GPU acceleration and physical-device validation remain outstanding.
+The Host also exposes authenticated OpenAI-compatible `GET /v1/models` and `POST /v1/chat/completions` endpoints, including SSE streaming and non-streaming text responses. The existing Host password can be supplied as the Client's Bearer API key. The Client can therefore connect directly to the Host without downloading the GGUF file or running inference locally. When opened from Explore, the Local AI screen automatically reuses the already-connected Host session. Third-party providers remain manually configurable. The native runtime is CPU-only; GPU acceleration and physical-device validation remain outstanding.
 ## Implementation
 
 The screen is implemented in `clients/flutter/lib/features/ai/local_ai_chat_screen.dart` and linked from the Explore grid in `clients/flutter/lib/features/home/explore_search_screens.dart`.
