@@ -163,6 +163,10 @@ internal class NativeApiServer(
     }
 
     private fun aiChatCompletion(session: IHTTPSession): Response {
+        val contentLength = session.headers["content-length"]?.toLongOrNull()
+        if (contentLength != null && contentLength > MAX_AI_REQUEST_BYTES) {
+            return jsonError(Response.Status.PAYLOAD_TOO_LARGE, "The chat request exceeds the 256 KiB limit")
+        }
         val body = try {
             requestBodyParser.jsonBody(session)
         } catch (_: Exception) {
@@ -595,5 +599,6 @@ internal class NativeApiServer(
         const val PORT = 8000
         const val USERNAME = "admin"
         private const val STREAM_BUFFER_SIZE = 64 * 1024
+        private const val MAX_AI_REQUEST_BYTES = 256L * 1024L
     }
 }
