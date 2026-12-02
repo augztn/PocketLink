@@ -11,7 +11,7 @@ This document describes the native Android implementation in `clients/flutter/pa
   - IPv6: `fd7a:115c:a1e0::/48`
 - Other LAN/public peers receive HTTP 403. Use a TLS-terminating reverse proxy for non-Tailscale network access; do not expose port 8000 directly.
 - Every route, including `/health`, is subject to the peer policy.
-- `GET /health`, `GET /`, and `GET /login` are reachable without HTTP Basic authentication so the service probe and browser sign-in page can load. All API, file, media, search, telemetry, and download routes require HTTP Basic authentication (username `admin`). The native server verifies the password against a salted PBKDF2-HMAC-SHA256 verifier. The client stores credentials using platform secure storage.
+- `GET /health`, `GET /`, and `GET /login` are reachable without HTTP Basic authentication so the service probe and browser sign-in page can load. API routes accept HTTP Basic authentication (username `admin`) or a valid short-lived browser session cookie. The native server verifies passwords against a salted PBKDF2-HMAC-SHA256 verifier. Flutter stores credentials using platform secure storage.
 - Error responses use JSON: `{"detail":"..."}`.
 
 ## Path and volume rules
@@ -93,7 +93,8 @@ Mutation and upload success responses return `{"ok":true,"name":"..."}` (delete 
 - Browser navigation exposes Overview, Files, Photos, Music, Videos, Documents, Search, URL downloads, and read-only Host status. Each view uses the same native API and storage/index contracts as the Flutter client.
 - `POST /api/diagnostics/browser` accepts only a fixed allow-list of navigation event names. The native diagnostics journal records the event name and component only; it does not accept arbitrary client-supplied messages, paths, search terms, filenames, URLs, credentials, or tokens.
 - The browser keeps its Basic credential in page memory only. Reloading the page requires sign-in again. It does not persist the password or authorization header in local storage.
-- Browser media preview currently fetches the selected source as a Blob before playback/preview. It preserves source bytes but buffers the selected file in browser memory; use a native client for very large media until authenticated range playback is implemented.
+- Successful Basic-authenticated browser login issues an opaque random `PocketLinkSession` cookie with `HttpOnly`, `SameSite=Strict`, `Path=/`, and a 12-hour maximum age. The cookie is not readable by page JavaScript and is accepted as an alternative authorization credential for same-origin native media requests. `POST /api/auth/logout` revokes the session and expires the cookie.
+- Native browser audio, video, image and PDF/text preview elements request original file URLs directly. They do not fetch the complete media into JavaScript Blob memory. Browser-native audio/video playback can issue byte-range requests for seeking; codec support remains browser-dependent. SAF seeking depends on the provider exposing a seekable descriptor.
 
 ## Persistent indexing and fallback
 
