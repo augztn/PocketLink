@@ -69,6 +69,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   List<Map<String, dynamic>> _aiModels = const [];
   bool _aiModelsBusy = false;
   String? _aiModelsError;
+  Map<String, dynamic> _aiRuntime = const {};
 
   @override
   void initState() {
@@ -77,6 +78,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     _channel.setMethodCallHandler(_onNativeEvent);
     _refresh();
     _refreshAiModels();
+    _refreshAiRuntime();
   }
 
   @override
@@ -84,6 +86,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     if (state == AppLifecycleState.resumed) {
       _refresh();
       _refreshAiModels();
+      _refreshAiRuntime();
     }
   }
 
@@ -118,6 +121,49 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not read the Host AI model directory.');
     } on FormatException {
       if (mounted) setState(() => _aiModelsError = 'The Host returned an invalid AI model inventory.');
+    }
+  }
+
+  Future<void> _refreshAiRuntime() async {
+    try {
+      final status = await _channel.invokeMapMethod<String, dynamic>('aiRuntimeStatus');
+      if (mounted) setState(() => _aiRuntime = status ?? const {});
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not read the Host AI runtime status.');
+    }
+  }
+
+  Future<void> _loadAiModel(String filename) async {
+    if (_aiModelsBusy) return;
+    setState(() { _aiModelsBusy = true; _aiModelsError = null; });
+    try {
+      final status = await _channel.invokeMapMethod<String, dynamic>(
+        'aiRuntimeLoad',
+        {'filename': filename, 'contextSize': 1024, 'threads': 2},
+      );
+      if (mounted) {
+        setState(() => _aiRuntime = status ?? const {});
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Loaded $filename'), behavior: SnackBarBehavior.floating),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not load this GGUF model.');
+    } finally {
+      if (mounted) setState(() => _aiModelsBusy = false);
+    }
+  }
+
+  Future<void> _unloadAiModel() async {
+    if (_aiModelsBusy) return;
+    setState(() { _aiModelsBusy = true; _aiModelsError = null; });
+    try {
+      final status = await _channel.invokeMapMethod<String, dynamic>('aiRuntimeUnload');
+      if (mounted) setState(() => _aiRuntime = status ?? const {});
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not unload the local model.');
+    } finally {
+      if (mounted) setState(() => _aiModelsBusy = false);
     }
   }
 
@@ -787,11 +833,14 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ),
       HostAiModelManagerCard(
         models: _aiModels,
+        runtime: _aiRuntime,
         busy: _aiModelsBusy,
         error: _aiModelsError,
         onRefresh: _refreshAiModels,
         onImport: _importAiModel,
         onExport: _exportAiModel,
+        onLoad: _loadAiModel,
+        onUnload: _unloadAiModel,
       ),
     ];
     final mediaSections = <Widget>[
