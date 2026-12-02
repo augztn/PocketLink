@@ -101,6 +101,7 @@ internal object HostAiRuntimeManager {
                     "Load a GGUF model on the Host before starting a chat."
                 }
                 val prompt = NativeLlamaRuntime.formatChat(messages)
+                check(state == "loaded") { "The Host model is unloading; retry after it finishes." }
                 val output = NativeLlamaRuntime.generate(prompt, maxTokens) { token -> onToken(token) }
                 callback(output, null)
             } catch (error: Throwable) {
@@ -110,8 +111,9 @@ internal object HostAiRuntimeManager {
     }
 
     fun unload(callback: (Map<String, Any?>?, Throwable?) -> Unit) {
-        // nativeCancel is lock-free and must run before queuing unload behind an
-        // active generation task on this single-thread executor.
+        // Mark the state before cancellation so a queued generation cannot start
+        // after unload has been requested.
+        state = "unloading"
         NativeLlamaRuntime.cancel()
         executor.execute {
             try {
