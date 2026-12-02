@@ -116,6 +116,31 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
+  testWidgets('approved removable storage satisfies Host readiness without internal all-files access', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: HostStatusCard(
+          statusLoaded: true,
+          running: true,
+          apiRunning: true,
+          serverPasswordConfigured: true,
+          bridgeRunning: true,
+          internalGranted: false,
+          usbStatus: '1 ready',
+          selectedVolumeCount: 1,
+          detectedVolumeCount: 1,
+          refreshing: false,
+          busy: false,
+          statusCheckedLabel: 'Updated just now',
+          onRefresh: _noop,
+        ),
+      ),
+    ));
+
+    expect(find.text('Ready'), findsOneWidget);
+    expect(find.text('Grant internal storage access to make host files available.'), findsNothing);
+  });
+
 }
 
 void _noop() {}
