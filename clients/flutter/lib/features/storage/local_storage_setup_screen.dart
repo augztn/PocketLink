@@ -908,6 +908,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ),
     ];
     final serviceSections = <Widget>[
+      const SizedBox(height: 18),
+      const HostSetupSectionTitle(
+        title: 'File Services',
+        subtitle: 'Run the Host file server and manage its availability to connected clients.',
+      ),
+      const SizedBox(height: 10),
       HostStorageServiceCard(
         running: running,
         canStart: canStart,
@@ -919,7 +925,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final mediaSections = <Widget>[
           const SizedBox(height: 24),
           const HostSetupSectionTitle(
-            title: 'Device media & files',
+            title: 'Media Services',
             subtitle: 'Index photos, videos, music and searchable files in the background.',
           ),
           const SizedBox(height: 10),
@@ -933,8 +939,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           ),
           const SizedBox(height: 24),
           const HostSetupSectionTitle(
-            title: 'Local AI models',
-            subtitle: 'Download, import, export and load a GGUF model on this Host.',
+            title: 'Local AI',
+            subtitle: 'Manage GGUF models and the on-device inference runtime.',
           ),
           const SizedBox(height: 10),
           HostAiModelManagerCard(
