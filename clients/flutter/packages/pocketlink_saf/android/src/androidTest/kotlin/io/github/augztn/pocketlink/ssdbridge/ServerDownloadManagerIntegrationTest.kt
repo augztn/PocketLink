@@ -6,6 +6,7 @@ import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import okhttp3.Call
+import okhttp3.OkHttpClient
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
@@ -331,7 +332,7 @@ class ServerDownloadManagerIntegrationTest {
         private val firstChunkSent: CountDownLatch,
         private val forcePartialResponseAtZero: Boolean,
         private val omitContentRange: Boolean
-    ) : Call {
+    ) : Call by OkHttpClient().newCall(request) {
         private val cancelled = AtomicBoolean(false)
         private val releaseBody = CountDownLatch(1)
         @Volatile private var executed = false
