@@ -1465,6 +1465,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ),
       ),
       ExpansionTile(
+        key: const PageStorageKey<String>('host-setup-server'),
         leading: const Icon(Icons.dns_outlined),
         title: const Text('Server'),
         subtitle: Text(running && apiRunning ? 'Running' : 'Stopped or not ready'),
@@ -1482,6 +1483,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ],
       ),
       ExpansionTile(
+        key: const PageStorageKey<String>('host-setup-permissions'),
         leading: const Icon(Icons.shield_outlined),
         title: const Text('Permissions'),
         subtitle: Text(
@@ -1499,6 +1501,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ],
       ),
       ExpansionTile(
+        key: const PageStorageKey<String>('host-setup-security'),
         leading: const Icon(Icons.lock_outline_rounded),
         title: const Text('User & Security'),
         subtitle: Text(
@@ -1507,20 +1510,26 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: HostServerPasswordCard(
-              controller: _serverPasswordController,
-              configured: _serverPasswordConfigured,
-              busy: _busy,
-              obscurePassword: _obscureServerPassword,
-              onToggleVisibility: () => setState(
-                () => _obscureServerPassword = !_obscureServerPassword,
+            child: PageStorage(
+              // Keep the password TextField's scroll state separate from the
+              // ExpansionTile's Boolean expanded state.
+              bucket: PageStorageBucket(),
+              child: HostServerPasswordCard(
+                controller: _serverPasswordController,
+                configured: _serverPasswordConfigured,
+                busy: _busy,
+                obscurePassword: _obscureServerPassword,
+                onToggleVisibility: () => setState(
+                  () => _obscureServerPassword = !_obscureServerPassword,
+                ),
+                onSave: _saveServerPassword,
               ),
-              onSave: _saveServerPassword,
             ),
           ),
         ],
       ),
       ExpansionTile(
+        key: const PageStorageKey<String>('host-setup-storage'),
         leading: const Icon(Icons.folder_open_outlined),
         title: const Text('Storage Access'),
         subtitle: Text(
@@ -1556,6 +1565,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ],
       ),
       ExpansionTile(
+        key: const PageStorageKey<String>('host-setup-remote-access'),
         leading: const Icon(Icons.public_rounded),
         title: const Text('Remote Access (Optional)'),
         subtitle: Text(
