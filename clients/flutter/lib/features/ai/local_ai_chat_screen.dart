@@ -237,16 +237,30 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
         final detail = error.response?.statusCode == 401
             ? 'Authentication failed. Check the API key.'
             : 'The model request failed. Check that the selected model is loaded and the provider is running.';
-        setState(() => _error = detail);
+        setState(() {
+          _discardEmptyAssistantDraft();
+          _error = detail;
+        });
       }
       AppLogger.warning('Local AI request failed',
           category: 'ai', component: 'local_ai_chat',
           fields: {'status_code': error.response?.statusCode ?? 0});
     } catch (error) {
-      if (mounted) setState(() => _error = 'The provider returned an invalid chat response.');
+      if (mounted) setState(() {
+        _discardEmptyAssistantDraft();
+        _error = 'The provider returned an invalid chat response.';
+      });
     } finally {
       if (mounted) setState(() => _sending = false);
       _scrollToBottom();
+    }
+  }
+
+  void _discardEmptyAssistantDraft() {
+    if (_messages.isNotEmpty &&
+        _messages.last.role == 'assistant' &&
+        _messages.last.content.isEmpty) {
+      _messages.removeLast();
     }
   }
 
