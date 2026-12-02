@@ -1573,33 +1573,19 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         leading: const Icon(Icons.folder_open_outlined),
         title: const Text('Storage Access'),
         subtitle: Text(
-          '$selectedVolumeCount removable volume${selectedVolumeCount == 1 ? '' : 's'} approved · internal storage ${internalGranted ? 'available' : 'needs access'}',
+          storageAccessReady
+              ? '$selectedVolumeCount removable volume${selectedVolumeCount == 1 ? '' : 's'} approved · storage ready'
+              : 'Choose a storage location or grant internal access',
         ),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: Column(
-              children: [
-                HostStorageOverviewCard(
-                  internalAccessGranted: internalGranted,
-                  modelDirectory: _aiModelDirectory,
-                  models: _aiModels,
-                  modelInventoryLoaded: _aiModelInventoryLoaded,
-                  onCopyPath: _copyAiModelsPath,
-                  onOpenAiServices: () { _selectHostSection(2); _selectService(2); },
-                ),
-                const SizedBox(height: 12),
-                HostExternalStorageSection(
-                  volumes: _discoveredVolumes,
-                  selectedVolumeCount: selectedVolumeCount,
-                  detectedVolumeCount: detectedVolumeCount,
-                  busy: _busy,
-                  refreshing: _refreshingStorage,
-                  onRefresh: _refreshStorage,
-                  onChooseFolder: _chooseStorageFolder,
-                  onSelectVolume: _select,
-                ),
-              ],
+            child: _hostSettingsLinkCard(
+              context,
+              icon: Icons.storage_rounded,
+              title: 'Manage storage',
+              subtitle: 'Select internal, USB or SD storage and review folder permissions.',
+              onTap: () { _selectHostSection(2); _selectService(3); },
             ),
           ),
         ],
