@@ -247,7 +247,7 @@ void main() {
     );
     expect(find.text('Backend bridge token'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('Show bridge token'));
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(find.byTooltip('Show bridge token'));
     await tester.pumpAndSettle();
     expect(find.text('test-token'), findsOneWidget);
@@ -349,7 +349,7 @@ void main() {
       'download-ai-model-Phi-3.5-mini-instruct-Q4_K_M.gguf',
     ));
     await tester.ensureVisible(phiDownload);
-    await tester.pumpAndSettle();
+    await tester.pump();
     await tester.tap(phiDownload);
     await tester.pumpAndSettle();
 
