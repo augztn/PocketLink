@@ -17,7 +17,9 @@ Providers that can expose this API include:
 - [PocketPal AI](https://github.com/a-ghorbani/pocketpal-ai)
 - [Ollama](https://ollama.com/) (optional compatible local/LAN endpoint)
 
-PocketLink does not assume PocketPal's API server is enabled or available in every build. Enable its API server in the provider app first. Use the exact address and port displayed by the provider. The example address `http://127.0.0.1:4891/v1` is a common Uncensored Local AI default, not a universal port.
+PocketLink does not assume PocketPal's API server is enabled or available in every build. In store builds, PocketPal's local API server is a PocketPal Plus feature; source builds and GitHub release APKs from the release after v1.23.0 include Plus features. Enable the API server in PocketPal and use its displayed address, port and API key. PocketPal supports streamed and non-streamed chat completions. See the [PocketPal local API server guide](https://github.com/a-ghorbani/pocketpal-ai/blob/main/docs/local-api-server.md).
+
+Uncensored Local AI documents `http://127.0.0.1:4891/v1` as its local API base URL and supports SSE streaming. Its local API documentation says to use `local` as the API key when a client requires a non-empty key. This is a provider-specific value, not a PocketLink credential.
 
 ## Setup
 
