@@ -43,6 +43,7 @@ class _HostMcpTunnelCardState extends State<HostMcpTunnelCard> {
     final stateColor = connected
         ? Colors.green
         : (state == 'auth_failed' || state == 'tunnel_not_found' ? colors.error : colors.onSurfaceVariant);
+    final lastCallMillis = (widget.status['lastCallAtMillis'] as num?)?.toInt() ?? 0;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -142,10 +143,10 @@ class _HostMcpTunnelCardState extends State<HostMcpTunnelCard> {
               ),
             ),
           ]),
-          if ((widget.status['lastCallAtMillis'] as num?)?.toInt() case final millis? when millis > 0) ...[
+          if (lastCallMillis > 0) ...[
             const SizedBox(height: 4),
             Text(
-              'Last request: ${DateTime.fromMillisecondsSinceEpoch(millis).toLocal()}',
+              'Last request: ${DateTime.fromMillisecondsSinceEpoch(lastCallMillis).toLocal()}',
               style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
             ),
           ],
