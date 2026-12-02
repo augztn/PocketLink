@@ -161,9 +161,13 @@ internal class NativeFileResponseOperations(
     fun mimeFor(name: String): String =
         when (name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)) {
             "jpg", "jpeg" -> "image/jpeg"; "png" -> "image/png"; "gif" -> "image/gif"; "webp" -> "image/webp"
-            "mp3" -> "audio/mpeg"; "m4a" -> "audio/mp4"; "mp4" -> "video/mp4"; "aac" -> "audio/aac"
-            "flac" -> "audio/flac"; "ogg", "opus" -> "audio/ogg"; "wav" -> "audio/wav"
-            "mkv" -> "video/x-matroska"; "pdf" -> "application/pdf"; "txt", "md", "csv", "log" -> "text/plain; charset=utf-8"
+            "heic" -> "image/heic"; "avif" -> "image/avif"
+            "mp3" -> "audio/mpeg"; "m4a", "mp4a" -> "audio/mp4"; "aac" -> "audio/aac"
+            "flac" -> "audio/flac"; "ogg" -> "audio/ogg"; "opus" -> "audio/opus"; "wav" -> "audio/wav"
+            "aif", "aiff" -> "audio/aiff"; "mka" -> "audio/x-matroska"
+            "mp4", "m4v" -> "video/mp4"; "webm" -> "video/webm"; "mov" -> "video/quicktime"
+            "3gp" -> "video/3gpp"; "mkv" -> "video/x-matroska"
+            "pdf" -> "application/pdf"; "txt", "md", "csv", "log" -> "text/plain; charset=utf-8"
             else -> "application/octet-stream"
         }
 
