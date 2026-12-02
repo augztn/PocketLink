@@ -43,6 +43,40 @@ std::string from_java(JNIEnv * env, jstring value) {
     env->ReleaseStringUTFChars(value, chars);
     return result;
 }
+
+jstring to_java(JNIEnv * env, const std::string & value) {
+    std::u16string utf16;
+    utf16.reserve(value.size());
+    for (size_t i = 0; i < value.size();) {
+        const uint8_t first = static_cast<uint8_t>(value[i++]);
+        uint32_t codepoint = first;
+        size_t continuation = 0;
+        if ((first & 0xE0) == 0xC0) {
+            codepoint = first & 0x1F;
+            continuation = 1;
+        } else if ((first & 0xF0) == 0xE0) {
+            codepoint = first & 0x0F;
+            continuation = 2;
+        } else if ((first & 0xF8) == 0xF0) {
+            codepoint = first & 0x07;
+            continuation = 3;
+        }
+        for (size_t j = 0; j < continuation && i < value.size(); ++j) {
+            codepoint = (codepoint << 6) | (static_cast<uint8_t>(value[i++]) & 0x3F);
+        }
+        if (codepoint <= 0xFFFF) {
+            utf16.push_back(static_cast<char16_t>(codepoint));
+        } else if (codepoint <= 0x10FFFF) {
+            codepoint -= 0x10000;
+            utf16.push_back(static_cast<char16_t>(0xD800 + (codepoint >> 10)));
+            utf16.push_back(static_cast<char16_t>(0xDC00 + (codepoint & 0x3FF)));
+        } else {
+            utf16.push_back(u'\\uFFFD');
+        }
+    }
+    return env->NewString(reinterpret_cast<const jchar *>(utf16.data()),
+                          static_cast<jsize>(utf16.size()));
+}
 }  // namespace
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -191,7 +225,7 @@ Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeGenerate(
     std::string output;
     std::vector<char> piece(256);
     for (int32_t index = 0; index < max_tokens && !g_cancel_requested.load(); ++index) {
-        const llama_token token = llama_sampler_sample(sampler, g_context, -1);
+        llama_token token = llama_sampler_sample(sampler, g_context, -1);
         if (llama_vocab_is_eog(vocab, token)) break;
 
         int32_t piece_size = llama_token_to_piece(vocab, token, piece.data(),
@@ -204,7 +238,7 @@ Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeGenerate(
         if (piece_size > 0) {
             const std::string text(piece.data(), static_cast<size_t>(piece_size));
             output.append(text);
-            jstring java_piece = env->NewStringUTF(text.c_str());
+            jstring java_piece = to_java(env, text);
             if (java_piece != nullptr) {
                 env->CallVoidMethod(token_callback, on_token, java_piece);
                 env->DeleteLocalRef(java_piece);
@@ -216,7 +250,7 @@ Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeGenerate(
         }
 
         if (g_cancel_requested.load()) break;
-        batch = llama_batch_get_one(const_cast<llama_token *>(&token), 1);
+        batch = llama_batch_get_one(&token, 1);
         if (llama_decode(g_context, batch) != 0) {
             llama_sampler_free(sampler);
             throw_java(env, "Model generation failed during token evaluation.");
@@ -225,5 +259,5 @@ Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeGenerate(
     }
 
     llama_sampler_free(sampler);
-    return env->NewStringUTF(output.c_str());
+    return to_java(env, output);
 }
