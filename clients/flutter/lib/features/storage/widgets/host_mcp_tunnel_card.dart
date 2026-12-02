@@ -9,6 +9,7 @@ class HostMcpTunnelCard extends StatefulWidget {
     required this.busy,
     required this.error,
     required this.onConfigure,
+    required this.onRefresh,
     required this.onEnabledChanged,
     required this.onClear,
     super.key,
@@ -20,6 +21,7 @@ class HostMcpTunnelCard extends StatefulWidget {
   final bool busy;
   final String? error;
   final VoidCallback onConfigure;
+  final VoidCallback onRefresh;
   final ValueChanged<bool> onEnabledChanged;
   final VoidCallback onClear;
 
@@ -61,7 +63,7 @@ class _HostMcpTunnelCardState extends State<HostMcpTunnelCard> {
             ),
             IconButton(
               tooltip: 'Refresh tunnel status',
-              onPressed: widget.busy ? null : () => setState(() {}),
+              onPressed: widget.busy ? null : widget.onRefresh,
               icon: const Icon(Icons.refresh_rounded),
             ),
           ]),
