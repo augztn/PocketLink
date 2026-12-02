@@ -203,15 +203,6 @@ void main() {
 
     await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
-    final servicesScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey<String>('host-services')),
-      matching: find.byType(Scrollable),
-    );
-    await tester.scrollUntilVisible(
-      find.text('Device media & files'),
-      280,
-      scrollable: servicesScrollable,
-    );
     expect(find.text('Device media & files'), findsOneWidget);
 
     await tester.tap(find.text('Storage'));

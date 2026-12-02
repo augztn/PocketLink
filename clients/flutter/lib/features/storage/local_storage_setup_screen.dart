@@ -915,18 +915,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         onStart: _start,
         onStop: _stop,
       ),
-      HostAiModelManagerCard(
-        models: _aiModels,
-        runtime: _aiRuntime,
-        busy: _aiModelsBusy,
-        error: _aiModelsError,
-        onRefresh: _refreshAiModels,
-        onImport: _importAiModel,
-        onDownload: _downloadAiModel,
-        onExport: _exportAiModel,
-        onLoad: _loadAiModel,
-        onUnload: _unloadAiModel,
-      ),
     ];
     final mediaSections = <Widget>[
           const SizedBox(height: 24),
@@ -942,6 +930,24 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             completedAt: completedScanAt,
             busy: _busy,
             onScan: _scanMediaAndFiles,
+          ),
+          const SizedBox(height: 24),
+          const HostSetupSectionTitle(
+            title: 'Local AI models',
+            subtitle: 'Download, import, export and load a GGUF model on this Host.',
+          ),
+          const SizedBox(height: 10),
+          HostAiModelManagerCard(
+            models: _aiModels,
+            runtime: _aiRuntime,
+            busy: _aiModelsBusy,
+            error: _aiModelsError,
+            onRefresh: _refreshAiModels,
+            onImport: _importAiModel,
+            onDownload: _downloadAiModel,
+            onExport: _exportAiModel,
+            onLoad: _loadAiModel,
+            onUnload: _unloadAiModel,
           ),
     ];
     final feedbackSections = <Widget>[
