@@ -10,6 +10,7 @@ import '../../core/widgets/pocketlink_app_bar.dart';
 import 'widgets/host_section_destination.dart';
 import 'widgets/host_media_scan_card.dart';
 import 'widgets/host_server_password_card.dart';
+import 'widgets/host_mcp_clients_card.dart';
 import 'widgets/host_cloudflare_tunnel_card.dart';
 import 'widgets/host_backend_bridge_token_card.dart';
 import 'widgets/host_storage_service_card.dart';
@@ -73,6 +74,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _aiModelsBusy = false;
   String? _aiModelsError;
   Map<String, dynamic> _aiRuntime = const {};
+  List<Map<String, dynamic>> _mcpClients = const [];
+  bool _mcpClientsBusy = false;
+  String? _mcpClientsError;
 
   @override
   void initState() {
@@ -82,6 +86,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     _refresh();
     _refreshAiModels();
     _refreshAiRuntime();
+    _refreshMcpClients();
   }
 
   @override
@@ -501,6 +506,228 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       if (mounted) setState(() => _error = error.message ?? 'Could not save server password.');
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+
+  Future<void> _refreshMcpClients() async {
+    if (_mcpClientsBusy) return;
+    setState(() { _mcpClientsBusy = true; _mcpClientsError = null; });
+    try {
+      final raw = await _channel.invokeListMethod<dynamic>('mcpClientsList');
+      if (!mounted) return;
+      setState(() {
+        _mcpClients = (raw ?? const [])
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList(growable: false);
+      });
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _mcpClientsError = error.message ?? 'Could not load paired MCP clients.');
+    } finally {
+      if (mounted) setState(() => _mcpClientsBusy = false);
+    }
+  }
+
+  Future<void> _showMcpToken(String token, {required String title}) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Copy this bearer token now. PocketLink will not show it again. Anyone holding it can act within the scopes granted to this client.'),
+            const SizedBox(height: 12),
+            SelectableText(token, style: Theme.of(context).textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
+          ]),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: token));
+              if (dialogContext.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('MCP bearer token copied.'), behavior: SnackBarBehavior.floating),
+                );
+              }
+            },
+            child: const Text('Copy token'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pairMcpClient() async {
+    final labelController = TextEditingController();
+    final scopes = <String>{'read'};
+    final values = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) => AlertDialog(
+          title: const Text('Pair MCP client'),
+          content: SizedBox(
+            width: 420,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              TextField(
+                controller: labelController,
+                autofocus: true,
+                maxLength: 48,
+                decoration: const InputDecoration(labelText: 'Client name', hintText: 'ChatGPT desktop'),
+              ),
+              const SizedBox(height: 8),
+              const Text('Grant only the access this client needs. Read is the recommended default.'),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: scopes.contains('read'),
+                title: const Text('Read'),
+                subtitle: const Text('Read-only device, media and runtime status.'),
+                onChanged: (value) => updateDialog(() => value == true ? scopes.add('read') : scopes.remove('read')),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: scopes.contains('sensitive'),
+                title: const Text('Sensitive'),
+                subtitle: const Text('Eligible for sensitive actions after separate on-device approval.'),
+                onChanged: (value) => updateDialog(() {
+                  if (value == true) {
+                    scopes.add('sensitive');
+                  } else {
+                    scopes.remove('sensitive');
+                    scopes.remove('destructive');
+                  }
+                }),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: scopes.contains('destructive'),
+                title: const Text('Destructive'),
+                subtitle: const Text('Eligible for destructive actions, which still require fresh device confirmation.'),
+                onChanged: (value) => updateDialog(() {
+                  if (value == true) {
+                    scopes.addAll({'sensitive', 'destructive'});
+                  } else {
+                    scopes.remove('destructive');
+                  }
+                }),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(dialogContext).pop(), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop({
+                'label': labelController.text.trim(),
+                'scopes': scopes.toList(),
+              }),
+              child: const Text('Review & pair'),
+            ),
+          ],
+        ),
+      ),
+    );
+    labelController.dispose();
+    if (values == null) return;
+    final label = values['label'] as String? ?? '';
+    final selectedScopes = (values['scopes'] as List<dynamic>? ?? const []).cast<String>();
+    if (label.isEmpty || selectedScopes.isEmpty) {
+      setState(() => _mcpClientsError = 'Enter a client name and select at least one scope.');
+      return;
+    }
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Approve this client?'),
+        content: Text('Pair "$label" with these permissions: ${selectedScopes.join(', ')}. The client receives a bearer token that grants this access.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Approve on this device')),
+        ],
+      ),
+    );
+    if (approved != true) return;
+    setState(() { _mcpClientsBusy = true; _mcpClientsError = null; });
+    try {
+      final paired = await _channel.invokeMapMethod<String, dynamic>('mcpClientPair', {
+        'label': label,
+        'scopes': selectedScopes,
+        'approvedOnDevice': true,
+      });
+      final token = paired?['bearerToken']?.toString();
+      if (token == null || token.isEmpty) throw StateError('The Host did not return a pairing token.');
+      await _refreshMcpClients();
+      await _showMcpToken(token, title: 'Client paired');
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _mcpClientsError = error.message ?? 'Could not pair this MCP client.');
+    } catch (error) {
+      if (mounted) setState(() => _mcpClientsError = error.toString());
+    } finally {
+      if (mounted) setState(() => _mcpClientsBusy = false);
+    }
+  }
+
+  Future<void> _rotateMcpClient(String clientId) async {
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rotate client token?'),
+        content: const Text('The current token will stop working immediately. You must update the client with the new token.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Rotate token')),
+        ],
+      ),
+    );
+    if (approved != true) return;
+    setState(() { _mcpClientsBusy = true; _mcpClientsError = null; });
+    try {
+      final result = await _channel.invokeMapMethod<String, dynamic>('mcpClientRotate', {
+        'clientId': clientId,
+        'approvedOnDevice': true,
+      });
+      final token = result?['bearerToken']?.toString();
+      if (token == null || token.isEmpty) throw StateError('The Host did not return a rotated token.');
+      await _refreshMcpClients();
+      await _showMcpToken(token, title: 'Client token rotated');
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _mcpClientsError = error.message ?? 'Could not rotate the client token.');
+    } catch (error) {
+      if (mounted) setState(() => _mcpClientsError = error.toString());
+    } finally {
+      if (mounted) setState(() => _mcpClientsBusy = false);
+    }
+  }
+
+  Future<void> _revokeMcpClient(String clientId) async {
+    final client = _mcpClients.where((item) => item['id'] == clientId).firstOrNull;
+    final label = client?['label']?.toString() ?? 'this client';
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Revoke client access?'),
+        content: Text('Revoke "$label"? Its bearer token will stop authenticating immediately.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Revoke')),
+        ],
+      ),
+    );
+    if (approved != true) return;
+    setState(() { _mcpClientsBusy = true; _mcpClientsError = null; });
+    try {
+      await _channel.invokeMethod<bool>('mcpClientRevoke', {'clientId': clientId});
+      await _refreshMcpClients();
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _mcpClientsError = error.message ?? 'Could not revoke the client.');
+    } finally {
+      if (mounted) setState(() => _mcpClientsBusy = false);
     }
   }
 
@@ -957,6 +1184,21 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ),
 
         onSave: _saveServerPassword,
+      ),
+      const SizedBox(height: 18),
+      const HostSetupSectionTitle(
+        title: 'MCP client access',
+        subtitle: 'Pair trusted clients and manage their individual access scopes.',
+      ),
+      const SizedBox(height: 10),
+      HostMcpClientsCard(
+        clients: _mcpClients,
+        busy: _mcpClientsBusy,
+        error: _mcpClientsError,
+        onRefresh: _refreshMcpClients,
+        onPair: _pairMcpClient,
+        onRotate: _rotateMcpClient,
+        onRevoke: _revokeMcpClient,
       ),
     ];
     final networkSettingsSections = <Widget>[

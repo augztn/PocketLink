@@ -531,6 +531,59 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.error("BACKGROUND_SETTINGS_FAILED", error.message ?: "Could not open battery settings.", null)
                 }
             }
+            "mcpClientsList" -> {
+                try {
+                    result.success(McpClientIdentityStore(context).listClients().map { client ->
+                        mapOf(
+                            "id" to client.id,
+                            "label" to client.label,
+                            "scopes" to client.scopes.sorted(),
+                            "createdAtMillis" to client.createdAtMillis
+                        )
+                    })
+                } catch (error: Exception) {
+                    result.error("MCP_CLIENT_LIST_FAILED", error.message ?: "Could not list paired MCP clients.", null)
+                }
+            }
+            "mcpClientPair" -> {
+                try {
+                    val label = call.argument<String>("label").orEmpty()
+                    val scopes = call.argument<List<String>>("scopes")?.toSet() ?: emptySet()
+                    val approved = call.argument<Boolean>("approvedOnDevice") == true
+                    val paired = McpClientIdentityStore(context).pair(label, scopes, approved)
+                        ?: throw IllegalArgumentException("Client pairing was not approved or the name/scopes are invalid.")
+                    result.success(mapOf(
+                        "client" to mapOf(
+                            "id" to paired.client.id,
+                            "label" to paired.client.label,
+                            "scopes" to paired.client.scopes.sorted(),
+                            "createdAtMillis" to paired.client.createdAtMillis
+                        ),
+                        "bearerToken" to paired.bearerToken
+                    ))
+                } catch (error: Exception) {
+                    result.error("MCP_CLIENT_PAIR_FAILED", error.message ?: "Could not pair MCP client.", null)
+                }
+            }
+            "mcpClientRotate" -> {
+                try {
+                    val clientId = call.argument<String>("clientId").orEmpty()
+                    val approved = call.argument<Boolean>("approvedOnDevice") == true
+                    val token = McpClientIdentityStore(context).rotate(clientId, approved)
+                        ?: throw IllegalArgumentException("Client token rotation was not approved or the client does not exist.")
+                    result.success(mapOf("bearerToken" to token))
+                } catch (error: Exception) {
+                    result.error("MCP_CLIENT_ROTATE_FAILED", error.message ?: "Could not rotate MCP client token.", null)
+                }
+            }
+            "mcpClientRevoke" -> {
+                try {
+                    val clientId = call.argument<String>("clientId").orEmpty()
+                    result.success(McpClientIdentityStore(context).revoke(clientId))
+                } catch (error: Exception) {
+                    result.error("MCP_CLIENT_REVOKE_FAILED", error.message ?: "Could not revoke MCP client.", null)
+                }
+            }
             "cloudflareGetConfig" -> result.success(CloudflareEdgeTunnel.getInstance(context).configSnapshot())
             "cloudflareGetStatus" -> result.success(CloudflareEdgeTunnel.getInstance(context).statusSnapshot())
             "cloudflareGenerateSecret" -> {
