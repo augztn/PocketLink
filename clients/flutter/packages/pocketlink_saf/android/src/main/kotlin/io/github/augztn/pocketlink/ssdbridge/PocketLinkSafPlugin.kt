@@ -384,6 +384,36 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.error("AI_MODELS_LIST_FAILED", error.message ?: "Could not list local AI models.", null)
                 }
             }
+            "aiRuntimeStatus" -> {
+                try {
+                    result.success(HostAiRuntimeManager.snapshot(context))
+                } catch (error: Exception) {
+                    result.error("AI_RUNTIME_STATUS_FAILED", error.message ?: "Could not read AI runtime status.", null)
+                }
+            }
+            "aiRuntimeLoad" -> {
+                val filename = call.argument<String>("filename").orEmpty()
+                val contextSize = call.argument<Number>("contextSize")?.toInt() ?: 1024
+                val threads = call.argument<Number>("threads")?.toInt() ?: 2
+                if (filename.isBlank()) {
+                    result.error("AI_MODEL_REQUIRED", "Select a GGUF model before loading.", null)
+                    return
+                }
+                HostAiRuntimeManager.load(context, filename, contextSize, threads) { outcome ->
+                    outcome.onSuccess(result::success)
+                        .onFailure { error ->
+                            result.error("AI_RUNTIME_LOAD_FAILED", error.message ?: "Could not load the GGUF model.", null)
+                        }
+                }
+            }
+            "aiRuntimeUnload" -> {
+                HostAiRuntimeManager.unload { outcome ->
+                    outcome.onSuccess(result::success)
+                        .onFailure { error ->
+                            result.error("AI_RUNTIME_UNLOAD_FAILED", error.message ?: "Could not unload the GGUF model.", null)
+                        }
+                }
+            }
             "aiModelImport" -> {
                 try {
                     requireAiModelStorageAccess()
