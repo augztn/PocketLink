@@ -15,6 +15,7 @@ import '../media/media_browser_screen.dart';
 import '../media/discover/discover_screen.dart';
 import '../media/media_library_catalog.dart';
 import '../search/search_screen.dart';
+import '../ai/local_ai_chat_screen.dart';
 import '../downloads/download_manager_service.dart';
 import '../downloads/downloads_screen.dart';
 import '../storage/storage_browser_screen.dart';
@@ -439,6 +440,13 @@ class _ExploreGridState extends State<_ExploreGrid>
             title: 'Search', subtitle: 'Find files across storage',
             icon: Icons.search_rounded, tint: const Color(0xFF6C9DCE),
             onTap: () => onOpen(SearchScreen(api: api, onHome: () => Navigator.of(context).maybePop())),
+          ),
+          card(
+            index: 8,
+            title: 'Local AI', subtitle: 'Chat with your local model',
+            icon: Icons.auto_awesome_rounded, tint: const Color(0xFF9B8CFF),
+            badge: 'LOCAL',
+            onTap: () => onOpen(const LocalAiChatScreen()),
           ),
           AnimatedBuilder(
             animation: DownloadManagerService.instance,
