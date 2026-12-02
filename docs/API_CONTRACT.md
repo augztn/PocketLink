@@ -80,7 +80,7 @@ The response contains:
 
 `available: true` means the host build implements those operations; it does not imply a removable drive is connected, a SAF grant is valid, or the caller is authorized for a particular action. For example, `storage.saf` can be implemented while its volume is unavailable or read-only.
 
-The initial manifest describes only current host functionality: authentication check, internal storage, SAF storage, media metadata, media/file indexing, host-side URL downloads, system telemetry, and browser diagnostics. It does not advertise planned or unimplemented modules.
+The initial manifest describes only current host functionality: authentication check, internal storage, SAF storage, media metadata, media/file indexing, host-side URL downloads, system telemetry, browser diagnostics, and the built-in module inventory. It does not advertise planned or unimplemented modules.
 
 Clients may use this endpoint to discover host support, but must retain their existing fallback behavior if the endpoint is unavailable or an older host does not implement it. Unknown capability IDs and unknown schema versions must be ignored safely. Do not use the manifest as a substitute for handling API errors.
 
