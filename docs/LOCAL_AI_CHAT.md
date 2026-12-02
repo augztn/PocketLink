@@ -25,9 +25,10 @@ Uncensored Local AI documents `http://127.0.0.1:4891/v1` as its local API base U
 
 ### PocketLink Host
 
-1. On the Host device, open Host → Services → Local AI Models.
-2. Import a `.gguf` file or use **Download URL** to queue an HTTPS model download directly on the Host.
-3. Select the model and load it. Wait for the Host to report the model as loaded.
+1. On the Host device, open Host → Services → Local AI → Available Models.
+2. Tap **Download model** beside SmolLM2 360M Instruct or Qwen2.5 0.5B Instruct. The Host queues the HTTPS download into `Internal storage/PocketLink/AI Models`.
+3. Open Downloads → Server to monitor download progress. When the job completes, return to Host → Services → Local AI and refresh the model list.
+4. Tap the model's load control. Wait for the Host to report the model as loaded. You can also import a `.gguf` file or use **Download URL** for other models.
 4. On the Client, open Explore → Local AI. PocketLink automatically reuses the active authenticated Host connection and discovers its loaded model.
 5. Start chatting. The Client sends requests to the Host; it does not download the GGUF file or run inference locally.
 
