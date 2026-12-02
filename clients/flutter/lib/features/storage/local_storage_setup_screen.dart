@@ -68,6 +68,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Map<String, dynamic> _mediaScanStatus = const {};
   List<Map<String, dynamic>> _discoveredVolumes = const [];
   List<Map<String, dynamic>> _aiModels = const [];
+  bool _aiModelInventoryLoaded = false;
   String _aiModelDirectory = 'PocketLink/AI Models';
   bool _aiModelsBusy = false;
   String? _aiModelsError;
@@ -117,6 +118,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           .toList();
       setState(() {
         _aiModels = items;
+        _aiModelInventoryLoaded = true;
         _aiModelDirectory = decoded['directory']?.toString() ?? 'PocketLink/AI Models';
         _aiModelsError = null;
       });
@@ -1185,6 +1187,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               internalAccessGranted: internalGranted,
               modelDirectory: _aiModelDirectory,
               models: _aiModels,
+              modelInventoryLoaded: _aiModelInventoryLoaded,
               onCopyPath: _copyAiModelsPath,
               onOpenAiServices: () => _selectHostSection(1),
             ),
