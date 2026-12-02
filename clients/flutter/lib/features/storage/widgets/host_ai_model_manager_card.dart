@@ -344,7 +344,7 @@ class HostAiModelManagerCard extends StatelessWidget {
           ),
           const SizedBox(height: 7),
           Text(
-            'Host downloads use HTTPS. Refresh the list after a download completes; only validated GGUF files can be loaded. Imports never overwrite existing models, and exports save separate copies.',
+            'Tap Download model to queue it on the Host. Track progress in Downloads → Server; when it completes, refresh this list and load the model. Only validated GGUF files can be loaded. Imports never overwrite existing models, and exports save separate copies.',
             style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.35),
           ),
         ],
