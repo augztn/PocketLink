@@ -581,7 +581,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             "mcpClientRevoke" -> {
                 try {
                     val clientId = call.argument<String>("clientId").orEmpty()
-                    result.success(McpClientIdentityStore(context).revoke(clientId))
+                    result.success(BridgeService.revokeMcpClient(context, clientId))
                 } catch (error: Exception) {
                     result.error("MCP_CLIENT_REVOKE_FAILED", error.message ?: "Could not revoke MCP client.", null)
                 }
