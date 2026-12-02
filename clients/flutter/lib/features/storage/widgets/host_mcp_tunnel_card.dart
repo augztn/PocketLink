@@ -47,7 +47,9 @@ class _HostMcpTunnelCardState extends State<HostMcpTunnelCard> {
     final lastError = widget.status['lastError']?.toString() ?? '';
     final requestsHandled = (widget.status['requestsHandled'] as num?)?.toInt() ?? 0;
 
-    return Container(
+    return Material(
+      color: Colors.transparent,
+      child: Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colors.surfaceContainerLow,
@@ -174,6 +176,7 @@ class _HostMcpTunnelCardState extends State<HostMcpTunnelCard> {
             ),
           ],
         ],
+      ),
       ),
     );
   }
