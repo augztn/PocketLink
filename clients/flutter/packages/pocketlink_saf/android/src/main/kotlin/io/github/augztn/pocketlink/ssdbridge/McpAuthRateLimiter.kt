@@ -24,6 +24,8 @@ internal class McpAuthRateLimiter(
     fun isBlocked(peer: String): Boolean {
         val key = normalizePeer(peer)
         val state = peers[key] ?: return false
+        // A zero deadline represents accumulated failures, not an expired lockout.
+        if (state.blockedUntil == 0L) return false
         if (state.blockedUntil <= nowMillis()) {
             peers.remove(key)
             return false
@@ -34,6 +36,7 @@ internal class McpAuthRateLimiter(
     @Synchronized
     fun remainingCooldownMillis(peer: String): Long {
         val state = peers[normalizePeer(peer)] ?: return 0
+        if (state.blockedUntil == 0L) return 0
         return (state.blockedUntil - nowMillis()).coerceAtLeast(0)
     }
 
