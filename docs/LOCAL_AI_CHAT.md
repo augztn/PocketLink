@@ -59,6 +59,25 @@ The Android Host plugin contains a pinned `llama.cpp` CMake dependency and JNI r
 The Host Services screen provides model inventory, HTTPS URL downloads through the persistent Host download queue, Android document-picker import, Save As export, and load/unload controls. Before loading, PocketLink parses GGUF architecture and attention metadata, estimates the model file working set plus KV cache and runtime overhead, checks Android's available-memory and low-memory signals, and rejects loads that exceed 75% of currently available memory. This is a conservative estimate, not a guarantee against Android process termination. Current defaults are a 1024-token context and two CPU threads.
 
 The Host also exposes authenticated OpenAI-compatible `GET /v1/models` and `POST /v1/chat/completions` endpoints, including SSE streaming and non-streaming text responses. The existing Host password can be supplied as the Client's Bearer API key. The Client can therefore connect directly to the Host without downloading the GGUF file or running inference locally. When opened from Explore, the Local AI screen automatically reuses the already-connected Host session. Third-party providers remain manually configurable. The native runtime is CPU-only; GPU acceleration and physical-device validation remain outstanding.
+## Curated model catalogue
+
+The Host Services > Local AI screen includes a small starter catalogue with direct Hugging Face GGUF downloads:
+
+| Model | Quantization | Approximate file size | Intended use |
+| --- | --- | ---: | --- |
+| SmolLM2 360M Instruct | Q4_K_M | 271 MB | Smallest starter option |
+| Qwen2.5 0.5B Instruct | Q4_K_M | 398 MB | Slightly larger general-purpose option |
+
+The catalogue queues downloads through the existing authenticated Host download manager. Downloads use HTTPS and are saved to `Internal storage/PocketLink/AI Models`. They are not downloaded to the Client. The existing **Download URL** action remains available for other compatible GGUF files.
+
+After the download finishes, refresh the model inventory, confirm that the file is marked GGUF verified, and tap its load action. The Host's memory preflight can reject a model when the current available-memory budget is insufficient. File size is not the same as runtime RAM use; keep additional memory available for the Android system and KV cache.
+
+Model sources and file details:
+- [SmolLM2 360M Instruct GGUF (Apache-2.0)](https://huggingface.co/tensorblock/SmolLM2-360M-Instruct-GGUF), Q4_K_M file listed at approximately 0.271 GB.
+- [Qwen2.5 0.5B Instruct GGUF](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF), Q4_K_M file listed at approximately 398 MB; model card identifies Apache-2.0.
+
+These are starter catalogue entries, not a claim that every device can load them. Successful inference still depends on available RAM, the Host build's llama.cpp support and physical-device validation.
+
 ## Implementation
 
 The screen is implemented in `clients/flutter/lib/features/ai/local_ai_chat_screen.dart` and linked from the Explore grid in `clients/flutter/lib/features/home/explore_search_screens.dart`.
