@@ -71,7 +71,7 @@ jstring to_java(JNIEnv * env, const std::string & value) {
             utf16.push_back(static_cast<char16_t>(0xD800 + (codepoint >> 10)));
             utf16.push_back(static_cast<char16_t>(0xDC00 + (codepoint & 0x3FF)));
         } else {
-            utf16.push_back(u'\\uFFFD');
+            utf16.push_back(static_cast<char16_t>(0xFFFD));
         }
     }
     return env->NewString(reinterpret_cast<const jchar *>(utf16.data()),
