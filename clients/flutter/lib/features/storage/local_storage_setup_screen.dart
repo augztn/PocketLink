@@ -24,6 +24,7 @@ import 'widgets/host_external_storage_section.dart';
 import 'widgets/host_storage_overview_card.dart';
 import '../../core/widgets/pocketlink_scaffold.dart';
 import '../../core/widgets/liquid_glass_pill.dart';
+import '../../core/widgets/feathered_glass_header.dart';
 
 import '../diagnostics/diagnostics_screen.dart';
 import '../about/about_screen.dart';
