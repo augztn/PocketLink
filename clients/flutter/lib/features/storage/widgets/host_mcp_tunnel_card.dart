@@ -71,7 +71,7 @@ class _HostMcpTunnelCardState extends State<HostMcpTunnelCard> {
             ),
           ]),
           Text(
-            'Connects outbound to OpenAI over HTTPS. PocketLink does not expose an inbound public port. The runtime key is encrypted with Android Keystore.',
+            'Connects outbound to OpenAI over HTTPS. PocketLink does not expose an inbound public port. The runtime key is encrypted with Android Keystore. The remote tunnel is read-only; sensitive and destructive tools are not exposed.',
             style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
           ),
           const SizedBox(height: 12),
