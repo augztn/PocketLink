@@ -39,8 +39,8 @@ class HostExternalStorageSection extends StatelessWidget {
           children: [
             const Expanded(
               child: HostSetupSectionTitle(
-                title: 'USB / External Storage',
-                subtitle: 'PocketLink detects mounted SD cards and USB drives automatically. Direct access is preferred; folder approval is the fallback.',
+                title: 'External Drives',
+                subtitle: 'Manage detected SD cards and USB drives. Direct access is preferred; folder approval is the fallback.',
               ),
             ),
             IconButton(
