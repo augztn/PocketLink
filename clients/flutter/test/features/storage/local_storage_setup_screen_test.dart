@@ -199,6 +199,10 @@ void main() {
     expect(find.text('Device permissions'), findsNothing);
     expect(find.text('USB / External Storage'), findsNothing);
 
+    await tester.tap(find.text('Services'));
+    await tester.pumpAndSettle();
+    expect(find.text('Device media & files'), findsOneWidget);
+
     await tester.tap(find.text('Storage'));
     await tester.pumpAndSettle();
     expect(find.text('Device permissions'), findsOneWidget);
