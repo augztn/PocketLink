@@ -15,6 +15,7 @@ import android.os.Looper
 import android.os.IBinder
 import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
+import java.security.KeyStore
 
 class BridgeService : Service() {
     private var bridgeServer: SafHttpServer? = null
@@ -47,6 +48,7 @@ class BridgeService : Service() {
     override fun onCreate() {
         super.onCreate()
         NativeDiagnostics.initialize(this)
+        clearRetiredMcpTransportCredentials()
         NativeDiagnostics.record(
             level = "INFO",
             category = "lifecycle",
@@ -89,6 +91,35 @@ class BridgeService : Service() {
      * listener failures are retried in-place while the foreground service stays
      * alive; missing configuration is not retried.
      */
+    /**
+     * Remove encrypted credentials left by the retired vendor-specific MCP tunnel.
+     * PocketLink now serves MCP clients directly through its paired-client endpoint.
+     */
+    private fun clearRetiredMcpTransportCredentials() {
+        val legacyPreferences = getSharedPreferences("pocketlink_mcp_tunnel", MODE_PRIVATE)
+        if (legacyPreferences.all.isNotEmpty() && !legacyPreferences.edit().clear().commit()) {
+            NativeDiagnostics.record(
+                level = "WARN",
+                category = "security",
+                component = "mcp_migration",
+                message = "Could not clear retired MCP transport preferences"
+            )
+        }
+        runCatching {
+            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            val legacyAlias = "pocketlink_mcp_tunnel_runtime_v1"
+            if (keyStore.containsAlias(legacyAlias)) keyStore.deleteEntry(legacyAlias)
+        }.onFailure { error ->
+            NativeDiagnostics.record(
+                level = "WARN",
+                category = "security",
+                component = "mcp_migration",
+                message = "Could not remove retired MCP transport encryption key",
+                error = error
+            )
+        }
+    }
+
     private fun startHostComponents() {
         var configuredServer = false
         try {
