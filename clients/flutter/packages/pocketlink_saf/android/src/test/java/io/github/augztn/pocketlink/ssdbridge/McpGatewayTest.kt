@@ -7,7 +7,7 @@ import org.junit.Test
 
 class McpGatewayTest {
     private fun gateway() = McpGateway(listOf(
-        McpGateway.Tool("get_device_status", "Read the current device status.", handler = {
+        McpGateway.Tool("get_device_status", "Read the current device status.", handler = { _ ->
             JSONObject().put("battery_percent", 81)
         })
     ))
@@ -119,7 +119,7 @@ class McpGatewayTest {
 
     @Test fun toolExceptionsAreSanitized() {
         val failing = McpGateway(listOf(
-            McpGateway.Tool("read_status", "Read status.", handler = {
+            McpGateway.Tool("read_status", "Read status.", handler = { _ ->
                 throw IllegalStateException("private filesystem path /data/user/0/private")
             })
         ))
@@ -146,7 +146,7 @@ class McpGatewayTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun duplicateToolNamesAreRejected() {
-        val tool = McpGateway.Tool("get_status", "Read status.", handler = { JSONObject() })
+        val tool = McpGateway.Tool("get_status", "Read status.", handler = { _ -> JSONObject() })
         McpGateway(listOf(tool, tool))
     }
 
@@ -154,7 +154,7 @@ class McpGatewayTest {
     fun writeToolsCannotBeRegisteredWithoutApprovalCoordinator() {
         McpGateway(listOf(McpGateway.Tool(
             name = "delete_file", description = "Delete a file.", readOnly = false,
-            handler = { JSONObject() }
+            handler = { _ -> JSONObject() }
         )))
     }
 }
