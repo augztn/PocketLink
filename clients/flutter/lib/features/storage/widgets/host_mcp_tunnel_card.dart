@@ -44,6 +44,8 @@ class _HostMcpTunnelCardState extends State<HostMcpTunnelCard> {
         ? Colors.green
         : (state == 'auth_failed' || state == 'tunnel_not_found' ? colors.error : colors.onSurfaceVariant);
     final lastCallMillis = (widget.status['lastCallAtMillis'] as num?)?.toInt() ?? 0;
+    final lastError = widget.status['lastError']?.toString() ?? '';
+    final requestsHandled = (widget.status['requestsHandled'] as num?)?.toInt() ?? 0;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -143,6 +145,16 @@ class _HostMcpTunnelCardState extends State<HostMcpTunnelCard> {
               ),
             ),
           ]),
+          if (lastError.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text('Last issue: $lastError',
+                style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+          ],
+          if (requestsHandled > 0) ...[
+            const SizedBox(height: 4),
+            Text('Requests handled: $requestsHandled',
+                style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+          ],
           if (lastCallMillis > 0) ...[
             const SizedBox(height: 4),
             Text(
