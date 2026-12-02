@@ -368,6 +368,7 @@ internal class McpTunnelRuntime(
     private fun commonRequest(url: String, apiKey: String): Request.Builder = Request.Builder()
         .url(url)
         .header("Authorization", "Bearer $apiKey")
+        .header("Accept", "application/json")
         .header("User-Agent", "$CLIENT_NAME/$CLIENT_VERSION")
         .header("X-Tunnel-Client-Name", CLIENT_NAME)
         .header("X-Tunnel-Client-Version", CLIENT_VERSION)
