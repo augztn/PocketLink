@@ -10,6 +10,8 @@ The server is **off by default**. Pair a client in PocketLink Host → Settings 
 
 - Same Android device: `http://127.0.0.1:8000/mcp`.
 - Another device on the same Tailscale network: use one of the live Tailscale endpoint addresses shown in Host → Settings → Security & Access.
+
+The Host card discovers active Tailscale IPv4/IPv6 interface addresses and provides a copy action for each complete endpoint URL, so the address does not need to be guessed or typed manually.
 - PocketLink discovers the Host device's active Tailscale IPv4 and IPv6 addresses and displays copyable endpoint URLs in the Host card. PocketLink deliberately rejects ordinary LAN cleartext peers; do not expose port 8000 directly to the public Internet.
 - The Host server must be running, the MCP server enabled, and the client paired.
 - Transport: Streamable HTTP (JSON-RPC 2.0 over HTTP POST). Supported HTTP protocol-version headers: `2025-03-26` and `2025-06-18`. Legacy HTTP+SSE is not implemented.
