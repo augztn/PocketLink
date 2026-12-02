@@ -35,47 +35,119 @@ void release_runtime_locked() {
     }
 }
 
+void append_utf8(std::string & output, uint32_t codepoint) {
+    if (codepoint <= 0x7F) {
+        output.push_back(static_cast<char>(codepoint));
+    } else if (codepoint <= 0x7FF) {
+        output.push_back(static_cast<char>(0xC0 | (codepoint >> 6)));
+        output.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+    } else if (codepoint <= 0xFFFF) {
+        output.push_back(static_cast<char>(0xE0 | (codepoint >> 12)));
+        output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+        output.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+    } else {
+        output.push_back(static_cast<char>(0xF0 | (codepoint >> 18)));
+        output.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F)));
+        output.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
+        output.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
+    }
+}
+
 std::string from_java(JNIEnv * env, jstring value) {
     if (value == nullptr) return {};
-    const char * chars = env->GetStringUTFChars(value, nullptr);
+    const jsize length = env->GetStringLength(value);
+    const jchar * chars = env->GetStringChars(value, nullptr);
     if (chars == nullptr) return {};
-    std::string result(chars);
-    env->ReleaseStringUTFChars(value, chars);
+    std::string result;
+    result.reserve(static_cast<size_t>(length) * 3);
+    for (jsize index = 0; index < length; ++index) {
+        uint32_t codepoint = chars[index];
+        if (codepoint >= 0xD800 && codepoint <= 0xDBFF && index + 1 < length) {
+            const uint32_t low = chars[index + 1];
+            if (low >= 0xDC00 && low <= 0xDFFF) {
+                codepoint = 0x10000 + ((codepoint - 0xD800) << 10) + (low - 0xDC00);
+                ++index;
+            } else {
+                codepoint = 0xFFFD;
+            }
+        } else if (codepoint >= 0xDC00 && codepoint <= 0xDFFF) {
+            codepoint = 0xFFFD;
+        }
+        append_utf8(result, codepoint);
+    }
+    env->ReleaseStringChars(value, chars);
     return result;
 }
 
 jstring to_java(JNIEnv * env, const std::string & value) {
     std::u16string utf16;
     utf16.reserve(value.size());
-    for (size_t i = 0; i < value.size();) {
-        const uint8_t first = static_cast<uint8_t>(value[i++]);
-        uint32_t codepoint = first;
-        size_t continuation = 0;
-        if ((first & 0xE0) == 0xC0) {
+    for (size_t index = 0; index < value.size();) {
+        const uint8_t first = static_cast<uint8_t>(value[index]);
+        uint32_t codepoint = 0xFFFD;
+        size_t count = 0;
+        uint32_t minimum = 0;
+        if (first <= 0x7F) {
+            codepoint = first;
+            count = 1;
+        } else if ((first & 0xE0) == 0xC0) {
             codepoint = first & 0x1F;
-            continuation = 1;
+            count = 2;
+            minimum = 0x80;
         } else if ((first & 0xF0) == 0xE0) {
             codepoint = first & 0x0F;
-            continuation = 2;
+            count = 3;
+            minimum = 0x800;
         } else if ((first & 0xF8) == 0xF0) {
             codepoint = first & 0x07;
-            continuation = 3;
+            count = 4;
+            minimum = 0x10000;
         }
-        for (size_t j = 0; j < continuation && i < value.size(); ++j) {
-            codepoint = (codepoint << 6) | (static_cast<uint8_t>(value[i++]) & 0x3F);
+        bool valid = count != 0 && index + count <= value.size();
+        if (valid) {
+            for (size_t offset = 1; offset < count; ++offset) {
+                const uint8_t next = static_cast<uint8_t>(value[index + offset]);
+                if ((next & 0xC0) != 0x80) {
+                    valid = false;
+                    break;
+                }
+                codepoint = (codepoint << 6) | (next & 0x3F);
+            }
         }
+        if (valid && count > 1) {
+            valid = codepoint >= minimum && codepoint <= 0x10FFFF &&
+                    !(codepoint >= 0xD800 && codepoint <= 0xDFFF);
+        }
+        if (!valid) {
+            utf16.push_back(static_cast<char16_t>(0xFFFD));
+            ++index;
+            continue;
+        }
+        index += count;
         if (codepoint <= 0xFFFF) {
             utf16.push_back(static_cast<char16_t>(codepoint));
-        } else if (codepoint <= 0x10FFFF) {
+        } else {
             codepoint -= 0x10000;
             utf16.push_back(static_cast<char16_t>(0xD800 + (codepoint >> 10)));
             utf16.push_back(static_cast<char16_t>(0xDC00 + (codepoint & 0x3FF)));
-        } else {
-            utf16.push_back(static_cast<char16_t>(0xFFFD));
         }
     }
     return env->NewString(reinterpret_cast<const jchar *>(utf16.data()),
                           static_cast<jsize>(utf16.size()));
+}
+
+size_t complete_utf8_prefix_size(const std::string & value) {
+    if (value.empty()) return 0;
+    size_t start = value.size() - 1;
+    while (start > 0 && (static_cast<uint8_t>(value[start]) & 0xC0) == 0x80) {
+        --start;
+    }
+    const uint8_t lead = static_cast<uint8_t>(value[start]);
+    size_t expected = 1;
+    if ((lead & 0xE0) == 0xC0) expected = 2;
+    else if ((lead & 0xF0) == 0xE0) expected = 3;
+    else if ((lead & 0xF8) == 0xF0) expected = 4;
+    return value.size() - start < expected ? start : value.size();
 }
 }  // namespace
 
@@ -299,6 +371,7 @@ Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeGenerate(
     }
 
     std::string output;
+    std::string pending_utf8;
     std::vector<char> piece(256);
     for (int32_t index = 0; index < max_tokens && !g_cancel_requested.load(); ++index) {
         llama_token token = llama_sampler_sample(sampler, g_context, -1);
@@ -314,14 +387,20 @@ Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeGenerate(
         if (piece_size > 0) {
             const std::string text(piece.data(), static_cast<size_t>(piece_size));
             output.append(text);
-            jstring java_piece = to_java(env, text);
-            if (java_piece != nullptr) {
-                env->CallVoidMethod(token_callback, on_token, java_piece);
-                env->DeleteLocalRef(java_piece);
-            }
-            if (env->ExceptionCheck()) {
-                llama_sampler_free(sampler);
-                return nullptr;
+            pending_utf8.append(text);
+            const size_t complete_size = complete_utf8_prefix_size(pending_utf8);
+            if (complete_size > 0) {
+                const std::string complete_piece = pending_utf8.substr(0, complete_size);
+                pending_utf8.erase(0, complete_size);
+                jstring java_piece = to_java(env, complete_piece);
+                if (java_piece != nullptr) {
+                    env->CallVoidMethod(token_callback, on_token, java_piece);
+                    env->DeleteLocalRef(java_piece);
+                }
+                if (env->ExceptionCheck()) {
+                    llama_sampler_free(sampler);
+                    return nullptr;
+                }
             }
         }
 
@@ -334,6 +413,17 @@ Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeGenerate(
         }
     }
 
+    if (!pending_utf8.empty()) {
+        jstring final_piece = to_java(env, pending_utf8);
+        if (final_piece != nullptr) {
+            env->CallVoidMethod(token_callback, on_token, final_piece);
+            env->DeleteLocalRef(final_piece);
+        }
+        if (env->ExceptionCheck()) {
+            llama_sampler_free(sampler);
+            return nullptr;
+        }
+    }
     llama_sampler_free(sampler);
     return to_java(env, output);
 }
