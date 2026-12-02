@@ -137,6 +137,30 @@ internal class NativeApiServer(
             notFound = ::notFound
         )
     }
+    private val mcpGateway by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        McpGateway(listOf(
+            McpGateway.Tool(
+                name = "get_device_status",
+                description = "Read Android device, CPU, memory, storage, and battery telemetry."
+            ) { systemTelemetry.snapshot() },
+            McpGateway.Tool(
+                name = "get_media_index_status",
+                description = "Read the current PocketLink media index scan status."
+            ) { JSONObject(mediaIndexStatus()) },
+            McpGateway.Tool(
+                name = "list_ai_models",
+                description = "List GGUF models imported into PocketLink Host storage."
+            ) { aiModelStore.list() },
+            McpGateway.Tool(
+                name = "get_ai_runtime_status",
+                description = "Read whether the PocketLink local AI runtime has a model loaded."
+            ) { JSONObject(HostAiRuntimeManager.snapshot(context)) }
+        ))
+    }
+
+    /** Internal Flutter bridge entry point. Transport authentication is handled before this method. */
+    fun handleMcpRequest(request: JSONObject): JSONObject? = mcpGateway.handle(request)
+
     private val mediaIndexRoutes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         MediaIndexApiRoutes(
             mediaIndex,
