@@ -82,4 +82,24 @@ class McpHttpEndpointTest {
         assertEquals(200, endpoint.handle(token, "{}", protocolVersionHeader = "2025-06-18").statusCode)
     }
 
+
+    @Test fun repeatedInvalidBearerTokensTriggerPeerCooldown() {
+        var now = 1_000L
+        val identities = McpClientIdentityStore(MemoryPersistence())
+        val paired = identities.pair("Tunnel runtime", setOf("read"), approvedOnDevice = true)!!
+        val limiter = McpAuthRateLimiter(nowMillis = { now }, maxFailures = 2, cooldownMillis = 5_000)
+        val endpoint = McpHttpEndpoint(
+            McpBearerAuthenticator(identities),
+            { _, _ -> JSONObject() },
+            limiter
+        )
+        assertEquals(401, endpoint.handle("Bearer wrong", "{}", remotePeer = "10.0.0.2").statusCode)
+        assertEquals(401, endpoint.handle("Bearer wrong", "{}", remotePeer = "10.0.0.2").statusCode)
+        val blocked = endpoint.handle("Bearer ${paired.bearerToken}", "{}", remotePeer = "10.0.0.2")
+        assertEquals(429, blocked.statusCode)
+        assertEquals(5L, blocked.retryAfterSeconds)
+        now += 5_001
+        assertEquals(200, endpoint.handle("Bearer ${paired.bearerToken}", "{}", remotePeer = "10.0.0.2").statusCode)
+    }
+
 }
