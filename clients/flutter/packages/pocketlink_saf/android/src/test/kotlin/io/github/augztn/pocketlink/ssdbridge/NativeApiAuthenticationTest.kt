@@ -20,11 +20,25 @@ class NativeApiAuthenticationTest {
     }
 
     @Test
-    fun rejectsMissingOrUnsupportedAuthorizationHeader() {
+    fun acceptsHostPasswordAsBearerToken() {
+        var verifiedPassword: String? = null
+        val authentication = authentication("admin") { password ->
+            verifiedPassword = String(password)
+            true
+        }
+
+        assertTrue(authentication.isAuthorized(mapOf("authorization" to "Bearer host-password")))
+        assertEquals("host-password", verifiedPassword)
+    }
+
+    @Test
+    fun rejectsMissingUnsupportedOrOversizedBearerCredentials() {
         val authentication = authentication("admin") { true }
 
         assertFalse(authentication.isAuthorized(emptyMap()))
-        assertFalse(authentication.isAuthorized(mapOf("authorization" to "Bearer token")))
+        assertFalse(authentication.isAuthorized(mapOf("authorization" to "Token value")))
+        assertFalse(authentication.isAuthorized(mapOf("authorization" to "Bearer ")))
+        assertFalse(authentication.isAuthorized(mapOf("authorization" to "Bearer " + "x".repeat(257))))
     }
 
     @Test
