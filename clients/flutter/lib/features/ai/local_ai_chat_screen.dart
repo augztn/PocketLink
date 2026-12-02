@@ -104,10 +104,12 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
       }
       return;
     }
+    final hostModel = await _storage.read(key: _hostModelKey) ?? '';
+    if (!mounted) return;
     setState(() {
       _useExternalProvider = false;
       _endpointController.text = _hostEndpoint;
-      _modelController.text = await _storage.read(key: _hostModelKey) ?? '';
+      _modelController.text = hostModel;
       _apiKeyController.clear();
       _models = [];
       _status = null;
