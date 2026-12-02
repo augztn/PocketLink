@@ -192,12 +192,6 @@ PocketLink references:
 
 A browser interface can use the same-origin host API. It should not create a second backend or bypass the API authentication layer.
 
-### Built-in module inventory
-
-The authenticated `GET /api/modules` endpoint reports the built-in module inventory and runtime/configuration state. Its registry is implemented by `NativeModuleRegistry.kt` and is intentionally descriptive: core host services are not independently stoppable through this first version. The browser Modules view can change automatic media-index scanning and request scans through the existing `/api/index/settings` and `/api/index/scan` routes. Do not add install/remove/start/stop controls unless the target module has a safe independent lifecycle, persistent configuration, shutdown handling and recovery tests.
-
-The initial module IDs are `storage.internal`, `storage.saf`, `media.index`, `downloads.host`, `system.telemetry`, `web.ui`, and `diagnostics`. Tailscale and Cloudflare remain connection integrations managed by existing Android controls; they are not represented as independently installable services. Keep the registry, capability manifest, browser view, API contract, integration tests and diagnostics allow-list synchronized.
-
 PocketLink embeds its HTML, CSS and JavaScript in `NativeWebUi.kt`, served by `NativeApiServer.kt`. Read [the Web UI guide](WEB_UI.md) for the browser feature map, request flow, security requirements and current limitations.
 
 ## 3. Networking choices
@@ -230,7 +224,7 @@ PocketLink references:
 
 - `clients/flutter/lib/core/logging/app_logger.dart`
 - `NativeDiagnostics.kt`
-- Browser event route: `POST /api/diagnostics/browser` (including the allow-listed `view_modules` event)
+- Browser event route: `POST /api/diagnostics/browser`
 
 ## 5. A practical build sequence
 

@@ -90,8 +90,6 @@ internal class ServerDownloadManager(
         pump()
     }
 
-    fun isRunning(): Boolean = synchronized(lock) { started && !closed }
-
     fun enqueue(rawUrl: String, directory: String?, filenameOverride: String?): JSONObject {
         val url = validateUrl(rawUrl).toString()
         val normalizedDirectory = directory?.trim()?.trim('/')?.takeIf { it.isNotEmpty() }

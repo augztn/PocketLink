@@ -19,7 +19,6 @@ class NativeCapabilitiesTest {
         assertEquals(
             listOf(
                 "auth.check",
-                "modules.inventory",
                 "storage.internal",
                 "storage.saf",
                 "media.metadata",

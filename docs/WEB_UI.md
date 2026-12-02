@@ -32,7 +32,6 @@ The intended workflow is:
 | Search | Searches indexed files and folders in 100-item pages across indexed storage | `GET /api/index/files?q=...` |
 | URL downloads | Adds a URL for the host to fetch and manages queued, active, paused, completed, failed and cancelled jobs | `/api/downloads` |
 | Host status | Displays device telemetry, storage volumes and index status; requests a media/file index scan | `/api/system/telemetry`, `/api/storage/volumes`, `/api/index/status`, `POST /api/index/scan` |
-| Modules | Lists built-in PocketLink modules and runtime state; enables/disables automatic media-index scanning and requests scans using existing APIs | `GET /api/modules`, `GET/POST /api/index/settings`, `POST /api/index/scan` |
 
 The Files view retains the native storage contract: internal paths are relative to Android shared storage; external paths use the exact volume IDs returned by `/api/storage/volumes`. A volume can be unavailable or read-only. The browser disables write actions when the selected external volume is not writable.
 
@@ -40,7 +39,7 @@ The Files view retains the native storage contract: internal paths are relative 
 
 The browser is not yet a complete replacement for every Flutter screen. In particular:
 
-- Host service start/stop, password changes, boot-start settings, Android permissions, SAF tree grants and Cloudflare tunnel configuration remain Android-host controls. The Modules view does not install or remove APKs or independently stop protected core services.
+- Host service start/stop, password changes, boot-start settings, Android permissions, SAF tree grants and Cloudflare tunnel configuration remain Android-host controls.
 - The browser does not expose the Flutter transfer manager's local-device transfer history. The URL downloads view manages host-side URL jobs only.
 - Browser media favourites are stored in that browser's local storage, separately for the current host and media category. They do not synchronize with Flutter favourites or another browser/device.
 - Imported playlists are stored by the Flutter client as `PocketLink/Discover/Playlists/playlists.json`; the browser does not yet expose playlist management or imported playlist playback.
@@ -84,9 +83,6 @@ NativeApiServer (NanoHTTPD, Android)
   +-- NativeCapabilities
   |     +-- authenticated capability manifest at GET /api/capabilities
   |
-  +-- NativeModuleRegistry
-  |     +-- authenticated module inventory at GET /api/modules
-  |
   +-- NativeDiagnostics
         +-- allow-listed browser navigation events
 ```
@@ -98,7 +94,6 @@ Important source files:
 | `NativeWebUi.kt` | Embedded HTML, CSS, browser navigation, API calls and browser-side state |
 | `NativeApiServer.kt` | HTTP listener, peer policy, authentication and top-level route dispatch |
 | `NativeCapabilities.kt` | Authenticated, additive discovery manifest for implemented API capabilities |
-| `NativeModuleRegistry.kt` | Inventory of built-in modules and their reported runtime/configuration state |
 | `NativeApiAuthentication.kt` | HTTP Basic header parsing and password-verifier delegation |
 | `NativeApiRequestBodyParser.kt` | Bounded JSON and multipart request parsing |
 | `NativeFileStorageApiRoutes.kt` | Internal and external storage route dispatch |
@@ -151,7 +146,6 @@ The browser sends only allow-listed navigation event names to authenticated `POS
 - `view_search`
 - `view_downloads`
 - `view_host`
-- `view_modules`
 - `files_refreshed`
 - `file_upload_started`
 - `file_upload_completed`
