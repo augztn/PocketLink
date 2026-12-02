@@ -105,8 +105,8 @@ internal object NativeCapabilities {
             capabilities,
             id = "mcp.gateway",
             title = "Internal MCP gateway",
-            operations = listOf("MethodChannel pocketlink/saf: mcpRequest"),
-            note = "In-process Flutter-to-Host JSON-RPC bridge. Read-only tools only; no network MCP endpoint or remote tunnel is enabled."
+            operations = listOf("MethodChannel pocketlink/saf: mcpRequest", "POST /mcp"),
+            note = "Authenticated Streamable HTTP JSON-RPC endpoint with scoped bearer clients, approval-gated mutations, and secure outbound tunnel support. The Flutter MethodChannel remains available for in-process Host access."
         )
         capability(
             capabilities,
