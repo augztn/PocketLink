@@ -32,7 +32,11 @@ The host runs inside PocketLink's native Android component. You do not need to m
 
 ## Browser interface
 
-Open the host address in a browser to use the built-in PocketLink web interface. Sign in with the native server credentials to access Overview, Files, Photos, Music, Videos, Documents, Search, URL downloads and read-only Host status. The browser uses the same authenticated native API as the Flutter client; it is not a second backend. See the [Web UI guide](docs/WEB_UI.md) for the feature map, architecture, security model, limitations and extension instructions.
+Open the host address in a browser to use the built-in PocketLink web interface. Sign in with the native server credentials to access Overview, Files, Photos, Music, Videos, Documents, Search, URL downloads, Host status and the built-in Modules inventory. The browser uses the same authenticated native API as the Flutter client; it is not a second backend. See the [Web UI guide](docs/WEB_UI.md) for the feature map, architecture, security model, limitations and extension instructions.
+
+## Built-in modules
+
+The native host exposes an authenticated module inventory at `GET /api/modules`. The browser Modules view reports the installed built-in components and their runtime state. It currently provides controls for automatic media-index scanning and manual index refresh through the existing index APIs. Core host services remain protected; this initial module system does not install APKs or independently stop core services. See the [API contract](docs/API_CONTRACT.md) and [Web UI guide](docs/WEB_UI.md) for the module schema and current management boundaries.
 
 ## Storage
 
