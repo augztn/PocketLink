@@ -149,6 +149,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       }
     } on PlatformException catch (error) {
       if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not load this GGUF model.');
+      await _refreshAiRuntime();
     } finally {
       if (mounted) setState(() => _aiModelsBusy = false);
     }
