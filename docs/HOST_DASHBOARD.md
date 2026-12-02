@@ -14,7 +14,7 @@ The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses
 
 ## Guided Setup
 
-Setup composes existing functional controls; it does not introduce placeholder setup toggles or a second configuration backend.
+Setup is a compact readiness summary followed by five expandable steps. Only the chosen step expands, reducing the amount of scrolling on a phone. Setup composes existing functional controls; it does not introduce placeholder setup toggles or a second configuration backend.
 
 The order is:
 1. **Server:** existing file-service start/stop controls and readiness gating.
