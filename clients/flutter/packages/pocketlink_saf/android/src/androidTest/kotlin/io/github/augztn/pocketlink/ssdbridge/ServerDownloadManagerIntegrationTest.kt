@@ -73,7 +73,7 @@ class ServerDownloadManagerIntegrationTest {
         val destination = File(root, "Downloads/recovery/recovered.bin")
         check(destination.parentFile?.mkdirs() == true)
         val partialBytes = 4096
-        File("${destination.path}.part").write(payload, 0, partialBytes)
+        File("${destination.path}.part").outputStream().use { it.write(payload, 0, partialBytes) }
         val id = UUID.randomUUID().toString()
 
         // This is the durable state left by an abrupt process death: the job is
