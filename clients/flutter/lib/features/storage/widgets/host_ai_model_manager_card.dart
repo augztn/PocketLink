@@ -3,20 +3,26 @@ import 'package:material_ui/material_ui.dart';
 class HostAiModelManagerCard extends StatelessWidget {
   const HostAiModelManagerCard({
     required this.models,
+    required this.runtime,
     required this.busy,
     required this.error,
     required this.onRefresh,
     required this.onImport,
     required this.onExport,
+    required this.onLoad,
+    required this.onUnload,
     super.key,
   });
 
   final List<Map<String, dynamic>> models;
+  final Map<String, dynamic> runtime;
   final bool busy;
   final String? error;
   final VoidCallback onRefresh;
   final VoidCallback onImport;
   final ValueChanged<String> onExport;
+  final ValueChanged<String> onLoad;
+  final VoidCallback onUnload;
 
   String _formatBytes(dynamic value) {
     final bytes = value is num ? value.toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
@@ -30,6 +36,9 @@ class HostAiModelManagerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final runtimeAvailable = runtime['available'] == true;
+    final runtimeLoaded = runtime['loaded'] == true;
+    final loadedModel = runtime['model']?.toString();
     return Container(
       margin: const EdgeInsets.only(top: 18),
       padding: const EdgeInsets.all(18),
@@ -72,6 +81,41 @@ class HostAiModelManagerCard extends StatelessWidget {
                 icon: const Icon(Icons.refresh_rounded),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(
+                    runtimeLoaded ? Icons.check_circle_rounded : Icons.memory_rounded,
+                    size: 18,
+                    color: runtimeLoaded ? colors.primary : colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(
+                    runtimeLoaded ? 'Runtime loaded · $loadedModel' :
+                      runtimeAvailable ? 'llama.cpp ready · no model loaded' : 'llama.cpp unavailable in this build',
+                    style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                  )),
+                  if (runtimeLoaded)
+                    TextButton(
+                      onPressed: busy ? null : onUnload,
+                      child: const Text('Unload'),
+                    ),
+                ]),
+                if (runtime['low_memory'] == true)
+                  Text('Android reports low available memory. Loading may fail until memory is freed.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           Container(
@@ -126,6 +170,12 @@ class HostAiModelManagerCard extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (runtimeAvailable && !runtimeLoaded)
+                        IconButton(
+                          tooltip: 'Load model into Host runtime',
+                          onPressed: busy || !valid ? null : () => onLoad(name),
+                          icon: const Icon(Icons.play_circle_outline_rounded),
+                        ),
                       IconButton(
                         tooltip: 'Export model',
                         onPressed: busy || !valid ? null : () => onExport(name),
