@@ -95,6 +95,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       _refresh();
       _refreshAiModels();
       _refreshAiRuntime();
+      _refreshMcpClients();
     }
   }
 

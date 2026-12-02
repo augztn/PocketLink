@@ -2,6 +2,8 @@ package io.github.augztn.pocketlink.ssdbridge
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
 
 class McpClientIdentityStoreTest {
     private class MemoryPersistence : McpClientIdentityStore.Persistence {
@@ -40,6 +42,34 @@ class McpClientIdentityStoreTest {
         assertNull(store.pair("Client", setOf("root"), true))
         assertNull(store.authenticate("not-a-token"))
         assertNull(store.pair("   ", setOf("read"), true))
+    }
+
+    @Test fun concurrentInstancesDoNotLosePairedClients() {
+        val persistence = MemoryPersistence()
+        val workers = 8
+        val pairsPerWorker = 10
+        val ready = CountDownLatch(workers)
+        val start = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(workers)
+        try {
+            val futures = (0 until workers).map { worker ->
+                executor.submit {
+                    val store = McpClientIdentityStore(persistence)
+                    ready.countDown()
+                    start.await()
+                    repeat(pairsPerWorker) { index ->
+                        store.pair("client-$worker-$index", setOf("read"), true)
+                            ?: error("Pairing unexpectedly failed")
+                    }
+                }
+            }
+            ready.await()
+            start.countDown()
+            futures.forEach { it.get() }
+            assertEquals(workers * pairsPerWorker, McpClientIdentityStore(persistence).listClients().size)
+        } finally {
+            executor.shutdownNow()
+        }
     }
 
     @Test fun persistsClientScopesAndIdentity() {

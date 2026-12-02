@@ -43,8 +43,7 @@ internal class McpClientIdentityStore(
     })
 
     /** Pairing must be called only by a trusted local UI after explicit user approval. */
-    @Synchronized
-    fun pair(label: String, scopes: Set<String>, approvedOnDevice: Boolean): PairingResult? {
+    fun pair(label: String, scopes: Set<String>, approvedOnDevice: Boolean): PairingResult? = withStoreLock {
         if (!approvedOnDevice || !isValidLabel(label) || !isValidScopes(scopes)) return null
         val id = UUID.randomUUID().toString()
         val token = newToken()
@@ -52,12 +51,11 @@ internal class McpClientIdentityStore(
         val records = readRecords()
         records.put(id, encode(client, tokenDigest(token)))
         persistence.write(records.toString())
-        return PairingResult(client, token)
+        PairingResult(client, token)
     }
 
     /** Returns identity and granted scopes only; never returns the bearer token. */
-    @Synchronized
-    fun authenticate(bearerToken: String): Client? {
+    fun authenticate(bearerToken: String): Client? = withStoreLock {
         if (!bearerToken.startsWith(TOKEN_PREFIX) || bearerToken.length > MAX_TOKEN_LENGTH) return null
         val suppliedDigest = tokenDigest(bearerToken)
         val records = readRecords()
@@ -67,35 +65,32 @@ internal class McpClientIdentityStore(
             val record = records.optJSONObject(key) ?: continue
             val expected = record.optString("token_digest")
             if (expected.isNotBlank() && constantTimeEquals(expected, suppliedDigest)) {
-                return decode(key, record)
+                return@withStoreLock decode(key, record)
             }
         }
-        return null
+        null
     }
 
     /** Rotation invalidates the previous bearer token immediately. */
-    @Synchronized
-    fun rotate(clientId: String, approvedOnDevice: Boolean): String? {
-        if (!approvedOnDevice) return null
+    fun rotate(clientId: String, approvedOnDevice: Boolean): String? = withStoreLock {
+        if (!approvedOnDevice) return@withStoreLock null
         val records = readRecords()
-        val record = records.optJSONObject(clientId) ?: return null
+        val record = records.optJSONObject(clientId) ?: return@withStoreLock null
         val token = newToken()
         record.put("token_digest", tokenDigest(token))
         persistence.write(records.toString())
-        return token
+        token
     }
 
-    @Synchronized
-    fun revoke(clientId: String): Boolean {
+    fun revoke(clientId: String): Boolean = withStoreLock {
         val records = readRecords()
-        if (!records.has(clientId)) return false
+        if (!records.has(clientId)) return@withStoreLock false
         records.remove(clientId)
         persistence.write(records.toString())
-        return true
+        true
     }
 
-    @Synchronized
-    fun listClients(): List<Client> {
+    fun listClients(): List<Client> = withStoreLock {
         val records = readRecords()
         val result = ArrayList<Client>(records.length())
         val keys = records.keys()
@@ -105,8 +100,10 @@ internal class McpClientIdentityStore(
                 runCatching { decode(id, record) }.getOrNull()?.let(result::add)
             }
         }
-        return result
+        result
     }
+
+    private inline fun <T> withStoreLock(block: () -> T): T = synchronized(PROCESS_LOCK, block)
 
     private fun readRecords(): JSONObject {
         val raw = persistence.read() ?: return JSONObject()
@@ -152,6 +149,7 @@ internal class McpClientIdentityStore(
         scopes.isNotEmpty() && scopes.size <= ALLOWED_SCOPES.size && scopes.all { it in ALLOWED_SCOPES }
 
     companion object {
+        private val PROCESS_LOCK = Any()
         private const val PREFERENCES = "pocketlink-mcp-clients"
         private const val KEY_CLIENTS = "paired_clients"
         private const val TOKEN_PREFIX = "plmcp_"
