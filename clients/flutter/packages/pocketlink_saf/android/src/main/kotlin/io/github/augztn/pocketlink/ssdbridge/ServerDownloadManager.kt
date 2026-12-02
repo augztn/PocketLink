@@ -205,8 +205,8 @@ internal class ServerDownloadManager(
         try {
             val existingTarget = job.destinationPath?.let(::File)
             if (existingTarget?.isFile == true &&
-                ((job.totalBytes != null && existingTarget.length() == job.totalBytes) ||
-                    (job.downloadedBytes > 0 && existingTarget.length() >= job.downloadedBytes))) {
+                job.totalBytes != null &&
+                existingTarget.length() == job.totalBytes) {
                 synchronized(lock) {
                     job.status = COMPLETED
                     job.downloadedBytes = existingTarget.length()
