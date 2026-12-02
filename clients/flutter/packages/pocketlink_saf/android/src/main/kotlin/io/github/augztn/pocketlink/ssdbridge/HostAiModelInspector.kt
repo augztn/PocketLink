@@ -41,7 +41,7 @@ internal object HostAiModelInspector {
             val kvHeads = kvHeadCount ?: attentionHeadCount
                 ?: throw IllegalArgumentException("GGUF metadata does not include the attention head count; safe memory preflight is unavailable.")
             val keyWidth = keyLength ?: embeddingLength?.let { embedding ->
-                attentionHeadCount?.takeIf { it > 0 && embedding % it == 0 }?.let { embedding / it }
+                attentionHeadCount?.takeIf { it > 0L && embedding % it == 0L }?.let { embedding / it }
             } ?: throw IllegalArgumentException("GGUF metadata does not include enough dimensions to estimate the KV cache.")
             val valueWidth = valueLength ?: keyWidth
             require(layers > 0 && kvHeads > 0 && keyWidth > 0 && valueWidth > 0) {
