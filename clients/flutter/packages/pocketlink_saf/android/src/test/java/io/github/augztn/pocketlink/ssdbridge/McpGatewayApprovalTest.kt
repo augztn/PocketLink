@@ -52,6 +52,11 @@ class McpGatewayApprovalTest {
         val destructive = McpGateway(listOf(McpGateway.Tool(
             name = "delete_file",
             description = "Delete a selected file.",
+            inputSchema = JSONObject()
+                .put("type", "object")
+                .put("properties", JSONObject().put("fileId", JSONObject().put("type", "string")))
+                .put("required", org.json.JSONArray().put("fileId"))
+                .put("additionalProperties", false),
             readOnly = false,
             handler = { JSONObject().put("deleted", true) },
             risk = McpGateway.Risk.DESTRUCTIVE
