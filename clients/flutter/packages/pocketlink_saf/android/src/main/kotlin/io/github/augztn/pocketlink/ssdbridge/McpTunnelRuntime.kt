@@ -212,7 +212,8 @@ internal class McpTunnelRuntime(
 
     private fun pollOnce(credentials: McpTunnelCredentialStore.Credentials): List<McpTunnelProtocol.ReceivedCommand> {
         val request = commonRequest(
-            "$OPENAI_API/v1/tunnels/${credentials.tunnelId}/poll?limit=$POLL_LIMIT&timeout_ms=$POLL_TIMEOUT_MS"
+            "$OPENAI_API/v1/tunnels/${credentials.tunnelId}/poll?limit=$POLL_LIMIT&timeout_ms=$POLL_TIMEOUT_MS",
+            credentials.apiKey
         ).get().build()
         return execute(request) { response ->
             val receivedAt = System.nanoTime()
@@ -286,19 +287,23 @@ internal class McpTunnelRuntime(
         val body = payload.toString().toRequestBody(JSON_MEDIA_TYPE)
         var attempt = 0
         while (running && !Thread.currentThread().isInterrupted && !isExpired(deadlineNanos)) {
-            val request = commonRequest("$OPENAI_API/v1/tunnels/${credentials.tunnelId}/response")
+            val request = commonRequest(
+                "$OPENAI_API/v1/tunnels/${credentials.tunnelId}/response",
+                credentials.apiKey
+            )
                 .header("X-Tunnel-Shard-Token", command.shardToken)
                 .post(body)
                 .build()
             try {
-                execute(request) { response ->
+                val delivered = execute(request) { response ->
                     when {
-                        response.isSuccessful -> return
-                        response.code == 404 -> return
+                        response.isSuccessful -> true
+                        response.code == 404 -> true
                         response.code in RETRYABLE_RESPONSE_CODES -> throw IOException("retryable_http_${response.code}")
                         else -> throw IllegalStateException("response_rejected_http_${response.code}")
                     }
                 }
+                if (delivered) return
             } catch (error: Exception) {
                 attempt += 1
                 if (attempt >= MAX_RESPONSE_RETRIES || error !is IOException) throw error
@@ -329,17 +334,14 @@ internal class McpTunnelRuntime(
         }
     }
 
-    private fun commonRequest(url: String): Request.Builder = Request.Builder()
+    private fun commonRequest(url: String, apiKey: String): Request.Builder = Request.Builder()
         .url(url)
-        .header("Authorization", "Bearer ${activeApiKey()}")
+        .header("Authorization", "Bearer $apiKey")
         .header("User-Agent", "$CLIENT_NAME/$CLIENT_VERSION")
         .header("X-Tunnel-Client-Name", CLIENT_NAME)
         .header("X-Tunnel-Client-Version", CLIENT_VERSION)
         .header("X-Tunnel-Client-Instance-Id", instanceId)
         .header("X-Tunnel-MCP-Server-Info", MCP_SERVER_INFO)
-
-    private fun activeApiKey(): String =
-        runCatching { credentialStore.load()?.apiKey }.getOrNull().orEmpty()
 
     private fun <T> execute(request: Request, block: (Response) -> T): T {
         val call = http.newCall(request)
