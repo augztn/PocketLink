@@ -32,6 +32,12 @@ internal class McpAuthRateLimiter(
     }
 
     @Synchronized
+    fun remainingCooldownMillis(peer: String): Long {
+        val state = peers[normalizePeer(peer)] ?: return 0
+        return (state.blockedUntil - nowMillis()).coerceAtLeast(0)
+    }
+
+    @Synchronized
     fun recordFailure(peer: String) {
         val key = normalizePeer(peer)
         val now = nowMillis()
