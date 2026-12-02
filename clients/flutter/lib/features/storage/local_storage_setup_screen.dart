@@ -511,7 +511,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
 
   Future<void> _refreshMcpClients() async {
-    if (_mcpClientsBusy) return;
     setState(() { _mcpClientsBusy = true; _mcpClientsError = null; });
     try {
       final raw = await _channel.invokeListMethod<dynamic>('mcpClientsList');
@@ -706,7 +705,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   }
 
   Future<void> _revokeMcpClient(String clientId) async {
-    final client = _mcpClients.where((item) => item['id'] == clientId).firstOrNull;
+    final matches = _mcpClients.where((item) => item['id'] == clientId).toList(growable: false);
+    final client = matches.isEmpty ? null : matches.first;
     final label = client?['label']?.toString() ?? 'this client';
     final approved = await showDialog<bool>(
       context: context,
