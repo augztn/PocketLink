@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../core/logging/app_logger.dart';
+import '../../core/widgets/pocketlink_app_bar.dart';
 
 class LocalAiChatScreen extends StatefulWidget {
   const LocalAiChatScreen({super.key});
@@ -292,9 +293,11 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(
+      appBar: PocketLinkAppBar(
+        feathered: true,
+        showMoreMenu: false,
         title: const Text('Local AI'),
-        actions: [
+        actionsBeforeHome: [
           IconButton(
             tooltip: 'Provider settings',
             onPressed: () => setState(() => _showSettings = !_showSettings),
