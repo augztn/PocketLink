@@ -54,13 +54,18 @@ internal class HostAiModelStore(sharedStorageRoot: File) {
             .put("items", items)
     }
 
-    fun resolveModel(fileName: String): File {
+    fun validateModelFileName(fileName: String): String {
         require(fileName.isNotBlank() && fileName == File(fileName).name &&
             fileName != "." && fileName != ".." &&
-            fileName.endsWith(".gguf", ignoreCase = true) &&
+            fileName.matches(Regex("[A-Za-z0-9][A-Za-z0-9._ ()-]{0,179}\\\\.gguf", RegexOption.IGNORE_CASE)) &&
             fileName.none { it.code < 32 || it == '/' || it == '\\\\' }) {
             "A valid GGUF filename is required"
         }
+        return fileName
+    }
+
+    fun resolveModel(fileName: String): File {
+        validateModelFileName(fileName)
         val folder = ensureDirectory()
         val file = File(folder, fileName).canonicalFile
         require(file.parentFile == folder) { "Model path is outside PocketLink/AI Models" }
