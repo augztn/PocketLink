@@ -342,17 +342,24 @@ void main() {
     );
     expect(find.text('SmolLM2 360M Instruct'), findsOneWidget);
     expect(find.text('Qwen2.5 0.5B Instruct'), findsOneWidget);
+    expect(find.text('SmolLM2 1.7B Uncensored'), findsOneWidget);
+    expect(find.text('Qwen2.5 1.5B Instruct'), findsOneWidget);
+    expect(find.text('Gemma 2 2B Abliterated'), findsOneWidget);
+    expect(find.text('Phi-3.5 Mini 3.8B'), findsOneWidget);
+    expect(find.text('Minimum 4 GB device RAM · runtime check required'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey<String>(
-      'download-ai-model-SmolLM2-360M-Instruct-Q4_K_M.gguf',
-    )));
+    final phiDownload = find.byKey(const ValueKey<String>(
+      'download-ai-model-Phi-3.5-mini-instruct-Q4_K_M.gguf',
+    ));
+    await tester.scrollUntilVisible(phiDownload, 220, scrollable: servicesScrollable);
+    await tester.tap(phiDownload);
     await tester.pumpAndSettle();
 
     expect(queued, isNotNull);
-    expect(queued!['filename'], 'SmolLM2-360M-Instruct-Q4_K_M.gguf');
+    expect(queued!['filename'], 'Phi-3.5-mini-instruct-Q4_K_M.gguf');
     expect(
       queued!['url'],
-      'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/ddde4293f6050e8b81cca2ea2438c2fe444a0d5b/SmolLM2-360M-Instruct-Q4_K_M.gguf',
+      'https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF/resolve/main/Phi-3.5-mini-instruct-Q4_K_M.gguf',
     );
   });
 
