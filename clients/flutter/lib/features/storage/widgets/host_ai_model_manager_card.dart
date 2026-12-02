@@ -1,5 +1,42 @@
 import 'package:material_ui/material_ui.dart';
 
+class HostAiModelCatalogEntry {
+  const HostAiModelCatalogEntry({
+    required this.name,
+    required this.filename,
+    required this.url,
+    required this.size,
+    required this.description,
+    required this.recommendation,
+  });
+
+  final String name;
+  final String filename;
+  final String url;
+  final String size;
+  final String description;
+  final String recommendation;
+
+  static const available = <HostAiModelCatalogEntry>[
+    HostAiModelCatalogEntry(
+      name: 'SmolLM2 360M Instruct',
+      filename: 'SmolLM2-360M-Instruct-Q4_K_M.gguf',
+      url: 'https://huggingface.co/tensorblock/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf',
+      size: '271 MB',
+      description: 'Compact instruction model for lower-memory devices.',
+      recommendation: 'Smallest download',
+    ),
+    HostAiModelCatalogEntry(
+      name: 'Qwen2.5 0.5B Instruct',
+      filename: 'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',
+      url: 'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',
+      size: '398 MB',
+      description: 'A slightly larger general-purpose instruction model.',
+      recommendation: 'More capable option',
+    ),
+  ];
+}
+
 class HostAiModelManagerCard extends StatelessWidget {
   const HostAiModelManagerCard({
     required this.models,
@@ -9,6 +46,7 @@ class HostAiModelManagerCard extends StatelessWidget {
     required this.onRefresh,
     required this.onImport,
     required this.onDownload,
+    required this.onDownloadCatalog,
     required this.onExport,
     required this.onLoad,
     required this.onUnload,
@@ -22,6 +60,7 @@ class HostAiModelManagerCard extends StatelessWidget {
   final VoidCallback onRefresh;
   final VoidCallback onImport;
   final VoidCallback onDownload;
+  final ValueChanged<HostAiModelCatalogEntry> onDownloadCatalog;
   final ValueChanged<String> onExport;
   final ValueChanged<String> onLoad;
   final VoidCallback onUnload;
@@ -202,6 +241,73 @@ class HostAiModelManagerCard extends StatelessWidget {
                 ),
               );
             }),
+          const SizedBox(height: 16),
+          Text(
+            'Available Models',
+            style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Curated small GGUF models. Downloads are saved directly to PocketLink/AI Models on this Host.',
+            style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.35),
+          ),
+          const SizedBox(height: 10),
+          ...HostAiModelCatalogEntry.available.map((entry) {
+            final installed = models.any(
+              (model) => model['name']?.toString() == entry.filename &&
+                  model['valid_gguf'] == true,
+            );
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.35)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            entry.name,
+                            style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        Text(
+                          entry.size,
+                          style: theme.textTheme.labelMedium?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      entry.description,
+                      style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      entry.recommendation,
+                      style: theme.textTheme.labelSmall?.copyWith(color: colors.primary),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        key: ValueKey<String>('download-ai-model-${entry.filename}'),
+                        onPressed: busy || installed ? null : () => onDownloadCatalog(entry),
+                        icon: Icon(installed ? Icons.check_circle_outline : Icons.download_rounded),
+                        label: Text(installed ? 'Downloaded' : 'Download model'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
           if (error != null) ...[
             const SizedBox(height: 6),
             Text(error!, style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
