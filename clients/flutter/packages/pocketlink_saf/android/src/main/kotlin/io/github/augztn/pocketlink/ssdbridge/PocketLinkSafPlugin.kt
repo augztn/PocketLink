@@ -377,6 +377,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             }
             "aiModelsList" -> {
                 try {
+                    requireAiModelStorageAccess()
                     val store = HostAiModelStore(Environment.getExternalStorageDirectory())
                     result.success(store.list().toString())
                 } catch (error: Exception) {
@@ -384,6 +385,12 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 }
             }
             "aiModelImport" -> {
+                try {
+                    requireAiModelStorageAccess()
+                } catch (error: Exception) {
+                    result.error("AI_STORAGE_PERMISSION_REQUIRED", error.message, null)
+                    return
+                }
                 val current = activity
                 if (current == null || pendingAiResult != null) {
                     result.error("AI_PICKER_UNAVAILABLE", "The Android file picker is unavailable.", null)
@@ -406,6 +413,12 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 }
             }
             "aiModelExport" -> {
+                try {
+                    requireAiModelStorageAccess()
+                } catch (error: Exception) {
+                    result.error("AI_STORAGE_PERMISSION_REQUIRED", error.message, null)
+                    return
+                }
                 val current = activity
                 val filename = call.argument<String>("filename").orEmpty()
                 if (current == null || pendingAiResult != null || filename.isBlank()) {
@@ -647,6 +660,12 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     private fun internalStorageGranted(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
 
+    private fun requireAiModelStorageAccess() {
+        check(internalStorageGranted()) {
+            "Enable All files access in Host → Storage before managing shared AI models."
+        }
+    }
+
     private fun safAccessState(volumeId: String): SafVolumeAccessState {
         val storedUri = prefs.getString("volume_uri_$volumeId", null)
         val uri = storedUri?.let { runCatching { Uri.parse(it) }.getOrNull() }
@@ -773,6 +792,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             }
             try {
                 val uri = data.data!!
+                requireAiModelStorageAccess()
                 if (operation == "import") {
                     val displayName = context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
                         ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
