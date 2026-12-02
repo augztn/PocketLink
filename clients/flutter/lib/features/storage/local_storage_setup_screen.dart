@@ -168,6 +168,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
+  Future<void> _downloadCatalogAiModel(HostAiModelCatalogEntry model) =>
+      _queueAiModelDownload(model.url, model.filename);
+
   Future<void> _downloadAiModel() async {
     final urlController = TextEditingController();
     final filenameController = TextEditingController(text: 'model.gguf');
@@ -216,11 +219,14 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     urlController.dispose();
     filenameController.dispose();
     if (values == null) return;
+    await _queueAiModelDownload(values['url'] ?? '', values['filename'] ?? '');
+  }
 
-    final url = values['url'] ?? '';
-    final filename = values['filename'] ?? '';
+  Future<void> _queueAiModelDownload(String url, String filename) async {
     if (!url.startsWith('https://') || !filename.toLowerCase().endsWith('.gguf')) {
-      setState(() => _aiModelsError = 'Enter an HTTPS model URL and a filename ending in .gguf.');
+      if (mounted) {
+        setState(() => _aiModelsError = 'Enter an HTTPS model URL and a filename ending in .gguf.');
+      }
       return;
     }
     if (_aiModelsBusy) return;
@@ -239,7 +245,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Queued Host download: ${job['file_name'] ?? filename}. Refresh the list when it finishes.'),
+            content: Text('Queued Host download: ${job['file_name'] ?? filename}. Open Downloads to monitor it; refresh Models when complete.'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -951,6 +957,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             onRefresh: _refreshAiModels,
             onImport: _importAiModel,
             onDownload: _downloadAiModel,
+            onDownloadCatalog: _downloadCatalogAiModel,
             onExport: _exportAiModel,
             onLoad: _loadAiModel,
             onUnload: _unloadAiModel,
