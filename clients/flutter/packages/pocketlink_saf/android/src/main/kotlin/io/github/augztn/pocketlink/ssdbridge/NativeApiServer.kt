@@ -207,6 +207,27 @@ internal class NativeApiServer(
                 JSONObject().put("detail", "MCP accepts POST requests only").toString()
             ).apply { addHeader("Allow", "POST") }
         }
+        val contentLength = session.headers["content-length"]?.toLongOrNull()
+            ?: return newFixedLengthResponse(
+                Response.Status.LENGTH_REQUIRED,
+                "application/json; charset=utf-8",
+                JSONObject().put("detail", "MCP requests must include Content-Length").toString()
+            )
+        if (contentLength <= 0 || contentLength > McpHttpEndpoint.MAX_REQUEST_CHARS) {
+            return newFixedLengthResponse(
+                Response.Status.PAYLOAD_TOO_LARGE,
+                "application/json; charset=utf-8",
+                JSONObject().put("detail", "MCP request body exceeds the 256 KiB limit").toString()
+            )
+        }
+        val accept = session.headers["accept"].orEmpty()
+        if (accept.isNotBlank() && !accept.split(',').any { it.trim().startsWith("application/json", ignoreCase = true) }) {
+            return newFixedLengthResponse(
+                Response.Status.NOT_ACCEPTABLE,
+                "application/json; charset=utf-8",
+                JSONObject().put("detail", "MCP clients must accept application/json responses").toString()
+            )
+        }
         val contentType = session.headers["content-type"].orEmpty()
         if (!contentType.startsWith("application/json", ignoreCase = true)) {
             return newFixedLengthResponse(
@@ -228,7 +249,8 @@ internal class NativeApiServer(
             authorizationHeader = session.headers["authorization"],
             rawBody = body.toString(),
             protocolVersionHeader = session.headers["mcp-protocol-version"],
-            originHeader = session.headers["origin"]
+            originHeader = session.headers["origin"],
+            remotePeer = session.remoteIpAddress
         )
         val status = Response.Status.lookup(result.statusCode) ?: Response.Status.INTERNAL_ERROR
         val response = newFixedLengthResponse(
@@ -239,6 +261,7 @@ internal class NativeApiServer(
         result.body?.optJSONObject("result")?.optString("protocolVersion")
             ?.takeIf { it.isNotBlank() }
             ?.let { response.addHeader("MCP-Protocol-Version", it) }
+        result.retryAfterSeconds?.let { response.addHeader("Retry-After", it.toString()) }
         response.addHeader("Cache-Control", "no-store")
         response.addHeader("X-Content-Type-Options", "nosniff")
         return response
