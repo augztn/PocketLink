@@ -385,7 +385,7 @@ internal class McpTunnelRuntime(
         if (timeoutNanos != null) call.timeout().timeout(timeoutNanos, TimeUnit.NANOSECONDS)
         activeCalls.add(call)
         try {
-            call.execute().use(block)
+            return call.execute().use(block)
         } finally {
             activeCalls.remove(call)
         }
