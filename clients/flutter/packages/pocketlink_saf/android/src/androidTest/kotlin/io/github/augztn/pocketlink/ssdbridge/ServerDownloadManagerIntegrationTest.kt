@@ -138,6 +138,34 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
+    fun partialResponseWithoutValidContentRangeIsRejected() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val payload = ByteArray(32 * 1024) { (it % 233).toByte() }
+        val transport = ControlledCallFactory(
+            payload = payload,
+            holdFirstResponse = false,
+            forcePartialResponseAtZero = true,
+            omitContentRange = true
+        )
+        val manager = manager(context, root, transport)
+        manager.start()
+        try {
+            val id = manager.enqueue(
+                "https://pocketlink.test/invalid-range.bin", "Downloads/range", "invalid-range.bin"
+            ).getString("id")
+            awaitStatus(manager, id, "failed")
+            val destination = awaitDestination(manager, id)
+            assertTrue("Invalid partial response was incorrectly finalized", !File(destination).exists())
+            assertTrue(
+                findJob(manager, id).optString("error").contains("invalid partial content range")
+            )
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
     fun cancellationDoesNotFinalizePartialDownload() {
         val context = isolatedContext()
         val root = testRoot(context)
@@ -225,7 +253,9 @@ class ServerDownloadManagerIntegrationTest {
     private class ControlledCallFactory(
         private val payload: ByteArray,
         private val truncateAfterBytes: Int = payload.size,
-        private val holdFirstResponse: Boolean = true
+        private val holdFirstResponse: Boolean = true,
+        private val forcePartialResponseAtZero: Boolean = false,
+        private val omitContentRange: Boolean = false
     ) : Call.Factory {
         private val requestCount = AtomicInteger(0)
         val firstChunkSent = CountDownLatch(1)
@@ -242,7 +272,9 @@ class ServerDownloadManagerIntegrationTest {
                 start = start,
                 pauseAfterFirstChunk = holdFirstResponse && index == 0 && start == 0,
                 endAt = minOf(payload.size, truncateAfterBytes),
-                firstChunkSent = firstChunkSent
+                firstChunkSent = firstChunkSent,
+                forcePartialResponseAtZero = forcePartialResponseAtZero,
+                omitContentRange = omitContentRange
             )
         }
     }
@@ -253,7 +285,9 @@ class ServerDownloadManagerIntegrationTest {
         private val start: Int,
         private val pauseAfterFirstChunk: Boolean,
         private val endAt: Int,
-        private val firstChunkSent: CountDownLatch
+        private val firstChunkSent: CountDownLatch,
+        private val forcePartialResponseAtZero: Boolean,
+        private val omitContentRange: Boolean
     ) : Call {
         private val cancelled = AtomicBoolean(false)
         private val releaseBody = CountDownLatch(1)
@@ -264,7 +298,7 @@ class ServerDownloadManagerIntegrationTest {
         override fun execute(): Response {
             if (cancelled.get()) throw IOException("Canceled")
             executed = true
-            val partial = start > 0
+            val partial = start > 0 || forcePartialResponseAtZero
             val body = ControlledResponseBody(
                 payload = payload,
                 start = start,
@@ -281,7 +315,7 @@ class ServerDownloadManagerIntegrationTest {
                 .message(if (partial) "Partial Content" else "OK")
                 .header("Accept-Ranges", "bytes")
                 .header("Content-Length", (payload.size - start).toString())
-            if (partial) {
+            if (partial && !omitContentRange) {
                 builder.header("Content-Range", "bytes $start-${payload.size - 1}/${payload.size}")
             }
             return builder.body(body).build()
@@ -300,7 +334,8 @@ class ServerDownloadManagerIntegrationTest {
         override fun isCanceled(): Boolean = cancelled.get()
         override fun timeout(): Timeout = Timeout.NONE
         override fun clone(): Call = ControlledCall(
-            request, payload, start, pauseAfterFirstChunk, endAt, firstChunkSent
+            request, payload, start, pauseAfterFirstChunk, endAt, firstChunkSent,
+            forcePartialResponseAtZero, omitContentRange
         )
     }
 
