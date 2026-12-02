@@ -7,9 +7,9 @@ import org.junit.Test
 
 class McpGatewayTest {
     private fun gateway() = McpGateway(listOf(
-        McpGateway.Tool("get_device_status", "Read the current device status.") {
+        McpGateway.Tool("get_device_status", "Read the current device status.", handler = {
             JSONObject().put("battery_percent", 81)
-        }
+        })
     ))
 
     private fun schemaGateway(): McpGateway {
@@ -21,9 +21,9 @@ class McpGatewayTest {
             .put("required", JSONArray().put("limit"))
             .put("additionalProperties", false)
         return McpGateway(listOf(
-            McpGateway.Tool("find_media", "Find indexed media.", inputSchema = schema) { args ->
+            McpGateway.Tool("find_media", "Find indexed media.", inputSchema = schema, handler = { args ->
                 JSONObject().put("limit", args.getInt("limit"))
-            }
+            })
         ))
     }
 
@@ -119,9 +119,9 @@ class McpGatewayTest {
 
     @Test fun toolExceptionsAreSanitized() {
         val failing = McpGateway(listOf(
-            McpGateway.Tool("read_status", "Read status.") {
+            McpGateway.Tool("read_status", "Read status.", handler = {
                 throw IllegalStateException("private filesystem path /data/user/0/private")
-            }
+            })
         ))
         val response = failing.handle(JSONObject()
             .put("jsonrpc", "2.0").put("id", 8).put("method", "tools/call")
@@ -146,14 +146,15 @@ class McpGatewayTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun duplicateToolNamesAreRejected() {
-        val tool = McpGateway.Tool("get_status", "Read status.") { JSONObject() }
+        val tool = McpGateway.Tool("get_status", "Read status.", handler = { JSONObject() })
         McpGateway(listOf(tool, tool))
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun writeToolsCannotBeRegisteredWithoutApprovalCoordinator() {
         McpGateway(listOf(McpGateway.Tool(
-            name = "delete_file", description = "Delete a file.", readOnly = false
-        ) { JSONObject() }))
+            name = "delete_file", description = "Delete a file.", readOnly = false,
+            handler = { JSONObject() }
+        )))
     }
 }
