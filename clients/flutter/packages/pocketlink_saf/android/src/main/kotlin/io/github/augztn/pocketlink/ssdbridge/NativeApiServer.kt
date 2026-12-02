@@ -203,6 +203,9 @@ internal class NativeApiServer(
     fun handleMcpRequest(request: JSONObject): JSONObject? = mcpGateway.handle(request)
 
     private fun handleMcpHttpRequest(session: IHTTPSession): Response {
+        if (!McpHttpEndpoint.originAllowed(session.headers["origin"])) {
+            return jsonError(Response.Status.FORBIDDEN, "Cross-origin MCP requests are not allowed")
+        }
         val pairedClients = runCatching { mcpClientIdentityStore.listClients() }.getOrElse {
             return jsonError(Response.Status.SERVICE_UNAVAILABLE, "MCP client registry is unavailable")
         }
