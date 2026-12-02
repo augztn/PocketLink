@@ -246,11 +246,6 @@ void main() {
       scrollable: settingsScrollable,
     );
     expect(find.text('Backend bridge token'), findsOneWidget);
-    await tester.ensureVisible(find.byTooltip('Show bridge token'));
-    await tester.pump();
-    await tester.tap(find.byTooltip('Show bridge token'));
-    await tester.pumpAndSettle();
-    expect(find.text('test-token'), findsOneWidget);
     expect(find.text('Permissions & Access'), findsNothing);
     await tester.scrollUntilVisible(
       find.text('Network & Remote Access'),
@@ -270,6 +265,15 @@ void main() {
       scrollable: settingsScrollable,
     );
     expect(find.text('About PocketLink Host'), findsOneWidget);
+
+    // Reveal the token after the scroll assertions. Toggling visibility rebuilds
+    // the settings page; keeping that state change last avoids using a
+    // Scrollable finder across a PageView child rebuild.
+    await tester.ensureVisible(find.byTooltip('Show bridge token'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Show bridge token'));
+    await tester.pumpAndSettle();
+    expect(find.text('test-token'), findsOneWidget);
 
     await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
