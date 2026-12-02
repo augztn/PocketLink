@@ -167,6 +167,14 @@ void main() {
   });
 
   testWidgets('Host navigation switches sections and keeps one layout', (tester) async {
+    // This test verifies section navigation and content, not scroll physics.
+    // A tall viewport keeps every eager ListView child mounted and avoids
+    // retaining Scrollable finders while PageView swaps its active child.
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(
       const MaterialApp(home: LocalStorageSetupScreen()),
     );
@@ -179,21 +187,7 @@ void main() {
     expect(find.text('Host PocketLink on this device'), findsOneWidget);
     expect(find.text('Host readiness'), findsOneWidget);
     expect(find.text('Android storage bridge'), findsOneWidget);
-    final overviewScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey<String>('host-overview')),
-      matching: find.byType(Scrollable),
-    );
-    await tester.scrollUntilVisible(
-      find.text('Manage storage'),
-      280,
-      scrollable: overviewScrollable,
-    );
     expect(find.text('Manage storage'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Security settings'),
-      280,
-      scrollable: overviewScrollable,
-    );
     expect(find.text('Security settings'), findsOneWidget);
     expect(find.byTooltip('Refresh host status'), findsOneWidget);
     expect(find.text('Layout'), findsNothing);
@@ -206,28 +200,9 @@ void main() {
 
     await tester.tap(find.text('Storage'));
     await tester.pumpAndSettle();
-    final storageScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey<String>('host-storage')),
-      matching: find.byType(Scrollable),
-    ).first;
-    await tester.scrollUntilVisible(
-      find.text('PocketLink / AI Models'),
-      220,
-      scrollable: storageScrollable,
-    );
     expect(find.text('PocketLink / AI Models'), findsOneWidget);
     expect(find.text('Manage AI models in Services'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Permissions & Access'),
-      220,
-      scrollable: storageScrollable,
-    );
     expect(find.text('Permissions & Access'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('External Drives'),
-      220,
-      scrollable: storageScrollable,
-    );
     expect(find.text('External Drives'), findsOneWidget);
 
     await tester.tap(find.text('Settings'));
@@ -236,34 +211,10 @@ void main() {
     expect(find.text('Security & Access'), findsOneWidget);
     expect(find.text('General'), findsOneWidget);
     expect(find.text('test-token'), findsNothing);
-    final settingsScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey<String>('host-settings')),
-      matching: find.byType(Scrollable),
-    ).first;
-    await tester.scrollUntilVisible(
-      find.text('Backend bridge token'),
-      280,
-      scrollable: settingsScrollable,
-    );
     expect(find.text('Backend bridge token'), findsOneWidget);
     expect(find.text('Permissions & Access'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Network & Remote Access'),
-      280,
-      scrollable: settingsScrollable,
-    );
     expect(find.text('Network & Remote Access'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Diagnostics & Logs'),
-      280,
-      scrollable: settingsScrollable,
-    );
     expect(find.text('Diagnostics & Logs'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('About PocketLink Host'),
-      280,
-      scrollable: settingsScrollable,
-    );
     expect(find.text('About PocketLink Host'), findsOneWidget);
 
     // Reveal the token after the scroll assertions. Toggling visibility rebuilds
@@ -277,15 +228,6 @@ void main() {
 
     await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
-    final servicesScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey<String>('host-services')),
-      matching: find.byType(Scrollable),
-    ).first;
-    await tester.scrollUntilVisible(
-      find.text('Remote access'),
-      260,
-      scrollable: servicesScrollable,
-    );
     expect(find.text('Remote access'), findsOneWidget);
     expect(find.text('Cloudflare remote access'), findsOneWidget);
     expect(find.text('Permanent Connect'), findsOneWidget);
