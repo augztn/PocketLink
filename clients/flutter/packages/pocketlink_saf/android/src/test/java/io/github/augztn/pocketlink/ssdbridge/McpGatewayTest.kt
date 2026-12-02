@@ -195,4 +195,25 @@ class McpGatewayTest {
         assertFalse(response.getJSONObject("result").getBoolean("isError"))
     }
 
+
+    @Test fun secureTunnelIdentityIsMarkedAuthenticatedInAudit() {
+        val events = mutableListOf<McpGateway.AuditEvent>()
+        val gateway = McpGateway(
+            listOf(McpGateway.Tool(
+                name = "read_status",
+                description = "Read status.",
+                handler = { _ -> JSONObject().put("ok", true) }
+            )),
+            audit = events::add
+        )
+        gateway.handle(
+            JSONObject().put("jsonrpc", "2.0").put("id", 11).put("method", "tools/call")
+                .put("params", JSONObject().put("name", "read_status")),
+            authenticatedClientId = "openai-secure-tunnel",
+            authenticatedScopes = setOf("read")
+        )
+        assertTrue(events.single().clientAuthenticated)
+        assertEquals("succeeded", events.single().outcome)
+    }
+
 }
