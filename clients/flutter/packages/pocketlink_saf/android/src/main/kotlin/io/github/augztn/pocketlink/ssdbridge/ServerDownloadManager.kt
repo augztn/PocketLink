@@ -319,6 +319,11 @@ internal class ServerDownloadManager(
                 if (job.status != DOWNLOADING || closed) throw InterruptedDownload()
                 persistLocked()
             }
+            val expectedBytes = job.totalBytes
+            val actualBytes = part.length()
+            if (expectedBytes != null && actualBytes != expectedBytes) {
+                throw IOException("Download ended before the expected file size")
+            }
             if (target.exists()) throw IOException("A file with this name already exists")
             if (!part.renameTo(target)) throw IOException("Could not finalize downloaded file")
             synchronized(lock) {
