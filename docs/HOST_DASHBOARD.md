@@ -1,16 +1,16 @@
 # PocketLink Host dashboard
 
-The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses a persistent, bottom-anchored five-destination Host dock. This navigation is scoped to Host; the main PocketLink Client navigation and mini-player remain owned by the app shell.
+The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses a persistent, bottom-anchored four-destination Host dock. This navigation is scoped to Host; the main PocketLink Client navigation and mini-player remain owned by the app shell.
 
 ## Main navigation
 
 | Destination | Responsibility | Existing implementation |
 | --- | --- | --- |
-| Home | Host identity, service readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
-| Setup | Guided first-run readiness: server lifecycle, Android permissions, native server password, storage access and optional remote-access entry point | Existing service, permission, password, storage and navigation controls composed into one setup page |
-| Services | File service lifecycle, media indexing, Local AI model management and remote access | `HostStorageServiceCard`, `HostMediaScanCard`, `HostAiModelManagerCard`, `HostCloudflareTunnelCard` |
-| Storage | Internal shared-storage overview, PocketLink AI model folder inventory, SAF volume selection and removable-volume management | `HostStorageOverviewCard`, `HostExternalStorageSection` |
-| Settings | General startup behavior, Network & Remote Access shortcut, Security & Access, Diagnostics & Logs, About | Existing auto-start switch, MCP client/tunnel controls, backend bridge token, diagnostics and About routes |
+| Overview | Host identity, service readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
+| Setup | Guided first-run readiness: server lifecycle, Android permissions, native server password, storage access and optional remote-access entry point | Existing functional setup controls composed into one guided page |
+| Services | Six-card, two-column service directory with dedicated detail views for File Server, Media Library, Local AI, Storage, Remote Access and MCP Integration | Existing service, indexing, AI, storage, Cloudflare, MCP and backend-bridge controls |
+| Settings | General startup behavior, remote-access shortcut, diagnostics and About | Existing auto-start switch, remote-access shortcut, diagnostics and About routes |
+
 
 ## Guided Setup
 
@@ -20,7 +20,7 @@ The order is:
 1. **Server:** existing file-service start/stop controls and readiness gating.
 2. **Permissions:** Android all-files access and the recommended background-activity exemption. Permission state is refreshed from Android; opening Settings is not treated as a grant.
 3. **User & Security:** native server password setup/update. The native API currently supports a password verifier, not a configurable username; do not invent a username field.
-4. **Storage Access:** shared-storage/model-folder overview and removable-volume discovery/SAF access.
+4. **Storage Access:** selected storage location, shared-storage/model-folder overview and removable-volume discovery/SAF access.
 5. **Remote Access (optional):** shortcut to Services → Remote Access. Cloudflare's existing configuration UI remains in one place. Existing Tailscale/private-network behavior is unchanged and is not represented as a new in-app configuration flow.
    
 Local server operation does not require Cloudflare or Tailscale. Background activity exemption is recommended rather than a hard prerequisite. Server start remains gated by actual storage access/selected-volume availability and the existing native implementation.
@@ -29,12 +29,17 @@ The Setup page reuses the same underlying state and callbacks as the operational
 
 ## Services responsibilities
 
-The Services page groups capabilities by responsibility:
-- **File Services:** start/stop the existing native storage service.
-- **Media Services:** scan and index photos, videos, music and searchable files.
+Services is a compact two-column dashboard with six cards. Selecting a card opens its own management view; advanced controls and long inventories are not stacked on the directory page.
+
+- **File Server:** start/stop the existing native storage service and view its readiness.
+- **Media Library:** scan and index photos, videos, music and searchable files.
 - **Local AI:** import, download, export, inspect and load/unload GGUF models.
+- **Storage:** internal shared-storage access, PocketLink model-folder location and removable-volume discovery/SAF permissions.
 - **Remote Access:** configure and operate the optional Cloudflare tunnel. Tailscale/private-network behavior remains unchanged.
-- **Integrations:** the backend bridge remains represented by its existing credential control under Settings > Security; no unsupported integration controls are fabricated.
+- **MCP Integration:** provider-neutral MCP server enablement, client pairing, scopes, token rotation/revocation and the backend bridge credential. MCP is not presented as a ChatGPT-only integration.
+
+AI inventory/runtime and MCP client/server state are refreshed when their detail views are opened rather than being loaded during initial Host screen startup. Cloudflare status remains available from the Host status refresh and can be refreshed from its own detail view.
+
 
 ## Storage responsibilities
 
@@ -47,27 +52,27 @@ The Setup destination surfaces the storage readiness step and removable-drive ap
 
 ## Settings responsibilities
 
-The Settings destination is organized into:
+The Settings destination contains:
 - **General:** automatic Host startup on device boot.
-- **Network & Remote Access:** a shortcut to Services → Remote Access, where the existing Cloudflare configuration and tunnel lifecycle controls live.
-- **Security & Access:** provider-neutral MCP server enablement, client pairing/tokens, scopes and revocation; see `docs/MCP_GATEWAY.md` for connection examples and client configuration; native server password setup is centralized in Setup.
-- **Backend bridge:** existing backend bridge token control.
+- **Network & Remote Access:** a shortcut to Services → Remote Access.
 - **Diagnostics & Logs:** opens the existing diagnostics screen.
 - **About PocketLink Host:** opens the existing About and license information.
 
-No duplicate network preferences are exposed without a persisted native configuration contract. Diagnostics and About are reachable from Settings rather than consuming persistent app-bar actions.
+Security, M## Navigation and behavior constraints
 
-## Navigation and behavior constraints
-
-- Five bottom destinations, in this order: Home, Setup, Services, Storage, Settings.
-- The dock remains visible on the five root sections, except while the keyboard is open.
-- PageView swiping and destination taps select the same five sections. Each page uses a stable PageStorageKey so its scroll position is retained while switching sections.
-- Home quick actions route to Storage and Settings using the five-section indices.
+- Four bottom destinations, in this order: Overview, Setup, Services, Settings.
+- Services uses a two-column grid with six service cards and separate detail views.
+- Storage is a service destination, not a separate top-level navigation item.
+- The dock remains visible on the four root sections, except while the keyboard is open.
+- PageView swiping and destination taps select the same four sections. Each page uses a stable PageStorageKey so its scroll position is retained while switching sections.
+- Overview quick actions route to Services → Storage and Settings.
 - Preserve existing Android storage permissions, SAF grants, removable-volume IDs, media indexing and storage service start/stop behavior.
+- An approved removable volume satisfies Host storage readiness even when Android all-files access for internal storage is unavailable.
 - Preserve the server password and backend bridge-token flows.
 - Keep Cloudflare optional. Do not change existing Tailscale/private-network behavior or connection defaults.
 - Keep existing Host diagnostics and About navigation.
 - Do not create a second global bottom dock. The Host dock is shown only within the Host screen; the main Client shell remains responsible for global navigation and mini-player behavior.
+
 
 ## Admin profile boundary
 
