@@ -20,7 +20,6 @@ class BridgeService : Service() {
     private var bridgeServer: SafHttpServer? = null
     private var apiServer: NativeApiServer? = null
     private var cloudflareTunnel: CloudflareEdgeTunnel? = null
-    private var mcpTunnelRuntime: McpTunnelRuntime? = null
     private var storageReceiverRegistered = false
     private var startupRetryAttempt = 0
     private val scanHandler = Handler(Looper.getMainLooper())
@@ -124,10 +123,6 @@ class BridgeService : Service() {
                     )
                 }
                 apiRunning = true
-                mcpTunnelRuntime = McpTunnelRuntime(this, checkNotNull(apiServer)).also {
-                    activeMcpTunnelRuntime = it
-                    it.restoreIfEnabled()
-                }
                 cloudflareTunnel = CloudflareEdgeTunnel.getInstance(this)
                 cloudflareTunnel?.startIfConfigured()?.onFailure { failure ->
                     NativeDiagnostics.record(
@@ -231,9 +226,6 @@ class BridgeService : Service() {
 
     private fun stopServers() {
         scanHandler.removeCallbacks(scanCheck)
-        mcpTunnelRuntime?.stop()
-        mcpTunnelRuntime?.let { if (activeMcpTunnelRuntime === it) activeMcpTunnelRuntime = null }
-        mcpTunnelRuntime = null
         if (storageReceiverRegistered) {
             runCatching { unregisterReceiver(storageReceiver) }
             storageReceiverRegistered = false
@@ -260,7 +252,6 @@ class BridgeService : Service() {
         @Volatile var bridgeRunning: Boolean = false
         @Volatile var lastError: String? = null
         @Volatile private var activeApiServer: NativeApiServer? = null
-        @Volatile private var activeMcpTunnelRuntime: McpTunnelRuntime? = null
         private const val SCAN_CHECK_INTERVAL_MS = 60_000L
         private val STORAGE_ACTIONS = setOf(
             Intent.ACTION_MEDIA_MOUNTED,
@@ -271,43 +262,41 @@ class BridgeService : Service() {
 
         fun isMcpAvailable(): Boolean = activeApiServer != null
 
-        fun revokeMcpClient(context: Context, clientId: String): Boolean =
-            activeApiServer?.revokeMcpClient(clientId) ?: McpClientIdentityStore(context).revoke(clientId)
-
-        fun mcpTunnelStatus(context: Context): Map<String, Any?> =
-            activeMcpTunnelRuntime?.statusSnapshot() ?: mapOf(
-                "configured" to runCatching { McpTunnelCredentialStore(context).load() != null }.getOrDefault(false),
-                "enabled" to context.getSharedPreferences("pocketlink_mcp_tunnel", Context.MODE_PRIVATE)
-                    .getBoolean("enabled", false),
-                "state" to "host_stopped",
-                "lastError" to null,
-                "lastCallAtMillis" to 0L,
-                "requestsHandled" to 0L,
-                "failures" to 0L
-            )
-
-        fun configureMcpTunnel(tunnelId: String, apiKey: String): Map<String, Any?> =
-            (activeMcpTunnelRuntime ?: throw IllegalStateException("Start PocketLink Host before configuring the Secure MCP Tunnel."))
-                .configure(tunnelId, apiKey)
-
-        fun setMcpTunnelEnabled(context: Context, enabled: Boolean): Map<String, Any?> {
-            activeMcpTunnelRuntime?.let { return it.setEnabled(enabled) }
-            val preferences = context.getSharedPreferences("pocketlink_mcp_tunnel", Context.MODE_PRIVATE)
-            if (enabled && runCatching { McpTunnelCredentialStore(context).load() == null }.getOrDefault(true)) {
-                throw IllegalStateException("Configure a Secure MCP Tunnel before enabling it.")
+        fun revokeMcpClient(context: Context, clientId: String): Boolean {
+            val revoked = activeApiServer?.revokeMcpClient(clientId)
+                ?: McpClientIdentityStore(context).revoke(clientId)
+            if (revoked && McpClientIdentityStore(context).listClients().isEmpty()) {
+                check(context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE).edit()
+                    .putBoolean(NativeApiServer.MCP_ENABLED_KEY, false).commit()) {
+                    "Could not disable MCP after the last client was revoked."
+                }
             }
-            check(preferences.edit().putBoolean("enabled", enabled).commit()) {
-                "Could not save Secure MCP Tunnel state."
-            }
-            return mcpTunnelStatus(context)
+            return revoked
         }
 
-        fun clearMcpTunnel(context: Context): Map<String, Any?> {
-            activeMcpTunnelRuntime?.let { return it.clear() }
-            context.getSharedPreferences("pocketlink_mcp_tunnel", Context.MODE_PRIVATE)
-                .edit().putBoolean("enabled", false).commit()
-            McpTunnelCredentialStore(context).clear()
-            return mcpTunnelStatus(context)
+        fun mcpServerStatus(context: Context): Map<String, Any?> {
+            val clients = McpClientIdentityStore(context).listClients()
+            val enabled = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+                .getBoolean(NativeApiServer.MCP_ENABLED_KEY, false) && clients.isNotEmpty()
+            return mapOf(
+                "enabled" to enabled,
+                "pairedClientCount" to clients.size,
+                "endpointPath" to "/mcp",
+                "port" to NativeApiServer.PORT,
+                "transport" to "Streamable HTTP",
+                "protocolVersions" to listOf("2025-03-26", "2025-06-18")
+            )
+        }
+
+        fun setMcpServerEnabled(context: Context, enabled: Boolean): Map<String, Any?> {
+            if (enabled && McpClientIdentityStore(context).listClients().isEmpty()) {
+                throw IllegalStateException("Pair at least one MCP client before enabling the server.")
+            }
+            check(context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE).edit()
+                .putBoolean(NativeApiServer.MCP_ENABLED_KEY, enabled).commit()) {
+                "Could not save MCP server state."
+            }
+            return mcpServerStatus(context)
         }
 
         fun mcpRequest(request: String): String? {

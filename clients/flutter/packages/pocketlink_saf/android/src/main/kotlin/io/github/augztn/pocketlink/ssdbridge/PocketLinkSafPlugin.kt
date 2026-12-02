@@ -586,34 +586,19 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.error("MCP_CLIENT_REVOKE_FAILED", error.message ?: "Could not revoke MCP client.", null)
                 }
             }
-            "mcpTunnelStatus" -> result.success(BridgeService.mcpTunnelStatus(context))
-            "mcpTunnelConfigure" -> {
-                val tunnelId = call.argument<String>("tunnelId").orEmpty().trim()
-                val apiKey = call.argument<String>("apiKey").orEmpty()
-                Thread({
-                    try {
-                        val status = BridgeService.configureMcpTunnel(tunnelId, apiKey)
-                        Handler(Looper.getMainLooper()).post { result.success(status) }
-                    } catch (error: Exception) {
-                        Handler(Looper.getMainLooper()).post {
-                            result.error("MCP_TUNNEL_CONFIGURE_FAILED", error.message ?: "Could not configure Secure MCP Tunnel.", null)
-                        }
-                    }
-                }, "pocketlink-mcp-tunnel-configure").apply { isDaemon = true; start() }
-            }
-            "mcpTunnelSetEnabled" -> {
+            "mcpServerStatus" -> {
                 try {
-                    val enabled = call.argument<Boolean>("enabled") == true
-                    result.success(BridgeService.setMcpTunnelEnabled(context, enabled))
+                    result.success(BridgeService.mcpServerStatus(context))
                 } catch (error: Exception) {
-                    result.error("MCP_TUNNEL_STATE_FAILED", error.message ?: "Could not update Secure MCP Tunnel state.", null)
+                    result.error("MCP_SERVER_STATUS_FAILED", error.message ?: "Could not read MCP server status.", null)
                 }
             }
-            "mcpTunnelClear" -> {
+            "mcpServerSetEnabled" -> {
                 try {
-                    result.success(BridgeService.clearMcpTunnel(context))
+                    val enabled = call.argument<Boolean>("enabled") == true
+                    result.success(BridgeService.setMcpServerEnabled(context, enabled))
                 } catch (error: Exception) {
-                    result.error("MCP_TUNNEL_CLEAR_FAILED", error.message ?: "Could not clear Secure MCP Tunnel credentials.", null)
+                    result.error("MCP_SERVER_STATE_FAILED", error.message ?: "Could not update MCP server state.", null)
                 }
             }
             "cloudflareGetConfig" -> result.success(CloudflareEdgeTunnel.getInstance(context).configSnapshot())

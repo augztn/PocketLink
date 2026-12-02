@@ -11,7 +11,6 @@ import 'widgets/host_section_destination.dart';
 import 'widgets/host_media_scan_card.dart';
 import 'widgets/host_server_password_card.dart';
 import 'widgets/host_mcp_clients_card.dart';
-import 'widgets/host_mcp_tunnel_card.dart';
 import 'widgets/host_cloudflare_tunnel_card.dart';
 import 'widgets/host_backend_bridge_token_card.dart';
 import 'widgets/host_storage_service_card.dart';
@@ -78,11 +77,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   List<Map<String, dynamic>> _mcpClients = const [];
   bool _mcpClientsBusy = false;
   String? _mcpClientsError;
-  final _mcpTunnelIdController = TextEditingController();
-  final _mcpTunnelKeyController = TextEditingController();
-  Map<String, dynamic> _mcpTunnelStatus = const {};
-  bool _mcpTunnelBusy = false;
-  String? _mcpTunnelError;
+  bool _mcpServerEnabled = false;
+  bool _mcpServerBusy = false;
+  String? _mcpServerError;
 
   @override
   void initState() {
@@ -93,7 +90,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     _refreshAiModels();
     _refreshAiRuntime();
     _refreshMcpClients();
-    _refreshMcpTunnelStatus();
+    _refreshMcpServerStatus();
   }
 
   @override
@@ -103,7 +100,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       _refreshAiModels();
       _refreshAiRuntime();
       _refreshMcpClients();
-      _refreshMcpTunnelStatus();
+      _refreshMcpServerStatus();
     }
   }
 
@@ -537,85 +534,36 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
-  Future<void> _refreshMcpTunnelStatus() async {
+  Future<void> _refreshMcpServerStatus() async {
     try {
-      final status = await _channel.invokeMapMethod<String, dynamic>('mcpTunnelStatus');
+      final status = await _channel.invokeMapMethod<String, dynamic>('mcpServerStatus');
       if (!mounted || status == null) return;
       setState(() {
-        _mcpTunnelStatus = status;
-        _mcpTunnelError = null;
+        _mcpServerEnabled = status['enabled'] == true;
+        _mcpServerError = null;
       });
     } on PlatformException catch (error) {
-      if (mounted) setState(() => _mcpTunnelError = error.message ?? 'Could not load Secure MCP Tunnel status.');
+      if (mounted) setState(() => _mcpServerError = error.message ?? 'Could not load MCP server status.');
+    } on MissingPluginException {
+      if (mounted) setState(() => _mcpServerError = 'MCP server controls are unavailable in this Host build.');
     }
   }
 
-  Future<void> _configureMcpTunnel() async {
-    final tunnelId = _mcpTunnelIdController.text.trim();
-    final apiKey = _mcpTunnelKeyController.text;
-    if (tunnelId.isEmpty || apiKey.isEmpty) {
-      setState(() => _mcpTunnelError = 'Enter both the Secure MCP Tunnel ID and runtime key.');
-      return;
-    }
-    setState(() { _mcpTunnelBusy = true; _mcpTunnelError = null; });
-    try {
-      final status = await _channel.invokeMapMethod<String, dynamic>('mcpTunnelConfigure', {
-        'tunnelId': tunnelId,
-        'apiKey': apiKey,
-      });
-      if (!mounted) return;
-      _mcpTunnelKeyController.clear();
-      setState(() => _mcpTunnelStatus = status ?? const {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Secure MCP Tunnel credentials verified and encrypted.'), behavior: SnackBarBehavior.floating),
-      );
-    } on PlatformException catch (error) {
-      if (mounted) setState(() => _mcpTunnelError = error.message ?? 'Could not configure Secure MCP Tunnel.');
-    } catch (error) {
-      if (mounted) setState(() => _mcpTunnelError = error.toString());
-    } finally {
-      if (mounted) setState(() => _mcpTunnelBusy = false);
-    }
-  }
-
-  Future<void> _setMcpTunnelEnabled(bool enabled) async {
-    setState(() { _mcpTunnelBusy = true; _mcpTunnelError = null; });
+  Future<void> _setMcpServerEnabled(bool enabled) async {
+    setState(() { _mcpServerBusy = true; _mcpServerError = null; });
     try {
       final status = await _channel.invokeMapMethod<String, dynamic>(
-        'mcpTunnelSetEnabled',
+        'mcpServerSetEnabled',
         {'enabled': enabled},
       );
-      if (mounted) setState(() => _mcpTunnelStatus = status ?? const {});
+      if (!mounted || status == null) return;
+      setState(() => _mcpServerEnabled = status['enabled'] == true);
     } on PlatformException catch (error) {
-      if (mounted) setState(() => _mcpTunnelError = error.message ?? 'Could not update Secure MCP Tunnel.');
+      if (mounted) setState(() => _mcpServerError = error.message ?? 'Could not update the MCP server.');
+    } on MissingPluginException {
+      if (mounted) setState(() => _mcpServerError = 'MCP server controls are unavailable in this Host build.');
     } finally {
-      if (mounted) setState(() => _mcpTunnelBusy = false);
-    }
-  }
-
-  Future<void> _clearMcpTunnel() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Clear Secure MCP Tunnel?'),
-        content: const Text('This stops the outbound connection and permanently deletes the encrypted tunnel runtime key from this device.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Clear')),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() { _mcpTunnelBusy = true; _mcpTunnelError = null; });
-    try {
-      final status = await _channel.invokeMapMethod<String, dynamic>('mcpTunnelClear');
-      _mcpTunnelIdController.clear();
-      _mcpTunnelKeyController.clear();
-      if (mounted) setState(() => _mcpTunnelStatus = status ?? const {});
-    } on PlatformException catch (error) {
-      if (mounted) setState(() => _mcpTunnelError = error.message ?? 'Could not clear Secure MCP Tunnel.');
-    } finally {
-      if (mounted) setState(() => _mcpTunnelBusy = false);
+      if (mounted) setState(() => _mcpServerBusy = false);
     }
   }
 
@@ -670,7 +618,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 controller: labelController,
                 autofocus: true,
                 maxLength: 48,
-                decoration: const InputDecoration(labelText: 'Client name', hintText: 'ChatGPT desktop'),
+                decoration: const InputDecoration(labelText: 'Client name', hintText: 'Claude Desktop, Cursor, VS Code'),
               ),
               const SizedBox(height: 8),
               const Text('Grant only the access this client needs. Read is the recommended default.'),
@@ -753,6 +701,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       final token = paired?['bearerToken']?.toString();
       if (token == null || token.isEmpty) throw StateError('The Host did not return a pairing token.');
       await _refreshMcpClients();
+      await _refreshMcpServerStatus();
       await _showMcpToken(token, title: 'Client paired');
     } on PlatformException catch (error) {
       if (mounted) setState(() => _mcpClientsError = error.message ?? 'Could not pair this MCP client.');
@@ -815,6 +764,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     try {
       await _channel.invokeMethod<bool>('mcpClientRevoke', {'clientId': clientId});
       await _refreshMcpClients();
+      await _refreshMcpServerStatus();
     } on PlatformException catch (error) {
       if (mounted) setState(() => _mcpClientsError = error.message ?? 'Could not revoke the client.');
     } finally {
@@ -1099,8 +1049,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     _serverPasswordController.dispose();
     _cloudflareUrlController.dispose();
     _cloudflareSecretController.dispose();
-    _mcpTunnelIdController.dispose();
-    _mcpTunnelKeyController.dispose();
     _sectionPageController.dispose();
     _channel.setMethodCallHandler(null);
     super.dispose();
@@ -1268,31 +1216,24 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ),
       const SizedBox(height: 10),
       const HostSetupSectionTitle(
-        title: 'MCP client access',
-        subtitle: 'Pair trusted clients and manage their individual access scopes.',
+        title: 'MCP server & client access',
+        subtitle: 'Enable the standard MCP endpoint and manage access for any compatible client.',
       ),
       const SizedBox(height: 10),
       HostMcpClientsCard(
         clients: _mcpClients,
         busy: _mcpClientsBusy,
         error: _mcpClientsError,
+        serverEnabled: _mcpServerEnabled,
+        serverBusy: _mcpServerBusy,
+        serverError: _mcpServerError,
+        onServerEnabledChanged: _setMcpServerEnabled,
         onRefresh: _refreshMcpClients,
         onPair: _pairMcpClient,
         onRotate: _rotateMcpClient,
         onRevoke: _revokeMcpClient,
       ),
-      const SizedBox(height: 18),
-      HostMcpTunnelCard(
-        status: _mcpTunnelStatus,
-        tunnelIdController: _mcpTunnelIdController,
-        apiKeyController: _mcpTunnelKeyController,
-        busy: _mcpTunnelBusy,
-        error: _mcpTunnelError,
-        onConfigure: _configureMcpTunnel,
-        onRefresh: _refreshMcpTunnelStatus,
-        onEnabledChanged: _setMcpTunnelEnabled,
-        onClear: _clearMcpTunnel,
-      ),
+
     ];
     final networkSettingsSections = <Widget>[
       const SizedBox(height: 24),

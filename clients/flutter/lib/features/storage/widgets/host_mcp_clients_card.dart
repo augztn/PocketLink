@@ -6,6 +6,10 @@ class HostMcpClientsCard extends StatelessWidget {
     required this.clients,
     required this.busy,
     required this.error,
+    required this.serverEnabled,
+    required this.serverBusy,
+    required this.serverError,
+    required this.onServerEnabledChanged,
     required this.onRefresh,
     required this.onPair,
     required this.onRotate,
@@ -16,6 +20,10 @@ class HostMcpClientsCard extends StatelessWidget {
   final List<Map<String, dynamic>> clients;
   final bool busy;
   final String? error;
+  final bool serverEnabled;
+  final bool serverBusy;
+  final String? serverError;
+  final ValueChanged<bool> onServerEnabledChanged;
   final VoidCallback onRefresh;
   final VoidCallback onPair;
   final ValueChanged<String> onRotate;
@@ -39,7 +47,7 @@ class HostMcpClientsCard extends StatelessWidget {
             Icon(Icons.devices_other_rounded, color: colors.primary),
             const SizedBox(width: 10),
             Expanded(
-              child: Text('Paired MCP clients',
+              child: Text('MCP server',
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
             ),
             IconButton(
@@ -49,7 +57,34 @@ class HostMcpClientsCard extends StatelessWidget {
             ),
           ]),
           Text(
-            'Only clients paired here receive a bearer credential. Tokens are shown once; rotation invalidates the previous token.',
+            'PocketLink exposes a standard MCP Streamable HTTP endpoint. Pair any MCP-compatible client; each client gets its own scoped bearer token.',
+            style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Enable MCP server'),
+            subtitle: Text(serverEnabled
+                ? 'Enabled · authenticated paired clients can connect'
+                : 'Off by default · pair at least one client before enabling'),
+            value: serverEnabled,
+            onChanged: serverBusy || clients.isEmpty ? null : onServerEnabledChanged,
+          ),
+          if (serverBusy) const LinearProgressIndicator(),
+          if (serverError != null && serverError!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(serverError!, style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
+            ),
+          const SizedBox(height: 8),
+          Text('Endpoint on this device', style: theme.textTheme.labelLarge),
+          const SelectableText('http://127.0.0.1:8000/mcp'),
+          const SizedBox(height: 6),
+          Text('Endpoint from another device on your Tailscale network', style: theme.textTheme.labelLarge),
+          const SelectableText('http://<Host-Tailscale-IP>:8000/mcp'),
+          const SizedBox(height: 6),
+          Text(
+            'Transport: Streamable HTTP · Authorization: Bearer token. Cleartext access is restricted to this device and Tailscale peers; ordinary LAN peers are blocked.',
             style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
           ),
           const SizedBox(height: 12),

@@ -173,6 +173,46 @@ class NativeApiServerIntegrationTest {
     }
 
     @Test
+    fun mcpEndpointRequiresExplicitEnableAndPairedBearerToken() {
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val context = object : ContextWrapper(appContext) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                appContext.getSharedPreferences("integration-test-$name", mode)
+        }
+        val credentials = ServerCredentials(context)
+        credentials.setPassword("mcp-integration-password")
+        val server = NativeApiServer(context, credentials, 0, "0.0.0.0")
+        server.start(30_000, false)
+        try {
+            val port = server.listeningPort
+            val requestBody = """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"""
+            assertEquals("MCP must be off by default", 404,
+                request(port, "/mcp", "Bearer invalid", method = "POST",
+                    body = requestBody.toByteArray(), contentType = "application/json").first)
+
+            val identityStore = McpClientIdentityStore(context)
+            val paired = identityStore.pair("Integration test client", setOf("read"), approvedOnDevice = true)!!
+            assertEquals(401, request(port, "/mcp", null, method = "POST",
+                body = requestBody.toByteArray(), contentType = "application/json").first)
+
+            val enabled = server.setMcpServerEnabled(true)
+            assertEquals(true, enabled["enabled"])
+            assertEquals(200, request(port, "/mcp", "Bearer ${paired.bearerToken}",
+                method = "POST", body = requestBody.toByteArray(), contentType = "application/json").first)
+
+            val disabled = server.setMcpServerEnabled(false)
+            assertEquals(false, disabled["enabled"])
+            assertEquals(404, request(port, "/mcp", "Bearer ${paired.bearerToken}",
+                method = "POST", body = requestBody.toByteArray(), contentType = "application/json").first)
+        } finally {
+            server.stop()
+            context.getSharedPreferences("integration-test-ssd-bridge", Context.MODE_PRIVATE).edit().clear().commit()
+            context.getSharedPreferences("integration-test-pocketlink-mcp-clients", Context.MODE_PRIVATE).edit().clear().commit()
+            context.getSharedPreferences("integration-test-pocketlink-auth", Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
+    @Test
     fun browserSessionCookieAuthorizesMediaStreamsAndLogoutRevokesIt() {
         val appContext = ApplicationProvider.getApplicationContext<Context>()
         val context = object : ContextWrapper(appContext) {

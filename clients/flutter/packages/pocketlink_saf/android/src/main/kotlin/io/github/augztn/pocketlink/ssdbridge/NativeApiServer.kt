@@ -208,19 +208,43 @@ internal class NativeApiServer(
     /** In-process Flutter bridge; this entry point exposes only the read-only tool registry. */
     fun handleMcpRequest(request: JSONObject): JSONObject? = mcpGateway.handle(request)
 
-    /** Called only by the locally configured, API-key-authenticated OpenAI tunnel runtime. */
-    fun handleMcpTunnelRequest(
-        request: JSONObject,
-        clientId: String,
-        scopes: Set<String>
-    ): JSONObject? = mcpGateway.handle(request, clientId, scopes)
-
     fun revokeMcpClient(clientId: String): Boolean {
         mcpApprovalCoordinator.revokeClient(clientId)
-        return mcpClientIdentityStore.revoke(clientId)
+        val revoked = mcpClientIdentityStore.revoke(clientId)
+        if (revoked && mcpClientIdentityStore.listClients().isEmpty()) {
+            check(prefs.edit().putBoolean(MCP_ENABLED_KEY, false).commit()) {
+                "Could not disable MCP after the last client was revoked."
+            }
+        }
+        return revoked
+    }
+
+    fun mcpServerStatus(): Map<String, Any?> {
+        val pairedCount = mcpClientIdentityStore.listClients().size
+        return mapOf(
+            "enabled" to (prefs.getBoolean(MCP_ENABLED_KEY, false) && pairedCount > 0),
+            "pairedClientCount" to pairedCount,
+            "endpointPath" to "/mcp",
+            "port" to PORT,
+            "transport" to "Streamable HTTP",
+            "protocolVersions" to listOf("2025-03-26", "2025-06-18")
+        )
+    }
+
+    fun setMcpServerEnabled(enabled: Boolean): Map<String, Any?> {
+        if (enabled && mcpClientIdentityStore.listClients().isEmpty()) {
+            throw IllegalStateException("Pair at least one MCP client before enabling the server.")
+        }
+        check(prefs.edit().putBoolean(MCP_ENABLED_KEY, enabled).commit()) {
+            "Could not save MCP server state."
+        }
+        return mcpServerStatus()
     }
 
     private fun handleMcpHttpRequest(session: IHTTPSession): Response {
+        if (!prefs.getBoolean(MCP_ENABLED_KEY, false)) {
+            return jsonError(Response.Status.NOT_FOUND, "The MCP server is off. Enable it in Host Settings.")
+        }
         if (!McpHttpEndpoint.originAllowed(session.headers["origin"])) {
             return jsonError(Response.Status.FORBIDDEN, "Cross-origin MCP requests are not allowed")
         }
@@ -773,6 +797,7 @@ internal class NativeApiServer(
     companion object {
         const val PORT = 8000
         const val USERNAME = "admin"
+        const val MCP_ENABLED_KEY = "mcp_enabled"
         private const val STREAM_BUFFER_SIZE = 64 * 1024
         private const val MAX_AI_REQUEST_BYTES = 256L * 1024L
     }
