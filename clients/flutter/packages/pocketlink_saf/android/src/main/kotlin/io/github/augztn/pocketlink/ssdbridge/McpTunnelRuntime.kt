@@ -335,6 +335,8 @@ internal class McpTunnelRuntime(
             .header("X-Tunnel-Client-Name", CLIENT_NAME)
             .header("X-Tunnel-Client-Version", CLIENT_VERSION)
             .header("X-Tunnel-Client-Instance-Id", instanceId)
+            .header("X-Tunnel-Client-Wire-Protocol-Version", WIRE_PROTOCOL_VERSION)
+            .header("X-Tunnel-MCP-Server-Info", MCP_SERVER_INFO)
             .get()
             .build()
         return try {
@@ -358,6 +360,7 @@ internal class McpTunnelRuntime(
         .header("X-Tunnel-Client-Name", CLIENT_NAME)
         .header("X-Tunnel-Client-Version", CLIENT_VERSION)
         .header("X-Tunnel-Client-Instance-Id", instanceId)
+        .header("X-Tunnel-Client-Wire-Protocol-Version", WIRE_PROTOCOL_VERSION)
         .header("X-Tunnel-MCP-Server-Info", MCP_SERVER_INFO)
 
     private fun <T> execute(
@@ -438,6 +441,7 @@ internal class McpTunnelRuntime(
         private const val OPENAI_API = "https://api.openai.com"
         private const val CLIENT_NAME = "pocketlink-android"
         private const val CLIENT_VERSION = "0.1.0"
+        private const val WIRE_PROTOCOL_VERSION = "2026-08-25"
         private const val POLL_LIMIT = 25
         private const val POLL_TIMEOUT_MS = 15_000
         private const val WORKER_COUNT = 4
