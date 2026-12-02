@@ -18,6 +18,8 @@ internal object HostAiRuntimeManager {
     @Volatile private var state = "unloaded"
     @Volatile private var modelName: String? = null
     @Volatile private var lastError: String? = null
+    @Volatile private var memoryEstimate: Map<String, Any?>? = null
+    @Volatile private var modelMetadata: Map<String, Any?>? = null
 
     fun snapshot(context: Context): Map<String, Any?> {
         val memory = ActivityManager.MemoryInfo()
@@ -29,6 +31,8 @@ internal object HostAiRuntimeManager {
             "model" to modelName,
             "available_memory_bytes" to memory.availMem,
             "low_memory" to memory.lowMemory,
+            "memory_estimate" to memoryEstimate,
+            "model_metadata" to modelMetadata,
             "last_error" to lastError
         )
     }
@@ -44,12 +48,32 @@ internal object HostAiRuntimeManager {
                     "The llama.cpp runtime library is not available in this build."
                 }
                 val file = HostAiModelStore(Environment.getExternalStorageDirectory()).resolveModel(filename)
+                val inspection = HostAiModelInspector.inspect(file)
+                val estimate = inspection.estimate(contextSize)
                 val memory = ActivityManager.MemoryInfo()
                 (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(memory)
-                check(!memory.lowMemory) {
-                    "Android reports low memory. Close other apps before loading a local model."
+                memoryEstimate = estimate.toMap(memory.availMem, memory.lowMemory)
+                modelMetadata = mapOf(
+                    "name" to (inspection.name ?: file.name),
+                    "architecture" to inspection.architecture,
+                    "gguf_version" to inspection.version,
+                    "tensor_count" to inspection.tensorCount,
+                    "trained_context_length" to inspection.trainedContextLength,
+                    "embedding_length" to inspection.embeddingLength,
+                    "block_count" to inspection.blockCount,
+                    "attention_head_count" to inspection.attentionHeadCount,
+                    "kv_head_count" to inspection.kvHeadCount
+                )
+                check(estimate.canLoad(memory.availMem, memory.lowMemory)) {
+                    val reason = if (memory.lowMemory) {
+                        "Android reports low memory. Close other apps before loading a local model."
+                    } else {
+                        "Estimated model working set is ${estimate.estimatedWorkingSetBytes} bytes, but only ${memory.availMem} bytes are currently available. Choose a smaller GGUF quantization or close other apps."
+                    }
+                    reason
                 }
                 state = "loading"
+                modelName = null
                 lastError = null
                 check(NativeLlamaRuntime.load(file.absolutePath, contextSize, threads)) {
                     "llama.cpp could not load the selected GGUF model."
@@ -71,6 +95,8 @@ internal object HostAiRuntimeManager {
                 NativeLlamaRuntime.cancel()
                 NativeLlamaRuntime.unload()
                 modelName = null
+                memoryEstimate = null
+                modelMetadata = null
                 state = "unloaded"
                 lastError = null
                 callbackOnMain(callback, mapOf(
