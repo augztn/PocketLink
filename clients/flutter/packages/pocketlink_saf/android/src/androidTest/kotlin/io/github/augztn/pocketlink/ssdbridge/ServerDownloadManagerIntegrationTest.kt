@@ -112,6 +112,49 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
+    fun incompleteExistingDestinationIsNotRecoveredAsCompleted() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val payload = ByteArray(64 * 1024) { (it % 227).toByte() }
+        val destination = File(root, "Downloads/recovery/existing.bin")
+        check(destination.parentFile?.mkdirs() == true)
+        val existingBytes = payload.copyOf(8192)
+        destination.writeBytes(existingBytes)
+        val id = UUID.randomUUID().toString()
+
+        val persistedJob = JSONObject()
+            .put("id", id)
+            .put("url", "https://pocketlink.test/existing.bin")
+            .put("file_name", "existing.bin")
+            .put("requested_directory", "Downloads/recovery")
+            .put("requested_file_name", "existing.bin")
+            .put("destination_path", destination.canonicalPath)
+            .put("created_at", System.currentTimeMillis())
+            .put("downloaded_bytes", 4096)
+            .put("total_bytes", payload.size)
+            .put("speed_bytes_per_second", 0)
+            .put("status", "downloading")
+            .put("error", JSONObject.NULL)
+        context.getSharedPreferences("server-downloads", Context.MODE_PRIVATE)
+            .edit()
+            .putString("jobs_v1", JSONArray().put(persistedJob).toString())
+            .commit()
+
+        val manager = manager(context, root, ControlledCallFactory(payload, holdFirstResponse = false))
+        manager.start()
+        try {
+            awaitStatus(manager, id, "failed")
+            assertArrayEquals(existingBytes, destination.readBytes())
+            assertTrue(
+                "Incomplete existing destination was incorrectly reported as completed",
+                findJob(manager, id).optString("status") != "completed"
+            )
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
     fun truncatedResponseIsFailedAndPartialFileIsNotFinalized() {
         val context = isolatedContext()
         val root = testRoot(context)
