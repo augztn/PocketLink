@@ -829,8 +829,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ),
       const SizedBox(height: 14),
       HostQuickActionsCard(
-        onManageStorage: () => _selectHostSection(3),
-        onSecuritySettings: () => _selectHostSection(4),
+        onManageStorage: () => _selectHostSection(2),
+        onSecuritySettings: () => _selectHostSection(3),
         onDiagnostics: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => const DiagnosticsScreen(),
@@ -1072,9 +1072,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           sectionList(layoutContext, 'host-services', [
             ...serviceSections,
             ...mediaSections,
-            ...feedbackSections,
-          ]),
-          sectionList(layoutContext, 'host-network', [
+            const SizedBox(height: 24),
+            const HostSetupSectionTitle(
+              title: 'Remote access',
+              subtitle: 'Connect this Host securely from outside your local network.',
+            ),
             ...cloudflareSections,
             ...feedbackSections,
           ]),
@@ -1133,25 +1135,18 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                         onTap: () => _selectHostSection(1),
                       ),
                       HostSectionDestination(
-                        icon: Icons.lan_outlined,
-                        selectedIcon: Icons.lan_rounded,
-                        label: 'Network',
-                        selected: _selectedSectionIndex == 2,
-                        onTap: () => _selectHostSection(2),
-                      ),
-                      HostSectionDestination(
                         icon: Icons.storage_outlined,
                         selectedIcon: Icons.storage_rounded,
                         label: 'Storage',
-                        selected: _selectedSectionIndex == 3,
-                        onTap: () => _selectHostSection(3),
+                        selected: _selectedSectionIndex == 2,
+                        onTap: () => _selectHostSection(2),
                       ),
                       HostSectionDestination(
                         icon: Icons.settings_outlined,
                         selectedIcon: Icons.settings_rounded,
                         label: 'Settings',
-                        selected: _selectedSectionIndex == 4,
-                        onTap: () => _selectHostSection(4),
+                        selected: _selectedSectionIndex == 3,
+                        onTap: () => _selectHostSection(3),
                       ),
                     ],
                   ),
