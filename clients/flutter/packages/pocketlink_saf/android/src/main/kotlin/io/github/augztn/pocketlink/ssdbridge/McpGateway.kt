@@ -29,6 +29,10 @@ internal class McpGateway(private val tools: List<Tool>) {
     }
 
     fun handle(request: JSONObject): JSONObject? {
+        if (request.optString("jsonrpc") != "2.0" || !request.has("method") ||
+            request.opt("method") !is String) {
+            return errorResponse(request.opt("id"), -32600, "Invalid Request")
+        }
         val id = request.opt("id")
         val hasId = request.has("id") && id != JSONObject.NULL
         val method = request.optString("method")
@@ -56,6 +60,9 @@ internal class McpGateway(private val tools: List<Tool>) {
         val name = params.optString("name")
         val tool = toolsByName[name]
             ?: return errorResponse(id ?: JSONObject.NULL, -32602, "Unknown tool")
+        if (params.has("arguments") && params.opt("arguments") !is JSONObject) {
+            return errorResponse(id ?: JSONObject.NULL, -32602, "Tool arguments must be an object")
+        }
         val arguments = params.optJSONObject("arguments") ?: JSONObject()
         return try {
             val result = tool.handler(arguments)
