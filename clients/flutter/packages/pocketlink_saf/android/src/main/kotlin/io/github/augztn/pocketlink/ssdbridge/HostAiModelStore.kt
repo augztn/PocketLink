@@ -57,8 +57,8 @@ internal class HostAiModelStore(sharedStorageRoot: File) {
     fun validateModelFileName(fileName: String): String {
         require(fileName.isNotBlank() && fileName == File(fileName).name &&
             fileName != "." && fileName != ".." &&
-            fileName.matches(Regex("[A-Za-z0-9][A-Za-z0-9._ ()-]{0,179}\\\\.gguf", RegexOption.IGNORE_CASE)) &&
-            fileName.none { it.code < 32 || it == '/' || it == '\\\\' }) {
+            fileName.matches(Regex("[A-Za-z0-9][A-Za-z0-9._ ()-]{0,179}\\.gguf", RegexOption.IGNORE_CASE)) &&
+            fileName.none { it.code < 32 || it == '/' || it == '\\' }) {
             "A valid GGUF filename is required"
         }
         return fileName
