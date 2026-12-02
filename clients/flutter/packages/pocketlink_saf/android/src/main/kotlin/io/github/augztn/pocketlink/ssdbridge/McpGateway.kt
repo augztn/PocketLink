@@ -5,7 +5,12 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Shared, transport-independent MCP tool registry and JSON-RPC dispatcher. */
-internal class McpGateway(private val tools: List<Tool>) {
+internal class McpGateway(
+    private val tools: List<Tool>,
+    private val approvals: McpApprovalCoordinator? = null
+) {
+    internal enum class Risk { READ_ONLY, SENSITIVE, DESTRUCTIVE }
+
     internal data class Tool(
         val name: String,
         val description: String,
@@ -14,7 +19,8 @@ internal class McpGateway(private val tools: List<Tool>) {
             .put("properties", JSONObject())
             .put("additionalProperties", false),
         val readOnly: Boolean = true,
-        val handler: (JSONObject) -> JSONObject
+        val handler: (JSONObject) -> JSONObject,
+        val risk: Risk = if (readOnly) Risk.READ_ONLY else Risk.SENSITIVE
     )
 
     private val toolsByName = tools.associateBy { it.name }
@@ -24,15 +30,19 @@ internal class McpGateway(private val tools: List<Tool>) {
         require(tools.all { it.name.matches(Regex("[a-z][a-z0-9_]{1,63}")) }) {
             "MCP tool names must be lowercase snake_case"
         }
-        require(tools.all { it.readOnly }) {
-            "Only read-only tools may be registered without an approval coordinator"
-        }
         require(tools.all { it.inputSchema.optString("type") == "object" }) {
             "MCP tool input schemas must describe objects"
         }
+        require(tools.all { it.readOnly == (it.risk == Risk.READ_ONLY) }) {
+            "Tool readOnly flag must agree with its risk classification"
+        }
+        require(tools.all { it.risk == Risk.READ_ONLY } || approvals != null) {
+            "Mutation tools require an approval coordinator"
+        }
     }
 
-    fun handle(request: JSONObject): JSONObject? {
+    /** authenticatedClientId must come from the transport's verified client identity, never request data. */
+    fun handle(request: JSONObject, authenticatedClientId: String? = null): JSONObject? {
         val id = request.opt("id")
         val hasId = request.has("id")
         if (request.optString("jsonrpc") != "2.0" ||
@@ -49,15 +59,13 @@ internal class McpGateway(private val tools: List<Tool>) {
             return if (hasId) errorResponse(id, -32600, "Invalid params") else null
         }
         val params = request.optJSONObject("params") ?: JSONObject()
-
-        // Notifications never receive a JSON-RPC response.
         if (!hasId || method.startsWith("notifications/")) return null
 
         return when (method) {
             "initialize" -> initialize(id, params)
             "ping" -> success(id, JSONObject())
             "tools/list" -> success(id, JSONObject().put("tools", toolDefinitions()))
-            "tools/call" -> callTool(id, params)
+            "tools/call" -> callTool(id, params, authenticatedClientId)
             else -> errorResponse(id, -32601, "Method not found")
         }
     }
@@ -77,7 +85,7 @@ internal class McpGateway(private val tools: List<Tool>) {
                 .put("version", SERVER_VERSION)))
     }
 
-    private fun callTool(id: Any?, params: JSONObject): JSONObject {
+    private fun callTool(id: Any?, params: JSONObject, clientId: String?): JSONObject {
         val name = params.opt("name") as? String
             ?: return errorResponse(id ?: JSONObject.NULL, -32602, "Tool name is required")
         val tool = toolsByName[name]
@@ -90,6 +98,24 @@ internal class McpGateway(private val tools: List<Tool>) {
         if (validationError != null) {
             return errorResponse(id ?: JSONObject.NULL, -32602, validationError)
         }
+
+        if (tool.risk != Risk.READ_ONLY) {
+            if (clientId.isNullOrBlank()) return toolFailure(id, "Authenticated client identity required")
+            val coordinator = approvals ?: return toolFailure(id, "Mutation approvals unavailable")
+            val approvalId = params.opt("approvalGrantId") as? String
+                ?: return toolFailure(id, "Explicit approval required")
+            if (!coordinator.consumeSensitiveApproval(approvalId, clientId, name, arguments)) {
+                return toolFailure(id, "Approval expired, mismatched, or already used")
+            }
+            if (tool.risk == Risk.DESTRUCTIVE) {
+                val confirmationId = params.opt("deviceConfirmationGrantId") as? String
+                    ?: return toolFailure(id, "Fresh on-device confirmation required")
+                if (!coordinator.consumeDeviceConfirmation(confirmationId, clientId, name, arguments)) {
+                    return toolFailure(id, "Device confirmation expired, mismatched, or already used")
+                }
+            }
+        }
+
         return try {
             val result = tool.handler(arguments)
             success(id, JSONObject()
@@ -160,9 +186,7 @@ internal class McpGateway(private val tools: List<Tool>) {
             if (schema.has("minimum") && number < schema.optDouble("minimum")) return "$path is below the minimum"
             if (schema.has("maximum") && number > schema.optDouble("maximum")) return "$path exceeds the maximum"
         }
-        if (value is JSONObject) {
-            return validateObject(value, schema, path)
-        }
+        if (value is JSONObject) return validateObject(value, schema, path)
         if (value is JSONArray) {
             val itemSchema = schema.optJSONObject("items")
             if (itemSchema != null) {
@@ -187,9 +211,9 @@ internal class McpGateway(private val tools: List<Tool>) {
                 .put("description", tool.description)
                 .put("inputSchema", tool.inputSchema)
                 .put("annotations", JSONObject()
-                    .put("readOnlyHint", true)
-                    .put("destructiveHint", false)
-                    .put("idempotentHint", true)
+                    .put("readOnlyHint", tool.risk == Risk.READ_ONLY)
+                    .put("destructiveHint", tool.risk == Risk.DESTRUCTIVE)
+                    .put("idempotentHint", tool.risk == Risk.READ_ONLY)
                     .put("openWorldHint", false)))
         }
     }
@@ -206,11 +230,9 @@ internal class McpGateway(private val tools: List<Tool>) {
 
     companion object {
         const val PROTOCOL_VERSION = "2025-06-18"
-        const val SERVER_VERSION = "0.2.0"
+        const val SERVER_VERSION = "0.3.0"
         private val SUPPORTED_PROTOCOL_VERSIONS = setOf(
-            "2025-06-18",
-            "2025-03-26",
-            "2024-11-05"
+            "2025-06-18", "2025-03-26", "2024-11-05"
         )
     }
 }
