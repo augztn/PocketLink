@@ -13,6 +13,11 @@ internal class NativeApiAuthentication(
 ) {
     fun isAuthorized(headers: Map<String, String>): Boolean {
         val header = headers["authorization"] ?: return false
+        if (header.startsWith("Bearer ", ignoreCase = true)) {
+            val token = header.substringAfter(' ').trim()
+            if (token.isEmpty() || token.length > 256) return false
+            return verifyPassword(token.toCharArray())
+        }
         if (!header.startsWith("Basic ", ignoreCase = true)) return false
 
         val decoded = try {
