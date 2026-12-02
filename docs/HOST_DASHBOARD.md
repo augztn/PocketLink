@@ -95,6 +95,6 @@ flutter analyze
 flutter test
 ```
 
-Run the Android plugin's relevant Gradle unit and instrumentation tests for native Host changes. Widget tests cover navigation, the internal AI model-folder overview, permission and external-drive sections, auto-start persistence, security controls, Settings destinations and Cloudflare access. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle.
+Run the Android plugin's relevant Gradle unit and instrumentation tests for native Host changes. Widget tests cover the four-destination Host navigation, the six-card Services directory, service detail navigation, Local AI model actions, storage access, auto-start persistence and removable-volume readiness. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle.
 
 Developer credit: **augztn (aka nightx24)**.
