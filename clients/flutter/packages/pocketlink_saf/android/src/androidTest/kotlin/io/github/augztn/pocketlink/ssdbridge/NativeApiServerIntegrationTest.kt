@@ -77,13 +77,13 @@ class NativeApiServerIntegrationTest {
             val capabilities = request(port, "/api/capabilities", "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP))
             assertEquals(200, capabilities.first)
             listOf(
-                "\\"schema_version\\":1",
-                "\\"api_versioning\\":\\"legacy-unversioned\\"",
-                "\\"id\\":\\"storage.internal\\"",
-                "\\"id\\":\\"storage.saf\\"",
-                "\\"id\\":\\"media.index\\"",
-                "\\"id\\":\\"downloads.host\\"",
-                "\\"id\\":\\"system.telemetry\\""
+                "\"schema_version\":1",
+                "\"api_versioning\":\"legacy-unversioned\"",
+                "\"id\":\"storage.internal\"",
+                "\"id\":\"storage.saf\"",
+                "\"id\":\"media.index\"",
+                "\"id\":\"downloads.host\"",
+                "\"id\":\"system.telemetry\""
             ).forEach { field ->
                 assertTrue("Capability manifest is missing $field", capabilities.second.contains(field))
             }
