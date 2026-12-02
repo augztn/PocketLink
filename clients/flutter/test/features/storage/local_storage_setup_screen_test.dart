@@ -198,7 +198,7 @@ void main() {
     expect(find.byTooltip('Refresh host status'), findsOneWidget);
     expect(find.text('Layout'), findsNothing);
     expect(find.text('Permissions & Access'), findsNothing);
-    expect(find.text('USB / External Storage'), findsNothing);
+    expect(find.text('External Drives'), findsNothing);
 
     await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
