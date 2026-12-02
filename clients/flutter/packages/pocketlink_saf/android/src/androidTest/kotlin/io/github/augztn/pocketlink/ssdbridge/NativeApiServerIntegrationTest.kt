@@ -52,15 +52,15 @@ class NativeApiServerIntegrationTest {
             assertTrue("Browser search pagination must use API offsets", browserPage.second.contains("limit='+pageSize+'&offset='+offset"))
 
             listOf(
-                "data-view=\\"home\\"",
-                "data-view=\\"files\\"",
-                "data-view=\\"photos\\"",
-                "data-view=\\"music\\"",
-                "data-view=\\"videos\\"",
-                "data-view=\\"documents\\"",
-                "data-view=\\"search\\"",
-                "data-view=\\"downloads\\"",
-                "data-view=\\"host\\""
+                "data-view=\"home\"",
+                "data-view=\"files\"",
+                "data-view=\"photos\"",
+                "data-view=\"music\"",
+                "data-view=\"videos\"",
+                "data-view=\"documents\"",
+                "data-view=\"search\"",
+                "data-view=\"downloads\"",
+                "data-view=\"host\""
             ).forEach { view -> assertTrue("Browser navigation is missing $view", browserPage.second.contains(view)) }
             assertEquals("Auth probe must reject missing credentials", 401, request(port, "/api/auth/check").first)
 
@@ -70,7 +70,7 @@ class NativeApiServerIntegrationTest {
                 "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP)
             )
             assertEquals("Auth probe must accept the configured password", 200, browserAuth.first)
-            assertTrue(browserAuth.second.contains("\\"authenticated\\":true"))
+            assertTrue(browserAuth.second.contains("\"authenticated\":true"))
 
             val unauthenticatedCapabilities = request(port, "/api/capabilities")
             assertEquals("Capability discovery must require authentication", 401, unauthenticatedCapabilities.first)
@@ -97,7 +97,7 @@ class NativeApiServerIntegrationTest {
                 contentType = "application/json"
             )
             assertEquals("Browser diagnostics must accept allow-listed navigation events", 200, browserEvent.first)
-            assertTrue(browserEvent.second.contains("\\"ok\\":true"))
+            assertTrue(browserEvent.second.contains("\"ok\":true"))
             val paginationEvent = request(
                 port,
                 "/api/diagnostics/browser",
