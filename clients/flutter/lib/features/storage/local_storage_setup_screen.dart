@@ -632,6 +632,31 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         onRefresh: _refreshDeviceStatus,
       ),
       const SizedBox(height: 14),
+      HostQuickActionsCard(
+        onManageStorage: () => _selectHostSection(3),
+        onSecuritySettings: () => _selectHostSection(4),
+        onDiagnostics: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const DiagnosticsScreen(),
+          ),
+        ),
+      ),
+      const SizedBox(height: 14),
+      DiagnosticsGuidanceCard(
+        onOpen: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const DiagnosticsScreen(),
+          ),
+        ),
+      ),
+    ];
+    final settingsSections = <Widget>[
+      const SizedBox(height: 18),
+      const HostSetupSectionTitle(
+        title: 'Host preferences',
+        subtitle: 'Configure how this device runs PocketLink Host.',
+      ),
+      const SizedBox(height: 10),
       Material(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         shape: RoundedRectangleBorder(
@@ -650,24 +675,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           ),
           value: _autoStartOnBoot,
           onChanged: _statusLoaded && !_busy ? _setAutoStartOnBoot : null,
-        ),
-      ),
-      const SizedBox(height: 14),
-      HostQuickActionsCard(
-        onManageStorage: () => setState(() => _selectedSectionIndex = 1),
-        onSecuritySettings: () => setState(() => _selectedSectionIndex = 2),
-        onDiagnostics: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const DiagnosticsScreen(),
-          ),
-        ),
-      ),
-      const SizedBox(height: 14),
-      DiagnosticsGuidanceCard(
-        onOpen: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const DiagnosticsScreen(),
-          ),
         ),
       ),
     ];
@@ -845,9 +852,16 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         },
         children: [
           sectionList(layoutContext, 'host-overview', [
-            ...hostSections.take(3),
+            ...hostSections,
+            ...feedbackSections,
+          ]),
+          sectionList(layoutContext, 'host-services', [
             ...serviceSections,
-            ...hostSections.skip(3),
+            ...mediaSections,
+            ...feedbackSections,
+          ]),
+          sectionList(layoutContext, 'host-network', [
+            ...cloudflareSections,
             ...feedbackSections,
           ]),
           sectionList(layoutContext, 'host-storage', [
@@ -862,13 +876,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               onChooseFolder: _chooseStorageFolder,
               onSelectVolume: _select,
             ),
-            ...mediaSections,
             ...feedbackSections,
           ]),
-          sectionList(layoutContext, 'host-security', [
+          sectionList(layoutContext, 'host-settings', [
+            ...settingsSections,
             ...securitySections,
             ...tokenSections,
-            ...cloudflareSections,
             ...feedbackSections,
           ]),
         ],
@@ -894,23 +907,37 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                       HostSectionDestination(
                         icon: Icons.dashboard_outlined,
                         selectedIcon: Icons.dashboard_rounded,
-                        label: 'Overview',
+                        label: 'Home',
                         selected: _selectedSectionIndex == 0,
                         onTap: () => _selectHostSection(0),
                       ),
                       HostSectionDestination(
-                        icon: Icons.devices_outlined,
-                        selectedIcon: Icons.devices_rounded,
-                        label: 'Device',
+                        icon: Icons.apps_outlined,
+                        selectedIcon: Icons.apps_rounded,
+                        label: 'Services',
                         selected: _selectedSectionIndex == 1,
                         onTap: () => _selectHostSection(1),
                       ),
                       HostSectionDestination(
-                        icon: Icons.lock_outline_rounded,
-                        selectedIcon: Icons.lock_rounded,
-                        label: 'Security',
+                        icon: Icons.lan_outlined,
+                        selectedIcon: Icons.lan_rounded,
+                        label: 'Network',
                         selected: _selectedSectionIndex == 2,
                         onTap: () => _selectHostSection(2),
+                      ),
+                      HostSectionDestination(
+                        icon: Icons.storage_outlined,
+                        selectedIcon: Icons.storage_rounded,
+                        label: 'Storage',
+                        selected: _selectedSectionIndex == 3,
+                        onTap: () => _selectHostSection(3),
+                      ),
+                      HostSectionDestination(
+                        icon: Icons.settings_outlined,
+                        selectedIcon: Icons.settings_rounded,
+                        label: 'Settings',
+                        selected: _selectedSectionIndex == 4,
+                        onTap: () => _selectHostSection(4),
                       ),
                     ],
                   ),
