@@ -332,6 +332,9 @@ internal class McpTunnelRuntime(
             .header("Authorization", "Bearer $apiKey")
             .header("Accept", "application/json")
             .header("User-Agent", "$CLIENT_NAME/$CLIENT_VERSION")
+            .header("X-Tunnel-Client-Name", CLIENT_NAME)
+            .header("X-Tunnel-Client-Version", CLIENT_VERSION)
+            .header("X-Tunnel-Client-Instance-Id", instanceId)
             .get()
             .build()
         return try {
