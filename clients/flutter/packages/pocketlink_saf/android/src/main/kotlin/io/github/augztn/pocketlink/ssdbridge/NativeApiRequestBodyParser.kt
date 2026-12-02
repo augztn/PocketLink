@@ -53,6 +53,6 @@ internal class NativeApiRequestBodyParser {
     }
 
     private companion object {
-        const val MAX_JSON_BODY_BYTES = 1024 * 1024
+        const val MAX_JSON_BODY_BYTES = 1024L * 1024L
     }
 }
