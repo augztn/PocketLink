@@ -245,7 +245,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Queued Host download: ${job['file_name'] ?? filename}. refresh Models when it completes.'),
+            content: Text('Queued Host download: ${job['file_name'] ?? filename}. open Downloads → Server to monitor it, then refresh Models when complete.'),
             behavior: SnackBarBehavior.floating,
           ),
         );
