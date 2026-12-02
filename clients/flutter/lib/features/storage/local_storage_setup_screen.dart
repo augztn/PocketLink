@@ -1217,8 +1217,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ),
       const SizedBox(height: 14),
       HostQuickActionsCard(
-        onManageStorage: () { _selectHostSection(2); _selectService(3); },
-        onSecuritySettings: () => _selectHostSection(1),
+        onManageStorage: () { _selectHostSection(1); _selectService(3); },
+        onSecuritySettings: () { _selectHostSection(1); _selectService(6); },
         onDiagnostics: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => const DiagnosticsScreen(),
@@ -1373,6 +1373,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       GridView.count(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.92,
         shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
         children: [
+          _serviceDestinationCard(icon: Icons.tune_rounded, title: 'Server Setup', subtitle: 'Guided configuration and readiness',
+            status: !_statusLoaded ? 'Checking status' : (storageAccessReady && _serverPasswordConfigured && running && apiRunning ? 'Configured' : 'Needs attention'), onTap: () => _selectService(6)),
           _serviceDestinationCard(icon: Icons.folder_shared_outlined, title: 'File Server', subtitle: 'File sharing and client access',
             status: running ? 'Running' : 'Stopped', onTap: () => _selectService(0)),
           _serviceDestinationCard(icon: Icons.perm_media_outlined, title: 'Media Library', subtitle: 'Indexing and media availability',
@@ -1447,170 +1449,123 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+          border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35)),
+        ),
+        child: Row(children: [
+          Icon(
+            running && apiRunning && _serverPasswordConfigured && storageAccessReady
+                ? Icons.check_circle_rounded : Icons.tune_rounded,
+            color: running && apiRunning && _serverPasswordConfigured && storageAccessReady
+                ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
           ),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              running && apiRunning && _serverPasswordConfigured && storageAccessReady
-                  ? Icons.check_circle_rounded
-                  : Icons.tune_rounded,
-              color: running && apiRunning && _serverPasswordConfigured && storageAccessReady
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.onSurfaceVariant,
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Server setup', style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 3),
+            Text(
+              !_statusLoaded ? 'Checking current configuration…'
+                  : !storageAccessReady ? 'Storage access needs attention'
+                  : !_serverPasswordConfigured ? 'Set a password to protect client access'
+                  : !running || !apiRunning ? 'Configuration is saved; start the server'
+                  : 'Core server checks are ready',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Server setup',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    !_statusLoaded
-                        ? 'Checking current configuration…'
-                        : !storageAccessReady
-                            ? 'Select a storage location or grant storage access'
-                            : !_serverPasswordConfigured
-                                ? 'Set a password to protect client access'
-                                : !running || !apiRunning
-                                    ? 'Configuration is saved; start the server'
-                                    : 'Core server checks are ready',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              tooltip: 'Refresh setup status',
-              onPressed: _refreshingStatus || _busy ? null : _refreshDeviceStatus,
-              icon: _refreshingStatus
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh_rounded),
-            ),
-          ],
-        ),
+          ])),
+          IconButton(
+            tooltip: 'Refresh setup status',
+            onPressed: _refreshingStatus || _busy ? null : _refreshDeviceStatus,
+            icon: _refreshingStatus
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.refresh_rounded),
+          ),
+        ]),
       ),
       ExpansionTile(
-        key: const PageStorageKey<String>('host-setup-server'),
-        leading: const Icon(Icons.dns_outlined),
-        title: const Text('Server'),
-        subtitle: Text(running && apiRunning ? 'Running' : 'Stopped or not ready'),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: HostStorageServiceCard(
-              running: running,
-              canStart: canStart,
-              busy: _busy,
-              onStart: _start,
-              onStop: _stop,
+        key: const PageStorageKey<String>('host-setup-storage-permissions'),
+        leading: const Icon(Icons.hard_drive_rounded),
+        title: const Text('Storage & Permissions'),
+        subtitle: Text(!_statusLoaded ? 'Checking Android access'
+            : storageAccessReady ? 'Storage location and required access are ready'
+            : 'Choose storage and grant required access'),
+        children: [Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Column(children: [
+            ...permissionSections,
+            const SizedBox(height: 12),
+            _hostSettingsLinkCard(
+              context, icon: Icons.storage_rounded, title: 'Manage storage locations',
+              subtitle: 'Select internal, USB or SD storage and review folder permissions.',
+              onTap: () => _selectService(3),
             ),
-          ),
-        ],
-      ),
-      ExpansionTile(
-        key: const PageStorageKey<String>('host-setup-permissions'),
-        leading: const Icon(Icons.shield_outlined),
-        title: const Text('Permissions'),
-        subtitle: Text(
-          !_statusLoaded
-              ? 'Checking Android access'
-              : storageAccessReady
-                  ? 'An approved storage location is ready'
-                  : 'Storage access required',
-        ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: Column(children: permissionSections),
-          ),
-        ],
+          ]),
+        )],
       ),
       ExpansionTile(
         key: const PageStorageKey<String>('host-setup-security'),
-        leading: const Icon(Icons.lock_outline_rounded),
-        title: const Text('User & Security'),
-        subtitle: Text(
-          _serverPasswordConfigured ? 'Native server password configured' : 'Password setup required',
-        ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: PageStorage(
-              // Keep the password TextField's scroll state separate from the
-              // ExpansionTile's Boolean expanded state.
-              bucket: PageStorageBucket(),
-              child: HostServerPasswordCard(
-                controller: _serverPasswordController,
-                configured: _serverPasswordConfigured,
-                busy: _busy,
-                obscurePassword: _obscureServerPassword,
-                onToggleVisibility: () => setState(
-                  () => _obscureServerPassword = !_obscureServerPassword,
-                ),
-                onSave: _saveServerPassword,
-              ),
+        leading: const Icon(Icons.shield_outlined),
+        title: const Text('Security & Authentication'),
+        subtitle: Text(_serverPasswordConfigured ? 'Native server password configured' : 'Server password setup required'),
+        children: [Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: PageStorage(
+            bucket: PageStorageBucket(),
+            child: HostServerPasswordCard(
+              controller: _serverPasswordController, configured: _serverPasswordConfigured,
+              busy: _busy, obscurePassword: _obscureServerPassword,
+              onToggleVisibility: () => setState(() => _obscureServerPassword = !_obscureServerPassword),
+              onSave: _saveServerPassword,
             ),
           ),
-        ],
+        )],
       ),
       ExpansionTile(
-        key: const PageStorageKey<String>('host-setup-storage'),
-        leading: const Icon(Icons.folder_open_outlined),
-        title: const Text('Storage Access'),
-        subtitle: Text(
-          storageAccessReady
-              ? '$selectedVolumeCount removable volume${selectedVolumeCount == 1 ? '' : 's'} approved · storage ready'
-              : 'Choose a storage location or grant internal access',
-        ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: _hostSettingsLinkCard(
-              context,
-              icon: Icons.storage_rounded,
-              title: 'Manage storage',
-              subtitle: 'Select internal, USB or SD storage and review folder permissions.',
-              onTap: () { _selectHostSection(2); _selectService(3); },
+        key: const PageStorageKey<String>('host-setup-server-control'),
+        leading: const Icon(Icons.power_settings_new_rounded),
+        title: const Text('Server Control'),
+        subtitle: Text(running && apiRunning ? 'Server is running' : 'Server is stopped or not ready'),
+        children: [Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: Column(children: [
+            HostStorageServiceCard(running: running, canStart: canStart, busy: _busy, onStart: _start, onStop: _stop),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.restart_alt_rounded),
+              title: const Text('Start server on device boot'),
+              subtitle: const Text('Automatically start PocketLink after this phone restarts. Android or battery settings may restrict background startup.'),
+              value: _autoStartOnBoot,
+              onChanged: _statusLoaded && !_busy ? _setAutoStartOnBoot : null,
             ),
-          ),
-        ],
+          ]),
+        )],
       ),
       ExpansionTile(
-        key: const PageStorageKey<String>('host-setup-remote-access'),
+        key: const PageStorageKey<String>('host-setup-network'),
         leading: const Icon(Icons.public_rounded),
-        title: const Text('Remote Access (Optional)'),
-        subtitle: Text(
-          _cloudflareHasSecret
-              ? 'Cloudflare configuration saved · manage in Services'
-              : 'Cloudflare or existing private-network access',
-        ),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: _hostSettingsLinkCard(
-              context,
-              icon: Icons.cloud_outlined,
-              title: 'Configure remote access',
-              subtitle: 'Open Services to configure Cloudflare. Local server access does not require a tunnel.',
-              onTap: () { _selectHostSection(2); _selectService(4); },
-            ),
+        title: const Text('Network & Remote Access'),
+        subtitle: Text(_cloudflareHasSecret ? 'Remote access configuration saved' : 'Optional · local server works without a tunnel'),
+        children: [Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: _hostSettingsLinkCard(
+            context, icon: Icons.cloud_outlined, title: 'Configure remote access',
+            subtitle: 'Manage Cloudflare Tunnel and private-network access in Services.',
+            onTap: () => _selectService(4),
           ),
-        ],
+        )],
+      ),
+      ExpansionTile(
+        key: const PageStorageKey<String>('host-setup-integrations'),
+        leading: const Icon(Icons.hub_outlined),
+        title: const Text('MCP & Integrations'),
+        subtitle: Text(_mcpServerEnabled ? 'MCP server enabled' : 'Optional · connect compatible clients'),
+        children: [Padding(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          child: _hostSettingsLinkCard(
+            context, icon: Icons.hub_outlined, title: 'Manage MCP integration',
+            subtitle: 'Configure the MCP server, pair external clients and manage access scopes.',
+            onTap: () => _selectService(5),
+          ),
+        )],
       ),
       const SizedBox(height: 12),
       HostActionFeedbackSection(busy: _busy, error: _error),
@@ -1666,7 +1621,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         controller: _sectionPageController,
         onPageChanged: (index) {
           if (_selectedSectionIndex != index) {
-            setState(() { _selectedSectionIndex = index; if (index != 2) _selectedServiceIndex = -1; });
+            setState(() { _selectedSectionIndex = index; if (index != 1) _selectedServiceIndex = -1; });
           }
         },
         children: [
@@ -1674,7 +1629,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             ...hostSections,
             ...feedbackSections,
           ]),
-          sectionList(layoutContext, 'host-setup', setupSections),
           sectionList(layoutContext, 'host-services', [
             if (_selectedServiceIndex < 0)
               ...serviceDashboard
@@ -1686,7 +1640,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   const SizedBox(width: 4),
                   Text('Services', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                 ])),
-              ...serviceDetailSections(),
+              if (_selectedServiceIndex == 6) ...setupSections
+              else ...serviceDetailSections(),
             ],
             ...feedbackSections,
           ]),
@@ -1724,25 +1679,19 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                         onTap: () => _selectHostSection(0),
                       ),
                       HostSectionDestination(
-                        icon: Icons.apps_outlined,
-                        selectedIcon: Icons.apps_rounded,
-                        label: 'Setup',
-                        selected: _selectedSectionIndex == 1,
-                        onTap: () => _selectHostSection(1),
-                      ),
-                      HostSectionDestination(
                         icon: Icons.grid_view_outlined,
                         selectedIcon: Icons.grid_view_rounded,
                         label: 'Services',
-                        selected: _selectedSectionIndex == 2,
-                        onTap: () => _selectHostSection(2),
+                        selected: _selectedSectionIndex == 1,
+                        onTap: () => _selectHostSection(1),
                       ),
                       HostSectionDestination(
                         icon: Icons.settings_outlined,
                         selectedIcon: Icons.settings_rounded,
                         label: 'Settings',
-                        selected: _selectedSectionIndex == 3,
-                        onTap: () => _selectHostSection(3),
+                        selected: _selectedSectionIndex == 2,
+                        onTap: () => _selectHostSection(2),
+                      ),
                       ),
                     ],
                   ),
