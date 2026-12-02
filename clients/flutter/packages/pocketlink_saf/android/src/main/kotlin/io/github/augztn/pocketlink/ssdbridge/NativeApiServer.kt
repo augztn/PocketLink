@@ -3,9 +3,17 @@ package io.github.augztn.pocketlink.ssdbridge
 import android.content.Context
 import android.os.Environment
 import fi.iki.elonen.NanoHTTPD
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Native replacement for the Termux FastAPI file/storage routes.
@@ -138,6 +146,171 @@ internal class NativeApiServer(
         )
     }
 
+    private fun aiModelsResponse(): Response {
+        val runtime = HostAiRuntimeManager.snapshot(context)
+        val models = JSONArray()
+        if (runtime["loaded"] == true) {
+            val name = runtime["model"]?.toString().orEmpty()
+            if (name.isNotBlank()) {
+                models.put(JSONObject()
+                    .put("id", name)
+                    .put("object", "model")
+                    .put("owned_by", "pocketlink"))
+            }
+        }
+        return json(JSONObject().put("object", "list").put("data", models))
+            .apply { addHeader("Cache-Control", "no-store") }
+    }
+
+    private fun aiChatCompletion(session: IHTTPSession): Response {
+        val body = try {
+            requestBodyParser.jsonBody(session)
+        } catch (_: Exception) {
+            null
+        } ?: return bad("A valid chat completion JSON body is required")
+        val messagesJson = body.optJSONArray("messages")
+            ?: return bad("The messages array is required")
+        if (messagesJson.length() !in 1..64) return bad("Between 1 and 64 messages are supported")
+
+        val messages = ArrayList<NativeLlamaRuntime.ChatMessage>(messagesJson.length())
+        var totalCharacters = 0
+        for (index in 0 until messagesJson.length()) {
+            val item = messagesJson.optJSONObject(index) ?: return bad("Each chat message must be an object")
+            val role = item.optString("role")
+            val content = item.opt("content") as? String
+                ?: return bad("Only text chat message content is supported")
+            if (role !in setOf("system", "user", "assistant")) {
+                return bad("Unsupported chat role: $role")
+            }
+            totalCharacters += role.length + content.length
+            if (content.length > 32_768 || totalCharacters > 32_768) {
+                return bad("The combined chat history exceeds 32,768 characters")
+            }
+            messages.add(NativeLlamaRuntime.ChatMessage(role, content))
+        }
+        if (messages.last().role != "user") return bad("The final chat message must be from the user")
+
+        val runtime = HostAiRuntimeManager.snapshot(context)
+        if (runtime["loaded"] != true) {
+            return jsonError(Response.Status.CONFLICT, "Load a GGUF model on the Host before chatting")
+        }
+        val loadedModel = runtime["model"]?.toString().orEmpty()
+        val requestedModel = body.optString("model").trim()
+        if (requestedModel.isNotEmpty() && requestedModel != loadedModel && requestedModel != "local") {
+            return jsonError(Response.Status.NOT_FOUND, "The requested model is not loaded on this Host")
+        }
+        val maxTokens = body.optInt("max_tokens", 256)
+        if (maxTokens !in 1..1024) return bad("max_tokens must be between 1 and 1024")
+        return if (body.optBoolean("stream", false)) {
+            streamAiChat(messages, loadedModel, maxTokens)
+        } else {
+            completeAiChat(messages, loadedModel, maxTokens)
+        }
+    }
+
+    private fun streamAiChat(
+        messages: List<NativeLlamaRuntime.ChatMessage>,
+        model: String,
+        maxTokens: Int
+    ): Response {
+        val input = PipedInputStream(STREAM_BUFFER_SIZE)
+        val output = PipedOutputStream(input)
+        val id = "chatcmpl-" + UUID.randomUUID().toString().replace("-", "")
+        val created = System.currentTimeMillis() / 1000L
+        try {
+            HostAiRuntimeManager.generate(
+                messages = messages,
+                maxTokens = maxTokens,
+                onToken = { token ->
+                    val delta = JSONObject().put("content", token)
+                    writeSse(output, chatChunk(id, created, model, delta, JSONObject.NULL))
+                }
+            ) { _, error ->
+                try {
+                    if (error != null) {
+                        writeSse(output, JSONObject().put("error", JSONObject()
+                            .put("message", error.message ?: "Local AI generation failed")
+                            .put("type", "server_error")))
+                    } else {
+                        writeSse(output, chatChunk(id, created, model, JSONObject(), "stop"))
+                        output.write("data: [DONE]\\n\\n".toByteArray(Charsets.UTF_8))
+                        output.flush()
+                    }
+                } catch (_: IOException) {
+                    // The client disconnected; generation will finish or be cancelled independently.
+                } finally {
+                    runCatching { output.close() }
+                }
+            }
+        } catch (error: Exception) {
+            runCatching { output.close() }
+            runCatching { input.close() }
+            return jsonError(Response.Status.INTERNAL_ERROR, error.message ?: "Could not start local AI generation")
+        }
+        return newChunkedResponse(
+            Response.Status.OK,
+            "text/event-stream; charset=utf-8",
+            input
+        ).apply {
+            addHeader("Cache-Control", "no-cache, no-store")
+            addHeader("X-Accel-Buffering", "no")
+        }
+    }
+
+    private fun completeAiChat(
+        messages: List<NativeLlamaRuntime.ChatMessage>,
+        model: String,
+        maxTokens: Int
+    ): Response {
+        val latch = CountDownLatch(1)
+        val generated = AtomicReference<String?>()
+        val failure = AtomicReference<Throwable?>()
+        HostAiRuntimeManager.generate(messages, maxTokens, onToken = {}) { output, error ->
+            generated.set(output)
+            failure.set(error)
+            latch.countDown()
+        }
+        if (!latch.await(3, TimeUnit.MINUTES)) {
+            NativeLlamaRuntime.cancel()
+            return jsonError(Response.Status.INTERNAL_ERROR, "Local AI generation timed out")
+        }
+        failure.get()?.let { error ->
+            return jsonError(Response.Status.INTERNAL_ERROR, error.message ?: "Local AI generation failed")
+        }
+        val content = generated.get().orEmpty()
+        val choice = JSONObject()
+            .put("index", 0)
+            .put("message", JSONObject().put("role", "assistant").put("content", content))
+            .put("finish_reason", "stop")
+        return json(JSONObject()
+            .put("id", "chatcmpl-" + UUID.randomUUID().toString().replace("-", ""))
+            .put("object", "chat.completion")
+            .put("created", System.currentTimeMillis() / 1000L)
+            .put("model", model)
+            .put("choices", JSONArray().put(choice)))
+    }
+
+    private fun chatChunk(
+        id: String,
+        created: Long,
+        model: String,
+        delta: JSONObject,
+        finishReason: Any
+    ): JSONObject = JSONObject()
+        .put("id", id)
+        .put("object", "chat.completion.chunk")
+        .put("created", created)
+        .put("model", model)
+        .put("choices", JSONArray().put(JSONObject()
+            .put("index", 0)
+            .put("delta", delta)
+            .put("finish_reason", finishReason)))
+
+    private fun writeSse(output: PipedOutputStream, value: JSONObject) {
+        output.write("data: ${value}\\n\\n".toByteArray(Charsets.UTF_8))
+        output.flush()
+    }
+
     private fun markMediaIndexDirty() {
         if (mediaIndexDelegate.isInitialized()) mediaIndex.markDirty()
     }
@@ -225,6 +398,12 @@ internal class NativeApiServer(
         return try {
             val query = session.parameters.mapValues { (_, values) -> values.firstOrNull().orEmpty() }
             val path = query["path"].orEmpty()
+            if (session.uri == "/v1/models" && session.method == Method.GET) {
+                return aiModelsResponse()
+            }
+            if (session.uri == "/v1/chat/completions" && session.method == Method.POST) {
+                return aiChatCompletion(session)
+            }
             if (session.uri == "/api/ai/models" && session.method == Method.GET) {
                 return json(aiModelStore.list()).apply { addHeader("Cache-Control", "no-store") }
             }
