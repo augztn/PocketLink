@@ -247,7 +247,7 @@ internal class NativeApiServer(
 
 
     private fun moduleManifest(): JSONObject {
-        val indexStatus = mediaIndex.status()
+        val indexStatus = mediaIndex.status(includeDatabaseStats = false)
         val indexSettings = mediaIndex.automaticSettings()
         return NativeModuleRegistry.manifest(
             hostRunning = true,
