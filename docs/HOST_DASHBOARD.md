@@ -8,8 +8,8 @@ The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses
 | --- | --- | --- |
 | Home | Host identity, service readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
 | Services | File service lifecycle, media indexing, Local AI model management and remote access | `HostStorageServiceCard`, `HostMediaScanCard`, `HostAiModelManagerCard`, `HostCloudflareTunnelCard` |
-| Storage | Android storage permissions, SAF volume selection and removable-volume management | `HostDevicePermissionsCard`, `HostExternalStorageSection` |
-| Settings | Host startup preference, server password and backend bridge-token configuration | Existing auto-start switch, `HostServerPasswordCard`, `HostBackendBridgeTokenCard` |
+| Storage | Internal shared-storage access, PocketLink AI model folder inventory, Android permissions, SAF volume selection and removable-volume management | `HostStorageOverviewCard`, `HostDevicePermissionsCard`, `HostExternalStorageSection` |
+| Settings | General startup behavior, Network & Remote Access shortcut, Security & Access, Diagnostics & Logs, About | Existing auto-start switch, `HostServerPasswordCard`, `HostBackendBridgeTokenCard`, diagnostics and About routes |
 
 The Services page groups capabilities by responsibility:
 - **File Services:** start/stop the existing native storage service.
@@ -22,22 +22,24 @@ Cloudflare configuration is placed inside Services > Remote Access rather than c
 
 ## Storage responsibilities
 
-Storage is the single destination for physical and logical file access:
-- **Permissions & Access:** Android all-files access, background access and SAF grants.
-- **External Drives:** discovered removable volumes, selected volume access and manual folder selection.
-- **PocketLink directories and File Manager:** these should only be exposed as dedicated screens once local directory browsing and file operations are implemented. The current `StorageBrowserScreen` is a connected-server browser; it must not be represented as a local Host file manager.
+Storage is the single destination for physical and logical storage access:
+- **Internal storage:** current Android all-files access status and the shared-storage PocketLink model folder.
+- **PocketLink / AI Models:** actual GGUF inventory count, GGUF verification count and summed file size from the native model store. The folder path can be copied; model download/import/export/load actions remain in Services > Local AI.
+- **Permissions & Access:** Android all-files access, background activity recommendation and SAF grants.
+- **External Drives:** discovered removable volumes, access mode, selected-volume status and manual folder selection.
 
-The current Host implementation does not yet provide a complete local file-manager screen or a dedicated storage-capacity breakdown. Do not add UI-only placeholder entries for those capabilities.
+The full `StorageBrowserScreen` is a connected-server browser, not a local Host file manager. Host-local arbitrary file browsing, file rename/delete operations and a total-device storage capacity meter are not implemented by this screen and must not be presented as available. The Storage overview does not invent capacity values.
 
 ## Settings responsibilities
 
-The current persistent controls are grouped under Settings:
+The Settings destination is organized into:
 - **General:** automatic Host startup on device boot.
-- **Security & Access:** server password and backend bridge token.
-- **Diagnostics & Logs:** existing diagnostics screen, reachable from the Host app-bar action and Home guidance.
-- **About:** existing About screen, reachable from the Host app-bar action.
+- **Network & Remote Access:** a shortcut to Services > Remote Access, where the existing Cloudflare configuration and tunnel lifecycle controls live. It is not a second configuration surface.
+- **Security & Access:** native server password and backend bridge token.
+- **Diagnostics & Logs:** opens the existing diagnostics screen.
+- **About PocketLink Host:** opens the existing About and license information.
 
-A separate Network settings page is not needed in the bottom navigation. Cloudflare operation lives in Services > Remote Access. Do not invent network preferences without a persisted native configuration contract.
+No duplicate network preferences are exposed without a persisted native configuration contract. Diagnostics and About are reachable from Settings rather than consuming persistent app-bar actions.
 
 ## Navigation and behavior constraints
 
@@ -72,6 +74,6 @@ flutter analyze
 flutter test
 ```
 
-Run the Android plugin's relevant Gradle unit and instrumentation tests for native Host changes. Widget tests cover navigation, existing storage flows, auto-start persistence calls, security controls and Cloudflare access. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle.
+Run the Android plugin's relevant Gradle unit and instrumentation tests for native Host changes. Widget tests cover navigation, the internal AI model-folder overview, permission and external-drive sections, auto-start persistence, security controls, Settings destinations and Cloudflare access. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle.
 
 Developer credit: **augztn (aka nightx24)**.
