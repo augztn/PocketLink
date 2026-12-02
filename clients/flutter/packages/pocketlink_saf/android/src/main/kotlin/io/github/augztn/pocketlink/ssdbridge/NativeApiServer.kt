@@ -202,6 +202,13 @@ internal class NativeApiServer(
     /** In-process Flutter bridge; this entry point exposes only the read-only tool registry. */
     fun handleMcpRequest(request: JSONObject): JSONObject? = mcpGateway.handle(request)
 
+    /** Called only by the locally configured, API-key-authenticated OpenAI tunnel runtime. */
+    fun handleMcpTunnelRequest(
+        request: JSONObject,
+        clientId: String,
+        scopes: Set<String>
+    ): JSONObject? = mcpGateway.handle(request, clientId, scopes)
+
     private fun handleMcpHttpRequest(session: IHTTPSession): Response {
         if (!McpHttpEndpoint.originAllowed(session.headers["origin"])) {
             return jsonError(Response.Status.FORBIDDEN, "Cross-origin MCP requests are not allowed")
