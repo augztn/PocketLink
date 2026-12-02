@@ -3,7 +3,7 @@ package io.github.augztn.pocketlink.ssdbridge
 import android.util.Base64
 
 /**
- * Validates the HTTP Basic credential envelope before delegating password
+ * Validates HTTP Basic or Bearer credentials before delegating password
  * verification to the salted credential store.
  */
 internal class NativeApiAuthentication(
