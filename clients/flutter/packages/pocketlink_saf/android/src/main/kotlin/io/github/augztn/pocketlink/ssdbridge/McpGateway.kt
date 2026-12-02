@@ -149,7 +149,7 @@ internal class McpGateway(private val tools: List<Tool>) {
             if (schema.has("maxLength") && value.length > schema.optInt("maxLength")) return "$path is too long"
             if (schema.has("pattern")) {
                 val pattern = schema.optString("pattern")
-                if (pattern.length > 256 || !runCatching { Regex(pattern).matches(value) }.getOrDefault(false)) {
+                if (pattern.length > 256 || !runCatching { Regex(pattern).containsMatchIn(value) }.getOrDefault(false)) {
                     return "$path has an invalid format"
                 }
             }
