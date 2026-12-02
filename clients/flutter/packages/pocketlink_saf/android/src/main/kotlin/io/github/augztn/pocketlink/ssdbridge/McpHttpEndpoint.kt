@@ -27,10 +27,7 @@ internal class McpHttpEndpoint(
         originHeader: String? = null,
         remotePeer: String? = null
     ): Result {
-        if (!isAllowedOrigin(originHeader)) return Result(403)
-        if (protocolVersionHeader != null && protocolVersionHeader !in SUPPORTED_HTTP_VERSIONS) {
-            return Result(400)
-        }
+        if (!originAllowed(originHeader)) return Result(403)
         val peer = remotePeer.orEmpty()
         if (authRateLimiter.isBlocked(peer)) {
             val remaining = authRateLimiter.remainingCooldownMillis(peer)
@@ -43,6 +40,9 @@ internal class McpHttpEndpoint(
         }
         authRateLimiter.recordSuccess(peer)
         if ("read" !in principal.scopes) return Result(403)
+        if (protocolVersionHeader != null && protocolVersionHeader !in SUPPORTED_HTTP_VERSIONS) {
+            return Result(400)
+        }
 
         if (rawBody.isNullOrBlank()) return Result(400)
         if (rawBody.length > MAX_REQUEST_CHARS) return Result(413)
@@ -60,22 +60,25 @@ internal class McpHttpEndpoint(
         return if (response == null) Result(202) else Result(200, response)
     }
 
-    private fun isAllowedOrigin(origin: String?): Boolean {
-        if (origin == null) return true
-        if (origin == "null") return false
-        return runCatching {
-            val uri = URI(origin)
-            uri.scheme.equals("http", ignoreCase = true) &&
-                uri.userInfo == null &&
-                uri.host?.lowercase() in setOf("localhost", "127.0.0.1", "::1") &&
-                uri.rawPath.isNullOrEmpty() &&
-                uri.rawQuery == null &&
-                uri.rawFragment == null
-        }.getOrDefault(false)
-    }
 
     companion object {
         const val MAX_REQUEST_CHARS = 256 * 1024
+
+internal fun originAllowed(origin: String?): Boolean {
+            if (origin == null) return true
+            if (origin == "null") return false
+            return runCatching {
+                val uri = URI(origin)
+                uri.scheme.equals("http", ignoreCase = true) &&
+                    uri.userInfo == null &&
+                    uri.host?.lowercase() in setOf("localhost", "127.0.0.1", "::1") &&
+                    uri.rawPath.isNullOrEmpty() &&
+                    uri.rawQuery == null &&
+                    uri.rawFragment == null
+            }.getOrDefault(false)
+        }
+
+
         private val SUPPORTED_HTTP_VERSIONS = setOf("2025-03-26", "2025-06-18")
     }
 }
