@@ -192,6 +192,8 @@ class NativeApiServerIntegrationTest {
                 .forEach { key -> assertTrue("Missing telemetry field $key", telemetry.second.contains(key)) }
             assertTrue("Unsupported GPU telemetry must not be advertised", !telemetry.second.contains("\"gpu\""))
         } finally {
+            server.closeServerDownloads()
+            server.closeMediaIndex()
             server.stop()
             context.getSharedPreferences("integration-test-pocketlink-auth", Context.MODE_PRIVATE)
                 .edit().clear().commit()
