@@ -29,7 +29,7 @@ Uncensored Local AI documents `http://127.0.0.1:4891/v1` as its local API base U
 2. Import a `.gguf` file or download one through the Host model manager.
 3. Select the model and load it. Wait for the Host to report the model as loaded.
 4. On the Client, open Explore → Local AI → Provider settings.
-5. Set the API base URL to the Host address and port, ending in `/v1` (for example, `http://HOST-TAILSCALE-IP:8000/v1`). Use the Host's Tailscale address or a trusted LAN address; the native API rejects cleartext peers outside loopback/Tailscale.
+5. Set the API base URL to the Host address and port, ending in `/v1` (for example, `http://HOST-TAILSCALE-IP:8000/v1`). Use the Host's Tailscale address (100.64.0.0/10 or its Tailscale IPv6 address), or loopback when Client and Host are on the same device. The native API rejects ordinary LAN cleartext peers.
 6. Enter the Host server password in the API key field. The Host accepts it as a Bearer token and verifies it against the existing salted password hash.
 7. Select **Test & find models**, choose the loaded model, save, and start chatting.
 
