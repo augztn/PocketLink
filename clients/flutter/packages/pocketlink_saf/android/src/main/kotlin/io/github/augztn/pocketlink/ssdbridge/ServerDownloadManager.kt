@@ -35,6 +35,7 @@ internal class ServerDownloadManager(
         var fileName: String,
         val requestedDirectory: String?,
         val requestedFileName: String?,
+        val requireHttps: Boolean,
         var destinationPath: String?,
         val createdAt: Long,
         var downloadedBytes: Long = 0,
@@ -92,8 +93,13 @@ internal class ServerDownloadManager(
         pump()
     }
 
-    fun enqueue(rawUrl: String, directory: String?, filenameOverride: String?): JSONObject {
-        val url = validateUrl(rawUrl).toString()
+    fun enqueue(
+        rawUrl: String,
+        directory: String?,
+        filenameOverride: String?,
+        requireHttps: Boolean = false
+    ): JSONObject {
+        val url = validateUrl(rawUrl, requireHttps).toString()
         val normalizedDirectory = directory?.trim()?.trim('/')?.takeIf { it.isNotEmpty() }
         if (normalizedDirectory != null) resolveDirectory(normalizedDirectory)
         val normalizedFileName = filenameOverride?.trim()?.takeIf { it.isNotEmpty() }?.let { sanitizeFilename(it) }
@@ -103,6 +109,7 @@ internal class ServerDownloadManager(
             fileName = normalizedFileName ?: filenameFromUrl(url),
             requestedDirectory = normalizedDirectory,
             requestedFileName = normalizedFileName,
+            requireHttps = requireHttps,
             destinationPath = null,
             createdAt = System.currentTimeMillis()
         )
@@ -222,7 +229,7 @@ internal class ServerDownloadManager(
             var redirects = 0
             var call: okhttp3.Call
             while (true) {
-                val uri = validateUrl(currentUrl)
+                val uri = validateUrl(currentUrl, job.requireHttps)
                 val requestBuilder = Request.Builder().url(uri.toString()).get()
                 val currentPart = job.destinationPath?.let { File("$it.part") }
                 val offset = currentPart?.takeIf { it.isFile }?.length() ?: 0L
@@ -236,7 +243,7 @@ internal class ServerDownloadManager(
                     if (++redirects > MAX_REDIRECTS) throw IOException("Too many download redirects")
                     currentUrl = uri.resolve(location)?.toString()
                         ?: throw IOException("Invalid download redirect")
-                    validateUrl(currentUrl)
+                    validateUrl(currentUrl, job.requireHttps)
                     response!!.close()
                     response = null
                     continue
@@ -446,6 +453,7 @@ internal class ServerDownloadManager(
                     fileName = value.optString("file_name", "download"),
                     requestedDirectory = value.optString("requested_directory").takeIf { it.isNotBlank() },
                     requestedFileName = value.optString("requested_file_name").takeIf { it.isNotBlank() },
+                    requireHttps = value.optBoolean("require_https", false),
                     destinationPath = value.optString("destination_path").takeIf { it.isNotBlank() },
                     createdAt = value.optLong("created_at"),
                     downloadedBytes = value.optLong("downloaded_bytes"),
@@ -467,6 +475,7 @@ internal class ServerDownloadManager(
                 .put("file_name", job.fileName)
                 .put("requested_directory", job.requestedDirectory)
                 .put("requested_file_name", job.requestedFileName)
+                .put("require_https", job.requireHttps)
                 .put("destination_path", job.destinationPath)
                 .put("created_at", job.createdAt)
                 .put("downloaded_bytes", job.downloadedBytes)
@@ -538,12 +547,13 @@ internal class ServerDownloadManager(
                     (address.address[1].toInt() and 0xff) in 64..127)
         }
 
-        private fun validateUrl(value: String): URI {
+        private fun validateUrl(value: String, requireHttps: Boolean = false): URI {
             val uri = try { URI(value.trim()) } catch (_: Exception) {
                 throw IllegalArgumentException("Enter a valid HTTP or HTTPS URL")
             }
             val scheme = uri.scheme?.lowercase(Locale.ROOT)
             if ((scheme != "http" && scheme != "https") ||
+                (requireHttps && scheme != "https") ||
                 uri.host.isNullOrBlank() || uri.rawUserInfo != null) {
                 throw IllegalArgumentException("Enter a valid HTTP or HTTPS URL without credentials")
             }
