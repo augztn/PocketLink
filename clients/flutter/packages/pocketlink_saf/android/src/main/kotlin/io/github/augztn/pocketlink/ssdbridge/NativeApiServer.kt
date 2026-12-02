@@ -174,7 +174,20 @@ internal class NativeApiServer(
                         .put("low_memory", runtime["low_memory"])
                 }
             )
-        ))
+        ), audit = { event ->
+            NativeDiagnostics.record(
+                level = if (event.outcome == "succeeded") "INFO" else "WARN",
+                category = "security",
+                component = "mcp_gateway",
+                message = "MCP tool call ${event.outcome}",
+                fields = mapOf(
+                    "tool" to event.toolName,
+                    "risk" to event.risk?.name,
+                    "client_authenticated" to event.clientAuthenticated,
+                    "outcome" to event.outcome
+                )
+            )
+        })
     }
 
     /** Internal Flutter bridge entry point. Transport authentication is handled before this method. */
