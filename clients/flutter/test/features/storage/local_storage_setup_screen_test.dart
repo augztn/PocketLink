@@ -174,7 +174,6 @@ void main() {
 
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Services'), findsOneWidget);
-    expect(find.text('Network'), findsOneWidget);
     expect(find.text('Storage'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Host PocketLink on this device'), findsOneWidget);
@@ -234,14 +233,15 @@ void main() {
     expect(find.text('test-token'), findsOneWidget);
     expect(find.text('Device permissions'), findsNothing);
 
-    await tester.tap(find.text('Network'));
+    await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
+    expect(find.text('Remote access'), findsOneWidget);
     expect(find.text('Cloudflare remote access'), findsOneWidget);
     expect(find.text('Permanent Connect'), findsOneWidget);
     expect(find.text('Quick Connect'), findsOneWidget);
   });
 
-  testWidgets('Host five-tab glass dock stays bottom anchored',
+  testWidgets('Host four-tab glass dock stays bottom anchored',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: LocalStorageSetupScreen()),
@@ -251,7 +251,11 @@ void main() {
     final dock = find.byKey(const ValueKey<String>('host-section-dock'));
     expect(dock, findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
-    expect(find.byTooltip('Home'), findsNothing);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Services'), findsOneWidget);
+    expect(find.text('Storage'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Network'), findsNothing);
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
     expect(scaffold.extendBody, isTrue);
