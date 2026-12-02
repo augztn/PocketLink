@@ -220,6 +220,8 @@ Do not log passwords, Basic authorization headers, tokens, tunnel URLs, raw priv
 
 Host-side URL downloads use a persistent single-worker queue. The manager records lifecycle events (queued, started, paused, resumed, cancelled, removed, completed, and failed) plus interrupted-job recovery in native diagnostics. Events correlate by job ID and may include byte counters, but deliberately exclude source URLs, filenames, destination paths and exception messages. The queue itself persists detailed progress; diagnostics do not log every progress update.
 
+The queue's Android instrumentation coverage lives in `ServerDownloadManagerIntegrationTest.kt`. It verifies pause/resume with an HTTP Range request and exact byte preservation, active-job recovery after manager/host shutdown, and cancellation without finalizing a partial file. The manager accepts an internal OkHttp `Call.Factory` injection point so these lifecycle tests use a deterministic transport instead of relying on emulator networking. Production construction continues to use the normal OkHttp client with the existing DNS/SSRF validation and redirect restrictions.
+
 PocketLink references:
 
 - `clients/flutter/lib/core/logging/app_logger.dart`
