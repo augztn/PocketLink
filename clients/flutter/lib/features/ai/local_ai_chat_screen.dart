@@ -34,15 +34,18 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
   bool _checking = false;
   bool _sending = false;
   bool _showSettings = true;
+  bool _useExternalProvider = false;
   String? _status;
   String? _error;
+
+  bool get _usesHost => widget.hostApi != null && !_useExternalProvider;
 
   Dio _client() => Dio(BaseOptions(
         connectTimeout: const Duration(seconds: 8),
         receiveTimeout: const Duration(minutes: 3),
         sendTimeout: const Duration(seconds: 20),
         headers: {
-          if (widget.hostApi != null && widget.hostApi!.authorizationHeader.isNotEmpty)
+          if (_usesHost && widget.hostApi!.authorizationHeader.isNotEmpty)
             'Authorization': widget.hostApi!.authorizationHeader
           else if (_apiKeyController.text.trim().isNotEmpty)
             'Authorization': 'Bearer ${_apiKeyController.text.trim()}',
@@ -77,6 +80,42 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
     if (mounted && widget.hostApi != null) await _discoverModels();
   }
 
+  Future<void> _switchProvider({required bool external}) async {
+    if (widget.hostApi == null || external == _useExternalProvider) return;
+    if (external) {
+      try {
+        final endpoint = await _storage.read(key: _endpointKey) ?? '';
+        final model = await _storage.read(key: _modelKey) ?? '';
+        final apiKey = await _storage.read(key: _apiKeyKey) ?? '';
+        if (!mounted) return;
+        setState(() {
+          _useExternalProvider = true;
+          _endpointController.text = endpoint;
+          _modelController.text = model;
+          _apiKeyController.text = apiKey;
+          _models = [];
+          _status = null;
+          _error = null;
+          _showSettings = true;
+        });
+      } catch (_) {
+        if (mounted) setState(() => _error = 'Could not read the saved provider settings.');
+      }
+      return;
+    }
+    setState(() {
+      _useExternalProvider = false;
+      _endpointController.text = _hostEndpoint;
+      _modelController.clear();
+      _apiKeyController.clear();
+      _models = [];
+      _status = null;
+      _error = null;
+      _showSettings = false;
+    });
+    await _discoverModels();
+  }
+
   String get _hostEndpoint {
     var base = widget.hostApi!.baseUrl;
     while (base.endsWith('/')) {
@@ -86,7 +125,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
   }
 
   String? _normalizedEndpoint() {
-    if (widget.hostApi != null) return _hostEndpoint;
+    if (_usesHost) return _hostEndpoint;
     final raw = _endpointController.text.trim();
     final uri = Uri.tryParse(raw);
     if (uri == null || !uri.hasScheme || uri.host.isEmpty ||
@@ -99,7 +138,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
   }
 
   Future<void> _saveSettings() async {
-    if (widget.hostApi != null) {
+    if (_usesHost) {
       try {
         await _storage.write(key: _modelKey, value: _modelController.text.trim());
         if (mounted) setState(() {
@@ -170,7 +209,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
         }
         _status = '${models.length} model(s) available';
       });
-      if (widget.hostApi == null) {
+      if (!_usesHost) {
         await _saveSettings();
       } else {
         await _storage.write(key: _modelKey, value: _modelController.text.trim());
@@ -480,6 +519,24 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (widget.hostApi != null) ...[
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  label: const Text('PocketLink Host'),
+                  selected: !_useExternalProvider,
+                  onSelected: (_) => _switchProvider(external: false),
+                ),
+                ChoiceChip(
+                  label: const Text('Another provider'),
+                  selected: _useExternalProvider,
+                  onSelected: (_) => _switchProvider(external: true),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+          ],
           Text('CONNECT A LOCAL MODEL', style: theme.textTheme.labelSmall?.copyWith(
             color: colors.primary, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
@@ -490,11 +547,11 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
             controller: _endpointController,
             keyboardType: TextInputType.url,
             autocorrect: false,
-            readOnly: widget.hostApi != null,
+            readOnly: _usesHost,
             decoration: InputDecoration(
-              labelText: widget.hostApi != null ? 'Connected Host API' : 'API base URL',
+              labelText: _usesHost ? 'Connected Host API' : 'API base URL',
               hintText: 'http://100.x.y.z:8000/v1',
-              helperText: widget.hostApi != null
+              helperText: _usesHost
                   ? 'Using the active PocketLink Host connection.'
                   : 'PocketLink Host: use its Tailscale IP and port 8000.',
             ),
@@ -513,7 +570,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
               ),
             ),
           ),
-          if (widget.hostApi == null) ...[
+          if (!_usesHost) ...[
           const SizedBox(height: 10),
           TextField(
             controller: _apiKeyController,
@@ -546,7 +603,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          Text(widget.hostApi != null
+          Text(_usesHost
               ? 'Using the connected Host session. Load a GGUF model from Host → Services before chatting.'
               : 'PocketLink Host runs its loaded GGUF model locally. Other compatible providers can be connected when their API server is enabled. This chat does not execute PocketLink MCP tools.',
               style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
