@@ -19,7 +19,7 @@ internal object NativeCapabilities {
             capabilities,
             id = "auth.check",
             title = "Authentication check",
-            operations = listOf("GET /api/auth/check")
+            operations = listOf("GET /api/auth/check", "POST /api/auth/logout")
         )
         capability(
             capabilities,
