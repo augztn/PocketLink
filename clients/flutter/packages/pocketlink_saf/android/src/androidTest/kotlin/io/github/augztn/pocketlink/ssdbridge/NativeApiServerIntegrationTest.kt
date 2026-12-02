@@ -190,6 +190,12 @@ class NativeApiServerIntegrationTest {
                 request(port, "/mcp", "Bearer invalid", method = "POST",
                     body = requestBody.toByteArray(), contentType = "application/json").first)
 
+            try {
+                server.setMcpServerEnabled(true)
+                throw AssertionError("MCP must not enable before a client is paired")
+            } catch (_: IllegalStateException) {
+                // Expected: pairing is a prerequisite for enabling the endpoint.
+            }
             val identityStore = McpClientIdentityStore(context)
             val paired = identityStore.pair("Integration test client", setOf("read"), approvedOnDevice = true)!!
             assertEquals(401, request(port, "/mcp", null, method = "POST",
@@ -197,11 +203,19 @@ class NativeApiServerIntegrationTest {
 
             val enabled = server.setMcpServerEnabled(true)
             assertEquals(true, enabled["enabled"])
-            assertEquals(200, request(port, "/mcp", "Bearer ${paired.bearerToken}",
-                method = "POST", body = requestBody.toByteArray(), contentType = "application/json").first)
+            val authenticated = request(port, "/mcp", "Bearer ${paired.bearerToken}",
+                method = "POST", body = requestBody.toByteArray(), contentType = "application/json")
+            assertEquals(200, authenticated.first)
+            assertTrue(authenticated.second.contains("pocketlink-mcp"))
 
             val disabled = server.setMcpServerEnabled(false)
             assertEquals(false, disabled["enabled"])
+            assertEquals(404, request(port, "/mcp", "Bearer ${paired.bearerToken}",
+                method = "POST", body = requestBody.toByteArray(), contentType = "application/json").first)
+
+            server.setMcpServerEnabled(true)
+            assertTrue(server.revokeMcpClient(paired.client.id))
+            assertEquals(false, server.mcpServerStatus()["enabled"])
             assertEquals(404, request(port, "/mcp", "Bearer ${paired.bearerToken}",
                 method = "POST", body = requestBody.toByteArray(), contentType = "application/json").first)
         } finally {

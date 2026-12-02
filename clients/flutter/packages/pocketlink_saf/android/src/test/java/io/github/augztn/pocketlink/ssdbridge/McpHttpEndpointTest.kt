@@ -17,7 +17,7 @@ class McpHttpEndpointTest {
             { request, _ -> JSONObject().put("method", request.optString("method")) }
     ): Pair<McpHttpEndpoint, String> {
         val identities = McpClientIdentityStore(MemoryPersistence())
-        val paired = identities.pair("Tunnel runtime", scopes, approvedOnDevice = true)!!
+        val paired = identities.pair("MCP test client", scopes, approvedOnDevice = true)!!
         return McpHttpEndpoint(McpBearerAuthenticator(identities), dispatch) to
             "Bearer ${paired.bearerToken}"
     }
@@ -86,7 +86,7 @@ class McpHttpEndpointTest {
     @Test fun repeatedInvalidBearerTokensTriggerPeerCooldown() {
         var now = 1_000L
         val identities = McpClientIdentityStore(MemoryPersistence())
-        val paired = identities.pair("Tunnel runtime", setOf("read"), approvedOnDevice = true)!!
+        val paired = identities.pair("MCP test client", setOf("read"), approvedOnDevice = true)!!
         val limiter = McpAuthRateLimiter(nowMillis = { now }, maxFailures = 2, cooldownMillis = 5_000)
         val endpoint = McpHttpEndpoint(
             McpBearerAuthenticator(identities),

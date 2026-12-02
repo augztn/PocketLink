@@ -6,8 +6,8 @@ import java.net.URI
 /**
  * Authenticated, stateless Streamable HTTP POST boundary for the local MCP gateway.
  *
- * This endpoint is intended for a local tunnel runtime. It is not a public listener:
- * the owning NanoHTTPD server still applies NetworkAccessPolicy before routing here.
+ * This endpoint serves paired MCP clients over loopback or Tailscale. It is not a public
+ * listener: the owning NanoHTTPD server still applies NetworkAccessPolicy before routing here.
  */
 internal class McpHttpEndpoint(
     private val authenticator: McpBearerAuthenticator,
