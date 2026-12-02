@@ -128,7 +128,7 @@ The persistent host-side download queue records lifecycle events in the native d
 - `queued`, `started`, `paused`, `resumed`, `cancelled`, `removed`, `completed`, and `failed` events use category `transfer` and component `server_downloads`.
 - Events include a job correlation ID and safe status/progress counters where available.
 - Interrupted jobs recovered after host startup produce a recovery event with the number of jobs re-queued.
-- Source URLs, filenames, destination paths, credentials, and exception messages are not included in these lifecycle events.
+- Source URLs, filenames, destination paths, credentials, and exception messages are not included in these lifecycle events. The shared diagnostics sanitizer also redacts URL-valued and filename-valued fields if another component accidentally supplies them.
 - Progress is persisted by the queue; diagnostics intentionally do not emit per-chunk or per-second progress events.
 
 ## Original media and byte ranges
