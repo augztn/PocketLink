@@ -68,7 +68,7 @@ The Host Services > Local AI screen provides a curated catalogue of standard and
 | --- | --- | --- | ---: | --- |
 | SmolLM2 360M Instruct | Standard | Q4_K_M | 271 MB | 2 GB+ device RAM; runtime check required |
 | Qwen2.5 0.5B Instruct | Standard | Q4_K_M | 398 MB | 2 GB+ device RAM; runtime check required |
-| SmolLM2 1.7B Uncensored | Uncensored | Q4_K_M | ~1.0 GB | 4 GB+ recommended |
+| SmolLM2 1.7B Uncensored | Uncensored | Q4_K_M | 1.11 GB | 4 GB+ recommended |
 | Qwen2.5 1.5B Instruct | Standard | Q4_K_M | 986 MB | 4 GB+ recommended |
 | Gemma 2 2B Abliterated | Uncensored | Q4_K_M | 1.71 GB | 4 GB+ recommended |
 | Phi-3.5 Mini 3.8B | Standard | Q4_K_M | 2.2 GB | Minimum 4 GB device RAM |
@@ -82,7 +82,7 @@ After a download finishes, refresh the model inventory, confirm that the file is
 Model sources:
 - [SmolLM2 360M Instruct GGUF](https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF)
 - [Qwen2.5 0.5B Instruct GGUF](https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF)
-- [SmolLM2 1.7B Uncensored GGUF](https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-Uncensored-GGUF)
+- [SmolLM2 1.7B Uncensored GGUF](https://huggingface.co/mradermacher/SmolLM2-1.7B-Instruct-Uncensored-GGUF)
 - [Qwen2.5 1.5B Instruct GGUF](https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF)
 - [Gemma 2 2B Abliterated GGUF](https://huggingface.co/bartowski/gemma-2-2b-it-abliterated-GGUF)
 - [Phi-3.5 Mini 3.8B GGUF](https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF)
