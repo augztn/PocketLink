@@ -67,14 +67,25 @@ internal class ServerDownloadManager(
     }
 
     fun start() {
-        synchronized(lock) {
+        val recoveredCount = synchronized(lock) {
             if (closed || started) return
             started = true
-            jobs.values.filter { it.status == DOWNLOADING }.forEach {
+            val interrupted = jobs.values.filter { it.status == DOWNLOADING }
+            interrupted.forEach {
                 it.status = QUEUED
                 it.speedBytesPerSecond = 0
             }
             persistLocked()
+            interrupted.size
+        }
+        if (recoveredCount > 0) {
+            NativeDiagnostics.record(
+                level = "WARN",
+                category = "transfer",
+                component = "server_downloads",
+                message = "Recovered interrupted host download jobs",
+                fields = mapOf("recovered_jobs" to recoveredCount)
+            )
         }
         pump()
     }
@@ -98,6 +109,7 @@ internal class ServerDownloadManager(
             jobs[job.id] = job
             persistLocked()
         }
+        recordJobEvent("INFO", "queued", job.id, QUEUED)
         pump()
         return jobJson(job)
     }
@@ -120,6 +132,7 @@ internal class ServerDownloadManager(
             jobJson(value)
         }
         if (wasActive) activeCall?.cancel()
+        recordJobEvent("INFO", "paused", id, PAUSED)
         return job
     }
 
@@ -133,6 +146,7 @@ internal class ServerDownloadManager(
             persistLocked()
             jobJson(job)
         }
+        recordJobEvent("INFO", "resumed", id, QUEUED)
         pump()
         return result
     }
@@ -148,6 +162,9 @@ internal class ServerDownloadManager(
             jobJson(job)
         }
         if (wasActive) activeCall?.cancel()
+        if (result.optString("status") == CANCELLED) {
+            recordJobEvent("INFO", "cancelled", id, CANCELLED)
+        }
         return result
     }
 
@@ -164,6 +181,7 @@ internal class ServerDownloadManager(
             runCatching { File("$path.part").delete() }
             if (deleteFile) runCatching { File(path).delete() }
         }
+        recordJobEvent("INFO", "removed", id, "removed")
         return true
     }
 
@@ -176,6 +194,7 @@ internal class ServerDownloadManager(
                 persistLocked()
             }
         } ?: return
+        recordJobEvent("INFO", "started", next.id, DOWNLOADING)
         executor.execute { runJob(next) }
     }
 
@@ -193,6 +212,7 @@ internal class ServerDownloadManager(
                     job.error = null
                     persistLocked()
                 }
+                recordJobEvent("INFO", "completed", job.id, COMPLETED)
                 markMediaIndexDirty()
                 return
             }
@@ -307,23 +327,60 @@ internal class ServerDownloadManager(
                 job.error = null
                 persistLocked()
             }
+            recordJobEvent("INFO", "completed", job.id, COMPLETED, job.downloadedBytes, job.totalBytes)
             markMediaIndexDirty()
         } catch (_: InterruptedDownload) {
             // Pause/cancel/host shutdown already persisted the intended state.
         } catch (error: Exception) {
-            synchronized(lock) {
+            val failed = synchronized(lock) {
                 if (job.status == DOWNLOADING) {
                     job.status = FAILED
                     job.error = error.message?.take(300) ?: "Download failed"
                     job.speedBytesPerSecond = 0
                     persistLocked()
-                }
+                    true
+                } else false
+            }
+            if (failed) {
+                recordJobEvent(
+                    "ERROR", "failed", job.id, FAILED,
+                    job.downloadedBytes, job.totalBytes, error.javaClass.simpleName
+                )
             }
         } finally {
             response?.close()
             activeCall = null
             pump()
         }
+    }
+
+    /**
+     * Diagnostic events deliberately omit source URLs, filenames, destination paths,
+     * and exception messages. Job IDs and byte counters are sufficient for correlation.
+     */
+    private fun recordJobEvent(
+        level: String,
+        event: String,
+        jobId: String,
+        status: String,
+        downloadedBytes: Long? = null,
+        totalBytes: Long? = null,
+        errorType: String? = null
+    ) {
+        val fields = mutableMapOf<String, Any?>(
+            "job_id" to jobId,
+            "status" to status
+        )
+        if (downloadedBytes != null) fields["downloaded_bytes"] = downloadedBytes
+        if (totalBytes != null) fields["total_bytes"] = totalBytes
+        if (errorType != null) fields["error_type"] = errorType
+        NativeDiagnostics.record(
+            level = level,
+            category = "transfer",
+            component = "server_downloads",
+            message = "Host download $event",
+            fields = fields
+        )
     }
 
     private fun destinationDirectory(requested: String?, name: String, mime: String?): File {
