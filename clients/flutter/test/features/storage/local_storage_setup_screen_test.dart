@@ -250,6 +250,71 @@ void main() {
     expect(find.text('Quick Connect'), findsOneWidget);
   });
 
+  testWidgets('curated AI models can be queued on the Host', (tester) async {
+    Map<String, dynamic>? queued;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'status':
+          return <String, Object?>{
+            'running': true,
+            'apiRunning': true,
+            'bridgeRunning': true,
+            'internalStorageGranted': true,
+            'backgroundAccessGranted': true,
+            'serverPasswordConfigured': true,
+            'discoveredVolumes': <Object?>[],
+          };
+        case 'token':
+          return 'test-token';
+        case 'getAutoStartOnBoot':
+          return false;
+        case 'mediaIndexStatus':
+          return jsonEncode({'state': 'idle'});
+        case 'aiModelsList':
+          return jsonEncode({'items': <Object?>[]});
+        case 'aiRuntimeStatus':
+          return <String, Object?>{'available': true, 'loaded': false};
+        case 'aiModelDownload':
+          queued = Map<String, dynamic>.from(call.arguments as Map);
+          return <String, Object?>{'file_name': queued!['filename'], 'status': 'queued'};
+        default:
+          return null;
+      }
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(home: LocalStorageSetupScreen()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Services'));
+    await tester.pumpAndSettle();
+
+    final servicesScrollable = find.descendant(
+      of: find.byKey(const PageStorageKey<String>('host-services')),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(
+      find.text('Available Models'),
+      280,
+      scrollable: servicesScrollable,
+    );
+    expect(find.text('SmolLM2 360M Instruct'), findsOneWidget);
+    expect(find.text('Qwen2.5 0.5B Instruct'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey<String>(
+      'download-ai-model-SmolLM2-360M-Instruct-Q4_K_M.gguf',
+    )));
+    await tester.pumpAndSettle();
+
+    expect(queued, isNotNull);
+    expect(queued!['filename'], 'SmolLM2-360M-Instruct-Q4_K_M.gguf');
+    expect(
+      queued!['url'],
+      'https://huggingface.co/tensorblock/SmolLM2-360M-Instruct-GGUF/resolve/main/SmolLM2-360M-Instruct-Q4_K_M.gguf',
+    );
+  });
+
   testWidgets('Host four-tab glass dock stays bottom anchored',
       (tester) async {
     await tester.pumpWidget(
