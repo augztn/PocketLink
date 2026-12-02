@@ -1451,82 +1451,182 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     ];
 
     final setupSections = <Widget>[
-      const HostSetupSectionTitle(
-        title: 'Server',
-        subtitle: 'Start the local Host service and confirm that its API is responding.',
-      ),
-      const SizedBox(height: 10),
-      HostStorageServiceCard(
-        running: running,
-        canStart: canStart,
-        busy: _busy,
-        onStart: _start,
-        onStop: _stop,
-      ),
-      const SizedBox(height: 22),
-      HostSetupSectionTitle(
-        title: 'Permissions',
-        subtitle: 'Grant required Android access. Background activity is recommended, not mandatory.',
-      ),
-      const SizedBox(height: 10),
-      ...permissionSections,
-      const SizedBox(height: 22),
-      const HostSetupSectionTitle(
-        title: 'User & Security',
-        subtitle: 'Set the native Host password before accepting authenticated client connections.',
-      ),
-      const SizedBox(height: 10),
-      HostServerPasswordCard(
-        controller: _serverPasswordController,
-        configured: _serverPasswordConfigured,
-        busy: _busy,
-        obscurePassword: _obscureServerPassword,
-        onToggleVisibility: () => setState(
-          () => _obscureServerPassword = !_obscureServerPassword,
+      Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+          ),
         ),
-        onSave: _saveServerPassword,
+        child: Row(
+          children: [
+            Icon(
+              running && apiRunning && _serverPasswordConfigured && internalGranted
+                  ? Icons.check_circle_rounded
+                  : Icons.tune_rounded,
+              color: running && apiRunning && _serverPasswordConfigured && internalGranted
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Server setup',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    !_statusLoaded
+                        ? 'Checking current configuration…'
+                        : !internalGranted
+                            ? 'Storage permission needs attention'
+                            : !_serverPasswordConfigured
+                                ? 'Set a password to protect client access'
+                                : !running || !apiRunning
+                                    ? 'Configuration is saved; start the server'
+                                    : 'Core server checks are ready',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Refresh setup status',
+              onPressed: _refreshingStatus || _busy ? null : _refreshDeviceStatus,
+              icon: _refreshingStatus
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh_rounded),
+            ),
+          ],
+        ),
       ),
-      const SizedBox(height: 22),
-      const HostSetupSectionTitle(
-        title: 'Storage Access',
-        subtitle: 'Verify shared storage and manage removable-drive permissions.',
+      ExpansionTile(
+        leading: const Icon(Icons.dns_outlined),
+        title: const Text('Server'),
+        subtitle: Text(running && apiRunning ? 'Running' : 'Stopped or not ready'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: HostStorageServiceCard(
+              running: running,
+              canStart: canStart,
+              busy: _busy,
+              onStart: _start,
+              onStop: _stop,
+            ),
+          ),
+        ],
       ),
-      const SizedBox(height: 10),
-      HostStorageOverviewCard(
-        internalAccessGranted: internalGranted,
-        modelDirectory: _aiModelDirectory,
-        models: _aiModels,
-        modelInventoryLoaded: _aiModelInventoryLoaded,
-        onCopyPath: _copyAiModelsPath,
-        onOpenAiServices: () => _selectHostSection(2),
+      ExpansionTile(
+        leading: const Icon(Icons.shield_outlined),
+        title: const Text('Permissions'),
+        subtitle: Text(
+          !_statusLoaded
+              ? 'Checking Android access'
+              : internalGranted
+                  ? 'Required storage access granted'
+                  : 'Storage access required',
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Column(children: permissionSections),
+          ),
+        ],
+      ),
+      ExpansionTile(
+        leading: const Icon(Icons.lock_outline_rounded),
+        title: const Text('User & Security'),
+        subtitle: Text(
+          _serverPasswordConfigured ? 'Native server password configured' : 'Password setup required',
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: HostServerPasswordCard(
+              controller: _serverPasswordController,
+              configured: _serverPasswordConfigured,
+              busy: _busy,
+              obscurePassword: _obscureServerPassword,
+              onToggleVisibility: () => setState(
+                () => _obscureServerPassword = !_obscureServerPassword,
+              ),
+              onSave: _saveServerPassword,
+            ),
+          ),
+        ],
+      ),
+      ExpansionTile(
+        leading: const Icon(Icons.folder_open_outlined),
+        title: const Text('Storage Access'),
+        subtitle: Text(
+          '$selectedVolumeCount removable volume${selectedVolumeCount == 1 ? '' : 's'} approved · internal storage ${internalGranted ? 'available' : 'needs access'}',
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Column(
+              children: [
+                HostStorageOverviewCard(
+                  internalAccessGranted: internalGranted,
+                  modelDirectory: _aiModelDirectory,
+                  models: _aiModels,
+                  modelInventoryLoaded: _aiModelInventoryLoaded,
+                  onCopyPath: _copyAiModelsPath,
+                  onOpenAiServices: () => _selectHostSection(2),
+                ),
+                const SizedBox(height: 12),
+                HostExternalStorageSection(
+                  volumes: _discoveredVolumes,
+                  selectedVolumeCount: selectedVolumeCount,
+                  detectedVolumeCount: detectedVolumeCount,
+                  busy: _busy,
+                  refreshing: _refreshingStorage,
+                  onRefresh: _refreshStorage,
+                  onChooseFolder: _chooseStorageFolder,
+                  onSelectVolume: _select,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      ExpansionTile(
+        leading: const Icon(Icons.public_rounded),
+        title: const Text('Remote Access (Optional)'),
+        subtitle: Text(
+          _cloudflareHasSecret
+              ? 'Cloudflare configuration saved · manage in Services'
+              : 'Cloudflare or existing private-network access',
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: _hostSettingsLinkCard(
+              context,
+              icon: Icons.cloud_outlined,
+              title: 'Configure remote access',
+              subtitle: 'Open Services to configure Cloudflare. Local server access does not require a tunnel.',
+              onTap: () => _selectHostSection(2),
+            ),
+          ),
+        ],
       ),
       const SizedBox(height: 12),
-      HostExternalStorageSection(
-        volumes: _discoveredVolumes,
-        selectedVolumeCount: selectedVolumeCount,
-        detectedVolumeCount: detectedVolumeCount,
-        busy: _busy,
-        refreshing: _refreshingStorage,
-        onRefresh: _refreshStorage,
-        onChooseFolder: _chooseStorageFolder,
-        onSelectVolume: _select,
-      ),
-      const SizedBox(height: 22),
-      const HostSetupSectionTitle(
-        title: 'Remote Access (Optional)',
-        subtitle: 'Configure Cloudflare for public HTTPS access. Local and existing private-network access remain independent.',
-      ),
-      const SizedBox(height: 8),
-      _hostSettingsLinkCard(
-        context,
-        icon: Icons.cloud_outlined,
-        title: 'Configure remote access',
-        subtitle: _cloudflareHasSecret
-            ? 'Cloudflare configuration is saved. Open Services to manage the tunnel.'
-            : 'Optional Cloudflare setup. Tailscale/private access remains separate.',
-        onTap: () => _selectHostSection(2),
-      ),
-      const SizedBox(height: 18),
       HostActionFeedbackSection(busy: _busy, error: _error),
     ];
 
