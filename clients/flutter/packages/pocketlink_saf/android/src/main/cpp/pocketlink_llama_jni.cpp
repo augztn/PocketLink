@@ -155,6 +155,78 @@ Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeIsLoaded(
 }
 
 extern "C" JNIEXPORT jstring JNICALL
+Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeFormatChat(
+        JNIEnv * env, jclass, jobjectArray role_values, jobjectArray content_values) {
+    if (role_values == nullptr || content_values == nullptr) {
+        throw_java(env, "Chat roles and contents are required.");
+        return nullptr;
+    }
+    const jsize count = env->GetArrayLength(role_values);
+    if (count < 1 || count > 64 || env->GetArrayLength(content_values) != count) {
+        throw_java(env, "Between 1 and 64 matching chat messages are required.");
+        return nullptr;
+    }
+
+    std::lock_guard<std::mutex> guard(g_runtime_mutex);
+    if (g_model == nullptr || g_context == nullptr) {
+        throw_java(env, "No Local AI model is loaded.");
+        return nullptr;
+    }
+    const char * chat_template = llama_model_chat_template(g_model, nullptr);
+    if (chat_template == nullptr || chat_template[0] == '\\0') {
+        throw_java(env, "This GGUF model does not provide a default chat template.");
+        return nullptr;
+    }
+
+    std::vector<std::string> roles;
+    std::vector<std::string> contents;
+    roles.reserve(static_cast<size_t>(count));
+    contents.reserve(static_cast<size_t>(count));
+    for (jsize index = 0; index < count; ++index) {
+        auto role_value = static_cast<jstring>(env->GetObjectArrayElement(role_values, index));
+        auto content_value = static_cast<jstring>(env->GetObjectArrayElement(content_values, index));
+        roles.push_back(from_java(env, role_value));
+        contents.push_back(from_java(env, content_value));
+        if (role_value != nullptr) env->DeleteLocalRef(role_value);
+        if (content_value != nullptr) env->DeleteLocalRef(content_value);
+        if (env->ExceptionCheck()) return nullptr;
+    }
+
+    std::vector<llama_chat_message> messages;
+    messages.reserve(static_cast<size_t>(count));
+    size_t total_characters = 0;
+    for (size_t index = 0; index < roles.size(); ++index) {
+        total_characters += roles[index].size() + contents[index].size();
+        messages.push_back({roles[index].c_str(), contents[index].c_str()});
+    }
+    if (total_characters > 32768) {
+        throw_java(env, "The combined chat history is too long.");
+        return nullptr;
+    }
+
+    size_t capacity = std::max<size_t>(512, total_characters * 2 + 256);
+    std::vector<char> formatted(capacity);
+    int32_t formatted_size = llama_chat_apply_template(
+        chat_template, messages.data(), messages.size(), true,
+        formatted.data(), static_cast<int32_t>(formatted.size()));
+    if (formatted_size < 0) {
+        throw_java(env, "llama.cpp could not apply this model's chat template.");
+        return nullptr;
+    }
+    if (static_cast<size_t>(formatted_size) >= formatted.size()) {
+        formatted.resize(static_cast<size_t>(formatted_size) + 1);
+        formatted_size = llama_chat_apply_template(
+            chat_template, messages.data(), messages.size(), true,
+            formatted.data(), static_cast<int32_t>(formatted.size()));
+    }
+    if (formatted_size < 0 || static_cast<size_t>(formatted_size) > formatted.size()) {
+        throw_java(env, "The formatted chat prompt exceeded its supported size.");
+        return nullptr;
+    }
+    return to_java(env, std::string(formatted.data(), static_cast<size_t>(formatted_size)));
+}
+
+extern "C" JNIEXPORT jstring JNICALL
 Java_io_github_augztn_pocketlink_ssdbridge_NativeLlamaRuntime_nativeGenerate(
         JNIEnv * env, jclass, jstring prompt_value, jint max_tokens, jobject token_callback) {
     const std::string prompt = from_java(env, prompt_value);
