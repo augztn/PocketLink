@@ -2,6 +2,7 @@ package io.github.augztn.pocketlink.ssdbridge
 
 import org.json.JSONArray
 import org.json.JSONObject
+import com.google.re2j.Pattern
 
 /** Shared, transport-independent MCP tool registry and JSON-RPC dispatcher. */
 internal class McpGateway(private val tools: List<Tool>) {
@@ -149,7 +150,7 @@ internal class McpGateway(private val tools: List<Tool>) {
             if (schema.has("maxLength") && value.length > schema.optInt("maxLength")) return "$path is too long"
             if (schema.has("pattern")) {
                 val pattern = schema.optString("pattern")
-                if (pattern.length > 256 || !runCatching { Regex(pattern).containsMatchIn(value) }.getOrDefault(false)) {
+                if (pattern.length > 256 || !runCatching { Pattern.compile(pattern).matcher(value).find() }.getOrDefault(false)) {
                     return "$path has an invalid format"
                 }
             }
