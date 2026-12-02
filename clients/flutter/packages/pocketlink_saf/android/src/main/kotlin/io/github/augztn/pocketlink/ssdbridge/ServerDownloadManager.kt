@@ -26,7 +26,8 @@ import kotlin.math.max
 internal class ServerDownloadManager(
     context: Context,
     private val root: () -> File,
-    private val markMediaIndexDirty: () -> Unit
+    private val markMediaIndexDirty: () -> Unit,
+    httpClient: OkHttpClient? = null
 ) : AutoCloseable {
     private data class Job(
         val id: String,
@@ -49,7 +50,7 @@ internal class ServerDownloadManager(
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "PocketLink-server-downloads").apply { isDaemon = true }
     }
-    private val client = OkHttpClient.Builder()
+    private val client = httpClient ?: OkHttpClient.Builder()
         .dns(ValidatingDns)
         .followRedirects(false)
         .followSslRedirects(false)
