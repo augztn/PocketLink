@@ -1105,8 +1105,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     } else if (index == 5) {
       unawaited(_refreshMcpClients());
       unawaited(_refreshMcpServerStatus());
-    } else if (index == 4) {
-      unawaited(_refreshCloudflareStatus());
     }
   }
 
@@ -1173,7 +1171,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final running = _status['running'] == true;
     final internalGranted = _status['internalStorageGranted'] == true;
     final backgroundGranted = _status['backgroundAccessGranted'] == true;
-    final requiredAccessReady = _statusLoaded && (internalGranted || _discoveredVolumes.any((volume) => volume['selected'] == true));
+    final storageAccessReady = internalGranted || selectedVolumeCount > 0;
+    final requiredAccessReady = _statusLoaded && storageAccessReady;
     final selectedVolumeCount = _discoveredVolumes.where((v) => v['selected'] == true).length;
     final canStart = internalGranted || legacySelected || selectedVolumeCount > 0;
     final skippedScanItems = (_mediaScanStatus['skipped'] as num?)?.toInt() ?? 0;
@@ -1218,8 +1217,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ),
       const SizedBox(height: 14),
       HostQuickActionsCard(
-        onManageStorage: () => _selectHostSection(3),
-        onSecuritySettings: () => _selectHostSection(4),
+        onManageStorage: () { _selectHostSection(2); _selectService(3); },
+        onSecuritySettings: () => _selectHostSection(3),
         onDiagnostics: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => const DiagnosticsScreen(),
@@ -1262,37 +1261,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           onChanged: _statusLoaded && !_busy ? _setAutoStartOnBoot : null,
         ),
       ),
-    ];
-    final securitySections = <Widget>[
-      const SizedBox(height: 22),
-      const HostSetupSectionTitle(
-        title: 'Security & Access',
-        subtitle: 'Protect Host connections and manage trusted backend access.',
-      ),
-      const SizedBox(height: 10),
-      const HostSetupSectionTitle(
-        title: 'MCP server & client access',
-        subtitle: 'Enable the standard MCP endpoint and manage access for any compatible client.',
-      ),
-      const SizedBox(height: 10),
-      HostMcpClientsCard(
-        clients: _mcpClients,
-        busy: _mcpClientsBusy,
-        error: _mcpClientsError,
-        serverEnabled: _mcpServerEnabled,
-        serverAddresses: (_mcpServerStatus['tailscaleAddresses'] as List<dynamic>? ?? const [])
-            .map((address) => address.toString())
-            .where((address) => address.isNotEmpty)
-            .toList(growable: false),
-        serverBusy: _mcpServerBusy,
-        serverError: _mcpServerError,
-        onServerEnabledChanged: _setMcpServerEnabled,
-        onRefresh: _refreshMcpClients,
-        onPair: _pairMcpClient,
-        onRotate: _rotateMcpClient,
-        onRevoke: _revokeMcpClient,
-      ),
-
     ];
     final networkSettingsSections = <Widget>[
       const SizedBox(height: 24),
@@ -1370,59 +1338,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         onStop: _stop,
       ),
     ];
-    final mediaSections = <Widget>[
-          const SizedBox(height: 24),
-          const HostSetupSectionTitle(
-            title: 'Media Services',
-            subtitle: 'Index photos, videos, music and searchable files in the background.',
-          ),
-          const SizedBox(height: 10),
-          HostMediaScanCard(
-            status: _mediaScanStatus,
-            scanning: _scanningMedia,
-            skippedItems: skippedScanItems,
-            completedAt: completedScanAt,
-            busy: _busy,
-            onScan: _scanMediaAndFiles,
-          ),
-          const SizedBox(height: 24),
-          const HostSetupSectionTitle(
-            title: 'Local AI',
-            subtitle: 'Manage GGUF models and the on-device inference runtime.',
-          ),
-          const SizedBox(height: 10),
-          HostAiModelManagerCard(
-            models: _aiModels,
-            runtime: _aiRuntime,
-            busy: _aiModelsBusy,
-            error: _aiModelsError,
-            onRefresh: _refreshAiModels,
-            onImport: _importAiModel,            onDownload: _downloadAiModel,
-            onDownloadCatalog: _downloadCatalogAiModel,
-            onExport: _exportAiModel,
-            onLoad: _loadAiModel,
-            onUnload: _unloadAiModel,
-          ),
-    ];
     final feedbackSections = <Widget>[
       HostActionFeedbackSection(busy: _busy, error: _error),
-    ];
-    final tokenSections = <Widget>[
-          const SizedBox(height: 24),
-          const HostSetupSectionTitle(
-            title: 'Backend bridge',
-            subtitle: 'Authentication for the Termux backend to access Android storage.',
-          ),
-          const SizedBox(height: 10),
-          HostBackendBridgeTokenCard(
-            token: _token,
-            statusLoaded: _statusLoaded,
-            obscureToken: _obscureBridgeToken,
-            onToggleVisibility: () => setState(
-              () => _obscureBridgeToken = !_obscureBridgeToken,
-            ),
-            onCopy: _copyBridgeToken,
-          ),
     ];
     final cloudflareSections = <Widget>[
       const SizedBox(height: 18),
@@ -1537,7 +1454,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         child: Row(
           children: [
             Icon(
-              running && apiRunning && _serverPasswordConfigured && internalGranted
+              running && apiRunning && _serverPasswordConfigured && storageAccessReady
                   ? Icons.check_circle_rounded
                   : Icons.tune_rounded,
               color: running && apiRunning && _serverPasswordConfigured && internalGranted
@@ -1559,8 +1476,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   Text(
                     !_statusLoaded
                         ? 'Checking current configuration…'
-                        : !internalGranted
-                            ? 'Storage permission needs attention'
+                        : !storageAccessReady
+                            ? 'Select a storage location or grant storage access'
                             : !_serverPasswordConfigured
                                 ? 'Set a password to protect client access'
                                 : !running || !apiRunning
