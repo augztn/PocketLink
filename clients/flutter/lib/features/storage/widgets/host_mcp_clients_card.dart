@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 
 class HostMcpClientsCard extends StatelessWidget {
   const HostMcpClientsCard({
@@ -7,6 +8,7 @@ class HostMcpClientsCard extends StatelessWidget {
     required this.busy,
     required this.error,
     required this.serverEnabled,
+    required this.serverAddresses,
     required this.serverBusy,
     required this.serverError,
     required this.onServerEnabledChanged,
@@ -21,6 +23,7 @@ class HostMcpClientsCard extends StatelessWidget {
   final bool busy;
   final String? error;
   final bool serverEnabled;
+  final List<String> serverAddresses;
   final bool serverBusy;
   final String? serverError;
   final ValueChanged<bool> onServerEnabledChanged;
@@ -78,10 +81,21 @@ class HostMcpClientsCard extends StatelessWidget {
             ),
           const SizedBox(height: 8),
           Text('Endpoint on this device', style: theme.textTheme.labelLarge),
-          const Text('http://127.0.0.1:8000/mcp', style: TextStyle(fontFamily: 'monospace')),
-          const SizedBox(height: 6),
+          _endpointRow(context, 'http://127.0.0.1:8000/mcp'),
+          const SizedBox(height: 8),
           Text('Endpoint from another device on your Tailscale network', style: theme.textTheme.labelLarge),
-          const Text('http://<Host-Tailscale-IP>:8000/mcp', style: TextStyle(fontFamily: 'monospace')),
+          if (serverAddresses.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                'No Tailscale address detected. Connect Tailscale on the Host device, then refresh.',
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+              ),
+            )
+          else
+            for (final address in serverAddresses) ...[
+              _endpointRow(context, 'http://${address.contains(':') ? '[$address]' : address}:8000/mcp'),
+            ],
           const SizedBox(height: 6),
           Text(
             'Transport: Streamable HTTP · Authorization: Bearer token. Cleartext access is restricted to this device and Tailscale peers; ordinary LAN peers are blocked.',
@@ -149,6 +163,35 @@ class HostMcpClientsCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _endpointRow(BuildContext context, String endpoint) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            endpoint,
+            style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Copy MCP endpoint',
+          visualDensity: VisualDensity.compact,
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: endpoint));
+            if (!context.mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('MCP endpoint copied.'),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          },
+          icon: const Icon(Icons.copy_rounded, size: 18),
+        ),
+      ],
     );
   }
 

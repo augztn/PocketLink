@@ -226,6 +226,7 @@ internal class NativeApiServer(
             "pairedClientCount" to pairedCount,
             "endpointPath" to "/mcp",
             "port" to PORT,
+            "tailscaleAddresses" to NetworkAccessPolicy.tailscaleAddresses(),
             "transport" to "Streamable HTTP",
             "protocolVersions" to listOf("2025-03-26", "2025-06-18")
         )

@@ -1,6 +1,7 @@
 package io.github.augztn.pocketlink.ssdbridge
 
 import java.net.InetAddress
+import java.net.NetworkInterface
 
 /**
  * Cleartext HTTP is trusted only over loopback or the encrypted Tailscale tunnel.
@@ -45,6 +46,26 @@ internal object NetworkAccessPolicy {
             (bytes[3].toInt() and 0xff) == 0x5c &&
             (bytes[4].toInt() and 0xff) == 0xa1 &&
             (bytes[5].toInt() and 0xff) == 0xe0
+    }
+
+    /** Returns only live addresses from interfaces accepted by the Tailscale peer policy. */
+    fun tailscaleAddresses(): List<String> {
+        val found = linkedSetOf<String>()
+        runCatching {
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return@runCatching
+            while (interfaces.hasMoreElements()) {
+                val network = interfaces.nextElement()
+                if (!runCatching { network.isUp }.getOrDefault(false)) continue
+                val addresses = network.inetAddresses
+                while (addresses.hasMoreElements()) {
+                    val address = addresses.nextElement()
+                    if (address.isLoopbackAddress) continue
+                    val host = address.hostAddress?.substringBefore('%') ?: continue
+                    if (allowsCleartextPeer(host)) found.add(host)
+                }
+            }
+        }
+        return found.sorted()
     }
 
     private fun isTailscaleIpv4(bytes: ByteArray): Boolean {

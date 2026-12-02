@@ -78,6 +78,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _mcpClientsBusy = false;
   String? _mcpClientsError;
   bool _mcpServerEnabled = false;
+  Map<String, dynamic> _mcpServerStatus = const {};
   bool _mcpServerBusy = false;
   String? _mcpServerError;
 
@@ -539,6 +540,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       final status = await _channel.invokeMapMethod<String, dynamic>('mcpServerStatus');
       if (!mounted || status == null) return;
       setState(() {
+        _mcpServerStatus = status;
         _mcpServerEnabled = status['enabled'] == true;
         _mcpServerError = null;
       });
@@ -557,7 +559,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         {'enabled': enabled},
       );
       if (!mounted || status == null) return;
-      setState(() => _mcpServerEnabled = status['enabled'] == true);
+      setState(() {
+        _mcpServerStatus = status;
+        _mcpServerEnabled = status['enabled'] == true;
+      });
     } on PlatformException catch (error) {
       if (mounted) setState(() => _mcpServerError = error.message ?? 'Could not update the MCP server.');
     } on MissingPluginException {
@@ -1225,6 +1230,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         busy: _mcpClientsBusy,
         error: _mcpClientsError,
         serverEnabled: _mcpServerEnabled,
+        serverAddresses: (_mcpServerStatus['tailscaleAddresses'] as List<dynamic>? ?? const [])
+            .map((address) => address.toString())
+            .where((address) => address.isNotEmpty)
+            .toList(growable: false),
         serverBusy: _mcpServerBusy,
         serverError: _mcpServerError,
         onServerEnabledChanged: _setMcpServerEnabled,
