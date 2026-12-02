@@ -206,12 +206,35 @@ void main() {
 
     await tester.tap(find.text('Storage'));
     await tester.pumpAndSettle();
+    final storageScrollable = find.descendant(
+      of: find.byKey(const PageStorageKey<String>('host-storage')),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(
+      find.text('PocketLink / AI Models'),
+      220,
+      scrollable: storageScrollable,
+    );
+    expect(find.text('PocketLink / AI Models'), findsOneWidget);
+    expect(find.text('Manage AI models in Services'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Device permissions'),
+      220,
+      scrollable: storageScrollable,
+    );
     expect(find.text('Device permissions'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('USB / External Storage'),
+      220,
+      scrollable: storageScrollable,
+    );
     expect(find.text('USB / External Storage'), findsOneWidget);
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Native server password'), findsOneWidget);
+    expect(find.text('Security & Access'), findsOneWidget);
+    expect(find.text('General'), findsOneWidget);
     expect(find.text('test-token'), findsNothing);
     final settingsScrollable = find.descendant(
       of: find.byKey(const PageStorageKey<String>('host-settings')),
@@ -232,6 +255,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('test-token'), findsOneWidget);
     expect(find.text('Device permissions'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Network & Remote Access'),
+      260,
+      scrollable: settingsScrollable,
+    );
+    expect(find.text('Network & Remote Access'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Diagnostics & Logs'),
+      260,
+      scrollable: settingsScrollable,
+    );
+    expect(find.text('Diagnostics & Logs'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('About PocketLink Host'),
+      260,
+      scrollable: settingsScrollable,
+    );
+    expect(find.text('About PocketLink Host'), findsOneWidget);
 
     await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
