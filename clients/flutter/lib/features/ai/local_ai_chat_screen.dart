@@ -443,7 +443,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
           Text('CONNECT A LOCAL MODEL', style: theme.textTheme.labelSmall?.copyWith(
             color: colors.primary, letterSpacing: 1.1, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          Text('Use the OpenAI-compatible API exposed by your local AI app.',
+          Text('Connect to PocketLink Host or another OpenAI-compatible local inference server.',
               style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
           const SizedBox(height: 12),
           TextField(
@@ -452,8 +452,8 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
             autocorrect: false,
             decoration: const InputDecoration(
               labelText: 'API base URL',
-              hintText: 'http://127.0.0.1:4891/v1',
-              helperText: 'Use the address and port shown by your AI app.',
+              hintText: 'http://100.x.y.z:8000/v1',
+              helperText: 'PocketLink Host: use its Tailscale IP and port 8000.',
             ),
           ),
           const SizedBox(height: 10),
@@ -476,8 +476,8 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
             obscureText: true,
             autocorrect: false,
             decoration: const InputDecoration(
-              labelText: 'API key (if required)',
-              hintText: 'Optional for local providers',
+              labelText: 'API key / Host password',
+              hintText: 'PocketLink Host uses its existing server password.',
             ),
           ),
           const SizedBox(height: 12),
@@ -501,7 +501,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          Text('PocketPal AI, Uncensored Local AI and Ollama can be connected when their local API server is enabled. This chat does not execute PocketLink MCP tools.',
+          Text('PocketLink Host runs its loaded GGUF model locally. Other compatible providers can be connected when their API server is enabled. This chat does not execute PocketLink MCP tools.',
               style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
         ],
       ),
@@ -529,7 +529,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
             Text('Your private AI space', style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            Text('Connect an on-device model and chat locally. Your messages are sent to the configured provider, not to PocketLink’s server.',
+            Text('Connect to a model running on this device or on your PocketLink Host. Messages go to the configured endpoint; Host-managed inference stays on the Host.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant)),
             const SizedBox(height: 14),
