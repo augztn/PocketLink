@@ -220,7 +220,7 @@ Do not log passwords, Basic authorization headers, tokens, tunnel URLs, raw priv
 
 Host-side URL downloads use a persistent single-worker queue. The manager records lifecycle events (queued, started, paused, resumed, cancelled, removed, completed, and failed) plus interrupted-job recovery in native diagnostics. Events correlate by job ID and may include byte counters, but deliberately exclude source URLs, filenames, destination paths and exception messages. The queue itself persists detailed progress; diagnostics do not log every progress update.
 
-The queue's Android instrumentation coverage lives in `ServerDownloadManagerIntegrationTest.kt`. It verifies pause/resume with an HTTP Range request and exact byte preservation, active-job recovery after manager/host shutdown, and cancellation without finalizing a partial file. The manager accepts an internal OkHttp `Call.Factory` injection point so these lifecycle tests use a deterministic transport instead of relying on emulator networking. Production construction continues to use the normal OkHttp client with the existing DNS/SSRF validation and redirect restrictions.
+The queue's Android instrumentation coverage lives in `ServerDownloadManagerIntegrationTest.kt`. It verifies pause/resume with an HTTP Range request and exact byte preservation, active-job recovery after manager/host shutdown, cancellation without finalizing a partial file, and restart recovery that refuses to treat an undersized existing destination as completed. The manager accepts an internal OkHttp `Call.Factory` injection point so these lifecycle tests use a deterministic transport instead of relying on emulator networking. Production construction continues to use the normal OkHttp client with the existing DNS/SSRF validation and redirect restrictions.
 
 PocketLink references:
 
@@ -299,7 +299,7 @@ PocketLink is created and developed by **augztn (aka nightx24)**. The project co
 
 ## Download integrity validation
 
-The host download queue compares the staged file length with the expected HTTP response size before finalizing a download. A prematurely truncated response remains a failed job with its partial file available for a later retry; it is never exposed as a completed file. Instrumentation coverage exercises this case with a deterministic fake transport.
+The host download queue compares the staged file length with the expected HTTP response size before finalizing a download. A prematurely truncated response remains a failed job with its partial file available for a later retry; it is never exposed as a completed file. Instrumentation coverage exercises this case with a deterministic fake transport. Restart recovery marks an existing destination complete only when its length exactly matches the persisted expected total; a merely larger-than-last-progress file is never accepted as complete.
 
 
 ### HTTP partial-response validation
