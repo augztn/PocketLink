@@ -168,7 +168,7 @@ void main() {
     expect(find.text('Choose a folder manually'), findsOneWidget);
   });
 
-  testWidgets('Host navigation uses four destinations and a six-card Services dashboard', (tester) async {
+  testWidgets('Host navigation uses three destinations and a seven-card Services dashboard', (tester) async {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -186,24 +186,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Overview'), findsOneWidget);
-    expect(find.text('Setup'), findsOneWidget);
     expect(find.text('Services'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Storage'), findsNothing);
     expect(find.text('Host readiness'), findsOneWidget);
     expect(find.text('Manage storage'), findsOneWidget);
 
-    await tester.tap(find.text('Setup'));
+    await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
-    expect(find.text('Server'), findsOneWidget);
-    expect(find.text('Permissions'), findsOneWidget);
-    expect(find.text('Storage Access'), findsOneWidget);
-    expect(find.text('Remote Access (Optional)'), findsOneWidget);
-    await tester.tap(find.text('User & Security'));
+    expect(find.text('Server Setup'), findsOneWidget);
+    await tester.tap(find.text('Server Setup'));
+    await tester.pumpAndSettle();
+    expect(find.text('Storage & Permissions'), findsOneWidget);
+    expect(find.text('Security & Authentication'), findsOneWidget);
+    expect(find.text('Server Control'), findsOneWidget);
+    expect(find.text('Network & Remote Access'), findsOneWidget);
+    expect(find.text('MCP & Integrations'), findsOneWidget);
+    await tester.tap(find.text('Security & Authentication'));
     await tester.pumpAndSettle();
     expect(find.text('Native server password'), findsOneWidget);
-
-    await tester.tap(find.text('Services'));
+    await tester.tap(find.byTooltip('Back to services'));
     await tester.pumpAndSettle();
     expect(find.text('File Server'), findsOneWidget);
     expect(find.text('Media Library'), findsOneWidget);
@@ -309,7 +311,7 @@ void main() {
     );
   });
 
-  testWidgets('Host four-tab glass dock stays bottom anchored',
+  testWidgets('Host three-tab glass dock stays bottom anchored',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: LocalStorageSetupScreen()),
@@ -320,7 +322,6 @@ void main() {
     expect(dock, findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
     expect(find.text('Overview'), findsOneWidget);
-    expect(find.text('Setup'), findsOneWidget);
     expect(find.text('Services'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Storage'), findsNothing);
