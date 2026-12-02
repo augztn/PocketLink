@@ -11,7 +11,7 @@
 
 The Android native module now contains a transport-independent JSON-RPC dispatcher named McpGateway, registered with read-only tools for device telemetry, redacted media-index status, and local AI runtime status. NativeApiServer exposes the dispatcher only through BridgeService and the pocketlink/saf Flutter MethodChannel method mcpRequest; the Flutter NativeMcpGateway wrapper is an in-process bridge, not a network endpoint. It implements MCP initialize, ping, tools/list, tools/call, and notification handling using protocol version 2025-03-26. Tool definitions carry read-only annotations. The registry rejects duplicate names and refuses write-capable tools until an approval coordinator is supplied. Tool exceptions are returned without leaking stack traces or internal exception messages.
 
-This is the shared protocol/tool layer, not yet a remotely reachable MCP service. The dispatcher is deliberately not mounted on the existing HTTP listener: that listener authenticates with the Host password, and reusing that credential as a remote MCP identity would violate the separate-identity requirement. The Cloudflare Edge Tunnel is also not the OpenAI Secure MCP Tunnel.
+This is the shared protocol/tool layer and internal Flutter bridge, not yet a remotely reachable Streamable HTTP MCP service. The dispatcher is deliberately not mounted on the existing HTTP listener: that listener authenticates with the Host password, and reusing that credential as a remote MCP identity would violate the separate-identity requirement. The Cloudflare Edge Tunnel is also not the OpenAI Secure MCP Tunnel.
 
 ## Security boundary
 
@@ -25,7 +25,7 @@ This is the shared protocol/tool layer, not yet a remotely reachable MCP service
 
 ## Remote Secure MCP Tunnel gate
 
-The OpenAI Secure MCP Tunnel is a transport, not an identity or consent system. Before enabling it in PocketLink, implementation must validate an Android-compatible tunnel-client runtime and define how the remote MCP caller is authenticated and mapped to PocketLink scopes. The existing Cloudflare tunnel must not proxy /mcp by default. No claim of ChatGPT connectivity is made until an end-to-end authenticated tunnel test passes.
+The OpenAI Secure MCP Tunnel is a transport, not an identity or consent system. The official tunnel-client currently documents supported release artifacts for Linux, macOS, and Windows, not Android. It also offers a Go SDK for in-process embedding, but the upstream module currently requires Go 1.26.2 and does not document an Android/mobile build target. A PocketLink Android build therefore needs a separately validated Android Go/NDK embedding strategy (or a supported companion-host arrangement) before this transport can be shipped. Do not download and execute an arbitrary Linux ARM64 binary on Android or assume Android compatibility from ARM64 alone. See the [upstream tunnel-client](https://github.com/openai/tunnel-client) and [Secure MCP Tunnel guide](https://developers.openai.com/api/docs/guides/secure-mcp-tunnels). The existing Cloudflare tunnel must not proxy /mcp by default. The remote tunnel is not implemented or enabled in this branch yet. A tunnel ID and runtime API key are also required at deployment time; they must be supplied through secure local configuration, never committed. No claim of ChatGPT connectivity is made until an end-to-end authenticated tunnel test passes.
 
 ## Planned tool groups
 
