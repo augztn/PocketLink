@@ -21,6 +21,7 @@ import 'widgets/host_quick_actions_card.dart';
 import 'widgets/host_device_intro_card.dart';
 import 'widgets/host_action_feedback_section.dart';
 import 'widgets/host_external_storage_section.dart';
+import 'widgets/host_storage_overview_card.dart';
 import '../../core/widgets/pocketlink_scaffold.dart';
 import '../../core/widgets/feathered_glass_header.dart';
 import '../../core/widgets/liquid_glass_pill.dart';
@@ -67,6 +68,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Map<String, dynamic> _mediaScanStatus = const {};
   List<Map<String, dynamic>> _discoveredVolumes = const [];
   List<Map<String, dynamic>> _aiModels = const [];
+  String _aiModelDirectory = 'PocketLink/AI Models';
   bool _aiModelsBusy = false;
   String? _aiModelsError;
   Map<String, dynamic> _aiRuntime = const {};
@@ -115,6 +117,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           .toList();
       setState(() {
         _aiModels = items;
+        _aiModelDirectory = decoded['directory']?.toString() ?? 'PocketLink/AI Models';
         _aiModelsError = null;
       });
     } on PlatformException catch (error) {
@@ -499,6 +502,14 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
+  Future<void> _copyAiModelsPath() async {
+    await Clipboard.setData(ClipboardData(text: 'Internal storage/$_aiModelDirectory'));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('AI Models folder path copied.'), behavior: SnackBarBehavior.floating),
+    );
+  }
+
   Future<void> _copyBridgeToken() async {
     final token = _token;
     if (token == null || token.isEmpty) return;
@@ -773,6 +784,53 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     super.dispose();
   }
 
+  Widget _hostSettingsLinkCard(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Material(
+      color: colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colors.primaryContainer,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(icon, color: colors.onPrimaryContainer, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 3),
+                    Text(subtitle, style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _selectHostSection(int index) {
     if (_selectedSectionIndex == index) return;
     setState(() => _selectedSectionIndex = index);
@@ -855,8 +913,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final settingsSections = <Widget>[
       const SizedBox(height: 18),
       const HostSetupSectionTitle(
-        title: 'Host preferences',
-        subtitle: 'Configure how this device runs PocketLink Host.',
+        title: 'General',
+        subtitle: 'Configure how PocketLink Host starts and runs on this device.',
       ),
       const SizedBox(height: 10),
       Material(
@@ -883,8 +941,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final securitySections = <Widget>[
       const SizedBox(height: 22),
       const HostSetupSectionTitle(
-        title: 'Server security',
-        subtitle: 'Set the password used by remote clients to connect.',
+        title: 'Security & Access',
+        subtitle: 'Protect Host connections and manage trusted backend access.',
       ),
       const SizedBox(height: 10),
       HostServerPasswordCard(
@@ -897,6 +955,51 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ),
 
         onSave: _saveServerPassword,
+      ),
+    ];
+    final settingsLinks = <Widget>[
+      const SizedBox(height: 24),
+      const HostSetupSectionTitle(
+        title: 'Network & Remote Access',
+        subtitle: 'Cloudflare tunnel controls are grouped under Services → Remote Access.',
+      ),
+      const SizedBox(height: 10),
+      _hostSettingsLinkCard(
+        context,
+        icon: Icons.public_rounded,
+        title: 'Remote access and connection',
+        subtitle: 'Open tunnel configuration, connection mode and tunnel status.',
+        onTap: () => _selectHostSection(1),
+      ),
+      const SizedBox(height: 24),
+      const HostSetupSectionTitle(
+        title: 'Diagnostics & Logs',
+        subtitle: 'Inspect Host errors and export diagnostic information.',
+      ),
+      const SizedBox(height: 10),
+      _hostSettingsLinkCard(
+        context,
+        icon: Icons.article_outlined,
+        title: 'Logs & diagnostics',
+        subtitle: 'View native logs, service diagnostics and troubleshooting details.',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const DiagnosticsScreen()),
+        ),
+      ),
+      const SizedBox(height: 24),
+      const HostSetupSectionTitle(
+        title: 'About PocketLink Host',
+        subtitle: 'Application version, licenses and developer information.',
+      ),
+      const SizedBox(height: 10),
+      _hostSettingsLinkCard(
+        context,
+        icon: Icons.info_outline_rounded,
+        title: 'About PocketLink',
+        subtitle: 'Version, open-source licenses and credits.',
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
+        ),
       ),
     ];
     final permissionSections = <Widget>[
@@ -1050,22 +1153,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             icon: Icons.home_rounded,
             onPressed: widget.onHome ?? () => PocketLinkAppBar.goToDashboard(context),
           ),
-          PocketLinkAppBarAction(
-            label: 'About PocketLink',
-            icon: Icons.info_outline_rounded,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const AboutScreen()),
-            ),
-          ),
-          PocketLinkAppBarAction(
-            label: 'Logs & diagnostics',
-            icon: Icons.article_outlined,
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const DiagnosticsScreen(),
-              ),
-            ),
-          ),
         ],
       ),
 
@@ -1094,6 +1181,14 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             ...feedbackSections,
           ]),
           sectionList(layoutContext, 'host-storage', [
+            HostStorageOverviewCard(
+              internalAccessGranted: internalGranted,
+              modelDirectory: _aiModelDirectory,
+              models: _aiModels,
+              onCopyPath: _copyAiModelsPath,
+              onOpenAiServices: () => _selectHostSection(1),
+            ),
+            const SizedBox(height: 24),
             ...permissionSections,
             HostExternalStorageSection(
               volumes: _discoveredVolumes,
@@ -1111,6 +1206,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             ...settingsSections,
             ...securitySections,
             ...tokenSections,
+            ...settingsLinks,
             ...feedbackSections,
           ]),
         ],
