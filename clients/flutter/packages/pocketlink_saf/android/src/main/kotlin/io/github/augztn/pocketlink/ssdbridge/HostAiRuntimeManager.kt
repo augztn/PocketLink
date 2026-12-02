@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.os.Build
 import java.util.concurrent.Executors
 
 /**
@@ -45,6 +46,9 @@ internal object HostAiRuntimeManager {
     ) {
         executor.execute {
             try {
+                check(Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()) {
+                    "Enable All files access in Host → Storage before loading shared AI models."
+                }
                 check(NativeLlamaRuntime.isAvailable()) {
                     "The llama.cpp runtime library is not available in this build."
                 }
