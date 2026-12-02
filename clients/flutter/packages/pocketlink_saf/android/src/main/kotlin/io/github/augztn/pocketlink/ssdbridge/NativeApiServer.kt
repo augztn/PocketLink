@@ -228,6 +228,32 @@ internal class NativeApiServer(
             if (session.uri == "/api/ai/models" && session.method == Method.GET) {
                 return json(aiModelStore.list()).apply { addHeader("Cache-Control", "no-store") }
             }
+            if (session.uri == "/api/ai/models/import" && session.method == Method.POST) {
+                val upload = requestBodyParser.multipartFile(session)
+                    ?: return bad("A multipart GGUF file upload is required")
+                val (filename, temporaryFile) = upload
+                return try {
+                    val imported = aiModelStore.importModel(temporaryFile, filename)
+                    json(JSONObject().put("ok", true).put("name", imported.name)
+                        .put("size_bytes", imported.length()))
+                } catch (error: ModelAlreadyExistsException) {
+                    jsonError(Response.Status.CONFLICT, error.message ?: "A model with this name already exists")
+                } catch (error: IllegalArgumentException) {
+                    bad(error.message ?: "Invalid GGUF model")
+                } finally {
+                    temporaryFile.delete()
+                }
+            }
+            if (session.uri == "/api/ai/models/download" && session.method == Method.GET) {
+                val filename = query["filename"].orEmpty()
+                val model = try {
+                    aiModelStore.resolveModel(filename)
+                } catch (error: IllegalArgumentException) {
+                    return notFound(error.message ?: "GGUF model not found")
+                }
+                return fileResponseOperations.serveInternalFile(model, session, inline = false)
+                    .apply { addHeader("Cache-Control", "no-store") }
+            }
             if (session.uri == "/api/ai/models/download" && session.method == Method.POST) {
                 val body = requestBodyParser.jsonBody(session)
                     ?: return bad("A JSON GGUF download request is required")
