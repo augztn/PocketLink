@@ -63,7 +63,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
     try {
       if (widget.hostApi != null) {
         _endpointController.text = _hostEndpoint;
-        _modelController.clear();
+        _modelController.text = await _storage.read(key: _hostModelKey) ?? '';
         _apiKeyController.clear();
         _showSettings = false;
       } else {
@@ -107,7 +107,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
     setState(() {
       _useExternalProvider = false;
       _endpointController.text = _hostEndpoint;
-      _modelController.clear();
+      _modelController.text = await _storage.read(key: _hostModelKey) ?? '';
       _apiKeyController.clear();
       _models = [];
       _status = null;
@@ -213,7 +213,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
       if (!_usesHost) {
         await _saveSettings();
       } else {
-        await _storage.write(key: _modelKey, value: _modelController.text.trim());
+        await _storage.write(key: _hostModelKey, value: _modelController.text.trim());
         if (mounted) setState(() => _status = 'Connected to PocketLink Host');
       }
       AppLogger.event('local_ai.models_discovered', category: 'ai',
