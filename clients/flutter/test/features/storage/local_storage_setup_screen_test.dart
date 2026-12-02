@@ -74,6 +74,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final overviewScrollable = find.descendant(
+      of: find.byKey(const PageStorageKey<String>('host-overview')),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Start server on device boot'),
+      240,
+      scrollable: overviewScrollable,
+    );
     expect(find.text('Start server on device boot'), findsOneWidget);
     final toggle = tester.widget<SwitchListTile>(
       find.widgetWithText(SwitchListTile, 'Start server on device boot'),
@@ -165,7 +174,7 @@ void main() {
     expect(find.text('Device'), findsOneWidget);
     expect(find.text('Security'), findsOneWidget);
     expect(find.text('Host PocketLink on this device'), findsOneWidget);
-    expect(find.text('Host status'), findsOneWidget);
+    expect(find.text('Host readiness'), findsOneWidget);
     expect(find.text('Android storage bridge'), findsOneWidget);
     final overviewScrollable = find.descendant(
       of: find.byKey(const PageStorageKey<String>('host-overview')),
