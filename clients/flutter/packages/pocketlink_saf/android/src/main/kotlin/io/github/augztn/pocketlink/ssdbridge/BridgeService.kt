@@ -260,6 +260,8 @@ class BridgeService : Service() {
             Intent.ACTION_MEDIA_REMOVED
         )
 
+        fun isMcpAvailable(): Boolean = activeApiServer != null
+
         fun mcpRequest(request: String): String? {
             val server = activeApiServer ?: return null
             val payload = try {
