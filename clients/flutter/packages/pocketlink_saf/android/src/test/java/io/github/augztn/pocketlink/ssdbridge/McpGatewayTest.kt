@@ -133,9 +133,9 @@ class McpGatewayTest {
         assertFalse(text.contains("/data/user/0"))
     }
 
-    @Test fun rejectsNonFiniteNumericRequestIds() {
+    @Test fun rejectsObjectRequestIds() {
         val response = gateway().handle(JSONObject()
-            .put("jsonrpc", "2.0").put("id", Double.NaN).put("method", "ping"))!!
+            .put("jsonrpc", "2.0").put("id", JSONObject()).put("method", "ping"))!!
         assertEquals(-32600, response.getJSONObject("error").getInt("code"))
     }
 
