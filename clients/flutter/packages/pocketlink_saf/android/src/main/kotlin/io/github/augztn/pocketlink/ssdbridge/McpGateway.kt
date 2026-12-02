@@ -26,46 +26,69 @@ internal class McpGateway(private val tools: List<Tool>) {
         require(tools.all { it.readOnly }) {
             "Only read-only tools may be registered without an approval coordinator"
         }
+        require(tools.all { it.inputSchema.optString("type") == "object" }) {
+            "MCP tool input schemas must describe objects"
+        }
     }
 
     fun handle(request: JSONObject): JSONObject? {
-        if (request.optString("jsonrpc") != "2.0" || !request.has("method") ||
-            request.opt("method") !is String) {
-            return errorResponse(request.opt("id"), -32600, "Invalid Request")
-        }
         val id = request.opt("id")
-        val hasId = request.has("id") && id != JSONObject.NULL
+        val hasId = request.has("id")
+        if (request.optString("jsonrpc") != "2.0" ||
+            request.opt("method") !is String ||
+            (hasId && !isValidId(id))) {
+            return errorResponse(if (hasId && isValidId(id)) id else JSONObject.NULL, -32600, "Invalid Request")
+        }
+
         val method = request.optString("method")
-        if (method.isBlank()) return errorResponse(if (hasId) id else JSONObject.NULL, -32600, "Invalid Request")
+        if (method.isBlank()) {
+            return errorResponse(if (hasId) id else JSONObject.NULL, -32600, "Invalid Request")
+        }
+        if (request.has("params") && request.opt("params") !is JSONObject) {
+            return if (hasId) errorResponse(id, -32600, "Invalid params") else null
+        }
         val params = request.optJSONObject("params") ?: JSONObject()
 
-        if (method == "notifications/initialized" || method.startsWith("notifications/")) return null
+        // A notification never receives a JSON-RPC response.
+        if (!hasId) {
+            if (method.startsWith("notifications/")) return null
+            return null
+        }
+        if (method.startsWith("notifications/")) return null
 
         return when (method) {
-            "initialize" -> success(id, JSONObject()
-                .put("protocolVersion", PROTOCOL_VERSION)
-                .put("capabilities", JSONObject().put("tools", JSONObject().put("listChanged", false)))
-                .put("serverInfo", JSONObject()
-                    .put("name", "pocketlink-mcp")
-                    .put("title", "PocketLink MCP Gateway")
-                    .put("version", SERVER_VERSION)))
+            "initialize" -> initialize(id, params)
             "ping" -> success(id, JSONObject())
             "tools/list" -> success(id, JSONObject().put("tools", toolDefinitions()))
             "tools/call" -> callTool(id, params)
-            else -> errorResponse(if (hasId) id else JSONObject.NULL, -32601, "Method not found")
+            else -> errorResponse(id, -32601, "Method not found")
         }
     }
 
+    private fun initialize(id: Any?, params: JSONObject): JSONObject {
+        val requested = params.optString("protocolVersion", PROTOCOL_VERSION)
+        val negotiated = if (requested in SUPPORTED_PROTOCOL_VERSIONS) requested else PROTOCOL_VERSION
+        return success(id, JSONObject()
+            .put("protocolVersion", negotiated)
+            .put("capabilities", JSONObject().put("tools", JSONObject().put("listChanged", false)))
+            .put("serverInfo", JSONObject()
+                .put("name", "pocketlink-mcp")
+                .put("title", "PocketLink MCP Gateway")
+                .put("version", SERVER_VERSION)))
+    }
+
     private fun callTool(id: Any?, params: JSONObject): JSONObject {
-        val name = params.optString("name")
+        val name = params.opt("name") as? String
+            ?: return errorResponse(id ?: JSONObject.NULL, -32602, "Tool name is required")
         val tool = toolsByName[name]
             ?: return errorResponse(id ?: JSONObject.NULL, -32602, "Unknown tool")
         if (params.has("arguments") && params.opt("arguments") !is JSONObject) {
             return errorResponse(id ?: JSONObject.NULL, -32602, "Tool arguments must be an object")
         }
         val arguments = params.optJSONObject("arguments") ?: JSONObject()
-        if (arguments.length() != 0) {
-            return errorResponse(id ?: JSONObject.NULL, -32602, "This read-only tool does not accept arguments")
+        val validationError = validateObject(arguments, tool.inputSchema, "arguments")
+        if (validationError != null) {
+            return errorResponse(id ?: JSONObject.NULL, -32602, validationError)
         }
         return try {
             val result = tool.handler(arguments)
@@ -73,13 +96,83 @@ internal class McpGateway(private val tools: List<Tool>) {
                 .put("content", JSONArray().put(JSONObject().put("type", "text").put("text", result.toString())))
                 .put("structuredContent", result)
                 .put("isError", false))
-        } catch (error: IllegalArgumentException) {
-            errorResponse(id ?: JSONObject.NULL, -32602, error.message ?: "Invalid tool arguments")
         } catch (_: SecurityException) {
             toolFailure(id, "Permission denied")
         } catch (_: Exception) {
             toolFailure(id, "Tool execution failed")
         }
+    }
+
+    private fun validateObject(value: JSONObject, schema: JSONObject, path: String): String? {
+        val properties = schema.optJSONObject("properties") ?: JSONObject()
+        val required = schema.optJSONArray("required") ?: JSONArray()
+        for (index in 0 until required.length()) {
+            val key = required.optString(index)
+            if (!value.has(key)) return "$path.$key is required"
+        }
+        val allowAdditional = schema.optBoolean("additionalProperties", true)
+        val keys = value.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val propertySchema = properties.optJSONObject(key)
+            if (propertySchema == null) {
+                if (!allowAdditional) return "$path.$key is not allowed"
+                continue
+            }
+            val error = validateValue(value.opt(key), propertySchema, "$path.$key")
+            if (error != null) return error
+        }
+        return null
+    }
+
+    private fun validateValue(value: Any?, schema: JSONObject, path: String): String? {
+        if (value == null || value == JSONObject.NULL) return if (schema.optString("type") == "null") null else "$path must not be null"
+        val type = schema.optString("type")
+        val valid = when (type) {
+            "string" -> value is String
+            "number" -> value is Number
+            "integer" -> value is Number && value.toDouble() % 1.0 == 0.0
+            "boolean" -> value is Boolean
+            "object" -> value is JSONObject
+            "array" -> value is JSONArray
+            "null" -> false
+            else -> true
+        }
+        if (!valid) return "$path must be $type"
+
+        val enumValues = schema.optJSONArray("enum")
+        if (enumValues != null && (0 until enumValues.length()).none { enumValues.opt(it) == value }) {
+            return "$path has an unsupported value"
+        }
+        if (value is String) {
+            if (schema.has("minLength") && value.length < schema.optInt("minLength")) return "$path is too short"
+            if (schema.has("maxLength") && value.length > schema.optInt("maxLength")) return "$path is too long"
+            if (schema.has("pattern")) {
+                val pattern = schema.optString("pattern")
+                if (pattern.length > 256 || !runCatching { Regex(pattern).matches(value) }.getOrDefault(false)) {
+                    return "$path has an invalid format"
+                }
+            }
+        }
+        if (value is Number) {
+            val number = value.toDouble()
+            if (!number.isFinite()) return "$path must be finite"
+            if (schema.has("minimum") && number < schema.optDouble("minimum")) return "$path is below the minimum"
+            if (schema.has("maximum") && number > schema.optDouble("maximum")) return "$path exceeds the maximum"
+        }
+        if (value is JSONObject) {
+            return validateObject(value, schema, path)
+        }
+        if (value is JSONArray) {
+            val itemSchema = schema.optJSONObject("items")
+            if (itemSchema != null) {
+                for (index in 0 until value.length()) {
+                    val error = validateValue(value.opt(index), itemSchema, "$path[$index]")
+                    if (error != null) return error
+                }
+            }
+        }
+        return null
     }
 
     private fun toolFailure(id: Any?, message: String) =
@@ -101,6 +194,9 @@ internal class McpGateway(private val tools: List<Tool>) {
         }
     }
 
+    private fun isValidId(id: Any?): Boolean =
+        id is String || (id is Number && id.toDouble().isFinite()) || id == JSONObject.NULL
+
     private fun success(id: Any?, result: JSONObject) =
         JSONObject().put("jsonrpc", "2.0").put("id", id ?: JSONObject.NULL).put("result", result)
 
@@ -109,7 +205,12 @@ internal class McpGateway(private val tools: List<Tool>) {
             .put("error", JSONObject().put("code", code).put("message", message))
 
     companion object {
-        const val PROTOCOL_VERSION = "2025-03-26"
-        const val SERVER_VERSION = "0.1.0"
+        const val PROTOCOL_VERSION = "2025-06-18"
+        const val SERVER_VERSION = "0.2.0"
+        private val SUPPORTED_PROTOCOL_VERSIONS = setOf(
+            "2025-06-18",
+            "2025-03-26",
+            "2024-11-05"
+        )
     }
 }
