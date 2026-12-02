@@ -106,6 +106,20 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "mcpRequest" -> {
+                val request = call.argument<String>("request")
+                if (request.isNullOrBlank() || request.length > 256 * 1024) {
+                    result.error("INVALID_MCP_REQUEST", "A non-empty MCP JSON-RPC request under 256 KiB is required.", null)
+                } else {
+                    val response = BridgeService.mcpRequest(request)
+                    if (response == null) {
+                        result.error("HOST_UNAVAILABLE", "Start the PocketLink Host service before using its MCP gateway.", null)
+                    } else {
+                        result.success(response)
+                    }
+                }
+            }
+
 
             "discoverMoods" -> {
                 DiscoverBridge.moodAndGenres(
