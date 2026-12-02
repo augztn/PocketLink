@@ -1,0 +1,53 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class McpClientIdentityStoreTest {
+    private class MemoryPersistence : McpClientIdentityStore.Persistence {
+        var value: String? = null
+        override fun read(): String? = value
+        override fun write(value: String) { this.value = value }
+    }
+
+    private fun store(persistence: MemoryPersistence = MemoryPersistence()) =
+        McpClientIdentityStore(persistence) to persistence
+
+    @Test fun pairingRequiresExplicitLocalApprovalAndStoresOnlyVerifier() {
+        val (store, persistence) = store()
+        assertNull(store.pair("ChatGPT", setOf("read"), false))
+        val paired = store.pair("ChatGPT", setOf("read", "sensitive"), true)!!
+        assertTrue(paired.bearerToken.startsWith("plmcp_"))
+        assertEquals(paired.client, store.authenticate(paired.bearerToken))
+        assertFalse(persistence.value.orEmpty().contains(paired.bearerToken))
+        assertTrue(persistence.value.orEmpty().contains("token_digest"))
+    }
+
+    @Test fun rotationInvalidatesOldTokenAndRevocationInvalidatesNewToken() {
+        val (store, _) = store()
+        val paired = store.pair("Desktop", setOf("read"), true)!!
+        assertNull(store.rotate(paired.client.id, false))
+        val rotated = store.rotate(paired.client.id, true)!!
+        assertNull(store.authenticate(paired.bearerToken))
+        assertEquals(paired.client.id, store.authenticate(rotated)?.id)
+        assertTrue(store.revoke(paired.client.id))
+        assertNull(store.authenticate(rotated))
+        assertFalse(store.revoke(paired.client.id))
+    }
+
+    @Test fun rejectsUnknownScopesAndMalformedTokens() {
+        val (store, _) = store()
+        assertNull(store.pair("Client", setOf("root"), true))
+        assertNull(store.authenticate("not-a-token"))
+        assertNull(store.pair("   ", setOf("read"), true))
+    }
+
+    @Test fun persistsClientScopesAndIdentity() {
+        val persistence = MemoryPersistence()
+        val first = McpClientIdentityStore(persistence)
+        val paired = first.pair("Phone", setOf("read", "sensitive"), true)!!
+        val second = McpClientIdentityStore(persistence)
+        assertEquals(paired.client, second.authenticate(paired.bearerToken))
+        assertEquals(paired.client, second.listClients().single())
+    }
+}

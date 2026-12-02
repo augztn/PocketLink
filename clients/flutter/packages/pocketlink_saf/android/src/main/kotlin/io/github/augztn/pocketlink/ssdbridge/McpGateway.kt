@@ -20,7 +20,12 @@ internal class McpGateway(
             .put("additionalProperties", false),
         val readOnly: Boolean = true,
         val handler: (JSONObject) -> JSONObject,
-        val risk: Risk = if (readOnly) Risk.READ_ONLY else Risk.SENSITIVE
+        val risk: Risk = if (readOnly) Risk.READ_ONLY else Risk.SENSITIVE,
+        val requiredScope: String? = when (risk) {
+            Risk.READ_ONLY -> "read"
+            Risk.SENSITIVE -> "sensitive"
+            Risk.DESTRUCTIVE -> "destructive"
+        }
     )
 
     private val toolsByName = tools.associateBy { it.name }
@@ -42,7 +47,11 @@ internal class McpGateway(
     }
 
     /** authenticatedClientId must come from the transport's verified client identity, never request data. */
-    fun handle(request: JSONObject, authenticatedClientId: String? = null): JSONObject? {
+    fun handle(
+        request: JSONObject,
+        authenticatedClientId: String? = null,
+        authenticatedScopes: Set<String> = emptySet()
+    ): JSONObject? {
         val id = request.opt("id")
         val hasId = request.has("id")
         if (request.optString("jsonrpc") != "2.0" ||
@@ -65,7 +74,7 @@ internal class McpGateway(
             "initialize" -> initialize(id, params)
             "ping" -> success(id, JSONObject())
             "tools/list" -> success(id, JSONObject().put("tools", toolDefinitions()))
-            "tools/call" -> callTool(id, params, authenticatedClientId)
+            "tools/call" -> callTool(id, params, authenticatedClientId, authenticatedScopes)
             else -> errorResponse(id, -32601, "Method not found")
         }
     }
@@ -85,7 +94,7 @@ internal class McpGateway(
                 .put("version", SERVER_VERSION)))
     }
 
-    private fun callTool(id: Any?, params: JSONObject, clientId: String?): JSONObject {
+    private fun callTool(id: Any?, params: JSONObject, clientId: String?, scopes: Set<String>): JSONObject {
         val name = params.opt("name") as? String
             ?: return errorResponse(id ?: JSONObject.NULL, -32602, "Tool name is required")
         val tool = toolsByName[name]
@@ -101,6 +110,11 @@ internal class McpGateway(
 
         if (tool.risk != Risk.READ_ONLY) {
             if (clientId.isNullOrBlank()) return toolFailure(id, "Authenticated client identity required")
+            val requiredScope = tool.requiredScope
+            if (requiredScope == null || requiredScope !in scopes ||
+                (tool.risk == Risk.DESTRUCTIVE && "sensitive" !in scopes)) {
+                return toolFailure(id, "Client is not authorized for this tool")
+            }
             val coordinator = approvals ?: return toolFailure(id, "Mutation approvals unavailable")
             val approvalId = params.opt("approvalGrantId") as? String
                 ?: return toolFailure(id, "Explicit approval required")

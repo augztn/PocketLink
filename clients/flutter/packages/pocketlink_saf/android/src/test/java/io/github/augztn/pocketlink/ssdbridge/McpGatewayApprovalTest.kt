@@ -36,7 +36,7 @@ class McpGatewayApprovalTest {
         val coordinator = McpApprovalCoordinator()
         val gateway = gateway(coordinator)
         val grant = coordinator.issueSensitiveApproval("client-a", "export_file", arguments(), true)!!
-        val result = gateway.handle(request("approvalGrantId" to grant.id), "client-a")!!
+        val result = gateway.handle(request("approvalGrantId" to grant.id), "client-a", setOf("sensitive"))!!
             .getJSONObject("result")
         assertFalse(result.getBoolean("isError"))
         assertEquals("f-12", result.getJSONObject("structuredContent").getString("exported"))
@@ -56,8 +56,17 @@ class McpGatewayApprovalTest {
         val withoutDevice = JSONObject().put("jsonrpc", "2.0").put("id", 1).put("method", "tools/call")
             .put("params", JSONObject().put("name", "delete_file").put("arguments", args)
                 .put("approvalGrantId", approval.id))
-        assertTrue(destructive.handle(withoutDevice, "client-a")!!
+        assertTrue(destructive.handle(withoutDevice, "client-a", setOf("sensitive", "destructive"))!!
             .getJSONObject("result").getBoolean("isError"))
+    }
+
+    @Test fun missingScopeBlocksOtherwiseValidApproval() {
+        val coordinator = McpApprovalCoordinator()
+        val gateway = gateway(coordinator)
+        val grant = coordinator.issueSensitiveApproval("client-a", "export_file", arguments(), true)!!
+        val result = gateway.handle(request("approvalGrantId" to grant.id), "client-a", setOf("read"))!!
+            .getJSONObject("result")
+        assertTrue(result.getBoolean("isError"))
     }
 
     @Test fun toolListReflectsRiskAnnotations() {
