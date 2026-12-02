@@ -1,6 +1,6 @@
 # Local AI Chat
 
-PocketLink provides an optional Local AI chat screen from **Explore → Local AI**. It connects to an inference app that exposes an OpenAI-compatible HTTP API; PocketLink does not download GGUF models or run a second inference engine.
+PocketLink provides an optional Local AI chat screen from **Explore → Local AI**. The existing provider connector remains available during the Host-managed migration. The target architecture is Host-owned GGUF downloads, model storage and local inference; the Client connects to the authenticated PocketLink Host API and does not download models or run inference.
 
 ## Supported connection shape
 
@@ -42,6 +42,12 @@ Endpoint and model settings are stored with Flutter Secure Storage. The API key 
 - HTTPS is preferred for remote endpoints. Plain HTTP should be limited to trusted local development/network environments.
 - This chat is a local model interface, not an MCP client. It does not execute PocketLink host actions, access files, or call tools. Use a separate MCP-capable client/model for MCP workflows.
 - Local inference can consume substantial RAM, CPU and battery. On low-memory phones, use a small quantized model and close other heavy apps. PocketLink does not claim a model is suitable until the provider reports it loaded and responds successfully.
+
+## Host-managed runtime migration
+
+The Android Host plugin now contains a pinned `llama.cpp` CMake dependency and a JNI boundary for loading a GGUF file, generating tokens, cancellation and unloading. This is the native runtime foundation only: the Host model catalogue/download manager, runtime lifecycle service, authenticated HTTP/SSE routes and Client-to-Host connection are not yet implemented. Do not treat the provider connector as migrated until those Host APIs are available and device-tested.
+
+The initial native build is CPU-only. Context size is bounded to 256–4096 tokens and generation to 2048 output tokens; these are safety bounds, not a promise that every model within them fits a device. A real model-load preflight must account for available RAM, model metadata, context/KV cache and storage before the Host enables model loading.
 
 ## Implementation
 
