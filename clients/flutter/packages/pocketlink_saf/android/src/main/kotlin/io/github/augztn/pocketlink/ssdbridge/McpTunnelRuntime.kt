@@ -210,7 +210,7 @@ internal class McpTunnelRuntime(
             synchronized(this) {
                 if (workers === pool) workers = null
                 if (pollThread === Thread.currentThread()) pollThread = null
-                if (!running && state !in setOf(STATE_AUTH_FAILED, STATE_TUNNEL_NOT_FOUND)) {
+                if (!running && state !in setOf(STATE_AUTH_FAILED, STATE_TUNNEL_NOT_FOUND, STATE_ERROR)) {
                     state = STATE_STOPPED
                 }
             }
@@ -243,6 +243,7 @@ internal class McpTunnelRuntime(
         received: McpTunnelProtocol.ReceivedCommand,
         credentials: McpTunnelCredentialStore.Credentials
     ) {
+        if (!running || Thread.currentThread().isInterrupted) return
         val command = received.command
         val deadline = command.responseTimeoutMillis?.let {
             val duration = TimeUnit.MILLISECONDS.toNanos(it)
@@ -416,7 +417,7 @@ internal class McpTunnelRuntime(
 
     private fun recordDiagnostic(message: String, category: String) {
         NativeDiagnostics.record(
-            level = if (category in setOf("authorization", "not_found", "unsupported_command")) "WARN" else "INFO",
+            level = if (category in setOf("authorization", "not_found", "unsupported_command", "control_plane_rejected")) "WARN" else "INFO",
             category = "network",
             component = "mcp_tunnel",
             message = message,
@@ -426,7 +427,7 @@ internal class McpTunnelRuntime(
 
     private class TunnelAuthorizationException : IOException("tunnel_authorization_failed")
     private class TunnelNotFoundException : IOException("tunnel_not_found")
-    private class TunnelRejectedException(val status: Int) : IOException("control_plane_rejected_http_$status")
+    private class TunnelRejectedException(val status: Int) : IllegalStateException("control_plane_rejected_http_$status")
 
     companion object {
         private const val PREFS_NAME = "pocketlink_mcp_tunnel"
