@@ -187,6 +187,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Setup'), findsOneWidget);
     expect(find.text('Services'), findsOneWidget);
     expect(find.text('Storage'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
@@ -200,6 +201,14 @@ void main() {
     expect(find.text('Permissions & Access'), findsNothing);
     expect(find.text('External Drives'), findsNothing);
 
+    await tester.tap(find.text('Setup'));
+    await tester.pumpAndSettle();
+    expect(find.text('Server'), findsOneWidget);
+    expect(find.text('Permissions'), findsOneWidget);
+    expect(find.text('Native server password'), findsOneWidget);
+    expect(find.text('Storage Access'), findsOneWidget);
+    expect(find.text('Remote Access (Optional)'), findsOneWidget);
+
     await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
     expect(find.text('Media Services'), findsOneWidget);
@@ -208,12 +217,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('PocketLink / AI Models'), findsOneWidget);
     expect(find.text('Manage AI models in Services'), findsOneWidget);
-    expect(find.text('Permissions & Access'), findsOneWidget);
+    expect(find.text('Permissions & Access'), findsNothing);
     expect(find.text('External Drives'), findsOneWidget);
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('Native server password'), findsOneWidget);
+    expect(find.text('Native server password'), findsNothing);
     expect(find.text('Security & Access'), findsOneWidget);
     expect(find.text('General'), findsOneWidget);
     expect(find.text('test-token'), findsNothing);
@@ -313,7 +322,7 @@ void main() {
     );
   });
 
-  testWidgets('Host four-tab glass dock stays bottom anchored',
+  testWidgets('Host five-tab glass dock stays bottom anchored',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: LocalStorageSetupScreen()),
@@ -324,6 +333,7 @@ void main() {
     expect(dock, findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
     expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Setup'), findsOneWidget);
     expect(find.text('Services'), findsOneWidget);
     expect(find.text('Storage'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
