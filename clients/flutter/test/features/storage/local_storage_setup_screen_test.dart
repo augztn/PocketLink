@@ -235,6 +235,15 @@ void main() {
 
     await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
+    final servicesScrollable = find.descendant(
+      of: find.byKey(const PageStorageKey<String>('host-services')),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(
+      find.text('Remote access'),
+      260,
+      scrollable: servicesScrollable,
+    );
     expect(find.text('Remote access'), findsOneWidget);
     expect(find.text('Cloudflare remote access'), findsOneWidget);
     expect(find.text('Permanent Connect'), findsOneWidget);
