@@ -60,7 +60,8 @@ class NativeApiServerIntegrationTest {
                 "data-view=\\"documents\\"",
                 "data-view=\\"search\\"",
                 "data-view=\\"downloads\\"",
-                "data-view=\\"host\\""
+                "data-view=\\"host\\"",
+                "data-view=\\"modules\\""
             ).forEach { view -> assertTrue("Browser navigation is missing $view", browserPage.second.contains(view)) }
             assertEquals("Auth probe must reject missing credentials", 401, request(port, "/api/auth/check").first)
 
@@ -105,6 +106,16 @@ class NativeApiServerIntegrationTest {
             ).forEach { field ->
                 assertTrue("Module inventory is missing $field", modules.second.contains(field))
             }
+
+            val modulesEvent = request(
+                port,
+                "/api/diagnostics/browser",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP),
+                method = "POST",
+                body = """{"event":"view_modules"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals("Module navigation diagnostics must be allow-listed", 200, modulesEvent.first)
 
             val browserEvent = request(
                 port,
