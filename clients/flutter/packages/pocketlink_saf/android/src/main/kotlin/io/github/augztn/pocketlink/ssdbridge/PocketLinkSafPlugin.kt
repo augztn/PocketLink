@@ -399,19 +399,21 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.error("AI_MODEL_REQUIRED", "Select a GGUF model before loading.", null)
                     return
                 }
-                HostAiRuntimeManager.load(context, filename, contextSize, threads) { outcome ->
-                    outcome.onSuccess(result::success)
-                        .onFailure { error ->
-                            result.error("AI_RUNTIME_LOAD_FAILED", error.message ?: "Could not load the GGUF model.", null)
-                        }
+                HostAiRuntimeManager.load(context, filename, contextSize, threads) { value, error ->
+                    if (error != null) {
+                        result.error("AI_RUNTIME_LOAD_FAILED", error.message ?: "Could not load the GGUF model.", null)
+                    } else {
+                        result.success(value)
+                    }
                 }
             }
             "aiRuntimeUnload" -> {
-                HostAiRuntimeManager.unload { outcome ->
-                    outcome.onSuccess(result::success)
-                        .onFailure { error ->
-                            result.error("AI_RUNTIME_UNLOAD_FAILED", error.message ?: "Could not unload the GGUF model.", null)
-                        }
+                HostAiRuntimeManager.unload { value, error ->
+                    if (error != null) {
+                        result.error("AI_RUNTIME_UNLOAD_FAILED", error.message ?: "Could not unload the GGUF model.", null)
+                    } else {
+                        result.success(value)
+                    }
                 }
             }
             "aiModelImport" -> {
