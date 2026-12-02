@@ -44,7 +44,7 @@ internal class McpClientIdentityStore(
 
     /** Pairing must be called only by a trusted local UI after explicit user approval. */
     fun pair(label: String, scopes: Set<String>, approvedOnDevice: Boolean): PairingResult? = withStoreLock {
-        if (!approvedOnDevice || !isValidLabel(label) || !isValidScopes(scopes)) return null
+        if (!approvedOnDevice || !isValidLabel(label) || !isValidScopes(scopes)) return@withStoreLock null
         val id = UUID.randomUUID().toString()
         val token = newToken()
         val client = Client(id, label.trim(), scopes.toSet(), nowMillis())
@@ -56,7 +56,7 @@ internal class McpClientIdentityStore(
 
     /** Returns identity and granted scopes only; never returns the bearer token. */
     fun authenticate(bearerToken: String): Client? = withStoreLock {
-        if (!bearerToken.startsWith(TOKEN_PREFIX) || bearerToken.length > MAX_TOKEN_LENGTH) return null
+        if (!bearerToken.startsWith(TOKEN_PREFIX) || bearerToken.length > MAX_TOKEN_LENGTH) return@withStoreLock null
         val suppliedDigest = tokenDigest(bearerToken)
         val records = readRecords()
         val keys = records.keys()
