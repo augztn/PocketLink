@@ -21,6 +21,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
   static const _storage = FlutterSecureStorage();
   static const _endpointKey = 'local_ai_endpoint';
   static const _modelKey = 'local_ai_model';
+  static const _hostModelKey = 'local_ai_host_model';
   static const _apiKeyKey = 'local_ai_api_key';
 
   final _endpointController = TextEditingController();
@@ -140,7 +141,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
   Future<void> _saveSettings() async {
     if (_usesHost) {
       try {
-        await _storage.write(key: _modelKey, value: _modelController.text.trim());
+        await _storage.write(key: _hostModelKey, value: _modelController.text.trim());
         if (mounted) setState(() {
           _error = null;
           _status = 'Using the connected PocketLink Host';
