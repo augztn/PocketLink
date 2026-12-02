@@ -1,15 +1,33 @@
 # PocketLink Host dashboard
 
-The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses a persistent, bottom-anchored four-destination Host dock. This navigation is scoped to Host; the main PocketLink Client navigation and mini-player remain owned by the app shell.
+The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses a persistent, bottom-anchored five-destination Host dock. This navigation is scoped to Host; the main PocketLink Client navigation and mini-player remain owned by the app shell.
 
 ## Main navigation
 
 | Destination | Responsibility | Existing implementation |
 | --- | --- | --- |
 | Home | Host identity, service readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
+| Setup | Guided first-run readiness: server lifecycle, Android permissions, native server password, storage access and optional remote-access entry point | Existing service, permission, password, storage and navigation controls composed into one setup page |
 | Services | File service lifecycle, media indexing, Local AI model management and remote access | `HostStorageServiceCard`, `HostMediaScanCard`, `HostAiModelManagerCard`, `HostCloudflareTunnelCard` |
-| Storage | Internal shared-storage access, PocketLink AI model folder inventory, Android permissions, SAF volume selection and removable-volume management | `HostStorageOverviewCard`, `HostDevicePermissionsCard`, `HostExternalStorageSection` |
-| Settings | General startup behavior, Network & Remote Access shortcut, Security & Access, Diagnostics & Logs, About | Existing auto-start switch, `HostServerPasswordCard`, `HostBackendBridgeTokenCard`, diagnostics and About routes |
+| Storage | Internal shared-storage overview, PocketLink AI model folder inventory, SAF volume selection and removable-volume management | `HostStorageOverviewCard`, `HostExternalStorageSection` |
+| Settings | General startup behavior, Network & Remote Access shortcut, Security & Access, Diagnostics & Logs, About | Existing auto-start switch, MCP client/tunnel controls, backend bridge token, diagnostics and About routes |
+
+## Guided Setup
+
+Setup composes existing functional controls; it does not introduce placeholder setup toggles or a second configuration backend.
+
+The order is:
+1. **Server:** existing file-service start/stop controls and readiness gating.
+2. **Permissions:** Android all-files access and the recommended background-activity exemption. Permission state is refreshed from Android; opening Settings is not treated as a grant.
+3. **User & Security:** native server password setup/update. The native API currently supports a password verifier, not a configurable username; do not invent a username field.
+4. **Storage Access:** shared-storage/model-folder overview and removable-volume discovery/SAF access.
+5. **Remote Access (optional):** shortcut to Services → Remote Access. Cloudflare's existing configuration UI remains in one place. Existing Tailscale/private-network behavior is unchanged and is not represented as a new in-app configuration flow.
+   
+Local server operation does not require Cloudflare or Tailscale. Background activity exemption is recommended rather than a hard prerequisite. Server start remains gated by actual storage access/selected-volume availability and the existing native implementation.
+
+The Setup page reuses the same underlying state and callbacks as the operational sections. Password, permission and Cloudflare configuration controls are not duplicated across destinations.
+
+## Services responsibilities
 
 The Services page groups capabilities by responsibility:
 - **File Services:** start/stop the existing native storage service.
@@ -18,24 +36,22 @@ The Services page groups capabilities by responsibility:
 - **Remote Access:** configure and operate the optional Cloudflare tunnel. Tailscale/private-network behavior remains unchanged.
 - **Integrations:** the backend bridge remains represented by its existing credential control under Settings > Security; no unsupported integration controls are fabricated.
 
-Cloudflare configuration is placed inside Services > Remote Access rather than consuming a separate bottom-navigation destination. This keeps the main navigation to four sections while retaining the existing Cloudflare configuration and lifecycle behavior.
-
 ## Storage responsibilities
 
-Storage is the single destination for physical and logical storage access:
-- **Internal storage:** current Android all-files access status and the shared-storage PocketLink model folder.
-- **PocketLink / AI Models:** actual GGUF inventory count, GGUF verification count and summed file size from the native model store. The folder path can be copied; model download/import/export/load actions remain in Services > Local AI.
-- **Permissions & Access:** Android all-files access, background activity recommendation and SAF grants.
+Storage is the single destination for physical and logical storage management:
+- **Internal storage:** current Android all-files access state and the shared-storage PocketLink model folder.
+- **PocketLink / AI Models:** actual GGUF inventory count, GGUF verification count and summed file size from the native model store. The folder path can be copied; model download/import/export/load actions remain in Services → Local AI.
 - **External Drives:** discovered removable volumes, access mode, selected-volume status and manual folder selection.
 
-The full `StorageBrowserScreen` is a connected-server browser, not a local Host file manager. Host-local arbitrary file browsing, file rename/delete operations and a total-device storage capacity meter are not implemented by this screen and must not be presented as available. The Storage overview does not invent capacity values.
+The Setup destination surfaces the storage readiness step and removable-drive approval controls for first-run convenience; Storage remains the operational destination for ongoing volume management. The full `StorageBrowserScreen` is a connected-server browser, not a local Host file manager. Host-local arbitrary file browsing, file rename/delete operations and a total-device storage capacity meter are not implemented by this screen and must not be presented as available. The Storage overview does not invent capacity values.
 
 ## Settings responsibilities
 
 The Settings destination is organized into:
 - **General:** automatic Host startup on device boot.
-- **Network & Remote Access:** a shortcut to Services > Remote Access, where the existing Cloudflare configuration and tunnel lifecycle controls live. It is not a second configuration surface.
-- **Security & Access:** native server password and backend bridge token.
+- **Network & Remote Access:** a shortcut to Services → Remote Access, where the existing Cloudflare configuration and tunnel lifecycle controls live.
+- **Security & Access:** MCP client pairing/tokens and MCP tunnel controls; native server password setup is centralized in Setup.
+- **Backend bridge:** existing backend bridge token control.
 - **Diagnostics & Logs:** opens the existing diagnostics screen.
 - **About PocketLink Host:** opens the existing About and license information.
 
@@ -43,10 +59,10 @@ No duplicate network preferences are exposed without a persisted native configur
 
 ## Navigation and behavior constraints
 
-- Four bottom destinations, in this order: Home, Services, Storage, Settings.
-- The dock remains visible on the four root sections, except while the keyboard is open.
-- PageView swiping and destination taps select the same four sections. Each page uses a stable PageStorageKey so its scroll position is retained while switching sections.
-- Home quick actions route to Storage and Settings using the four-section indices.
+- Five bottom destinations, in this order: Home, Setup, Services, Storage, Settings.
+- The dock remains visible on the five root sections, except while the keyboard is open.
+- PageView swiping and destination taps select the same five sections. Each page uses a stable PageStorageKey so its scroll position is retained while switching sections.
+- Home quick actions route to Storage and Settings using the five-section indices.
 - Preserve existing Android storage permissions, SAF grants, removable-volume IDs, media indexing and storage service start/stop behavior.
 - Preserve the server password and backend bridge-token flows.
 - Keep Cloudflare optional. Do not change existing Tailscale/private-network behavior or connection defaults.
