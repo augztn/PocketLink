@@ -30,8 +30,8 @@ void main() {
       'id': 7,
       'method': 'tools/list',
     });
-    expect(response['id'], 7);
-    expect(response['result']['tools'], isEmpty);
+    expect(response!['id'], 7);
+    expect(response!['result']['tools'], isEmpty);
   });
 
   test('rejects oversized requests before platform dispatch', () async {
