@@ -263,5 +263,14 @@ class BridgeService : Service() {
         fun mediaIndexStatus(): String? = activeApiServer?.mediaIndexStatus()
 
         fun refreshMediaIndex(): String? = activeApiServer?.refreshMediaIndex()
+        
+        fun enqueueAiModelDownload(url: String, filename: String): Map<String, Any?>? {
+            val job = activeApiServer?.enqueueAiModelDownload(url, filename) ?: return null
+            return mapOf(
+                "id" to job.optString("id"),
+                "file_name" to job.optString("file_name"),
+                "status" to job.optString("status")
+            )
+        }
     }
 }

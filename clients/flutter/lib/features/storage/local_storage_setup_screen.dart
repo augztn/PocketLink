@@ -168,6 +168,89 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
+  Future<void> _downloadAiModel() async {
+    final urlController = TextEditingController();
+    final filenameController = TextEditingController(text: 'model.gguf');
+    final values = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Download GGUF model'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: urlController,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: 'HTTPS model URL',
+                hintText: 'https://…/model.gguf',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: filenameController,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: 'Save filename',
+                hintText: 'model.gguf',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop({
+              'url': urlController.text.trim(),
+              'filename': filenameController.text.trim(),
+            }),
+            child: const Text('Queue download'),
+          ),
+        ],
+      ),
+    );
+    urlController.dispose();
+    filenameController.dispose();
+    if (values == null) return;
+
+    final url = values['url'] ?? '';
+    final filename = values['filename'] ?? '';
+    if (!url.startsWith('https://') || !filename.toLowerCase().endsWith('.gguf')) {
+      setState(() => _aiModelsError = 'Enter an HTTPS model URL and a filename ending in .gguf.');
+      return;
+    }
+    if (_aiModelsBusy) return;
+    setState(() { _aiModelsBusy = true; _aiModelsError = null; });
+    try {
+      final job = await _channel.invokeMapMethod<String, dynamic>(
+        'aiModelDownload',
+        {'url': url, 'filename': filename},
+      );
+      if (job == null) {
+        throw PlatformException(
+          code: 'AI_MODEL_DOWNLOAD_FAILED',
+          message: 'The Host did not accept the download request.',
+        );
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Queued Host download: ${job['file_name'] ?? filename}. Refresh the list when it finishes.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not queue the Host model download.');
+    } finally {
+      if (mounted) setState(() => _aiModelsBusy = false);
+    }
+  }
+
   Future<void> _importAiModel() async {
     if (_aiModelsBusy) return;
     setState(() { _aiModelsBusy = true; _aiModelsError = null; });
@@ -839,6 +922,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         error: _aiModelsError,
         onRefresh: _refreshAiModels,
         onImport: _importAiModel,
+        onDownload: _downloadAiModel,
         onExport: _exportAiModel,
         onLoad: _loadAiModel,
         onUnload: _unloadAiModel,

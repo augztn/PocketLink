@@ -26,7 +26,7 @@ Uncensored Local AI documents `http://127.0.0.1:4891/v1` as its local API base U
 ### PocketLink Host
 
 1. On the Host device, open Host → Services → Local AI Models.
-2. Import a `.gguf` file or download one through the Host model manager.
+2. Import a `.gguf` file or use **Download URL** to queue an HTTPS model download directly on the Host.
 3. Select the model and load it. Wait for the Host to report the model as loaded.
 4. On the Client, open Explore → Local AI. PocketLink automatically reuses the active authenticated Host connection and discovers its loaded model.
 5. Start chatting. The Client sends requests to the Host; it does not download the GGUF file or run inference locally.
@@ -56,7 +56,7 @@ Endpoint and model settings are stored with Flutter Secure Storage. The API key 
 
 The Android Host plugin contains a pinned `llama.cpp` CMake dependency and JNI runtime for loading a GGUF model, formatting prompts with the model's embedded chat template, generating tokens, cancellation and unloading. The Host stores shared models in `Internal storage/PocketLink/AI Models`. Its authenticated model-management endpoints are `GET /api/ai/models`, `POST /api/ai/models/import`, `GET /api/ai/models/download?filename=...`, and HTTPS-only `POST /api/ai/models/download`. Imports are staged, checked for GGUF magic, and never overwrite an existing model; exports stream original bytes without moving the source file.
 
-The Host Services screen provides model inventory, Android document-picker import, Save As export, and load/unload controls. Before loading, PocketLink parses GGUF architecture and attention metadata, estimates the model file working set plus KV cache and runtime overhead, checks Android's available-memory and low-memory signals, and rejects loads that exceed 75% of currently available memory. This is a conservative estimate, not a guarantee against Android process termination. Current defaults are a 1024-token context and two CPU threads.
+The Host Services screen provides model inventory, HTTPS URL downloads through the persistent Host download queue, Android document-picker import, Save As export, and load/unload controls. Before loading, PocketLink parses GGUF architecture and attention metadata, estimates the model file working set plus KV cache and runtime overhead, checks Android's available-memory and low-memory signals, and rejects loads that exceed 75% of currently available memory. This is a conservative estimate, not a guarantee against Android process termination. Current defaults are a 1024-token context and two CPU threads.
 
 The Host also exposes authenticated OpenAI-compatible `GET /v1/models` and `POST /v1/chat/completions` endpoints, including SSE streaming and non-streaming text responses. The existing Host password can be supplied as the Client's Bearer API key. The Client can therefore connect directly to the Host without downloading the GGUF file or running inference locally. When opened from Explore, the Local AI screen automatically reuses the already-connected Host session. Third-party providers remain manually configurable. The native runtime is CPU-only; GPU acceleration and physical-device validation remain outstanding.
 ## Implementation

@@ -416,6 +416,24 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     }
                 }
             }
+            "aiModelDownload" -> {
+                try {
+                    requireAiModelStorageAccess()
+                    val url = call.argument<String>("url").orEmpty()
+                    val filename = call.argument<String>("filename").orEmpty()
+                    require(url.startsWith("https://", ignoreCase = true)) {
+                        "GGUF model downloads must use HTTPS."
+                    }
+                    require(filename.isNotBlank()) { "A GGUF filename is required." }
+                    val job = BridgeService.enqueueAiModelDownload(url, filename)
+                        ?: throw IllegalStateException(
+                            "Start the Host service and configure its server password before downloading models."
+                        )
+                    result.success(job)
+                } catch (error: Exception) {
+                    result.error("AI_MODEL_DOWNLOAD_FAILED", error.message ?: "Could not queue the GGUF download.", null)
+                }
+            }
             "aiModelImport" -> {
                 try {
                     requireAiModelStorageAccess()

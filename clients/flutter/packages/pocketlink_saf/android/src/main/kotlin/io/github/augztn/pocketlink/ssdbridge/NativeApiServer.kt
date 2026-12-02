@@ -364,6 +364,21 @@ internal class NativeApiServer(
         return mediaIndex.status().toString()
     }
 
+    fun enqueueAiModelDownload(rawUrl: String, rawFilename: String): JSONObject {
+        val url = rawUrl.trim()
+        require(url.startsWith("https://", ignoreCase = true)) {
+            "GGUF model downloads must use HTTPS."
+        }
+        val filename = aiModelStore.validateModelFileName(rawFilename.trim())
+        aiModelStore.ensureDirectory()
+        return serverDownloads.enqueue(
+            url,
+            HostAiModelStore.DIRECTORY_RELATIVE_PATH,
+            filename,
+            requireHttps = true
+        )
+    }
+
     override fun serve(session: IHTTPSession): Response {
         // The native listener is cleartext HTTP. Trust only loopback or peers
         // arriving through Tailscale's encrypted WireGuard address ranges.
@@ -440,22 +455,12 @@ internal class NativeApiServer(
             if (session.uri == "/api/ai/models/download" && session.method == Method.POST) {
                 val body = requestBodyParser.jsonBody(session)
                     ?: return bad("A JSON GGUF download request is required")
-                val url = body.optString("url").trim()
-                if (!url.startsWith("https://", ignoreCase = true)) {
-                    return bad("GGUF model downloads must use HTTPS")
-                }
-                val filename = try {
-                    aiModelStore.validateModelFileName(body.optString("filename").trim())
+                val job = try {
+                    enqueueAiModelDownload(body.optString("url"), body.optString("filename"))
                 } catch (error: IllegalArgumentException) {
-                    return bad(error.message ?: "A valid GGUF filename is required")
+                    return bad(error.message ?: "A valid HTTPS GGUF download request is required")
                 }
-                aiModelStore.ensureDirectory()
-                return json(serverDownloads.enqueue(
-                    url,
-                    HostAiModelStore.DIRECTORY_RELATIVE_PATH,
-                    filename,
-                    requireHttps = true
-                )).apply { addHeader("Cache-Control", "no-store") }
+                return json(job).apply { addHeader("Cache-Control", "no-store") }
             }
             serverDownloadRoutes.serve(session)?.let { return it }
             if (session.uri.startsWith("/api/index/")) {

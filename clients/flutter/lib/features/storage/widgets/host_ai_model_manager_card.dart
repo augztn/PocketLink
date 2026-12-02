@@ -8,6 +8,7 @@ class HostAiModelManagerCard extends StatelessWidget {
     required this.error,
     required this.onRefresh,
     required this.onImport,
+    required this.onDownload,
     required this.onExport,
     required this.onLoad,
     required this.onUnload,
@@ -20,6 +21,7 @@ class HostAiModelManagerCard extends StatelessWidget {
   final String? error;
   final VoidCallback onRefresh;
   final VoidCallback onImport;
+  final VoidCallback onDownload;
   final ValueChanged<String> onExport;
   final ValueChanged<String> onLoad;
   final VoidCallback onUnload;
@@ -205,23 +207,38 @@ class HostAiModelManagerCard extends StatelessWidget {
             Text(error!, style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
           ],
           const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: busy ? null : onImport,
-              icon: busy
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.file_download_outlined),
-              label: Text(busy ? 'Working…' : 'Import GGUF model'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: busy ? null : onDownload,
+                  icon: const Icon(Icons.cloud_download_outlined),
+                  label: const Text('Download URL'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: busy ? null : onImport,
+                  icon: busy
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.file_download_outlined),
+                  label: Text(busy ? 'Working…' : 'Import GGUF'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 7),
           Text(
-            'Imports are validated and never overwrite an existing model. Export saves a separate copy; the original stays in this folder.',
+            'Host downloads use HTTPS. Refresh the list after a download completes; only validated GGUF files can be loaded. Imports never overwrite existing models, and exports save separate copies.',
             style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.35),
           ),
         ],
