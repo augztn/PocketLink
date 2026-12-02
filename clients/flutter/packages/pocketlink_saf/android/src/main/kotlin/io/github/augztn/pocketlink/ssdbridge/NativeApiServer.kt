@@ -137,6 +137,9 @@ internal class NativeApiServer(
             notFound = ::notFound
         )
     }
+    private val mcpApprovalCoordinator by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        McpApprovalCoordinator()
+    }
     private val mcpGateway by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         McpGateway(listOf(
             McpGateway.Tool(
@@ -174,7 +177,7 @@ internal class NativeApiServer(
                         .put("low_memory", runtime["low_memory"])
                 }
             )
-        ), audit = { event ->
+        ), approvals = mcpApprovalCoordinator, audit = { event ->
             NativeDiagnostics.record(
                 level = if (event.outcome == "succeeded") "INFO" else "WARN",
                 category = "security",
@@ -208,6 +211,11 @@ internal class NativeApiServer(
         clientId: String,
         scopes: Set<String>
     ): JSONObject? = mcpGateway.handle(request, clientId, scopes)
+
+    fun revokeMcpClient(clientId: String): Boolean {
+        mcpApprovalCoordinator.revokeClient(clientId)
+        return mcpClientIdentityStore.revoke(clientId)
+    }
 
     private fun handleMcpHttpRequest(session: IHTTPSession): Response {
         if (!McpHttpEndpoint.originAllowed(session.headers["origin"])) {
