@@ -43,6 +43,21 @@ class McpGatewayTest {
         assertEquals(-32602, response.getJSONObject("error").getInt("code"))
     }
 
+    @Test fun rejectsUnexpectedToolArguments() {
+        val response = gateway().handle(JSONObject()
+            .put("jsonrpc", "2.0").put("id", 5).put("method", "tools/call")
+            .put("params", JSONObject()
+                .put("name", "get_device_status")
+                .put("arguments", JSONObject().put("path", "/"))))!!
+        assertEquals(-32602, response.getJSONObject("error").getInt("code"))
+    }
+
+    @Test fun rejectsInvalidJsonRpcVersion() {
+        val response = gateway().handle(JSONObject()
+            .put("jsonrpc", "1.0").put("id", 6).put("method", "ping"))!!
+        assertEquals(-32600, response.getJSONObject("error").getInt("code"))
+    }
+
     @Test fun notificationsDoNotReturnAResponse() {
         assertNull(gateway().handle(JSONObject()
             .put("jsonrpc", "2.0").put("method", "notifications/initialized")))
