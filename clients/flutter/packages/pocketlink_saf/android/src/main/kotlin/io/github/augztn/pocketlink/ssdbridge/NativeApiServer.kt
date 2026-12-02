@@ -190,8 +190,51 @@ internal class NativeApiServer(
         })
     }
 
-    /** Internal Flutter bridge entry point. Transport authentication is handled before this method. */
+    private val mcpHttpEndpoint by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        McpHttpEndpoint(McpBearerAuthenticator(McpClientIdentityStore(context))) { request, principal ->
+            mcpGateway.handle(request, principal.clientId, principal.scopes)
+        }
+    }
+
+    /** In-process Flutter bridge; this entry point exposes only the read-only tool registry. */
     fun handleMcpRequest(request: JSONObject): JSONObject? = mcpGateway.handle(request)
+
+    private fun handleMcpHttpRequest(session: IHTTPSession): Response {
+        if (session.method != Method.POST) {
+            return newFixedLengthResponse(
+                Response.Status.METHOD_NOT_ALLOWED,
+                "application/json; charset=utf-8",
+                JSONObject().put("detail", "MCP accepts POST requests only").toString()
+            ).apply { addHeader("Allow", "POST") }
+        }
+        val contentType = session.headers["content-type"].orEmpty()
+        if (!contentType.startsWith("application/json", ignoreCase = true)) {
+            return newFixedLengthResponse(
+                Response.Status.UNSUPPORTED_MEDIA_TYPE,
+                "application/json; charset=utf-8",
+                JSONObject().put("detail", "MCP requests must use application/json").toString()
+            )
+        }
+        val body = requestBodyParser.jsonBody(
+            session,
+            McpHttpEndpoint.MAX_REQUEST_CHARS.toLong()
+        ) ?: return newFixedLengthResponse(
+            Response.Status.BAD_REQUEST,
+            "application/json; charset=utf-8",
+            JSONObject().put("detail", "Invalid or oversized MCP JSON-RPC request").toString()
+        )
+
+        val result = mcpHttpEndpoint.handle(session.headers["authorization"], body.toString())
+        val status = Response.Status.lookup(result.statusCode) ?: Response.Status.INTERNAL_ERROR
+        val response = newFixedLengthResponse(
+            status,
+            "application/json; charset=utf-8",
+            result.body?.toString().orEmpty()
+        )
+        response.addHeader("Cache-Control", "no-store")
+        response.addHeader("X-Content-Type-Options", "nosniff")
+        return response
+    }
 
     private val mediaIndexRoutes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         MediaIndexApiRoutes(
@@ -446,6 +489,9 @@ internal class NativeApiServer(
         }
         if (session.uri == "/health" && session.method == Method.GET) {
             return json(JSONObject().put("status", "ok").put("service", "pocketlink-native"))
+        }
+        if (session.uri == "/mcp") {
+            return handleMcpHttpRequest(session)
         }
         // The browser shell is public so a client can reach the login form.
         // Every API and file operation remains behind the existing password verifier.
