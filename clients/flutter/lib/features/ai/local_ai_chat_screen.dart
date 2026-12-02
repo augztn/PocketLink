@@ -52,6 +52,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
       _endpointController.text = await _storage.read(key: _endpointKey) ?? '';
       _modelController.text = await _storage.read(key: _modelKey) ?? '';
       _apiKeyController.text = await _storage.read(key: _apiKeyKey) ?? '';
+      _showSettings = _endpointController.text.isEmpty;
     } catch (error) {
       _error = 'Could not read the saved local AI settings.';
       AppLogger.warning('Local AI settings could not be loaded',
