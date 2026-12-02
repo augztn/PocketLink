@@ -491,7 +491,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
             keyboardType: TextInputType.url,
             autocorrect: false,
             readOnly: widget.hostApi != null,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: widget.hostApi != null ? 'Connected Host API' : 'API base URL',
               hintText: 'http://100.x.y.z:8000/v1',
               helperText: widget.hostApi != null
