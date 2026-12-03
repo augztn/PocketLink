@@ -192,8 +192,9 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
       _error = null;
       _status = 'Connecting…';
     });
+    final client = _client();
     try {
-      final response = await _client().get('$endpoint/models');
+      final response = await client.get('$endpoint/models');
       final data = response.data;
       final entries = data is Map ? data['data'] : null;
       final models = entries is List
@@ -235,6 +236,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
             : 'The provider did not return a compatible model list.';
       });
     } finally {
+      client.close(force: true);
       if (mounted) setState(() => _checking = false);
     }
   }
@@ -258,8 +260,15 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
       _error = null;
     });
     _scrollToBottom();
+    AppLogger.event('local_ai.message_send_started', category: 'ai',
+        component: 'local_ai_chat', fields: {
+          'model_id': model,
+          'message_length': prompt.length,
+          'history_count': _messages.length,
+        });
+    final client = _client();
     try {
-      final response = await _client().post(
+      final response = await client.post(
         '$endpoint/chat/completions',
         options: Options(responseType: ResponseType.stream),
         data: {
@@ -294,6 +303,17 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
         final payload = line.substring(5).trim();
         if (payload.isEmpty || payload == '[DONE]') continue;
         final event = jsonDecode(payload);
+        if (event is Map && event['error'] != null) {
+          final serverError = event['error'];
+          final detail = serverError is Map
+              ? serverError['message']?.toString()
+              : serverError.toString();
+          throw FormatException(
+            detail == null || detail.isEmpty
+                ? 'The Host reported a local inference error.'
+                : detail,
+          );
+        }
         final choices = event is Map ? event['choices'] : null;
         final first = choices is List && choices.isNotEmpty ? choices.first : null;
         final delta = first is Map ? first['delta'] : null;
@@ -317,10 +337,14 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
       AppLogger.event('local_ai.response_received', category: 'ai',
           component: 'local_ai_chat');
     } on DioException catch (error) {
+      final statusCode = error.response?.statusCode ?? 0;
+      final detail = statusCode == 401
+          ? 'Authentication failed. Check the Host connection or API key.'
+          : await _responseErrorMessage(error.response?.data) ??
+              (statusCode == 409
+                  ? 'The Host model is not ready. Load a GGUF model in Host → Local AI, then retry.'
+                  : 'The model request failed. Check the Host runtime and retry.');
       if (mounted) {
-        final detail = error.response?.statusCode == 401
-            ? 'Authentication failed. Check the API key.'
-            : 'The model request failed. Check that the selected model is loaded and the provider is running.';
         setState(() {
           _discardEmptyAssistantDraft();
           _error = detail;
@@ -328,16 +352,54 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
       }
       AppLogger.warning('Local AI request failed',
           category: 'ai', component: 'local_ai_chat',
-          fields: {'status_code': error.response?.statusCode ?? 0});
+          fields: {'status_code': statusCode, 'error_type': error.type.name});
     } catch (error) {
       if (mounted) setState(() {
         _discardEmptyAssistantDraft();
-        _error = 'The provider returned an invalid chat response.';
+        _error = error is FormatException
+            ? error.message
+            : 'The provider returned an invalid chat response.';
       });
+      AppLogger.warning('Local AI response could not be processed',
+          category: 'ai', component: 'local_ai_chat',
+          fields: {'error_type': error.runtimeType.toString()});
     } finally {
+      client.close(force: true);
       if (mounted) setState(() => _sending = false);
       _scrollToBottom();
     }
+  }
+
+  Future<String?> _responseErrorMessage(Object? data) async {
+    Object? payload = data;
+    if (data is ResponseBody) {
+      try {
+        payload = await data.stream
+            .cast<List<int>>()
+            .transform(utf8.decoder)
+            .join();
+      } catch (_) {
+        return null;
+      }
+    }
+    if (payload is String) {
+      try {
+        payload = jsonDecode(payload);
+      } catch (_) {
+        return payload.trim().isEmpty ? null : payload.trim();
+      }
+    }
+    if (payload is Map) {
+      final detail = payload['detail'] ?? payload['message'];
+      if (detail != null && detail.toString().trim().isNotEmpty) {
+        return detail.toString().trim();
+      }
+      final error = payload['error'];
+      if (error is Map && error['message'] != null) {
+        return error['message'].toString();
+      }
+    }
+    return null;
   }
 
   void _discardEmptyAssistantDraft() {
