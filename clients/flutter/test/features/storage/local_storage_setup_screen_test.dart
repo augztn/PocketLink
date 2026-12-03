@@ -462,4 +462,90 @@ void main() {
     },
   );
 }
+  testWidgets(
+    'Local AI runtime settings are persisted before model loading',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      var savedContextSize = 1024;
+      var savedThreads = 2;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'status':
+            return <String, Object?>{
+              'running': true,
+              'apiRunning': true,
+              'bridgeRunning': true,
+              'internalStorageGranted': true,
+              'backgroundAccessGranted': true,
+              'serverPasswordConfigured': true,
+              'discoveredVolumes': <Object?>[],
+            };
+          case 'token':
+            return 'test-token';
+          case 'getAutoStartOnBoot':
+            return false;
+          case 'cloudflareGetConfig':
+            return <String, Object?>{};
+          case 'cloudflareGetStatus':
+            return <String, Object?>{'state': 'STOPPED'};
+          case 'mediaIndexStatus':
+            return jsonEncode({'state': 'idle'});
+          case 'mediaIndexSettings':
+            return jsonEncode({
+              'enabled': true,
+              'interval_minutes': 60,
+              'scan_on_startup': true,
+              'scan_on_storage_change': true,
+            });
+          case 'aiModelsList':
+            return jsonEncode({'items': <Object?>[]});
+          case 'aiRuntimeStatus':
+            return <String, Object?>{'available': true, 'loaded': false};
+          case 'aiRuntimeSettings':
+            return <String, Object?>{
+              'contextSize': savedContextSize,
+              'threads': savedThreads,
+              'maxThreads': 4,
+            };
+          case 'aiRuntimeSaveSettings':
+            final args = Map<String, Object?>.from(call.arguments as Map);
+            savedContextSize = args['contextSize']! as int;
+            savedThreads = args['threads']! as int;
+            return <String, Object?>{
+              'contextSize': savedContextSize,
+              'threads': savedThreads,
+              'maxThreads': 4,
+            };
+          default:
+            return null;
+        }
+      });
+
+      await tester.pumpWidget(
+        const MaterialApp(home: LocalStorageSetupScreen()),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Modules'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Local AI'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Runtime settings'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('1024 tokens'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2048 tokens').last);
+      await tester.pumpAndSettle();
+
+      expect(savedContextSize, 2048);
+      expect(savedThreads, 2);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
 }
