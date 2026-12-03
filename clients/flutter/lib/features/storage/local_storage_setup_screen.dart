@@ -840,7 +840,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ),
     );
     labelController.dispose();
-    if (values == null) return;
+    if (!mounted || values == null) return;
     final label = values['label'] as String? ?? '';
     final selectedScopes = (values['scopes'] as List<dynamic>? ?? const []).cast<String>();
     if (label.isEmpty || selectedScopes.isEmpty) {
