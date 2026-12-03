@@ -91,7 +91,7 @@ void main() {
     );
     expect(highlight.decoration, isA<BoxDecoration>());
     expect(
-      (highlight.decoration! as BoxDecoration).color,
+      (highlight.decoration! as BoxDecoration).border,
       isNotNull,
     );
   });

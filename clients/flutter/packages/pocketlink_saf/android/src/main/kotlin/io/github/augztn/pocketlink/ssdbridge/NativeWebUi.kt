@@ -12,7 +12,7 @@ internal object NativeWebUi {
             HTML
         ).apply {
             addHeader("Cache-Control", "no-store")
-            addHeader("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob: https://*.ytimg.com https://*.googleusercontent.com https://*.ggpht.com; media-src 'self' blob: https:; frame-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'")
+            addHeader("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob: https://*.ytimg.com https://*.googleusercontent.com https://*.ggpht.com; media-src 'self' blob:; frame-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'")
             addHeader("X-Content-Type-Options", "nosniff")
             addHeader("Referrer-Policy", "no-referrer")
             addHeader("X-Frame-Options", "DENY")
@@ -206,7 +206,7 @@ body.has-player .content{padding-bottom:125px}
 var credential=null,currentPath='',currentVolume='internal',volumes=[],allItems=[],previewUrl=null;
 var $=function(id){return document.getElementById(id)};
 var loginView=$('loginView'),appView=$('appView');
-var playerAudio=$('globalAudio'),playerQueue=[],playerIndex=-1,playerTrack=null,playerResolveGeneration=0,localMusicQueue=[],discoverContinuation='',discoverFeedGeneration=0;
+var playerAudio=$('globalAudio'),playerQueue=[],playerIndex=-1,playerTrack=null,playerResolveGeneration=0,localMusicQueue=[],discoverContinuation='',discoverFeedGeneration=0;var playerSeeking=false;
 var localAiMessages=[],localAiModel='local',localAiAbort=null,localAiBusy=false;
 function authHeaders(extra){var h=extra||{};if(credential)h.Authorization='Basic '+credential;return h}
 function api(url,options){options=options||{};options.headers=authHeaders(options.headers||{});return fetch(url,options).then(function(r){if(r.status===401){credential=null;showLogin('Your session expired. Sign in again.');throw new Error('Unauthorized')}if(!r.ok)return r.json().catch(function(){return {detail:'Request failed'}}).then(function(x){throw new Error(x.detail||'Request failed')});return r})}
@@ -274,7 +274,7 @@ function updatePlayerUi(){
   var current=Number.isFinite(playerAudio.currentTime)?playerAudio.currentTime:0;
   var progress=duration>0?Math.max(0,Math.min(100,current/duration*100)):0;
   $('playerProgressFill').style.width=progress+'%';
-  $('nowPlayingSeek').value=String(Math.round(progress*10));
+  if(!playerSeeking)$('nowPlayingSeek').value=String(Math.round(progress*10));
   $('nowPlayingElapsed').textContent=formatPlayerTime(current);
   $('nowPlayingDuration').textContent=formatPlayerTime(duration);
   var playing=!playerAudio.paused&&!playerAudio.ended;
@@ -940,6 +940,9 @@ $('nowPlayingNext').onclick=nextPlayerTrack;
 $('nowPlayingToggle').onclick=togglePlayerPlayback;
 $('closeNowPlaying').onclick=closeNowPlaying;
 $('showQueue').onclick=function(){$('playerQueueList').hidden=!$('playerQueueList').hidden};
+$('nowPlayingSeek').onpointerdown=function(){playerSeeking=true};
+$('nowPlayingSeek').onpointerup=function(){playerSeeking=false};
+$('nowPlayingSeek').onpointercancel=function(){playerSeeking=false};
 $('nowPlayingSeek').oninput=function(){if(Number.isFinite(playerAudio.duration)&&playerAudio.duration>0)playerAudio.currentTime=(Number(this.value)/1000)*playerAudio.duration};
 $('loadPlayerLyrics').onclick=loadPlayerLyrics;
 $('discoverRadioButton').onclick=function(){
