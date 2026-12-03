@@ -236,6 +236,7 @@ void main() {
       expect(find.text('Storage'), findsOneWidget);
       expect(find.text('Remote Access'), findsOneWidget);
       expect(find.text('MCP Integration'), findsOneWidget);
+      expect(find.text('Check status'), findsOneWidget);
 
       await tester.tap(find.text('File Server'));
       await tester.pumpAndSettle();
