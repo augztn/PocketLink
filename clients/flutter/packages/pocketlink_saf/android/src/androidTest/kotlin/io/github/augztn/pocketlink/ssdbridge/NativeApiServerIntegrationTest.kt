@@ -198,11 +198,12 @@ class NativeApiServerIntegrationTest {
             }
             val identityStore = McpClientIdentityStore(context)
             val paired = identityStore.pair("Integration test client", setOf("read"), approvedOnDevice = true)!!
-            assertEquals(401, request(port, "/mcp", null, method = "POST",
-                body = requestBody.toByteArray(), contentType = "application/json").first)
 
             val enabled = server.setMcpServerEnabled(true)
             assertEquals(true, enabled["enabled"])
+            assertEquals("An enabled MCP endpoint must reject requests without a paired-client bearer token", 401,
+                request(port, "/mcp", null, method = "POST",
+                    body = requestBody.toByteArray(), contentType = "application/json").first)
             val authenticated = request(port, "/mcp", "Bearer ${paired.bearerToken}",
                 method = "POST", body = requestBody.toByteArray(), contentType = "application/json")
             assertEquals(200, authenticated.first)
