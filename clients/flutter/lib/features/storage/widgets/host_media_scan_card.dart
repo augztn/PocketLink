@@ -34,12 +34,23 @@ class HostMediaScanCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final scanState = status['state'];
-    const intervalOptions = [15, 30, 60, 120, 240, 360, 720, 1440];
     final intervalMinutes =
-        (settings['interval_minutes'] as num?)?.toInt() ?? 60;
-    final selectedInterval = intervalOptions.contains(intervalMinutes)
-        ? intervalMinutes
-        : 60;
+        ((settings['interval_minutes'] as num?)?.toInt() ?? 60)
+            .clamp(15, 1440)
+            .toInt();
+    final intervalOptions = <int>{
+      15,
+      30,
+      60,
+      120,
+      240,
+      360,
+      720,
+      1440,
+      intervalMinutes,
+    }.toList()
+      ..sort();
+    final selectedInterval = intervalMinutes;
     final automaticSubtitle = !settingsAvailable
         ? 'Start the Host server to configure automatic indexing'
         : settings['enabled'] == true
