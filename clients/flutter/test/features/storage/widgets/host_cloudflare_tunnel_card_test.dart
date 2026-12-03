@@ -1,0 +1,52 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketlink_client/features/storage/widgets/host_cloudflare_tunnel_card.dart';
+
+void main() {
+  testWidgets('Copy secret enables immediately when a secret is entered', (tester) async {
+    final workerUrlController = TextEditingController();
+    final secretController = TextEditingController();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: HostCloudflareTunnelCard(
+              workerUrlController: workerUrlController,
+              secretController: secretController,
+              mode: 'permanent',
+              configured: false,
+              autoStart: false,
+              obscureSecret: true,
+              busy: false,
+              status: const <String, dynamic>{},
+              onModeChanged: (_) {},
+              onAutoStartChanged: (_) {},
+              onToggleSecretVisibility: () {},
+              onGenerateSecret: () {},
+              onSave: () {},
+              onStart: () {},
+              onStop: () {},
+              onCopySecret: () {},
+              onCopyUrl: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final copyButton = find.ancestor(
+      of: find.text('Copy secret'),
+      matching: find.byType(OutlinedButton),
+    );
+    expect(tester.widget<OutlinedButton>(copyButton).onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField).at(1), 'new-secret');
+    await tester.pump();
+
+    expect(tester.widget<OutlinedButton>(copyButton).onPressed, isNotNull);
+
+    workerUrlController.dispose();
+    secretController.dispose();
+  });
+}
