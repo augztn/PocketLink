@@ -73,10 +73,15 @@ void main() {
     expect(scanCalls, 1);
   });
   testWidgets('exposes automatic indexing schedule controls', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     Map<String, dynamic>? changed;
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: HostMediaScanCard(
+        body: SingleChildScrollView(
+          child: HostMediaScanCard(
           status: const {'state': 'idle'},
           scanning: false,
           skippedItems: 0,
@@ -86,6 +91,7 @@ void main() {
           settings: const {'enabled': true, 'interval_minutes': 60, 'scan_on_startup': true, 'scan_on_storage_change': true},
           settingsBusy: false,
           onSettingsChanged: (value) => changed = value,
+          ),
         ),
       ),
     ));
