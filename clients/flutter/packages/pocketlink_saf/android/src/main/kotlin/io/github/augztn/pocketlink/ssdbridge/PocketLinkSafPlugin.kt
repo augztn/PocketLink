@@ -408,10 +408,18 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             }
             "aiRuntimeSettings" -> {
                 val settings = context.getSharedPreferences("host-ai-runtime", Context.MODE_PRIVATE)
+                val storedContextSize = settings.getInt("context_size", 1024)
+                val contextSize = listOf(512, 1024, 2048, 4096)
+                    .filter { it <= storedContextSize }
+                    .maxOrNull() ?: 512
+                if (contextSize != storedContextSize) {
+                    settings.edit().putInt("context_size", contextSize).apply()
+                }
+                val maxThreads = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
                 result.success(mapOf(
-                    "contextSize" to settings.getInt("context_size", 1024),
-                    "threads" to settings.getInt("threads", 2).coerceIn(1, Runtime.getRuntime().availableProcessors().coerceIn(1, 8)),
-                    "maxThreads" to Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
+                    "contextSize" to contextSize,
+                    "threads" to settings.getInt("threads", 2).coerceIn(1, maxThreads),
+                    "maxThreads" to maxThreads
                 ))
             }
             "aiRuntimeSaveSettings" -> {
