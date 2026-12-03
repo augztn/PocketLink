@@ -65,7 +65,9 @@ The Settings destination contains five clearly separated categories. Module-spec
 - Modules uses seven cards with separate detail views.
 - Storage is a module destination, not a separate top-level navigation item.
 - The dock remains visible on the three root sections, except while the keyboard is open.
-- PageView swiping and destination taps select the same three sections. Each page uses a stable PageStorageKey so its scroll position is retained while switching sections.
+- PageView swiping and destination taps select the same three sections. Each root page uses a stable PageStorageKey so its scroll position is retained while switching sections.
+- The Modules dock destination returns to the module directory when a detail view is open. The directory and each module detail view use separate scroll-storage keys so returning to the directory does not inherit a deep detail-page scroll offset.
+- Module detail headers identify the active module. The Host app-bar Back action calls the embedded Host exit callback when supplied; when Host is opened as a standalone route, it pops that route instead of presenting a no-op control.
 - Overview quick actions route to Modules → Storage and Modules → Server Setup.
 - Preserve existing Android storage permissions, SAF grants, removable-volume IDs, media indexing and File Server start/stop behavior.
 - An approved removable volume satisfies Host storage readiness even when Android all-files access for internal storage is unavailable.
