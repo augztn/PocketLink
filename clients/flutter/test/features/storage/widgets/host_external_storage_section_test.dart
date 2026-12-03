@@ -11,6 +11,7 @@ void main() {
       home: Scaffold(
         body: SingleChildScrollView(
           child: HostExternalStorageSection(
+            statusLoaded: true,
             volumes: const [],
             selectedVolumeCount: 0,
             detectedVolumeCount: 0,
@@ -44,6 +45,7 @@ void main() {
       home: Scaffold(
         body: SingleChildScrollView(
           child: HostExternalStorageSection(
+            statusLoaded: true,
             volumes: const [
               {
                 'id': 'usb-one',
@@ -80,6 +82,7 @@ void main() {
       home: Scaffold(
         body: SingleChildScrollView(
           child: HostExternalStorageSection(
+            statusLoaded: true,
             volumes: const [],
             selectedVolumeCount: 0,
             detectedVolumeCount: 0,
