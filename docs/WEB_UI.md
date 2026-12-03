@@ -25,6 +25,7 @@ The intended workflow is:
 | --- | --- | --- |
 | Overview | Shows device, internal-storage, battery, index and removable-volume summaries; links to common views | `GET /api/system/telemetry`, `GET /api/storage/volumes`, `GET /api/index/status` |
 | Explore | Responsive library/tool grid for Photos, Music, Discover, Videos, Documents, Files, Search, Local AI and Downloads; includes Download manager, Transfers, scan and storage shortcuts | Existing media, index, download, telemetry, AI and Discover APIs |
+| Web settings | Stores browser-local theme, Discover region, music volume, autoplay-next and default video speed preferences; clears browser-local media favourites | Browser `localStorage`; no Host configuration API |
 | Files | Lists internal and available SAF volumes; folder navigation, breadcrumbs, local folder filtering, sequential uploads with byte progress, download, preview, create folder, rename and delete | `/api/files/*`, `/api/storage/*`, `GET /api/storage/volumes` |
 | Photos | Browses indexed photo items in 40-item pages, supports browser-local favourites, and loads the first 12 supported image previews directly from the host | `GET /api/index/media?category=photo`, file stream routes |
 | Music | Browses indexed audio items in 40-item pages, supports browser-local favourites and Play all, and uses a persistent queue, mini-player and dedicated Now Playing screen with seek, radio and available Discover lyrics | `GET /api/index/media?category=music`, file stream routes |

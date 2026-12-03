@@ -61,6 +61,8 @@ class NativeApiServerIntegrationTest {
             assertTrue("Browser must expose a dedicated video player", browserPage.second.contains("id=\"videoPlayerModal\""))
             assertTrue("Browser must expose a Transfer Manager", browserPage.second.contains("function renderTransfers()"))
             assertTrue("Transfer Manager must track browser upload progress", browserPage.second.contains("id=\"browserTransferList\""))
+            assertTrue("Explore must expose browser-local settings", browserPage.second.contains("function renderWebSettings()"))
+            assertTrue("Web preferences must persist in local storage", browserPage.second.contains("pocketlink-web-preferences"))
             assertTrue("Browser Discover must use the authenticated native API", browserPage.second.contains("/api/discover/home?limit=30&region=IN"))
             assertTrue("Browser Discover audio must use the same-origin authenticated stream proxy", browserPage.second.contains("/api/discover/stream?video_id="))
             assertTrue("Browser must implement Discover rendering", browserPage.second.contains("function renderDiscover()"))
@@ -155,6 +157,15 @@ class NativeApiServerIntegrationTest {
                 contentType = "application/json"
             )
             assertEquals("Transfers navigation must be allow-listed", 200, transferEvent.first)
+            val settingsEvent = request(
+                port,
+                "/api/diagnostics/browser",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP),
+                method = "POST",
+                body = """{"event":"view_settings"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals("Web Settings navigation must be allow-listed", 200, settingsEvent.first)
             val paginationEvent = request(
                 port,
                 "/api/diagnostics/browser",

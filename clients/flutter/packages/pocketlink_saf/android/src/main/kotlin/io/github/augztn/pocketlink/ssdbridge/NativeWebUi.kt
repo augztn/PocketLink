@@ -82,6 +82,7 @@ internal object NativeWebUi {
 .web-setting{padding:16px;display:grid;gap:10px}.web-setting label{font-weight:650}.web-setting small{color:var(--muted)}
 .web-setting select,.web-setting input[type=range]{width:100%;min-height:38px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 10px}
 .web-setting input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.web-setting .settings-select{min-height:40px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 10px;color:var(--text)}
 
 body.has-player .content{padding-bottom:125px}
 @media(max-width:850px){.player-dock{left:12px;right:12px;bottom:12px}}
@@ -1133,8 +1134,9 @@ function renderWebSettings(){
   };
   reset.onclick=function(){
     webPreferences={discoverRegion:'IN',playerVolume:1,autoplayNext:true,videoSpeed:1};
-    saveWebPreferences();playerAudio.volume=1;applyWebTheme('dark');renderWebSettings();
-    $('dynamicView').appendChild(status);status.textContent='Web preferences reset.';
+    saveWebPreferences();playerAudio.volume=1;applyWebTheme('dark');
+    theme.value='dark';region.value='IN';volume.value='1';autoplay.checked=true;speed.value='1';
+    status.textContent='Web preferences reset.';
   };
   actions.appendChild(clear);actions.appendChild(reset);
   root.textContent='';
