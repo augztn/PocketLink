@@ -29,8 +29,8 @@ Setup reuses the same underlying state and callbacks as the operational module s
 
 Modules is a compact two-column dashboard with seven cards. The grid is centered and width-constrained on larger displays, with a consistent card height so cards do not become excessively tall on tablets. Selecting a card opens its own management view; advanced controls and long inventories are not stacked on the directory page.
 
-- **Server Setup:** guided first-run configuration and current readiness.
-- **File Server:** start/stop the existing native file server and view its readiness.
+- **Server Setup:** guided first-run configuration, readiness, authentication and server control.
+- **File Server:** inspect Host API, file bridge and storage-access health for connected clients. Lifecycle controls live in Modules → Server Setup.
 - **Media Library:** scan and index photos, videos, music and searchable files. Automatic indexing can be enabled or disabled, with a 15–1,440 minute interval, startup scanning and storage-change scanning controls.
 - **Local AI:** import, download, export, inspect and load/unload GGUF models.
 - **Storage:** internal shared-storage access, PocketLink model-folder location and removable-volume discovery/SAF permissions.
@@ -69,7 +69,7 @@ The Settings destination contains five clearly separated categories. Module-spec
 - The Modules dock destination returns to the module directory when a detail view is open. The directory and each module detail view use separate scroll-storage keys so returning to the directory does not inherit a deep detail-page scroll offset.
 - Module detail headers identify the active module. The Host app-bar Back action calls the embedded Host exit callback when supplied; when Host is opened as a standalone route, it pops that route instead of presenting a no-op control.
 - Overview quick actions route to Modules → Storage and Modules → Server Setup.
-- Preserve existing Android storage permissions, SAF grants, removable-volume IDs, media indexing and File Server start/stop behavior.
+- Preserve existing Android storage permissions, SAF grants, removable-volume IDs, media indexing and Server Setup start/stop behavior.
 - An approved removable volume satisfies Host storage readiness even when Android all-files access for internal storage is unavailable.
 - Preserve the server password and backend bridge-token flows.
 - Keep Cloudflare optional. Do not change existing Tailscale/private-network behavior or connection defaults.
