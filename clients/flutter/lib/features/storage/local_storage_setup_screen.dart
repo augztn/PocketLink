@@ -69,7 +69,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _scanningMedia = false;
   bool _watchingMediaScan = false;
   Map<String, dynamic> _mediaScanStatus = const {};
-  Map<String, dynamic> _mediaIndexSettings = const {'enabled': true, 'interval_minutes': 60, 'scan_on_startup': true, 'scan_on_storage_change': true};
+  Map<String, dynamic> _mediaIndexSettings = const {
+    'enabled': true,
+    'interval_minutes': 60,
+    'scan_on_startup': true,
+    'scan_on_storage_change': true,
+  };
   bool _mediaIndexSettingsBusy = false;
   int _aiContextSize = 1024;
   int _aiThreads = Platform.numberOfProcessors > 1 ? 2 : 1;
@@ -162,10 +167,13 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     if (_aiModelsBusy) return;
     setState(() { _aiModelsBusy = true; _aiModelsError = null; });
     try {
-      final saved = await _channel.invokeMapMethod<String, dynamic>('aiRuntimeSaveSettings', {
-        'contextSize': nextContextSize,
-        'threads': nextThreads,
-      });
+      final saved = await _channel.invokeMapMethod<String, dynamic>(
+        'aiRuntimeSaveSettings',
+        {
+          'contextSize': nextContextSize,
+          'threads': nextThreads,
+        },
+      );
       if (!mounted || saved == null) return;
       setState(() {
         _aiContextSize = (saved['contextSize'] as num?)?.toInt() ?? nextContextSize;
@@ -493,7 +501,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     return '${date.day}/${date.month}/${date.year} · $hour:$minute $period';
   }
 
-  Future<void> _saveMediaIndexSettings(Map<String, dynamic> nextSettings) async {
+  Future<void> _saveMediaIndexSettings(
+    Map<String, dynamic> nextSettings,
+  ) async {
     if (_mediaIndexSettingsBusy) return;
     final previous = _mediaIndexSettings;
     setState(() {
@@ -502,14 +512,30 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       _error = null;
     });
     try {
-      final raw = await _channel.invokeMethod<String>('updateMediaIndexSettings', {
-        'enabled': nextSettings['enabled'] == true,
-        'intervalMinutes': (nextSettings['interval_minutes'] as num?)?.toInt() ?? 60,
-        'scanOnStartup': nextSettings['scan_on_startup'] != false,
-        'scanOnStorageChange': nextSettings['scan_on_storage_change'] != false,
-      });
-      if (raw == null) throw PlatformException(code: 'SERVER_NOT_RUNNING', message: 'Start the Host server before changing automatic indexing settings.');
-      if (mounted) setState(() => _mediaIndexSettings = Map<String, dynamic>.from(jsonDecode(raw) as Map));
+      final raw = await _channel.invokeMethod<String>(
+        'updateMediaIndexSettings',
+        {
+          'enabled': nextSettings['enabled'] == true,
+          'intervalMinutes':
+              (nextSettings['interval_minutes'] as num?)?.toInt() ?? 60,
+          'scanOnStartup': nextSettings['scan_on_startup'] != false,
+          'scanOnStorageChange':
+              nextSettings['scan_on_storage_change'] != false,
+        },
+      );
+      if (raw == null) {
+        throw PlatformException(
+          code: 'SERVER_NOT_RUNNING',
+          message:
+              'Start the Host server before changing automatic indexing settings.',
+        );
+      }
+      if (mounted) {
+        setState(() {
+          _mediaIndexSettings =
+              Map<String, dynamic>.from(jsonDecode(raw) as Map);
+        });
+      }
     } on PlatformException catch (error) {
       if (mounted) setState(() {
         _mediaIndexSettings = previous;
@@ -1497,8 +1523,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           const SizedBox(height: 10),
           HostMediaScanCard(status: _mediaScanStatus, scanning: _scanningMedia, skippedItems: skippedScanItems,
             completedAt: completedScanAt, busy: _busy, onScan: _scanMediaAndFiles,
-            settings: _mediaIndexSettings, settingsBusy: _mediaIndexSettingsBusy,
-            settingsAvailable: apiRunning, onSettingsChanged: _saveMediaIndexSettings),
+            settings: _mediaIndexSettings,
+            settingsBusy: _mediaIndexSettingsBusy,
+            settingsAvailable: apiRunning,
+            onSettingsChanged: _saveMediaIndexSettings,
+          ),
         ];
         case 2: return [
           const SizedBox(height: 18),
@@ -1507,9 +1536,14 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           HostAiModelManagerCard(models: _aiModels, runtime: _aiRuntime, busy: _aiModelsBusy, error: _aiModelsError,
             onRefresh: _refreshAiModels, onImport: _importAiModel, onDownload: _downloadAiModel,
             onDownloadCatalog: _downloadCatalogAiModel, onExport: _exportAiModel, onLoad: _loadAiModel, onUnload: _unloadAiModel,
-            contextSize: _aiContextSize, threads: _aiThreads, maxThreads: Platform.numberOfProcessors.clamp(1, 16).toInt(),
-            onContextSizeChanged: (value) => unawaited(_saveAiRuntimeSettings(contextSize: value)),
-            onThreadsChanged: (value) => unawaited(_saveAiRuntimeSettings(threads: value))),
+            contextSize: _aiContextSize,
+            threads: _aiThreads,
+            maxThreads: Platform.numberOfProcessors.clamp(1, 16).toInt(),
+            onContextSizeChanged: (value) =>
+                unawaited(_saveAiRuntimeSettings(contextSize: value)),
+            onThreadsChanged: (value) =>
+                unawaited(_saveAiRuntimeSettings(threads: value)),
+          ),
         ];
         case 3: return [
           const SizedBox(height: 18),
