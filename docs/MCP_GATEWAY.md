@@ -10,6 +10,7 @@ The server is **off by default**. Pair a client in PocketLink Host → Settings 
 
 - Same Android device: `http://127.0.0.1:8000/mcp`.
 - Another device on the same Tailscale network: use one of the live Tailscale endpoint addresses shown in Host → Settings → Security & Access.
+- Remote clients outside the tailnet: use Cloudflare Permanent Connect and the public HTTPS Worker URL, followed by `/mcp`. See [Remote Claude Desktop connector](#remote-claude-desktop-connector).
 
 The Host card discovers active Tailscale IPv4/IPv6 interface addresses and provides a copy action for each complete endpoint URL, so the address does not need to be guessed or typed manually.
 - PocketLink discovers the Host device's active Tailscale IPv4 and IPv6 addresses and displays copyable endpoint URLs in the Host card. PocketLink deliberately rejects ordinary LAN cleartext peers; do not expose port 8000 directly to the public Internet.
@@ -38,9 +39,9 @@ claude mcp add --transport http pocketlink http://<Host-Tailscale-IP>:8000/mcp \
   --header "Authorization: Bearer <MCP-BEARER-TOKEN>"
 ```
 
-### Claude Desktop
+### Claude Desktop (local stdio bridge)
 
-For an HTTP MCP server reachable on the tailnet, add a custom connector if the client supports the endpoint's transport and authentication headers. For clients that need a local stdio bridge, use `mcp-remote`:
+For clients that need a local stdio bridge to reach a tailnet-only endpoint, use `mcp-remote`:
 
 ```json
 {
@@ -57,6 +58,23 @@ For an HTTP MCP server reachable on the tailnet, add a custom connector if the c
   }
 }
 ```
+
+### Remote Claude Desktop connector
+
+Claude's remote custom connectors are reached by Anthropic's cloud infrastructure, not by the computer running Claude Desktop. A private Tailscale URL is therefore not reachable by that connector. Use the public HTTPS URL from **Cloudflare Permanent Connect**.
+
+1. Deploy and configure the Worker using [Cloudflare Edge Bridge](CLOUDFLARE_EDGE_BRIDGE.md). Start the PocketLink Host service and Permanent Connect tunnel, and wait until the tunnel reports **CONNECTED**.
+2. Pair a dedicated client in PocketLink Host → Settings → Security & Access → MCP server & client access. Label it `Claude Desktop`, grant only `read`, and copy the one-time MCP bearer token.
+3. In Claude Desktop, open **Settings → Connectors** (or **Customize → Connectors**), choose **Add custom connector**, and name it `PocketLink`.
+4. Set the remote URL to `https://<your-worker-hostname>/mcp`.
+5. Choose **No sign in** for fixed-header authentication. Add this request header:
+   - Name: `Authorization`
+   - Value: `Bearer <MCP-BEARER-TOKEN>`
+6. Save the connector and enable PocketLink for the conversation from the Connectors menu.
+
+The Cloudflare Worker requires an Authorization header on non-public API routes and forwards the MCP bearer header to the Android endpoint. The native endpoint still verifies the paired token and `read` scope; the tunnel secret does not replace MCP authentication. Do not put the tunnel secret or the PocketLink server password in Claude.
+
+**Compatibility status:** the Worker relay preserves the MCP Authorization, Content-Type, Accept and MCP-Protocol-Version headers. The Android endpoint rejects non-local browser Origin values. Claude's remote connector must therefore make a server-to-server request without an untrusted browser Origin header. The repository tests cover relay header preservation and native origin rejection, but a live Claude-to-Cloudflare-to-Android handshake has not yet been verified on a running device. Treat this route as implementation-ready but not end-to-end certified until that device test passes.
 
 ### Cursor
 
@@ -118,8 +136,8 @@ The current registry does not expose shell execution, arbitrary filesystem acces
 
 ## Implementation boundary
 
-PocketLink uses one transport-independent native MCP registry for its local Flutter bridge and authenticated HTTP endpoint. The server does not depend on a vendor-specific tunnel service. Tailscale provides the supported remote path today; any other remote path must preserve TLS, bearer authentication, origin checks and the native network policy.
+PocketLink uses one transport-independent native MCP registry for its local Flutter bridge and authenticated HTTP endpoint. The server does not depend on a vendor-specific tunnel service. Tailscale remains the private remote path; Cloudflare Permanent Connect provides the public HTTPS relay path. Both preserve the native bearer authentication, origin checks and network policy.
 
 ## Validation
 
-Native tests cover protocol negotiation, JSON-RPC validation, tool schemas, risk annotations, paired-client authentication, scope enforcement, rate limiting, origin checks, body limits, approval grants and privacy-safe audit metadata. Android integration tests verify the live HTTP endpoint. Device testing is still required for real client handshakes over Tailscale.
+Native tests cover protocol negotiation, JSON-RPC validation, tool schemas, risk annotations, paired-client authentication, scope enforcement, rate limiting, origin checks, body limits, approval grants and privacy-safe audit metadata. Worker tests cover relay header filtering and request forwarding. Android integration tests verify the live HTTP endpoint. Device testing is still required for real client handshakes over Tailscale and Cloudflare, including Claude Desktop.
