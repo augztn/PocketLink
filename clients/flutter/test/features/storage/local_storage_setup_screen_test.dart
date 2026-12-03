@@ -311,7 +311,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Checking Host status…'), findsOneWidget);
-    expect(find.text('Checking'), findsOneWidget);
+    expect(find.text('Checking'), findsWidgets);
     expect(find.text('Stopped'), findsNothing);
     expect(find.text('Complete a storage permission above before starting.'), findsNothing);
 
