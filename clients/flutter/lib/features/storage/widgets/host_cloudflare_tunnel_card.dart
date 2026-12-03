@@ -176,10 +176,13 @@ class HostCloudflareTunnelCard extends StatelessWidget {
                   icon: const Icon(Icons.key_rounded, size: 17),
                   label: const Text('Generate secret'),
                 ),
-                OutlinedButton.icon(
-                  onPressed: busy || secretController.text.isEmpty ? null : onCopySecret,
-                  icon: const Icon(Icons.copy_rounded, size: 17),
-                  label: const Text('Copy secret'),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: secretController,
+                  builder: (context, value, _) => OutlinedButton.icon(
+                    onPressed: busy || value.text.isEmpty ? null : onCopySecret,
+                    icon: const Icon(Icons.copy_rounded, size: 17),
+                    label: const Text('Copy secret'),
+                  ),
                 ),
               ],
             ),
