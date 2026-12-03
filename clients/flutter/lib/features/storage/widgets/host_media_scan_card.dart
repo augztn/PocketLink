@@ -34,6 +34,9 @@ class HostMediaScanCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final scanState = status['state'];
+    const intervalOptions = [15, 30, 60, 120, 240, 360, 720, 1440];
+    final intervalMinutes = (settings['interval_minutes'] as num?)?.toInt() ?? 60;
+    final selectedInterval = intervalOptions.contains(intervalMinutes) ? intervalMinutes : 60;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -137,37 +140,71 @@ class HostMediaScanCard extends StatelessWidget {
             childrenPadding: const EdgeInsets.only(bottom: 8),
             leading: Icon(Icons.schedule_rounded, color: colors.primary),
             title: const Text('Automatic indexing'),
-            subtitle: !settingsAvailable ? 'Start the Host server to configure automatic indexing' : settings['enabled'] == true ? 'Enabled · every ${settings['interval_minutes'] ?? 60} minutes' : 'Disabled · manual scans only',
+            subtitle: !settingsAvailable
+                ? 'Start the Host server to configure automatic indexing'
+                : settings['enabled'] == true
+                    ? 'Enabled · every ${settings['interval_minutes'] ?? 60} minutes'
+                    : 'Disabled · manual scans only',
             children: [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Automatic scanning'),
                 subtitle: const Text('Keep the media index up to date in the background.'),
                 value: settings['enabled'] == true,
-                onChanged: settingsBusy || !settingsAvailable ? null : (value) => onSettingsChanged({...settings, 'enabled': value}),
+                onChanged: settingsBusy || !settingsAvailable
+                    ? null
+                    : (value) => onSettingsChanged({
+                          ...settings,
+                          'enabled': value,
+                        }),
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Scan when Host starts'),
                 value: settings['scan_on_startup'] != false,
-                onChanged: settingsBusy || !settingsAvailable ? null : (value) => onSettingsChanged({...settings, 'scan_on_startup': value}),
+                onChanged: settingsBusy || !settingsAvailable
+                    ? null
+                    : (value) => onSettingsChanged({
+                          ...settings,
+                          'scan_on_startup': value,
+                        }),
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Scan when storage changes'),
                 value: settings['scan_on_storage_change'] != false,
-                onChanged: settingsBusy || !settingsAvailable ? null : (value) => onSettingsChanged({...settings, 'scan_on_storage_change': value}),
+                onChanged: settingsBusy || !settingsAvailable
+                    ? null
+                    : (value) => onSettingsChanged({
+                          ...settings,
+                          'scan_on_storage_change': value,
+                        }),
               ),
               Row(children: [
                 Expanded(child: Text('Scan interval', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
                 DropdownButton<int>(
-                  value: const [15, 30, 60, 120, 240, 360, 720, 1440].contains((settings['interval_minutes'] as num?)?.toInt() ?? 60) ? ((settings['interval_minutes'] as num?)?.toInt() ?? 60) : 60,
-                  items: const [15, 30, 60, 120, 240, 360, 720, 1440]
-                      .map((value) => DropdownMenuItem<int>(value: value, child: Text(value < 60 ? '$value min' : value % 60 == 0 ? '${value ~/ 60} hr' : '$value min')))
-                      .toList(),
+                  value: selectedInterval,
+                  items: intervalOptions.map((value) {
+                    final label = value < 60
+                        ? '$value min'
+                        : value % 60 == 0
+                            ? '${value ~/ 60} hr'
+                            : '$value min';
+                    return DropdownMenuItem<int>(
+                      value: value,
+                      child: Text(label),
+                    );
+                  }).toList(),
                   onChanged: settingsBusy || !settingsAvailable
                       ? null
-                      : (value) { if (value != null) onSettingsChanged({...settings, 'interval_minutes': value}); },
+                      : (value) {
+                          if (value != null) {
+                            onSettingsChanged({
+                              ...settings,
+                              'interval_minutes': value,
+                            });
+                          }
+                        },
                 ),
               ]),
               if (settingsBusy) const LinearProgressIndicator(),
