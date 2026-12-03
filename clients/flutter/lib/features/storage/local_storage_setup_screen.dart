@@ -111,7 +111,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Future<void> _onNativeEvent(MethodCall call) async {
     if (!mounted) return;
     if (call.method == 'storageChanged') {
-      await _refresh();
+      try {
+        await _refresh();
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
     } else if (call.method == 'storageError') {
       setState(() {
         _busy = false;
@@ -406,7 +410,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         _scanningMedia = scanStatus['state'] == 'scanning';
         _serverPasswordConfigured = status?['serverPasswordConfigured'] == true;
         _error = status?['error']?.toString();
-        _busy = false;
       });
       if (_scanningMedia) unawaited(_watchMediaScan());
       if (_cloudflareStatus['state'] == 'CONNECTING' || _cloudflareStatus['state'] == 'CONNECTED') {
