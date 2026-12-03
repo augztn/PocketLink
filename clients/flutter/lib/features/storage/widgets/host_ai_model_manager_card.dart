@@ -390,10 +390,11 @@ class HostAiModelManagerCard extends StatelessWidget {
               (model) => model['name']?.toString() == entry.filename &&
                   model['valid_gguf'] == true,
             );
-            final download = downloadJobs.where((job) =>
+            final matchingDownloads = downloadJobs.where((job) =>
               job['file_name']?.toString().toLowerCase() == entry.filename.toLowerCase() &&
               !['completed', 'cancelled'].contains(job['status']?.toString().toLowerCase()),
-            ).firstOrNull;
+            ).toList(growable: false);
+            final download = matchingDownloads.isEmpty ? null : matchingDownloads.first;
             final downloadStatus = download?['status']?.toString().toLowerCase();
             final downloaded = (download?['downloaded_bytes'] as num?)?.toDouble() ?? 0;
             final total = (download?['total_bytes'] as num?)?.toDouble();
