@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketlink_client/features/storage/local_storage_setup_screen.dart';
+import 'package:pocketlink_client/core/navigation/pocketlink_navigation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -281,6 +282,43 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('Host Back unwinds each navigation state before leaving Host', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => MaterialUiCompatibilityBridge(
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: const LocalStorageSetupScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Storage'));
+    await tester.pumpAndSettle();
+    expect(find.text('External Drives'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Server Setup'), findsOneWidget);
+    expect(find.text('External Drives'), findsNothing);
+
+    expect(PocketLinkNavigation.dispatchHostBack(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Host readiness'), findsOneWidget);
+    expect(find.text('Server Setup'), findsNothing);
+
+    expect(PocketLinkNavigation.dispatchHostBack(), isFalse);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('Settings shortcuts open Server Setup and Modules screens', (tester) async {
     tester.view.physicalSize = const Size(1200, 4000);
