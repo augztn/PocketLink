@@ -146,14 +146,20 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
   Future<void> _refreshAiRuntime() async {
     try {
-      final status = await _channel.invokeMapMethod<String, dynamic>('aiRuntimeStatus');
-      final settings = await _channel.invokeMapMethod<String, dynamic>('aiRuntimeSettings');
+      final status = await _channel.invokeMapMethod<String, dynamic>(
+        'aiRuntimeStatus',
+      );
+      final settings = await _channel.invokeMapMethod<String, dynamic>(
+        'aiRuntimeSettings',
+      );
       if (!mounted) return;
       setState(() {
         _aiRuntime = status ?? const {};
         if (settings != null) {
-          _aiContextSize = (settings['contextSize'] as num?)?.toInt() ?? _aiContextSize;
-          _aiThreads = (settings['threads'] as num?)?.toInt() ?? _aiThreads;
+          _aiContextSize =
+              (settings['contextSize'] as num?)?.toInt() ?? _aiContextSize;
+          _aiThreads =
+              (settings['threads'] as num?)?.toInt() ?? _aiThreads;
         }
       });
     } on PlatformException catch (error) {
@@ -161,7 +167,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
-  Future<void> _saveAiRuntimeSettings({int? contextSize, int? threads}) async {
+  Future<void> _saveAiRuntimeSettings({
+    int? contextSize,
+    int? threads,
+  }) async {
     final nextContextSize = contextSize ?? _aiContextSize;
     final nextThreads = threads ?? _aiThreads;
     if (_aiModelsBusy) return;
@@ -176,7 +185,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       );
       if (!mounted || saved == null) return;
       setState(() {
-        _aiContextSize = (saved['contextSize'] as num?)?.toInt() ?? nextContextSize;
+        _aiContextSize =
+            (saved['contextSize'] as num?)?.toInt() ?? nextContextSize;
         _aiThreads = (saved['threads'] as num?)?.toInt() ?? nextThreads;
       });
     } on PlatformException catch (error) {
@@ -192,7 +202,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     try {
       final status = await _channel.invokeMapMethod<String, dynamic>(
         'aiRuntimeLoad',
-        {'filename': filename, 'contextSize': _aiContextSize, 'threads': _aiThreads},
+        {
+          'filename': filename,
+          'contextSize': _aiContextSize,
+          'threads': _aiThreads,
+        },
       );
       if (mounted) {
         setState(() => _aiRuntime = status ?? const {});
@@ -377,7 +391,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         _token = token;
         _autoStartOnBoot = autoStartOnBoot;
         _mediaScanStatus = scanStatus;
-        if (mediaIndexSettings != null) _mediaIndexSettings = mediaIndexSettings;
+        if (mediaIndexSettings != null) {
+          _mediaIndexSettings = mediaIndexSettings;
+        }
         _cloudflareUrlController.text = cloudflareConfig?['workerUrl']?.toString() ?? '';
         _cloudflareHasSecret = cloudflareConfig?['hasSecret'] == true;
         _cloudflareAutoStart = cloudflareConfig?['autoStart'] == true;
