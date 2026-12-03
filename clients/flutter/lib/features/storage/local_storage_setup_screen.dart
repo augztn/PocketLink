@@ -1812,7 +1812,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             ...hostSections,
             ...feedbackSections,
           ]),
-          sectionList(layoutContext, 'host-modules', [
+          sectionList(
+            layoutContext,
+            _selectedServiceIndex < 0
+                ? 'host-modules'
+                : 'host-module-detail-$_selectedServiceIndex',
+            [
             if (_selectedServiceIndex < 0)
               ...serviceDashboard
             else ...[
