@@ -321,7 +321,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('Available Models'),
       280,
-      scrollable: servicesScrollable,
+      scrollable: modulesScrollable,
     );
     expect(find.text('SmolLM2 360M Instruct'), findsOneWidget);
     expect(find.text('Qwen2.5 0.5B Instruct'), findsOneWidget);
@@ -461,7 +461,7 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-}
+
   testWidgets(
     'Local AI runtime settings are persisted before model loading',
     (tester) async {
