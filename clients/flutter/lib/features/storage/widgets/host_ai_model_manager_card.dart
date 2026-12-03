@@ -249,7 +249,7 @@ class HostAiModelManagerCard extends StatelessWidget {
               Row(children: [
                 const Expanded(child: Text('CPU threads')),
                 DropdownButton<int>(
-                  value: threads.clamp(1, maxThreads),
+                  value: threads.clamp(1, maxThreads).toInt(),
                   items: List<int>.generate(maxThreads, (index) => index + 1).map((value) => DropdownMenuItem<int>(value: value, child: Text('$value'))).toList(),
                   onChanged: busy ? null : (value) { if (value != null) onThreadsChanged(value); },
                 ),
