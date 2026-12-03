@@ -245,6 +245,8 @@ function updateTransferTaskUi(task){
   if(status)status.textContent=task.status;
   if(meta)meta.textContent=(task.total?formatSize(task.loaded)+' / '+formatSize(task.total):formatSize(task.loaded))+(task.error?' · '+task.error:'');
   if(fill)fill.style.width=(task.total?Math.min(100,task.loaded*100/task.total):(task.status==='completed'?100:0))+'%';
+  var cancel=$('transfer-cancel-'+task.id);
+  if(cancel&&['completed','failed','cancelled'].includes(task.status))cancel.remove();
 }
 function renderBrowserTransferList(){
   var root=$('browserTransferList');if(!root)return;
@@ -264,7 +266,7 @@ function renderBrowserTransferList(){
     progress.appendChild(fill);row.appendChild(progress);
     if(task.status==='queued'||task.status==='uploading'){
       var actions=node('div','job-actions'),cancel=node('button','btn quiet','Cancel');
-      cancel.type='button';cancel.onclick=function(){cancelTransferTask(task.id)};
+      cancel.type='button';cancel.id='transfer-cancel-'+task.id;cancel.onclick=function(){cancelTransferTask(task.id)};
       actions.appendChild(cancel);row.appendChild(actions);
     }
     root.appendChild(row);
@@ -275,12 +277,13 @@ function cancelTransferTask(id){
   if(!task||task.status==='completed'||task.status==='failed'||task.status==='cancelled')return;
   task.cancelled=true;
   if(task.xhr){task.xhr.abort();return}
+  task.file=null;
   task.status='cancelled';
   updateTransferTaskUi(task);
 }
 function uploadOne(file,task){
   return new Promise(function(resolve,reject){
-    if(task.cancelled){task.status='cancelled';updateTransferTaskUi(task);resolve();return}
+    if(task.cancelled){task.status='cancelled';task.file=null;updateTransferTaskUi(task);resolve();return}
     task.status='uploading';
     task.total=file.size||0;
     updateTransferTaskUi(task);
@@ -297,17 +300,17 @@ function uploadOne(file,task){
     xhr.onload=function(){
       task.xhr=null;
       if(xhr.status>=200&&xhr.status<300){
-        task.status='completed';task.loaded=task.total||file.size||0;task.error=null;
+        task.status='completed';task.loaded=task.total||file.size||0;task.error=null;task.file=null;
         updateTransferTaskUi(task);resolve();return;
       }
       if(xhr.status===401){credential=null;showLogin('Your session expired. Sign in again.')}
       var detail='Upload failed';
       try{detail=JSON.parse(xhr.responseText).detail||detail}catch(error){}
-      task.status='failed';task.error=detail;updateTransferTaskUi(task);
+      task.status='failed';task.error=detail;task.file=null;updateTransferTaskUi(task);
       reject(new Error(detail));
     };
-    xhr.onerror=function(){task.xhr=null;task.status='failed';task.error='Upload connection failed';updateTransferTaskUi(task);reject(new Error(task.error))};
-    xhr.onabort=function(){task.xhr=null;task.status='cancelled';task.error=null;updateTransferTaskUi(task);reject(new Error('Upload was cancelled'))};
+    xhr.onerror=function(){task.xhr=null;task.status='failed';task.error='Upload connection failed';task.file=null;updateTransferTaskUi(task);reject(new Error(task.error))};
+    xhr.onabort=function(){task.xhr=null;task.status='cancelled';task.error=null;task.file=null;updateTransferTaskUi(task);reject(new Error('Upload was cancelled'))};
     xhr.send(form);
   });
 }
@@ -318,6 +321,11 @@ function uploadFiles(files){
     var task={id:'upload-'+(++transferTaskSequence),name:file.name,file:file,status:'queued',loaded:0,total:file.size||0,xhr:null,cancelled:false,error:null};
     transferTasks.unshift(task);return task;
   });
+  while(transferTasks.length>80){
+    var oldestFinished=transferTasks.findIndex(function(task){return ['completed','failed','cancelled'].includes(task.status)});
+    if(oldestFinished<0)break;
+    transferTasks.splice(oldestFinished,1);
+  }
   renderBrowserTransferList();
   var queue=Promise.resolve();
   tasks.forEach(function(task){queue=queue.then(function(){return uploadOne(task.file,task)})});
@@ -327,7 +335,7 @@ function uploadFiles(files){
     loadFiles();
     if(currentView==='transfers')renderBrowserTransferList();
   }).catch(function(error){
-    tasks.filter(function(task){return task.status==='queued'}).forEach(function(task){task.status='cancelled';task.error='Not started after an earlier upload failed';updateTransferTaskUi(task)});
+    tasks.filter(function(task){return task.status==='queued'}).forEach(function(task){task.status='cancelled';task.file=null;task.error='Not started after an earlier upload failed';updateTransferTaskUi(task)});
     browserEvent('file_upload_failed');
     showError(error);
     if(currentView==='transfers')renderBrowserTransferList();

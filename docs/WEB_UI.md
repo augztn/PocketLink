@@ -161,6 +161,7 @@ The browser sends only allow-listed navigation event names to authenticated `POS
 - `view_discover`
 - `view_ai`
 - `view_transfers`
+- `view_settings`
 - `view_files`
 - `view_photos`
 - `view_music`
