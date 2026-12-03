@@ -76,6 +76,8 @@ The Cloudflare Worker requires an Authorization header on non-public API routes 
 
 **Compatibility status:** the Worker relay preserves the MCP Authorization, Content-Type, Accept and MCP-Protocol-Version headers. The Android endpoint rejects non-local browser Origin values. Claude's remote connector must therefore make a server-to-server request without an untrusted browser Origin header. The repository tests cover relay header preservation and native origin rejection, but a live Claude-to-Cloudflare-to-Android handshake has not yet been verified on a running device. Treat this route as implementation-ready but not end-to-end certified until that device test passes.
 
+Claude documents fixed request-header authentication for custom connectors, but a [publicly reported Claude connector issue](https://github.com/anthropics/claude-ai-mcp/issues/644) describes some static-header configurations entering OAuth instead of sending the configured header. This is a reported client-side compatibility issue, not a confirmed PocketLink defect. If Claude redirects to an `/authorize` URL or the Worker receives no `Authorization` header, verify the connector's **No sign in** and request-header settings; do not weaken PocketLink bearer authentication to work around it. The local Claude Desktop `mcp-remote` + Tailscale configuration above is the fallback when cloud connector authentication or Origin behavior is incompatible.
+
 ### Cursor
 
 Add the following entry to `~/.cursor/mcp.json` or the project's `.cursor/mcp.json`:
