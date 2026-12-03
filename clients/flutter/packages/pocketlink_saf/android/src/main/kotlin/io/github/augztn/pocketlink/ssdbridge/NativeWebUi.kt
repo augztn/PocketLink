@@ -77,6 +77,7 @@ internal object NativeWebUi {
 
 .video-player-body{padding:0!important;background:#000}.video-player-body video{display:block;width:100%;max-height:75vh;background:#000}
 .video-player-head{display:flex;align-items:center;gap:10px}.video-player-head select{max-width:115px;min-height:34px;border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:0 8px}
+.local-ai-messages{max-height:58vh;overflow:auto;padding:2px;display:grid;gap:10px}
 body.has-player .content{padding-bottom:125px}
 @media(max-width:850px){.player-dock{left:12px;right:12px;bottom:12px}}
 @media(max-width:600px){.player-dock{gap:8px;padding:8px 9px}.player-art{width:40px;height:40px}.player-controls{gap:3px}.player-controls .icon-btn{width:31px;min-width:31px;height:31px}.player-controls #playerOpenNow{display:none}.explore-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.explore-card{min-height:128px;padding:13px}.now-playing-overlay{padding:14px 14px 32px}.now-playing-art{width:min(72vw,320px)}}
@@ -213,7 +214,7 @@ function q(value){return encodeURIComponent(value||'')}
 function queryPath(path){return '?path='+q(path)}
 function endpoint(base,path,volume){var params=[];if(volume&&volume!=='internal')params.push('volume='+q(volume));params.push('path='+q(path));return base+'?'+params.join('&')}
 function activeVolume(){return volumes.find(function(v){return v.id===currentVolume})}
-function showLogin(message){stopPlayer(true);closeVideoPlayer();closeNowPlaying();if(localAiAbort)localAiAbort.abort();localAiAbort=null;localAiBusy=false;appView.hidden=true;loginView.style.display='grid';$('loginError').textContent=message||'';$('password').value='';if(downloadRefreshTimer){clearInterval(downloadRefreshTimer);downloadRefreshTimer=null}releaseMediaUrls()}
+function showLogin(message){stopPlayer(true);closeVideoPlayer();closeNowPlaying();if(localAiAbort)localAiAbort.abort();localAiAbort=null;localAiBusy=false;localAiMessages=[];appView.hidden=true;loginView.style.display='grid';$('loginError').textContent=message||'';$('password').value='';if(downloadRefreshTimer){clearInterval(downloadRefreshTimer);downloadRefreshTimer=null}releaseMediaUrls()}
 function showApp(){$('password').value='';loginView.style.display='none';appView.hidden=false;loadVolumes().then(loadFiles).catch(showError)}
 function setStatus(message,type){$('status').textContent=message||'';$('status').className='status'+(type?' '+type:'')}
 function showError(e){setStatus(e&&e.message?e.message:String(e),'error')}
@@ -660,7 +661,7 @@ function renderLocalAiMessage(message){
   return text;
 }
 function renderLocalAi(){
-  var root=$('dynamicView'),status=node('div','status'),messages=node('div','job-list'),form=node('form','feature-toolbar'),input=node('input'),send=node('button','btn primary','Send'),stop=node('button','btn','Stop');
+  var root=$('dynamicView'),status=node('div','status'),messages=node('div','job-list local-ai-messages'),form=node('form','feature-toolbar'),input=node('input'),send=node('button','btn primary','Send'),stop=node('button','btn','Stop');
   status.id='localAiStatus';messages.id='localAiMessages';input.id='localAiPrompt';
   input.type='text';input.placeholder='Ask your local model…';input.setAttribute('aria-label','Message local AI');
   send.type='submit';stop.type='button';stop.hidden=true;
