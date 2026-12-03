@@ -10,7 +10,6 @@ class HostStorageOverviewCard extends StatelessWidget {
     required this.models,
     required this.modelInventoryLoaded,
     required this.onCopyPath,
-    required this.onOpenAiServices,
     super.key,
   });
 
@@ -20,7 +19,6 @@ class HostStorageOverviewCard extends StatelessWidget {
   final List<Map<String, dynamic>> models;
   final bool modelInventoryLoaded;
   final VoidCallback onCopyPath;
-  final VoidCallback onOpenAiServices;
 
   String _formatBytes(int bytes) {
     if (bytes < 1024) return '$bytes B';
@@ -48,8 +46,8 @@ class HostStorageOverviewCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const HostSetupSectionTitle(
-          title: 'Internal storage',
-          subtitle: 'PocketLink shared folders and locally stored AI model files.',
+          title: 'AI Model Storage',
+          subtitle: 'GGUF model files stored in PocketLink shared storage.',
         ),
         const SizedBox(height: 10),
         Container(
@@ -128,15 +126,6 @@ class HostStorageOverviewCard extends StatelessWidget {
                   Expanded(child: _Metric(label: 'Verified', value: modelInventoryLoaded ? verifiedCount.toString() : '—')),
                   Expanded(child: _Metric(label: 'Total size', value: modelInventoryLoaded ? _formatBytes(totalBytes) : '—')),
                 ],
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: onOpenAiServices,
-                  icon: const Icon(Icons.psychology_alt_rounded, size: 18),
-                  label: const Text('Manage AI models in Modules'),
-                ),
               ),
             ],
           ),
