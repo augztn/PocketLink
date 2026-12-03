@@ -1396,7 +1396,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   }
 
   void _handleHostBack() {
-    if (PocketLinkNavigation.dispatchHostBack()) return;
+    // Host owns its internal navigation before yielding to its parent route.
+    if (_handleHostBackStep()) return;
     final onHome = widget.onHome;
     if (onHome != null) {
       onHome();
@@ -1404,7 +1405,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
     final navigator = Navigator.of(context);
     if (navigator.canPop()) {
-      navigator.maybePop();
+      // PopScope deliberately blocks the automatic route pop. This explicit
+      // pop is only reached after the Host's internal history is exhausted.
+      navigator.pop();
     } else {
       PocketLinkAppBar.goToDashboard(context);
     }
@@ -2030,7 +2033,14 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final activeMiniPlayer =
         LayoutInsetsScope.maybeOf(context)?.hasActiveMiniPlayer ?? false;
     final bottomSystemInset = MediaQuery.paddingOf(context).bottom;
-    return PocketLinkScaffold(
+    return PopScope<void>(
+      // Android system Back must unwind Host's own A→B→C history before the
+      // containing Connection or Home route is allowed to close.
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _handleHostBack();
+      },
+      child: PocketLinkScaffold(
       hasFloatingNavBar: true,
       hasActiveMiniPlayer: activeMiniPlayer,
       child: Scaffold(
@@ -2163,6 +2173,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             ),
           ),
         ),
+      ),
       ),
       ),
     );
