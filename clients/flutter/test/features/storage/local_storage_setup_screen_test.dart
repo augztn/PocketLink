@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -588,7 +589,9 @@ void main() {
     },
   );
 
-  testWidgets('lifecycle refresh does not clear an in-flight server action', (tester) async {
+  testWidgets(
+    'lifecycle refresh does not clear an in-flight server action',
+    (tester) async {
     final finishStart = Completer<void>();
     var startFinished = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
