@@ -159,7 +159,7 @@ class HostMediaScanCard extends StatelessWidget {
             childrenPadding: const EdgeInsets.only(bottom: 8),
             leading: Icon(Icons.schedule_rounded, color: colors.primary),
             title: const Text('Automatic indexing'),
-            subtitle: automaticSubtitle,
+            subtitle: Text(automaticSubtitle),
             children: [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
