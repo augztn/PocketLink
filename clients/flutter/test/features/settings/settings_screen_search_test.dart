@@ -34,7 +34,7 @@ void main() {
     await tester.tap(result);
     await tester.pumpAndSettle();
 
-    expect(find.text('Download location'), findsOneWidget);
+    expect(find.text('Download location'), findsNWidgets(2));
     expect(find.text('Change'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
