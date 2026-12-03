@@ -1393,6 +1393,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         serverPasswordConfigured: _serverPasswordConfigured,
         bridgeRunning: bridgeRunning,
         internalGranted: internalGranted,
+        storageReady: storageAccessReady,
         usbStatus: usbStatus,
         selectedVolumeCount: selectedVolumeCount,
         detectedVolumeCount: detectedVolumeCount,
