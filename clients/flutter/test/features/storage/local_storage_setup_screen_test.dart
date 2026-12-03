@@ -40,6 +40,34 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
+  testWidgets('Host back button pops the standalone Host route', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const LocalStorageSetupScreen(),
+                ),
+              ),
+              child: const Text('Open Host'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Host'));
+    await tester.pumpAndSettle();
+    expect(find.text('Host PocketLink'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open Host'), findsOneWidget);
+    expect(find.text('Host PocketLink'), findsNothing);
+  });
+
   testWidgets('auto-start preference can be enabled and saved', (tester) async {
     var savedValue = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
