@@ -118,6 +118,46 @@ void main() {
     expect(find.text('Host PocketLink'), findsNothing);
   });
 
+  testWidgets('Android system Back unwinds Host module history before Login', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const LocalStorageSetupScreen(),
+                ),
+              ),
+              child: const Text('Open Host'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Host'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Storage'));
+    await tester.pumpAndSettle();
+    expect(find.text('Internal shared storage'), findsOneWidget);
+
+    // The first system Back must return Storage → Modules, not pop Host.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Internal shared storage'), findsNothing);
+    expect(find.text('Storage'), findsOneWidget);
+    expect(find.text('Open Host'), findsNothing);
+
+    // The next system Back returns Modules → Overview.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Host PocketLink'), findsOneWidget);
+    expect(find.text('Open Host'), findsNothing);
+  });
+
   testWidgets('auto-start preference can be enabled and saved', (tester) async {
     var savedValue = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
