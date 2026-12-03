@@ -108,10 +108,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Iterable<String> _searchableText(Widget widget) sync* {
     final searchable = settingsSearchableText(widget);
-    if (searchable.isNotEmpty) {
-      yield searchable;
-      return;
-    }
+    if (searchable.isNotEmpty) yield searchable;
 
     // Keep compatibility with material_ui's wrapped tile primitives while
     // sharing the canonical Material traversal used by other Settings pages.
