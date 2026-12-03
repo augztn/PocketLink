@@ -24,13 +24,16 @@ The intended workflow is:
 | Browser view | What it does | Native API used |
 | --- | --- | --- |
 | Overview | Shows device, internal-storage, battery, index and removable-volume summaries; links to common views | `GET /api/system/telemetry`, `GET /api/storage/volumes`, `GET /api/index/status` |
+| Explore | Responsive library/tool grid for Photos, Music, Discover, Videos, Documents, Files, Search, Local AI and Downloads; includes scan and storage shortcuts | Existing media, index, download, telemetry, AI and Discover APIs |
 | Files | Lists internal and available SAF volumes; folder navigation, breadcrumbs, local folder filtering, sequential uploads with byte progress, download, preview, create folder, rename and delete | `/api/files/*`, `/api/storage/*`, `GET /api/storage/volumes` |
 | Photos | Browses indexed photo items in 40-item pages, supports browser-local favourites, and loads the first 12 supported image previews directly from the host | `GET /api/index/media?category=photo`, file stream routes |
-| Music | Browses indexed audio items in 40-item pages, supports browser-local favourites, and plays selected tracks directly from the host with browser-native seeking where supported | `GET /api/index/media?category=music`, file stream routes |
-| Videos | Browses indexed video items in 40-item pages, supports browser-local favourites, and plays selected videos directly from the host with browser-native seeking where supported | `GET /api/index/media?category=video`, file stream routes |
+| Music | Browses indexed audio items in 40-item pages, supports browser-local favourites and Play all, and uses a persistent queue, mini-player and dedicated Now Playing screen | `GET /api/index/media?category=music`, file stream routes |
+| Discover | Loads YouTube Music recommendations, paginated home shelves, search, moods/genres and radio; resolves a selected track through the native NewPipe/alternate player resolvers | `/api/discover/*`
+| Videos | Browses indexed video items in 40-item pages, supports browser-local favourites, and opens a dedicated browser video player with seeking and playback-speed selection | `GET /api/index/media?category=video`, file stream routes |
 | Documents | Searches indexed files in 100-item pages; opens PDF and text-based files in an embedded browser viewer where supported, with a download fallback | `GET /api/index/files`, file stream/download routes |
 | Search | Searches indexed files and folders in 100-item pages across indexed storage | `GET /api/index/files?q=...` |
 | URL downloads | Adds a URL for the host to fetch and manages queued, active, paused, completed, failed and cancelled jobs | `/api/downloads` |
+| Local AI | Checks the loaded Host model and streams text responses from the local GGUF runtime; prompts remain on the Host | `GET /v1/models`, `POST /v1/chat/completions` |
 | Host status | Displays device telemetry, storage volumes and index status; requests a media/file index scan | `/api/system/telemetry`, `/api/storage/volumes`, `/api/index/status`, `POST /api/index/scan` |
 
 The Files view retains the native storage contract: internal paths are relative to Android shared storage; external paths use the exact volume IDs returned by `/api/storage/volumes`. A volume can be unavailable or read-only. The browser disables write actions when the selected external volume is not writable.
@@ -40,12 +43,13 @@ The Files view retains the native storage contract: internal paths are relative 
 The browser is not yet a complete replacement for every Flutter screen. In particular:
 
 - Host service start/stop, password changes, boot-start settings, Android permissions, SAF tree grants and Cloudflare tunnel configuration remain Android-host controls.
-- The browser does not expose the Flutter transfer manager's local-device transfer history. The URL downloads view manages host-side URL jobs only.
+- The browser does not expose the Flutter transfer manager's local-device transfer history. The URL downloads view manages host-side URL jobs only. The Explore toolbar's scan and storage shortcuts are supported; it does not invent a browser transfer queue.
 - Browser media favourites are stored in that browser's local storage, separately for the current host and media category. They do not synchronize with Flutter favourites or another browser/device.
 - Imported playlists are stored by the Flutter client as `PocketLink/Discover/Playlists/playlists.json`; the browser does not yet expose playlist management or imported playlist playback.
 - Photo people/location groupings are not yet available in the browser.
 - Browser previews now use direct same-origin file URLs instead of fetching complete media files into JavaScript Blob objects. Audio, video and image elements can request the original file progressively; audio/video seeking uses the host's HTTP byte-range support when the browser requests ranges. PDF and text documents open in an embedded browser viewer where the browser supports that MIME type.
-- Browser-native playback is codec- and browser-dependent. Matroska/MKV, uncommon audio codecs, Office formats and some mobile PDF viewers may not render inline; those files retain the Download fallback. This implementation does not transcode, recompress or impose artificial file-size caps.
+- Browser-native playback is codec- and browser-dependent. Discover audio streams are temporary and are resolved by the native bridge before the browser starts playback; the browser must support the returned codec/container. Matroska/MKV, uncommon audio codecs, Office formats and some mobile PDF viewers may not render inline; those files retain the Download fallback. This implementation does not transcode, recompress or impose artificial file-size caps.
+- Local AI chat is available only when a GGUF model is already loaded by the Host. The browser does not load/unload models or manage model downloads; those operations remain in Host → Modules → Local AI.
 - SAF providers that cannot report a stable file length or seek to a requested byte range may not support reliable seeking. The native SAF response path retains its existing streaming fallback; byte-range seeking depends on the provider exposing a seekable descriptor.
 - The embedded PDF viewer uses the browser's built-in PDF renderer and controls. Page navigation and zoom availability therefore vary by browser; PocketLink does not bundle a separate PDF rendering engine.
 - Search is backed by the host index. It is not an unrestricted filesystem search and may not show results until an index scan has completed. The browser exposes Load more pagination: media requests 40 items per page; file search and document search request 100 items per page. The API supports offsets and the browser stops when a page contains fewer than the requested page size.
@@ -84,6 +88,13 @@ NativeApiServer (NanoHTTPD, Android)
   |     +-- persistent host-side URL download queue
   |
   +-- SystemTelemetryReader
+  |
+  +-- DiscoverBridge
+  |     +-- bounded NewPipe / alternate player extraction
+  |     +-- authenticated /api/discover/* routes
+  |
+  +-- HostAiRuntimeManager
+  |     +-- /v1/models and streaming /v1/chat/completions
   |
   +-- NativeCapabilities
   |     +-- authenticated capability manifest at GET /api/capabilities
@@ -144,6 +155,9 @@ The optional Cloudflare relay has a 4 MiB request-body limit documented in [the 
 The browser sends only allow-listed navigation event names to authenticated `POST /api/diagnostics/browser`. The server records the event under component `web_ui`, category `browser`. Current event names are:
 
 - `view_home`
+- `view_explore`
+- `view_discover`
+- `view_ai`
 - `view_files`
 - `view_photos`
 - `view_music`
@@ -237,4 +251,4 @@ Suggested task prompt:
 
 ## 9. Known implementation status
 
-This document describes the current browser implementation, not a promise of feature parity with every native screen. The browser view list and API mapping above are implemented. The limitations section is deliberate: controls should be added only when the server exposes a supported operation and the browser can handle it safely.
+This document describes the current browser implementation, not a promise of feature parity with every native screen. The browser Explore grid, Discover home/search/moods/radio flow, persistent local music player, Now Playing queue, dedicated video player, and Local AI streaming chat are implemented against authenticated native APIs. The limitations section is deliberate: controls should be added only when the server exposes a supported operation and the browser can handle it safely.

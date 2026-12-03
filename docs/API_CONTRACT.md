@@ -56,6 +56,16 @@ This document describes the native Android implementation in `clients/flutter/pa
 | POST | `/api/index/scan` | — | Request a full index refresh |
 | GET | `/api/index/media` | Query: `category` (`music`, `video`, `photo`), optional `q`, `limit`, `offset` | Search indexed media metadata |
 | GET | `/api/index/files` | Query: optional `q`, `limit`, `offset` | Search indexed files and folders |
+| GET | `/api/discover/home` | Query: optional `limit`, `region` | Load YouTube Music home recommendations and continuation token |
+| GET | `/api/discover/home/more` | Query: `continuation`; optional `limit`, `region` | Load the next recommendation page |
+| GET | `/api/discover/search` | Query: `q`; optional `limit`, `region` | Search YouTube Music tracks |
+| GET | `/api/discover/moods` | Query: optional `region` | List moods and genres |
+| GET | `/api/discover/moods/browse` | Query: `browse_id`; optional `params`, `limit`, `region` | Browse a mood, genre or supported collection |
+| GET | `/api/discover/radio` | Query: `video_id`; optional `limit`, `region` | Load related radio recommendations |
+| GET | `/api/discover/resolve` | Query: `video_id`; optional `quality`, `resolver_profile`, `region` | Resolve a temporary playable audio stream |
+| GET | `/api/discover/lyrics` | Query: `video_id`; optional `region` | Retrieve available lyrics metadata |
+| GET | `/v1/models` | — | List the loaded local Host model using the OpenAI-compatible API |
+| POST | `/v1/chat/completions` | JSON: `{model, messages, max_tokens, stream}` | Generate text with the loaded local Host model |
 | POST | `/api/diagnostics/browser` | JSON: `{event}` | Record allow-listed browser navigation and operation events without storing paths, credentials, or search terms |
 
 ## Capability discovery
@@ -71,7 +81,7 @@ The response contains:
 
 `available: true` means the host build implements those operations; it does not imply a removable drive is connected, a SAF grant is valid, or the caller is authorized for a particular action. For example, `storage.saf` can be implemented while its volume is unavailable or read-only.
 
-The initial manifest describes only current host functionality: authentication check, internal storage, SAF storage, media metadata, media/file indexing, host-side URL downloads, system telemetry, and browser diagnostics. It does not advertise planned or unimplemented modules.
+The manifest describes implemented host functionality, including authentication, internal and SAF storage, media metadata and indexing, host-side URL downloads, local GGUF model chat, native YouTube Music discovery and stream resolution, MCP, system telemetry, and browser diagnostics. It does not advertise planned or unimplemented modules.
 
 Clients may use this endpoint to discover host support, but must retain their existing fallback behavior if the endpoint is unavailable or an older host does not implement it. Unknown capability IDs and unknown schema versions must be ignored safely. Do not use the manifest as a substitute for handling API errors.
 
@@ -90,11 +100,11 @@ Mutation and upload success responses return `{"ok":true,"name":"..."}` (delete 
 ## Browser interface and diagnostics
 
 - `GET /` and `GET /login` serve the same-origin browser interface. The page itself is public only so a user can reach sign-in; storage, media, search, host telemetry, URL-download and diagnostics APIs remain authenticated.
-- Browser navigation exposes Overview, Files, Photos, Music, Videos, Documents, Search, URL downloads, and read-only Host status. Each view uses the same native API and storage/index contracts as the Flutter client.
+- Browser navigation exposes Overview, Explore, Files, Photos, Music, Videos, Documents, Search, URL downloads, and read-only Host status. Explore links to Discover, Local AI, libraries, storage and host-side downloads. Each view uses the authenticated native API and storage/index contracts.
 - `POST /api/diagnostics/browser` accepts only a fixed allow-list of navigation event names. The native diagnostics journal records the event name and component only; it does not accept arbitrary client-supplied messages, paths, search terms, filenames, URLs, credentials, or tokens.
 - The browser keeps its Basic credential in page memory only. Reloading the page requires sign-in again. It does not persist the password or authorization header in local storage.
 - Successful Basic-authenticated browser login issues an opaque random `PocketLinkSession` cookie with `HttpOnly`, `SameSite=Strict`, `Path=/`, and a 12-hour maximum age. The cookie is not readable by page JavaScript and is accepted as an alternative authorization credential for same-origin native media requests. `POST /api/auth/logout` revokes the session and expires the cookie.
-- Native browser audio, video, image and PDF/text preview elements request original file URLs directly. They do not fetch the complete media into JavaScript Blob memory. Browser-native audio/video playback can issue byte-range requests for seeking; codec support remains browser-dependent. SAF seeking depends on the provider exposing a seekable descriptor.
+- Native browser audio, video, image and PDF/text preview elements request original file URLs directly. They do not fetch complete local media into JavaScript Blob memory. Music uses a persistent browser audio element, queue, mini-player and dedicated Now Playing view; Videos use a dedicated browser player with seeking and playback-speed controls. Discover stream URLs are temporary and resolved by the native NewPipe/alternate-player bridge. Browser codec support remains browser-dependent. SAF seeking depends on the provider exposing a seekable descriptor.
 
 ## Persistent indexing and fallback
 
