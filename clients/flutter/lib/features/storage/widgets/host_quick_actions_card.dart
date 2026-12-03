@@ -4,13 +4,11 @@ class HostQuickActionsCard extends StatelessWidget {
   const HostQuickActionsCard({
     required this.onManageStorage,
     required this.onSecuritySettings,
-    required this.onDiagnostics,
     super.key,
   });
 
   final VoidCallback onManageStorage;
   final VoidCallback onSecuritySettings;
-  final VoidCallback onDiagnostics;
 
   @override
   Widget build(BuildContext context) {
@@ -54,11 +52,6 @@ class HostQuickActionsCard extends StatelessWidget {
                 onPressed: onSecuritySettings,
                 icon: const Icon(Icons.lock_outline_rounded, size: 18),
                 label: const Text('Security settings'),
-              ),
-              OutlinedButton.icon(
-                onPressed: onDiagnostics,
-                icon: const Icon(Icons.article_outlined, size: 18),
-                label: const Text('Diagnostics'),
               ),
             ],
           ),
