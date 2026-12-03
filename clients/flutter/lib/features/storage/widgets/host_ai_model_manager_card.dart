@@ -142,15 +142,17 @@ class HostAiModelManagerCard extends StatelessWidget {
     final memoryEstimate = runtime['memory_estimate'] is Map
         ? Map<String, dynamic>.from(runtime['memory_estimate'] as Map)
         : const <String, dynamic>{};
-    return Container(
+    return Material(
       margin: const EdgeInsets.only(top: 18),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.4)),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.4)),
       ),
-      child: Column(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -483,7 +485,8 @@ class HostAiModelManagerCard extends StatelessWidget {
             'Tap Download model to queue it on the Host. Track progress in Downloads → Server; when it completes, refresh this list and load the model. Only validated GGUF files can be loaded. Imports never overwrite existing models, and exports save separate copies.',
             style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.35),
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
