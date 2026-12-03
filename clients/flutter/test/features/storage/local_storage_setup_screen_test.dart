@@ -185,7 +185,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
     expect(find.text('Services'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Storage'), findsNothing);
@@ -234,6 +234,42 @@ void main() {
     expect(find.text('Diagnostics & Logs'), findsOneWidget);
     expect(find.text('About PocketLink Host'), findsOneWidget);
     expect(find.text('Backend bridge token'), findsNothing);
+  });
+
+  testWidgets('Settings shortcuts open the owning Services screens', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: LocalStorageSetupScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('General'), findsOneWidget);
+    expect(find.text('Network & Remote Access'), findsOneWidget);
+    expect(find.text('Security & Access'), findsOneWidget);
+    expect(find.text('Diagnostics & Logs'), findsOneWidget);
+    expect(find.text('About PocketLink Host'), findsOneWidget);
+
+    await tester.tap(find.text('Server authentication'));
+    await tester.pumpAndSettle();
+    expect(find.text('Storage & Permissions'), findsOneWidget);
+    await tester.tap(find.text('Security & Authentication'));
+    await tester.pumpAndSettle();
+    expect(find.text('Native server password'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back to services'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remote access and connection'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cloudflare remote access'), findsOneWidget);
   });
 
   testWidgets('curated AI models can be queued on the Host', (tester) async {
@@ -321,7 +357,7 @@ void main() {
     final dock = find.byKey(const ValueKey<String>('host-section-dock'));
     expect(dock, findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
-    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
     expect(find.text('Services'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Storage'), findsNothing);
