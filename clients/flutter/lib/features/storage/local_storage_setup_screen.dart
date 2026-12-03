@@ -1513,7 +1513,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         context,
         icon: Icons.shield_outlined,
         title: 'Server authentication',
-        subtitle: 'Set or update the Host password in Services → Server Setup.',
+        subtitle: 'Set or update the Host password in Setup → Security & Authentication.',
         onTap: () => _selectHostSection(1),
       ),
     ];
