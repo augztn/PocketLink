@@ -57,14 +57,16 @@ class HostMediaScanCard extends StatelessWidget {
             ? 'Enabled · every ${settings['interval_minutes'] ?? 60} minutes'
             : 'Disabled · manual scans only';
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
+    return Material(
+      color: colors.surfaceContainerLow,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.35)),
+        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.35)),
       ),
-      child: Column(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -234,7 +236,8 @@ class HostMediaScanCard extends StatelessWidget {
               if (settingsBusy) const LinearProgressIndicator(),
             ],
           ),
-        ],
+          ],
+        ),
       ),
     );
   }
