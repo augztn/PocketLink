@@ -888,6 +888,7 @@ class ServerApi {
       status: MediaIndexStatus.fromJson(
         data['status'] as Map<String, dynamic>? ?? const {},
       ),
+      totalCount: (data['total_count'] as num?)?.toInt(),
     );
     if (!(cancelToken?.isCancelled ?? false)) {
       if (_indexedMediaCache.length >= 64 && !_indexedMediaCache.containsKey(key)) {
