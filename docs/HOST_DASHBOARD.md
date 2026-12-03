@@ -34,7 +34,7 @@ Modules is a compact two-column dashboard with seven cards. The grid is centered
 - **Media Library:** scan and index photos, videos, music and searchable files. Automatic indexing can be enabled or disabled, with a 15–1,440 minute interval, startup scanning and storage-change scanning controls.
 - **Local AI:** import, download, export, inspect and load/unload GGUF models.
 - **Storage:** internal shared-storage access, PocketLink model-folder location and removable-volume discovery/SAF permissions.
-- **Remote Access:** configure and operate the optional Cloudflare tunnel. Tailscale/private-network behavior remains unchanged.
+- **Remote Access:** configure and operate the optional Cloudflare tunnel. Tailscale/private-network behavior remains unchanged. Generating a replacement Permanent Connect secret stops an active tunnel; the Host refreshes its status and prompts the user to update the Worker `TUNNEL_SECRET` before restarting.
 - **MCP Integration:** provider-neutral MCP server enablement, client pairing, scopes, token rotation/revocation and the backend bridge credential. MCP is not presented as a ChatGPT-only integration.
 
 AI inventory/runtime and MCP client/server state are refreshed when their detail views are opened rather than being loaded during initial Host screen startup. Cloudflare status remains available from the Host status refresh and can be refreshed from its own detail view.
@@ -47,7 +47,7 @@ Storage is the single destination for physical and logical storage management:
 - **PocketLink / AI Models:** actual GGUF inventory count, GGUF verification count and summed file size from the native model store. The folder path can be copied; model download/import/export/load actions remain in Modules → Local AI.
 - **External Drives:** discovered removable volumes, access mode, selected-volume status and manual folder selection.
 
-Server Setup surfaces storage readiness and a shortcut to Storage for first-run convenience; Storage remains the operational destination for ongoing volume management. The full `StorageBrowserScreen` is a connected-server browser, not a local Host file manager. Host-local arbitrary file browsing, file rename/delete operations and a total-device storage capacity meter are not implemented by this screen and must not be presented as available. The Storage overview does not invent capacity values.
+Server Setup surfaces storage readiness and a shortcut to Storage for first-run convenience; Storage remains the operational destination for ongoing volume management. Native volume-change notifications are separate from the explicit storage-picker completion event, so unrelated drive changes cannot clear an in-flight Host action. The full `StorageBrowserScreen` is a connected-server browser, not a local Host file manager. Host-local arbitrary file browsing, file rename/delete operations and a total-device storage capacity meter are not implemented by this screen and must not be presented as available. The Storage overview does not invent capacity values.
 
 ## Settings responsibilities
 
