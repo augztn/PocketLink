@@ -613,6 +613,10 @@ function downloadUrl(url,name){var a=node('a');a.href=url;a.download=name;a.rel=
 function renderMediaLibrary(view){
 var root=$('dynamicView'),category=view==='photos'?'photo':view==='music'?'music':'video',request=++pageRequest,offset=0,pageSize=40,loading=false,grid=node('div','media-grid'),status=emptyBox('Loading indexed media…'),more=node('button','btn','Load more'),favoriteSet=mediaFavoriteSet(category),favoritesOnly=false,toolbar=node('div','feature-toolbar'),filterButton=node('button','btn','Show favourites'),filterEmpty=emptyBox('No saved favourites in the loaded results. Load more to check additional items.'),playAllButton=null;
 if(view==='music')localMusicQueue=[];
+function currentMusicQueue(){
+  var queue=localMusicQueue.slice();
+  return favoritesOnly?queue.filter(function(track){return favoriteSet.has(mediaFavoriteId(track))}):queue;
+}
 function refreshFavoriteFilter(){
   var visible=0;
   Array.from(grid.querySelectorAll('.media-card')).forEach(function(card){
@@ -623,6 +627,7 @@ function refreshFavoriteFilter(){
   filterEmpty.hidden=!favoritesOnly||visible>0;
   filterButton.textContent=favoritesOnly?'Showing favourites':'Show favourites';
   filterButton.setAttribute('aria-pressed',favoritesOnly?'true':'false');
+  if(playAllButton)playAllButton.disabled=currentMusicQueue().length===0;
 }
 filterButton.type='button';
 filterButton.onclick=function(){favoritesOnly=!favoritesOnly;browserEvent('favorites_filter_toggled');refreshFavoriteFilter()};
@@ -631,7 +636,7 @@ if(view==='music'){
   playAllButton=node('button','btn primary','Play all');
   playAllButton.type='button';
   playAllButton.disabled=true;
-  playAllButton.onclick=function(){if(localMusicQueue.length)startPlayerQueue(localMusicQueue,0)};
+  playAllButton.onclick=function(){var queue=currentMusicQueue();if(queue.length)startPlayerQueue(queue,0)};
   toolbar.appendChild(playAllButton);
 }
 filterEmpty.hidden=true;
@@ -657,7 +662,7 @@ function loadNext(){
       items.forEach(function(item){
         localMusicQueue.push({kind:'local',title:item.title||item.name,artist:item.artist||'Unknown artist',name:item.name,path:item.path,volume:item.volume,thumbnailUrl:item.thumbnailUrl||''});
       });
-      playAllButton.disabled=localMusicQueue.length===0;
+      playAllButton.disabled=currentMusicQueue().length===0;
     }
     items.forEach(function(item){
       var card=node('article','card media-card'),body=node('div','media-card-body'),name=node('strong','',item.title||item.name),meta=node('small','',(item.artist?item.artist+' · ':'')+formatSize(item.size)+(item.volume&&item.volume!=='internal'?' · USB/SSD':'')),favoriteId=mediaFavoriteId(item);
@@ -667,7 +672,7 @@ function loadNext(){
       body.appendChild(meta);
       var actions=node('div','feature-toolbar'),open=node('button','btn primary',view==='photos'?'Preview':'Play');
       open.type='button';
-      open.onclick=function(){playIndexedMedia(item,view,card)};
+      open.onclick=function(){playIndexedMedia(item,view,card,view==='music'?currentMusicQueue():null)};
       actions.appendChild(open);
       var dl=node('button','btn','Download');
       dl.type='button';
@@ -716,10 +721,10 @@ function loadNext(){
 more.onclick=loadNext;
 loadNext();
 }
-function playIndexedMedia(item,view,card){
+function playIndexedMedia(item,view,card,queueOverride){
   browserEvent('media_play_requested');
   if(view==='music'){
-    var queue=localMusicQueue.slice();
+    var queue=(queueOverride||localMusicQueue).slice();
     var index=queue.findIndex(function(track){return track.path===item.path&&(track.volume||'internal')===(item.volume||'internal')});
     if(index<0){queue=[{kind:'local',title:item.title||item.name,artist:item.artist||'Unknown artist',name:item.name,path:item.path,volume:item.volume}] ;index=0}
     startPlayerQueue(queue,index);
@@ -913,16 +918,18 @@ function renderDiscoverHomeFeed(feed,append){
       card.appendChild(image);
       body.appendChild(node('strong','',item.title||'Untitled'));
       body.appendChild(node('small','',item.subtitle||item.artist||'Discover'));
-      var action=node('button','btn primary',playable?'Play':'Open');
-      action.type='button';
-      action.onclick=playable
-        ? function(){
-            var tracks=items.filter(function(value){return !!value.videoId}).map(discoverTrackFrom);
-            var selected=tracks.findIndex(function(value){return value.videoId===track.videoId});
-            startPlayerQueue(tracks,selected);
-          }
-        : function(){if(item.browseId)browseDiscoverCollection(item)};
-      body.appendChild(action);
+      if(playable||item.browseId){
+        var action=node('button','btn primary',playable?'Play':'Open');
+        action.type='button';
+        action.onclick=playable
+          ? function(){
+              var tracks=items.filter(function(value){return !!value.videoId}).map(discoverTrackFrom);
+              var selected=tracks.findIndex(function(value){return value.videoId===track.videoId});
+              startPlayerQueue(tracks,selected);
+            }
+          : function(){browseDiscoverCollection(item)};
+        body.appendChild(action);
+      }
       card.appendChild(body);
       grid.appendChild(card);
     });
@@ -987,7 +994,7 @@ function loadDiscoverMoods(){
       var wrapper=node('section','discover-shelf');
       wrapper.appendChild(sectionTitle(section.title||'Moods'));
       var grid=node('div','explore-grid');
-      (section.items||[]).forEach(function(mood){
+      (section.items||[]).filter(function(mood){return !!mood.browseId}).forEach(function(mood){
         var card=node('button','explore-card'),icon=node('span','explore-icon','♫'),body=node('span','');
         card.type='button';body.appendChild(node('strong','',mood.title||'Mood'));body.appendChild(node('small','','Browse music for this mood'));
         card.appendChild(icon);card.appendChild(body);card.onclick=function(){browseDiscoverCollection(mood)};
