@@ -11,6 +11,9 @@ class HostMediaScanCard extends StatelessWidget {
     required this.completedAt,
     required this.busy,
     required this.onScan,
+    required this.settings,
+    required this.settingsBusy,
+    required this.onSettingsChanged,
     super.key,
   });
 
@@ -20,6 +23,9 @@ class HostMediaScanCard extends StatelessWidget {
   final String? completedAt;
   final bool busy;
   final VoidCallback onScan;
+  final Map<String, dynamic> settings;
+  final bool settingsBusy;
+  final ValueChanged<Map<String, dynamic>> onSettingsChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +127,51 @@ class HostMediaScanCard extends StatelessWidget {
           Text(
             'The scan runs on the host in the background. Existing indexed results remain available while it updates.',
             style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.35),
+          ),
+          const SizedBox(height: 12),
+          Divider(color: colors.outlineVariant.withValues(alpha: 0.45)),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            leading: Icon(Icons.schedule_rounded, color: colors.primary),
+            title: const Text('Automatic indexing'),
+            subtitle: Text(settings['enabled'] == true ? 'Enabled · every ${settings['interval_minutes'] ?? 60} minutes' : 'Disabled · manual scans only'),
+            children: [
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Automatic scanning'),
+                subtitle: const Text('Keep the media index up to date in the background.'),
+                value: settings['enabled'] == true,
+                onChanged: settingsBusy ? null : (value) => onSettingsChanged({...settings, 'enabled': value}),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Scan when Host starts'),
+                value: settings['scan_on_startup'] != false,
+                onChanged: settingsBusy || settings['enabled'] != true ? null : (value) => onSettingsChanged({...settings, 'scan_on_startup': value}),
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Scan when storage changes'),
+                value: settings['scan_on_storage_change'] != false,
+                onChanged: settingsBusy || settings['enabled'] != true ? null : (value) => onSettingsChanged({...settings, 'scan_on_storage_change': value}),
+              ),
+              const SizedBox(height: 4),
+              Row(children: [
+                Expanded(child: Text('Scan interval', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
+                Text('${settings['interval_minutes'] ?? 60} min', style: theme.textTheme.labelLarge?.copyWith(color: colors.primary, fontWeight: FontWeight.w700)),
+              ]),
+              Slider(
+                min: 15,
+                max: 1440,
+                divisions: 95,
+                value: ((settings['interval_minutes'] as num?)?.toDouble() ?? 60).clamp(15, 1440),
+                label: '${settings['interval_minutes'] ?? 60} min',
+                onChanged: settingsBusy || settings['enabled'] != true ? null : (value) => onSettingsChanged({...settings, 'interval_minutes': (value / 15).round() * 15}),
+                onChangeEnd: settingsBusy || settings['enabled'] != true ? null : (value) => onSettingsChanged({...settings, 'interval_minutes': (value / 15).round() * 15}),
+              ),
+              if (settingsBusy) const LinearProgressIndicator(),
+            ],
           ),
         ],
       ),
