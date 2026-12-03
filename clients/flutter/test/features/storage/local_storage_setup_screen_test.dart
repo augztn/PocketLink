@@ -929,6 +929,20 @@ void main() {
   );
 
 
+  testWidgets('disposing Host releases its global navigation and native handlers', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: LocalStorageSetupScreen()));
+    await tester.pumpAndSettle();
+
+    expect(PocketLinkNavigation.dispatchHostBack(), isFalse);
+
+    await tester.pumpWidget(const MaterialApp(home: Scaffold(body: Text('Client'))));
+    await tester.pumpAndSettle();
+
+    expect(PocketLinkNavigation.dispatchHostBack(), isFalse);
+    expect(find.text('Client'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Host root destinations fit a narrow phone viewport', (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
