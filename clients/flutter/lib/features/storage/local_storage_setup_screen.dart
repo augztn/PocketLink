@@ -1990,7 +1990,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             models: _aiModels, modelInventoryLoaded: _aiModelInventoryLoaded, onCopyPath: _copyAiModelsPath,
             onOpenAiServices: () => _selectService(3)),
           const SizedBox(height: 20),
-          HostExternalStorageSection(volumes: _discoveredVolumes, selectedVolumeCount: selectedVolumeCount,
+          HostExternalStorageSection(volumes: _discoveredVolumes, statusLoaded: _statusLoaded, selectedVolumeCount: selectedVolumeCount,
             detectedVolumeCount: detectedVolumeCount, busy: _busy, refreshing: _refreshingStorage,
             onRefresh: _refreshStorage, onChooseFolder: _chooseStorageFolder, onSelectVolume: _select),
         ];
