@@ -3,7 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 
-import 'package:flutter/services.dart';
+import 'package:flutter/modules.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/logging/app_logger.dart';
@@ -72,7 +72,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Map<String, dynamic> _mediaIndexSettings = const {'enabled': true, 'interval_minutes': 60, 'scan_on_startup': true, 'scan_on_storage_change': true};
   bool _mediaIndexSettingsBusy = false;
   int _aiContextSize = 1024;
-  int _aiThreads = 2;
+  int _aiThreads = Platform.numberOfProcessors > 1 ? 2 : 1;
   List<Map<String, dynamic>> _discoveredVolumes = const [];
   List<Map<String, dynamic>> _aiModels = const [];
   bool _aiModelInventoryLoaded = false;
@@ -1311,7 +1311,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       const SizedBox(height: 24),
       const HostSetupSectionTitle(
         title: 'Network & Remote Access',
-        subtitle: 'Cloudflare tunnel controls are grouped under Services → Remote Access.',
+        subtitle: 'Cloudflare tunnel controls are grouped under Modules → Remote Access.',
       ),
       const SizedBox(height: 10),
       _hostSettingsLinkCard(
@@ -1329,14 +1329,14 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       const SizedBox(height: 24),
       const HostSetupSectionTitle(
         title: 'Security & Access',
-        subtitle: 'Manage Host authentication without duplicating its service controls.',
+        subtitle: 'Manage Host authentication without duplicating its module controls.',
       ),
       const SizedBox(height: 10),
       _hostSettingsLinkCard(
         context,
         icon: Icons.shield_outlined,
         title: 'Server authentication',
-        subtitle: 'Set or update the Host password in Services → Server Setup.',
+        subtitle: 'Set or update the Host password in Modules → Server Setup.',
         onTap: () {
           _selectHostSection(1);
           _selectService(6);
@@ -1354,7 +1354,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         context,
         icon: Icons.article_outlined,
         title: 'Logs & diagnostics',
-        subtitle: 'View native logs, service diagnostics and troubleshooting details.',
+        subtitle: 'View native logs, Host diagnostics and troubleshooting details.',
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute<void>(builder: (_) => const DiagnosticsScreen()),
         ),
@@ -1392,7 +1392,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final serviceSections = <Widget>[
       const SizedBox(height: 18),
       const HostSetupSectionTitle(
-        title: 'File Services',
+        title: 'File Server',
         subtitle: 'Run the Host file server and manage its availability to connected clients.',
       ),
       const SizedBox(height: 10),
@@ -1434,7 +1434,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
     final serviceDashboard = <Widget>[
       const SizedBox(height: 18),
-      const HostSetupSectionTitle(title: 'Host services', subtitle: 'Choose a service to configure and manage it independently.'),
+      const HostSetupSectionTitle(title: 'Host modules', subtitle: 'Choose a module to configure and manage it independently.'),
       const SizedBox(height: 12),
       GridView.count(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.92,
         shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
@@ -1477,7 +1477,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           HostAiModelManagerCard(models: _aiModels, runtime: _aiRuntime, busy: _aiModelsBusy, error: _aiModelsError,
             onRefresh: _refreshAiModels, onImport: _importAiModel, onDownload: _downloadAiModel,
             onDownloadCatalog: _downloadCatalogAiModel, onExport: _exportAiModel, onLoad: _loadAiModel, onUnload: _unloadAiModel,
-            contextSize: _aiContextSize, threads: _aiThreads, maxThreads: Platform.numberOfProcessors.clamp(1, 16),
+            contextSize: _aiContextSize, threads: _aiThreads, maxThreads: Platform.numberOfProcessors.clamp(1, 16).toInt(),
             onContextSizeChanged: (value) => setState(() => _aiContextSize = value),
             onThreadsChanged: (value) => setState(() => _aiThreads = value)),
         ];
@@ -1614,7 +1614,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: _hostSettingsLinkCard(
             context, icon: Icons.cloud_outlined, title: 'Configure remote access',
-            subtitle: 'Manage Cloudflare Tunnel and private-network access in Services.',
+            subtitle: 'Manage Cloudflare Tunnel and private-network access in Modules.',
             onTap: () => _selectService(4),
           ),
         )],
@@ -1695,13 +1695,13 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             ...hostSections,
             ...feedbackSections,
           ]),
-          sectionList(layoutContext, 'host-services', [
+          sectionList(layoutContext, 'host-modules', [
             if (_selectedServiceIndex < 0)
               ...serviceDashboard
             else ...[
               Padding(padding: const EdgeInsets.only(top: 8, bottom: 4),
                 child: Row(children: [
-                  IconButton(tooltip: 'Back to services', onPressed: () => setState(() => _selectedServiceIndex = -1),
+                  IconButton(tooltip: 'Back to Modules', onPressed: () => setState(() => _selectedServiceIndex = -1),
                     icon: const Icon(Icons.arrow_back_rounded)),
                   const SizedBox(width: 4),
                   Text('Modules', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
