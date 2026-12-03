@@ -560,6 +560,11 @@ internal class NativeApiServer(
         return mediaIndex.status().toString()
     }
 
+    fun serverDownloadJobs(): String {
+        serverDownloads.start()
+        return serverDownloads.list().toString()
+    }
+
     fun enqueueAiModelDownload(rawUrl: String, rawFilename: String): JSONObject {
         val url = rawUrl.trim()
         require(url.startsWith("https://", ignoreCase = true)) {
