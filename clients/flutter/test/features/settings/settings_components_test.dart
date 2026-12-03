@@ -57,21 +57,23 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: ListView(
+          body: SingleChildScrollView(
             controller: controller,
-            children: [
-              const SizedBox(height: 900),
-              SettingsGroupCard(
-                searchQuery: 'sample rate',
-                children: const [
-                  SettingsTile(title: 'Output device'),
-                  SettingsTile(
-                    title: 'Sample rate',
-                    subtitle: 'Native output format',
-                  ),
-                ],
-              ),
-            ],
+            child: Column(
+              children: [
+                const SizedBox(height: 900),
+                SettingsGroupCard(
+                  searchQuery: 'sample rate',
+                  children: const [
+                    SettingsTile(title: 'Output device'),
+                    SettingsTile(
+                      title: 'Sample rate',
+                      subtitle: 'Native output format',
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
