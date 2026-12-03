@@ -95,9 +95,21 @@ jobs:
           flutter = any(path.startswith("clients/flutter/") for path in paths)
           pac = any(path.startswith("clients/flutter/packages/pac_engine/") for path in paths)
           server = any(path.startswith("server/") for path in paths)
+          legal_metadata = {
+              "LICENSE",
+              "README.md",
+              "THIRD_PARTY_NOTICES.md",
+              "docs/LICENSING.md",
+              "clients/flutter/packages/pac_engine/rust/Cargo.toml",
+              "cloudflare/worker/package.json",
+              "cloudflare/worker/src/index.js",
+              "clients/flutter/lib/features/about/about_screen.dart",
+              "clients/flutter/packages/pocketlink_saf/android/src/main/kotlin/io/github/augztn/pocketlink/ssdbridge/NativeWebUi.kt",
+              "clients/flutter/packages/pac_engine/THIRD_PARTY_NOTICES.md",
+          }
           legal = any(
               path.startswith(("docs/", ".github/scripts/"))
-              or path in {"LICENSE", "README.md", "THIRD_PARTY_NOTICES.md"}
+              or path in legal_metadata
               for path in paths
           )
           with open(sys.argv[1], "a", encoding="utf-8") as output:
