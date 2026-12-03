@@ -156,20 +156,18 @@ class HostMediaScanCard extends StatelessWidget {
                 value: settings['scan_on_storage_change'] != false,
                 onChanged: settingsBusy || settings['enabled'] != true ? null : (value) => onSettingsChanged({...settings, 'scan_on_storage_change': value}),
               ),
-              const SizedBox(height: 4),
               Row(children: [
                 Expanded(child: Text('Scan interval', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
-                Text('${settings['interval_minutes'] ?? 60} min', style: theme.textTheme.labelLarge?.copyWith(color: colors.primary, fontWeight: FontWeight.w700)),
+                DropdownButton<int>(
+                  value: ((settings['interval_minutes'] as num?)?.toInt() ?? 60).clamp(15, 1440),
+                  items: const [15, 30, 60, 120, 240, 360, 720, 1440]
+                      .map((value) => DropdownMenuItem<int>(value: value, child: Text(value < 60 ? '$value min' : value % 60 == 0 ? '${value ~/ 60} hr' : '$value min'))
+                      .toList(),
+                  onChanged: settingsBusy || settings['enabled'] != true
+                      ? null
+                      : (value) { if (value != null) onSettingsChanged({...settings, 'interval_minutes': value}); },
+                ),
               ]),
-              Slider(
-                min: 15,
-                max: 1440,
-                divisions: 95,
-                value: ((settings['interval_minutes'] as num?)?.toDouble() ?? 60).clamp(15, 1440),
-                label: '${settings['interval_minutes'] ?? 60} min',
-                onChanged: settingsBusy || settings['enabled'] != true ? null : (value) => onSettingsChanged({...settings, 'interval_minutes': (value / 15).round() * 15}),
-                onChangeEnd: settingsBusy || settings['enabled'] != true ? null : (value) => onSettingsChanged({...settings, 'interval_minutes': (value / 15).round() * 15}),
-              ),
               if (settingsBusy) const LinearProgressIndicator(),
             ],
           ),
