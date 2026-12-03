@@ -1407,8 +1407,23 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             child: Row(children: [
               Icon(icon, size: 17, color: colors.onSurfaceVariant),
               const SizedBox(width: 8),
-              Expanded(child: Text(title, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600))),
-              Text(status, style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              Flexible(
+                child: Text(
+                  status,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                ),
+              ),
               const SizedBox(width: 4),
               Icon(Icons.chevron_right_rounded, size: 17, color: colors.onSurfaceVariant),
             ]),
