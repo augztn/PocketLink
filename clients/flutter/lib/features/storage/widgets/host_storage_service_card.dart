@@ -5,6 +5,7 @@ import '../../../core/widgets/shared/status_pill.dart';
 class HostStorageServiceCard extends StatelessWidget {
   const HostStorageServiceCard({
     required this.running,
+    required this.statusLoaded,
     required this.canStart,
     required this.busy,
     required this.onStart,
@@ -13,6 +14,7 @@ class HostStorageServiceCard extends StatelessWidget {
   });
 
   final bool running;
+  final bool statusLoaded;
   final bool canStart;
   final bool busy;
   final VoidCallback onStart;
@@ -61,11 +63,13 @@ class HostStorageServiceCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          running
-                              ? 'PocketLink storage access is running on this phone.'
-                              : canStart
-                                  ? 'Your storage setup is ready. Start the service when needed.'
-                                  : 'Complete a storage permission above before starting.',
+                          !statusLoaded
+                              ? 'Checking Host status…'
+                              : running
+                                  ? 'PocketLink storage access is running on this phone.'
+                                  : canStart
+                                      ? 'Your storage setup is ready. Start the service when needed.'
+                                      : 'Complete a storage permission above before starting.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.onSurfaceVariant,
                             height: 1.35,
@@ -75,8 +79,8 @@ class HostStorageServiceCard extends StatelessWidget {
                     ),
                   ),
                   PocketLinkStatusPill(
-                    label: running ? 'Running' : 'Stopped',
-                    granted: running,
+                    label: statusLoaded ? (running ? 'Running' : 'Stopped') : 'Checking',
+                    granted: statusLoaded ? running : null,
                   ),
                 ],
               ),
@@ -84,7 +88,7 @@ class HostStorageServiceCard extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: busy || (!running && !canStart)
+                  onPressed: !statusLoaded || busy || (!running && !canStart)
                       ? null
                       : (running ? onStop : onStart),
                   icon: Icon(running ? Icons.stop_rounded : Icons.play_arrow_rounded),
@@ -95,7 +99,7 @@ class HostStorageServiceCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (!running && !canStart) ...[
+              if (statusLoaded && !running && !canStart) ...[
                 const SizedBox(height: 8),
                 Text(
                   'Enable All-files access or grant access to a USB folder to continue.',
