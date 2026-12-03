@@ -398,7 +398,7 @@ class HostAiModelManagerCard extends StatelessWidget {
             final downloadStatus = download?['status']?.toString().toLowerCase();
             final downloaded = (download?['downloaded_bytes'] as num?)?.toDouble() ?? 0;
             final total = (download?['total_bytes'] as num?)?.toDouble();
-            final progress = total != null && total > 0 ? (downloaded / total).clamp(0.0, 1.0) : null;
+            final progress = total != null && total > 0 ? (downloaded / total).clamp(0.0, 1.0).toDouble() : null;
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Container(
