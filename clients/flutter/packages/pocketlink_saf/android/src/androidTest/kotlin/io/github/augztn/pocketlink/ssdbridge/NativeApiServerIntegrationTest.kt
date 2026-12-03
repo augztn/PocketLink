@@ -58,6 +58,7 @@ class NativeApiServerIntegrationTest {
             assertTrue("Browser must expose a dedicated Now Playing screen", browserPage.second.contains("id=\"nowPlayingOverlay\""))
             assertTrue("Browser must expose a dedicated video player", browserPage.second.contains("id=\"videoPlayerModal\""))
             assertTrue("Browser Discover must use the authenticated native API", browserPage.second.contains("/api/discover/home?limit=30&region=IN"))
+            assertTrue("Browser Discover audio must use the same-origin authenticated stream proxy", browserPage.second.contains("/api/discover/stream?video_id="))
             assertTrue("Browser must implement Discover rendering", browserPage.second.contains("function renderDiscover()"))
             assertTrue("Explore must expose Local AI when the Host runtime supports it", browserPage.second.contains("function renderLocalAi()"))
             assertTrue("Local AI must use the authenticated OpenAI-compatible endpoint", browserPage.second.contains("/v1/chat/completions"))
@@ -190,6 +191,13 @@ class NativeApiServerIntegrationTest {
             )
             assertEquals("Discover HTTP routes must surface native resolver validation errors", 500, invalidDiscoverResolve.first)
             assertTrue(invalidDiscoverResolve.second.contains("Invalid YouTube video ID"))
+            val invalidDiscoverStream = request(
+                port,
+                "/api/discover/stream?video_id=bad",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP)
+            )
+            assertEquals("Discover stream proxy must validate native resolver input", 500, invalidDiscoverStream.first)
+            assertTrue(invalidDiscoverStream.second.contains("Invalid YouTube video ID"))
 
             val wrongPassword = request(
                 port,

@@ -63,6 +63,7 @@ This document describes the native Android implementation in `clients/flutter/pa
 | GET | `/api/discover/moods/browse` | Query: `browse_id`; optional `params`, `limit`, `region` | Browse a mood, genre or supported collection |
 | GET | `/api/discover/radio` | Query: `video_id`; optional `limit`, `region` | Load related radio recommendations |
 | GET | `/api/discover/resolve` | Query: `video_id`; optional `quality`, `resolver_profile`, `region` | Resolve a temporary playable audio stream |
+| GET | `/api/discover/stream` | Query: `video_id`; optional `quality`, `resolver_profile`, `region`; supports a single byte `Range` | Proxy the resolved audio stream with native resolver headers and HTTP range support |
 | GET | `/api/discover/lyrics` | Query: `video_id`; optional `region` | Retrieve available lyrics metadata |
 | GET | `/v1/models` | — | List the loaded local Host model using the OpenAI-compatible API |
 | POST | `/v1/chat/completions` | JSON: `{model, messages, max_tokens, stream}` | Generate text with the loaded local Host model |
