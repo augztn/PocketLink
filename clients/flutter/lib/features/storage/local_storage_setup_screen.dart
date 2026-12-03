@@ -430,10 +430,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         // Retain the last known settings while the Host API is unavailable.
       }
       if (!mounted) return;
+      final loadedSettings = settings;
       setState(() {
         _mediaScanStatus = status;
         _scanningMedia = status['state'] == 'scanning';
-        if (settings != null) _mediaIndexSettings = settings;
+        if (loadedSettings != null) _mediaIndexSettings = loadedSettings;
       });
       if (_scanningMedia) unawaited(_watchMediaScan());
     } on PlatformException catch (error) {
