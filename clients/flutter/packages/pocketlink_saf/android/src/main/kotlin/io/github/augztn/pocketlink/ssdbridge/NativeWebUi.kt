@@ -170,6 +170,7 @@ body.has-player .content{padding-bottom:125px}
       <button id="nowPlayingPrev" class="icon-btn" type="button" aria-label="Previous track">◀</button>
       <button id="nowPlayingToggle" class="primary-play" type="button" aria-label="Play">▶</button>
       <button id="nowPlayingNext" class="icon-btn" type="button" aria-label="Next track">▶|</button>
+      <button id="discoverRadioButton" class="btn quiet" type="button" hidden>Radio</button>
     </div>
     <div id="nowPlayingStatus" class="status" role="status" aria-live="polite"></div>
   </section>
@@ -252,6 +253,7 @@ function updatePlayerUi(){
   $('playerArtist').textContent=playerTrack.artist||'PocketLink';
   $('nowPlayingTitle').textContent=playerTrack.title||playerTrack.name||'Unknown track';
   $('nowPlayingArtist').textContent=playerTrack.artist||'PocketLink';
+  $('discoverRadioButton').hidden=playerTrack.kind!=='discover';
   var artwork=playerTrack.thumbnailUrl||'';
   ['playerArtwork','nowPlayingArtwork'].forEach(function(id){
     var img=$(id);
@@ -430,7 +432,7 @@ function switchView(view){
   browserEvent('view_'+view);
   if(window.innerWidth<=850)$('sidebar').classList.remove('open');
 }
-function renderOverview(){var root=$('dynamicView'),grid=node('div','workspace-grid');root.appendChild(grid);grid.appendChild(metric('Host','Loading…','Device status'));grid.appendChild(metric('Storage','Loading…','Available space'));grid.appendChild(metric('Battery','Loading…','Host battery'));grid.appendChild(metric('Indexed files','Loading…','Search index'));var panels=node('div','workspace-grid');root.appendChild(panels);var a=node('section','card host-panel');a.appendChild(node('h2','','Quick access'));var links=[['Browse files','files'],['Photos','photos'],['Music','music'],['Videos','videos'],['Search','search'],['URL downloads','downloads']];var toolbar=node('div','feature-toolbar');links.forEach(function(x){var b=node('button','btn',x[0]);b.type='button';b.onclick=function(){switchView(x[1])};toolbar.appendChild(b)});a.appendChild(toolbar);a.appendChild(node('p','muted-copy','Use the navigation to explore files, media, search and host-side URL downloads.'));panels.appendChild(a);var b=node('section','card host-panel');b.appendChild(node('h2','','Storage locations'));var status=node('div','muted-copy','Loading storage volumes…');b.appendChild(status);panels.appendChild(b);Promise.all([api('/api/system/telemetry').then(function(r){return r.json()}),api('/api/storage/volumes').then(function(r){return r.json()}),api('/api/index/status').then(function(r){return r.json()})]).then(function(values){var t=values[0],v=values[1].items||[],ix=values[2];grid.textContent='';var device=t.device||{},st=t.storage||{},bat=t.battery||{};grid.appendChild(metric('Host',device.model||'Android device',device.android_version?'Android '+device.android_version:'Device details unavailable'));grid.appendChild(metric('Internal storage',st.usage_percent==null?'Unavailable':Math.round(st.usage_percent)+'% used',st.available_bytes==null?'Capacity unavailable':formatSize(st.available_bytes)+' free'));grid.appendChild(metric('Battery',bat.percent==null?'Unavailable':bat.percent+'%',bat.status||''));grid.appendChild(metric('Indexed files',String(ix.file_count||ix.files_count||0),ix.state||'Index status'));status.textContent='';var internal=node('div','kv');internal.appendChild(node('strong','','Phone storage'));internal.appendChild(node('span','','Internal'));status.appendChild(internal);v.forEach(function(vol){var row=node('div','kv');row.appendChild(node('strong','',vol.name));row.appendChild(node('span','',!vol.available?'Unavailable':vol.writable?'Writable':'Read only'));status.appendChild(row)})}).catch(function(e){showError(e);status.textContent=e.message})}
+function renderOverview(){var root=$('dynamicView'),grid=node('div','workspace-grid');root.appendChild(grid);grid.appendChild(metric('Host','Loading…','Device status'));grid.appendChild(metric('Storage','Loading…','Available space'));grid.appendChild(metric('Battery','Loading…','Host battery'));grid.appendChild(metric('Indexed files','Loading…','Search index'));var panels=node('div','workspace-grid');root.appendChild(panels);var a=node('section','card host-panel');a.appendChild(node('h2','','Quick access'));var links=[['Explore','explore'],['Browse files','files'],['Photos','photos'],['Music','music'],['Discover','discover'],['Videos','videos'],['Search','search'],['URL downloads','downloads']];var toolbar=node('div','feature-toolbar');links.forEach(function(x){var b=node('button','btn',x[0]);b.type='button';b.onclick=function(){switchView(x[1])};toolbar.appendChild(b)});a.appendChild(toolbar);a.appendChild(node('p','muted-copy','Use the navigation to explore files, media, search and host-side URL downloads.'));panels.appendChild(a);var b=node('section','card host-panel');b.appendChild(node('h2','','Storage locations'));var status=node('div','muted-copy','Loading storage volumes…');b.appendChild(status);panels.appendChild(b);Promise.all([api('/api/system/telemetry').then(function(r){return r.json()}),api('/api/storage/volumes').then(function(r){return r.json()}),api('/api/index/status').then(function(r){return r.json()})]).then(function(values){var t=values[0],v=values[1].items||[],ix=values[2];grid.textContent='';var device=t.device||{},st=t.storage||{},bat=t.battery||{};grid.appendChild(metric('Host',device.model||'Android device',device.android_version?'Android '+device.android_version:'Device details unavailable'));grid.appendChild(metric('Internal storage',st.usage_percent==null?'Unavailable':Math.round(st.usage_percent)+'% used',st.available_bytes==null?'Capacity unavailable':formatSize(st.available_bytes)+' free'));grid.appendChild(metric('Battery',bat.percent==null?'Unavailable':bat.percent+'%',bat.status||''));grid.appendChild(metric('Indexed files',String(ix.file_count||ix.files_count||0),ix.state||'Index status'));status.textContent='';var internal=node('div','kv');internal.appendChild(node('strong','','Phone storage'));internal.appendChild(node('span','','Internal'));status.appendChild(internal);v.forEach(function(vol){var row=node('div','kv');row.appendChild(node('strong','',vol.name));row.appendChild(node('span','',!vol.available?'Unavailable':vol.writable?'Writable':'Read only'));status.appendChild(row)})}).catch(function(e){showError(e);status.textContent=e.message})}
 function mediaEndpoint(category,offset){return '/api/index/media?category='+q(category)+'&limit=40&offset='+(offset||0)}
 function mediaFavoriteStoreKey(category){return 'pocketlink.web.favorites.'+location.host+'.'+category}
 var mediaFavoriteMemory={};
@@ -441,27 +443,302 @@ function indexedUrl(item){var volume=item.volume&&item.volume!=='internal'?item.
 function releaseMediaUrls(){mediaObjectUrls.forEach(function(u){URL.revokeObjectURL(u)});mediaObjectUrls=[]}
 function downloadUrl(url,name){var a=node('a');a.href=url;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 function renderMediaLibrary(view){
-var root=$('dynamicView'),category=view==='photos'?'photo':view==='music'?'music':'video',request=++pageRequest,offset=0,pageSize=40,loading=false,grid=node('div','media-grid'),status=emptyBox('Loading indexed media…'),more=node('button','btn','Load more'),favoriteSet=mediaFavoriteSet(category),favoritesOnly=false,toolbar=node('div','feature-toolbar'),filterButton=node('button','btn','Show favourites'),filterEmpty=emptyBox('No saved favourites in the loaded results. Load more to check additional items.');
-function refreshFavoriteFilter(){var visible=0;Array.from(grid.querySelectorAll('.media-card')).forEach(function(card){var saved=favoriteSet.has(card.dataset.favoriteId);card.hidden=favoritesOnly&&!saved;if(!card.hidden)visible++});filterEmpty.hidden=!favoritesOnly||visible>0;filterButton.textContent=favoritesOnly?'Showing favourites':'Show favourites';filterButton.setAttribute('aria-pressed',favoritesOnly?'true':'false')}
-filterButton.type='button';filterButton.onclick=function(){favoritesOnly=!favoritesOnly;browserEvent('favorites_filter_toggled');refreshFavoriteFilter()};toolbar.appendChild(filterButton);filterEmpty.hidden=true;
-root.textContent='';root.appendChild(sectionTitle(view==='photos'?'Photos':view==='music'?'Music':'Videos'));root.appendChild(toolbar);root.appendChild(node('p','muted-copy','Original files stream directly from the host. Audio and video use browser-native playback and HTTP byte ranges; photos load directly without full-file Blob buffering.'));root.appendChild(grid);root.appendChild(filterEmpty);root.appendChild(status);more.hidden=true;root.appendChild(more);
+var root=$('dynamicView'),category=view==='photos'?'photo':view==='music'?'music':'video',request=++pageRequest,offset=0,pageSize=40,loading=false,grid=node('div','media-grid'),status=emptyBox('Loading indexed media…'),more=node('button','btn','Load more'),favoriteSet=mediaFavoriteSet(category),favoritesOnly=false,toolbar=node('div','feature-toolbar'),filterButton=node('button','btn','Show favourites'),filterEmpty=emptyBox('No saved favourites in the loaded results. Load more to check additional items.'),playAllButton=null;
+if(view==='music')localMusicQueue=[];
+function refreshFavoriteFilter(){
+  var visible=0;
+  Array.from(grid.querySelectorAll('.media-card')).forEach(function(card){
+    var saved=favoriteSet.has(card.dataset.favoriteId);
+    card.hidden=favoritesOnly&&!saved;
+    if(!card.hidden)visible++;
+  });
+  filterEmpty.hidden=!favoritesOnly||visible>0;
+  filterButton.textContent=favoritesOnly?'Showing favourites':'Show favourites';
+  filterButton.setAttribute('aria-pressed',favoritesOnly?'true':'false');
+}
+filterButton.type='button';
+filterButton.onclick=function(){favoritesOnly=!favoritesOnly;browserEvent('favorites_filter_toggled');refreshFavoriteFilter()};
+toolbar.appendChild(filterButton);
+if(view==='music'){
+  playAllButton=node('button','btn primary','Play all');
+  playAllButton.type='button';
+  playAllButton.disabled=true;
+  playAllButton.onclick=function(){if(localMusicQueue.length)startPlayerQueue(localMusicQueue,0)};
+  toolbar.appendChild(playAllButton);
+}
+filterEmpty.hidden=true;
+root.textContent='';
+root.appendChild(sectionTitle(view==='photos'?'Photos':view==='music'?'Music':'Videos'));
+root.appendChild(toolbar);
+root.appendChild(node('p','muted-copy',view==='music'?'Choose a track to start the persistent player. Your queue stays available while you browse other sections.':view==='videos'?'Open a video in the dedicated browser player with seeking and playback-speed controls.':'Original photos stream directly from the host without full-file Blob buffering.'));
+root.appendChild(grid);
+root.appendChild(filterEmpty);
+root.appendChild(status);
+more.hidden=true;
+root.appendChild(more);
 function loadNext(){
-if(loading||request!==pageRequest)return;if(offset>0)browserEvent('index_page_requested');loading=true;more.disabled=true;more.textContent='Loading…';
-api(mediaEndpoint(category,offset)).then(function(r){return r.json()}).then(function(data){
-if(request!==pageRequest)return;var items=data.items||[];
-items.forEach(function(item){
-var card=node('article','card media-card'),body=node('div','media-card-body'),name=node('strong','',item.title||item.name),meta=node('small','',(item.artist?item.artist+' · ':'')+formatSize(item.size)+(item.volume&&item.volume!=='internal'?' · USB/SSD':'')),favoriteId=mediaFavoriteId(item);card.dataset.favoriteId=favoriteId;card.hidden=favoritesOnly&&!favoriteSet.has(favoriteId);body.appendChild(name);body.appendChild(meta);
-var actions=node('div','feature-toolbar'),open=node('button','btn primary',view==='photos'?'Preview':'Play');open.type='button';open.onclick=function(){playIndexedMedia(item,view,card)};actions.appendChild(open);
-var dl=node('button','btn','Download');dl.type='button';dl.onclick=function(){downloadUrl(indexedUrl(item),item.name)};actions.appendChild(dl);var favorite=node('button','btn',favoriteSet.has(favoriteId)?'♥ Saved':'♡ Favorite');favorite.type='button';favorite.setAttribute('aria-pressed',favoriteSet.has(favoriteId)?'true':'false');favorite.onclick=function(){var saved=updateMediaFavorite(category,item);if(saved)favoriteSet.add(favoriteId);else favoriteSet.delete(favoriteId);favorite.textContent=saved?'♥ Saved':'♡ Favorite';favorite.setAttribute('aria-pressed',saved?'true':'false');refreshFavoriteFilter()};actions.appendChild(favorite);body.appendChild(actions);card.appendChild(body);grid.appendChild(card);
-if(view==='photos'&&grid.children.length<=12){var img=node('img','media-thumb');img.loading='lazy';img.alt=item.name;img.src=indexedUrl(item);img.onerror=function(){img.remove()};card.insertBefore(img,body)}
-});
-offset+=items.length;if(!offset){status.textContent='No indexed media found. Run a media scan from Host status, then refresh.'}else{status.textContent=offset+' items loaded'}refreshFavoriteFilter();
-loading=false;if(items.length===pageSize){more.hidden=false;more.disabled=false;more.textContent='Load more'}else{more.remove()}
-}).catch(function(e){if(request!==pageRequest)return;browserEvent('index_page_failed');loading=false;status.textContent=e.message||'Could not load media index.';more.hidden=false;more.disabled=false;more.textContent=offset?'Retry loading more':'Retry'});
+  if(loading||request!==pageRequest)return;
+  if(offset>0)browserEvent('index_page_requested');
+  loading=true;
+  more.disabled=true;
+  more.textContent='Loading…';
+  api(mediaEndpoint(category,offset)).then(function(r){return r.json()}).then(function(data){
+    if(request!==pageRequest)return;
+    var items=data.items||[];
+    if(view==='music'){
+      items.forEach(function(item){
+        localMusicQueue.push({kind:'local',title:item.title||item.name,artist:item.artist||'Unknown artist',name:item.name,path:item.path,volume:item.volume,thumbnailUrl:item.thumbnailUrl||''});
+      });
+      playAllButton.disabled=localMusicQueue.length===0;
+    }
+    items.forEach(function(item){
+      var card=node('article','card media-card'),body=node('div','media-card-body'),name=node('strong','',item.title||item.name),meta=node('small','',(item.artist?item.artist+' · ':'')+formatSize(item.size)+(item.volume&&item.volume!=='internal'?' · USB/SSD':'')),favoriteId=mediaFavoriteId(item);
+      card.dataset.favoriteId=favoriteId;
+      card.hidden=favoritesOnly&&!favoriteSet.has(favoriteId);
+      body.appendChild(name);
+      body.appendChild(meta);
+      var actions=node('div','feature-toolbar'),open=node('button','btn primary',view==='photos'?'Preview':'Play');
+      open.type='button';
+      open.onclick=function(){playIndexedMedia(item,view,card)};
+      actions.appendChild(open);
+      var dl=node('button','btn','Download');
+      dl.type='button';
+      dl.onclick=function(){downloadUrl(indexedUrl(item),item.name)};
+      actions.appendChild(dl);
+      var favorite=node('button','btn',favoriteSet.has(favoriteId)?'♥ Saved':'♡ Favorite');
+      favorite.type='button';
+      favorite.setAttribute('aria-pressed',favoriteSet.has(favoriteId)?'true':'false');
+      favorite.onclick=function(){
+        var saved=updateMediaFavorite(category,item);
+        if(saved)favoriteSet.add(favoriteId);else favoriteSet.delete(favoriteId);
+        favorite.textContent=saved?'♥ Saved':'♡ Favorite';
+        favorite.setAttribute('aria-pressed',saved?'true':'false');
+        refreshFavoriteFilter();
+      };
+      actions.appendChild(favorite);
+      body.appendChild(actions);
+      card.appendChild(body);
+      grid.appendChild(card);
+      if(view==='photos'&&grid.children.length<=12){
+        var img=node('img','media-thumb');
+        img.loading='lazy';
+        img.alt=item.name;
+        img.src=indexedUrl(item);
+        img.onerror=function(){img.remove()};
+        card.insertBefore(img,body);
+      }
+    });
+    offset+=items.length;
+    if(!offset)status.textContent='No indexed media found. Run a media scan from Host status, then refresh.';
+    else status.textContent=offset+' items loaded';
+    refreshFavoriteFilter();
+    loading=false;
+    if(items.length===pageSize){more.hidden=false;more.disabled=false;more.textContent='Load more'}
+    else more.remove();
+  }).catch(function(e){
+    if(request!==pageRequest)return;
+    browserEvent('index_page_failed');
+    loading=false;
+    status.textContent=e.message||'Could not load media index.';
+    more.hidden=false;
+    more.disabled=false;
+    more.textContent=offset?'Retry loading more':'Retry';
+  });
 }
-more.onclick=loadNext;loadNext();
+more.onclick=loadNext;
+loadNext();
 }
-function playIndexedMedia(item,view,card){browserEvent('media_play_requested');var old=card.querySelector('audio,video,img.preview-full');if(old){if(old.tagName==='AUDIO'||old.tagName==='VIDEO'){old.pause();old.removeAttribute('src');old.load()}old.remove();return}var type=view==='videos'?'video':view==='music'?'audio':'image',el=node(type,type==='image'?'media-thumb preview-full':'');if(type==='image'){el.alt=item.name;el.src=indexedUrl(item)}else{el.controls=true;el.preload='metadata';el.src=indexedUrl(item)}card.insertBefore(el,card.firstChild);if(type!=='image')el.play().catch(function(){})}
+function playIndexedMedia(item,view,card){
+  browserEvent('media_play_requested');
+  if(view==='music'){
+    var queue=localMusicQueue.slice();
+    var index=queue.findIndex(function(track){return track.path===item.path&&(track.volume||'internal')===(item.volume||'internal')});
+    if(index<0){queue=[{kind:'local',title:item.title||item.name,artist:item.artist||'Unknown artist',name:item.name,path:item.path,volume:item.volume}] ;index=0}
+    startPlayerQueue(queue,index);
+    return;
+  }
+  if(view==='videos'){openVideoPlayer(item);return}
+  var old=card.querySelector('img.preview-full');
+  if(old){old.remove();return}
+  var image=node('img','media-thumb preview-full');
+  image.alt=item.name;
+  image.src=indexedUrl(item);
+  card.insertBefore(image,card.firstChild);
+}
+function renderExplore(){
+  var root=$('dynamicView');
+  root.textContent='';
+  root.appendChild(node('p','muted-copy','Choose a PocketLink library or tool. Each option opens a working host-backed view.'));
+  var grid=node('div','explore-grid');
+  var cards=[
+    ['▧','Photos','Browse indexed pictures','photos'],
+    ['♫','Music','Play your local music library','music'],
+    ['✦','Discover','YouTube Music, moods and recommendations','discover'],
+    ['▶','Videos','Watch indexed videos','videos'],
+    ['▤','Documents','Find and preview documents','documents'],
+    ['▦','Files','Browse and manage storage','files'],
+    ['⌕','Search','Search across indexed storage','search'],
+    ['↓','Download manager','Manage host-side URL downloads','downloads'],
+    ['◉','Host status','Device, storage and media-index health','host']
+  ];
+  cards.forEach(function(entry){
+    var card=node('button','explore-card'),icon=node('span','explore-icon',entry[0]),body=node('span','');
+    card.type='button';
+    body.appendChild(node('strong','',entry[1]));
+    body.appendChild(node('small','',entry[2]));
+    card.appendChild(icon);
+    card.appendChild(body);
+    card.onclick=function(){switchView(entry[3])};
+    grid.appendChild(card);
+  });
+  root.appendChild(grid);
+}
+function discoverTrackFrom(item){
+  return {kind:'discover',videoId:item.videoId,title:item.title||'Unknown track',artist:item.artist||item.subtitle||'Discover',durationText:item.durationText||'',thumbnailUrl:item.thumbnailUrl||''};
+}
+function renderDiscoverTrackCards(title,tracks){
+  var root=$('discoverContent'),section=node('section','discover-shelf');
+  section.appendChild(sectionTitle(title));
+  if(!tracks.length){section.appendChild(emptyBox('No tracks found.'));root.appendChild(section);return}
+  var grid=node('div','media-grid');
+  tracks.forEach(function(track,index){
+    var card=node('article','card media-card discover-track-card'),image=node('img','discover-track-art'),body=node('div','media-card-body');
+    image.loading='lazy';image.alt=track.title||'Discover artwork';image.src=track.thumbnailUrl||'';image.onerror=function(){image.remove()};
+    card.appendChild(image);
+    body.appendChild(node('strong','',track.title||'Unknown track'));
+    body.appendChild(node('small','',(track.artist||'Discover')+(track.durationText?' · '+track.durationText:'')));
+    var play=node('button','btn primary','Play');
+    play.type='button';
+    play.onclick=function(){startPlayerQueue(tracks.map(discoverTrackFrom),index)};
+    body.appendChild(play);
+    card.appendChild(body);
+    grid.appendChild(card);
+  });
+  section.appendChild(grid);
+  root.appendChild(section);
+}
+function browseDiscoverCollection(item){
+  var generation=++discoverFeedGeneration,root=$('discoverContent');
+  root.textContent='';
+  root.appendChild(emptyBox('Loading '+(item.title||'collection')+'…'));
+  var url='/api/discover/moods/browse?browse_id='+q(item.browseId)+'&params='+q(item.params||'')+'&limit=30&region=IN';
+  api(url).then(function(r){return r.json()}).then(function(tracks){
+    if(currentView!=='discover'||generation!==discoverFeedGeneration)return;
+    root.textContent='';
+    renderDiscoverTrackCards(item.title||'Discover collection',tracks||[]);
+  }).catch(function(error){if(currentView==='discover'&&generation===discoverFeedGeneration){root.textContent='';root.appendChild(emptyBox(error.message||'Could not open this collection.'))}});
+}
+function renderDiscoverHomeFeed(feed,append){
+  var root=$('discoverContent');
+  if(!append)root.textContent='';
+  discoverContinuation=feed.continuation||'';
+  (feed.shelves||[]).forEach(function(shelf){
+    var section=node('section','discover-shelf'),items=(shelf.items&&shelf.items.length)?shelf.items:(shelf.tracks||[]);
+    section.appendChild(sectionTitle(shelf.title||'Discover'));
+    var grid=node('div','media-grid');
+    items.forEach(function(item){
+      var playable=!!item.videoId,track=playable?discoverTrackFrom(item):null;
+      var card=node('article','card media-card discover-track-card'),image=node('img','discover-track-art'),body=node('div','media-card-body');
+      image.loading='lazy';image.alt=item.title||'Discover artwork';image.src=item.thumbnailUrl||'';image.onerror=function(){image.remove()};
+      card.appendChild(image);
+      body.appendChild(node('strong','',item.title||'Untitled'));
+      body.appendChild(node('small','',item.subtitle||item.artist||'Discover'));
+      var action=node('button','btn primary',playable?'Play':'Open');
+      action.type='button';
+      action.onclick=playable
+        ? function(){
+            var tracks=items.filter(function(value){return !!value.videoId}).map(discoverTrackFrom);
+            var selected=tracks.findIndex(function(value){return value.videoId===track.videoId});
+            startPlayerQueue(tracks,selected);
+          }
+        : function(){if(item.browseId)browseDiscoverCollection(item)};
+      body.appendChild(action);
+      card.appendChild(body);
+      grid.appendChild(card);
+    });
+    section.appendChild(grid);
+    root.appendChild(section);
+  });
+  var oldMore=root.querySelector('#discoverLoadMore');if(oldMore)oldMore.remove();
+  if(discoverContinuation){
+    var more=node('button','btn','Load more recommendations');
+    more.id='discoverLoadMore';
+    more.onclick=loadMoreDiscoverHome;
+    root.appendChild(more);
+  }
+}
+function loadDiscoverHome(){
+  var generation=++discoverFeedGeneration,root=$('discoverContent');
+  root.textContent='';
+  root.appendChild(emptyBox('Loading Discover recommendations…'));
+  api('/api/discover/home?limit=30&region=IN').then(function(r){return r.json()}).then(function(feed){
+    if(generation!==discoverFeedGeneration||currentView!=='discover')return;
+    root.textContent='';
+    if(!feed.shelves||!feed.shelves.length){root.appendChild(emptyBox('No recommendations were returned. Try search or browse moods and genres.'));return}
+    renderDiscoverHomeFeed(feed,false);
+  }).catch(function(error){
+    if(generation!==discoverFeedGeneration||currentView!=='discover')return;
+    root.textContent='';
+    root.appendChild(emptyBox(error.message||'Discover could not load. Check the Host network connection and retry.'));
+  });
+}
+function loadMoreDiscoverHome(){
+  if(!discoverContinuation)return;
+  var continuation=discoverContinuation,generation=discoverFeedGeneration;
+  var button=$('discoverLoadMore');if(button){button.disabled=true;button.textContent='Loading…'}
+  api('/api/discover/home/more?continuation='+q(continuation)+'&limit=30&region=IN').then(function(r){return r.json()}).then(function(feed){
+    if(generation!==discoverFeedGeneration||currentView!=='discover')return;
+    renderDiscoverHomeFeed(feed,true);
+  }).catch(function(error){if(button){button.disabled=false;button.textContent='Retry loading more'}showError(error)});
+}
+function renderDiscoverSearchResults(tracks){
+  var root=$('discoverContent');root.textContent='';
+  renderDiscoverTrackCards('Search results',tracks||[]);
+}
+function runDiscoverSearch(term){
+  var clean=(term||'').trim(),status=$('discoverStatus'),generation=++discoverFeedGeneration;
+  if(clean.length<2){status.textContent='Enter at least two characters to search.';return}
+  status.textContent='Searching YouTube Music…';
+  api('/api/discover/search?q='+q(clean)+'&limit=30&region=IN').then(function(r){return r.json()}).then(function(tracks){
+    if(currentView!=='discover'||generation!==discoverFeedGeneration)return;
+    status.textContent=tracks.length?tracks.length+' tracks found':'No tracks found';
+    renderDiscoverSearchResults(tracks||[]);
+  }).catch(function(error){if(generation===discoverFeedGeneration)status.textContent=error.message||'Discover search failed.'});
+}
+function loadDiscoverMoods(){
+  var root=$('discoverContent'),generation=++discoverFeedGeneration;
+  root.textContent='';
+  root.appendChild(emptyBox('Loading moods and genres…'));
+  api('/api/discover/moods?region=IN').then(function(r){return r.json()}).then(function(sections){
+    if(currentView!=='discover'||generation!==discoverFeedGeneration)return;
+    root.textContent='';
+    if(!sections.length){root.appendChild(emptyBox('No moods or genres are available right now.'));return}
+    sections.forEach(function(section){
+      var wrapper=node('section','discover-shelf');
+      wrapper.appendChild(sectionTitle(section.title||'Moods'));
+      var grid=node('div','explore-grid');
+      (section.items||[]).forEach(function(mood){
+        var card=node('button','explore-card'),icon=node('span','explore-icon','♫'),body=node('span','');
+        card.type='button';body.appendChild(node('strong','',mood.title||'Mood'));body.appendChild(node('small','','Browse music for this mood'));
+        card.appendChild(icon);card.appendChild(body);card.onclick=function(){browseDiscoverCollection(mood)};
+        grid.appendChild(card);
+      });
+      wrapper.appendChild(grid);root.appendChild(wrapper);
+    });
+  }).catch(function(error){if(generation===discoverFeedGeneration){root.textContent='';root.appendChild(emptyBox(error.message||'Could not load moods and genres.'))}});
+}
+function renderDiscover(){
+  var root=$('dynamicView'),toolbar=node('div','feature-toolbar'),input=node('input'),search=node('button','btn primary','Search'),home=node('button','btn','For you'),moods=node('button','btn','Moods & genres'),status=node('div','status'),content=node('div');
+  input.type='search';input.id='discoverSearchInput';input.placeholder='Search songs, artists and albums…';input.setAttribute('aria-label','Search Discover');
+  search.type='button';home.type='button';moods.type='button';
+  search.onclick=function(){runDiscoverSearch(input.value)};
+  input.addEventListener('keydown',function(event){if(event.key==='Enter')runDiscoverSearch(input.value)});
+  home.onclick=loadDiscoverHome;moods.onclick=loadDiscoverMoods;
+  toolbar.appendChild(input);toolbar.appendChild(search);toolbar.appendChild(home);toolbar.appendChild(moods);
+  status.id='discoverStatus';content.id='discoverContent';
+  root.textContent='';root.appendChild(toolbar);root.appendChild(status);root.appendChild(content);
+  loadDiscoverHome();
+}
 function renderDocuments(){var root=$('dynamicView'),toolbar=node('div','feature-toolbar'),input=node('input');input.type='search';input.placeholder='Search documents…';var button=node('button','btn','Search');button.onclick=function(){runDocumentSearch(input.value)};input.addEventListener('keydown',function(e){if(e.key==='Enter')runDocumentSearch(input.value)});toolbar.appendChild(input);toolbar.appendChild(button);root.appendChild(toolbar);root.appendChild(sectionTitle('Documents'));root.appendChild(emptyBox('Search the index, then open supported PDFs and text documents directly in the browser.'))}
 function runDocumentSearch(qry){
 var root=$('dynamicView'),term=(qry||'').trim();if(!term){root.appendChild(emptyBox('Enter a search term to find documents.'));return}root.querySelectorAll(':scope > .empty-inline').forEach(function(x){x.remove()});
@@ -510,8 +787,32 @@ $('refreshButton').onclick=refresh;
 $('themeButton').onclick=function(){var light=document.documentElement.dataset.theme!=='light';document.documentElement.dataset.theme=light?'light':'dark';try{localStorage.setItem('pocketlink-web-theme',light?'light':'dark')}catch(e){}};
 $('menuButton').onclick=function(){$('sidebar').classList.toggle('open')};
 $('closePreview').onclick=closePreview;
+$('playerPrev').onclick=previousPlayerTrack;
+$('playerNext').onclick=nextPlayerTrack;
+$('playerToggle').onclick=togglePlayerPlayback;
+$('playerOpen').onclick=openNowPlaying;
+$('playerOpenNow').onclick=openNowPlaying;
+$('nowPlayingPrev').onclick=previousPlayerTrack;
+$('nowPlayingNext').onclick=nextPlayerTrack;
+$('nowPlayingToggle').onclick=togglePlayerPlayback;
+$('closeNowPlaying').onclick=closeNowPlaying;
+$('showQueue').onclick=function(){$('playerQueueList').hidden=!$('playerQueueList').hidden};
+$('nowPlayingSeek').oninput=function(){if(Number.isFinite(playerAudio.duration)&&playerAudio.duration>0)playerAudio.currentTime=(Number(this.value)/1000)*playerAudio.duration};
+$('discoverRadioButton').onclick=function(){
+  if(!playerTrack||playerTrack.kind!=='discover')return;
+  var seed=playerTrack.videoId;
+  $('nowPlayingStatus').textContent='Loading radio recommendations…';
+  api('/api/discover/radio?video_id='+q(seed)+'&limit=25&region=IN').then(function(r){return r.json()}).then(function(tracks){
+    if(tracks&&tracks.length)startPlayerQueue(tracks.map(discoverTrackFrom),0);
+    else $('nowPlayingStatus').textContent='No radio recommendations were returned.';
+  }).catch(function(error){$('nowPlayingStatus').textContent=error.message||'Could not load radio recommendations.'});
+};
+$('closeVideoPlayer').onclick=closeVideoPlayer;
+$('videoPlayerModal').onclick=function(event){if(event.target===$('videoPlayerModal'))closeVideoPlayer()};
+$('videoSpeed').onchange=function(){$('videoElement').playbackRate=Number(this.value)||1};
+
 $('previewModal').onclick=function(e){if(e.target===$('previewModal'))closePreview()};
-document.addEventListener('keydown',function(e){if(e.key==='Escape')closePreview()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closePreview();closeVideoPlayer();closeNowPlaying()}});
 try{var theme=localStorage.getItem('pocketlink-web-theme');if(theme==='light')document.documentElement.dataset.theme='light'}catch(e){}
 })();
 </script>
