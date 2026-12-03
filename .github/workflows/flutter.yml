@@ -127,7 +127,7 @@ jobs:
   refresh-pub-dependencies:
     name: Refresh and validate Flutter dependencies
     needs: changes
-    if: needs.changes.outputs.flutter == 'true' && (github.ref == 'refs/heads/testing-ground' || github.ref == 'refs/heads/feature/cloudflare-implementation') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: needs.changes.outputs.flutter == 'true' && github.ref == 'refs/heads/testing-ground' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     timeout-minutes: 35
     permissions:
@@ -150,6 +150,10 @@ jobs:
         run: flutter pub upgrade --major-versions
       - name: Verify refreshed dependency lockfile
         run: flutter pub get --enforce-lockfile
+      - name: Test refreshed dependency versions before committing
+        run: |
+          flutter analyze --no-fatal-infos
+          flutter test
       - name: Commit refreshed Pub manifest and lockfile to the existing working branch
         if: github.ref == 'refs/heads/testing-ground' && github.event_name == 'workflow_dispatch'
         run: |
