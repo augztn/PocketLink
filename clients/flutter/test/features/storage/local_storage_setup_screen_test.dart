@@ -266,7 +266,7 @@ void main() {
     },
   );
 
-  testWidgets('Settings shortcuts open the owning Services screens', (tester) async {
+  testWidgets('Settings shortcuts open Setup and Services screens', (tester) async {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -293,9 +293,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Native server password'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back to Services'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remote access and connection'));
     await tester.pumpAndSettle();
@@ -377,7 +376,7 @@ void main() {
     );
   });
 
-  testWidgets('Host three-destination glass dock stays bottom anchored',
+  testWidgets('Host four-destination glass dock stays bottom anchored',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: LocalStorageSetupScreen()),
@@ -388,6 +387,7 @@ void main() {
     expect(dock, findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
     expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Setup'), findsOneWidget);
     expect(find.text('Services'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Storage'), findsNothing);
