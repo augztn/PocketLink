@@ -30,10 +30,10 @@ Setup reuses the same underlying state and callbacks as the operational module s
 Modules is a compact two-column dashboard with five top-level entries. Files & Storage is one grouped card with three independently selectable destinations. The grid is centered and width-constrained on larger displays, with consistent card geometry. Advanced controls and long inventories are not stacked on the directory page.
 
 - **Server Setup:** guided first-run configuration, readiness, authentication and server control.
-- **Files & Storage:** groups the three related file and storage destinations below.
+- **Files & Storage:** groups three related destinations:
   - **File Server:** inspect file-bridge health for connected clients. Host API readiness and storage prerequisites are summarized on Overview; lifecycle controls live in Modules → Server Setup.
-    - **Storage Manager:** manage Android internal-storage access, recommended background-activity exemption, discovered removable volumes and manual folder selection.
-- **Media Library:** scan and index photos, videos, music and searchable files. Automatic indexing can be enabled or disabled, with a 15–1,440 minute interval, startup scanning and storage-change scanning controls.
+  - **Media Library:** scan and index photos, videos, music and searchable files. Automatic indexing can be enabled or disabled, with a 15–1,440 minute interval, startup scanning and storage-change scanning controls.
+  - **Storage Manager:** manage Android internal-storage access, recommended background-activity exemption, discovered removable volumes and manual folder selection.
 - **Local AI:** import, download, export, inspect and load/unload GGUF models. Its **AI Model Storage** subsection owns the `PocketLink/AI Models` directory, GGUF inventory, verification count and total model size.
 - **Remote Access:** configure and operate the optional Cloudflare tunnel. Tailscale/private-network behavior remains unchanged. Generating a replacement Permanent Connect secret stops an active tunnel; the Host refreshes its status and prompts the user to update the Worker `TUNNEL_SECRET` before restarting.
 - **MCP Integration:** provider-neutral MCP server enablement, client pairing, scopes, token rotation/revocation and the backend bridge credential. MCP is not presented as a ChatGPT-only integration.
@@ -68,7 +68,7 @@ The Settings destination contains five clearly separated categories. Module-spec
 - PageView swiping and destination taps select the same three sections. Each root page uses a stable PageStorageKey so its scroll position is retained while switching sections.
 - The Modules dock destination returns to the module directory when a detail view is open. The directory and each module detail view use separate scroll-storage keys so returning to the directory does not inherit a deep detail-page scroll offset.
 - Module detail headers identify the active module. The Host app-bar Back action calls the embedded Host exit callback when supplied; when Host is opened as a standalone route, it pops that route instead of presenting a no-op control.
-- Overview quick actions route to Modules → Storage and Modules → Server Setup.
+- Overview quick actions route to Modules → Files & Storage → Storage Manager and Modules → Server Setup.
 - Preserve existing Android storage permissions, SAF grants, removable-volume IDs, media indexing and Server Setup start/stop behavior.
 - An approved removable volume satisfies Host storage readiness even when Android all-files access for internal storage is unavailable.
 - Preserve the server password and backend bridge-token flows.
