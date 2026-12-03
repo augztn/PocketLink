@@ -642,6 +642,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('AI model storage is owned by Local AI, not Storage Manager', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const MaterialApp(home: LocalStorageSetupScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Storage Manager'));
+    await tester.pumpAndSettle();
+    expect(find.text('AI Model Storage'), findsNothing);
+
+    await tester.tap(find.text('Modules').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Local AI'));
+    await tester.pumpAndSettle();
+    expect(find.text('AI Model Storage'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Local AI deduplicates inventory and tolerates invalid runtime settings', (tester) async {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1;
