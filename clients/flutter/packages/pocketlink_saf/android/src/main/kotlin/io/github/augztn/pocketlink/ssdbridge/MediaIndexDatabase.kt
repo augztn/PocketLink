@@ -442,9 +442,12 @@ internal class MediaIndexDatabase(context: Context) :
         val args = mutableListOf(category)
         if (query.isNotBlank()) {
             val escaped = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-            where += "(name LIKE ? ESCAPE '\\' OR path LIKE ? ESCAPE '\\')"
-            args += escaped
-            args += escaped
+            where += """
+                (name LIKE ? ESCAPE '\\' OR path LIKE ? ESCAPE '\\'
+                 OR title LIKE ? ESCAPE '\\' OR artist LIKE ? ESCAPE '\\'
+                 OR album LIKE ? ESCAPE '\\')
+            """.trimIndent()
+            repeat(5) { args += escaped }
         }
         val rows = mutableListOf<IndexedFile>()
         readableDatabase.query(
