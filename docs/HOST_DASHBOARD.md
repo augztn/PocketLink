@@ -27,7 +27,7 @@ Setup reuses the same underlying state and callbacks as the operational module s
 
 ## Modules responsibilities
 
-Modules is a compact two-column dashboard with seven cards. Selecting a card opens its own management view; advanced controls and long inventories are not stacked on the directory page.
+Modules is a compact two-column dashboard with seven cards. The grid is centered and width-constrained on larger displays, with a consistent card height so cards do not become excessively tall on tablets. Selecting a card opens its own management view; advanced controls and long inventories are not stacked on the directory page.
 
 - **Server Setup:** guided first-run configuration and current readiness.
 - **File Server:** start/stop the existing native file server and view its readiness.
