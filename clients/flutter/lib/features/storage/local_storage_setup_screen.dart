@@ -1358,7 +1358,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final internalGranted = _status['internalStorageGranted'] == true;
     final backgroundGranted = _status['backgroundAccessGranted'] == true;
     final selectedVolumeCount = _discoveredVolumes.where((v) => v['selected'] == true).length;
-    final storageAccessReady = internalGranted || selectedVolumeCount > 0;
+    final storageAccessReady = internalGranted || legacySelected || selectedVolumeCount > 0;
     final requiredAccessReady = _statusLoaded && storageAccessReady;
     final canStart = internalGranted || legacySelected || selectedVolumeCount > 0;
     final skippedScanItems = (_mediaScanStatus['skipped'] as num?)?.toInt() ?? 0;
@@ -1452,7 +1452,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       const SizedBox(height: 24),
       const HostSetupSectionTitle(
         title: 'Network & Remote Access',
-        subtitle: 'Cloudflare tunnel controls are grouped under Modules → Remote Access.',
+        subtitle: 'Cloudflare tunnel controls are grouped under Services → Remote Access.',
       ),
       const SizedBox(height: 10),
       _hostSettingsLinkCard(
@@ -1477,7 +1477,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         context,
         icon: Icons.shield_outlined,
         title: 'Server authentication',
-        subtitle: 'Set or update the Host password in Modules → Server Setup.',
+        subtitle: 'Set or update the Host password in Services → Server Setup.',
         onTap: () => _selectHostSection(1),
       ),
     ];
