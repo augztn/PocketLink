@@ -110,6 +110,22 @@ internal object NativeCapabilities {
         )
         capability(
             capabilities,
+            id = "discover.music",
+            title = "YouTube Music discovery and stream resolution",
+            operations = listOf(
+                "GET /api/discover/home",
+                "GET /api/discover/home/more",
+                "GET /api/discover/search",
+                "GET /api/discover/moods",
+                "GET /api/discover/moods/browse",
+                "GET /api/discover/radio",
+                "GET /api/discover/resolve",
+                "GET /api/discover/lyrics"
+            ),
+            note = "Uses the native bounded NewPipe and alternate player resolvers. Stream URLs are temporary and browser codec support remains client-dependent."
+        )
+        capability(
+            capabilities,
             id = "system.telemetry",
             title = "Host telemetry",
             operations = listOf("GET /api/system/telemetry")

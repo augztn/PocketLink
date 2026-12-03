@@ -86,6 +86,7 @@ class NativeApiServerIntegrationTest {
                 "\"id\":\"storage.saf\"",
                 "\"id\":\"media.index\"",
                 "\"id\":\"downloads.host\"",
+                "\"id\":\"discover.music\"",
                 "\"id\":\"system.telemetry\""
             ).forEach { field ->
                 assertTrue("Capability manifest is missing $field", capabilities.second.contains(field))
@@ -140,6 +141,9 @@ class NativeApiServerIntegrationTest {
 
             val unauthenticatedTelemetry = request(port, "/api/system/telemetry")
             assertEquals(401, unauthenticatedTelemetry.first)
+
+            val unauthenticatedDiscover = request(port, "/api/discover/home")
+            assertEquals("Discover endpoints must require the Host authentication contract", 401, unauthenticatedDiscover.first)
 
             val wrongPassword = request(
                 port,

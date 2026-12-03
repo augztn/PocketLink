@@ -1,10 +1,12 @@
 package io.github.augztn.pocketlink.ssdbridge
 
 import android.content.Context
+import android.os.Looper
 import android.os.Environment
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
 import org.json.JSONObject
+import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.PipedInputStream
@@ -658,6 +660,9 @@ internal class NativeApiServer(
                 return json(job).apply { addHeader("Cache-Control", "no-store") }
             }
             serverDownloadRoutes.serve(session)?.let { return it }
+            if (session.uri.startsWith("/api/discover/")) {
+                return serveDiscover(session, query)
+            }
             if (session.uri.startsWith("/api/index/")) {
                 mediaIndexRoutes.serve(session, query)?.let { return it }
             }
@@ -701,6 +706,113 @@ internal class NativeApiServer(
         }
     }
 
+
+    private fun serveDiscover(session: IHTTPSession, query: Map<String, String>): Response {
+        if (session.method != Method.GET) {
+            return jsonError(Response.Status.METHOD_NOT_ALLOWED, "Discover endpoints accept GET requests only")
+        }
+        val region = query["region"].orEmpty().ifBlank { "IN" }
+        val limit = query["limit"]?.toIntOrNull() ?: 30
+        val dispatch: ((MethodChannel.Result) -> Unit) = when (session.uri) {
+            "/api/discover/home" -> { result ->
+                DiscoverBridge.homeFeed(limit, region, result)
+            }
+            "/api/discover/home/more" -> { result ->
+                DiscoverBridge.moreHome(query["continuation"].orEmpty(), limit, region, result)
+            }
+            "/api/discover/search" -> { result ->
+                DiscoverBridge.search(query["q"].orEmpty(), limit, region, result)
+            }
+            "/api/discover/moods" -> { result ->
+                DiscoverBridge.moodAndGenres(region, result)
+            }
+            "/api/discover/moods/browse" -> { result ->
+                DiscoverBridge.browseMood(
+                    query["browse_id"].orEmpty(),
+                    query["params"],
+                    limit,
+                    region,
+                    result
+                )
+            }
+            "/api/discover/radio" -> { result ->
+                DiscoverBridge.radio(query["video_id"].orEmpty(), limit, region, result)
+            }
+            "/api/discover/resolve" -> { result ->
+                DiscoverBridge.resolve(
+                    query["video_id"].orEmpty(),
+                    query["quality"] ?: "best_available",
+                    query["resolver_profile"] ?: "automatic",
+                    region,
+                    result
+                )
+            }
+            "/api/discover/lyrics" -> { result ->
+                DiscoverBridge.lyrics(query["video_id"].orEmpty(), region, result)
+            }
+            else -> return notFound("Discover endpoint not found")
+        }
+        return awaitDiscover(dispatch)
+    }
+
+    /**
+     * Discover extraction runs on bounded native executors and reports through
+     * Flutter's MethodChannel result contract. HTTP requests wait on the server
+     * worker, never the Android UI thread, and retain the same bounded work lanes.
+     */
+    private fun awaitDiscover(dispatch: (MethodChannel.Result) -> Unit): Response {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return jsonError(
+                Response.Status.SERVICE_UNAVAILABLE,
+                "Discover requests must run off the Android UI thread"
+            )
+        }
+        val latch = CountDownLatch(1)
+        val payload = AtomicReference<Any?>()
+        val failure = AtomicReference<String?>()
+        dispatch(object : MethodChannel.Result {
+            override fun success(result: Any?) {
+                payload.set(result)
+                latch.countDown()
+            }
+
+            override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+                failure.set(errorMessage ?: errorCode)
+                latch.countDown()
+            }
+
+            override fun notImplemented() {
+                failure.set("Discover operation is not implemented")
+                latch.countDown()
+            }
+        })
+        val completed = try {
+            latch.await(45, TimeUnit.SECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return jsonError(Response.Status.SERVICE_UNAVAILABLE, "Discover request was interrupted")
+        }
+        if (!completed) {
+            return jsonError(Response.Status.INTERNAL_ERROR, "Discover request timed out")
+        }
+        failure.get()?.let { return jsonError(Response.Status.INTERNAL_ERROR, it) }
+        return jsonAny(payload.get())
+    }
+
+    private fun jsonAny(value: Any?): Response {
+        val body = when (value) {
+            is JSONObject -> value
+            is JSONArray -> value
+            is Map<*, *> -> JSONObject(value)
+            is Collection<*> -> JSONArray(value)
+            else -> JSONObject().put("data", value)
+        }
+        return newFixedLengthResponse(
+            Response.Status.OK,
+            "application/json; charset=utf-8",
+            body.toString()
+        )
+    }
 
     private fun recordBrowserEvent(session: IHTTPSession): Response {
         val body = try {
