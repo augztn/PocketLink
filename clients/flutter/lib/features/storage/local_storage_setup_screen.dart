@@ -62,6 +62,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Map<String, dynamic> _cloudflareStatus = const {};
   bool _watchingCloudflareStatus = false;
   Timer? _cloudflareStatusTimer;
+  Timer? _aiDownloadTimer;
+  List<Map<String, dynamic>> _aiDownloadJobs = const [];
   bool _refreshingStatus = false;
   DateTime? _lastStatusRefreshAt;
   bool _statusLoaded = false;
@@ -322,6 +324,38 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     await _queueAiModelDownload(values['url'] ?? '', values['filename'] ?? '');
   }
 
+  Future<void> _refreshAiDownloadJobs() async {
+    try {
+      final raw = await _channel.invokeMethod<String>('aiModelDownloadJobs');
+      if (!mounted || raw == null) return;
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final jobs = (decoded['items'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .where((job) => (job['destination_path']?.toString() ?? '')
+              .replaceAll('\\\\', '/').contains('AI Models'))
+          .toList(growable: false);
+      if (mounted) setState(() => _aiDownloadJobs = jobs);
+      final active = jobs.any((job) =>
+          ['queued', 'downloading', 'paused'].contains(job['status']?.toString().toLowerCase()));
+      if (active && _aiDownloadTimer == null) {
+        _aiDownloadTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+          unawaited(_refreshAiDownloadJobs());
+        });
+      } else if (!active) {
+        _aiDownloadTimer?.cancel();
+        _aiDownloadTimer = null;
+        if (jobs.any((job) => job['status']?.toString().toLowerCase() == 'completed')) {
+          unawaited(_refreshAiModels());
+        }
+      }
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not read model download progress.');
+    } on FormatException {
+      if (mounted) setState(() => _aiModelsError = 'The Host returned invalid download progress data.');
+    }
+  }
+
   Future<void> _queueAiModelDownload(String url, String filename) async {
     if (!url.startsWith('https://') || !filename.toLowerCase().endsWith('.gguf')) {
       if (mounted) {
@@ -342,10 +376,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           message: 'The Host did not accept the download request.',
         );
       }
+      await _refreshAiDownloadJobs();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Queued Host download: ${job['file_name'] ?? filename}. open Downloads → Server to monitor it, then refresh Models when complete.'),
+            content: Text('Downloading ${job['file_name'] ?? filename}. Progress is shown below the model.'),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -1258,6 +1293,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     _cloudflareUrlController.dispose();
     _cloudflareStatusTimer?.cancel();
     _cloudflareStatusTimer = null;
+    _aiDownloadTimer?.cancel();
+    _aiDownloadTimer = null;
     _watchingCloudflareStatus = false;
     _cloudflareSecretController.dispose();
     _sectionPageController.dispose();
@@ -1346,6 +1383,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     } else if (index == 3) {
       unawaited(_refreshAiModels());
       unawaited(_refreshAiRuntime());
+      unawaited(_refreshAiDownloadJobs());
     } else if (index == 5) {
       unawaited(_refreshRemoteAccess());
     } else if (index == 6) {
@@ -1980,7 +2018,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           const SizedBox(height: 18),
           const HostSetupSectionTitle(title: 'Local AI', subtitle: 'Manage GGUF models and the on-device inference runtime.'),
           const SizedBox(height: 10),
-          HostAiModelManagerCard(models: _aiModels, runtime: _aiRuntime, busy: _aiModelsBusy, error: _aiModelsError,
+          HostAiModelManagerCard(models: _aiModels, downloadJobs: _aiDownloadJobs, runtime: _aiRuntime, busy: _aiModelsBusy, error: _aiModelsError,
             onRefresh: _refreshAiModels, onImport: _importAiModel, onDownload: _downloadAiModel,
             onDownloadCatalog: _downloadCatalogAiModel, onExport: _exportAiModel, onLoad: _loadAiModel, onUnload: _unloadAiModel,
             contextSize: _aiContextSize,
