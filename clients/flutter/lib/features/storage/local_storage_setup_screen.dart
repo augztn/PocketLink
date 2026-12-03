@@ -1777,7 +1777,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 icon: Icons.public_rounded,
                 title: 'Remote Access',
                 subtitle: 'Cloudflare and private network access',
-                status: _cloudflareStatus['state']?.toString() ?? 'Not connected',
+                status: _cloudflareStatus['state']?.toString() ?? 'Check status',
                 onTap: () => _selectService(5),
               ),
               _serviceDestinationCard(
