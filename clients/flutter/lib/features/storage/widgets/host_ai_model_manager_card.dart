@@ -237,7 +237,9 @@ class HostAiModelManagerCard extends StatelessWidget {
             childrenPadding: const EdgeInsets.only(bottom: 8),
             leading: Icon(Icons.tune_rounded, color: colors.primary),
             title: const Text('Runtime settings'),
-            subtitle: Text('Context: $contextSize tokens · CPU threads: $threads'),
+            subtitle: Text(
+              'Context: $contextSize tokens · CPU threads: $threads',
+            ),
             children: [
               Row(children: [
                 const Expanded(child: Text('Context length')),
