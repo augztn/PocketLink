@@ -515,7 +515,7 @@ void main() {
 
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Storage'));
+    await tester.tap(find.text('Storage Manager'));
     await tester.pumpAndSettle();
     expect(find.text('External Drives'), findsOneWidget);
 
