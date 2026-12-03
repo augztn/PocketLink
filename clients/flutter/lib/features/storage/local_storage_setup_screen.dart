@@ -1398,14 +1398,20 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    Widget destination(IconData icon, String title, int index) => TextButton.icon(
-          onPressed: () => _selectService(index),
-          icon: Icon(icon, size: 17),
-          label: Text(title),
-          style: TextButton.styleFrom(
-            alignment: Alignment.centerLeft,
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            minimumSize: const Size(0, 30),
+    Widget destination(IconData icon, String title, String status, int index) =>
+        InkWell(
+          onTap: () => _selectService(index),
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+            child: Row(children: [
+              Icon(icon, size: 17, color: colors.onSurfaceVariant),
+              const SizedBox(width: 8),
+              Expanded(child: Text(title, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600))),
+              Text(status, style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded, size: 17, color: colors.onSurfaceVariant),
+            ]),
           ),
         );
     return Material(
@@ -1427,13 +1433,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               Expanded(child: Text('Files & Storage', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
             ]),
             const SizedBox(height: 5),
-            destination(Icons.folder_shared_outlined, 'File Server', 1),
-            destination(Icons.perm_media_outlined, 'Media Library', 2),
-            destination(Icons.storage_rounded, 'Storage Manager', 4),
-            const SizedBox(height: 2),
-            Text(fileServerStatus, style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
-            Text(mediaStatus, style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
-            Text(storageStatus, style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+            destination(Icons.folder_shared_outlined, 'File Server', fileServerStatus, 1),
+            destination(Icons.perm_media_outlined, 'Media Library', mediaStatus, 2),
+            destination(Icons.storage_rounded, 'Storage Manager', storageStatus, 4),
           ],
         ),
       ),
@@ -1850,15 +1852,17 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 onTap: () => _selectService(0),
               ),
               _filesStorageDestinationCard(
-                fileServerStatus: !bridgeRunning
-                    ? 'File bridge unavailable'
-                    : !running || !apiRunning
-                        ? 'Host service unavailable'
-                        : 'Available',
+                fileServerStatus: !_statusLoaded
+                    ? 'Checking'
+                    : bridgeRunning
+                        ? 'Available'
+                        : 'Unavailable',
                 mediaStatus: _scanningMedia ? 'Indexing' : 'Manage index',
-                storageStatus: selectedVolumeCount > 0
-                    ? '$selectedVolumeCount volume(s) ready'
-                    : (internalGranted ? 'Internal storage ready' : 'Access setup'),
+                storageStatus: !_statusLoaded
+                    ? 'Checking'
+                    : selectedVolumeCount > 0
+                        ? '$selectedVolumeCount volume(s) ready'
+                        : (internalGranted ? 'Internal storage ready' : 'Access setup'),
               ),
               _serviceDestinationCard(
                 icon: Icons.psychology_alt_outlined,
