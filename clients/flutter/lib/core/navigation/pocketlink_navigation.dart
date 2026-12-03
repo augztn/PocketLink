@@ -146,12 +146,16 @@ abstract final class PocketLinkNavigation {
   static ValueChanged<String>? onDashboardShortcutSelected;
   static ValueChanged<bool>? onDashboardMusicSwipe;
   static VoidCallback? onDashboardBackRequested;
+  static bool Function()? onHostBackRequested;
   static bool Function()? onNowPlayingBackRequested;
   static final observer = PocketLinkNavigationObserver();
 
   /// Lets the active Now Playing surface consume lyrics/player back state.
   static bool dispatchNowPlayingBack() =>
       onNowPlayingBackRequested?.call() ?? false;
+
+  /// Dispatches Back to the active Host navigation state, if one is registered.
+  static bool dispatchHostBack() => onHostBackRequested?.call() ?? false;
 
   /// Requests one back step from the active dashboard context.
   /// The shell resolves overlays, tab routes and local tab state in priority order.
