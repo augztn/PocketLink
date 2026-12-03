@@ -1441,6 +1441,19 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   }
 
   @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    PocketLinkNavigation.onHostBackRequested = null;
+    _channel.setMethodCallHandler(null);
+    _cloudflareStatusTimer?.cancel();
+    _sectionPageController.dispose();
+    _serverPasswordController.dispose();
+    _cloudflareUrlController.dispose();
+    _cloudflareSecretController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final legacySelected = (_status['usb1'] != null && _status['usb1'] != 'Not selected') ||
         (_status['usb2'] != null && _status['usb2'] != 'Not selected');
