@@ -141,7 +141,7 @@ void main() {
             'running': true,
             'apiRunning': true,
             'bridgeRunning': true,
-            'internalStorageGranted': true,
+            'internalStorageGranted': false,
             'backgroundAccessGranted': true,
             'serverPasswordConfigured': true,
             'discoveredVolumes': <Object?>[
@@ -176,6 +176,8 @@ void main() {
       const MaterialApp(home: LocalStorageSetupScreen()),
     );
     await tester.pumpAndSettle();
+    expect(find.text('Approved removable storage selected'), findsOneWidget);
+    expect(find.text('Ready'), findsOneWidget);
     await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Storage'));
