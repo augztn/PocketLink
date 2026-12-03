@@ -88,6 +88,7 @@ class HostAiModelCatalogEntry {
 class HostAiModelManagerCard extends StatelessWidget {
   const HostAiModelManagerCard({
     required this.models,
+    required this.downloadJobs,
     required this.runtime,
     required this.busy,
     required this.error,
@@ -107,6 +108,7 @@ class HostAiModelManagerCard extends StatelessWidget {
   });
 
   final List<Map<String, dynamic>> models;
+  final List<Map<String, dynamic>> downloadJobs;
   final Map<String, dynamic> runtime;
   final bool busy;
   final String? error;
@@ -388,6 +390,14 @@ class HostAiModelManagerCard extends StatelessWidget {
               (model) => model['name']?.toString() == entry.filename &&
                   model['valid_gguf'] == true,
             );
+            final download = downloadJobs.where((job) =>
+              job['file_name']?.toString().toLowerCase() == entry.filename.toLowerCase() &&
+              !['completed', 'cancelled'].contains(job['status']?.toString().toLowerCase()),
+            ).firstOrNull;
+            final downloadStatus = download?['status']?.toString().toLowerCase();
+            final downloaded = (download?['downloaded_bytes'] as num?)?.toDouble() ?? 0;
+            final total = (download?['total_bytes'] as num?)?.toDouble();
+            final progress = total != null && total > 0 ? (downloaded / total).clamp(0.0, 1.0) : null;
             return Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Container(
@@ -444,14 +454,35 @@ class HostAiModelManagerCard extends StatelessWidget {
                       entry.ramGuidance,
                       style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                     ),
+                    if (download != null) ...[
+                      const SizedBox(height: 10),
+                      Row(children: [
+                        Icon(downloadStatus == 'failed' ? Icons.error_outline : Icons.downloading_rounded,
+                          size: 16, color: downloadStatus == 'failed' ? colors.error : colors.primary),
+                        const SizedBox(width: 7),
+                        Expanded(child: Text(
+                          downloadStatus == 'downloading' ? 'Downloading model' : 'Download ${downloadStatus ?? 'queued'}',
+                          style: theme.textTheme.labelMedium?.copyWith(color: colors.onSurfaceVariant),
+                        )),
+                        if (progress != null) Text('${(progress * 100).round()}%',
+                          style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700)),
+                      ]),
+                      const SizedBox(height: 7),
+                      LinearProgressIndicator(value: progress, minHeight: 5),
+                      if (total != null && total > 0) ...[
+                        const SizedBox(height: 4),
+                        Text('${(downloaded / (1024 * 1024)).toStringAsFixed(1)} / ${(total / (1024 * 1024)).toStringAsFixed(1)} MB',
+                          style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+                      ],
+                    ],
                     const SizedBox(height: 8),
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         key: ValueKey<String>('download-ai-model-${entry.filename}'),
-                        onPressed: busy || installed ? null : () => onDownloadCatalog(entry),
-                        icon: Icon(installed ? Icons.check_circle_outline : Icons.download_rounded),
-                        label: Text(installed ? 'Downloaded' : 'Download model'),
+                        onPressed: busy || installed || download != null ? null : () => onDownloadCatalog(entry),
+                        icon: Icon(installed ? Icons.check_circle_outline : download != null ? Icons.downloading_rounded : Icons.download_rounded),
+                        label: Text(installed ? 'Downloaded' : download != null ? 'Download in progress' : 'Download model'),
                       ),
                     ),
                   ],
