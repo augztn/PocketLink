@@ -1329,20 +1329,19 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         3 => 'Storage',
         4 => 'Remote Access',
         5 => 'MCP Integration',
-        6 => 'Server Setup',
-        _ => 'Modules',
+        _ => 'Services',
       };
 
   void _selectHostSection(int index) {
     if (_selectedSectionIndex == index) {
-      if (index == 1 && _selectedServiceIndex >= 0) {
+      if (index == 2 && _selectedServiceIndex >= 0) {
         setState(() => _selectedServiceIndex = -1);
       }
       return;
     }
     setState(() {
       _selectedSectionIndex = index;
-      if (index != 1) _selectedServiceIndex = -1;
+      if (index != 2) _selectedServiceIndex = -1;
     });
     _sectionPageController.animateToPage(
       index,
@@ -1404,8 +1403,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ),
       const SizedBox(height: 14),
       HostQuickActionsCard(
-        onManageStorage: () { _selectHostSection(1); _selectService(3); },
-        onSecuritySettings: () { _selectHostSection(1); _selectService(6); },
+        onManageStorage: () { _selectHostSection(2); _selectService(3); },
+        onSecuritySettings: () => _selectHostSection(1),
         onDiagnostics: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => const DiagnosticsScreen(),
@@ -1462,7 +1461,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         title: 'Remote access and connection',
         subtitle: 'Open tunnel configuration, connection mode and tunnel status.',
         onTap: () {
-          _selectHostSection(1);
+          _selectHostSection(2);
           _selectService(4);
         },
       ),
@@ -1479,10 +1478,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         icon: Icons.shield_outlined,
         title: 'Server authentication',
         subtitle: 'Set or update the Host password in Modules → Server Setup.',
-        onTap: () {
-          _selectHostSection(1);
-          _selectService(6);
-        },
+        onTap: () => _selectHostSection(1),
       ),
     ];
     final supportSettingsSections = <Widget>[
@@ -1576,7 +1572,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
     final serviceDashboard = <Widget>[
       const SizedBox(height: 18),
-      const HostSetupSectionTitle(title: 'Host modules', subtitle: 'Choose a module to configure and manage it independently.'),
+      const HostSetupSectionTitle(
+        title: 'Services',
+        subtitle: 'Manage PocketLink Host capabilities independently.',
+      ),
       const SizedBox(height: 12),
       Center(
         child: ConstrainedBox(
@@ -1585,25 +1584,54 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 168,
+            mainAxisExtent: 156,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             children: [
-          _serviceDestinationCard(icon: Icons.tune_rounded, title: 'Server Setup', subtitle: 'Guided configuration and readiness',
-            status: !_statusLoaded ? 'Checking status' : (storageAccessReady && _serverPasswordConfigured && running && apiRunning ? 'Configured' : 'Needs attention'), onTap: () => _selectService(6)),
-          _serviceDestinationCard(icon: Icons.folder_shared_outlined, title: 'File Server', subtitle: 'File sharing and client access',
-            status: running ? 'Running' : 'Stopped', onTap: () => _selectService(0)),
-          _serviceDestinationCard(icon: Icons.perm_media_outlined, title: 'Media Library', subtitle: 'Indexing and media availability',
-            status: _scanningMedia ? 'Indexing' : 'Manage index', onTap: () => _selectService(1)),
-          _serviceDestinationCard(icon: Icons.psychology_alt_outlined, title: 'Local AI', subtitle: 'GGUF models and inference runtime',
-            status: _aiModels.isEmpty ? 'Model manager' : '${_aiModels.length} models', onTap: () => _selectService(2)),
-          _serviceDestinationCard(icon: Icons.storage_rounded, title: 'Storage', subtitle: 'Internal, USB, SD and folder access',
-            status: selectedVolumeCount > 0 ? '$selectedVolumeCount volume(s) ready' : (internalGranted ? 'Internal storage ready' : 'Access setup'),
-            onTap: () => _selectService(3)),
-          _serviceDestinationCard(icon: Icons.public_rounded, title: 'Remote Access', subtitle: 'Cloudflare and private network access',
-            status: _cloudflareStatus['state']?.toString() ?? 'Not connected', onTap: () => _selectService(4)),
-          _serviceDestinationCard(icon: Icons.hub_outlined, title: 'MCP Integration', subtitle: 'Pair compatible clients and manage scopes',
-            status: _mcpServerEnabled ? 'Enabled' : 'Optional integration', onTap: () => _selectService(5)),
+              _serviceDestinationCard(
+                icon: Icons.folder_shared_outlined,
+                title: 'File Server',
+                subtitle: 'File sharing and client access',
+                status: running ? 'Running' : 'Stopped',
+                onTap: () => _selectService(0),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.perm_media_outlined,
+                title: 'Media Library',
+                subtitle: 'Indexing and media availability',
+                status: _scanningMedia ? 'Indexing' : 'Manage index',
+                onTap: () => _selectService(1),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.psychology_alt_outlined,
+                title: 'Local AI',
+                subtitle: 'GGUF models and inference runtime',
+                status: _aiModels.isEmpty ? 'Model manager' : '${_aiModels.length} models',
+                onTap: () => _selectService(2),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.storage_rounded,
+                title: 'Storage',
+                subtitle: 'Internal, USB, SD and folder access',
+                status: selectedVolumeCount > 0
+                    ? '$selectedVolumeCount volume(s) ready'
+                    : (internalGranted ? 'Internal storage ready' : 'Access setup'),
+                onTap: () => _selectService(3),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.public_rounded,
+                title: 'Remote Access',
+                subtitle: 'Cloudflare and private network access',
+                status: _cloudflareStatus['state']?.toString() ?? 'Not connected',
+                onTap: () => _selectService(4),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.hub_outlined,
+                title: 'MCP Integration',
+                subtitle: 'Pair compatible clients and manage scopes',
+                status: _mcpServerEnabled ? 'Enabled' : 'Optional integration',
+                onTap: () => _selectService(5),
+              ),
             ],
           ),
         ),
@@ -1847,7 +1875,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         controller: _sectionPageController,
         onPageChanged: (index) {
           if (_selectedSectionIndex != index) {
-            setState(() { _selectedSectionIndex = index; if (index != 1) _selectedServiceIndex = -1; });
+            setState(() {
+              _selectedSectionIndex = index;
+              if (index != 2) _selectedServiceIndex = -1;
+            });
           }
         },
         children: [
@@ -1855,27 +1886,38 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             ...hostSections,
             ...feedbackSections,
           ]),
+          sectionList(layoutContext, 'host-setup', [
+            ...setupSections,
+          ]),
           sectionList(
             layoutContext,
             _selectedServiceIndex < 0
-                ? 'host-modules'
-                : 'host-module-detail-$_selectedServiceIndex',
+                ? 'host-services'
+                : 'host-service-detail-$_selectedServiceIndex',
             [
-            if (_selectedServiceIndex < 0)
-              ...serviceDashboard
-            else ...[
-              Padding(padding: const EdgeInsets.only(top: 8, bottom: 4),
-                child: Row(children: [
-                  IconButton(tooltip: 'Back to Modules', onPressed: () => setState(() => _selectedServiceIndex = -1),
-                    icon: const Icon(Icons.arrow_back_rounded)),
-                  const SizedBox(width: 4),
-                  Text(_serviceTitle(_selectedServiceIndex), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                ])),
-              if (_selectedServiceIndex == 6) ...setupSections
-              else ...serviceDetailSections(),
+              if (_selectedServiceIndex < 0)
+                ...serviceDashboard
+              else ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 8, bottom: 4),
+                  child: Row(children: [
+                    IconButton(
+                      tooltip: 'Back to Services',
+                      onPressed: () => setState(() => _selectedServiceIndex = -1),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _serviceTitle(_selectedServiceIndex),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ]),
+                ),
+                ...serviceDetailSections(),
+              ],
+              ...feedbackSections,
             ],
-            ...feedbackSections,
-          ]),
+          ),
           sectionList(layoutContext, 'host-settings', [
             ...settingsSections,
             ...networkSettingsSections,
@@ -1883,6 +1925,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             ...supportSettingsSections,
             ...feedbackSections,
           ]),
+
         ],
       ),
       ),
@@ -1911,18 +1954,25 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                         onTap: () => _selectHostSection(0),
                       ),
                       HostSectionDestination(
-                        icon: Icons.grid_view_outlined,
-                        selectedIcon: Icons.grid_view_rounded,
-                        label: 'Modules',
+                        icon: Icons.tune_rounded,
+                        selectedIcon: Icons.tune_rounded,
+                        label: 'Setup',
                         selected: _selectedSectionIndex == 1,
                         onTap: () => _selectHostSection(1),
+                      ),
+                      HostSectionDestination(
+                        icon: Icons.grid_view_outlined,
+                        selectedIcon: Icons.grid_view_rounded,
+                        label: 'Services',
+                        selected: _selectedSectionIndex == 2,
+                        onTap: () => _selectHostSection(2),
                       ),
                       HostSectionDestination(
                         icon: Icons.settings_outlined,
                         selectedIcon: Icons.settings_rounded,
                         label: 'Settings',
-                        selected: _selectedSectionIndex == 2,
-                        onTap: () => _selectHostSection(2),
+                        selected: _selectedSectionIndex == 3,
+                        onTap: () => _selectHostSection(3),
                       ),
                     ],
                   ),
