@@ -396,7 +396,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         _autoStartOnBoot = autoStartOnBoot;
         _mediaScanStatus = scanStatus;
         if (mediaIndexSettings != null) {
-          _mediaIndexSettings = mediaIndexSettings!;
+          _mediaIndexSettings = mediaIndexSettings;
         }
         _cloudflareUrlController.text = cloudflareConfig?['workerUrl']?.toString() ?? '';
         _cloudflareHasSecret = cloudflareConfig?['hasSecret'] == true;
