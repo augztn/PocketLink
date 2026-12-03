@@ -6,9 +6,9 @@ The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses
 
 | Destination | Responsibility | Existing implementation |
 | --- | --- | --- |
-| Overview | Host identity, service readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
+| Home | Host identity, service readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
 | Services | Seven-card, two-column directory with dedicated detail views for Server Setup, File Server, Media Library, Local AI, Storage, Remote Access and MCP Integration | Existing setup, service, indexing, AI, storage, Cloudflare, MCP and backend-bridge controls |
-| Settings | General startup behavior, remote-access shortcut, diagnostics and About | Existing auto-start switch, remote-access shortcut, diagnostics and About routes |
+| Settings | General preferences, network/remote-access shortcut, security/authentication shortcut, diagnostics and About | Existing auto-start switch and routes to the owning Services, Diagnostics and About screens |
 
 
 ## Server Setup
@@ -51,21 +51,22 @@ Server Setup surfaces storage readiness and a shortcut to Storage for first-run 
 
 ## Settings responsibilities
 
-The Settings destination contains:
-- **General:** automatic Host startup on device boot.
-- **Network & Remote Access:** a shortcut to Services → Remote Access.
-- **Diagnostics & Logs:** opens the existing diagnostics screen.
+The Settings destination contains five clearly separated categories:
+- **General:** automatic Host startup on device boot. The setting is persisted by the native Host preference; the Services → Server Setup page does not duplicate this switch.
+- **Network & Remote Access:** a shortcut to Services → Remote Access. Tunnel controls remain owned by that service.
+- **Security & Access:** a shortcut to Services → Server Setup → Security & Authentication. The native server-password editor remains in one place; Settings does not create a second password form or unsupported session controls.
+- **Diagnostics & Logs:** opens the existing diagnostics screen for native logs and diagnostic reports.
 - **About PocketLink Host:** opens the existing About and license information.
 
 ## Navigation and behavior constraints
 
-- Three bottom destinations, in this order: Overview, Services, Settings.
+- Three bottom destinations, in this order: Home, Services, Settings.
 - Server Setup is the first card in the two-column Services dashboard, not a separate navigation destination.
 - Services uses seven cards with separate detail views.
 - Storage is a service destination, not a separate top-level navigation item.
 - The dock remains visible on the three root sections, except while the keyboard is open.
 - PageView swiping and destination taps select the same three sections. Each page uses a stable PageStorageKey so its scroll position is retained while switching sections.
-- Overview quick actions route to Services → Storage and Services → Server Setup.
+- Home quick actions route to Services → Storage and Services → Server Setup.
 - Preserve existing Android storage permissions, SAF grants, removable-volume IDs, media indexing and storage service start/stop behavior.
 - An approved removable volume satisfies Host storage readiness even when Android all-files access for internal storage is unavailable.
 - Preserve the server password and backend bridge-token flows.
