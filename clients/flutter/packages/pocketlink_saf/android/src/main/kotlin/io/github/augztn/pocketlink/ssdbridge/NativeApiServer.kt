@@ -1,6 +1,7 @@
 package io.github.augztn.pocketlink.ssdbridge
 
 import android.content.Context
+import android.net.Uri
 import android.os.Looper
 import android.os.Environment
 import fi.iki.elonen.NanoHTTPD
@@ -9,6 +10,7 @@ import org.json.JSONObject
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.io.FilterInputStream
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.io.IOException
@@ -711,6 +713,9 @@ internal class NativeApiServer(
         if (session.method != Method.GET) {
             return jsonError(Response.Status.METHOD_NOT_ALLOWED, "Discover endpoints accept GET requests only")
         }
+        if (session.uri == "/api/discover/stream") {
+            return serveDiscoverStream(session, query)
+        }
         val region = query["region"].orEmpty().ifBlank { "IN" }
         val limit = query["limit"]?.toIntOrNull() ?: 30
         val dispatch: ((MethodChannel.Result) -> Unit) = when (session.uri) {
@@ -760,43 +765,162 @@ internal class NativeApiServer(
      * Flutter's MethodChannel result contract. HTTP requests wait on the server
      * worker, never the Android UI thread, and retain the same bounded work lanes.
      */
+    private data class DiscoverAwaitResult(
+        val payload: Any? = null,
+        val error: String? = null,
+        val status: Response.Status = Response.Status.INTERNAL_ERROR
+    )
+
     private fun awaitDiscover(dispatch: (MethodChannel.Result) -> Unit): Response {
+        val outcome = awaitDiscoverPayload(dispatch)
+        outcome.error?.let { return jsonError(outcome.status, it) }
+        return jsonAny(outcome.payload)
+    }
+
+    private fun awaitDiscoverPayload(
+        dispatch: (MethodChannel.Result) -> Unit
+    ): DiscoverAwaitResult {
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            return jsonError(
-                Response.Status.SERVICE_UNAVAILABLE,
-                "Discover requests must run off the Android UI thread"
+            return DiscoverAwaitResult(
+                error = "Discover requests must run off the Android UI thread",
+                status = Response.Status.SERVICE_UNAVAILABLE
             )
         }
         val latch = CountDownLatch(1)
         val payload = AtomicReference<Any?>()
         val failure = AtomicReference<String?>()
-        dispatch(object : MethodChannel.Result {
-            override fun success(result: Any?) {
-                payload.set(result)
-                latch.countDown()
-            }
+        try {
+            dispatch(object : MethodChannel.Result {
+                override fun success(result: Any?) {
+                    payload.set(result)
+                    latch.countDown()
+                }
 
-            override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
-                failure.set(errorMessage ?: errorCode)
-                latch.countDown()
-            }
+                override fun error(errorCode: String, errorMessage: String?, errorDetails: Any?) {
+                    failure.set(errorMessage ?: errorCode)
+                    latch.countDown()
+                }
 
-            override fun notImplemented() {
-                failure.set("Discover operation is not implemented")
-                latch.countDown()
-            }
-        })
+                override fun notImplemented() {
+                    failure.set("Discover operation is not implemented")
+                    latch.countDown()
+                }
+            })
+        } catch (error: Exception) {
+            return DiscoverAwaitResult(error = error.message ?: "Could not start Discover request")
+        }
         val completed = try {
             latch.await(45, TimeUnit.SECONDS)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
-            return jsonError(Response.Status.SERVICE_UNAVAILABLE, "Discover request was interrupted")
+            return DiscoverAwaitResult(
+                error = "Discover request was interrupted",
+                status = Response.Status.SERVICE_UNAVAILABLE
+            )
         }
-        if (!completed) {
-            return jsonError(Response.Status.INTERNAL_ERROR, "Discover request timed out")
+        if (!completed) return DiscoverAwaitResult(error = "Discover request timed out")
+        failure.get()?.let { return DiscoverAwaitResult(error = it) }
+        return DiscoverAwaitResult(payload = payload.get())
+    }
+
+    private fun serveDiscoverStream(session: IHTTPSession, query: Map<String, String>): Response {
+        val region = query["region"].orEmpty().ifBlank { "IN" }
+        val outcome = awaitDiscoverPayload { result ->
+            DiscoverBridge.resolve(
+                query["video_id"].orEmpty(),
+                query["quality"] ?: "best_available",
+                query["resolver_profile"] ?: "automatic",
+                region,
+                result
+            )
         }
-        failure.get()?.let { return jsonError(Response.Status.INTERNAL_ERROR, it) }
-        return jsonAny(payload.get())
+        outcome.error?.let { return jsonError(outcome.status, it) }
+        val stream = outcome.payload as? Map<*, *>
+            ?: return jsonError(Response.Status.INTERNAL_ERROR, "The Discover resolver returned an invalid stream")
+        val streamUrl = stream["url"]?.toString().orEmpty()
+        val userAgent = stream["userAgent"]?.toString().orEmpty()
+        val mimeType = stream["mimeType"]?.toString().orEmpty().ifBlank { "application/octet-stream" }
+        val parsedUrl = Uri.parse(streamUrl)
+        val initialHost = parsedUrl.host.orEmpty().lowercase()
+        if (parsedUrl.scheme != "https" ||
+            (initialHost != "googlevideo.com" && !initialHost.endsWith(".googlevideo.com"))
+        ) {
+            return jsonError(Response.Status.INTERNAL_ERROR, "The Discover resolver returned an unsupported stream host")
+        }
+        return proxyDiscoverStream(streamUrl, userAgent, mimeType, session.headers["range"])
+    }
+
+    private val discoverStreamClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        okhttp3.OkHttpClient.Builder()
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(45, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private fun proxyDiscoverStream(
+        streamUrl: String,
+        userAgent: String,
+        mimeType: String,
+        range: String?
+    ): Response {
+        val request = okhttp3.Request.Builder()
+            .url(streamUrl)
+            .header("User-Agent", userAgent.ifBlank { "Mozilla/5.0 PocketLink" })
+            .header("Accept", "*/*")
+            .header("Accept-Encoding", "identity")
+            .apply {
+                if (!range.isNullOrBlank() && Regex("bytes=\\d*-\\d*").matches(range)) {
+                    header("Range", range)
+                }
+            }
+            .build()
+        val upstream = try {
+            discoverStreamClient.newCall(request).execute()
+        } catch (_: Exception) {
+            return jsonError(Response.Status.INTERNAL_ERROR, "Could not retrieve the Discover audio stream")
+        }
+        val finalHost = upstream.request.url.host.lowercase()
+        if (finalHost != "googlevideo.com" && !finalHost.endsWith(".googlevideo.com")) {
+            upstream.close()
+            return jsonError(Response.Status.INTERNAL_ERROR, "The Discover stream redirected to an unsupported host")
+        }
+        if (!upstream.isSuccessful) {
+            val status = if (upstream.code == 416) {
+                Response.Status.RANGE_NOT_SATISFIABLE
+            } else {
+                Response.Status.INTERNAL_ERROR
+            }
+            upstream.close()
+            return jsonError(status, "The upstream Discover stream returned HTTP ${upstream.code}")
+        }
+        val body = upstream.body
+        if (body == null) {
+            upstream.close()
+            return jsonError(Response.Status.INTERNAL_ERROR, "The Discover stream response was empty")
+        }
+        val status = if (upstream.code == 206) Response.Status.PARTIAL_CONTENT else Response.Status.OK
+        val length = body.contentLength()
+        val input = object : FilterInputStream(body.byteStream()) {
+            override fun close() {
+                try {
+                    super.close()
+                } finally {
+                    upstream.close()
+                }
+            }
+        }
+        val response = if (length >= 0) {
+            newFixedLengthResponse(status, body.contentType()?.toString() ?: mimeType, input, length)
+        } else {
+            newChunkedResponse(status, body.contentType()?.toString() ?: mimeType, input)
+        }
+        response.addHeader("Accept-Ranges", "bytes")
+        upstream.header("Content-Range")?.let { response.addHeader("Content-Range", it) }
+        response.addHeader("Cache-Control", "no-store")
+        response.addHeader("X-Content-Type-Options", "nosniff")
+        return response
     }
 
     private fun jsonAny(value: Any?): Response {
