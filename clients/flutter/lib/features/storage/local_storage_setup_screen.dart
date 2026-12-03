@@ -1391,6 +1391,55 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
+  Widget _filesStorageDestinationCard({
+    required String fileServerStatus,
+    required String mediaStatus,
+    required String storageStatus,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    Widget destination(IconData icon, String title, int index) => TextButton.icon(
+          onPressed: () => _selectService(index),
+          icon: Icon(icon, size: 17),
+          label: Text(title),
+          style: TextButton.styleFrom(
+            alignment: Alignment.centerLeft,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            minimumSize: const Size(0, 30),
+          ),
+        );
+    return Material(
+      color: colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.35)),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(Icons.folder_rounded, color: colors.primary, size: 23),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Files & Storage', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+            ]),
+            const SizedBox(height: 5),
+            destination(Icons.folder_shared_outlined, 'File Server', 1),
+            destination(Icons.perm_media_outlined, 'Media Library', 2),
+            destination(Icons.storage_rounded, 'Storage Manager', 4),
+            const SizedBox(height: 2),
+            Text(fileServerStatus, style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+            Text(mediaStatus, style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+            Text(storageStatus, style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant)),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _serviceDestinationCard({
     required IconData icon,
     required String title,
@@ -1552,11 +1601,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       HostQuickActionsCard(
         onManageStorage: () { _selectHostSection(1); _selectService(4); },
         onSecuritySettings: () { _selectHostSection(1); _selectService(0); },
-        onDiagnostics: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => const DiagnosticsScreen(),
-          ),
-        ),
       ),
       const SizedBox(height: 14),
       DiagnosticsGuidanceCard(
@@ -1728,12 +1772,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 10),
-              fileServerStatusRow('Host API', _statusLoaded ? apiRunning : null),
               fileServerStatusRow(
                 'File bridge',
                 _statusLoaded ? _status['bridgeRunning'] == true : null,
               ),
-              fileServerStatusRow('Storage access', _statusLoaded ? storageAccessReady : null),
               const Divider(height: 24),
               const Text(
                 'Server lifecycle and authentication are managed in the Server Setup module.',
@@ -1807,29 +1849,16 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                     : 'Needs attention',
                 onTap: () => _selectService(0),
               ),
-              _serviceDestinationCard(
-                icon: Icons.folder_shared_outlined,
-                title: 'File Server',
-                subtitle: 'File sharing and client access',
-                status: !_serverPasswordConfigured
-                    ? 'Password required'
-                    : !storageAccessReady
-                        ? 'Storage access needed'
-                        : !running
-                            ? 'Stopped'
-                            : !apiRunning
-                                ? 'API unavailable'
-                                : !bridgeRunning
-                                    ? 'File bridge unavailable'
-                                    : 'Available',
-                onTap: () => _selectService(1),
-              ),
-              _serviceDestinationCard(
-                icon: Icons.perm_media_outlined,
-                title: 'Media Library',
-                subtitle: 'Indexing and media availability',
-                status: _scanningMedia ? 'Indexing' : 'Manage index',
-                onTap: () => _selectService(2),
+              _filesStorageDestinationCard(
+                fileServerStatus: !bridgeRunning
+                    ? 'File bridge unavailable'
+                    : !running || !apiRunning
+                        ? 'Host service unavailable'
+                        : 'Available',
+                mediaStatus: _scanningMedia ? 'Indexing' : 'Manage index',
+                storageStatus: selectedVolumeCount > 0
+                    ? '$selectedVolumeCount volume(s) ready'
+                    : (internalGranted ? 'Internal storage ready' : 'Access setup'),
               ),
               _serviceDestinationCard(
                 icon: Icons.psychology_alt_outlined,
@@ -1837,15 +1866,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 subtitle: 'GGUF models and inference runtime',
                 status: _aiModels.isEmpty ? 'Model manager' : '${_aiModels.length} models',
                 onTap: () => _selectService(3),
-              ),
-              _serviceDestinationCard(
-                icon: Icons.storage_rounded,
-                title: 'Storage',
-                subtitle: 'Internal, USB, SD and folder access',
-                status: selectedVolumeCount > 0
-                    ? '$selectedVolumeCount volume(s) ready'
-                    : (internalGranted ? 'Internal storage ready' : 'Access setup'),
-                onTap: () => _selectService(4),
               ),
               _serviceDestinationCard(
                 icon: Icons.public_rounded,
@@ -2028,13 +2048,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             onThreadsChanged: (value) =>
                 unawaited(_saveAiRuntimeSettings(threads: value)),
           ),
+          const SizedBox(height: 18),
+          HostStorageOverviewCard(internalAccessGranted: internalGranted, statusLoaded: _statusLoaded, modelDirectory: _aiModelDirectory,
+            models: _aiModels, modelInventoryLoaded: _aiModelInventoryLoaded, onCopyPath: _copyAiModelsPath),
         ];
         case 4: return [
           const SizedBox(height: 18),
-          HostStorageOverviewCard(internalAccessGranted: internalGranted, statusLoaded: _statusLoaded, modelDirectory: _aiModelDirectory,
-            models: _aiModels, modelInventoryLoaded: _aiModelInventoryLoaded, onCopyPath: _copyAiModelsPath,
-            onOpenAiServices: () => _selectService(3)),
-          const SizedBox(height: 20),
           HostExternalStorageSection(volumes: _discoveredVolumes, statusLoaded: _statusLoaded, selectedVolumeCount: selectedVolumeCount,
             detectedVolumeCount: detectedVolumeCount, busy: _busy, refreshing: _refreshingStorage,
             onRefresh: _refreshStorage, onChooseFolder: _chooseStorageFolder, onSelectVolume: _select),
@@ -2128,7 +2147,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         children: [
           sectionList(layoutContext, 'host-overview', [
             ...hostSections,
-            ...feedbackSections,
           ]),
           sectionList(
             layoutContext,
@@ -2156,7 +2174,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 ),
                 ...serviceDetailSections(),
               ],
-              ...feedbackSections,
             ],
           ),
           sectionList(layoutContext, 'host-settings', [
@@ -2164,7 +2181,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             ...networkSettingsSections,
             ...securitySettingsSections,
             ...supportSettingsSections,
-            ...feedbackSections,
           ]),
 
         ],
