@@ -465,6 +465,25 @@ internal class MediaIndexDatabase(context: Context) :
         return rows
     }
 
+    fun countMedia(category: String, query: String): Int {
+        if (category !in setOf("music", "video", "photo")) return 0
+        val where = mutableListOf("category=?")
+        val args = mutableListOf(category)
+        if (query.isNotBlank()) {
+            val escaped = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+            where += """
+                (name LIKE ? ESCAPE '\\' OR path LIKE ? ESCAPE '\\'
+                 OR title LIKE ? ESCAPE '\\' OR artist LIKE ? ESCAPE '\\'
+                 OR album LIKE ? ESCAPE '\\')
+            """.trimIndent()
+            repeat(5) { args += escaped }
+        }
+        return readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM media WHERE ${where.joinToString(" AND ")}",
+            args.toTypedArray()
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+    }
+
     fun searchFiles(query: String, limit: Int, offset: Int): List<IndexedFile> {
         val rows = mutableListOf<IndexedFile>()
         val where = if (query.isBlank()) null else "name LIKE ? ESCAPE '\' OR path LIKE ? ESCAPE '\'"
