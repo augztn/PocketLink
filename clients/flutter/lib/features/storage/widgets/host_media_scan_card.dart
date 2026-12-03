@@ -13,6 +13,7 @@ class HostMediaScanCard extends StatelessWidget {
     required this.onScan,
     required this.settings,
     required this.settingsBusy,
+    required this.settingsAvailable,
     required this.onSettingsChanged,
     super.key,
   });
@@ -25,6 +26,7 @@ class HostMediaScanCard extends StatelessWidget {
   final VoidCallback onScan;
   final Map<String, dynamic> settings;
   final bool settingsBusy;
+  final bool settingsAvailable;
   final ValueChanged<Map<String, dynamic>> onSettingsChanged;
 
   @override
@@ -135,26 +137,26 @@ class HostMediaScanCard extends StatelessWidget {
             childrenPadding: const EdgeInsets.only(bottom: 8),
             leading: Icon(Icons.schedule_rounded, color: colors.primary),
             title: const Text('Automatic indexing'),
-            subtitle: Text(settings['enabled'] == true ? 'Enabled · every ${settings['interval_minutes'] ?? 60} minutes' : 'Disabled · manual scans only'),
+            subtitle: !settingsAvailable ? 'Start the Host server to configure automatic indexing' : settings['enabled'] == true ? 'Enabled · every ${settings['interval_minutes'] ?? 60} minutes' : 'Disabled · manual scans only',
             children: [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Automatic scanning'),
                 subtitle: const Text('Keep the media index up to date in the background.'),
                 value: settings['enabled'] == true,
-                onChanged: settingsBusy ? null : (value) => onSettingsChanged({...settings, 'enabled': value}),
+                onChanged: settingsBusy || !settingsAvailable ? null : (value) => onSettingsChanged({...settings, 'enabled': value}),
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Scan when Host starts'),
                 value: settings['scan_on_startup'] != false,
-                onChanged: settingsBusy ? null : (value) => onSettingsChanged({...settings, 'scan_on_startup': value}),
+                onChanged: settingsBusy || !settingsAvailable ? null : (value) => onSettingsChanged({...settings, 'scan_on_startup': value}),
               ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Scan when storage changes'),
                 value: settings['scan_on_storage_change'] != false,
-                onChanged: settingsBusy ? null : (value) => onSettingsChanged({...settings, 'scan_on_storage_change': value}),
+                onChanged: settingsBusy || !settingsAvailable ? null : (value) => onSettingsChanged({...settings, 'scan_on_storage_change': value}),
               ),
               Row(children: [
                 Expanded(child: Text('Scan interval', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
@@ -163,7 +165,7 @@ class HostMediaScanCard extends StatelessWidget {
                   items: const [15, 30, 60, 120, 240, 360, 720, 1440]
                       .map((value) => DropdownMenuItem<int>(value: value, child: Text(value < 60 ? '$value min' : value % 60 == 0 ? '${value ~/ 60} hr' : '$value min')))
                       .toList(),
-                  onChanged: settingsBusy
+                  onChanged: settingsBusy || !settingsAvailable
                       ? null
                       : (value) { if (value != null) onSettingsChanged({...settings, 'interval_minutes': value}); },
                 ),
