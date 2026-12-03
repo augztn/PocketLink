@@ -159,9 +159,9 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
             child: TweenAnimationBuilder<double>(
             key: ValueKey('settings-row-${_rowIdentity(index, widget.children[index])}'),
             tween: Tween<double>(begin: 0, end: 1),
-            duration: shouldAnimate
-              ? const Duration(milliseconds: 300)
-              : Duration.zero,
+            duration: _settingsMotionEnabled(context)
+                ? const Duration(milliseconds: 300)
+                : Duration.zero,
             curve: Curves.easeOutCubic,
             builder: (context, value, child) {
               final progress = _settingsMotionEnabled(context) ? value : 1.0;
