@@ -14,7 +14,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: HostMediaScanCard(
+          body: SingleChildScrollView(
+            child: HostMediaScanCard(
             status: const {
               'state': 'complete',
               'photo_count': 12,
@@ -31,7 +32,8 @@ void main() {
             settings: settings,
             settingsBusy: false,
             settingsAvailable: true,
-            onSettingsChanged: (_) {},
+              onSettingsChanged: (_) {},
+            ),
           ),
         ),
       ),
@@ -49,7 +51,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: HostMediaScanCard(
+          body: SingleChildScrollView(
+            child: HostMediaScanCard(
             status: const {
               'state': 'scanning',
               'last_error': 'Temporary read error',
@@ -62,7 +65,8 @@ void main() {
             settings: settings,
             settingsBusy: false,
             settingsAvailable: true,
-            onSettingsChanged: (_) {},
+              onSettingsChanged: (_) {},
+            ),
           ),
         ),
       ),
@@ -80,7 +84,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: HostMediaScanCard(
+          body: SingleChildScrollView(
+            child: HostMediaScanCard(
             status: const {'state': 'ready'},
             scanning: false,
             skippedItems: 0,
@@ -90,12 +95,14 @@ void main() {
             settings: settings,
             settingsBusy: false,
             settingsAvailable: true,
-            onSettingsChanged: (_) {},
+              onSettingsChanged: (_) {},
+            ),
           ),
         ),
       ),
     );
 
+    await tester.ensureVisible(find.text('Scan media & files now'));
     await tester.tap(find.text('Scan media & files now'));
     expect(scanCalls, 1);
   });
