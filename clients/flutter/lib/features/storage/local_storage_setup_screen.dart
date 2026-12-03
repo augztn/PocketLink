@@ -1730,7 +1730,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 156,
+            mainAxisExtent: 164,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             children: [
