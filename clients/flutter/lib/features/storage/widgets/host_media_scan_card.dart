@@ -236,7 +236,6 @@ class HostMediaScanCard extends StatelessWidget {
               if (settingsBusy) const LinearProgressIndicator(),
             ],
           ),
-          ],
         ),
       ),
     );
