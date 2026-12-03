@@ -875,7 +875,7 @@ function discoverTrackFrom(item){
 function renderDiscoverTrackCards(title,tracks){
   var root=$('discoverContent'),section=node('section','discover-shelf'),head=node('div','discover-shelf-head');
   head.appendChild(sectionTitle(title));
-  if(tracks.length){var playAll=node('button','discover-play-all','Play all');playAll.type='button';playAll.onclick=function(){startPlayerQueue(tracks,0)};head.appendChild(playAll)}
+  if(tracks.length){var playAll=node('button','discover-play-all','Play all');playAll.type='button';playAll.onclick=function(){startPlayerQueue(tracks.map(discoverTrackFrom),0)};head.appendChild(playAll)}
   section.appendChild(head);
   if(!tracks.length){section.appendChild(emptyBox('No tracks found.'));root.appendChild(section);return}
   var grid=node('div','media-grid');
