@@ -56,8 +56,9 @@ internal class MediaIndexApiRoutes(
                     ?: return badRequest("Invalid media category")
                 val limit = query["limit"]?.toIntOrNull()?.coerceIn(1, 500) ?: DEFAULT_PAGE_SIZE
                 val offset = query["offset"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                val searchQuery = query["q"].orEmpty()
                 val items = JSONArray()
-                mediaIndex.media(category, query["q"].orEmpty(), limit, offset).forEach { item ->
+                mediaIndex.media(category, searchQuery, limit, offset).forEach { item ->
                     items.put(JSONObject()
                         .put("volume", item.volume)
                         .put("path", item.path)
@@ -73,7 +74,12 @@ internal class MediaIndexApiRoutes(
                         .put("duration_ms", item.durationMs)
                         .put("metadata_scanned", item.metadataScanned))
                 }
-                jsonResponse(JSONObject().put("items", items).put("status", mediaIndex.status(includeDatabaseStats = false)))
+                jsonResponse(JSONObject()
+                    .put("items", items)
+                    .put("total_count", mediaIndex.mediaCount(category, searchQuery))
+                    .put("limit", limit)
+                    .put("offset", offset)
+                    .put("status", mediaIndex.status(includeDatabaseStats = false)))
             }
             session.uri == "/api/index/files" && session.method == NanoHTTPD.Method.GET -> {
                 mediaIndex.ensureStarted()
