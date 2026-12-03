@@ -85,7 +85,7 @@ void main() {
 
     await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    expect(find.text('Return to Client / Home'), findsOneWidget);
+    expect(find.text('Return to Login'), findsOneWidget);
     await tester.tap(find.text('Return to Client / Home'));
     expect(returnedHome, isTrue);
   });
