@@ -480,8 +480,8 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (_hostSetupOpen) {
-      if (PocketLinkNavigation.dispatchHostBack()) return;
-      _closeHostSetup();
+      // LocalStorageSetupScreen has its own PopScope and consumes this gesture.
+      // Do not dispatch again here: doing so would pop two Host levels at once.
       return;
     }
     // NavigatorPopHandler owns pushed routes in the active Explore Navigator.
