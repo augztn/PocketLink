@@ -514,6 +514,26 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 result.success(true)
             }
             "mediaIndexStatus" -> result.success(BridgeService.mediaIndexStatus())
+            "mediaIndexSettings" -> result.success(BridgeService.mediaIndexSettings())
+            "updateMediaIndexSettings" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                val intervalMinutes = call.argument<Number>("intervalMinutes")?.toInt()
+                val scanOnStartup = call.argument<Boolean>("scanOnStartup")
+                val scanOnStorageChange = call.argument<Boolean>("scanOnStorageChange")
+                if (enabled == null || intervalMinutes == null || intervalMinutes !in 15..1440 ||
+                    scanOnStartup == null || scanOnStorageChange == null) {
+                    result.error("INVALID_MEDIA_INDEX_SETTINGS", "Valid automatic scan settings are required; interval must be 15–1440 minutes.", null)
+                } else {
+                    val settings = BridgeService.updateMediaIndexSettings(
+                        enabled, intervalMinutes, scanOnStartup, scanOnStorageChange
+                    )
+                    if (settings == null) {
+                        result.error("SERVER_NOT_RUNNING", "Start the native PocketLink server before changing media indexing settings.", null)
+                    } else {
+                        result.success(settings)
+                    }
+                }
+            }
             "refreshMediaIndex" -> {
                 val scanStatus = BridgeService.refreshMediaIndex()
                 if (scanStatus == null) {
