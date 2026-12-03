@@ -202,6 +202,18 @@ void main() {
     expect(find.text('Server Control'), findsOneWidget);
     expect(find.text('Network & Remote Access'), findsOneWidget);
     expect(find.text('MCP & Integrations'), findsOneWidget);
+    expect(find.text('Server Setup'), findsOneWidget);
+
+    // Selecting the active Modules destination must leave the current detail
+    // screen and return to the module directory.
+    await tester.tap(find.text('Modules').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Storage & Permissions'), findsNothing);
+    expect(find.text('Server Setup'), findsOneWidget);
+
+    await tester.tap(find.text('Server Setup'));
+    await tester.pumpAndSettle();
+    expect(find.text('Storage & Permissions'), findsOneWidget);
     await tester.tap(find.text('Security & Authentication'));
     await tester.pumpAndSettle();
     expect(find.text('Native server password'), findsOneWidget);
