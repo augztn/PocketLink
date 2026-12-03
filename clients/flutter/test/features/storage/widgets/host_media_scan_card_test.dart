@@ -72,4 +72,32 @@ void main() {
     await tester.tap(find.text('Scan media & files now'));
     expect(scanCalls, 1);
   });
+  testWidgets('exposes automatic indexing schedule controls', (tester) async {
+    Map<String, dynamic>? changed;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: HostMediaScanCard(
+          status: const {'state': 'idle'},
+          scanning: false,
+          skippedItems: 0,
+          completedAt: null,
+          busy: false,
+          onScan: () {},
+          settings: const {'enabled': true, 'interval_minutes': 60, 'scan_on_startup': true, 'scan_on_storage_change': true},
+          settingsBusy: false,
+          onSettingsChanged: (value) => changed = value,
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('Automatic indexing'));
+    await tester.pumpAndSettle();
+    expect(find.text('Automatic scanning'), findsOneWidget);
+    expect(find.text('Scan when Host starts'), findsOneWidget);
+    expect(find.text('Scan when storage changes'), findsOneWidget);
+    await tester.tap(find.text('Automatic scanning'));
+    expect(changed?['enabled'], isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
 }
