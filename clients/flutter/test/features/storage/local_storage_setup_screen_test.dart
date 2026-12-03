@@ -147,7 +147,7 @@ void main() {
       const MaterialApp(home: LocalStorageSetupScreen()),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Services'));
+    await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Storage'));
     await tester.pumpAndSettle();
@@ -168,7 +168,7 @@ void main() {
     expect(find.text('Choose a folder manually'), findsOneWidget);
   });
 
-  testWidgets('Host navigation uses three destinations and a seven-card Services dashboard', (tester) async {
+  testWidgets('Host navigation uses three destinations and a seven-card Modules dashboard', (tester) async {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -185,14 +185,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Services'), findsOneWidget);
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Modules'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Storage'), findsNothing);
     expect(find.text('Host readiness'), findsOneWidget);
     expect(find.text('Manage storage'), findsOneWidget);
 
-    await tester.tap(find.text('Services'));
+    await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
     expect(find.text('Server Setup'), findsOneWidget);
     await tester.tap(find.text('Server Setup'));
@@ -309,7 +309,7 @@ void main() {
       const MaterialApp(home: LocalStorageSetupScreen()),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Services'));
+    await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Local AI'));
     await tester.pumpAndSettle();
@@ -347,7 +347,7 @@ void main() {
     );
   });
 
-  testWidgets('Host three-tab glass dock stays bottom anchored',
+  testWidgets('Host three-destination glass dock stays bottom anchored',
       (tester) async {
     await tester.pumpWidget(
       const MaterialApp(home: LocalStorageSetupScreen()),
@@ -357,8 +357,8 @@ void main() {
     final dock = find.byKey(const ValueKey<String>('host-section-dock'));
     expect(dock, findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Services'), findsOneWidget);
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Modules'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Storage'), findsNothing);
     expect(find.text('Network'), findsNothing);
