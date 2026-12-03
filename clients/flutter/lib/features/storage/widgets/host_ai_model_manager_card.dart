@@ -481,9 +481,9 @@ class HostAiModelManagerCard extends StatelessWidget {
                       width: double.infinity,
                       child: OutlinedButton.icon(
                         key: ValueKey<String>('download-ai-model-${entry.filename}'),
-                        onPressed: busy || installed || download != null ? null : () => onDownloadCatalog(entry),
-                        icon: Icon(installed ? Icons.check_circle_outline : download != null ? Icons.downloading_rounded : Icons.download_rounded),
-                        label: Text(installed ? 'Downloaded' : download != null ? 'Download in progress' : 'Download model'),
+                        onPressed: busy || installed || (download != null && downloadStatus != 'failed') ? null : () => onDownloadCatalog(entry),
+                        icon: Icon(installed ? Icons.check_circle_outline : downloadStatus == 'failed' ? Icons.refresh_rounded : download != null ? Icons.downloading_rounded : Icons.download_rounded),
+                        label: Text(installed ? 'Downloaded' : downloadStatus == 'failed' ? 'Retry download' : download != null ? 'Download in progress' : 'Download model'),
                       ),
                     ),
                   ],
