@@ -383,10 +383,11 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
       }
     }
     if (payload is String) {
+      final rawPayload = payload;
       try {
-        payload = jsonDecode(payload);
+        payload = jsonDecode(rawPayload);
       } catch (_) {
-        return payload.trim().isEmpty ? null : payload.trim();
+        return rawPayload.trim().isEmpty ? null : rawPayload.trim();
       }
     }
     if (payload is Map) {
