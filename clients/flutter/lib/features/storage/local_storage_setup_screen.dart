@@ -169,11 +169,19 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         'aiRuntimeSettings',
       );
       if (!mounted) return;
+      final reportedContextSize =
+          (settings?['contextSize'] as num?)?.toInt();
+      const supportedContextSizes = [512, 1024, 2048, 4096];
+      final supportedContextSize = reportedContextSize == null
+          ? _aiContextSize
+          : supportedContextSizes.lastWhere(
+              (size) => size <= reportedContextSize,
+              orElse: () => 512,
+            );
       setState(() {
         _aiRuntime = status ?? const {};
         if (settings != null) {
-          _aiContextSize =
-              (settings['contextSize'] as num?)?.toInt() ?? _aiContextSize;
+          _aiContextSize = supportedContextSize;
           _aiThreads =
               (settings['threads'] as num?)?.toInt() ?? _aiThreads;
           _aiMaxThreads =
