@@ -347,6 +347,17 @@ class BridgeService : Service() {
 
         fun mediaIndexStatus(): String? = activeApiServer?.mediaIndexStatus()
 
+        fun mediaIndexSettings(): String? = activeApiServer?.mediaIndexSettings()
+
+        fun updateMediaIndexSettings(
+            enabled: Boolean,
+            intervalMinutes: Int,
+            scanOnStartup: Boolean,
+            scanOnStorageChange: Boolean
+        ): String? = activeApiServer?.updateMediaIndexSettings(
+            enabled, intervalMinutes, scanOnStartup, scanOnStorageChange
+        )
+
         fun refreshMediaIndex(): String? = activeApiServer?.refreshMediaIndex()
         
         fun enqueueAiModelDownload(url: String, filename: String): Map<String, Any?>? {
