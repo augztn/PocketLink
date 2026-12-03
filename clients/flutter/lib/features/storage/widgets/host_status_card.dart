@@ -11,6 +11,7 @@ class HostStatusCard extends StatelessWidget {
     required this.serverPasswordConfigured,
     required this.bridgeRunning,
     required this.internalGranted,
+    required this.storageReady,
     required this.usbStatus,
     required this.selectedVolumeCount,
     required this.detectedVolumeCount,
@@ -27,6 +28,7 @@ class HostStatusCard extends StatelessWidget {
   final bool serverPasswordConfigured;
   final bool bridgeRunning;
   final bool internalGranted;
+  final bool storageReady;
   final String usbStatus;
   final int selectedVolumeCount;
   final int detectedVolumeCount;
@@ -39,8 +41,6 @@ class HostStatusCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final storageReady = internalGranted || selectedVolumeCount > 0;
-
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -130,9 +130,14 @@ class HostStatusCard extends StatelessWidget {
               neutral: !running,
             ),
             HostServiceStatusRow(
-              label: 'Internal storage',
-              value: internalGranted ? 'Access granted' : 'Needs access',
-              ready: internalGranted,
+              label: 'Storage access',
+              value: internalGranted
+                  ? 'Internal access granted'
+                  : storageReady
+                      ? 'Approved removable storage selected'
+                      : 'Access required',
+              ready: storageReady,
+              neutral: storageReady && !internalGranted,
             ),
             HostServiceStatusRow(
               label: 'USB / external drives',
