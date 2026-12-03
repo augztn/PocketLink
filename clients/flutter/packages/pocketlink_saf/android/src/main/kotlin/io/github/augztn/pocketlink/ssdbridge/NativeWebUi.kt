@@ -71,6 +71,10 @@ internal object NativeWebUi {
 .now-playing-seek{width:100%;accent-color:var(--accent);margin:10px 0}.now-playing-times{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
 .now-playing-controls{display:flex;align-items:center;justify-content:center;gap:16px;margin:18px 0}.now-playing-controls .icon-btn{width:46px;height:46px}.now-playing-controls .primary-play{width:58px;height:58px;border-radius:50%;background:var(--accent);color:#101114;border:0;font-size:20px}
 .player-queue{max-width:620px;margin:28px auto 0}.player-queue .job-card{display:flex;align-items:center;justify-content:space-between;gap:12px}.player-queue button{border:0;background:transparent;text-align:left;min-width:0;flex:1}
+.player-lyrics{max-width:620px;margin:24px auto 0;text-align:center;display:grid;gap:8px}
+.player-lyrics[hidden]{display:none}.lyric-line{margin:0;color:var(--muted);font-size:15px;line-height:1.55;transition:color .18s,transform .18s}
+.lyric-line.active{color:var(--text);font-weight:700;transform:scale(1.025)}
+
 .video-player-body{padding:0!important;background:#000}.video-player-body video{display:block;width:100%;max-height:75vh;background:#000}
 .video-player-head{display:flex;align-items:center;gap:10px}.video-player-head select{max-width:115px;min-height:34px;border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:0 8px}
 body.has-player .content{padding-bottom:125px}
@@ -173,6 +177,8 @@ body.has-player .content{padding-bottom:125px}
       <button id="discoverRadioButton" class="btn quiet" type="button" hidden>Radio</button>
     </div>
     <div id="nowPlayingStatus" class="status" role="status" aria-live="polite"></div>
+    <button id="loadPlayerLyrics" class="btn quiet" type="button" hidden>Show lyrics</button>
+    <section id="playerLyrics" class="player-lyrics" hidden></section>
   </section>
   <section id="playerQueueList" class="player-queue" hidden></section>
 </div>
@@ -255,6 +261,8 @@ function updatePlayerUi(){
   $('nowPlayingTitle').textContent=playerTrack.title||playerTrack.name||'Unknown track';
   $('nowPlayingArtist').textContent=playerTrack.artist||'PocketLink';
   $('discoverRadioButton').hidden=playerTrack.kind!=='discover';
+  $('loadPlayerLyrics').hidden=playerTrack.kind!=='discover';
+  updateActivePlayerLyric();
   var artwork=playerTrack.thumbnailUrl||'';
   ['playerArtwork','nowPlayingArtwork'].forEach(function(id){
     var img=$(id);
@@ -324,6 +332,37 @@ function playCurrentPlayerTrack(){
   }else{
     try{startSource(indexedUrl(playerTrack))}catch(error){$('nowPlayingStatus').textContent=error.message||'Could not open this audio file.'}
   }
+}
+var playerLyricLines=[],playerLyricsSynced=false;
+function updateActivePlayerLyric(){
+  if(!playerLyricsSynced||!playerLyricLines.length)return;
+  var current=Number.isFinite(playerAudio.currentTime)?playerAudio.currentTime*1000:0,active=-1;
+  for(var i=0;i<playerLyricLines.length;i++){
+    if(playerLyricLines[i].timeMs<=current)active=i;
+    else break;
+  }
+  var root=$('playerLyrics');
+  Array.from(root.children).forEach(function(line,index){line.classList.toggle('active',index===active)});
+}
+function loadPlayerLyrics(){
+  if(!playerTrack||playerTrack.kind!=='discover')return;
+  var generation=playerResolveGeneration,root=$('playerLyrics');
+  root.hidden=false;root.textContent='Loading lyrics…';
+  api('/api/discover/lyrics?video_id='+q(playerTrack.videoId)+'&region=IN').then(function(r){return r.json()}).then(function(data){
+    if(generation!==playerResolveGeneration||!playerTrack||playerTrack.kind!=='discover')return;
+    var payload=data.data||data,lines=payload.lines||[];
+    root.textContent='';
+    playerLyricLines=lines.map(function(line){return {timeMs:Number(line.timeMs)||0,text:String(line.text||'')}}).filter(function(line){return !!line.text});
+    playerLyricsSynced=payload.synced===true;
+    if(!playerLyricLines.length){root.appendChild(node('p','muted-copy','Lyrics are not available for this track.'));return}
+    playerLyricLines.forEach(function(line){
+      var row=node('p','lyric-line',line.text);
+      root.appendChild(row);
+    });
+    updateActivePlayerLyric();
+  }).catch(function(error){
+    if(generation===playerResolveGeneration){root.textContent='';root.appendChild(node('p','muted-copy',error.message||'Could not load lyrics.'))}
+  });
 }
 function togglePlayerPlayback(){
   if(!playerTrack)return;
@@ -897,6 +936,7 @@ $('nowPlayingToggle').onclick=togglePlayerPlayback;
 $('closeNowPlaying').onclick=closeNowPlaying;
 $('showQueue').onclick=function(){$('playerQueueList').hidden=!$('playerQueueList').hidden};
 $('nowPlayingSeek').oninput=function(){if(Number.isFinite(playerAudio.duration)&&playerAudio.duration>0)playerAudio.currentTime=(Number(this.value)/1000)*playerAudio.duration};
+$('loadPlayerLyrics').onclick=loadPlayerLyrics;
 $('discoverRadioButton').onclick=function(){
   if(!playerTrack||playerTrack.kind!=='discover')return;
   var seed=playerTrack.videoId;
