@@ -1565,19 +1565,71 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         onRefresh: _refreshDeviceStatus,
       ),
     ];
+    Widget fileServerStatusRow(String label, bool available) {
+      final colors = Theme.of(context).colorScheme;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Icon(
+              available
+                  ? Icons.check_circle_outline_rounded
+                  : Icons.info_outline_rounded,
+              color: available ? colors.primary : colors.onSurfaceVariant,
+              size: 20,
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Text(label)),
+            Text(
+              available ? 'Available' : 'Unavailable',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: available ? colors.primary : colors.onSurfaceVariant,
+                  ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final serviceSections = <Widget>[
       const SizedBox(height: 18),
       const HostSetupSectionTitle(
         title: 'File Server',
-        subtitle: 'Run the Host file server and manage its availability to connected clients.',
+        subtitle: 'File access and service health. Start/stop controls are managed in Server Setup.',
       ),
-      const SizedBox(height: 10),
-      HostStorageServiceCard(
-        running: running,
-        canStart: canStart,
-        busy: _busy,
-        onStart: _start,
-        onStop: _stop,
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Service status',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 10),
+              fileServerStatusRow('Host API', apiRunning),
+              fileServerStatusRow(
+                'File bridge',
+                _status['bridgeRunning'] == true,
+              ),
+              fileServerStatusRow('Storage access', storageAccessReady),
+              const Divider(height: 24),
+              const Text(
+                'Server lifecycle and authentication are managed in the Server Setup module.',
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () => _selectService(0),
+                  icon: const Icon(Icons.tune_rounded),
+                  label: const Text('Open Server Setup'),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     ];
     final feedbackSections = <Widget>[
