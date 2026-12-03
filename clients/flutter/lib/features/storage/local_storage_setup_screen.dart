@@ -1945,11 +1945,15 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         children: [Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: Column(children: [
-            ...permissionSections,
-            const SizedBox(height: 12),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'Storage permissions, connected drives and folder locations are managed together in Files & Storage.',
+              ),
+            ),
             _hostSettingsLinkCard(
-              context, icon: Icons.storage_rounded, title: 'Manage storage locations',
-              subtitle: 'Select internal, USB or SD storage and review folder permissions.',
+              context, icon: Icons.storage_rounded, title: 'Open Storage Manager',
+              subtitle: 'Grant internal access and manage USB, SD and folder locations.',
               onTap: () { _selectHostSection(1); _selectService(4); },
             ),
           ]),
@@ -2058,6 +2062,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ];
         case 4: return [
           const SizedBox(height: 18),
+          const HostSetupSectionTitle(
+            title: 'Storage Manager',
+            subtitle: 'Manage internal access, connected drives and approved storage folders.',
+          ),
+          ...permissionSections,
           HostExternalStorageSection(volumes: _discoveredVolumes, statusLoaded: _statusLoaded, selectedVolumeCount: selectedVolumeCount,
             detectedVolumeCount: detectedVolumeCount, busy: _busy, refreshing: _refreshingStorage,
             onRefresh: _refreshStorage, onChooseFolder: _chooseStorageFolder, onSelectVolume: _select),
