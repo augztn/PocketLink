@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import '../../core/widgets/pocketlink_scaffold.dart';
@@ -66,6 +67,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final TextEditingController _settingsSearchController = TextEditingController();
   final FocusNode _settingsSearchFocusNode = FocusNode();
   String? _selectedTabletCategory;
+  String? _systemDownloadDirectory;
 
   bool get _isSearchActive =>
       _settingsSearchQuery.trim().isNotEmpty || _settingsSearchFocusNode.hasFocus;
@@ -89,68 +91,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _settingsSearchQuery = initialQuery;
       _settingsSearchController.text = initialQuery;
     }
+    if (widget.category == 'Storage') {
+      unawaited(_loadDefaultDownloadDirectory());
+    }
+  }
+
+  Future<void> _loadDefaultDownloadDirectory() async {
+    try {
+      final directory = await DownloadManagerService.instance.defaultDirectory();
+      if (mounted) setState(() => _systemDownloadDirectory = directory);
+    } catch (_) {
+      // The explicit app-selected directory remains available if the platform
+      // cannot report its default Downloads location.
+    }
   }
 
   Iterable<String> _searchableText(Widget widget) sync* {
-    if (widget is SettingsNestedGroup) {
-      yield settingsSearchableText(widget);
-      return;
-    }
-    if (widget is SettingsTile) {
-      yield settingsSearchableText(widget);
-      return;
-    }
-    if (widget is Text) {
-      final value = widget.data;
-      if (value != null) yield value;
-      return;
-    }
-    if (widget is ListTile) {
-      if (widget.title != null) yield* _searchableText(widget.title!);
-      if (widget.subtitle != null) yield* _searchableText(widget.subtitle!);
-      if (widget.leading != null) yield* _searchableText(widget.leading!);
-      if (widget.trailing != null) yield* _searchableText(widget.trailing!);
-      return;
-    }
-    if (widget is SwitchListTile) {
-      if (widget.title != null) yield* _searchableText(widget.title!);
-      if (widget.subtitle != null) yield* _searchableText(widget.subtitle!);
-      if (widget.secondary != null) yield* _searchableText(widget.secondary!);
-      return;
-    }
-    if (widget is Padding) {
-      if (widget.child != null) yield* _searchableText(widget.child!);
-      return;
-    }
-    if (widget is Column) {
-      for (final child in widget.children) {
-        yield* _searchableText(child);
-      }
-      return;
-    }
-    if (widget is Row) {
-      for (final child in widget.children) {
-        yield* _searchableText(child);
-      }
-      return;
-    }
-    if (widget is Container && widget.child != null) {
-      yield* _searchableText(widget.child!);
-      return;
-    }
-    if (widget is SizedBox && widget.child != null) {
-      yield* _searchableText(widget.child!);
-      return;
-    }
-    if (widget is Align) {
-      if (widget.child != null) yield* _searchableText(widget.child!);
-      return;
-    }
-    if (widget is SettingsGroupCard) {
-      for (final child in widget.children) {
-        yield* _searchableText(child);
-      }
-    }
+    final searchable = settingsSearchableText(widget);
+    if (searchable.isNotEmpty) yield searchable;
   }
 
   bool _matchesCategorySearch(Widget child, {String sectionTitle = ''}) {
@@ -2007,22 +1965,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ]),
                 if (widget.category == 'Storage')
                   _section('Storage & Downloads', [
-                    FutureBuilder<String>(
-                      future: DownloadManagerService.instance.defaultDirectory(),
-                      builder: (context, snapshot) => ListTile(
-                        leading: const SettingsIcon(Icons.folder_open_rounded),
-                        title: const Text('Download location'),
-                        subtitle: Text(
-                          _settings.downloadDirectory ??
-                              snapshot.data ??
-                              'Loading system Downloads folder…',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        trailing: TextButton(
-                          onPressed: _chooseDownloadDirectory,
-                          child: const Text('Change'),
-                        ),
+                    ListTile(
+                      leading: const SettingsIcon(Icons.folder_open_rounded),
+                      title: const Text('Download location'),
+                      subtitle: Text(
+                        _settings.downloadDirectory ??
+                            _systemDownloadDirectory ??
+                            'System Downloads folder',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: TextButton(
+                        onPressed: _chooseDownloadDirectory,
+                        child: const Text('Change'),
                       ),
                     ),
                     const Divider(height: 1),

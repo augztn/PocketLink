@@ -50,4 +50,50 @@ void main() {
       expect(text, contains('Lyrics animations'));
     });
   });
+  testWidgets('search scrolls to and highlights the matching setting row', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            controller: controller,
+            children: [
+              const SizedBox(height: 900),
+              SettingsGroupCard(
+                searchQuery: 'sample rate',
+                children: const [
+                  SettingsTile(title: 'Output device'),
+                  SettingsTile(
+                    title: 'Sample rate',
+                    subtitle: 'Native output format',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+
+    expect(controller.offset, greaterThan(0));
+    expect(tester.getTopLeft(find.text('Sample rate')).dy, lessThan(800));
+    final highlight = tester.widget<AnimatedContainer>(
+      find.ancestor(
+        of: find.text('Sample rate'),
+        matching: find.byType(AnimatedContainer),
+      ).first,
+    );
+    expect(highlight.decoration, isA<BoxDecoration>());
+    expect(
+      (highlight.decoration! as BoxDecoration).color,
+      isNotNull,
+    );
+  });
+
 }

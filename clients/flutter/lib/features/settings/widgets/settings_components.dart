@@ -159,9 +159,9 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
             child: TweenAnimationBuilder<double>(
             key: ValueKey('settings-row-${_rowIdentity(index, widget.children[index])}'),
             tween: Tween<double>(begin: 0, end: 1),
-            duration: _settingsMotionEnabled(context)
-                ? const Duration(milliseconds: 300)
-                : Duration.zero,
+            duration: shouldAnimate
+              ? const Duration(milliseconds: 300)
+              : Duration.zero,
             curve: Curves.easeOutCubic,
             builder: (context, value, child) {
               final progress = _settingsMotionEnabled(context) ? value : 1.0;
@@ -280,8 +280,15 @@ class _SettingsNestedGroupState extends State<SettingsNestedGroup> {
         }
       }
       if (index < 0) return;
-      await Future<void>.delayed(const Duration(milliseconds: 320));
-      if (!mounted || widget.searchQuery.trim() != query) return;
+      final shouldAnimate = _settingsMotionEnabled(context);
+      if (shouldAnimate) {
+        await Future<void>.delayed(const Duration(milliseconds: 320));
+      }
+      if (!mounted ||
+          widget.searchQuery.trim() != query ||
+          !widget.expanded) {
+        return;
+      }
       setState(() => _activeIndex = index);
       final target = _keyFor(index).currentContext;
       if (target != null) {
@@ -412,6 +419,9 @@ String settingsSearchableText(Widget widget) {
   if (widget is SettingsNestedGroup) {
     return '${settingsSearchableText(widget.parent)} '
         '${widget.children.map(settingsSearchableText).join(' ')}';
+  }
+  if (widget is SettingsGroupCard) {
+    return widget.children.map(settingsSearchableText).join(' ');
   }
   if (widget is SettingsTile) return '${widget.title} ${widget.subtitle ?? ''}';
   // Use Flutter's canonical Material types explicitly. The material_ui barrel also
