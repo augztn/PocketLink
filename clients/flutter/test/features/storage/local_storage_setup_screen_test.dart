@@ -822,6 +822,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Runtime settings'));
       await tester.pumpAndSettle();
+      expect(find.text('8192 tokens'), findsNothing);
 
       await tester.tap(find.text('1024 tokens'));
       await tester.pumpAndSettle();
