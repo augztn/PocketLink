@@ -108,7 +108,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Iterable<String> _searchableText(Widget widget) sync* {
     final searchable = settingsSearchableText(widget);
-    if (searchable.isNotEmpty) yield searchable;
+    if (searchable.isNotEmpty) {
+      yield searchable;
+      return;
+    }
+
+    // Keep compatibility with material_ui's wrapped tile primitives while
+    // sharing the canonical Material traversal used by other Settings pages.
+    if (widget is Text) {
+      if (widget.data != null) yield widget.data!;
+    } else if (widget is ListTile) {
+      if (widget.title != null) yield* _searchableText(widget.title!);
+      if (widget.subtitle != null) yield* _searchableText(widget.subtitle!);
+      if (widget.leading != null) yield* _searchableText(widget.leading!);
+      if (widget.trailing != null) yield* _searchableText(widget.trailing!);
+    } else if (widget is SwitchListTile) {
+      if (widget.title != null) yield* _searchableText(widget.title!);
+      if (widget.subtitle != null) yield* _searchableText(widget.subtitle!);
+      if (widget.secondary != null) yield* _searchableText(widget.secondary!);
+    } else if (widget is Padding && widget.child != null) {
+      yield* _searchableText(widget.child!);
+    } else if (widget is Column) {
+      for (final child in widget.children) {
+        yield* _searchableText(child);
+      }
+    } else if (widget is Row) {
+      for (final child in widget.children) {
+        yield* _searchableText(child);
+      }
+    } else if (widget is Container && widget.child != null) {
+      yield* _searchableText(widget.child!);
+    } else if (widget is SizedBox && widget.child != null) {
+      yield* _searchableText(widget.child!);
+    } else if (widget is Align && widget.child != null) {
+      yield* _searchableText(widget.child!);
+    } else if (widget is SettingsGroupCard) {
+      for (final child in widget.children) {
+        yield* _searchableText(child);
+      }
+    }
   }
 
   bool _matchesCategorySearch(Widget child, {String sectionTitle = ''}) {
