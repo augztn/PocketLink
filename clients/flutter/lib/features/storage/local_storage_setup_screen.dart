@@ -1900,11 +1900,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         key: const PageStorageKey<String>('host-setup-server-control'),
         leading: const Icon(Icons.power_settings_new_rounded),
         title: const Text('Server Control'),
-        subtitle: Text(running && apiRunning ? 'Server is running' : 'Server is stopped or not ready'),
+        subtitle: Text(!_statusLoaded ? 'Checking Host status…' : running && apiRunning ? 'Server is running' : 'Server is stopped or not ready'),
         children: [Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: HostStorageServiceCard(
             running: running,
+            statusLoaded: _statusLoaded,
             canStart: canStart,
             busy: _busy,
             onStart: _start,
@@ -1977,7 +1978,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ];
         case 4: return [
           const SizedBox(height: 18),
-          HostStorageOverviewCard(internalAccessGranted: internalGranted, modelDirectory: _aiModelDirectory,
+          HostStorageOverviewCard(internalAccessGranted: internalGranted, statusLoaded: _statusLoaded, modelDirectory: _aiModelDirectory,
             models: _aiModels, modelInventoryLoaded: _aiModelInventoryLoaded, onCopyPath: _copyAiModelsPath,
             onOpenAiServices: () => _selectService(3)),
           const SizedBox(height: 20),
