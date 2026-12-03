@@ -205,6 +205,10 @@ class MediaIndexDatabaseTest {
             assertEquals("Embedded Album", indexedSong.album)
             assertEquals(187000L, indexedSong.durationMs)
             assertTrue(indexedSong.metadataScanned)
+            assertEquals("Embedded Title", database.queryMedia("music", "Embedded Title", 20, 0).single().title)
+            assertEquals("Embedded Artist", database.queryMedia("music", "Embedded Artist", 20, 0).single().artist)
+            assertEquals("Embedded Album", database.queryMedia("music", "Embedded Album", 20, 0).single().album)
+            assertTrue(database.queryMedia("music", "not-present", 20, 0).isEmpty())
             assertEquals("photo.jpg", database.queryMedia("photo", "", 20, 0).single().name)
             assertTrue(database.searchFiles("Documents", 20, 0).any { it.type == "directory" })
 
