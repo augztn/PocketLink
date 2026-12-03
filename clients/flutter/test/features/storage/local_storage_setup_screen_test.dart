@@ -799,7 +799,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      var savedContextSize = 1024;
+      var savedContextSize = 8192;
       var savedThreads = 2;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
@@ -866,8 +866,9 @@ void main() {
       await tester.tap(find.text('Runtime settings'));
       await tester.pumpAndSettle();
       expect(find.text('8192 tokens'), findsNothing);
+      expect(find.text('Context: 4096 tokens · CPU threads: 2'), findsOneWidget);
 
-      await tester.tap(find.text('1024 tokens'));
+      await tester.tap(find.text('4096 tokens'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('2048 tokens').last);
       await tester.pumpAndSettle();
