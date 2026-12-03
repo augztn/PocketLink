@@ -564,9 +564,16 @@ class MediaIndexStatus {
 }
 
 class IndexedMediaPage {
-  const IndexedMediaPage({required this.items, required this.status});
+  const IndexedMediaPage({
+    required this.items,
+    required this.status,
+    this.totalCount,
+  });
+
   final List<IndexedFile> items;
   final MediaIndexStatus status;
+  /// Total matches for the active category and query, when supported by host.
+  final int? totalCount;
 }
 
 
