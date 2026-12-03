@@ -589,159 +589,171 @@ void main() {
     },
   );
 
-  testWidgets('generating a Cloudflare secret refreshes a stopped tunnel state', (tester) async {
-    tester.view.physicalSize = const Size(1200, 4000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'generating a Cloudflare secret refreshes a stopped tunnel state',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    var generated = false;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-      switch (call.method) {
-        case 'status':
-          return <String, Object?>{
-            'running': true,
-            'apiRunning': true,
-            'bridgeRunning': true,
-            'internalStorageGranted': true,
-            'backgroundAccessGranted': true,
-            'serverPasswordConfigured': true,
-            'discoveredVolumes': <Object?>[],
-          };
-        case 'token':
-          return 'test-token';
-        case 'getAutoStartOnBoot':
-          return false;
-        case 'mediaIndexStatus':
-          return jsonEncode({'state': 'idle'});
-        case 'cloudflareGetConfig':
-          return <String, Object?>{
-            'workerUrl': 'https://pocketlink.example.workers.dev',
-            'hasSecret': true,
-            'autoStart': false,
-            'mode': 'permanent',
-          };
-        case 'cloudflareGetStatus':
-          return generated
-              ? <String, Object?>{'mode': 'permanent', 'state': 'STOPPED', 'running': false, 'connected': false}
-              : <String, Object?>{
-                  'mode': 'permanent',
-                  'state': 'CONNECTED',
-                  'running': true,
-                  'connected': true,
-                  'publicUrl': 'https://pocketlink.example.workers.dev',
-                };
-        case 'cloudflareGenerateSecret':
-          generated = true;
-          return 'new-generated-secret';
-        default:
-          return null;
-      }
-    });
+      var generated = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'status':
+            return <String, Object?>{
+              'running': true,
+              'apiRunning': true,
+              'bridgeRunning': true,
+              'internalStorageGranted': true,
+              'backgroundAccessGranted': true,
+              'serverPasswordConfigured': true,
+              'discoveredVolumes': <Object?>[],
+            };
+          case 'token':
+            return 'test-token';
+          case 'getAutoStartOnBoot':
+            return false;
+          case 'mediaIndexStatus':
+            return jsonEncode({'state': 'idle'});
+          case 'cloudflareGetConfig':
+            return <String, Object?>{
+              'workerUrl': 'https://pocketlink.example.workers.dev',
+              'hasSecret': true,
+              'autoStart': false,
+              'mode': 'permanent',
+            };
+          case 'cloudflareGetStatus':
+            return generated
+                ? <String, Object?>{
+                    'mode': 'permanent',
+                    'state': 'STOPPED',
+                    'running': false,
+                    'connected': false,
+                  }
+                : <String, Object?>{
+                    'mode': 'permanent',
+                    'state': 'CONNECTED',
+                    'running': true,
+                    'connected': true,
+                    'publicUrl': 'https://pocketlink.example.workers.dev',
+                  };
+          case 'cloudflareGenerateSecret':
+            generated = true;
+            return 'new-generated-secret';
+          default:
+            return null;
+        }
+      });
 
-    await tester.pumpWidget(
-      const MaterialApp(home: LocalStorageSetupScreen()),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Modules'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Remote Access'));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        const MaterialApp(home: LocalStorageSetupScreen()),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Modules'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remote Access'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Host device link'), findsOneWidget);
-    await tester.tap(find.text('Generate secret'));
-    await tester.pumpAndSettle();
+      expect(find.text('Host device link'), findsOneWidget);
+      await tester.tap(find.text('Generate secret'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Stopped'), findsOneWidget);
-    expect(find.text('Host device link'), findsNothing);
-    expect(find.textContaining('Tunnel stopped because its secret changed.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('Stopped'), findsOneWidget);
+      expect(find.text('Host device link'), findsNothing);
+      expect(
+        find.textContaining('Tunnel stopped because its secret changed.'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'lifecycle refresh does not clear an in-flight server action',
     (tester) async {
-    final finishStart = Completer<void>();
-    var startFinished = false;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-      switch (call.method) {
-        case 'status':
-          return <String, Object?>{
-            'running': startFinished,
-            'apiRunning': startFinished,
-            'bridgeRunning': true,
-            'internalStorageGranted': true,
-            'backgroundAccessGranted': true,
-            'serverPasswordConfigured': true,
-            'discoveredVolumes': <Object?>[],
-          };
-        case 'token':
-          return 'test-token';
-        case 'getAutoStartOnBoot':
-          return false;
-        case 'cloudflareGetConfig':
-          return <String, Object?>{};
-        case 'cloudflareGetStatus':
-          return <String, Object?>{'state': 'STOPPED'};
-        case 'mediaIndexStatus':
-          return jsonEncode({'state': 'idle'});
-        case 'start':
-          await finishStart.future;
-          startFinished = true;
-          return true;
-        default:
-          return null;
-      }
-    });
+      final finishStart = Completer<void>();
+      var startFinished = false;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'status':
+            return <String, Object?>{
+              'running': startFinished,
+              'apiRunning': startFinished,
+              'bridgeRunning': true,
+              'internalStorageGranted': true,
+              'backgroundAccessGranted': true,
+              'serverPasswordConfigured': true,
+              'discoveredVolumes': <Object?>[],
+            };
+          case 'token':
+            return 'test-token';
+          case 'getAutoStartOnBoot':
+            return false;
+          case 'cloudflareGetConfig':
+            return <String, Object?>{};
+          case 'cloudflareGetStatus':
+            return <String, Object?>{'state': 'STOPPED'};
+          case 'mediaIndexStatus':
+            return jsonEncode({'state': 'idle'});
+          case 'start':
+            await finishStart.future;
+            startFinished = true;
+            return true;
+          default:
+            return null;
+        }
+      });
 
-    await tester.pumpWidget(
-      const MaterialApp(home: LocalStorageSetupScreen()),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Modules'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('File Server'));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        const MaterialApp(home: LocalStorageSetupScreen()),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Modules'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('File Server'));
+      await tester.pumpAndSettle();
 
-    final startButton = find.widgetWithText(FilledButton, 'Start storage service');
-    expect(tester.widget<FilledButton>(startButton).onPressed, isNotNull);
-    await tester.tap(startButton);
-    await tester.pump();
-    expect(tester.widget<FilledButton>(startButton).onPressed, isNull);
+      final startButton = find.widgetWithText(FilledButton, 'Start storage service');
+      expect(tester.widget<FilledButton>(startButton).onPressed, isNotNull);
+      await tester.tap(startButton);
+      await tester.pump();
+      expect(tester.widget<FilledButton>(startButton).onPressed, isNull);
 
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump();
-    await tester.pump();
-    expect(tester.widget<FilledButton>(startButton).onPressed, isNull);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump();
+      expect(tester.widget<FilledButton>(startButton).onPressed, isNull);
 
-    const codec = StandardMethodCodec();
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-      channel.name,
-      codec.encodeMethodCall(const MethodCall('storageChanged')),
-      (_) {},
-    );
-    await tester.pump();
-    await tester.pump();
-    expect(tester.widget<FilledButton>(startButton).onPressed, isNull);
+      const codec = StandardMethodCodec();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+        channel.name,
+        codec.encodeMethodCall(const MethodCall('storageChanged')),
+        (_) {},
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(tester.widget<FilledButton>(startButton).onPressed, isNull);
 
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .handlePlatformMessage(
-      channel.name,
-      codec.encodeMethodCall(const MethodCall('storageSelectionCompleted')),
-      (_) {},
-    );
-    await tester.pump();
-    expect(tester.widget<FilledButton>(startButton).onPressed, isNull);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+        channel.name,
+        codec.encodeMethodCall(const MethodCall('storageSelectionCompleted')),
+        (_) {},
+      );
+      await tester.pump();
+      expect(tester.widget<FilledButton>(startButton).onPressed, isNull);
 
-    finishStart.complete();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 160));
-    await tester.pump();
-    expect(find.text('Stop storage service'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      finishStart.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 160));
+      await tester.pump();
+      expect(find.text('Stop storage service'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
 }
