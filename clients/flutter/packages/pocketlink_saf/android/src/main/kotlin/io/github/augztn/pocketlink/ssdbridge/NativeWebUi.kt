@@ -1225,6 +1225,12 @@ $('previewModal').onclick=function(e){if(e.target===$('previewModal'))closePrevi
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){closePreview();closeVideoPlayer();closeNowPlaying()}});
 try{var theme=localStorage.getItem('pocketlink-web-theme');if(theme==='light')document.documentElement.dataset.theme='light'}catch(e){}
 loadWebPreferences();
+// Restore the authenticated same-origin HttpOnly session after refresh/reopen.
+// Never persist the password or session token in JavaScript-readable storage.
+fetch('/api/auth/check',{credentials:'same-origin',cache:'no-store'})
+  .then(function(response){return response.ok?response.json():null})
+  .then(function(session){if(session&&session.authenticated===true)showApp()})
+  .catch(function(){});
 })();
 </script>
 </body>
