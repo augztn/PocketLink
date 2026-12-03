@@ -175,3 +175,43 @@ This section records the additional repositories supplied for PAC evaluation. Du
 The expanded list is an evaluation register, not a completed audit of every repository. The prior static study of Flick, Mornye, Timbre and miniaudio_player remains the only broader source review recorded above. The current PAC code inspection confirms that the Rust SPSC worker/queue is tested but is not yet the production renderer: the Android playback session still reads the JNI decoder on its Kotlin worker and writes directly to AudioTrack. This production integration gap remains a priority before introducing another output backend.
 
 No code from these references is copied into PAC. Every dependency candidate requires a version-pinned source review, SPDX/licence and notice review, native build/ABI review, security/maintenance review, and an explicit replacement/fallback strategy.
+
+## Focused source review — usbdac (2026-12-04)
+
+The current public johnneerdael/usbdac tree was inspected at the repository revision linked from its current README. This is a static review of its README, workspace manifest, SDK architecture/integration documents, output selector, transport and USB handoff references. It is not an independent hardware test of the upstream project.
+
+### Architecture worth learning from
+
+The upstream design exposes one application-facing PCM output contract while keeping transport-specific ownership behind it:
+
+- OutputSelector returns a ready output plus a structured decision. The decision records the selected route, the guarantee level, and why higher-priority routes were not selected.
+- The documented route order is direct USB, Android-managed bit-perfect mixer output, exclusive AAudio, then ordinary Android output. The selector is a pre-playback decision, not a per-buffer or render-callback operation.
+- The output contract distinguishes direct USB, managed AudioTrack and AAudio exclusive. A common PcmOutput does not erase the additional controls or guarantees available only on a selected direct-USB session.
+- The documentation distinguishes library-verified transport, a platform-requested mode, exclusive mode granted but unverifiable, and ordinary output with no bit-perfect guarantee.
+- The USB transport reports loss, clock and payload evidence. Its bit-perfect result is not simply a boolean copied from a user setting.
+- The USB stream has explicit ring capacity, transfer depth, feedback/clock pacing and loss accounting. The README describes adaptive transfer depth and explicit/implicit feedback paths.
+- Device selection and interface ownership are explicit. The Android sample keeps the UsbDeviceConnection alive while the native DAC session owns claimed interfaces; teardown must release interfaces and hand ownership back in a controlled order.
+- Route changes are not performed in the middle of an active stream. The documented handoff drains and retires the old output before opening the next one, retaining playback position and cleanup ownership.
+- The project treats startup hardware volume as a safety concern and documents restoring/handing back volume state on close.
+
+### Important evidence boundary
+
+The current upstream README reports 166 exact-format playback cases across eight DACs, including PCM, DoP and native DSD, with no reported underruns or lost frames. This is an upstream-published result, not a result reproduced by PocketLink. The same README explicitly says implicit-feedback and UAC3/BADD paths have not yet run on a physical DAC. PAC must retain its own hardware test records and must not inherit upstream pass claims.
+
+### Licence and provenance
+
+The current usbdac workspace manifest declares GPL-3.0-only. Its NOTICE states that the project is derived from the direct USB DAC output driver of Flick, which is identified there as MIT-licensed. PAC's Rust crate currently declares GPL-3.0-only, but this does not remove the need to review exact files, third-party notices, generated artifacts, native dependencies and distribution obligations before any future dependency decision.
+
+The fact that usbdac is derived from Flick also means these two references are not independent implementations of every USB transport design. Compare their evolution and documentation, but do not count matching design details as independent corroboration.
+
+### PAC decisions from this review
+
+1. Keep PAC's own PcmOutputBackend and Rust processing/session model. Do not import the upstream selector, transport or generated JNI bindings.
+2. Add a PAC-owned OutputDecision model that distinguishes route, requested mode, selected mode, guarantee/evidence level, fallback reason and whether conversion occurred.
+3. Separate route selection from stream rendering. Select and prepare an output before playback; never enumerate DACs, request permission or negotiate clocks from the render worker.
+4. Add an explicit output handoff state machine: stop accepting source data, drain or discard according to the transition policy, retire the old output, release USB ownership, open the replacement, rebuild the format plan and resume at the preserved media position.
+5. Keep source fidelity and transport verification as separate evidence dimensions. A byte-exact source-to-output conversion does not prove USB packet delivery; verified USB payload does not prove DAC decoding or analog output.
+6. Treat clock lock, feedback freshness, lost frames, underruns, payload verification, hardware volume and cleanup/hand-back as first-class diagnostic fields.
+7. Reimplement these behaviors from public USB Audio Class specifications and Android APIs. No upstream source, snippets, tests, fixtures, generated bindings or project-specific algorithms are copied.
+
+The next PAC implementation milestone remains the production output scheduler and output-state/route contract. Direct USB work should begin only after that contract has explicit ownership, cancellation, drain, failure and handoff semantics.
