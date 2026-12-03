@@ -910,6 +910,9 @@ internal class MediaIndexScanner(
     fun media(category: String, query: String, limit: Int, offset: Int) =
         database.queryMedia(category, query, limit, offset)
 
+    fun mediaCount(category: String, query: String) =
+        database.countMedia(category, query)
+
     fun files(query: String, limit: Int, offset: Int) =
         database.searchFiles(query, limit, offset)
 
