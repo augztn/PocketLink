@@ -54,6 +54,10 @@ An approved removable volume satisfies the storage prerequisite even when Androi
 
 Remote access and MCP are optional. Their absence must not prevent local Host readiness.
 
+## Lifecycle cleanup
+
+When Host is removed from the widget tree, it unregisters its app-lifecycle observer and global Back dispatcher, clears the native storage method-call handler, cancels the Cloudflare status poll, and disposes its page and text controllers. This prevents a closed Host route from retaining resources or consuming Back events intended for the Client.
+
 ## Refresh behavior
 
 The Overview refreshes core Host status and the configuration needed for its readiness display. Service-specific data is loaded when the corresponding module detail opens:
