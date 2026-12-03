@@ -472,9 +472,9 @@ internal class MediaIndexDatabase(context: Context) :
         if (query.isNotBlank()) {
             val escaped = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
             where += """
-                (name LIKE ? ESCAPE '\\' OR path LIKE ? ESCAPE '\\'
-                 OR title LIKE ? ESCAPE '\\' OR artist LIKE ? ESCAPE '\\'
-                 OR album LIKE ? ESCAPE '\\')
+                (name LIKE ? ESCAPE '\' OR path LIKE ? ESCAPE '\'
+                 OR title LIKE ? ESCAPE '\' OR artist LIKE ? ESCAPE '\'
+                 OR album LIKE ? ESCAPE '\')
             """.trimIndent()
             repeat(5) { args += escaped }
         }
