@@ -7,13 +7,25 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: HostMediaScanCard(
-          status: const {'state': 'complete', 'photo_count': 12, 'video_count': 3, 'music_count': 8, 'file_count': 21, 'scanned': 44},
+          status: const {
+            'state': 'complete',
+            'photo_count': 12,
+            'video_count': 3,
+            'music_count': 8,
+            'file_count': 21,
+            'scanned': 44,
+          },
           scanning: false,
           skippedItems: 0,
           completedAt: '20/11/2026 · 10:30 AM',
           busy: false,
           onScan: () {},
-          settings: const {'enabled': true, 'interval_minutes': 60, 'scan_on_startup': true, 'scan_on_storage_change': true},
+          settings: const {
+            'enabled': true,
+            'interval_minutes': 60,
+            'scan_on_startup': true,
+            'scan_on_storage_change': true,
+          },
           settingsBusy: false,
           settingsAvailable: true,
           onSettingsChanged: (_) {},
@@ -32,7 +44,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: HostMediaScanCard(
-          status: const {'state': 'scanning', 'last_error': 'Temporary read error'},
+          status: const {
+            'state': 'scanning',
+            'last_error': 'Temporary read error',
+          },
           scanning: true,
           skippedItems: 2,
           completedAt: null,
@@ -75,6 +90,7 @@ void main() {
     await tester.tap(find.text('Scan media & files now'));
     expect(scanCalls, 1);
   });
+
   testWidgets('exposes automatic indexing schedule controls', (tester) async {
     tester.view.physicalSize = const Size(1200, 1200);
     tester.view.devicePixelRatio = 1;
