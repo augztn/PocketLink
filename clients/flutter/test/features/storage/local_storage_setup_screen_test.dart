@@ -283,6 +283,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('File Server reports checking until Host status loads', (tester) async {
+    final statusCompleter = Completer<Map<String, Object?>>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'status':
+          return statusCompleter.future;
+        case 'token':
+          return 'test-token';
+        case 'getAutoStartOnBoot':
+          return false;
+        default:
+          return null;
+      }
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(home: LocalStorageSetupScreen()),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('File Server'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Checking'), findsNWidgets(3));
+    expect(find.text('Unavailable'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    statusCompleter.complete({
+      'running': true,
+      'apiRunning': false,
+      'bridgeRunning': true,
+      'internalStorageGranted': true,
+      'backgroundAccessGranted': true,
+      'serverPasswordConfigured': true,
+      'discoveredVolumes': <Object?>[],
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Unavailable'), findsOneWidget);
+    expect(find.text('Checking'), findsNothing);
+  });
+
   testWidgets(
     'Host navigation uses three destinations and a seven-card Modules dashboard',
     (tester) async {
