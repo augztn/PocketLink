@@ -81,6 +81,8 @@ void main() {
       ),
     ));
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+  });
+
   testWidgets('shows checking state and disables controls before Host status loads', (tester) async {
     var startCalls = 0;
     await tester.pumpWidget(MaterialApp(
@@ -102,6 +104,5 @@ void main() {
     expect(find.text('Access above before starting'), findsNothing);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
     expect(startCalls, 0);
-  });
   });
 }
