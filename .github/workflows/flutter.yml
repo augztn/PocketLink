@@ -65,10 +65,11 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
+          GITHUB_REF: ${{ github.ref }}
           WORKFLOW_PATH: .github/workflows/flutter.yml
         run: |
           set -euo pipefail
-          if [[ "$EVENT_NAME" != "push" && "$EVENT_NAME" != "pull_request" ]]; then
+          if [[ "$EVENT_NAME" != "push" && "$EVENT_NAME" != "pull_request" ]] || [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             changed="__all__"
           elif [[ "$EVENT_NAME" == "pull_request" ]]; then
             changed="$(git diff --name-only "$PR_BASE_SHA" "$HEAD_SHA")"
