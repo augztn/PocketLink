@@ -472,6 +472,9 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     }
                 }
             }
+            "aiModelDownloadJobs" -> {
+                result.success(BridgeService.serverDownloadJobs())
+            }
             "aiModelDownload" -> {
                 try {
                     requireAiModelStorageAccess()
