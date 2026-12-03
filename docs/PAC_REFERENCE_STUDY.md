@@ -112,3 +112,66 @@ Before a future dependency is added, review its exact version, transitive graph,
 - It does not establish that PAC is currently better than any reference engine.
 
 These are explicit future benchmark and validation tasks.
+
+## Expanded reference set — 2026-12-04
+
+This section records the additional repositories supplied for PAC evaluation. Duplicate URLs have been collapsed. Inclusion is not an endorsement, dependency decision or claim that the repository's advertised features have been independently verified.
+
+### Android output and USB DAC transport
+
+| Reference | Evaluation focus | Current disposition |
+|---|---|---|
+| [usbdac](https://github.com/johnneerdael/usbdac) | Rust USB DAC transport, PCM/DoP/native-DSD separation, capability reporting, USB ownership and clock handling | Highest-priority candidate for a pinned technical and licence evaluation; do not integrate before reviewing exact revision and API |
+| [libusbdac](https://github.com/ostrichbat2k/libusbdac) | Android USB Audio Class descriptor parsing, interface lifecycle and streaming boundaries | Study descriptor/ownership design; its README describes DSD descriptor discovery without a completed DSD playback path |
+| [BitPerfect Android DAC](https://github.com/AnnChongS/BitPerfect-Android-DAC) | Android bit-perfect USB output behavior and device integration | Read-only comparison; validate claims against Android API behavior and hardware |
+| [UsbAudioBridge](https://github.com/Flopster101/UsbAudioBridge) | Android USB gadget-mode experiments | Not a host-side USB DAC backend; do not use as PAC's external-DAC transport |
+| [AAudio topic](https://github.com/topics/aaudio) | Native Android audio examples and implementation patterns | Discover candidates; topic membership is not evidence of quality or maintenance |
+| [Google Oboe](https://github.com/google/oboe) | Android low-latency PCM output, stream lifecycle, sharing mode and device routing | Evaluate as a separate Android-managed PCM backend; exclusive mode is not direct USB or proof of bit-perfect delivery |
+| [AQLoss](https://github.com/nokarin-dev/aqloss) | Rust playback/output architecture and format-policy comparison | Candidate for focused source and test review |
+| [Flick](https://github.com/moss-apps/Flick) | Flutter/Rust player architecture, decoder separation, USB and DSP integration | Continue architecture review; do not copy code or generated bindings |
+| [Timbre](https://github.com/sksalapur/Timbre) | Signal-path telemetry, route state, output diagnostics and playback continuity | Use as a UX/diagnostic reference; preserve PAC's independent implementation |
+| [Decent Player](https://github.com/Ma145/decent-player) | Android player and USB output separation | Candidate for targeted review |
+| [Compás Player](https://github.com/Starnished66/compas-player) | Android playback architecture and output integration | Candidate for targeted review |
+
+### Playback engines and player behavior
+
+| Reference | Evaluation focus |
+|---|---|
+| [piCorePlayer](https://github.com/piCorePlayer) | Dedicated audio appliance architecture, service lifecycle and output configuration |
+| [Symphony](https://github.com/zyrouge/symphony) | Player architecture, library/queue behavior and playback UX |
+| [Transient](https://github.com/adssaketh/Transient) | Player architecture and playback controls |
+| [Playdepth Music](https://github.com/daoquan1002/playdepth-music) | Playback and library UX |
+| [Trossa](https://github.com/yukaatsu/tsrossa) | Playback implementation and audio pipeline patterns |
+| [flutter_audio_fx](https://pub.dev/packages/flutter_audio_fx) | Flutter-facing audio-effects integration; DSP must remain opt-in and must declare that output is no longer bit-perfect |
+| [JamesDSPManager](https://github.com/ShadoV90/JamesDSPManager/tree/tests) | DSP control and effect-management UX; not a reference for PAC's bit-perfect path |
+
+### Apple platform references
+
+| Reference | Evaluation focus | PAC disposition |
+|---|---|---|
+| [Crest](https://github.com/Jond-ie/crest) | iOS hi-res playback and output behavior | Candidate for Apple platform review |
+| [SFBAudioEngine](https://github.com/sbooth/SFBAudioEngine) | Native Apple decoding/playback abstractions and format handling | High-priority architecture reference for an eventual iOS backend |
+| [AudioKit](https://github.com/AudioKit/AudioKit) | Apple audio graph, DSP and realtime processing | Evaluate for optional DSP/graph capabilities, not as an Android backend |
+
+### Normative platform boundary
+
+- Android Oboe/AAudio is a low-latency Android-managed output option. It does not replace a USB Audio Class host transport and does not by itself establish a bit-perfect signal path.
+- Android USB host output must be designed around USB Audio Class descriptors, interface/alternate-setting ownership, endpoint service intervals, clock selection/feedback, isochronous transfer completion, detach and permission revocation.
+- DoP remains DSD payload framed inside PCM samples. Native DSD is a separate USB transport mode and must have independent negotiation and hardware evidence.
+- iOS requires a native Apple output backend based on supported Apple audio APIs. Do not attempt to reuse Android AudioTrack, AAudio or Oboe as the iOS backend.
+- DSP/effects must be a distinct opt-in processing stage. The UI must stop describing the path as bit-perfect whenever sample values or format are modified.
+
+### Updated PAC evaluation order
+
+1. **usbdac:** inspect exact current revision, workspace members, Android integration, transport modes, tests, device matrix, licence and dependency graph. Produce a written adopt/adapt/reject decision before adding a dependency.
+2. **libusbdac and Flick:** compare USB ownership, descriptor parsing, route lifecycle, clocking, transfer scheduling and recovery against the PAC transport requirements. Use only independently implemented code.
+3. **Oboe/AAudio:** prototype and benchmark a separate managed PCM backend against AudioTrack on supported Android versions. Record actual sharing mode, format, sample rate, route, underruns, latency and fallback reason.
+4. **Timbre and player references:** compare signal-path diagnostics, queue continuity, route-change UX and playback state handling. Avoid importing unrelated UI or DSP features into the realtime core.
+5. **SFBAudioEngine, Crest and AudioKit:** design an independent iOS backend and optional DSP layer only after the Android backend contract is stable.
+6. **Remaining players:** review only for a concrete unanswered design question; do not add dependencies merely because they appear in the reference list.
+
+### Evidence status
+
+The expanded list is an evaluation register, not a completed audit of every repository. The prior static study of Flick, Mornye, Timbre and miniaudio_player remains the only broader source review recorded above. The current PAC code inspection confirms that the Rust SPSC worker/queue is tested but is not yet the production renderer: the Android playback session still reads the JNI decoder on its Kotlin worker and writes directly to AudioTrack. This production integration gap remains a priority before introducing another output backend.
+
+No code from these references is copied into PAC. Every dependency candidate requires a version-pinned source review, SPDX/licence and notice review, native build/ABI review, security/maintenance review, and an explicit replacement/fallback strategy.
