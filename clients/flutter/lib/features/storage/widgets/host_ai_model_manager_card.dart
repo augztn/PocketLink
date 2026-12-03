@@ -142,8 +142,9 @@ class HostAiModelManagerCard extends StatelessWidget {
     final memoryEstimate = runtime['memory_estimate'] is Map
         ? Map<String, dynamic>.from(runtime['memory_estimate'] as Map)
         : const <String, dynamic>{};
-    return Material(
-      margin: const EdgeInsets.only(top: 18),
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Material(
       color: colors.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
@@ -488,6 +489,7 @@ class HostAiModelManagerCard extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }
