@@ -321,7 +321,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Internal shared storage'), findsOneWidget);
-    expect(find.text('Checking'), findsOneWidget);
+    expect(find.text('Checking'), findsWidgets);
+    expect(find.text('Checking connected storage'), findsOneWidget);
+    expect(find.text('No removable drive detected'), findsNothing);
     expect(find.text('Access needed'), findsNothing);
     expect(tester.takeException(), isNull);
   });
