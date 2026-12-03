@@ -1050,7 +1050,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     setState(() => _cloudflareStatus = status ?? const {});
     if (_cloudflareStatus['state'] == 'CONNECTING' ||
         _cloudflareStatus['state'] == 'CONNECTED') {
-      unawaited(_watchCloudflareStatus());
+      _watchCloudflareStatus();
     }
   }
 
