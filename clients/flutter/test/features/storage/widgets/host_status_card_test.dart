@@ -66,7 +66,12 @@ void main() {
     expect(find.text('2 ready'), findsOneWidget);
     expect(find.text('Updated 21/11 · 6:30 AM'), findsOneWidget);
     expect(find.text('Running'), findsNWidgets(2));
-    expect(find.text('Stopped'), findsOneWidget);
+    // The readiness pill must not say Ready while the Android file bridge is down.
+    expect(find.text('Stopped'), findsNWidgets(2));
+    expect(
+      find.textContaining('Android storage bridge is not running'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows password setup state and disables refresh when busy', (tester) async {
