@@ -393,70 +393,73 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       var saved = <String, Object?>{
-      'enabled': true,
-      'interval_minutes': 60,
-      'scan_on_startup': true,
-      'scan_on_storage_change': true,
-      'next_scan_at': 0,
-    };
+        'enabled': true,
+        'interval_minutes': 60,
+        'scan_on_startup': true,
+        'scan_on_storage_change': true,
+        'next_scan_at': 0,
+      };
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
-            switch (call.method) {
-              case 'status':
-                return <String, Object?>{
-            'running': true,
-            'apiRunning': true,
-            'bridgeRunning': true,
-            'internalStorageGranted': true,
-            'backgroundAccessGranted': true,
-            'serverPasswordConfigured': true,
-            'discoveredVolumes': <Object?>[],
-                };
-              case 'token':
-                return 'test-token';
-              case 'getAutoStartOnBoot':
-                return false;
-              case 'cloudflareGetConfig':
-                return <String, Object?>{};
-              case 'cloudflareGetStatus':
-                return <String, Object?>{'state': 'STOPPED'};
-              case 'mediaIndexStatus':
-                return jsonEncode({'state': 'idle'});
-              case 'mediaIndexSettings':
-                return jsonEncode(saved);
-              case 'updateMediaIndexSettings':
-                final args = Map<String, Object?>.from(call.arguments as Map);
-                saved = {
-                  'enabled': args['enabled'],
-                  'interval_minutes': args['intervalMinutes'],
-                  'scan_on_startup': args['scanOnStartup'],
-                  'scan_on_storage_change': args['scanOnStorageChange'],
-                  'next_scan_at': 0,
-          };
-          return jsonEncode(saved);
-              default:
-          return null;
-            }
-            });
+        switch (call.method) {
+          case 'status':
+            return <String, Object?>{
+              'running': true,
+              'apiRunning': true,
+              'bridgeRunning': true,
+              'internalStorageGranted': true,
+              'backgroundAccessGranted': true,
+              'serverPasswordConfigured': true,
+              'discoveredVolumes': <Object?>[],
+            };
+          case 'token':
+            return 'test-token';
+          case 'getAutoStartOnBoot':
+            return false;
+          case 'cloudflareGetConfig':
+            return <String, Object?>{};
+          case 'cloudflareGetStatus':
+            return <String, Object?>{'state': 'STOPPED'};
+          case 'mediaIndexStatus':
+            return jsonEncode({'state': 'idle'});
+          case 'mediaIndexSettings':
+            return jsonEncode(saved);
+          case 'updateMediaIndexSettings':
+            final args = Map<String, Object?>.from(call.arguments as Map);
+            saved = {
+              'enabled': args['enabled'],
+              'interval_minutes': args['intervalMinutes'],
+              'scan_on_startup': args['scanOnStartup'],
+              'scan_on_storage_change': args['scanOnStorageChange'],
+              'next_scan_at': 0,
+            };
+            return jsonEncode(saved);
+          default:
+            return null;
+        }
+      });
 
-        await tester.pumpWidget(const MaterialApp(home: LocalStorageSetupScreen()));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Modules'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Media Library'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Automatic indexing'));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        const MaterialApp(home: LocalStorageSetupScreen()),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Modules'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Media Library'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Automatic indexing'));
+      await tester.pumpAndSettle();
 
       expect(find.text('Automatic scanning'), findsOneWidget);
-    expect(find.text('Scan when Host starts'), findsOneWidget);
-    expect(find.text('Scan when storage changes'), findsOneWidget);
+      expect(find.text('Scan when Host starts'), findsOneWidget);
+      expect(find.text('Scan when storage changes'), findsOneWidget);
 
-    await tester.tap(find.text('Automatic scanning'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Automatic scanning'));
+      await tester.pumpAndSettle();
 
-    expect(saved['enabled'], isFalse);
-    expect(tester.takeException(), isNull);
-  });
-
+      expect(saved['enabled'], isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
 }
