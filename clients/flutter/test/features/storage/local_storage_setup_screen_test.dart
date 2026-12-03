@@ -63,8 +63,11 @@ void main() {
     await tester.tap(find.text('Open Host'));
     await tester.pumpAndSettle();
     expect(find.text('Host PocketLink'), findsOneWidget);
-    expect(find.text('Return to Login'), findsOneWidget);
 
+    // Exercise the actual three-dot overflow action, not only the callback.
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Return to Login'), findsOneWidget);
     await tester.tap(find.text('Return to Login'));
     await tester.pumpAndSettle();
     expect(find.text('Open Host'), findsOneWidget);
