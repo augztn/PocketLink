@@ -98,6 +98,11 @@ class HostAiModelManagerCard extends StatelessWidget {
     required this.onExport,
     required this.onLoad,
     required this.onUnload,
+    required this.contextSize,
+    required this.threads,
+    required this.maxThreads,
+    required this.onContextSizeChanged,
+    required this.onThreadsChanged,
     super.key,
   });
 
@@ -112,6 +117,11 @@ class HostAiModelManagerCard extends StatelessWidget {
   final ValueChanged<String> onExport;
   final ValueChanged<String> onLoad;
   final VoidCallback onUnload;
+  final int contextSize;
+  final int threads;
+  final int maxThreads;
+  final ValueChanged<int> onContextSizeChanged;
+  final ValueChanged<int> onThreadsChanged;
 
   String _formatBytes(dynamic value) {
     final bytes = value is num ? value.toInt() : int.tryParse(value?.toString() ?? '') ?? 0;
@@ -219,6 +229,34 @@ class HostAiModelManagerCard extends StatelessWidget {
                     style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
               ],
             ),
+          ),
+          const SizedBox(height: 10),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            leading: Icon(Icons.tune_rounded, color: colors.primary),
+            title: const Text('Runtime settings'),
+            subtitle: Text('Context: $contextSize tokens · CPU threads: $threads'),
+            children: [
+              Row(children: [
+                const Expanded(child: Text('Context length')),
+                DropdownButton<int>(
+                  value: contextSize,
+                  items: const [512, 1024, 2048, 4096, 8192].map((value) => DropdownMenuItem<int>(value: value, child: Text('$value tokens'))).toList(),
+                  onChanged: busy ? null : (value) { if (value != null) onContextSizeChanged(value); },
+                ),
+              ]),
+              Row(children: [
+                const Expanded(child: Text('CPU threads')),
+                DropdownButton<int>(
+                  value: threads.clamp(1, maxThreads),
+                  items: List<int>.generate(maxThreads, (index) => index + 1).map((value) => DropdownMenuItem<int>(value: value, child: Text('$value'))).toList(),
+                  onChanged: busy ? null : (value) { if (value != null) onThreadsChanged(value); },
+                ),
+              ]),
+              Text('These values are used the next time a model is loaded. Higher context lengths and thread counts can increase memory and CPU usage.',
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.35)),
+            ],
           ),
           const SizedBox(height: 12),
           Container(
