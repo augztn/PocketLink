@@ -68,6 +68,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _scanningMedia = false;
   bool _watchingMediaScan = false;
   Map<String, dynamic> _mediaScanStatus = const {};
+  Map<String, dynamic> _mediaIndexSettings = const {'enabled': true, 'interval_minutes': 60, 'scan_on_startup': true, 'scan_on_storage_change': true};
+  bool _mediaIndexSettingsBusy = false;
+  int _aiContextSize = 1024;
+  int _aiThreads = 2;
   List<Map<String, dynamic>> _discoveredVolumes = const [];
   List<Map<String, dynamic>> _aiModels = const [];
   bool _aiModelInventoryLoaded = false;
@@ -149,7 +153,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     try {
       final status = await _channel.invokeMapMethod<String, dynamic>(
         'aiRuntimeLoad',
-        {'filename': filename, 'contextSize': 1024, 'threads': 2},
+        {'filename': filename, 'contextSize': _aiContextSize, 'threads': _aiThreads},
       );
       if (mounted) {
         setState(() => _aiRuntime = status ?? const {});
@@ -317,6 +321,13 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       final scanStatus = scanStatusRaw == null
           ? const <String, dynamic>{}
           : Map<String, dynamic>.from(jsonDecode(scanStatusRaw) as Map);
+      Map<String, dynamic>? mediaIndexSettings;
+      try {
+        final settingsRaw = await _channel.invokeMethod<String>('mediaIndexSettings');
+        if (settingsRaw != null) mediaIndexSettings = Map<String, dynamic>.from(jsonDecode(settingsRaw) as Map);
+      } on PlatformException {
+        // The server may be stopped; retain the last known UI defaults.
+      }
       if (!mounted) return;
       setState(() {
         _status = status ?? const {};
@@ -327,6 +338,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         _token = token;
         _autoStartOnBoot = autoStartOnBoot;
         _mediaScanStatus = scanStatus;
+        if (mediaIndexSettings != null) _mediaIndexSettings = mediaIndexSettings;
         _cloudflareUrlController.text = cloudflareConfig?['workerUrl']?.toString() ?? '';
         _cloudflareHasSecret = cloudflareConfig?['hasSecret'] == true;
         _cloudflareAutoStart = cloudflareConfig?['autoStart'] == true;
@@ -448,6 +460,38 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final minute = date.minute.toString().padLeft(2, '0');
     final period = date.hour < 12 ? 'AM' : 'PM';
     return '${date.day}/${date.month}/${date.year} · $hour:$minute $period';
+  }
+
+  Future<void> _saveMediaIndexSettings(Map<String, dynamic> nextSettings) async {
+    if (_mediaIndexSettingsBusy) return;
+    final previous = _mediaIndexSettings;
+    setState(() {
+      _mediaIndexSettingsBusy = true;
+      _mediaIndexSettings = Map<String, dynamic>.from(nextSettings);
+      _error = null;
+    });
+    try {
+      final raw = await _channel.invokeMethod<String>('updateMediaIndexSettings', {
+        'enabled': nextSettings['enabled'] == true,
+        'intervalMinutes': (nextSettings['interval_minutes'] as num?)?.toInt() ?? 60,
+        'scanOnStartup': nextSettings['scan_on_startup'] != false,
+        'scanOnStorageChange': nextSettings['scan_on_storage_change'] != false,
+      });
+      if (raw == null) throw PlatformException(code: 'SERVER_NOT_RUNNING', message: 'Start the Host server before changing automatic indexing settings.');
+      if (mounted) setState(() => _mediaIndexSettings = Map<String, dynamic>.from(jsonDecode(raw) as Map));
+    } on PlatformException catch (error) {
+      if (mounted) setState(() {
+        _mediaIndexSettings = previous;
+        _error = error.message ?? 'Could not save media indexing settings.';
+      });
+    } on FormatException {
+      if (mounted) setState(() {
+        _mediaIndexSettings = previous;
+        _error = 'The Host returned invalid media indexing settings.';
+      });
+    } finally {
+      if (mounted) setState(() => _mediaIndexSettingsBusy = false);
+    }
   }
 
   Future<void> _scanMediaAndFiles() async {
@@ -1421,7 +1465,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           const HostSetupSectionTitle(title: 'Media Library', subtitle: 'Index photos, videos, music and searchable files.'),
           const SizedBox(height: 10),
           HostMediaScanCard(status: _mediaScanStatus, scanning: _scanningMedia, skippedItems: skippedScanItems,
-            completedAt: completedScanAt, busy: _busy, onScan: _scanMediaAndFiles),
+            completedAt: completedScanAt, busy: _busy, onScan: _scanMediaAndFiles,
+            settings: _mediaIndexSettings, settingsBusy: _mediaIndexSettingsBusy,
+            onSettingsChanged: _saveMediaIndexSettings),
         ];
         case 2: return [
           const SizedBox(height: 18),
@@ -1654,7 +1700,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   IconButton(tooltip: 'Back to services', onPressed: () => setState(() => _selectedServiceIndex = -1),
                     icon: const Icon(Icons.arrow_back_rounded)),
                   const SizedBox(width: 4),
-                  Text('Services', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                  Text('Modules', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                 ])),
               if (_selectedServiceIndex == 6) ...setupSections
               else ...serviceDetailSections(),
@@ -1689,16 +1735,16 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   child: Row(
                     children: [
                       HostSectionDestination(
-                        icon: Icons.home_outlined,
-                        selectedIcon: Icons.home_rounded,
-                        label: 'Home',
+                        icon: Icons.dashboard_outlined,
+                        selectedIcon: Icons.dashboard_rounded,
+                        label: 'Overview',
                         selected: _selectedSectionIndex == 0,
                         onTap: () => _selectHostSection(0),
                       ),
                       HostSectionDestination(
                         icon: Icons.grid_view_outlined,
                         selectedIcon: Icons.grid_view_rounded,
-                        label: 'Services',
+                        label: 'Modules',
                         selected: _selectedSectionIndex == 1,
                         onTap: () => _selectHostSection(1),
                       ),
