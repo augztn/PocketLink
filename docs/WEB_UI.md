@@ -51,7 +51,7 @@ The browser is not yet a complete replacement for every Flutter screen. In parti
 - Photo people/location groupings are not yet available in the browser.
 - Browser previews now use direct same-origin file URLs instead of fetching complete media files into JavaScript Blob objects. Audio, video and image elements can request the original file progressively; audio/video seeking uses the host's HTTP byte-range support when the browser requests ranges. PDF and text documents open in an embedded browser viewer where the browser supports that MIME type.
 - Browser-native playback is codec- and browser-dependent. Discover audio streams are temporary and are resolved by the native bridge before the browser starts playback; the browser must support the returned codec/container. Matroska/MKV, uncommon audio codecs, Office formats and some mobile PDF viewers may not render inline; those files retain the Download fallback. This implementation does not transcode, recompress or impose artificial file-size caps. The browser player does not expose the native PAC Engine, bit-perfect output verification, USB DAC routing or Audio Lab controls; those remain Flutter-native features.
-- Local AI chat is available only when a GGUF model is already loaded by the Host. The browser does not load/unload models or manage model downloads; those operations remain in Host → Modules → Local AI.
+- Local AI chat is available only when a GGUF model is already loaded by the Host. The current browser and Flutter chat workflows send text prompts; general photo/video/PDF/ZIP attachment analysis and AI-generated file editing are not yet implemented. The browser does not load/unload models or manage model downloads; those operations remain in Host → Modules → Local AI.
 - SAF providers that cannot report a stable file length or seek to a requested byte range may not support reliable seeking. The native SAF response path retains its existing streaming fallback; byte-range seeking depends on the provider exposing a seekable descriptor.
 - The embedded PDF viewer uses the browser's built-in PDF renderer and controls. Page navigation and zoom availability therefore vary by browser; PocketLink does not bundle a separate PDF rendering engine.
 - Search is backed by the host index. It is not an unrestricted filesystem search and may not show results until an index scan has completed. The browser exposes Load more pagination: media requests 40 items per page; file search and document search request 100 items per page. The API supports offsets and the browser stops when a page contains fewer than the requested page size.
@@ -133,8 +133,9 @@ Important source files:
 3. It validates the credentials using `GET /api/auth/check`.
 4. Subsequent API calls attach the authorization header.
 5. On HTTP 401, the browser clears the in-memory credential and returns to sign-in.
-6. Sign-out clears the credential and media object URLs.
-7. Reloading the page requires signing in again. Credentials are not saved in local storage.
+6. On page startup, the browser performs a same-origin `GET /api/auth/check` with cookies enabled. A valid HttpOnly browser-session cookie restores the authenticated app view without asking for the password again.
+7. Sign-out calls `POST /api/auth/logout`, revokes the browser session and clears the credential and media object URLs.
+8. The browser does not save the password or expose the session token to JavaScript-readable storage. Browser sessions are held by the running Host process and expire after 12 hours; a Host process restart or expired/revoked session requires sign-in again.
 
 The login page itself is reachable without Basic authentication so users can reach the form. The API and storage routes remain authenticated. The native listener's peer policy still applies to the browser page and all other requests.
 
@@ -215,7 +216,7 @@ The integration test should verify at least:
 - `GET /` returns the PocketLink sign-in page without credentials.
 - All expected navigation views are present in the served browser HTML.
 - `/api/auth/check` rejects missing/wrong credentials, accepts the configured password and issues a browser session cookie on Basic-authenticated login.
-- Browser-session cookies authenticate native media requests without exposing credentials in URLs; logout revokes the session.
+- Browser-session cookies authenticate native media requests without exposing credentials in URLs; a valid cookie restores the app after page reload/reopen, and logout revokes the session.
 - Full and ranged file streams remain available to cookie-authenticated browser media elements.
 - Browser diagnostics accept allow-listed events and reject arbitrary events.
 - Storage, index and telemetry APIs reject unauthenticated requests.
