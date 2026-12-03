@@ -24,7 +24,7 @@ The intended workflow is:
 | Browser view | What it does | Native API used |
 | --- | --- | --- |
 | Overview | Shows device, internal-storage, battery, index and removable-volume summaries; links to common views | `GET /api/system/telemetry`, `GET /api/storage/volumes`, `GET /api/index/status` |
-| Explore | Responsive library/tool grid for Photos, Music, Discover, Videos, Documents, Files, Search, Local AI and Downloads; includes scan and storage shortcuts | Existing media, index, download, telemetry, AI and Discover APIs |
+| Explore | Responsive library/tool grid for Photos, Music, Discover, Videos, Documents, Files, Search, Local AI and Downloads; includes Download manager, Transfers, scan and storage shortcuts | Existing media, index, download, telemetry, AI and Discover APIs |
 | Files | Lists internal and available SAF volumes; folder navigation, breadcrumbs, local folder filtering, sequential uploads with byte progress, download, preview, create folder, rename and delete | `/api/files/*`, `/api/storage/*`, `GET /api/storage/volumes` |
 | Photos | Browses indexed photo items in 40-item pages, supports browser-local favourites, and loads the first 12 supported image previews directly from the host | `GET /api/index/media?category=photo`, file stream routes |
 | Music | Browses indexed audio items in 40-item pages, supports browser-local favourites and Play all, and uses a persistent queue, mini-player and dedicated Now Playing screen with seek, radio and available Discover lyrics | `GET /api/index/media?category=music`, file stream routes |
@@ -33,6 +33,7 @@ The intended workflow is:
 | Documents | Searches indexed files in 100-item pages; opens PDF and text-based files in an embedded browser viewer where supported, with a download fallback | `GET /api/index/files`, file stream/download routes |
 | Search | Searches indexed files and folders in 100-item pages across indexed storage | `GET /api/index/files?q=...` |
 | URL downloads | Adds a URL for the host to fetch and manages queued, active, paused, completed, failed and cancelled jobs | `/api/downloads` |
+| Transfers | Tracks sequential browser uploads with live byte progress and cancellation, plus host-side URL download jobs; browser upload history is session-local | `POST /api/files/upload`, `POST /api/storage/upload`, `GET /api/downloads` and download-job actions |
 | Local AI | Checks the loaded Host model and streams text responses from the local GGUF runtime; prompts remain on the Host | `GET /v1/models`, `POST /v1/chat/completions` |
 | Host status | Displays device telemetry, storage volumes and index status; requests a media/file index scan | `/api/system/telemetry`, `/api/storage/volumes`, `/api/index/status`, `POST /api/index/scan` |
 
@@ -43,7 +44,7 @@ The Files view retains the native storage contract: internal paths are relative 
 The browser is not yet a complete replacement for every Flutter screen. In particular:
 
 - Host service start/stop, password changes, boot-start settings, Android permissions, SAF tree grants and Cloudflare tunnel configuration remain Android-host controls.
-- The browser does not expose the Flutter transfer manager's local-device transfer history. The URL downloads view manages host-side URL jobs only. The Explore toolbar's scan and storage shortcuts are supported; it does not invent a browser transfer queue.
+- The browser Transfer Manager tracks uploads initiated in the current browser tab and host-side URL download jobs. It does not expose the Flutter app's separate local-device transfer history or downloads initiated outside this browser session.
 - Browser media favourites are stored in that browser's local storage, separately for the current host and media category. They do not synchronize with Flutter favourites or another browser/device.
 - Imported playlists are stored by the Flutter client as `PocketLink/Discover/Playlists/playlists.json`; the browser does not yet expose playlist management or imported playlist playback.
 - Photo people/location groupings are not yet available in the browser.
@@ -158,6 +159,7 @@ The browser sends only allow-listed navigation event names to authenticated `POS
 - `view_explore`
 - `view_discover`
 - `view_ai`
+- `view_transfers`
 - `view_files`
 - `view_photos`
 - `view_music`

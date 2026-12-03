@@ -59,6 +59,8 @@ class NativeApiServerIntegrationTest {
             assertTrue("Now Playing must expose Discover lyrics", browserPage.second.contains("id=\"loadPlayerLyrics\""))
             assertTrue("Now Playing must expose radio recommendations", browserPage.second.contains("discoverRadioButton"))
             assertTrue("Browser must expose a dedicated video player", browserPage.second.contains("id=\"videoPlayerModal\""))
+            assertTrue("Browser must expose a Transfer Manager", browserPage.second.contains("function renderTransfers()"))
+            assertTrue("Transfer Manager must track browser upload progress", browserPage.second.contains("id=\"browserTransferList\""))
             assertTrue("Browser Discover must use the authenticated native API", browserPage.second.contains("/api/discover/home?limit=30&region=IN"))
             assertTrue("Browser Discover audio must use the same-origin authenticated stream proxy", browserPage.second.contains("/api/discover/stream?video_id="))
             assertTrue("Browser must implement Discover rendering", browserPage.second.contains("function renderDiscover()"))
@@ -144,6 +146,15 @@ class NativeApiServerIntegrationTest {
                 contentType = "application/json"
             )
             assertEquals("Local AI navigation must be allow-listed", 200, localAiEvent.first)
+            val transferEvent = request(
+                port,
+                "/api/diagnostics/browser",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP),
+                method = "POST",
+                body = """{"event":"view_transfers"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals("Transfers navigation must be allow-listed", 200, transferEvent.first)
             val paginationEvent = request(
                 port,
                 "/api/diagnostics/browser",
