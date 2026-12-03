@@ -9,6 +9,7 @@ void main() {
       home: Scaffold(
         body: HostStorageServiceCard(
           running: true,
+          statusLoaded: true,
           canStart: true,
           busy: false,
           onStart: () {},
@@ -32,6 +33,7 @@ void main() {
       home: Scaffold(
         body: HostStorageServiceCard(
           running: false,
+          statusLoaded: true,
           canStart: false,
           busy: false,
           onStart: () => startCalls++,
@@ -53,6 +55,7 @@ void main() {
       home: Scaffold(
         body: HostStorageServiceCard(
           running: false,
+          statusLoaded: true,
           canStart: true,
           busy: false,
           onStart: () => startCalls++,
