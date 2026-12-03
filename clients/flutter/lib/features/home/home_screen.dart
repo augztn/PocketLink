@@ -480,6 +480,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (_hostSetupOpen) {
+      if (PocketLinkNavigation.dispatchHostBack()) return;
       _closeHostSetup();
       return;
     }
