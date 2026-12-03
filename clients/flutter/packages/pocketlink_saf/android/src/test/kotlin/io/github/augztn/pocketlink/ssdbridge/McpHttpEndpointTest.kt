@@ -3,7 +3,6 @@ package io.github.augztn.pocketlink.ssdbridge
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -104,7 +103,7 @@ class McpHttpEndpointTest {
         assertEquals(400, endpoint.handle(authorization, " ").statusCode)
         assertEquals(400, endpoint.handle(authorization, "not-json").statusCode)
         assertEquals(413, endpoint.handle(authorization, " ".repeat(McpHttpEndpoint.MAX_REQUEST_BYTES + 1)).statusCode)
-        assertNull(endpoint.handle(authorization, request()).body?.optString("error"))
+        assertEquals(200, endpoint.handle(authorization, request()).statusCode)
     }
 
     @Test
