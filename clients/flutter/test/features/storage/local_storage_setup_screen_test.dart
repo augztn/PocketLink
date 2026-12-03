@@ -236,7 +236,7 @@ void main() {
     expect(find.text('Backend bridge token'), findsNothing);
   });
 
-  testWidgets('Settings shortcuts open the owning Services screens', (tester) async {
+  testWidgets('Settings shortcuts open the owning Modules screens', (tester) async {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
