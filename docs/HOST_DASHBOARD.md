@@ -6,31 +6,31 @@ The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses
 
 | Destination | Responsibility | Existing implementation |
 | --- | --- | --- |
-| Home | Host identity, service readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
-| Services | Seven-card, two-column directory with dedicated detail views for Server Setup, File Server, Media Library, Local AI, Storage, Remote Access and MCP Integration | Existing setup, service, indexing, AI, storage, Cloudflare, MCP and backend-bridge controls |
-| Settings | General preferences, network/remote-access shortcut, security/authentication shortcut, diagnostics and About | Existing auto-start switch and routes to the owning Services, Diagnostics and About screens |
+| Overview | Host identity, module readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
+| Modules | Seven-card, two-column directory with dedicated detail views for Server Setup, File Server, Media Library, Local AI, Storage, Remote Access and MCP Integration | Existing setup, module, indexing, AI, storage, Cloudflare, MCP and backend-bridge controls |
+| Settings | General preferences, network/remote-access shortcut, security/authentication shortcut, diagnostics and About | Existing auto-start switch and routes to the owning Modules, Diagnostics and About screens |
 
 
 ## Server Setup
 
-Server Setup is the first card inside Services, not a separate bottom-navigation destination. It contains five expandable categories:
+Server Setup is the first card inside Modules, not a separate bottom-navigation destination. It contains five expandable categories:
 
-1. **Storage & Permissions:** Android all-files access, recommended background-activity exemption, storage readiness and a shortcut to Services → Storage for internal, USB, SD and SAF volume management.
+1. **Storage & Permissions:** Android all-files access, recommended background-activity exemption, storage readiness and a shortcut to Modules → Storage for internal, USB, SD and SAF volume management.
 2. **Security & Authentication:** native server password setup/update. The native API supports a password verifier, not a configurable username; no username field is fabricated.
-3. **Server Control:** existing file-service start/stop controls. The device-boot auto-start preference remains in Settings → General to avoid duplicate controls.
-4. **Network & Remote Access:** optional shortcut to Services → Remote Access. Cloudflare configuration remains in one place; existing Tailscale/private-network behavior is unchanged.
-5. **MCP & Integrations:** optional shortcut to Services → MCP Integration for provider-neutral MCP server configuration, external client pairing and access scopes.
+3. **Server Control:** existing file-module start/stop controls. The device-boot auto-start preference remains in Settings → General to avoid duplicate controls.
+4. **Network & Remote Access:** optional shortcut to Modules → Remote Access. Cloudflare configuration remains in one place; existing Tailscale/private-network behavior is unchanged.
+5. **MCP & Integrations:** optional shortcut to Modules → MCP Integration for provider-neutral MCP server configuration, external client pairing and access scopes.
 
 The readiness summary is derived from actual native Host status, storage access and password configuration. It does not display a fabricated percentage or make optional integrations mandatory. Local server operation does not require Cloudflare, Tailscale or MCP. Background activity exemption remains recommended rather than a hard prerequisite. Server start remains gated by actual storage access/selected-volume availability and the existing native implementation.
 
-Setup reuses the same underlying state and callbacks as the operational service sections. Configuration controls are not duplicated.
+Setup reuses the same underlying state and callbacks as the operational module sections. Configuration controls are not duplicated.
 
-## Services responsibilities
+## Modules responsibilities
 
-Services is a compact two-column dashboard with seven cards. Selecting a card opens its own management view; advanced controls and long inventories are not stacked on the directory page.
+Modules is a compact two-column dashboard with seven cards. Selecting a card opens its own management view; advanced controls and long inventories are not stacked on the directory page.
 
 - **Server Setup:** guided first-run configuration and current readiness.
-- **File Server:** start/stop the existing native storage service and view its readiness.
+- **File Server:** start/stop the existing native storage module and view its readiness.
 - **Media Library:** scan and index photos, videos, music and searchable files.
 - **Local AI:** import, download, export, inspect and load/unload GGUF models.
 - **Storage:** internal shared-storage access, PocketLink model-folder location and removable-volume discovery/SAF permissions.
@@ -44,7 +44,7 @@ AI inventory/runtime and MCP client/server state are refreshed when their detail
 
 Storage is the single destination for physical and logical storage management:
 - **Internal storage:** current Android all-files access state and the shared-storage PocketLink model folder.
-- **PocketLink / AI Models:** actual GGUF inventory count, GGUF verification count and summed file size from the native model store. The folder path can be copied; model download/import/export/load actions remain in Services → Local AI.
+- **PocketLink / AI Models:** actual GGUF inventory count, GGUF verification count and summed file size from the native model store. The folder path can be copied; model download/import/export/load actions remain in Modules → Local AI.
 - **External Drives:** discovered removable volumes, access mode, selected-volume status and manual folder selection.
 
 Server Setup surfaces storage readiness and a shortcut to Storage for first-run convenience; Storage remains the operational destination for ongoing volume management. The full `StorageBrowserScreen` is a connected-server browser, not a local Host file manager. Host-local arbitrary file browsing, file rename/delete operations and a total-device storage capacity meter are not implemented by this screen and must not be presented as available. The Storage overview does not invent capacity values.
@@ -52,22 +52,22 @@ Server Setup surfaces storage readiness and a shortcut to Storage for first-run 
 ## Settings responsibilities
 
 The Settings destination contains five clearly separated categories:
-- **General:** automatic Host startup on device boot. The setting is persisted by the native Host preference; the Services → Server Setup page does not duplicate this switch.
-- **Network & Remote Access:** a shortcut to Services → Remote Access. Tunnel controls remain owned by that service.
-- **Security & Access:** a shortcut to Services → Server Setup → Security & Authentication. The native server-password editor remains in one place; Settings does not create a second password form or unsupported session controls.
+- **General:** automatic Host startup on device boot. The setting is persisted by the native Host preference; the Modules → Server Setup page does not duplicate this switch.
+- **Network & Remote Access:** a shortcut to Modules → Remote Access. Tunnel controls remain owned by that module.
+- **Security & Access:** a shortcut to Modules → Server Setup → Security & Authentication. The native server-password editor remains in one place; Settings does not create a second password form or unsupported session controls.
 - **Diagnostics & Logs:** opens the existing diagnostics screen for native logs and diagnostic reports.
 - **About PocketLink Host:** opens the existing About and license information.
 
 ## Navigation and behavior constraints
 
-- Three bottom destinations, in this order: Home, Services, Settings.
-- Server Setup is the first card in the two-column Services dashboard, not a separate navigation destination.
-- Services uses seven cards with separate detail views.
-- Storage is a service destination, not a separate top-level navigation item.
+- Three bottom destinations, in this order: Home, Modules, Settings.
+- Server Setup is the first card in the two-column Modules dashboard, not a separate navigation destination.
+- Modules uses seven cards with separate detail views.
+- Storage is a module destination, not a separate top-level navigation item.
 - The dock remains visible on the three root sections, except while the keyboard is open.
 - PageView swiping and destination taps select the same three sections. Each page uses a stable PageStorageKey so its scroll position is retained while switching sections.
-- Home quick actions route to Services → Storage and Services → Server Setup.
-- Preserve existing Android storage permissions, SAF grants, removable-volume IDs, media indexing and storage service start/stop behavior.
+- Overview quick actions route to Modules → Storage and Modules → Server Setup.
+- Preserve existing Android storage permissions, SAF grants, removable-volume IDs, media indexing and storage module start/stop behavior.
 - An approved removable volume satisfies Host storage readiness even when Android all-files access for internal storage is unavailable.
 - Preserve the server password and backend bridge-token flows.
 - Keep Cloudflare optional. Do not change existing Tailscale/private-network behavior or connection defaults.
@@ -83,7 +83,7 @@ The current native Host API exposes server-password configuration but does not e
 
 Local AI is Host-owned. The Android plugin contains a pinned `llama.cpp` CPU runtime and a Kotlin/JNI boundary for model loading, GGUF chat-template formatting, token generation, cancellation and unload. Shared GGUF files live in `Internal storage/PocketLink/AI Models`. Authenticated model-management endpoints support inventory, validated import, original-byte export and HTTPS-only Host-side downloads. Imports stage and validate the file, reject duplicate names and never overwrite an existing model.
 
-The Services page provides model inventory, HTTPS URL downloads through the persistent Host download queue, Android document-picker import, Save As export, and load/unload controls. Before loading, the Host parses GGUF architecture and attention metadata, estimates model working-set plus KV-cache and runtime overhead, checks Android's available-memory and low-memory signals, and rejects loads estimated to exceed 75% of currently available memory. This estimate is conservative, not a guarantee against process termination. Current defaults are a 1024-token context and two CPU threads.
+The Modules page provides model inventory, HTTPS URL downloads through the persistent Host download queue, Android document-picker import, Save As export, and load/unload controls. Before loading, the Host parses GGUF architecture and attention metadata, estimates model working-set plus KV-cache and runtime overhead, checks Android's available-memory and low-memory signals, and rejects loads estimated to exceed 75% of currently available memory. This estimate is conservative, not a guarantee against process termination. Current defaults are a 1024-token context and two CPU threads.
 
 The Host exposes authenticated OpenAI-compatible `GET /v1/models` and `POST /v1/chat/completions` endpoints with SSE streaming and non-streaming text responses. Clients authenticate with the existing Host password as a Bearer token or with the existing HTTP Basic credentials. The Local AI Client can therefore use the Host's loaded model without downloading it or running inference on the Client. Third-party providers remain manually configurable. GPU acceleration and physical-device validation remain outstanding.
 
@@ -96,6 +96,6 @@ flutter analyze
 flutter test
 ```
 
-Run the Android plugin's relevant Gradle unit and instrumentation tests for native Host changes. Widget tests cover the three-destination Host navigation, the seven-card Services directory and five Server Setup categories, service detail navigation, Local AI model actions, storage access, auto-start persistence and removable-volume readiness. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle.
+Run the Android plugin's relevant Gradle unit and instrumentation tests for native Host changes. Widget tests cover the three-destination Host navigation, the seven-card Modules directory and five Server Setup categories, module detail navigation, Local AI model actions, storage access, auto-start persistence and removable-volume readiness. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle. Device testing is still required for Android permissions, SAF providers, background startup and tunnel lifecycle.
 
 Developer credit: **augztn (aka nightx24)**.
