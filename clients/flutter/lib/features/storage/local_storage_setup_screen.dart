@@ -1498,7 +1498,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           HostMediaScanCard(status: _mediaScanStatus, scanning: _scanningMedia, skippedItems: skippedScanItems,
             completedAt: completedScanAt, busy: _busy, onScan: _scanMediaAndFiles,
             settings: _mediaIndexSettings, settingsBusy: _mediaIndexSettingsBusy,
-            onSettingsChanged: _saveMediaIndexSettings),
+            settingsAvailable: apiRunning, onSettingsChanged: _saveMediaIndexSettings),
         ];
         case 2: return [
           const SizedBox(height: 18),
