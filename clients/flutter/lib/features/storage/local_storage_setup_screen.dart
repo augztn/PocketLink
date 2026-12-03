@@ -143,10 +143,15 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       final raw = await _channel.invokeMethod<String>('aiModelsList');
       if (!mounted || raw == null) return;
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      final items = (decoded['items'] as List<dynamic>? ?? const [])
-          .whereType<Map>()
-          .map((item) => Map<String, dynamic>.from(item))
-          .toList();
+      final uniqueItems = <String, Map<String, dynamic>>{};
+      for (final rawItem in decoded['items'] as List<dynamic>? ?? const []) {
+        if (rawItem is! Map) continue;
+        final item = Map<String, dynamic>.from(rawItem);
+        final name = item['name']?.toString().trim() ?? '';
+        if (name.isEmpty || !name.toLowerCase().endsWith('.gguf')) continue;
+        uniqueItems.putIfAbsent(name.toLowerCase(), () => item);
+      }
+      final items = uniqueItems.values.toList(growable: false);
       setState(() {
         _aiModels = items;
         _aiModelInventoryLoaded = true;
