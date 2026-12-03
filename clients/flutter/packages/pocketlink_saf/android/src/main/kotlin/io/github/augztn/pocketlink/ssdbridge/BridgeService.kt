@@ -360,6 +360,8 @@ class BridgeService : Service() {
 
         fun refreshMediaIndex(): String? = activeApiServer?.refreshMediaIndex()
         
+        fun serverDownloadJobs(): String? = activeApiServer?.serverDownloadJobs()
+
         fun enqueueAiModelDownload(url: String, filename: String): Map<String, Any?>? {
             val job = activeApiServer?.enqueueAiModelDownload(url, filename) ?: return null
             return mapOf(
