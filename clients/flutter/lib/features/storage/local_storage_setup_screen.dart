@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/logging/app_logger.dart';
+import '../../core/navigation/pocketlink_navigation.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import 'widgets/host_section_destination.dart';
 import 'widgets/host_media_scan_card.dart';
@@ -43,6 +44,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   static const _channel = MethodChannel('pocketlink/saf');
   int _selectedSectionIndex = 0;
   int _selectedServiceIndex = -1;
+  final List<({int section, int service})> _hostNavigationHistory = [];
   final PageController _sectionPageController = PageController();
   Map<String, dynamic> _status = const {};
   String? _token;
@@ -99,6 +101,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    PocketLinkNavigation.onHostBackRequested = _handleHostBackStep;
     _channel.setMethodCallHandler(_onNativeEvent);
     _refresh();
   }
@@ -1234,6 +1237,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
   @override
   void dispose() {
+    if (PocketLinkNavigation.onHostBackRequested == _handleHostBackStep) {
+      PocketLinkNavigation.onHostBackRequested = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     _serverPasswordController.dispose();
     _cloudflareUrlController.dispose();
@@ -1293,7 +1299,34 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     );
   }
 
+  void _rememberHostLocation() {
+    final current = (section: _selectedSectionIndex, service: _selectedServiceIndex);
+    if (_hostNavigationHistory.isEmpty || _hostNavigationHistory.last != current) {
+      _hostNavigationHistory.add(current);
+    }
+  }
+
+  bool _handleHostBackStep() {
+    if (_hostNavigationHistory.isEmpty) return false;
+    final previous = _hostNavigationHistory.removeLast();
+    setState(() {
+      _selectedSectionIndex = previous.section;
+      _selectedServiceIndex = previous.service;
+    });
+    if (_sectionPageController.hasClients &&
+        (_sectionPageController.page?.round() ?? _selectedSectionIndex) != previous.section) {
+      _sectionPageController.animateToPage(
+        previous.section,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    return true;
+  }
+
   void _selectService(int index) {
+    if (_selectedServiceIndex == index) return;
+    _rememberHostLocation();
     setState(() => _selectedServiceIndex = index);
     if (index == 2) {
       unawaited(_refreshMediaLibrary());
@@ -1355,6 +1388,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   }
 
   void _handleHostBack() {
+    if (PocketLinkNavigation.dispatchHostBack()) return;
     final onHome = widget.onHome;
     if (onHome != null) {
       onHome();
@@ -1382,10 +1416,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   void _selectHostSection(int index) {
     if (_selectedSectionIndex == index) {
       if (index == 1 && _selectedServiceIndex >= 0) {
+        _rememberHostLocation();
         setState(() => _selectedServiceIndex = -1);
       }
       return;
     }
+    _rememberHostLocation();
     setState(() {
       _selectedSectionIndex = index;
       if (index != 1) _selectedServiceIndex = -1;
@@ -1993,6 +2029,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         controller: _sectionPageController,
         onPageChanged: (index) {
           if (_selectedSectionIndex != index) {
+            _rememberHostLocation();
             setState(() {
               _selectedSectionIndex = index;
               if (index != 1) _selectedServiceIndex = -1;
@@ -2018,7 +2055,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   child: Row(children: [
                     IconButton(
                       tooltip: 'Back to Modules',
-                      onPressed: () => setState(() => _selectedServiceIndex = -1),
+                      onPressed: _handleHostBack,
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
                     const SizedBox(width: 4),
