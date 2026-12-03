@@ -64,6 +64,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _statusLoaded = false;
   String? _error;
   bool _busy = false;
+  bool _waitingForVolumeSelection = false;
   bool _refreshingStorage = false;
   bool _scanningMedia = false;
   bool _watchingMediaScan = false;
@@ -111,18 +112,24 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Future<void> _onNativeEvent(MethodCall call) async {
     if (!mounted) return;
     if (call.method == 'storageChanged') {
-      try {
-        await _refresh();
-      } finally {
-        if (mounted) setState(() => _busy = false);
+      await _refresh();
+      if (_waitingForVolumeSelection && mounted) {
+        setState(() {
+          _waitingForVolumeSelection = false;
+          _busy = false;
+        });
       }
     } else if (call.method == 'storageError') {
       setState(() {
+        _waitingForVolumeSelection = false;
         _busy = false;
         _error = call.arguments?.toString() ?? 'Could not save storage permission.';
       });
     } else if (call.method == 'selectionCancelled') {
-      setState(() => _busy = false);
+      setState(() {
+        _waitingForVolumeSelection = false;
+        _busy = false;
+      });
     }
   }
 
@@ -1109,11 +1116,19 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   }
 
   Future<void> _select(String volumeId) async {
-    setState(() { _busy = true; _error = null; });
+    setState(() {
+      _busy = true;
+      _waitingForVolumeSelection = true;
+      _error = null;
+    });
     try {
       await _channel.invokeMethod<void>('selectVolume', {'volumeId': volumeId});
     } on PlatformException catch (error) {
-      if (mounted) setState(() { _busy = false; _error = error.message ?? 'Could not open Android storage picker.'; });
+      if (mounted) setState(() {
+        _waitingForVolumeSelection = false;
+        _busy = false;
+        _error = error.message ?? 'Could not open Android storage picker.';
+      });
     }
   }
 
