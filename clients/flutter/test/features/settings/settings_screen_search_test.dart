@@ -29,7 +29,7 @@ void main() {
     await tester.enterText(search, 'Download location');
     await tester.pumpAndSettle();
 
-    final result = find.text('Download location');
+    final result = find.text('Download location').last;
     expect(result, findsOneWidget);
     await tester.tap(result);
     await tester.pumpAndSettle();
