@@ -17,7 +17,7 @@ The intended workflow is:
 2. Connect from a trusted device using the host's Tailscale address, or use the configured Cloudflare Edge Bridge URL.
 3. Open the host URL in a modern browser.
 4. Sign in with the PocketLink native server username and password.
-5. Use the browser views to access files, indexed media, search, host-side URL downloads, and read-only host status.
+5. Use Explore to open files, indexed media, Discover, Local AI, search, host-side URL downloads, and read-only Host status.
 
 ## 2. Feature map
 
@@ -28,7 +28,7 @@ The intended workflow is:
 | Files | Lists internal and available SAF volumes; folder navigation, breadcrumbs, local folder filtering, sequential uploads with byte progress, download, preview, create folder, rename and delete | `/api/files/*`, `/api/storage/*`, `GET /api/storage/volumes` |
 | Photos | Browses indexed photo items in 40-item pages, supports browser-local favourites, and loads the first 12 supported image previews directly from the host | `GET /api/index/media?category=photo`, file stream routes |
 | Music | Browses indexed audio items in 40-item pages, supports browser-local favourites and Play all, and uses a persistent queue, mini-player and dedicated Now Playing screen with seek, radio and available Discover lyrics | `GET /api/index/media?category=music`, file stream routes |
-| Discover | Loads YouTube Music recommendations, paginated home shelves, search, moods/genres and radio; resolves tracks through native NewPipe/alternate player resolvers and streams through an authenticated same-origin byte-range proxy | `/api/discover/*` including the authenticated `/api/discover/stream` proxy
+| Discover | Loads YouTube Music recommendations, paginated home shelves, search, moods/genres and radio; resolves tracks through native NewPipe/alternate player resolvers and streams through an authenticated same-origin byte-range proxy | `/api/discover/*`, including the authenticated `/api/discover/stream` proxy |
 | Videos | Browses indexed video items in 40-item pages, supports browser-local favourites, and opens a dedicated browser video player with seeking and playback-speed selection | `GET /api/index/media?category=video`, file stream routes |
 | Documents | Searches indexed files in 100-item pages; opens PDF and text-based files in an embedded browser viewer where supported, with a download fallback | `GET /api/index/files`, file stream/download routes |
 | Search | Searches indexed files and folders in 100-item pages across indexed storage | `GET /api/index/files?q=...` |

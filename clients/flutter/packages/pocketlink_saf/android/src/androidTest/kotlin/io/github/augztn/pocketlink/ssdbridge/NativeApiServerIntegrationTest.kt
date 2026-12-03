@@ -101,6 +101,7 @@ class NativeApiServerIntegrationTest {
                 "\"id\":\"media.index\"",
                 "\"id\":\"downloads.host\"",
                 "\"id\":\"discover.music\"",
+                "\"GET /api/discover/stream\",
                 "\"id\":\"system.telemetry\""
             ).forEach { field ->
                 assertTrue("Capability manifest is missing $field", capabilities.second.contains(field))
@@ -185,6 +186,8 @@ class NativeApiServerIntegrationTest {
 
             val unauthenticatedDiscover = request(port, "/api/discover/home")
             assertEquals("Discover endpoints must require the Host authentication contract", 401, unauthenticatedDiscover.first)
+            val unauthenticatedDiscoverStream = request(port, "/api/discover/stream?video_id=abcdefghijk")
+            assertEquals("Discover stream proxy must require the Host authentication contract", 401, unauthenticatedDiscoverStream.first)
 
             val invalidDiscoverResolve = request(
                 port,
