@@ -205,29 +205,29 @@ class HostMediaScanCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                DropdownButton<int>(
-                  value: selectedInterval,
-                  items: intervalOptions.map((value) {
-                    final label = value < 60
-                        ? '$value min'
-                        : value % 60 == 0
-                            ? '${value ~/ 60} hr'
-                            : '$value min';
-                    return DropdownMenuItem<int>(
-                      value: value,
-                      child: Text(label),
-                    );
-                  }).toList(),
-                  onChanged: settingsBusy || !settingsAvailable
-                      ? null
-                      : (value) {
-                          if (value != null) {
-                            onSettingsChanged({
-                              ...settings,
-                              'interval_minutes': value,
-                            });
-                          }
-                        },
+                  DropdownButton<int>(
+                    value: selectedInterval,
+                    items: intervalOptions.map((value) {
+                      final label = value < 60
+                          ? '$value min'
+                          : value % 60 == 0
+                              ? '${value ~/ 60} hr'
+                              : '$value min';
+                      return DropdownMenuItem<int>(
+                        value: value,
+                        child: Text(label),
+                      );
+                    }).toList(),
+                    onChanged: settingsBusy || !settingsAvailable
+                        ? null
+                        : (value) {
+                            if (value != null) {
+                              onSettingsChanged({
+                                ...settings,
+                                'interval_minutes': value,
+                              });
+                            }
+                          },
                   ),
                 ],
               ),
