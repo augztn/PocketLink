@@ -59,6 +59,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _cloudflareHasSecret = false;
   Map<String, dynamic> _cloudflareStatus = const {};
   bool _watchingCloudflareStatus = false;
+  Timer? _cloudflareStatusTimer;
   bool _refreshingStatus = false;
   DateTime? _lastStatusRefreshAt;
   bool _statusLoaded = false;
@@ -460,7 +461,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       });
       if (_cloudflareStatus['state'] == 'CONNECTING' ||
           _cloudflareStatus['state'] == 'CONNECTED') {
-        unawaited(_watchCloudflareStatus());
+        _watchCloudflareStatus();
       }
     } on PlatformException catch (error) {
       if (mounted) {
@@ -469,26 +470,35 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
-  Future<void> _watchCloudflareStatus() async {
+  void _watchCloudflareStatus() {
     if (_watchingCloudflareStatus) return;
     _watchingCloudflareStatus = true;
-    try {
-      while (mounted &&
-          (_cloudflareStatus['state'] == 'CONNECTING' ||
-              _cloudflareStatus['state'] == 'CONNECTED')) {
-        await Future<void>.delayed(const Duration(seconds: 5));
-        if (!mounted) return;
+    _scheduleCloudflareStatusPoll();
+  }
+
+  void _scheduleCloudflareStatusPoll() {
+    final state = _cloudflareStatus['state'];
+    if (!mounted || (state != 'CONNECTING' && state != 'CONNECTED')) {
+      _cloudflareStatusTimer?.cancel();
+      _cloudflareStatusTimer = null;
+      _watchingCloudflareStatus = false;
+      return;
+    }
+    _cloudflareStatusTimer = Timer(const Duration(seconds: 5), () async {
+      if (!mounted) return;
+      try {
         final status = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetStatus');
         if (!mounted) return;
         setState(() => _cloudflareStatus = status ?? const {});
+        _scheduleCloudflareStatusPoll();
+      } on PlatformException catch (error) {
+        _cloudflareStatusTimer = null;
+        _watchingCloudflareStatus = false;
+        if (mounted) {
+          setState(() => _error = error.message ?? 'Could not refresh Cloudflare tunnel status.');
+        }
       }
-    } on PlatformException catch (error) {
-      if (mounted) {
-        setState(() => _error = error.message ?? 'Could not refresh Cloudflare tunnel status.');
-      }
-    } finally {
-      _watchingCloudflareStatus = false;
-    }
+    });
   }
 
   Future<void> _refreshDeviceStatus() async {
@@ -1227,6 +1237,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     WidgetsBinding.instance.removeObserver(this);
     _serverPasswordController.dispose();
     _cloudflareUrlController.dispose();
+    _cloudflareStatusTimer?.cancel();
+    _cloudflareStatusTimer = null;
+    _watchingCloudflareStatus = false;
     _cloudflareSecretController.dispose();
     _sectionPageController.dispose();
     _channel.setMethodCallHandler(null);
