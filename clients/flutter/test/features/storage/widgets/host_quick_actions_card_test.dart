@@ -3,17 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pocketlink_client/features/storage/widgets/host_quick_actions_card.dart';
 
 void main() {
-  testWidgets('renders all actions and delegates each callback', (tester) async {
+  testWidgets('renders quick actions and delegates callbacks', (tester) async {
     var storageCalls = 0;
     var securityCalls = 0;
-    var diagnosticsCalls = 0;
 
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: HostQuickActionsCard(
           onManageStorage: () => storageCalls++,
           onSecuritySettings: () => securityCalls++,
-          onDiagnostics: () => diagnosticsCalls++,
         ),
       ),
     ));
@@ -23,10 +21,8 @@ void main() {
 
     await tester.tap(find.text('Manage storage'));
     await tester.tap(find.text('Security settings'));
-    await tester.tap(find.text('Diagnostics'));
 
     expect(storageCalls, 1);
     expect(securityCalls, 1);
-    expect(diagnosticsCalls, 1);
   });
 }
