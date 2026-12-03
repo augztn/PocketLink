@@ -125,7 +125,7 @@ class HostStorageOverviewCard extends StatelessWidget {
                 child: OutlinedButton.icon(
                   onPressed: onOpenAiServices,
                   icon: const Icon(Icons.psychology_alt_rounded, size: 18),
-                  label: const Text('Manage AI models in Services'),
+                  label: const Text('Manage AI models in Modules'),
                 ),
               ),
             ],
