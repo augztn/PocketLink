@@ -31,6 +31,21 @@ test("forwarded request headers remove hop-by-hop and client-IP spoofing headers
   assert.equal(result.has("x-pocketlink-tunnel-key"), false);
 });
 
+test("forwarded MCP requests retain paired-client and Streamable HTTP headers", () => {
+  const source = new Headers({
+    Authorization: "Bearer pocketlink-mcp-token",
+    "Content-Type": "application/json",
+    Accept: "application/json, text/event-stream",
+    "MCP-Protocol-Version": "2025-06-18",
+  });
+  const result = sanitizeForwardedHeaders(source);
+  assert.equal(result.get("authorization"), "Bearer pocketlink-mcp-token");
+  assert.equal(result.get("content-type"), "application/json");
+  assert.equal(result.get("accept"), "application/json, text/event-stream");
+  assert.equal(result.get("mcp-protocol-version"), "2025-06-18");
+  assert.equal(result.has("origin"), false);
+});
+
 test("request body reader enforces its cap while streaming", async () => {
   const request = new Request("https://relay.example/upload", {
     method: "POST",
