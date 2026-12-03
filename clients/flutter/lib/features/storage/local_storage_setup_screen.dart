@@ -384,19 +384,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       final token = await _channel.invokeMethod<String>('token');
       final autoStartOnBoot =
           await _channel.invokeMethod<bool>('getAutoStartOnBoot') ?? false;
-      final cloudflareConfig = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetConfig');
-      final cloudflareStatus = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetStatus');
-      final scanStatusRaw = await _channel.invokeMethod<String>('mediaIndexStatus');
-      final scanStatus = scanStatusRaw == null
-          ? const <String, dynamic>{}
-          : Map<String, dynamic>.from(jsonDecode(scanStatusRaw) as Map);
-      Map<String, dynamic>? mediaIndexSettings;
-      try {
-        final settingsRaw = await _channel.invokeMethod<String>('mediaIndexSettings');
-        if (settingsRaw != null) mediaIndexSettings = Map<String, dynamic>.from(jsonDecode(settingsRaw) as Map);
-      } on PlatformException {
-        // The server may be stopped; retain the last known UI defaults.
-      }
+      // Service-specific state is loaded when its detail page opens.
       if (!mounted) return;
       setState(() {
         _status = status ?? const {};
@@ -406,23 +394,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
         _token = token;
         _autoStartOnBoot = autoStartOnBoot;
-        _mediaScanStatus = scanStatus;
-        if (mediaIndexSettings != null) {
-          _mediaIndexSettings = mediaIndexSettings;
-        }
-        _cloudflareUrlController.text = cloudflareConfig?['workerUrl']?.toString() ?? '';
-        _cloudflareHasSecret = cloudflareConfig?['hasSecret'] == true;
-        _cloudflareAutoStart = cloudflareConfig?['autoStart'] == true;
-        _cloudflareMode = cloudflareConfig?['mode']?.toString() == 'quick' ? 'quick' : 'permanent';
-        _cloudflareStatus = cloudflareStatus ?? const {};
-        _scanningMedia = scanStatus['state'] == 'scanning';
         _serverPasswordConfigured = status?['serverPasswordConfigured'] == true;
         _error = status?['error']?.toString();
       });
-      if (_scanningMedia) unawaited(_watchMediaScan());
-      if (_cloudflareStatus['state'] == 'CONNECTING' || _cloudflareStatus['state'] == 'CONNECTED') {
-        unawaited(_watchCloudflareStatus());
-      }
     } on MissingPluginException {
       if (mounted) {
         setState(() {
@@ -436,6 +410,60 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           _statusLoaded = true;
           _error = error.message ?? 'Could not read storage status.';
         });
+      }
+    }
+  }
+
+  Future<void> _refreshMediaLibrary() async {
+    try {
+      final raw = await _channel.invokeMethod<String>('mediaIndexStatus');
+      final status = raw == null
+          ? const <String, dynamic>{}
+          : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      Map<String, dynamic>? settings;
+      try {
+        final settingsRaw = await _channel.invokeMethod<String>('mediaIndexSettings');
+        if (settingsRaw != null) {
+          settings = Map<String, dynamic>.from(jsonDecode(settingsRaw) as Map);
+        }
+      } on PlatformException {
+        // Retain the last known settings while the Host API is unavailable.
+      }
+      if (!mounted) return;
+      setState(() {
+        _mediaScanStatus = status;
+        _scanningMedia = status['state'] == 'scanning';
+        if (settings != null) _mediaIndexSettings = settings;
+      });
+      if (_scanningMedia) unawaited(_watchMediaScan());
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(() => _error = error.message ?? 'Could not refresh Media Library status.');
+      }
+    } on FormatException {
+      if (mounted) setState(() => _error = 'The Host returned invalid Media Library status.');
+    }
+  }
+
+  Future<void> _refreshRemoteAccess() async {
+    try {
+      final config = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetConfig');
+      final status = await _channel.invokeMapMethod<String, dynamic>('cloudflareGetStatus');
+      if (!mounted) return;
+      setState(() {
+        _cloudflareUrlController.text = config?['workerUrl']?.toString() ?? '';
+        _cloudflareHasSecret = config?['hasSecret'] == true;
+        _cloudflareAutoStart = config?['autoStart'] == true;
+        _cloudflareMode = config?['mode']?.toString() == 'quick' ? 'quick' : 'permanent';
+        _cloudflareStatus = status ?? const {};
+      });
+      if (_cloudflareStatus['state'] == 'CONNECTING' ||
+          _cloudflareStatus['state'] == 'CONNECTED') {
+        unawaited(_watchCloudflareStatus());
+      }
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(() => _error = error.message ?? 'Could not refresh remote access status.');
       }
     }
   }
@@ -1253,9 +1281,13 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
   void _selectService(int index) {
     setState(() => _selectedServiceIndex = index);
-    if (index == 2) {
+    if (index == 1) {
+      unawaited(_refreshMediaLibrary());
+    } else if (index == 2) {
       unawaited(_refreshAiModels());
       unawaited(_refreshAiRuntime());
+    } else if (index == 4) {
+      unawaited(_refreshRemoteAccess());
     } else if (index == 5) {
       unawaited(_refreshMcpClients());
       unawaited(_refreshMcpServerStatus());
