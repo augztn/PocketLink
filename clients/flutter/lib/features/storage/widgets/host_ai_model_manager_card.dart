@@ -138,7 +138,7 @@ class HostAiModelManagerCard extends StatelessWidget {
     final runtimeAvailable = runtime['available'] == true;
     final runtimeLoaded = runtime['loaded'] == true;
     final loadedModel = runtime['model']?.toString();
-    const contextOptions = [512, 1024, 2048, 4096, 8192];
+    const contextOptions = [512, 1024, 2048, 4096];
     final memoryEstimate = runtime['memory_estimate'] is Map
         ? Map<String, dynamic>.from(runtime['memory_estimate'] as Map)
         : const <String, dynamic>{};
