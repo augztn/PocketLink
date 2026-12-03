@@ -1791,7 +1791,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             _hostSettingsLinkCard(
               context, icon: Icons.storage_rounded, title: 'Manage storage locations',
               subtitle: 'Select internal, USB or SD storage and review folder permissions.',
-              onTap: () => _selectService(3),
+              onTap: () { _selectHostSection(2); _selectService(3); },
             ),
           ]),
         )],
@@ -1839,8 +1839,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
           child: _hostSettingsLinkCard(
             context, icon: Icons.cloud_outlined, title: 'Configure remote access',
-            subtitle: 'Manage Cloudflare Tunnel and private-network access in Modules.',
-            onTap: () => _selectService(4),
+            subtitle: 'Manage Cloudflare Tunnel and private-network access in Services.',
+            onTap: () { _selectHostSection(2); _selectService(4); },
           ),
         )],
       ),
@@ -1854,7 +1854,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           child: _hostSettingsLinkCard(
             context, icon: Icons.hub_outlined, title: 'Manage MCP integration',
             subtitle: 'Configure the MCP server, pair external clients and manage access scopes.',
-            onTap: () => _selectService(5),
+            onTap: () { _selectHostSection(2); _selectService(5); },
           ),
         )],
       ),
