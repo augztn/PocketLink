@@ -1275,6 +1275,20 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     );
   }
 
+  void _handleHostBack() {
+    final onHome = widget.onHome;
+    if (onHome != null) {
+      onHome();
+      return;
+    }
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.maybePop();
+    } else {
+      PocketLinkAppBar.goToDashboard(context);
+    }
+  }
+
   String _serviceTitle(int index) => switch (index) {
         0 => 'File Server',
         1 => 'Media Library',
@@ -1771,7 +1785,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             dimension: 38,
             child: GlassCircleButton(
               tooltip: 'Back',
-              onPressed: widget.onHome,
+              onPressed: _handleHostBack,
               child: const Icon(Icons.arrow_back_rounded, size: 18),
             ),
           ),
