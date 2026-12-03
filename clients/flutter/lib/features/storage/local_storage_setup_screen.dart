@@ -1511,7 +1511,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         1 => 'File Server',
         2 => 'Media Library',
         3 => 'Local AI',
-        4 => 'Storage',
+        4 => 'Storage Manager',
         5 => 'Remote Access',
         6 => 'MCP Integration',
         _ => 'Server Setup',
