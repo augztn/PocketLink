@@ -200,6 +200,7 @@ var credential=null,currentPath='',currentVolume='internal',volumes=[],allItems=
 var $=function(id){return document.getElementById(id)};
 var loginView=$('loginView'),appView=$('appView');
 var playerAudio=$('globalAudio'),playerQueue=[],playerIndex=-1,playerTrack=null,playerResolveGeneration=0,localMusicQueue=[],discoverContinuation='',discoverFeedGeneration=0;
+var localAiMessages=[],localAiModel='local',localAiAbort=null,localAiBusy=false;
 function authHeaders(extra){var h=extra||{};if(credential)h.Authorization='Basic '+credential;return h}
 function api(url,options){options=options||{};options.headers=authHeaders(options.headers||{});return fetch(url,options).then(function(r){if(r.status===401){credential=null;showLogin('Your session expired. Sign in again.');throw new Error('Unauthorized')}if(!r.ok)return r.json().catch(function(){return {detail:'Request failed'}}).then(function(x){throw new Error(x.detail||'Request failed')});return r})}
 function q(value){return encodeURIComponent(value||'')}
@@ -409,6 +410,9 @@ function switchView(view){
   }else if(view==='discover'){
     setPageHeading('Discover','Explore music, moods and recommendations.',false);
     renderDiscover();
+  }else if(view==='ai'){
+    setPageHeading('Local AI','Chat with a model running on your PocketLink Host.',false);
+    renderLocalAi();
   }else if(files){
     setPageHeading('Files','Browse and manage files on your PocketLink host.',true);
     loadVolumes().then(loadFiles).catch(showError);
@@ -566,9 +570,22 @@ function playIndexedMedia(item,view,card){
   card.insertBefore(image,card.firstChild);
 }
 function renderExplore(){
-  var root=$('dynamicView');
+  var root=$('dynamicView'),toolbar=node('div','feature-toolbar'),download=node('button','btn','Download manager'),drives=node('button','btn','Drives & storage'),scan=node('button','btn primary','Scan all libraries'),status=node('span','status');
+  download.type='button';drives.type='button';scan.type='button';
+  download.onclick=function(){switchView('downloads')};
+  drives.onclick=function(){switchView('files')};
+  scan.onclick=function(){
+    scan.disabled=true;scan.textContent='Starting scan…';
+    api('/api/index/scan',{method:'POST'}).then(function(r){return r.json()}).then(function(){
+      status.textContent='Library scan started.';
+      if(currentView==='explore')scan.textContent='Scan all libraries';
+    }).catch(function(error){status.textContent=error.message||'Could not start the library scan.'})
+      .finally(function(){scan.disabled=false});
+  };
+  toolbar.appendChild(download);toolbar.appendChild(drives);toolbar.appendChild(scan);
   root.textContent='';
-  root.appendChild(node('p','muted-copy','Choose a PocketLink library or tool. Each option opens a working host-backed view.'));
+  root.appendChild(node('p','muted-copy','Choose a PocketLink library or tool. These destinations use the same Host APIs as the Flutter app where browser support is available.'));
+  root.appendChild(toolbar);root.appendChild(status);
   var grid=node('div','explore-grid');
   var cards=[
     ['▧','Photos','Browse indexed pictures','photos'],
@@ -576,22 +593,109 @@ function renderExplore(){
     ['✦','Discover','YouTube Music, moods and recommendations','discover'],
     ['▶','Videos','Watch indexed videos','videos'],
     ['▤','Documents','Find and preview documents','documents'],
-    ['▦','Files','Browse and manage storage','files'],
+    ['▦','Files','Browse and manage server folders','files'],
     ['⌕','Search','Search across indexed storage','search'],
-    ['↓','Download manager','Manage host-side URL downloads','downloads'],
-    ['◉','Host status','Device, storage and media-index health','host']
+    ['✧','Local AI','Chat with a model on this Host','ai'],
+    ['↓','Downloads','Manage host-side URL downloads','downloads']
   ];
   cards.forEach(function(entry){
     var card=node('button','explore-card'),icon=node('span','explore-icon',entry[0]),body=node('span','');
     card.type='button';
     body.appendChild(node('strong','',entry[1]));
     body.appendChild(node('small','',entry[2]));
-    card.appendChild(icon);
-    card.appendChild(body);
+    card.appendChild(icon);card.appendChild(body);
     card.onclick=function(){switchView(entry[3])};
     grid.appendChild(card);
   });
   root.appendChild(grid);
+}
+function renderLocalAiMessage(message){
+  var root=$('localAiMessages'),row=node('article','card job-card'),body=node('div','');
+  body.appendChild(node('strong','',message.role==='assistant'?'PocketLink AI':'You'));
+  var text=node('p','',message.content||'');
+  text.style.whiteSpace='pre-wrap';
+  text.style.overflowWrap='anywhere';
+  body.appendChild(text);
+  row.appendChild(body);
+  root.appendChild(row);
+  root.scrollTop=root.scrollHeight;
+  return text;
+}
+function renderLocalAi(){
+  var root=$('dynamicView'),status=node('div','status'),messages=node('div','job-list'),form=node('form','feature-toolbar'),input=node('input'),send=node('button','btn primary','Send'),stop=node('button','btn','Stop');
+  status.id='localAiStatus';messages.id='localAiMessages';input.id='localAiPrompt';
+  input.type='text';input.placeholder='Ask your local model…';input.setAttribute('aria-label','Message local AI');
+  send.type='submit';stop.type='button';stop.hidden=true;
+  form.appendChild(input);form.appendChild(send);form.appendChild(stop);
+  root.textContent='';
+  root.appendChild(node('p','muted-copy','Prompts are sent to the local model loaded by PocketLink Host. Chat history stays in this browser tab and is not uploaded to an external AI provider.'));
+  root.appendChild(status);root.appendChild(messages);root.appendChild(form);
+  localAiMessages.forEach(renderLocalAiMessage);
+  status.textContent='Checking the Host AI runtime…';
+  input.disabled=true;send.disabled=true;
+  api('/v1/models').then(function(r){return r.json()}).then(function(data){
+    var models=data.data||[];
+    if(!models.length){
+      status.textContent='No model is loaded. Load a GGUF model in Host → Modules → Local AI, then return here.';
+      return;
+    }
+    localAiModel=models[0].id||'local';
+    status.textContent='Ready · '+localAiModel;
+    input.disabled=false;send.disabled=false;
+    input.focus();
+  }).catch(function(error){status.textContent=error.message||'Could not read the Host AI runtime.'});
+  stop.onclick=function(){if(localAiAbort)localAiAbort.abort()};
+  form.onsubmit=function(event){
+    event.preventDefault();
+    var content=input.value.trim();
+    if(!content||localAiBusy)return;
+    input.value='';
+    sendLocalAiMessage(content,{input:input,send:send,stop:stop,status:status,messages:messages});
+  };
+}
+async function sendLocalAiMessage(content,ui){
+  localAiBusy=true;
+  ui.input.disabled=true;ui.send.disabled=true;ui.stop.hidden=false;
+  localAiMessages.push({role:'user',content:content});
+  renderLocalAiMessage(localAiMessages[localAiMessages.length-1]);
+  var assistant={role:'assistant',content:''};
+  localAiMessages.push(assistant);
+  var output=renderLocalAiMessage(assistant);
+  localAiAbort=new AbortController();
+  ui.status.textContent='Generating on the Host…';
+  try{
+    var response=await api('/v1/chat/completions',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      signal:localAiAbort.signal,
+      body:JSON.stringify({model:localAiModel,messages:localAiMessages.slice(0,-1),max_tokens:512,stream:true})
+    });
+    if(!response.body)throw new Error('This browser does not support streaming responses.');
+    var reader=response.body.getReader(),decoder=new TextDecoder(),buffer='',finished=false;
+    while(!finished){
+      var part=await reader.read();
+      buffer+=decoder.decode(part.value||new Uint8Array(),{stream:!part.done});
+      var lines=buffer.split(/\r?\n/);buffer=lines.pop()||'';
+      for(var i=0;i<lines.length;i++){
+        if(!lines[i].startsWith('data:'))continue;
+        var raw=lines[i].slice(5).trim();
+        if(raw==='[DONE]'){finished=true;break}
+        try{
+          var event=JSON.parse(raw);
+          if(event.error)throw new Error(event.error.message||'Local AI generation failed.');
+          var delta=event.choices&&event.choices[0]&&event.choices[0].delta;
+          if(delta&&delta.content){assistant.content+=delta.content;output.textContent=assistant.content;ui.messages.scrollTop=ui.messages.scrollHeight}
+        }catch(error){if(error instanceof SyntaxError)continue;throw error}
+      }
+      if(part.done)finished=true;
+    }
+    ui.status.textContent='Ready · '+localAiModel;
+  }catch(error){
+    if(error.name==='AbortError')ui.status.textContent='Generation stopped.';
+    else{assistant.content=assistant.content||('Error: '+(error.message||'Local AI generation failed.'));output.textContent=assistant.content;ui.status.textContent='Local AI request failed.'}
+  }finally{
+    localAiBusy=false;localAiAbort=null;ui.input.disabled=false;ui.send.disabled=false;ui.stop.hidden=true;ui.input.focus();
+  }
 }
 function discoverTrackFrom(item){
   return {kind:'discover',videoId:item.videoId,title:item.title||'Unknown track',artist:item.artist||item.subtitle||'Discover',durationText:item.durationText||'',thumbnailUrl:item.thumbnailUrl||''};
