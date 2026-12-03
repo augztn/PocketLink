@@ -964,7 +964,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       if (tunnelWasRunning && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Tunnel stopped because its secret changed. Update TUNNEL_SECRET in Cloudflare, then start the tunnel again.'),
+            content: Text(
+              'Tunnel stopped because its secret changed. Update TUNNEL_SECRET in '
+              'Cloudflare, then start the tunnel again.',
+            ),
             behavior: SnackBarBehavior.floating,
           ),
         );
