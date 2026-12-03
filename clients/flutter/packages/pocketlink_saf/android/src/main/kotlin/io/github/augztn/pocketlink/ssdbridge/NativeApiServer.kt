@@ -401,7 +401,21 @@ internal class NativeApiServer(
         }
         val maxTokens = body.optInt("max_tokens", 256)
         if (maxTokens !in 1..1024) return bad("max_tokens must be between 1 and 1024")
-        return if (body.optBoolean("stream", false)) {
+        val streaming = body.optBoolean("stream", false)
+        NativeDiagnostics.record(
+            level = "INFO",
+            category = "ai",
+            component = "local_ai_chat",
+            message = "Local AI chat request accepted",
+            fields = mapOf(
+                "model" to loadedModel,
+                "message_count" to messages.size,
+                "prompt_characters" to totalCharacters,
+                "max_tokens" to maxTokens,
+                "streaming" to streaming
+            )
+        )
+        return if (streaming) {
             streamAiChat(messages, loadedModel, maxTokens)
         } else {
             completeAiChat(messages, loadedModel, maxTokens)
@@ -425,7 +439,18 @@ internal class NativeApiServer(
                     val delta = JSONObject().put("content", token)
                     writeSse(output, chatChunk(id, created, model, delta, JSONObject.NULL))
                 }
-            ) { _, error ->
+            ) { generated, error ->
+                NativeDiagnostics.record(
+                    level = if (error == null) "INFO" else "ERROR",
+                    category = "ai",
+                    component = "local_ai_chat",
+                    message = if (error == null) "Local AI generation completed" else "Local AI generation failed",
+                    fields = mapOf(
+                        "model" to model,
+                        "output_characters" to (generated?.length ?: 0),
+                        "error_type" to error?.javaClass?.simpleName
+                    )
+                )
                 try {
                     if (error != null) {
                         writeSse(output, JSONObject().put("error", JSONObject()
@@ -443,6 +468,13 @@ internal class NativeApiServer(
                 }
             }
         } catch (error: Exception) {
+            NativeDiagnostics.record(
+                level = "ERROR",
+                category = "ai",
+                component = "local_ai_chat",
+                message = "Local AI streaming response could not start",
+                fields = mapOf("error_type" to error.javaClass.simpleName)
+            )
             runCatching { output.close() }
             runCatching { input.close() }
             return jsonError(Response.Status.INTERNAL_ERROR, error.message ?: "Could not start local AI generation")
