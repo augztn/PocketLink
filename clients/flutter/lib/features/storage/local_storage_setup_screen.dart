@@ -1545,9 +1545,17 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       const SizedBox(height: 18),
       const HostSetupSectionTitle(title: 'Host modules', subtitle: 'Choose a module to configure and manage it independently.'),
       const SizedBox(height: 12),
-      GridView.count(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.92,
-        shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-        children: [
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: GridView.count(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 168,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
           _serviceDestinationCard(icon: Icons.tune_rounded, title: 'Server Setup', subtitle: 'Guided configuration and readiness',
             status: !_statusLoaded ? 'Checking status' : (storageAccessReady && _serverPasswordConfigured && running && apiRunning ? 'Configured' : 'Needs attention'), onTap: () => _selectService(6)),
           _serviceDestinationCard(icon: Icons.folder_shared_outlined, title: 'File Server', subtitle: 'File sharing and client access',
@@ -1563,7 +1571,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             status: _cloudflareStatus['state']?.toString() ?? 'Not connected', onTap: () => _selectService(4)),
           _serviceDestinationCard(icon: Icons.hub_outlined, title: 'MCP Integration', subtitle: 'Pair compatible clients and manage scopes',
             status: _mcpServerEnabled ? 'Enabled' : 'Optional integration', onTap: () => _selectService(5)),
-        ],
+            ],
+          ),
+        ),
       ),
     ];
 
