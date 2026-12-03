@@ -176,7 +176,7 @@ void main() {
       const MaterialApp(home: LocalStorageSetupScreen()),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Modules'));
+    await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Storage'));
     await tester.pumpAndSettle();
@@ -197,87 +197,76 @@ void main() {
     expect(find.text('Choose a folder manually'), findsOneWidget);
   });
 
-  testWidgets('Host navigation uses three destinations and a seven-card Modules dashboard', (tester) async {
-    tester.view.physicalSize = const Size(1200, 4000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Host navigation uses four destinations and a six-card Services dashboard',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        builder: (context, child) => MaterialUiCompatibilityBridge(
-          child: child ?? const SizedBox.shrink(),
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          builder: (context, child) => MaterialUiCompatibilityBridge(
+            child: child ?? const SizedBox.shrink(),
+          ),
+          home: const LocalStorageSetupScreen(),
         ),
-        home: const LocalStorageSetupScreen(),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Overview'), findsOneWidget);
-    expect(find.text('Modules'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Storage'), findsNothing);
-    expect(find.text('Host readiness'), findsOneWidget);
-    expect(find.text('Manage storage'), findsOneWidget);
+      expect(find.text('Overview'), findsOneWidget);
+      expect(find.text('Setup'), findsOneWidget);
+      expect(find.text('Services'), findsOneWidget);
+      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Storage'), findsNothing);
+      expect(find.text('Host readiness'), findsOneWidget);
 
-    await tester.tap(find.text('Modules'));
-    await tester.pumpAndSettle();
-    expect(find.text('Server Setup'), findsOneWidget);
-    await tester.tap(find.text('Server Setup'));
-    await tester.pumpAndSettle();
-    expect(find.text('Storage & Permissions'), findsOneWidget);
-    expect(find.text('Security & Authentication'), findsOneWidget);
-    expect(find.text('Server Control'), findsOneWidget);
-    expect(find.text('Network & Remote Access'), findsOneWidget);
-    expect(find.text('MCP & Integrations'), findsOneWidget);
-    expect(find.text('Server Setup'), findsOneWidget);
+      await tester.tap(find.text('Setup'));
+      await tester.pumpAndSettle();
+      expect(find.text('Storage & Permissions'), findsOneWidget);
+      expect(find.text('Security & Authentication'), findsOneWidget);
+      expect(find.text('Server Control'), findsOneWidget);
+      expect(find.text('Network & Remote Access'), findsOneWidget);
+      expect(find.text('MCP & Integrations'), findsOneWidget);
 
-    // Selecting the active Modules destination must leave the current detail
-    // screen and return to the module directory.
-    await tester.tap(find.text('Modules').last);
-    await tester.pumpAndSettle();
-    expect(find.text('Storage & Permissions'), findsNothing);
-    expect(find.text('Server Setup'), findsOneWidget);
+      await tester.tap(find.text('Services'));
+      await tester.pumpAndSettle();
+      expect(find.text('File Server'), findsOneWidget);
+      expect(find.text('Media Library'), findsOneWidget);
+      expect(find.text('Local AI'), findsOneWidget);
+      expect(find.text('Storage'), findsOneWidget);
+      expect(find.text('Remote Access'), findsOneWidget);
+      expect(find.text('MCP Integration'), findsOneWidget);
 
-    await tester.tap(find.text('Server Setup'));
-    await tester.pumpAndSettle();
-    expect(find.text('Storage & Permissions'), findsOneWidget);
-    await tester.tap(find.text('Security & Authentication'));
-    await tester.pumpAndSettle();
-    expect(find.text('Native server password'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back to Modules'));
-    await tester.pumpAndSettle();
-    expect(find.text('File Server'), findsOneWidget);
-    expect(find.text('Media Library'), findsOneWidget);
-    expect(find.text('Local AI'), findsOneWidget);
-    expect(find.text('Storage'), findsOneWidget);
-    expect(find.text('Remote Access'), findsOneWidget);
-    expect(find.text('MCP Integration'), findsOneWidget);
+      // Re-selecting Services while a detail is open returns to the directory.
+      await tester.tap(find.text('Storage'));
+      await tester.pumpAndSettle();
+      expect(find.text('External Drives'), findsOneWidget);
+      await tester.tap(find.text('Services').last);
+      await tester.pumpAndSettle();
+      expect(find.text('External Drives'), findsNothing);
+      expect(find.text('File Server'), findsOneWidget);
 
-    await tester.tap(find.text('Storage'));
-    await tester.pumpAndSettle();
-    expect(find.text('PocketLink / AI Models'), findsOneWidget);
-    expect(find.text('External Drives'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back to Modules'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Remote Access'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cloudflare remote access'), findsOneWidget);
+      expect(find.text('Permanent Connect'), findsOneWidget);
+      expect(find.text('Quick Connect'), findsOneWidget);
 
-    await tester.tap(find.text('Remote Access'));
-    await tester.pumpAndSettle();
-    expect(find.text('Cloudflare remote access'), findsOneWidget);
-    expect(find.text('Permanent Connect'), findsOneWidget);
-    expect(find.text('Quick Connect'), findsOneWidget);
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('General'), findsOneWidget);
+      expect(find.text('Network & Remote Access'), findsOneWidget);
+      expect(find.text('Diagnostics & Logs'), findsOneWidget);
+      expect(find.text('About PocketLink Host'), findsOneWidget);
+      expect(find.text('Backend bridge token'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-    await tester.tap(find.text('Settings'));
-    await tester.pumpAndSettle();
-    expect(find.text('General'), findsOneWidget);
-    expect(find.text('Network & Remote Access'), findsOneWidget);
-    expect(find.text('Diagnostics & Logs'), findsOneWidget);
-    expect(find.text('About PocketLink Host'), findsOneWidget);
-    expect(find.text('Backend bridge token'), findsNothing);
-  });
-
-  testWidgets('Settings shortcuts open the owning Modules screens', (tester) async {
+  testWidgets('Settings shortcuts open the owning Services screens', (tester) async {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -304,7 +293,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Native server password'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back to Modules'));
+    await tester.tap(find.byTooltip('Back to Services'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
@@ -350,13 +339,13 @@ void main() {
       const MaterialApp(home: LocalStorageSetupScreen()),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Modules'));
+    await tester.tap(find.text('Services'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Local AI'));
     await tester.pumpAndSettle();
 
     final modulesScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey<String>('host-module-detail-2')),
+      of: find.byKey(const PageStorageKey<String>('host-service-detail-2')),
       matching: find.byType(Scrollable),
     ).first;
     await tester.scrollUntilVisible(
@@ -399,7 +388,7 @@ void main() {
     expect(dock, findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
     expect(find.text('Overview'), findsOneWidget);
-    expect(find.text('Modules'), findsOneWidget);
+    expect(find.text('Services'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('Storage'), findsNothing);
     expect(find.text('Network'), findsNothing);
@@ -484,7 +473,7 @@ void main() {
         const MaterialApp(home: LocalStorageSetupScreen()),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Modules'));
+      await tester.tap(find.text('Services'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Media Library'));
       await tester.pumpAndSettle();
@@ -571,7 +560,7 @@ void main() {
         const MaterialApp(home: LocalStorageSetupScreen()),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Modules'));
+      await tester.tap(find.text('Services'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Local AI'));
       await tester.pumpAndSettle();
@@ -651,7 +640,7 @@ void main() {
         const MaterialApp(home: LocalStorageSetupScreen()),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Modules'));
+      await tester.tap(find.text('Services'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Remote Access'));
       await tester.pumpAndSettle();
@@ -711,7 +700,7 @@ void main() {
         const MaterialApp(home: LocalStorageSetupScreen()),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Modules'));
+      await tester.tap(find.text('Services'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('File Server'));
       await tester.pumpAndSettle();
