@@ -319,7 +319,7 @@ void main() {
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Available'), findsOneWidget);
+    expect(find.text('Bridge ready'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
