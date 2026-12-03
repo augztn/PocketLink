@@ -269,7 +269,7 @@ void main() {
     expect(find.text('Ready'), findsOneWidget);
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Storage'));
+    await tester.tap(find.text('Storage Manager'));
     await tester.pumpAndSettle();
 
     // Keep the complete Storage page in the test viewport. The production
@@ -288,7 +288,7 @@ void main() {
     expect(find.text('Choose a folder manually'), findsOneWidget);
   });
 
-  testWidgets('Files & Storage summary reports Host service dependencies',
+  testWidgets('Files & Storage reports bridge readiness independently of Host API',
       (tester) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -319,7 +319,7 @@ void main() {
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Host service unavailable'), findsOneWidget);
+    expect(find.text('Available'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -407,7 +407,7 @@ void main() {
       'discoveredVolumes': <Object?>[],
     });
     await tester.pumpAndSettle();
-    expect(find.text('Unavailable'), findsOneWidget);
+    expect(find.text('Available'), findsOneWidget);
     expect(find.text('Checking'), findsNothing);
   });
 
