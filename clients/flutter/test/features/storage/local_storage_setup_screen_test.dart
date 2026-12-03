@@ -318,6 +318,11 @@ void main() {
   });
 
   testWidgets('module-specific status is loaded only when its detail opens', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     var mediaStatusCalls = 0;
     var remoteStatusCalls = 0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -748,6 +753,11 @@ void main() {
   testWidgets(
     'lifecycle refresh does not clear an in-flight server action',
     (tester) async {
+      tester.view.physicalSize = const Size(1200, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final finishStart = Completer<void>();
       var startFinished = false;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
