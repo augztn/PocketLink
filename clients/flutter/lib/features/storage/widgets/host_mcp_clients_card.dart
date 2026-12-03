@@ -71,7 +71,9 @@ class HostMcpClientsCard extends StatelessWidget {
                 ? 'Enabled · authenticated paired clients can connect'
                 : 'Off by default · pair at least one client before enabling'),
             value: serverEnabled,
-            onChanged: serverBusy || clients.isEmpty ? null : onServerEnabledChanged,
+            onChanged: serverBusy || (clients.isEmpty && !serverEnabled)
+                ? null
+                : onServerEnabledChanged,
           ),
           if (serverBusy) const LinearProgressIndicator(),
           if (serverError != null && serverError!.isNotEmpty)
