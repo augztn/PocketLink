@@ -410,14 +410,14 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 val settings = context.getSharedPreferences("host-ai-runtime", Context.MODE_PRIVATE)
                 result.success(mapOf(
                     "contextSize" to settings.getInt("context_size", 1024),
-                    "threads" to settings.getInt("threads", 2).coerceIn(1, Runtime.getRuntime().availableProcessors().coerceIn(1, 16)),
-                    "maxThreads" to Runtime.getRuntime().availableProcessors().coerceIn(1, 16)
+                    "threads" to settings.getInt("threads", 2).coerceIn(1, Runtime.getRuntime().availableProcessors().coerceIn(1, 8)),
+                    "maxThreads" to Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
                 ))
             }
             "aiRuntimeSaveSettings" -> {
                 val contextSize = call.argument<Number>("contextSize")?.toInt()
                 val threads = call.argument<Number>("threads")?.toInt()
-                val maxThreads = Runtime.getRuntime().availableProcessors().coerceIn(1, 16)
+                val maxThreads = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
                 if (contextSize == null || contextSize !in listOf(512, 1024, 2048, 4096) ||
                     threads == null || threads !in 1..maxThreads) {
                     result.error("INVALID_AI_RUNTIME_SETTINGS", "Choose a supported context length and a CPU thread count within this device's available processors.", null)
@@ -436,7 +436,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             "aiRuntimeLoad" -> {
                 val filename = call.argument<String>("filename").orEmpty()
                 val settings = context.getSharedPreferences("host-ai-runtime", Context.MODE_PRIVATE)
-                val maxThreads = Runtime.getRuntime().availableProcessors().coerceIn(1, 16)
+                val maxThreads = Runtime.getRuntime().availableProcessors().coerceIn(1, 8)
                 val contextSize = call.argument<Number>("contextSize")?.toInt() ?: settings.getInt("context_size", 1024)
                 val threads = call.argument<Number>("threads")?.toInt() ?: settings.getInt("threads", 2).coerceIn(1, maxThreads)
                 if (filename.isBlank()) {
