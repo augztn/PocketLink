@@ -1401,9 +1401,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final detectedVolumeCount = _discoveredVolumes.length;
     final usbStatus = selectedVolumeCount > 0
         ? '$selectedVolumeCount ready'
-        : detectedVolumeCount > 0
-            ? '$detectedVolumeCount detected · access needed'
-            : 'Not connected';
+        : legacySelected
+            ? 'Legacy volume selected'
+            : detectedVolumeCount > 0
+                ? '$detectedVolumeCount detected · access needed'
+                : 'Not connected';
 
     String statusCheckedLabel() {
       final checkedAt = _lastStatusRefreshAt;
@@ -1426,6 +1428,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         bridgeRunning: bridgeRunning,
         internalGranted: internalGranted,
         storageReady: storageAccessReady,
+        removableStorageReady: legacySelected || selectedVolumeCount > 0,
         usbStatus: usbStatus,
         selectedVolumeCount: selectedVolumeCount,
         detectedVolumeCount: detectedVolumeCount,
