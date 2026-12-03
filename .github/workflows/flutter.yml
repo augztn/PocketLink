@@ -953,3 +953,56 @@ jobs:
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
             cd clients/flutter/android && ./gradlew --no-daemon --stacktrace :pocketlink_saf:connectedDebugAndroidTest
+
+  workflow-summary:
+    name: CI result summary
+    if: always()
+    needs:
+      - changes
+      - license-metadata
+      - refresh-pub-dependencies
+      - server-dependencies
+      - pac-rust-tests
+      - analyze
+      - test
+      - linux-appimage
+      - android-apk
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    steps:
+      - name: Publish validation results
+        shell: bash
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          LICENSE: ${{ needs.license-metadata.result }}
+          DEPENDENCIES: ${{ needs.refresh-pub-dependencies.result }}
+          SERVER: ${{ needs.server-dependencies.result }}
+          PAC: ${{ needs.pac-rust-tests.result }}
+          ANALYZE: ${{ needs.analyze.result }}
+          TESTS: ${{ needs.test.result }}
+          LINUX: ${{ needs.linux-appimage.result }}
+          ANDROID: ${{ needs.android-apk.result }}
+        run: |
+          {
+            echo "## PocketLink CI results"
+            echo
+            echo "| Validation | Result |"
+            echo "|---|---|"
+            printf '| Changed-area detection | %s |\n' "$CHANGES"
+            printf '| GPL metadata | %s |\n' "$LICENSE"
+            printf '| Flutter dependency refresh | %s |\n' "$DEPENDENCIES"
+            printf '| Server dependencies | %s |\n' "$SERVER"
+            printf '| PAC Rust checks | %s |\n' "$PAC"
+            printf '| Flutter analysis | %s |\n' "$ANALYZE"
+            printf '| Flutter tests | %s |\n' "$TESTS"
+            printf '| Linux AppImage | %s |\n' "$LINUX"
+            printf '| Android APK and native checks | %s |\n' "$ANDROID"
+            echo
+            echo "_Skipped means the change detector determined that the validation lane was not relevant to this run._"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for result in "$CHANGES" "$LICENSE" "$DEPENDENCIES" "$SERVER" "$PAC" "$ANALYZE" "$TESTS" "$LINUX" "$ANDROID"; do
+            if [[ "$result" == "failure" || "$result" == "cancelled" ]]; then
+              exit 1
+            fi
+          done
