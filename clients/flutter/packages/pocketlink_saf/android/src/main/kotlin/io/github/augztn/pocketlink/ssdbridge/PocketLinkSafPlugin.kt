@@ -1077,6 +1077,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 return true
             }
             channel.invokeMethod("storageChanged", status())
+            channel.invokeMethod("storageSelectionCompleted", null)
         } catch (error: SecurityException) {
             channel.invokeMethod("storageError", error.message ?: "Could not persist storage permission.")
         }

@@ -113,6 +113,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     if (!mounted) return;
     if (call.method == 'storageChanged') {
       await _refresh();
+    } else if (call.method == 'storageSelectionCompleted') {
       if (_waitingForVolumeSelection && mounted) {
         setState(() {
           _waitingForVolumeSelection = false;

@@ -657,6 +657,15 @@ void main() {
     await tester.pump();
     expect(tester.widget<FilledButton>(startButton).onPressed, isNull);
 
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .handlePlatformMessage(
+      channel.name,
+      codec.encodeMethodCall(const MethodCall('storageSelectionCompleted')),
+      (_) {},
+    );
+    await tester.pump();
+    expect(tester.widget<FilledButton>(startButton).onPressed, isNull);
+
     finishStart.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 160));
