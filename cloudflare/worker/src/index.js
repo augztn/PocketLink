@@ -126,7 +126,7 @@ export class PocketLinkRelay {
       (url.pathname === "/" || url.pathname === "/login" || url.pathname === "/health");
     // Reject anonymous API requests before buffering or relaying their bodies.
     // The Android API still verifies the actual Basic credentials.
-    if (!publicShell && !request.headers.has("authorization")) {
+    if (!publicShell && !request.headers.has("authorization") && !request.headers.has("cookie")) {
       const unauthorized = jsonError(401, "PocketLink credentials are required.");
       unauthorized.headers.set("www-authenticate", 'Basic realm="PocketLink"');
       return unauthorized;
