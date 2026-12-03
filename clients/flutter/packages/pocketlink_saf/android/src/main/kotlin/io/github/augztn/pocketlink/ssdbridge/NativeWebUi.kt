@@ -307,6 +307,10 @@ function playCurrentPlayerTrack(){
   if(playerIndex<0||playerIndex>=playerQueue.length)return;
   var generation=++playerResolveGeneration;
   playerTrack=playerQueue[playerIndex];
+  playerLyricLines=[];
+  playerLyricsSynced=false;
+  $('playerLyrics').textContent='';
+  $('playerLyrics').hidden=true;
   $('nowPlayingStatus').textContent=playerTrack.kind==='discover'?'Resolving audio stream…':'';
   playerAudio.pause();
   playerAudio.removeAttribute('src');

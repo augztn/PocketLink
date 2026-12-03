@@ -56,6 +56,8 @@ class NativeApiServerIntegrationTest {
             assertTrue("Browser must expose the Explore destination", browserPage.second.contains("data-view=\"explore\""))
             assertTrue("Browser must expose a persistent music mini-player", browserPage.second.contains("id=\"playerDock\""))
             assertTrue("Browser must expose a dedicated Now Playing screen", browserPage.second.contains("id=\"nowPlayingOverlay\""))
+            assertTrue("Now Playing must expose Discover lyrics", browserPage.second.contains("id=\"loadPlayerLyrics\""))
+            assertTrue("Now Playing must expose radio recommendations", browserPage.second.contains("discoverRadioButton"))
             assertTrue("Browser must expose a dedicated video player", browserPage.second.contains("id=\"videoPlayerModal\""))
             assertTrue("Browser Discover must use the authenticated native API", browserPage.second.contains("/api/discover/home?limit=30&region=IN"))
             assertTrue("Browser Discover audio must use the same-origin authenticated stream proxy", browserPage.second.contains("/api/discover/stream?video_id="))
