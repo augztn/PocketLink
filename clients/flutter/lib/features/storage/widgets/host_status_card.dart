@@ -12,6 +12,7 @@ class HostStatusCard extends StatelessWidget {
     required this.bridgeRunning,
     required this.internalGranted,
     required this.storageReady,
+    required this.removableStorageReady,
     required this.usbStatus,
     required this.selectedVolumeCount,
     required this.detectedVolumeCount,
@@ -29,6 +30,7 @@ class HostStatusCard extends StatelessWidget {
   final bool bridgeRunning;
   final bool internalGranted;
   final bool storageReady;
+  final bool removableStorageReady;
   final String usbStatus;
   final int selectedVolumeCount;
   final int detectedVolumeCount;
@@ -142,8 +144,8 @@ class HostStatusCard extends StatelessWidget {
             HostServiceStatusRow(
               label: 'USB / external drives',
               value: usbStatus,
-              ready: selectedVolumeCount > 0,
-              neutral: detectedVolumeCount == 0,
+              ready: removableStorageReady,
+              neutral: detectedVolumeCount == 0 && !removableStorageReady,
             ),
           ],
           const SizedBox(height: 6),
