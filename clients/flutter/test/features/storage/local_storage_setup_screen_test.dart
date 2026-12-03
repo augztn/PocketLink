@@ -641,6 +641,78 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Local AI deduplicates inventory and tolerates invalid runtime settings', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const modelName = 'SmolLM2-360M-Instruct-Q4_K_M.gguf';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'status':
+          return <String, Object?>{
+            'running': true,
+            'apiRunning': true,
+            'bridgeRunning': true,
+            'internalStorageGranted': true,
+            'backgroundAccessGranted': true,
+            'serverPasswordConfigured': true,
+            'discoveredVolumes': <Object?>[],
+          };
+        case 'token':
+          return 'test-token';
+        case 'getAutoStartOnBoot':
+          return false;
+        case 'aiModelsList':
+          return jsonEncode({
+            'directory': 'PocketLink/AI Models',
+            'items': <Object?>[
+              {'name': modelName, 'size_bytes': 258100000, 'valid_gguf': true},
+              {'name': modelName, 'size_bytes': 258100000, 'valid_gguf': true},
+              {'name': '   ', 'size_bytes': 1, 'valid_gguf': false},
+              {'name': 'notes.txt', 'size_bytes': 10, 'valid_gguf': false},
+            ],
+          });
+        case 'aiRuntimeStatus':
+          return <String, Object?>{'available': true, 'loaded': false};
+        case 'aiRuntimeSettings':
+          // Malformed/stale preferences must not create a release ErrorWidget.
+          return <String, Object?>{
+            'contextSize': 8192,
+            'threads': 64,
+            'maxThreads': 0,
+          };
+        default:
+          return null;
+      }
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(home: LocalStorageSetupScreen()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Local AI'));
+    await tester.pumpAndSettle();
+
+    final scrollable = find.descendant(
+      of: find.byKey(const PageStorageKey<String>('host-module-detail-3')),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(
+      find.text(modelName),
+      240,
+      scrollable: scrollable,
+    );
+
+    expect(find.text(modelName), findsOneWidget);
+    expect(find.text('Internal storage / PocketLink / AI Models'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('curated AI models can be queued on the Host', (tester) async {
     Map<String, dynamic>? queued;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
