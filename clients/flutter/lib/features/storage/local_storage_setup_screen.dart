@@ -1739,6 +1739,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
 
     final setupSections = <Widget>[
+      const SizedBox(height: 18),
+      const HostSetupSectionTitle(
+        title: 'Setup',
+        subtitle: 'Configure required Host access and optional integrations.',
+      ),
+      const SizedBox(height: 12),
       Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(14),
