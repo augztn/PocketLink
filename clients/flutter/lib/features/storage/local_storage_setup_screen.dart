@@ -1275,9 +1275,28 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     );
   }
 
+  String _serviceTitle(int index) => switch (index) {
+        0 => 'File Server',
+        1 => 'Media Library',
+        2 => 'Local AI',
+        3 => 'Storage',
+        4 => 'Remote Access',
+        5 => 'MCP Integration',
+        6 => 'Server Setup',
+        _ => 'Modules',
+      };
+
   void _selectHostSection(int index) {
-    if (_selectedSectionIndex == index) return;
-    setState(() => _selectedSectionIndex = index);
+    if (_selectedSectionIndex == index) {
+      if (index == 1 && _selectedServiceIndex >= 0) {
+        setState(() => _selectedServiceIndex = -1);
+      }
+      return;
+    }
+    setState(() {
+      _selectedSectionIndex = index;
+      if (index != 1) _selectedServiceIndex = -1;
+    });
     _sectionPageController.animateToPage(
       index,
       duration: const Duration(milliseconds: 260),
@@ -1788,7 +1807,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   IconButton(tooltip: 'Back to Modules', onPressed: () => setState(() => _selectedServiceIndex = -1),
                     icon: const Icon(Icons.arrow_back_rounded)),
                   const SizedBox(width: 4),
-                  Text('Modules', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                  Text(_serviceTitle(_selectedServiceIndex), style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
                 ])),
               if (_selectedServiceIndex == 6) ...setupSections
               else ...serviceDetailSections(),
