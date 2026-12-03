@@ -1356,12 +1356,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   }
 
   String _serviceTitle(int index) => switch (index) {
-        0 => 'File Server',
-        1 => 'Media Library',
-        2 => 'Local AI',
-        3 => 'Storage',
-        4 => 'Remote Access',
-        5 => 'MCP Integration',
         0 => 'Server Setup',
         1 => 'File Server',
         2 => 'Media Library',
@@ -2013,8 +2007,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                         icon: Icons.grid_view_outlined,
                         selectedIcon: Icons.grid_view_rounded,
                         label: 'Modules',
-                        selected: _selectedSectionIndex == 2,
-                        onTap: () => _selectHostSection(2),
+                        selected: _selectedSectionIndex == 1,
+                        onTap: () => _selectHostSection(1),
                       ),
                       HostSectionDestination(
                         icon: Icons.settings_outlined,
