@@ -85,7 +85,7 @@ void main() {
 
     await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    expect(find.text('Return to Login'), findsOneWidget);
+    expect(find.text('Return to Client / Home'), findsOneWidget);
     await tester.tap(find.text('Return to Client / Home'));
     expect(returnedHome, isTrue);
   });
@@ -590,7 +590,7 @@ void main() {
 
     await tester.tap(find.byTooltip('More actions'));
     await tester.pumpAndSettle();
-    expect(find.text('Return to Client / Home'), findsOneWidget);
+    expect(find.text('Return to Login'), findsOneWidget);
   });
   testWidgets(
     'Media Library exposes persisted automatic indexing controls',
