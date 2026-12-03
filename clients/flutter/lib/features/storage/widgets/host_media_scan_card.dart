@@ -35,8 +35,16 @@ class HostMediaScanCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final scanState = status['state'];
     const intervalOptions = [15, 30, 60, 120, 240, 360, 720, 1440];
-    final intervalMinutes = (settings['interval_minutes'] as num?)?.toInt() ?? 60;
-    final selectedInterval = intervalOptions.contains(intervalMinutes) ? intervalMinutes : 60;
+    final intervalMinutes =
+        (settings['interval_minutes'] as num?)?.toInt() ?? 60;
+    final selectedInterval = intervalOptions.contains(intervalMinutes)
+        ? intervalMinutes
+        : 60;
+    final automaticSubtitle = !settingsAvailable
+        ? 'Start the Host server to configure automatic indexing'
+        : settings['enabled'] == true
+            ? 'Enabled · every ${settings['interval_minutes'] ?? 60} minutes'
+            : 'Disabled · manual scans only';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -140,11 +148,7 @@ class HostMediaScanCard extends StatelessWidget {
             childrenPadding: const EdgeInsets.only(bottom: 8),
             leading: Icon(Icons.schedule_rounded, color: colors.primary),
             title: const Text('Automatic indexing'),
-            subtitle: !settingsAvailable
-                ? 'Start the Host server to configure automatic indexing'
-                : settings['enabled'] == true
-                    ? 'Enabled · every ${settings['interval_minutes'] ?? 60} minutes'
-                    : 'Disabled · manual scans only',
+            subtitle: automaticSubtitle,
             children: [
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
@@ -180,8 +184,16 @@ class HostMediaScanCard extends StatelessWidget {
                           'scan_on_storage_change': value,
                         }),
               ),
-              Row(children: [
-                Expanded(child: Text('Scan interval', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Scan interval',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 DropdownButton<int>(
                   value: selectedInterval,
                   items: intervalOptions.map((value) {
@@ -205,8 +217,9 @@ class HostMediaScanCard extends StatelessWidget {
                             });
                           }
                         },
-                ),
-              ]),
+                  ),
+                ],
+              ),
               if (settingsBusy) const LinearProgressIndicator(),
             ],
           ),
