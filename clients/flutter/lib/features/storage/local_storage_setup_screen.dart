@@ -1417,9 +1417,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     if (_selectedSectionIndex == index) {
       if (index == 1 && _selectedServiceIndex >= 0) {
         final modulesDirectory = (section: 1, service: -1);
-        if (_hostNavigationHistory.isNotEmpty &&
-            _hostNavigationHistory.last == modulesDirectory) {
-          _hostNavigationHistory.removeLast();
+        final directoryIndex = _hostNavigationHistory.lastIndexOf(modulesDirectory);
+        if (directoryIndex >= 0) {
+          _hostNavigationHistory.removeRange(
+            directoryIndex,
+            _hostNavigationHistory.length,
+          );
         }
         setState(() => _selectedServiceIndex = -1);
       }
