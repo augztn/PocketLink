@@ -418,7 +418,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 val contextSize = call.argument<Number>("contextSize")?.toInt()
                 val threads = call.argument<Number>("threads")?.toInt()
                 val maxThreads = Runtime.getRuntime().availableProcessors().coerceIn(1, 16)
-                if (contextSize == null || contextSize !in listOf(512, 1024, 2048, 4096, 8192) ||
+                if (contextSize == null || contextSize !in listOf(512, 1024, 2048, 4096) ||
                     threads == null || threads !in 1..maxThreads) {
                     result.error("INVALID_AI_RUNTIME_SETTINGS", "Choose a supported context length and a CPU thread count within this device's available processors.", null)
                 } else {
@@ -443,7 +443,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.error("AI_MODEL_REQUIRED", "Select a GGUF model before loading.", null)
                     return
                 }
-                if (contextSize !in listOf(512, 1024, 2048, 4096, 8192) || threads !in 1..maxThreads) {
+                if (contextSize !in listOf(512, 1024, 2048, 4096) || threads !in 1..maxThreads) {
                     result.error("INVALID_AI_RUNTIME_SETTINGS", "Choose a supported context length and a CPU thread count within this device's available processors.", null)
                     return
                 }
