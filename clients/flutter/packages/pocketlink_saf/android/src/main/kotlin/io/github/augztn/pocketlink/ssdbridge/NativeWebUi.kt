@@ -55,9 +55,10 @@ internal object NativeWebUi {
 .explore-card:hover{border-color:var(--accent);background:var(--surface2)}
 .explore-card .explore-icon{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:21px}
 .explore-card strong{display:block;font-size:14px}.explore-card small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
-.discover-shelf{margin:22px 0}.discover-shelf-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.discover-track-card{overflow:hidden}.discover-track-art{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:var(--surface2)}
+.discover-shelf{margin:24px 0}.discover-shelf-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.discover-shelf-head .section-title{margin:0}.discover-play-all{flex:none;min-height:32px;padding:0 11px;border:1px solid var(--line);border-radius:18px;background:var(--surface2);color:var(--text);font-size:11px;font-weight:650}.discover-play-all:hover{border-color:var(--accent);color:var(--accent)}
+.discover-shelf .media-grid{display:flex;gap:13px;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;padding:2px 2px 12px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.discover-track-card{flex:0 0 clamp(158px,19vw,205px);overflow:hidden;scroll-snap-align:start;transition:transform .18s,border-color .18s}.discover-track-card:hover{transform:translateY(-2px);border-color:var(--accent)}.discover-track-art{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:var(--surface2)}
 .discover-track-card .media-card-body{padding:11px}.discover-track-card .media-card-body strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}
+@media(max-width:600px){.discover-shelf .media-grid{gap:10px}.discover-track-card{flex-basis:154px}}
 .player-dock{position:fixed;z-index:45;left:250px;right:18px;bottom:14px;display:flex;align-items:center;gap:14px;padding:10px 13px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 38px #0007;backdrop-filter:blur(18px)}
 .player-dock[hidden]{display:none}.player-main{display:flex;align-items:center;gap:11px;min-width:0;flex:1;border:0;background:transparent;text-align:left;padding:0}
 .player-art{width:46px;height:46px;flex:none;object-fit:cover;border-radius:9px;background:var(--surface2)}.player-info{min-width:0}.player-info strong{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.player-info small{display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -872,8 +873,10 @@ function discoverTrackFrom(item){
   return {kind:'discover',videoId:item.videoId,title:item.title||'Unknown track',artist:item.artist||item.subtitle||'Discover',durationText:item.durationText||'',thumbnailUrl:item.thumbnailUrl||''};
 }
 function renderDiscoverTrackCards(title,tracks){
-  var root=$('discoverContent'),section=node('section','discover-shelf');
-  section.appendChild(sectionTitle(title));
+  var root=$('discoverContent'),section=node('section','discover-shelf'),head=node('div','discover-shelf-head');
+  head.appendChild(sectionTitle(title));
+  if(tracks.length){var playAll=node('button','discover-play-all','Play all');playAll.type='button';playAll.onclick=function(){startPlayerQueue(tracks,0)};head.appendChild(playAll)}
+  section.appendChild(head);
   if(!tracks.length){section.appendChild(emptyBox('No tracks found.'));root.appendChild(section);return}
   var grid=node('div','media-grid');
   tracks.forEach(function(track,index){
@@ -908,8 +911,11 @@ function renderDiscoverHomeFeed(feed,append){
   if(!append)root.textContent='';
   discoverContinuation=feed.continuation||'';
   (feed.shelves||[]).forEach(function(shelf){
-    var section=node('section','discover-shelf'),items=(shelf.items&&shelf.items.length)?shelf.items:(shelf.tracks||[]);
-    section.appendChild(sectionTitle(shelf.title||'Discover'));
+    var section=node('section','discover-shelf'),items=(shelf.items&&shelf.items.length)?shelf.items:(shelf.tracks||[]),head=node('div','discover-shelf-head');
+    head.appendChild(sectionTitle(shelf.title||'Discover'));
+    var playableTracks=items.filter(function(value){return !!value.videoId}).map(discoverTrackFrom);
+    if(playableTracks.length){var playAll=node('button','discover-play-all','Play all');playAll.type='button';playAll.onclick=function(){startPlayerQueue(playableTracks,0)};head.appendChild(playAll)}
+    section.appendChild(head);
     var grid=node('div','media-grid');
     items.forEach(function(item){
       var playable=!!item.videoId,track=playable?discoverTrackFrom(item):null;
@@ -923,9 +929,8 @@ function renderDiscoverHomeFeed(feed,append){
         action.type='button';
         action.onclick=playable
           ? function(){
-              var tracks=items.filter(function(value){return !!value.videoId}).map(discoverTrackFrom);
-              var selected=tracks.findIndex(function(value){return value.videoId===track.videoId});
-              startPlayerQueue(tracks,selected);
+              var selected=playableTracks.findIndex(function(value){return value.videoId===track.videoId});
+              startPlayerQueue(playableTracks,selected);
             }
           : function(){browseDiscoverCollection(item)};
         body.appendChild(action);
