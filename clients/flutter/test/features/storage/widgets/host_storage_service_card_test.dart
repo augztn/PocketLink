@@ -72,6 +72,7 @@ void main() {
       home: Scaffold(
         body: HostStorageServiceCard(
           running: false,
+          statusLoaded: true,
           canStart: true,
           busy: true,
           onStart: () => startCalls++,
@@ -80,5 +81,27 @@ void main() {
       ),
     ));
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+  testWidgets('shows checking state and disables controls before Host status loads', (tester) async {
+    var startCalls = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: HostStorageServiceCard(
+          running: false,
+          statusLoaded: false,
+          canStart: false,
+          busy: false,
+          onStart: () => startCalls++,
+          onStop: () {},
+        ),
+      ),
+    ));
+
+    expect(find.text('Checking'), findsOneWidget);
+    expect(find.text('Checking Host status…'), findsOneWidget);
+    expect(find.text('Stopped'), findsNothing);
+    expect(find.text('Access above before starting'), findsNothing);
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+    expect(startCalls, 0);
+  });
   });
 }
