@@ -63,6 +63,49 @@ void main() {
     await tester.tap(find.text('Open Host'));
     await tester.pumpAndSettle();
     expect(find.text('Host PocketLink'), findsOneWidget);
+    expect(find.text('Return to Login'), findsOneWidget);
+
+    await tester.tap(find.text('Return to Login'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open Host'), findsOneWidget);
+    expect(find.text('Host PocketLink'), findsNothing);
+  });
+
+  testWidgets('embedded Host returns to Client Home through its callback', (tester) async {
+    var returnedHome = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LocalStorageSetupScreen(onHome: () => returnedHome = true),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Return to Client / Home'), findsOneWidget);
+    await tester.tap(find.text('Return to Client / Home'));
+    expect(returnedHome, isTrue);
+  });
+
+  testWidgets('Host back button pops the standalone Host route through Back', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const LocalStorageSetupScreen(),
+                ),
+              ),
+              child: const Text('Open Host'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Host'));
+    await tester.pumpAndSettle();
+    expect(find.text('Host PocketLink'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
