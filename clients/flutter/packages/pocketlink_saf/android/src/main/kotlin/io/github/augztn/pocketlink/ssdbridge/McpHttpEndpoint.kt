@@ -70,9 +70,10 @@ internal class McpHttpEndpoint(
             if (origin == "null") return false
             return runCatching {
                 val uri = URI(origin)
+                val host = uri.host?.removeSurrounding("[", "]")?.lowercase()
                 uri.scheme.equals("http", ignoreCase = true) &&
                     uri.userInfo == null &&
-                    uri.host?.lowercase() in setOf("localhost", "127.0.0.1", "::1") &&
+                    host in setOf("localhost", "127.0.0.1", "::1") &&
                     uri.rawPath.isNullOrEmpty() &&
                     uri.rawQuery == null &&
                     uri.rawFragment == null
