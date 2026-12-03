@@ -214,7 +214,7 @@ function q(value){return encodeURIComponent(value||'')}
 function queryPath(path){return '?path='+q(path)}
 function endpoint(base,path,volume){var params=[];if(volume&&volume!=='internal')params.push('volume='+q(volume));params.push('path='+q(path));return base+'?'+params.join('&')}
 function activeVolume(){return volumes.find(function(v){return v.id===currentVolume})}
-function showLogin(message){stopPlayer(true);closeVideoPlayer();closeNowPlaying();if(localAiAbort)localAiAbort.abort();localAiAbort=null;localAiBusy=false;localAiMessages=[];appView.hidden=true;loginView.style.display='grid';$('loginError').textContent=message||'';$('password').value='';if(downloadRefreshTimer){clearInterval(downloadRefreshTimer);downloadRefreshTimer=null}releaseMediaUrls()}
+function showLogin(message){transferTasks.forEach(function(task){if(task.xhr)task.xhr.abort()});transferTasks=[];stopPlayer(true);closeVideoPlayer();closeNowPlaying();if(localAiAbort)localAiAbort.abort();localAiAbort=null;localAiBusy=false;localAiMessages=[];appView.hidden=true;loginView.style.display='grid';$('loginError').textContent=message||'';$('password').value='';if(downloadRefreshTimer){clearInterval(downloadRefreshTimer);downloadRefreshTimer=null}releaseMediaUrls()}
 function showApp(){$('password').value='';loginView.style.display='none';appView.hidden=false;loadVolumes().then(loadFiles).catch(showError)}
 function setStatus(message,type){$('status').textContent=message||'';$('status').className='status'+(type?' '+type:'')}
 function showError(e){setStatus(e&&e.message?e.message:String(e),'error')}
@@ -234,13 +234,105 @@ function showStreamPreview(name,url,mime){$('previewTitle').textContent=name;var
 function closePreview(){$('previewModal').classList.remove('open');$('previewBody').querySelectorAll('audio,video,iframe,img').forEach(function(el){if(el.tagName==='AUDIO'||el.tagName==='VIDEO'){el.pause();el.removeAttribute('src');el.load()}else el.removeAttribute('src')});$('previewBody').textContent=''}
 function manageItem(item){var action=prompt('Enter R to rename or D to delete "'+item.name+'".');if(!action)return;if(action.toLowerCase()==='r'){var newName=prompt('New name',item.name);if(!newName||newName===item.name)return;var body={path:filePath(item.name),new_name:newName};var url;if(currentVolume==='internal')url='/api/files/rename';else{url='/api/storage/rename';body.volume=currentVolume}api(url,{method:currentVolume==='internal'?'PATCH':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(){browserEvent('file_mutation_completed');loadFiles()}).catch(function(e){browserEvent('file_mutation_failed');showError(e)})}else if(action.toLowerCase()==='d'){if(!confirm('Delete '+item.name+'?'))return;var url=currentVolume==='internal'?'/api/files/item'+queryPath(filePath(item.name)):endpoint('/api/storage/item',filePath(item.name),currentVolume);api(url,{method:'DELETE'}).then(function(){browserEvent('file_mutation_completed');loadFiles()}).catch(function(e){browserEvent('file_mutation_failed');showError(e)})}}
 function createFolder(){var name=prompt('New folder name');if(!name)return;var body={path:currentPath,name:name},url='/api/files/mkdir';if(currentVolume!=='internal'){body.volume=currentVolume;url='/api/storage/mkdir'}api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(){browserEvent('folder_created');loadFiles()}).catch(showError)}
-function uploadOne(file){return new Promise(function(resolve,reject){var form=new FormData();form.append('file',file,file.name);var url=currentVolume==='internal'?'/api/files/upload'+queryPath(currentPath):endpoint('/api/storage/upload',currentPath,currentVolume);var xhr=new XMLHttpRequest();xhr.open('POST',url,true);if(credential)xhr.setRequestHeader('Authorization','Basic '+credential);xhr.upload.onprogress=function(e){if(e.lengthComputable)setStatus('Uploading '+file.name+' · '+Math.round(e.loaded*100/e.total)+'%')};xhr.onload=function(){if(xhr.status>=200&&xhr.status<300){resolve();return}if(xhr.status===401){credential=null;showLogin('Your session expired. Sign in again.')}var detail='Upload failed';try{detail=JSON.parse(xhr.responseText).detail||detail}catch(e){}reject(new Error(detail))};xhr.onerror=function(){reject(new Error('Upload connection failed'))};xhr.onabort=function(){reject(new Error('Upload was interrupted'))};xhr.send(form)})}function uploadFiles(files){var selected=Array.from(files||[]);if(!selected.length)return;browserEvent('file_upload_started');var queue=Promise.resolve();selected.forEach(function(file){queue=queue.then(function(){return uploadOne(file)})});queue.then(function(){browserEvent('file_upload_completed');setStatus(selected.length+' file(s) uploaded','success');loadFiles()}).catch(function(error){browserEvent('file_upload_failed');showError(error)})}
+function updateTransferTaskUi(task){
+  var status=$('transfer-status-'+task.id),meta=$('transfer-meta-'+task.id),fill=$('transfer-progress-'+task.id);
+  if(status)status.textContent=task.status;
+  if(meta)meta.textContent=(task.total?formatSize(task.loaded)+' / '+formatSize(task.total):formatSize(task.loaded))+(task.error?' · '+task.error:'');
+  if(fill)fill.style.width=(task.total?Math.min(100,task.loaded*100/task.total):(task.status==='completed'?100:0))+'%';
+}
+function renderBrowserTransferList(){
+  var root=$('browserTransferList');if(!root)return;
+  root.textContent='';
+  if(!transferTasks.length){root.appendChild(emptyBox('No browser uploads in this session yet. Upload files from Files to see live progress here.'));return}
+  transferTasks.forEach(function(task){
+    var row=node('article','card job-card'),head=node('div','job-head');
+    head.appendChild(node('strong','',task.name));
+    head.appendChild(node('span','pill',task.status));
+    head.lastChild.id='transfer-status-'+task.id;
+    row.appendChild(head);
+    var meta=node('div','job-meta',task.total?formatSize(task.loaded)+' / '+formatSize(task.total):formatSize(task.loaded));
+    meta.id='transfer-meta-'+task.id;row.appendChild(meta);
+    var progress=node('div','progress-track'),fill=node('span');
+    fill.id='transfer-progress-'+task.id;
+    fill.style.width=(task.total?Math.min(100,task.loaded*100/task.total):(task.status==='completed'?100:0))+'%';
+    progress.appendChild(fill);row.appendChild(progress);
+    if(task.status==='queued'||task.status==='uploading'){
+      var actions=node('div','job-actions'),cancel=node('button','btn quiet','Cancel');
+      cancel.type='button';cancel.onclick=function(){cancelTransferTask(task.id)};
+      actions.appendChild(cancel);row.appendChild(actions);
+    }
+    root.appendChild(row);
+  });
+}
+function cancelTransferTask(id){
+  var task=transferTasks.find(function(value){return value.id===id});
+  if(!task||task.status==='completed'||task.status==='failed'||task.status==='cancelled')return;
+  task.cancelled=true;
+  if(task.xhr){task.xhr.abort();return}
+  task.status='cancelled';
+  updateTransferTaskUi(task);
+}
+function uploadOne(file,task){
+  return new Promise(function(resolve,reject){
+    if(task.cancelled){task.status='cancelled';updateTransferTaskUi(task);resolve();return}
+    task.status='uploading';
+    task.total=file.size||0;
+    updateTransferTaskUi(task);
+    var form=new FormData();form.append('file',file,file.name);
+    var url=currentVolume==='internal'?'/api/files/upload'+queryPath(currentPath):endpoint('/api/storage/upload',currentPath,currentVolume);
+    var xhr=new XMLHttpRequest();task.xhr=xhr;
+    xhr.open('POST',url,true);
+    if(credential)xhr.setRequestHeader('Authorization','Basic '+credential);
+    xhr.upload.onprogress=function(event){
+      if(event.lengthComputable){task.loaded=event.loaded;task.total=event.total}
+      updateTransferTaskUi(task);
+      if(currentView==='transfers'&&!$('transfer-status-'+task.id))renderBrowserTransferList();
+    };
+    xhr.onload=function(){
+      task.xhr=null;
+      if(xhr.status>=200&&xhr.status<300){
+        task.status='completed';task.loaded=task.total||file.size||0;task.error=null;
+        updateTransferTaskUi(task);resolve();return;
+      }
+      if(xhr.status===401){credential=null;showLogin('Your session expired. Sign in again.')}
+      var detail='Upload failed';
+      try{detail=JSON.parse(xhr.responseText).detail||detail}catch(error){}
+      task.status='failed';task.error=detail;updateTransferTaskUi(task);
+      reject(new Error(detail));
+    };
+    xhr.onerror=function(){task.xhr=null;task.status='failed';task.error='Upload connection failed';updateTransferTaskUi(task);reject(new Error(task.error))};
+    xhr.onabort=function(){task.xhr=null;task.status='cancelled';task.error=null;updateTransferTaskUi(task);reject(new Error('Upload was cancelled'))};
+    xhr.send(form);
+  });
+}
+function uploadFiles(files){
+  var selected=Array.from(files||[]);if(!selected.length)return;
+  browserEvent('file_upload_started');
+  var tasks=selected.map(function(file){
+    var task={id:'upload-'+(++transferTaskSequence),name:file.name,file:file,status:'queued',loaded:0,total:file.size||0,xhr:null,cancelled:false,error:null};
+    transferTasks.unshift(task);return task;
+  });
+  renderBrowserTransferList();
+  var queue=Promise.resolve();
+  tasks.forEach(function(task){queue=queue.then(function(){return uploadOne(task.file,task)})});
+  queue.then(function(){
+    browserEvent('file_upload_completed');
+    setStatus(selected.length+' file(s) uploaded','success');
+    loadFiles();
+    if(currentView==='transfers')renderBrowserTransferList();
+  }).catch(function(error){
+    tasks.filter(function(task){return task.status==='queued'}).forEach(function(task){task.status='cancelled';task.error='Not started after an earlier upload failed';updateTransferTaskUi(task)});
+    browserEvent('file_upload_failed');
+    showError(error);
+    if(currentView==='transfers')renderBrowserTransferList();
+  });
+}
 function formatSize(n){if(!n)return '0 B';var units=['B','KB','MB','GB','TB'],i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return n.toFixed(i?1:0)+' '+units[i]}
 function formatDate(value){if(!value)return '—';var d=new Date(value);return isNaN(d.getTime())?'—':d.toLocaleDateString()}
 function fileIcon(name){var ext=name.split('.').pop().toLowerCase();if(['jpg','jpeg','png','gif','webp'].includes(ext))return '▧';if(['mp3','m4a','ogg','wav','flac'].includes(ext))return '♫';if(['mp4','mkv','webm','mov'].includes(ext))return '▶';if(ext==='pdf')return 'PDF';return '▤'}
 function refresh(){loadVolumes().then(loadFiles).catch(showError)}
 
-var currentView='home',pageRequest=0,downloadRefreshTimer=null,mediaObjectUrls=[];
+var currentView='home',pageRequest=0,downloadRefreshTimer=null,mediaObjectUrls=[];var transferTasks=[],transferTaskSequence=0;
 function browserEvent(name){api('/api/diagnostics/browser',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:name})}).catch(function(){});}
 function node(tag,cls,text){var el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
 function metric(label,value,note){var card=node('div','card metric-card');card.appendChild(node('small','',label));card.appendChild(node('strong','',value));card.appendChild(node('span','',note||''));return card}
@@ -468,6 +560,10 @@ function switchView(view){
     setPageHeading('URL downloads','Manage files fetched directly by your PocketLink host.',false);
     renderDownloads();
     downloadRefreshTimer=setInterval(function(){if(currentView==='downloads')renderDownloads(true)},5000);
+  }else if(view==='transfers'){
+    setPageHeading('Transfers','Track browser uploads and host-side URL download jobs.',false);
+    renderTransfers();
+    downloadRefreshTimer=setInterval(function(){if(currentView==='transfers')renderHostTransferJobs()},5000);
   }else if(view==='host'){
     setPageHeading('Host status','Read-only device, storage and index information.',false);
     renderHostStatus();
@@ -609,9 +705,10 @@ function playIndexedMedia(item,view,card){
   card.insertBefore(image,card.firstChild);
 }
 function renderExplore(){
-  var root=$('dynamicView'),toolbar=node('div','feature-toolbar'),download=node('button','btn','Download manager'),drives=node('button','btn','Drives & storage'),scan=node('button','btn primary','Scan all libraries'),status=node('span','status');
-  download.type='button';drives.type='button';scan.type='button';
+  var root=$('dynamicView'),toolbar=node('div','feature-toolbar'),download=node('button','btn','Download manager'),transfers=node('button','btn','Transfers'),drives=node('button','btn','Drives & storage'),scan=node('button','btn primary','Scan all libraries'),status=node('span','status');
+  download.type='button';transfers.type='button';drives.type='button';scan.type='button';
   download.onclick=function(){switchView('downloads')};
+  transfers.onclick=function(){switchView('transfers')};
   drives.onclick=function(){switchView('files')};
   scan.onclick=function(){
     scan.disabled=true;scan.textContent='Starting scan…';
@@ -621,7 +718,7 @@ function renderExplore(){
     }).catch(function(error){status.textContent=error.message||'Could not start the library scan.'})
       .finally(function(){scan.disabled=false});
   };
-  toolbar.appendChild(download);toolbar.appendChild(drives);toolbar.appendChild(scan);
+  toolbar.appendChild(download);toolbar.appendChild(transfers);toolbar.appendChild(drives);toolbar.appendChild(scan);
   root.textContent='';
   root.appendChild(node('p','muted-copy','Choose a PocketLink library or tool. These destinations use the same Host APIs as the Flutter app where browser support is available.'));
   root.appendChild(toolbar);root.appendChild(status);
@@ -910,6 +1007,58 @@ if(items.length===pageSize){more.hidden=false;more.disabled=false;more.textConte
 more.onclick=loadNext;loadNext();
 }
 function renderDownloads(silent){var root=$('dynamicView');if(!silent)root.textContent='';if(!silent){var toolbar=node('div','feature-toolbar'),input=node('input'),add=node('button','btn primary','Add URL download');input.type='url';input.placeholder='https://example.com/file.zip';add.onclick=function(){if(!input.value.trim())return;api('/api/downloads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:input.value.trim()})}).then(function(){browserEvent('url_download_added');input.value='';renderDownloads()}).catch(showError)};toolbar.appendChild(input);toolbar.appendChild(add);root.appendChild(toolbar);root.appendChild(sectionTitle('Download queue'))}api('/api/downloads').then(function(r){return r.json()}).then(function(data){if(currentView!=='downloads')return;var old=root.querySelector('.job-list');if(old)old.remove();var list=node('div','job-list');(data.items||[]).forEach(function(job){var card=node('article','card job-card'),head=node('div','job-head');head.appendChild(node('strong','',job.file_name));head.appendChild(node('span','pill',job.status));card.appendChild(head);card.appendChild(node('div','job-meta',(job.destination_path||'Waiting for destination')+' · '+formatSize(job.downloaded_bytes||0)+(job.total_bytes?' / '+formatSize(job.total_bytes):'')));var progress=node('div','progress-track'),fill=node('span');fill.style.width=job.total_bytes?Math.min(100,job.downloaded_bytes*100/job.total_bytes)+'%':(job.status==='completed'?'100%':'0%');progress.appendChild(fill);card.appendChild(progress);var actions=node('div','job-actions');[['Pause','pause'],['Resume','resume'],['Cancel','cancel'],['Remove','remove']].forEach(function(pair){var b=node('button','btn quiet',pair[0]);b.onclick=function(){var url='/api/downloads/'+q(job.id);if(pair[1]==='remove'){api(url,{method:'DELETE'}).then(function(){browserEvent('url_download_action');renderDownloads()}).catch(showError)}else api(url+'/'+pair[1],{method:'POST'}).then(function(){browserEvent('url_download_action');renderDownloads()}).catch(showError)};actions.appendChild(b)});card.appendChild(actions);if(job.error)card.appendChild(node('div','status error',job.error));list.appendChild(card)});if(!list.children.length)list.appendChild(emptyBox('No URL downloads yet. Add a URL above to let the host fetch it.'));root.appendChild(list)}).catch(function(e){if(currentView==='downloads')showError(e)})}
+function renderHostTransferJobs(){
+  var root=$('hostTransferList');if(!root)return;
+  api('/api/downloads').then(function(r){return r.json()}).then(function(data){
+    if(currentView!=='transfers')return;
+    root.textContent='';
+    (data.items||[]).forEach(function(job){
+      var card=node('article','card job-card'),head=node('div','job-head');
+      head.appendChild(node('strong','',job.file_name));
+      head.appendChild(node('span','pill',job.status));
+      card.appendChild(head);
+      card.appendChild(node('div','job-meta',(job.destination_path||'Waiting for destination')+' · '+formatSize(job.downloaded_bytes||0)+(job.total_bytes?' / '+formatSize(job.total_bytes):'')));
+      var progress=node('div','progress-track'),fill=node('span');
+      fill.style.width=job.total_bytes?Math.min(100,job.downloaded_bytes*100/job.total_bytes)+'%':(job.status==='completed'?'100%':'0%');
+      progress.appendChild(fill);card.appendChild(progress);
+      var actions=node('div','job-actions');
+      [['Pause','pause'],['Resume','resume'],['Cancel','cancel'],['Remove','remove']].forEach(function(pair){
+        var button=node('button','btn quiet',pair[0]);
+        button.type='button';
+        button.onclick=function(){
+          var url='/api/downloads/'+q(job.id);
+          if(pair[1]==='remove')api(url,{method:'DELETE'}).then(renderHostTransferJobs).catch(showError);
+          else api(url+'/'+pair[1],{method:'POST'}).then(renderHostTransferJobs).catch(showError);
+        };
+        actions.appendChild(button);
+      });
+      card.appendChild(actions);
+      if(job.error)card.appendChild(node('div','status error',job.error));
+      root.appendChild(card);
+    });
+    if(!root.children.length)root.appendChild(emptyBox('No host URL downloads yet. Add a URL in Download manager.'));
+  }).catch(function(error){if(currentView==='transfers')root.textContent=error.message||'Could not load host transfers.'});
+}
+function renderTransfers(){
+  var root=$('dynamicView'),toolbar=node('div','feature-toolbar'),refresh=node('button','btn','Refresh'),clear=node('button','btn','Clear finished'),downloads=node('button','btn','Download manager');
+  refresh.type='button';clear.type='button';downloads.type='button';
+  refresh.onclick=function(){renderBrowserTransferList();renderHostTransferJobs()};
+  clear.onclick=function(){
+    transferTasks=transferTasks.filter(function(task){return !['completed','failed','cancelled'].includes(task.status)});
+    renderBrowserTransferList();
+  };
+  downloads.onclick=function(){switchView('downloads')};
+  toolbar.appendChild(refresh);toolbar.appendChild(clear);toolbar.appendChild(downloads);
+  root.textContent='';
+  root.appendChild(node('p','muted-copy','Browser uploads are tracked in this tab. Host URL downloads are managed by PocketLink and remain available across browser sessions.'));
+  root.appendChild(toolbar);
+  root.appendChild(sectionTitle('Browser uploads'));
+  var uploads=node('div','job-list');uploads.id='browserTransferList';root.appendChild(uploads);
+  root.appendChild(sectionTitle('Host URL downloads'));
+  var hostJobs=node('div','job-list');hostJobs.id='hostTransferList';root.appendChild(hostJobs);
+  renderBrowserTransferList();
+  renderHostTransferJobs();
+}
 function renderHostStatus(){var root=$('dynamicView'),grid=node('div','workspace-grid');root.appendChild(grid);var panels=node('div','workspace-grid');root.appendChild(panels);var scan=node('button','btn primary','Scan media and files');scan.onclick=function(){scan.disabled=true;browserEvent('index_scan_requested');api('/api/index/scan',{method:'POST'}).then(function(){renderHostStatus()}).catch(showError).finally(function(){scan.disabled=false})};var refresh=node('button','btn','Refresh status');refresh.onclick=function(){switchView('host')};var actions=node('div','feature-toolbar');actions.appendChild(scan);actions.appendChild(refresh);root.appendChild(actions);Promise.all([api('/api/system/telemetry').then(function(r){return r.json()}),api('/api/storage/volumes').then(function(r){return r.json()}),api('/api/index/status').then(function(r){return r.json()})]).then(function(values){var t=values[0],v=values[1].items||[],ix=values[2],d=t.device||{},cpu=t.cpu||{},mem=t.memory||{},storage=t.storage||{},bat=t.battery||{};[['Device',d.manufacturer+' '+d.model],['Android',d.android_version+' (API '+d.sdk+')'],['CPU',cpu.model||'Unavailable'],['CPU usage',cpu.usage_percent==null?cpu.usage_status:Math.round(cpu.usage_percent)+'%'],['Memory',mem.usage_percent==null?'Unavailable':Math.round(mem.usage_percent)+'% used'],['Internal storage',storage.available_bytes==null?'Unavailable':formatSize(storage.available_bytes)+' free'],['Battery',bat.percent==null?'Unavailable':bat.percent+'% · '+bat.status],['Index',ix.state||'Unknown'],['Indexed files',String(ix.file_count||ix.files_count||0)],['Last successful scan',ix.last_successful_at?new Date(ix.last_successful_at).toLocaleString():'Not reported']].forEach(function(x){grid.appendChild(metric(x[0],x[1]||'Unavailable',''))});var panel=node('section','card host-panel');panel.appendChild(node('h2','','Storage volumes'));v.forEach(function(vol){var row=node('div','kv');row.appendChild(node('strong','',vol.name));row.appendChild(node('span','',!vol.available?'Unavailable':vol.writable?'Writable':'Read only'));panel.appendChild(row)});if(!v.length)panel.appendChild(node('p','muted-copy','No removable volumes are currently available.'));panels.appendChild(panel);var ixPanel=node('section','card host-panel');ixPanel.appendChild(node('h2','','Media index'));ixPanel.appendChild(node('p','muted-copy',(ix.state||'unknown')+' · '+(ix.current_source||'No active scan')));ixPanel.appendChild(node('p','muted-copy','A scan runs on the host and can take time on large storage volumes.'));panels.appendChild(ixPanel)}).catch(showError)}
 
 
