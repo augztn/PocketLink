@@ -150,4 +150,5 @@ Before merging a structural change, verify:
 ## 9. Related documentation
 
 - [Native Android API contract](API_CONTRACT.md)
+- [Host control centre navigation and readiness](HOST_CONTROL_CENTER.md)
 - [Repository README](../README.md)
