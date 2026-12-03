@@ -439,8 +439,8 @@ internal class MediaIndexScanner(
                 scanned = true
             )
         } catch (_: SecurityException) {
-            // Record the attempt to avoid forcing a full rescan on every launch.
-            EmbeddedMusicMetadata(null, null, null, null, true)
+            // The SAF grant may be restored later; keep this metadata retryable.
+            EmbeddedMusicMetadata(null, null, null, null, false)
         } catch (_: Exception) {
             // Unsupported or malformed audio is a completed metadata attempt;
             // file indexing remains successful and the filename fallback is used.
