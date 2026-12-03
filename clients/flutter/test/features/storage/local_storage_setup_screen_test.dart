@@ -314,7 +314,7 @@ void main() {
     await tester.tap(find.text('Local AI'));
     await tester.pumpAndSettle();
 
-    final servicesScrollable = find.descendant(
+    final modulesScrollable = find.descendant(
       of: find.byKey(const PageStorageKey<String>('host-modules')),
       matching: find.byType(Scrollable),
     ).first;
