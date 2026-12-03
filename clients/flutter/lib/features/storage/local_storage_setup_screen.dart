@@ -1747,7 +1747,17 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 icon: Icons.folder_shared_outlined,
                 title: 'File Server',
                 subtitle: 'File sharing and client access',
-                status: running ? 'Running' : 'Stopped',
+                status: !_serverPasswordConfigured
+                    ? 'Password required'
+                    : !storageAccessReady
+                        ? 'Storage access needed'
+                        : !running
+                            ? 'Stopped'
+                            : !apiRunning
+                                ? 'API unavailable'
+                                : !bridgeRunning
+                                    ? 'File bridge unavailable'
+                                    : 'Available',
                 onTap: () => _selectService(1),
               ),
               _serviceDestinationCard(
