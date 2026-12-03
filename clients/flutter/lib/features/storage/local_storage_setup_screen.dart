@@ -142,9 +142,39 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Future<void> _refreshAiRuntime() async {
     try {
       final status = await _channel.invokeMapMethod<String, dynamic>('aiRuntimeStatus');
-      if (mounted) setState(() => _aiRuntime = status ?? const {});
+      final settings = await _channel.invokeMapMethod<String, dynamic>('aiRuntimeSettings');
+      if (!mounted) return;
+      setState(() {
+        _aiRuntime = status ?? const {};
+        if (settings != null) {
+          _aiContextSize = (settings['contextSize'] as num?)?.toInt() ?? _aiContextSize;
+          _aiThreads = (settings['threads'] as num?)?.toInt() ?? _aiThreads;
+        }
+      });
     } on PlatformException catch (error) {
       if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not read the Host AI runtime status.');
+    }
+  }
+
+  Future<void> _saveAiRuntimeSettings({int? contextSize, int? threads}) async {
+    final nextContextSize = contextSize ?? _aiContextSize;
+    final nextThreads = threads ?? _aiThreads;
+    if (_aiModelsBusy) return;
+    setState(() { _aiModelsBusy = true; _aiModelsError = null; });
+    try {
+      final saved = await _channel.invokeMapMethod<String, dynamic>('aiRuntimeSaveSettings', {
+        'contextSize': nextContextSize,
+        'threads': nextThreads,
+      });
+      if (!mounted || saved == null) return;
+      setState(() {
+        _aiContextSize = (saved['contextSize'] as num?)?.toInt() ?? nextContextSize;
+        _aiThreads = (saved['threads'] as num?)?.toInt() ?? nextThreads;
+      });
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not save Local AI runtime settings.');
+    } finally {
+      if (mounted) setState(() => _aiModelsBusy = false);
     }
   }
 
@@ -1478,8 +1508,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             onRefresh: _refreshAiModels, onImport: _importAiModel, onDownload: _downloadAiModel,
             onDownloadCatalog: _downloadCatalogAiModel, onExport: _exportAiModel, onLoad: _loadAiModel, onUnload: _unloadAiModel,
             contextSize: _aiContextSize, threads: _aiThreads, maxThreads: Platform.numberOfProcessors.clamp(1, 16).toInt(),
-            onContextSizeChanged: (value) => setState(() => _aiContextSize = value),
-            onThreadsChanged: (value) => setState(() => _aiThreads = value)),
+            onContextSizeChanged: (value) => unawaited(_saveAiRuntimeSettings(contextSize: value)),
+            onThreadsChanged: (value) => unawaited(_saveAiRuntimeSettings(threads: value))),
         ];
         case 3: return [
           const SizedBox(height: 18),
