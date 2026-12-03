@@ -217,7 +217,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
         await _saveSettings();
       } else {
         await _storage.write(key: _hostModelKey, value: _modelController.text.trim());
-        if (mounted) setState(() => _status = 'Connected to PocketLink Host');
+        if (mounted) setState(() => _status = 'Ready · ${_modelController.text.trim()}');
       }
       AppLogger.event('local_ai.models_discovered', category: 'ai',
           component: 'local_ai_chat', fields: {'model_count': models.length});
@@ -669,7 +669,7 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
           ),
           const SizedBox(height: 8),
           Text(_usesHost
-              ? 'Using the connected Host session. Load a GGUF model from Host → Services before chatting.'
+              ? 'Using the connected Host session. Load a GGUF model from Host → Modules → Local AI before chatting.'
               : 'PocketLink Host runs its loaded GGUF model locally. Other compatible providers can be connected when their API server is enabled. This chat does not execute PocketLink MCP tools.',
               style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
         ],
@@ -701,11 +701,59 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
             Text('Connect to a model running on this device or on your PocketLink Host. Messages go to the configured endpoint; Host-managed inference stays on the Host.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceVariant)),
+            if (_modelController.text.trim().isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text('TRY A PROMPT', style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  letterSpacing: 1.0,
+                  fontWeight: FontWeight.w700,
+                )),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ActionChip(
+                    avatar: const Icon(Icons.lightbulb_outline_rounded, size: 16),
+                    label: const Text('Explain a concept'),
+                    onPressed: _sending ? null : () {
+                      _messageController.text = 'Explain a difficult concept in simple terms, with an example.';
+                      _sendMessage();
+                    },
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.summarize_outlined, size: 16),
+                    label: const Text('Summarize text'),
+                    onPressed: _sending ? null : () {
+                      _messageController.text = 'Help me summarize the following text: ';
+                      _messageController.selection = TextSelection.collapsed(
+                        offset: _messageController.text.length,
+                      );
+                      FocusScope.of(context).requestFocus(FocusNode());
+                    },
+                  ),
+                  ActionChip(
+                    avatar: const Icon(Icons.edit_note_rounded, size: 16),
+                    label: const Text('Help me write'),
+                    onPressed: _sending ? null : () {
+                      _messageController.text = 'Help me draft and improve this: ';
+                      _messageController.selection = TextSelection.collapsed(
+                        offset: _messageController.text.length,
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
             TextButton.icon(
               onPressed: () => setState(() => _showSettings = true),
-              icon: const Icon(Icons.link_rounded),
-              label: const Text('Configure provider'),
+              icon: const Icon(Icons.tune_rounded),
+              label: const Text('Provider settings'),
             ),
           ],
         ),
