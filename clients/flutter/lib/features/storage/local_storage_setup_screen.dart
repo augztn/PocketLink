@@ -1870,8 +1870,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 fileServerStatus: !_statusLoaded
                     ? 'Checking'
                     : bridgeRunning
-                        ? 'Available'
-                        : 'Unavailable',
+                        ? 'Bridge ready'
+                        : 'Bridge unavailable',
                 mediaStatus: _scanningMedia ? 'Indexing' : 'Manage index',
                 storageStatus: !_statusLoaded
                     ? 'Checking'
