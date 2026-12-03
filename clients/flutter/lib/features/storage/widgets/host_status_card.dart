@@ -43,6 +43,7 @@ class HostStatusCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final servicesReady = running && apiRunning && bridgeRunning;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -68,14 +69,13 @@ class HostStatusCard extends StatelessWidget {
                     ? 'Checking'
                     : !serverPasswordConfigured || !storageReady
                         ? 'Needs setup'
-                        : !running || !apiRunning || !bridgeRunning
+                        : !servicesReady
                             ? 'Stopped'
                             : 'Ready',
                 granted: statusLoaded &&
                     serverPasswordConfigured &&
                     storageReady &&
-                    running &&
-                    apiRunning,
+                    servicesReady,
               ),
               const SizedBox(width: 2),
               IconButton(
@@ -100,7 +100,9 @@ class HostStatusCard extends StatelessWidget {
                         ? 'Grant internal storage access or select an approved removable volume to make host files available.'
                         : !running || !apiRunning
                             ? 'Configuration is present; start the host service to accept connections.'
-                            : 'Required host services and access checks are ready.',
+                            : !bridgeRunning
+                                ? 'The Android storage bridge is not running. Refresh host status or restart the host service.'
+                                : 'Required host services and access checks are ready.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
