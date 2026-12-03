@@ -1274,7 +1274,28 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         icon: Icons.public_rounded,
         title: 'Remote access and connection',
         subtitle: 'Open tunnel configuration, connection mode and tunnel status.',
-        onTap: () { _selectHostSection(2); _selectService(4); },
+        onTap: () {
+          _selectHostSection(1);
+          _selectService(4);
+        },
+      ),
+    ];
+    final securitySettingsSections = <Widget>[
+      const SizedBox(height: 24),
+      const HostSetupSectionTitle(
+        title: 'Security & Access',
+        subtitle: 'Manage Host authentication without duplicating its service controls.',
+      ),
+      const SizedBox(height: 10),
+      _hostSettingsLinkCard(
+        context,
+        icon: Icons.shield_outlined,
+        title: 'Server authentication',
+        subtitle: 'Set or update the Host password in Services → Server Setup.',
+        onTap: () {
+          _selectHostSection(1);
+          _selectService(6);
+        },
       ),
     ];
     final supportSettingsSections = <Widget>[
@@ -1643,6 +1664,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           sectionList(layoutContext, 'host-settings', [
             ...settingsSections,
             ...networkSettingsSections,
+            ...securitySettingsSections,
             ...supportSettingsSections,
             ...feedbackSections,
           ]),
@@ -1667,9 +1689,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   child: Row(
                     children: [
                       HostSectionDestination(
-                        icon: Icons.dashboard_outlined,
-                        selectedIcon: Icons.dashboard_rounded,
-                        label: 'Overview',
+                        icon: Icons.home_outlined,
+                        selectedIcon: Icons.home_rounded,
+                        label: 'Home',
                         selected: _selectedSectionIndex == 0,
                         onTap: () => _selectHostSection(0),
                       ),
