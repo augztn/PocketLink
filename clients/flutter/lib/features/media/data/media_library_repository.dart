@@ -97,6 +97,7 @@ class MediaLibraryRepository {
 
       offset += page.items.length;
       if (page.items.length < _pageSize ||
+          (page.totalCount != null && offset >= page.totalCount!) ||
           (stopAfterFirstPageWhileScanning && page.status.isScanning)) {
         break;
       }
