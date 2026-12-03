@@ -322,24 +322,31 @@ function uploadFiles(files){
     transferTasks.unshift(task);return task;
   });
   while(transferTasks.length>80){
-    var oldestFinished=transferTasks.findIndex(function(task){return ['completed','failed','cancelled'].includes(task.status)});
+    var oldestFinished=-1;
+    for(var i=transferTasks.length-1;i>=0;i--){
+      if(['completed','failed','cancelled'].includes(transferTasks[i].status)){oldestFinished=i;break}
+    }
     if(oldestFinished<0)break;
     transferTasks.splice(oldestFinished,1);
   }
   renderBrowserTransferList();
   var queue=Promise.resolve();
   tasks.forEach(function(task){queue=queue.then(function(){return uploadOne(task.file,task)})});
-  queue.then(function(){
-    browserEvent('file_upload_completed');
-    setStatus(selected.length+' file(s) uploaded','success');
-    loadFiles();
+  function finishQueue(error){
+    tasks.filter(function(task){return task.status==='queued'}).forEach(function(task){
+      task.status='cancelled';task.file=null;task.error='Not started after an earlier upload stopped';updateTransferTaskUi(task);
+    });
+    var completed=tasks.filter(function(task){return task.status==='completed'}).length;
+    var cancelled=tasks.filter(function(task){return task.status==='cancelled'}).length;
+    var failed=tasks.filter(function(task){return task.status==='failed'}).length;
+    if(failed){browserEvent('file_upload_failed');showError(error||new Error('One or more uploads failed'))}
+    else browserEvent('file_upload_completed');
+    var summary=completed+' uploaded'+(cancelled?' · '+cancelled+' cancelled':'')+(failed?' · '+failed+' failed':'');
+    setStatus(summary,failed?'error':'success');
+    if(completed)loadFiles();
     if(currentView==='transfers')renderBrowserTransferList();
-  }).catch(function(error){
-    tasks.filter(function(task){return task.status==='queued'}).forEach(function(task){task.status='cancelled';task.file=null;task.error='Not started after an earlier upload failed';updateTransferTaskUi(task)});
-    browserEvent('file_upload_failed');
-    showError(error);
-    if(currentView==='transfers')renderBrowserTransferList();
-  });
+  }
+  queue.then(function(){finishQueue(null)}).catch(finishQueue);
 }
 function formatSize(n){if(!n)return '0 B';var units=['B','KB','MB','GB','TB'],i=0;while(n>=1024&&i<units.length-1){n/=1024;i++}return n.toFixed(i?1:0)+' '+units[i]}
 function formatDate(value){if(!value)return '—';var d=new Date(value);return isNaN(d.getTime())?'—':d.toLocaleDateString()}
@@ -1085,6 +1092,7 @@ function renderTransfers(){
 function applyWebTheme(theme){
   var selected=theme==='light'?'light':'dark';
   document.documentElement.dataset.theme=selected;
+  var control=$('web-setting-appearance');if(control)control.value=selected;
   try{localStorage.setItem('pocketlink-web-theme',selected)}catch(error){}
 }
 function webPreferencesKey(){return 'pocketlink.web.preferences.'+location.host}
