@@ -41,7 +41,79 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Determine which validation lanes are relevant to this revision. Manual,
+  # scheduled and release runs deliberately execute the complete CI matrix.
+  changes:
+    name: Detect changed project areas
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      flutter: ${{ steps.filter.outputs.flutter }}
+      pac: ${{ steps.filter.outputs.pac }}
+      server: ${{ steps.filter.outputs.server }}
+      legal: ${{ steps.filter.outputs.legal }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - id: filter
+        name: Classify changed files
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+          WORKFLOW_PATH: .github/workflows/flutter.yml
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != "push" && "$EVENT_NAME" != "pull_request" ]]; then
+            changed="__all__"
+          elif [[ "$EVENT_NAME" == "pull_request" ]]; then
+            changed="$(git diff --name-only "$PR_BASE_SHA" "$HEAD_SHA")"
+          elif [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" == "0000000000000000000000000000000000000000" ]]; then
+            changed="__all__"
+          else
+            changed="$(git diff --name-only "$BEFORE_SHA" "$HEAD_SHA")"
+          fi
+
+          if [[ "$changed" == "__all__" || "$changed" == *"$WORKFLOW_PATH"* ]]; then
+            echo "flutter=true" >> "$GITHUB_OUTPUT"
+            echo "pac=true" >> "$GITHUB_OUTPUT"
+            echo "server=true" >> "$GITHUB_OUTPUT"
+            echo "legal=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          python3 - "$GITHUB_OUTPUT" <<'PY'
+          import sys
+          from pathlib import PurePosixPath
+
+          paths = [line.strip() for line in """$changed""".splitlines() if line.strip()]
+          flutter = any(path.startswith("clients/flutter/") for path in paths)
+          pac = any(path.startswith("clients/flutter/packages/pac_engine/") for path in paths)
+          server = any(path.startswith("server/") for path in paths)
+          legal = any(
+              path.startswith(("docs/", ".github/scripts/"))
+              or path in {"LICENSE", "README.md", "THIRD_PARTY_NOTICES.md"}
+              for path in paths
+          )
+          with open(sys.argv[1], "a", encoding="utf-8") as output:
+              for key, value in {
+                  "flutter": flutter,
+                  "pac": pac,
+                  "server": server,
+                  "legal": legal,
+              }.items():
+                  output.write(f"{key}={str(value).lower()}\n")
+          print(f"Changed paths: {len(paths)}")
+          print(f"Flutter={flutter}, PAC={pac}, server={server}, legal={legal}")
+          PY
+
   license-metadata:
+    needs: changes
+    if: needs.changes.outputs.legal == 'true'
     name: Validate GPL project metadata and legal notices
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -54,7 +126,8 @@ jobs:
 
   refresh-pub-dependencies:
     name: Refresh and validate Flutter dependencies
-    if: (github.ref == 'refs/heads/testing-ground' || github.ref == 'refs/heads/feature/cloudflare-implementation') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: changes
+    if: needs.changes.outputs.flutter == 'true' && (github.ref == 'refs/heads/testing-ground' || github.ref == 'refs/heads/feature/cloudflare-implementation') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-26.04
     timeout-minutes: 35
     permissions:
@@ -91,6 +164,8 @@ jobs:
           git push origin HEAD:testing-ground
 
   server-dependencies:
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     name: Validate server Python dependencies (Python ${{ matrix.python-version }})
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -124,6 +199,8 @@ jobs:
           PY
 
   pac-rust-tests:
+    needs: changes
+    if: needs.changes.outputs.pac == 'true'
     name: PAC Rust Checks
     runs-on: ubuntu-26.04
     timeout-minutes: 20
@@ -218,8 +295,8 @@ jobs:
         run: cargo ndk -t arm64-v8a -P 30 check
 
   analyze:
-    needs: refresh-pub-dependencies
-    if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
+    needs: [changes, refresh-pub-dependencies]
+    if: always() && needs.changes.outputs.flutter == 'true' && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Flutter Code Analysis
     runs-on: ubuntu-26.04
     timeout-minutes: 20
@@ -259,8 +336,8 @@ jobs:
       - run: flutter analyze --no-fatal-infos
 
   test:
-    needs: refresh-pub-dependencies
-    if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
+    needs: [changes, refresh-pub-dependencies]
+    if: always() && needs.changes.outputs.flutter == 'true' && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Flutter Tests (shard ${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-26.04
     timeout-minutes: 25
@@ -284,8 +361,8 @@ jobs:
         run: flutter test --total-shards=3 --shard-index=${{ matrix.shard }} --reporter=expanded
 
   linux-appimage:
-    needs: refresh-pub-dependencies
-    if: always() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v')) && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
+    needs: [changes, refresh-pub-dependencies]
+    if: always() && needs.changes.outputs.flutter == 'true' && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v')) && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Linux AppImage Build
     runs-on: ubuntu-26.04
     timeout-minutes: 45
@@ -373,8 +450,8 @@ jobs:
           retention-days: 14
 
   android-apk:
-    needs: refresh-pub-dependencies
-    if: always() && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
+    needs: [changes, refresh-pub-dependencies]
+    if: always() && needs.changes.outputs.flutter == 'true' && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Android APK Build
     runs-on: ubuntu-26.04
     timeout-minutes: 60
