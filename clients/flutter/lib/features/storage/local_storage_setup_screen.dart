@@ -1637,7 +1637,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ),
       ExpansionTile(
         key: const PageStorageKey<String>('host-setup-storage-permissions'),
-        leading: const Icon(Icons.hard_drive_rounded),
+        leading: const Icon(Icons.storage_rounded),
         title: const Text('Storage & Permissions'),
         subtitle: Text(!_statusLoaded ? 'Checking Android access'
             : storageAccessReady ? 'Storage location and required access are ready'
@@ -1842,7 +1842,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                         label: 'Settings',
                         selected: _selectedSectionIndex == 2,
                         onTap: () => _selectHostSection(2),
-                      ),
                       ),
                     ],
                   ),
