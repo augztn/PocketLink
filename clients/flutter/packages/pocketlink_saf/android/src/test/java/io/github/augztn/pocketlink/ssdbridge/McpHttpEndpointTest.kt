@@ -66,6 +66,7 @@ class McpHttpEndpointTest {
     @Test fun rejectsMalformedAndOversizedBodies() {
         val (endpoint, token) = endpoint()
         assertEquals(400, endpoint.handle(token, "{").statusCode)
+        assertEquals(400, endpoint.handle(token, " ").statusCode)
         assertEquals(413, endpoint.handle(token, " ".repeat(McpHttpEndpoint.MAX_REQUEST_CHARS + 1)).statusCode)
     }
 
@@ -74,6 +75,7 @@ class McpHttpEndpointTest {
         assertEquals(403, endpoint.handle(token, "{}", originHeader = "https://attacker.example").statusCode)
         assertEquals(403, endpoint.handle(token, "{}", originHeader = "null").statusCode)
         assertEquals(200, endpoint.handle(token, "{}", originHeader = "http://localhost:8000").statusCode)
+        assertEquals(200, endpoint.handle(token, "{}", originHeader = "http://[::1]").statusCode)
     }
 
     @Test fun rejectsUnsupportedProtocolHeader() {
