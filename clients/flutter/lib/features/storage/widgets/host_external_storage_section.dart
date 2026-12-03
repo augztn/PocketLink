@@ -7,6 +7,7 @@ import 'storage_volume_tile.dart';
 class HostExternalStorageSection extends StatelessWidget {
   const HostExternalStorageSection({
     required this.volumes,
+    required this.statusLoaded,
     required this.selectedVolumeCount,
     required this.detectedVolumeCount,
     required this.busy,
@@ -18,6 +19,7 @@ class HostExternalStorageSection extends StatelessWidget {
   });
 
   final List<Map<String, dynamic>> volumes;
+  final bool statusLoaded;
   final int selectedVolumeCount;
   final int detectedVolumeCount;
   final bool busy;
@@ -63,18 +65,22 @@ class HostExternalStorageSection extends StatelessWidget {
           child: StoragePermissionRow(
             icon: Icons.usb_rounded,
             title: 'USB folder access',
-            description: selectedVolumeCount > 0
-                ? '$selectedVolumeCount drive permission(s) saved'
-                : volumes.isEmpty
-                    ? 'Connect a drive or choose a folder manually'
-                    : '$detectedVolumeCount drive(s) detected · approve access to use',
-            status: selectedVolumeCount > 0
-                ? 'Granted'
-                : volumes.isEmpty
-                    ? 'Not connected'
-                    : 'Needs approval',
-            granted: selectedVolumeCount > 0,
-            neutral: volumes.isEmpty,
+            description: !statusLoaded
+                ? 'Checking connected SD cards and USB drives'
+                : selectedVolumeCount > 0
+                    ? '$selectedVolumeCount drive permission(s) saved'
+                    : volumes.isEmpty
+                        ? 'Connect a drive or choose a folder manually'
+                        : '$detectedVolumeCount drive(s) detected · approve access to use',
+            status: !statusLoaded
+                ? 'Checking'
+                : selectedVolumeCount > 0
+                    ? 'Granted'
+                    : volumes.isEmpty
+                        ? 'Not connected'
+                        : 'Needs approval',
+            granted: statusLoaded && selectedVolumeCount > 0,
+            neutral: !statusLoaded || volumes.isEmpty,
             onTap: null,
           ),
         ),
@@ -91,16 +97,18 @@ class HostExternalStorageSection extends StatelessWidget {
               children: [
                 Icon(Icons.usb_rounded, size: 34, color: colors.onSurfaceVariant),
                 const SizedBox(height: 10),
-                Text('No removable drive detected', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text(statusLoaded ? 'No removable drive detected' : 'Checking connected storage', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
                 Text(
-                  'Connect or reconnect your USB drive. You can also choose its folder manually.',
+                  statusLoaded
+                      ? 'Connect or reconnect your USB drive. You can also choose its folder manually.'
+                      : 'Reading connected SD cards and USB drives.',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
                 ),
                 const SizedBox(height: 14),
                 OutlinedButton.icon(
-                  onPressed: busy ? null : onChooseFolder,
+                  onPressed: busy || !statusLoaded ? null : onChooseFolder,
                   icon: const Icon(Icons.folder_open_rounded, size: 18),
                   label: const Text('Choose storage folder'),
                 ),
