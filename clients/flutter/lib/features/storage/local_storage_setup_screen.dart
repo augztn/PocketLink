@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
 
 import 'package:flutter/modules.dart';
 import 'package:material_ui/material_ui.dart';
@@ -77,7 +76,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   };
   bool _mediaIndexSettingsBusy = false;
   int _aiContextSize = 1024;
-  int _aiThreads = Platform.numberOfProcessors > 1 ? 2 : 1;
+  int _aiThreads = 1;
+  int _aiMaxThreads = 1;
   List<Map<String, dynamic>> _discoveredVolumes = const [];
   List<Map<String, dynamic>> _aiModels = const [];
   bool _aiModelInventoryLoaded = false;
@@ -160,6 +160,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               (settings['contextSize'] as num?)?.toInt() ?? _aiContextSize;
           _aiThreads =
               (settings['threads'] as num?)?.toInt() ?? _aiThreads;
+          _aiMaxThreads =
+              (settings['maxThreads'] as num?)?.toInt() ?? _aiMaxThreads;
         }
       });
     } on PlatformException catch (error) {
@@ -188,6 +190,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         _aiContextSize =
             (saved['contextSize'] as num?)?.toInt() ?? nextContextSize;
         _aiThreads = (saved['threads'] as num?)?.toInt() ?? nextThreads;
+        _aiMaxThreads =
+            (saved['maxThreads'] as num?)?.toInt() ?? _aiMaxThreads;
       });
     } on PlatformException catch (error) {
       if (mounted) setState(() => _aiModelsError = error.message ?? 'Could not save Local AI runtime settings.');
@@ -1554,7 +1558,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             onDownloadCatalog: _downloadCatalogAiModel, onExport: _exportAiModel, onLoad: _loadAiModel, onUnload: _unloadAiModel,
             contextSize: _aiContextSize,
             threads: _aiThreads,
-            maxThreads: Platform.numberOfProcessors.clamp(1, 16).toInt(),
+            maxThreads: _aiMaxThreads,
             onContextSizeChanged: (value) =>
                 unawaited(_saveAiRuntimeSettings(contextSize: value)),
             onThreadsChanged: (value) =>
