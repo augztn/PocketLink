@@ -13,6 +13,9 @@ void main() {
           completedAt: '20/11/2026 · 10:30 AM',
           busy: false,
           onScan: () {},
+          settings: const {'enabled': true, 'interval_minutes': 60, 'scan_on_startup': true, 'scan_on_storage_change': true},
+          settingsBusy: false,
+          onSettingsChanged: (_) {},
         ),
       ),
     ));
@@ -34,6 +37,12 @@ void main() {
           completedAt: null,
           busy: false,
           onScan: () => scanCalls++,
+          settings: const {'enabled': true, 'interval_minutes': 60, 'scan_on_startup': true, 'scan_on_storage_change': true},
+          settingsBusy: false,
+          onSettingsChanged: (_) {},
+          settings: const {'enabled': true, 'interval_minutes': 60, 'scan_on_startup': true, 'scan_on_storage_change': true},
+          settingsBusy: false,
+          onSettingsChanged: (_) {},
         ),
       ),
     ));
