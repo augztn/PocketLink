@@ -201,6 +201,37 @@ void main() {
       }
     });
 
+    test('uses the host result count to avoid requesting an unnecessary page', () async {
+      final firstPage = _page(List.generate(
+        500,
+        (index) => _indexedFile(
+          name: 'track_$index.mp3',
+          path: 'Music/track_$index.mp3',
+        ),
+      ));
+      firstPage['total_count'] = 500;
+      final adapter = _MediaPageAdapter([firstPage]);
+      final api = ServerApi(
+        baseUrl: 'http://127.0.0.1:8000',
+        username: 'admin',
+        password: 'secret',
+        httpClientAdapter: adapter,
+      );
+
+      try {
+        final result = await MediaLibraryRepository(
+          api: api,
+          type: MediaLibraryType.music,
+        ).readIndexedMedia();
+
+        expect(result.items, hasLength(500));
+        expect(adapter.requests, hasLength(1));
+        expect(adapter.requests.single.path, '/api/index/media');
+      } finally {
+        api.close(force: true);
+      }
+    });
+
     test('returns the first indexed snapshot while the host scan is running', () async {
       final firstPage = _page(List.generate(
         500,
@@ -346,7 +377,7 @@ void main() {
         expect(result.items.single.artist, 'M83');
         expect(adapter.requests, hasLength(1));
         expect(adapter.requests.single.path, '/api/index/media');
-        expect(adapter.requests.first.queryParameters['q'], '');
+        expect(adapter.requests.first.queryParameters['q'], 'midnight city');
       } finally {
         api.close(force: true);
       }
