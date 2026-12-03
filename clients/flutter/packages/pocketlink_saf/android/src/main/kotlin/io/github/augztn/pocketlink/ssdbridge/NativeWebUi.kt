@@ -319,13 +319,8 @@ function playCurrentPlayerTrack(){
     });
   }
   if(playerTrack.kind==='discover'){
-    var url='/api/discover/resolve?video_id='+q(playerTrack.videoId)+'&quality=best_available&resolver_profile=automatic&region=IN';
-    api(url).then(function(r){return r.json()}).then(function(stream){
-      if(generation!==playerResolveGeneration)return;
-      startSource(stream.url);
-    }).catch(function(error){
-      if(generation===playerResolveGeneration)$('nowPlayingStatus').textContent=error.message||'Could not resolve this Discover track.';
-    });
+    var url='/api/discover/stream?video_id='+q(playerTrack.videoId)+'&quality=best_available&resolver_profile=automatic&region=IN';
+    startSource(url);
   }else{
     try{startSource(indexedUrl(playerTrack))}catch(error){$('nowPlayingStatus').textContent=error.message||'Could not open this audio file.'}
   }

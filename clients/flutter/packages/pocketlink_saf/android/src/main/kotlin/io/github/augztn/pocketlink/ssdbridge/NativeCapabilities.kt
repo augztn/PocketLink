@@ -120,6 +120,7 @@ internal object NativeCapabilities {
                 "GET /api/discover/moods/browse",
                 "GET /api/discover/radio",
                 "GET /api/discover/resolve",
+                "GET /api/discover/stream",
                 "GET /api/discover/lyrics"
             ),
             note = "Uses the native bounded NewPipe and alternate player resolvers. Stream URLs are temporary and browser codec support remains client-dependent."

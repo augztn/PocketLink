@@ -823,6 +823,28 @@ internal class NativeApiServer(
         return DiscoverAwaitResult(payload = payload.get())
     }
 
+    private fun executeDiscoverStreamRequest(
+        initialRequest: okhttp3.Request
+    ): okhttp3.Response? {
+        var request = initialRequest
+        repeat(6) {
+            val host = request.url.host.lowercase()
+            if (request.url.scheme != "https" ||
+                (host != "googlevideo.com" && !host.endsWith(".googlevideo.com"))
+            ) {
+                return null
+            }
+            val response = discoverStreamClient.newCall(request).execute()
+            if (response.code !in 300..399) return response
+            val location = response.header("Location")
+            val nextUrl = location?.let { request.url.resolve(it) }
+            response.close()
+            if (nextUrl == null) return null
+            request = request.newBuilder().url(nextUrl).build()
+        }
+        return null
+    }
+
     private fun serveDiscoverStream(session: IHTTPSession, query: Map<String, String>): Response {
         val region = query["region"].orEmpty().ifBlank { "IN" }
         val outcome = awaitDiscoverPayload { result ->
@@ -852,8 +874,8 @@ internal class NativeApiServer(
 
     private val discoverStreamClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         okhttp3.OkHttpClient.Builder()
-            .followRedirects(true)
-            .followSslRedirects(true)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(45, TimeUnit.SECONDS)
             .build()
@@ -877,10 +899,10 @@ internal class NativeApiServer(
             }
             .build()
         val upstream = try {
-            discoverStreamClient.newCall(request).execute()
+            executeDiscoverStreamRequest(request)
         } catch (_: Exception) {
-            return jsonError(Response.Status.INTERNAL_ERROR, "Could not retrieve the Discover audio stream")
-        }
+            null
+        } ?: return jsonError(Response.Status.INTERNAL_ERROR, "Could not retrieve the Discover audio stream")
         val finalHost = upstream.request.url.host.lowercase()
         if (finalHost != "googlevideo.com" && !finalHost.endsWith(".googlevideo.com")) {
             upstream.close()
