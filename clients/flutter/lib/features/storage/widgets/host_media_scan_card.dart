@@ -161,7 +161,7 @@ class HostMediaScanCard extends StatelessWidget {
                 DropdownButton<int>(
                   value: ((settings['interval_minutes'] as num?)?.toInt() ?? 60).clamp(15, 1440),
                   items: const [15, 30, 60, 120, 240, 360, 720, 1440]
-                      .map((value) => DropdownMenuItem<int>(value: value, child: Text(value < 60 ? '$value min' : value % 60 == 0 ? '${value ~/ 60} hr' : '$value min'))
+                      .map((value) => DropdownMenuItem<int>(value: value, child: Text(value < 60 ? '$value min' : value % 60 == 0 ? '${value ~/ 60} hr' : '$value min')))
                       .toList(),
                   onChanged: settingsBusy || settings['enabled'] != true
                       ? null
