@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1475,7 +1476,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           const SizedBox(height: 10),
           HostAiModelManagerCard(models: _aiModels, runtime: _aiRuntime, busy: _aiModelsBusy, error: _aiModelsError,
             onRefresh: _refreshAiModels, onImport: _importAiModel, onDownload: _downloadAiModel,
-            onDownloadCatalog: _downloadCatalogAiModel, onExport: _exportAiModel, onLoad: _loadAiModel, onUnload: _unloadAiModel),
+            onDownloadCatalog: _downloadCatalogAiModel, onExport: _exportAiModel, onLoad: _loadAiModel, onUnload: _unloadAiModel,
+            contextSize: _aiContextSize, threads: _aiThreads, maxThreads: Platform.numberOfProcessors.clamp(1, 16),
+            onContextSizeChanged: (value) => setState(() => _aiContextSize = value),
+            onThreadsChanged: (value) => setState(() => _aiThreads = value)),
         ];
         case 3: return [
           const SizedBox(height: 18),
