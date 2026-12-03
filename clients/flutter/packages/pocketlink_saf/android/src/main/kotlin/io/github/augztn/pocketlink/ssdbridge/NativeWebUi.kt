@@ -1079,9 +1079,10 @@ function applyWebTheme(theme){
   document.documentElement.dataset.theme=selected;
   try{localStorage.setItem('pocketlink-web-theme',selected)}catch(error){}
 }
+function webPreferencesKey(){return 'pocketlink.web.preferences.'+location.host}
 function loadWebPreferences(){
   try{
-    var saved=JSON.parse(localStorage.getItem('pocketlink-web-preferences')||'{}');
+    var saved=JSON.parse(localStorage.getItem(webPreferencesKey())||'{}');
     if(saved&&typeof saved==='object'){
       if(typeof saved.discoverRegion==='string'&&/^[A-Z]{2}$/.test(saved.discoverRegion))webPreferences.discoverRegion=saved.discoverRegion;
       if(Number.isFinite(saved.playerVolume))webPreferences.playerVolume=Math.max(0,Math.min(1,saved.playerVolume));
@@ -1092,13 +1093,14 @@ function loadWebPreferences(){
   playerAudio.volume=webPreferences.playerVolume;
 }
 function saveWebPreferences(){
-  try{localStorage.setItem('pocketlink-web-preferences',JSON.stringify(webPreferences))}catch(error){}
+  try{localStorage.setItem(webPreferencesKey(),JSON.stringify(webPreferences))}catch(error){}
 }
 function renderWebSettings(){
   var root=$('dynamicView'),grid=node('div','web-settings-grid'),status=node('div','status');
   function setting(title,description,control){
-    var card=node('section','card web-setting');
-    card.appendChild(node('label','',title));
+    var card=node('section','card web-setting'),id='web-setting-'+title.toLowerCase().replace(/[^a-z0-9]+/g,'-'),label=node('label','',title);
+    control.id=id;label.htmlFor=id;
+    card.appendChild(label);
     card.appendChild(node('small','',description));
     card.appendChild(control);
     grid.appendChild(card);
@@ -1129,7 +1131,7 @@ function renderWebSettings(){
   var actions=node('div','feature-toolbar'),clear=node('button','btn','Clear browser favourites'),reset=node('button','btn danger','Reset web preferences');
   clear.type='button';reset.type='button';
   clear.onclick=function(){
-    try{for(var i=localStorage.length-1;i>=0;i--){var key=localStorage.key(i);if(key&&key.indexOf('pocketlink.mediaFavorites.')===0)localStorage.removeItem(key)}}catch(error){}
+    try{var prefix='pocketlink.web.favorites.'+location.host+'.';for(var i=localStorage.length-1;i>=0;i--){var key=localStorage.key(i);if(key&&key.indexOf(prefix)===0)localStorage.removeItem(key)}}catch(error){}
     mediaFavoriteMemory={};status.textContent='Browser media favourites cleared.';
   };
   reset.onclick=function(){
