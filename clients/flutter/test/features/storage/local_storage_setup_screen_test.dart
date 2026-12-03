@@ -420,7 +420,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final modulesScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey<String>('host-module-detail-2')),
+      of: find.byKey(const PageStorageKey<String>('host-module-detail-3')),
       matching: find.byType(Scrollable),
     ).first;
     await tester.scrollUntilVisible(

@@ -5,21 +5,21 @@
 
 ## Navigation
 
-The Host uses four persistent destinations:
+The Host has three persistent destinations, in this order:
 
 1. **Overview** — Host lifecycle, readiness, connection summary, quick actions and diagnostics guidance.
-2. **Setup** — Guided configuration for storage permissions, authentication, server startup, optional remote access and MCP integration.
-3. **Services** — A compact two-column directory of independently managed Host capabilities.
-4. **Settings** — General behavior, security shortcuts, network shortcuts, diagnostics and About.
+2. **Modules** — A two-column directory of seven independently managed Host modules.
+3. **Settings** — Host-wide preferences, shortcuts to the owning modules, diagnostics and About.
 
-Setup remains a first-class destination. It is not a service card and does not replace the dedicated service management screens.
+Setup is the first module detail view: **Modules → Server Setup**. It is not a separate bottom-navigation destination.
 
-## Services directory
+## Modules directory
 
-The Services destination contains six cards:
+The Modules destination contains seven cards:
 
-| Service | Responsibility |
+| Module | Responsibility |
 | --- | --- |
+| Server Setup | Guided first-run configuration, storage readiness, authentication and server control |
 | File Server | Start/stop the Host file server and review availability |
 | Media Library | Indexing controls and media-index status |
 | Local AI | GGUF inventory, model operations and inference runtime |
@@ -27,7 +27,19 @@ The Services destination contains six cards:
 | Remote Access | Cloudflare tunnel and private-network access |
 | MCP Integration | MCP server, compatible client pairing and access management |
 
-Selecting a card opens its dedicated detail view. Advanced configuration and operational controls stay on that detail view rather than expanding the directory into a long page.
+Selecting a card opens its dedicated detail view. Advanced configuration and operational controls stay on that detail view rather than expanding the directory into a long page. The directory and each detail view retain independent scroll positions.
+
+## Server Setup
+
+Server Setup contains the guided setup categories:
+
+- **Storage & Permissions:** Android storage permissions, background-activity guidance and a shortcut to Modules → Storage.
+- **Security & Authentication:** native server password setup and update.
+- **Server Control:** existing Host start/stop controls.
+- **Network & Remote Access:** shortcut to Modules → Remote Access.
+- **MCP & Integrations:** shortcut to Modules → MCP Integration.
+
+Configuration remains owned by its operational module; shortcuts do not create duplicate controls.
 
 ## Readiness semantics
 
@@ -44,18 +56,18 @@ Remote access and MCP are optional. Their absence must not prevent local Host re
 
 ## Refresh behavior
 
-The Overview refreshes core Host status and the configuration needed for its readiness display. Service-specific data is loaded when the corresponding detail screen is opened:
+The Overview refreshes core Host status and the configuration needed for its readiness display. Service-specific data is loaded when the corresponding module detail opens:
 - Media Library status and indexing preferences.
 - Local AI model inventory and runtime state.
 - Remote Access configuration and tunnel status.
 - MCP clients and MCP server state.
 
-This avoids initializing every service workflow when the user only opens Overview. Explicit refresh actions remain available within service details where implemented.
+This avoids initializing every service workflow when the user only opens Overview. Explicit refresh actions remain available within module details where implemented.
 
 ## UI constraints
 
 - Preserve PocketLink's AMOLED-first theme and existing typography/color tokens.
-- Use a two-column Services grid with consistent card geometry.
-- Keep the primary navigation limited to the four destinations above.
-- Preserve all existing service actions and platform-channel contracts.
+- Use a two-column Modules grid with consistent card geometry.
+- Keep the primary navigation limited to Overview, Modules and Settings.
+- Preserve all existing module actions and platform-channel contracts.
 - Do not add placeholder controls or imply that optional integrations are required.
