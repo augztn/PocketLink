@@ -410,7 +410,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 val settings = context.getSharedPreferences("host-ai-runtime", Context.MODE_PRIVATE)
                 result.success(mapOf(
                     "contextSize" to settings.getInt("context_size", 1024),
-                    "threads" to settings.getInt("threads", 2),
+                    "threads" to settings.getInt("threads", 2).coerceIn(1, Runtime.getRuntime().availableProcessors().coerceIn(1, 16)),
                     "maxThreads" to Runtime.getRuntime().availableProcessors().coerceIn(1, 16)
                 ))
             }
@@ -437,7 +437,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 val filename = call.argument<String>("filename").orEmpty()
                 val settings = context.getSharedPreferences("host-ai-runtime", Context.MODE_PRIVATE)
                 val contextSize = call.argument<Number>("contextSize")?.toInt() ?: settings.getInt("context_size", 1024)
-                val threads = call.argument<Number>("threads")?.toInt() ?: settings.getInt("threads", 2)
+                val threads = call.argument<Number>("threads")?.toInt() ?: settings.getInt("threads", 2).coerceIn(1, Runtime.getRuntime().availableProcessors().coerceIn(1, 16))
                 if (filename.isBlank()) {
                     result.error("AI_MODEL_REQUIRED", "Select a GGUF model before loading.", null)
                     return
