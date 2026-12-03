@@ -12,7 +12,7 @@ internal object NativeWebUi {
             HTML
         ).apply {
             addHeader("Cache-Control", "no-store")
-            addHeader("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'")
+            addHeader("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob: https://*.ytimg.com https://*.googleusercontent.com https://*.ggpht.com; media-src 'self' blob: https:; frame-src 'self' blob:; base-uri 'none'; frame-ancestors 'none'")
             addHeader("X-Content-Type-Options", "nosniff")
             addHeader("Referrer-Policy", "no-referrer")
             addHeader("X-Frame-Options", "DENY")
@@ -49,6 +49,33 @@ internal object NativeWebUi {
 .nav-group{display:grid;gap:3px}.nav-item{width:100%;border:0;background:transparent;text-align:left;font:inherit}.nav-item:hover{background:var(--surface2);color:var(--text)}.nav-item.active{background:var(--accent-soft);color:var(--accent)}
 .workspace-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:13px;margin:18px 0}.metric-card{padding:17px}.metric-card small{display:block;color:var(--muted);font-size:11px}.metric-card strong{display:block;font-size:23px;letter-spacing:-.4px;margin:5px 0}.metric-card span{font-size:11px;color:var(--muted)}.section-title{font-size:15px;font-weight:650;margin:22px 0 10px}.feature-toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:14px 0}.feature-toolbar input{min-height:38px;border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:0 11px;min-width:180px;flex:1}.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:13px}.media-card{overflow:hidden}.media-thumb{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--surface2);display:block}.media-card-body{padding:12px}.media-card-body strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.media-card-body small{display:block;color:var(--muted);font-size:11px;margin:4px 0 9px}.media-card audio,.media-card video{width:100%;margin-top:8px}.job-list{display:grid;gap:10px}.job-card{padding:14px}.job-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.job-head strong{font-size:13px;overflow-wrap:anywhere}.job-meta{color:var(--muted);font-size:11px;margin:5px 0}.job-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.progress-track{height:6px;background:var(--line);border-radius:8px;overflow:hidden}.progress-track span{display:block;height:100%;background:var(--accent)}.host-panel{padding:16px}.host-panel h2{font-size:15px;margin:0 0 12px}.kv{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12px}.kv:last-child{border:0}.kv span{color:var(--muted)}.muted-copy{color:var(--muted);font-size:12px}.pill{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:20px;padding:3px 8px;font-size:10px;color:var(--muted)}.empty-inline{padding:34px 16px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:12px}.content[aria-busy="true"]{cursor:progress}
 @media(max-width:600px){.workspace-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.metric-card{padding:13px}.metric-card strong{font-size:19px}.media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.explore-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:13px;margin:18px 0}
+.explore-card{min-height:142px;padding:17px;text-align:left;display:flex;flex-direction:column;justify-content:space-between;gap:16px;background:var(--surface);border:1px solid var(--line);border-radius:15px}
+.explore-card:hover{border-color:var(--accent);background:var(--surface2)}
+.explore-card .explore-icon{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font-size:21px}
+.explore-card strong{display:block;font-size:14px}.explore-card small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.discover-shelf{margin:22px 0}.discover-shelf-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.discover-track-card{overflow:hidden}.discover-track-art{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:var(--surface2)}
+.discover-track-card .media-card-body{padding:11px}.discover-track-card .media-card-body strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}
+.player-dock{position:fixed;z-index:45;left:250px;right:18px;bottom:14px;display:flex;align-items:center;gap:14px;padding:10px 13px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 38px #0007;backdrop-filter:blur(18px)}
+.player-dock[hidden]{display:none}.player-main{display:flex;align-items:center;gap:11px;min-width:0;flex:1;border:0;background:transparent;text-align:left;padding:0}
+.player-art{width:46px;height:46px;flex:none;object-fit:cover;border-radius:9px;background:var(--surface2)}.player-info{min-width:0}.player-info strong{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.player-info small{display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player-controls{display:flex;align-items:center;gap:7px}.player-controls .icon-btn{min-width:34px;width:34px;height:34px;padding:0}
+.player-progress{position:absolute;left:0;right:0;bottom:0;height:3px;background:transparent;overflow:hidden;border-radius:0 0 16px 16px}.player-progress span{display:block;width:0;height:100%;background:var(--accent)}
+#globalAudio{display:none}
+.now-playing-overlay{position:fixed;z-index:75;inset:0;background:var(--bg);overflow:auto;padding:20px clamp(16px,4vw,52px) 42px}
+.now-playing-overlay[hidden]{display:none}.now-playing-top{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:920px;margin:0 auto 22px}
+.now-playing-main{max-width:620px;margin:0 auto;text-align:center}.now-playing-art{width:min(58vw,340px);aspect-ratio:1;object-fit:cover;border-radius:22px;background:var(--surface2);box-shadow:0 18px 50px #0007}
+.now-playing-main h1{font-size:clamp(21px,4vw,30px);margin:22px 0 4px}.now-playing-main>p{color:var(--muted);margin:0 0 22px}
+.now-playing-seek{width:100%;accent-color:var(--accent);margin:10px 0}.now-playing-times{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}
+.now-playing-controls{display:flex;align-items:center;justify-content:center;gap:16px;margin:18px 0}.now-playing-controls .icon-btn{width:46px;height:46px}.now-playing-controls .primary-play{width:58px;height:58px;border-radius:50%;background:var(--accent);color:#101114;border:0;font-size:20px}
+.player-queue{max-width:620px;margin:28px auto 0}.player-queue .job-card{display:flex;align-items:center;justify-content:space-between;gap:12px}.player-queue button{border:0;background:transparent;text-align:left;min-width:0;flex:1}
+.video-player-body{padding:0!important;background:#000}.video-player-body video{display:block;width:100%;max-height:75vh;background:#000}
+.video-player-head{display:flex;align-items:center;gap:10px}.video-player-head select{max-width:115px;min-height:34px;border:1px solid var(--line);background:var(--surface2);border-radius:8px;padding:0 8px}
+body.has-player .content{padding-bottom:125px}
+@media(max-width:850px){.player-dock{left:12px;right:12px;bottom:12px}}
+@media(max-width:600px){.player-dock{gap:8px;padding:8px 9px}.player-art{width:40px;height:40px}.player-controls{gap:3px}.player-controls .icon-btn{width:31px;min-width:31px;height:31px}.player-controls #playerOpenNow{display:none}.explore-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.explore-card{min-height:128px;padding:13px}.now-playing-overlay{padding:14px 14px 32px}.now-playing-art{width:min(72vw,320px)}}
 </style>
 </head>
 <body>
@@ -72,6 +99,7 @@ internal object NativeWebUi {
 <div class="nav-label">Workspace</div>
 <div class="nav-group">
 <button class="nav-item active" type="button" data-view="home"><span class="nav-icon">⌂</span>Overview</button>
+<button class="nav-item" type="button" data-view="explore"><span class="nav-icon">✦</span>Explore</button>
 <button class="nav-item" type="button" data-view="files"><span class="nav-icon">▦</span>Files</button>
 <button class="nav-item" type="button" data-view="photos"><span class="nav-icon">▧</span>Photos</button>
 <button class="nav-item" type="button" data-view="music"><span class="nav-icon">♫</span>Music</button>
@@ -112,6 +140,55 @@ internal object NativeWebUi {
 </main>
 </div>
 </div>
+<audio id="globalAudio" preload="none"></audio>
+<div id="playerDock" class="player-dock" hidden>
+  <button id="playerOpen" class="player-main" type="button" aria-label="Open Now Playing">
+    <img id="playerArtwork" class="player-art" alt="" hidden>
+    <span class="player-info"><strong id="playerTitle">Nothing playing</strong><small id="playerArtist">Choose music to start</small></span>
+  </button>
+  <div class="player-controls">
+    <button id="playerPrev" class="icon-btn" type="button" aria-label="Previous track">◀</button>
+    <button id="playerToggle" class="icon-btn" type="button" aria-label="Play">▶</button>
+    <button id="playerNext" class="icon-btn" type="button" aria-label="Next track">▶|</button>
+    <button id="playerOpenNow" class="icon-btn" type="button" aria-label="Now Playing">↗</button>
+  </div>
+  <div class="player-progress"><span id="playerProgressFill"></span></div>
+</div>
+<div id="nowPlayingOverlay" class="now-playing-overlay" hidden>
+  <div class="now-playing-top">
+    <button id="closeNowPlaying" class="btn quiet" type="button">← Back</button>
+    <strong>NOW PLAYING</strong>
+    <button id="showQueue" class="btn quiet" type="button">Queue</button>
+  </div>
+  <section class="now-playing-main">
+    <img id="nowPlayingArtwork" class="now-playing-art" alt="Album artwork" hidden>
+    <h1 id="nowPlayingTitle">Nothing playing</h1>
+    <p id="nowPlayingArtist">Choose a track from Music or Discover</p>
+    <input id="nowPlayingSeek" class="now-playing-seek" type="range" min="0" max="1000" value="0" aria-label="Seek playback">
+    <div class="now-playing-times"><span id="nowPlayingElapsed">0:00</span><span id="nowPlayingDuration">0:00</span></div>
+    <div class="now-playing-controls">
+      <button id="nowPlayingPrev" class="icon-btn" type="button" aria-label="Previous track">◀</button>
+      <button id="nowPlayingToggle" class="primary-play" type="button" aria-label="Play">▶</button>
+      <button id="nowPlayingNext" class="icon-btn" type="button" aria-label="Next track">▶|</button>
+    </div>
+    <div id="nowPlayingStatus" class="status" role="status" aria-live="polite"></div>
+  </section>
+  <section id="playerQueueList" class="player-queue" hidden></section>
+</div>
+<div id="videoPlayerModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Video player">
+  <div class="preview">
+    <div class="preview-head">
+      <strong id="videoPlayerTitle">Video</strong>
+      <div class="video-player-head">
+        <select id="videoSpeed" aria-label="Playback speed">
+          <option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+        </select>
+        <button class="icon-btn" id="closeVideoPlayer" type="button" aria-label="Close video player">×</button>
+      </div>
+    </div>
+    <div class="preview-body video-player-body"><video id="videoElement" controls playsinline preload="metadata"></video></div>
+  </div>
+</div>
 <div id="previewModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="File preview">
 <div class="preview"><div class="preview-head"><strong id="previewTitle">Preview</strong><button class="icon-btn" id="closePreview" aria-label="Close preview">×</button></div><div id="previewBody" class="preview-body"></div></div>
 </div>
@@ -121,13 +198,14 @@ internal object NativeWebUi {
 var credential=null,currentPath='',currentVolume='internal',volumes=[],allItems=[],previewUrl=null;
 var $=function(id){return document.getElementById(id)};
 var loginView=$('loginView'),appView=$('appView');
+var playerAudio=$('globalAudio'),playerQueue=[],playerIndex=-1,playerTrack=null,playerResolveGeneration=0,localMusicQueue=[],discoverContinuation='',discoverFeedGeneration=0;
 function authHeaders(extra){var h=extra||{};if(credential)h.Authorization='Basic '+credential;return h}
 function api(url,options){options=options||{};options.headers=authHeaders(options.headers||{});return fetch(url,options).then(function(r){if(r.status===401){credential=null;showLogin('Your session expired. Sign in again.');throw new Error('Unauthorized')}if(!r.ok)return r.json().catch(function(){return {detail:'Request failed'}}).then(function(x){throw new Error(x.detail||'Request failed')});return r})}
 function q(value){return encodeURIComponent(value||'')}
 function queryPath(path){return '?path='+q(path)}
 function endpoint(base,path,volume){var params=[];if(volume&&volume!=='internal')params.push('volume='+q(volume));params.push('path='+q(path));return base+'?'+params.join('&')}
 function activeVolume(){return volumes.find(function(v){return v.id===currentVolume})}
-function showLogin(message){appView.hidden=true;loginView.style.display='grid';$('loginError').textContent=message||'';$('password').value='';if(downloadRefreshTimer){clearInterval(downloadRefreshTimer);downloadRefreshTimer=null}releaseMediaUrls()}
+function showLogin(message){stopPlayer(true);closeVideoPlayer();appView.hidden=true;loginView.style.display='grid';$('loginError').textContent=message||'';$('password').value='';if(downloadRefreshTimer){clearInterval(downloadRefreshTimer);downloadRefreshTimer=null}releaseMediaUrls()}
 function showApp(){$('password').value='';loginView.style.display='none';appView.hidden=false;loadVolumes().then(loadFiles).catch(showError)}
 function setStatus(message,type){$('status').textContent=message||'';$('status').className='status'+(type?' '+type:'')}
 function showError(e){setStatus(e&&e.message?e.message:String(e),'error')}
@@ -160,7 +238,198 @@ function metric(label,value,note){var card=node('div','card metric-card');card.a
 function emptyBox(message){return node('div','empty-inline',message)}
 function sectionTitle(text){return node('h2','section-title',text)}
 function setPageHeading(title,subtitle,upload){$('pageHeadingTitle').textContent=title;$('pageHeadingSubtitle').textContent=subtitle;$('uploadButton').hidden=!upload}
-function switchView(view){releaseMediaUrls();currentView=view;pageRequest++;if(downloadRefreshTimer){clearInterval(downloadRefreshTimer);downloadRefreshTimer=null}document.querySelectorAll('[data-view]').forEach(function(b){b.classList.toggle('active',b.dataset.view===view);if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});var files=view==='files';$('storageSelect').closest('.storage-row').style.display=files?'grid':'none';document.querySelector('.content > .card').style.display=files?'block':'none';$('dynamicView').hidden=files;$('dynamicView').textContent='';if(view==='home'){setPageHeading('Overview','A live view of your PocketLink host and storage.',false);renderOverview()}else if(files){setPageHeading('Files','Browse and manage files on your PocketLink host.',true);loadVolumes().then(loadFiles).catch(showError)}else if(view==='photos'||view==='music'||view==='videos'){setPageHeading(view==='photos'?'Photos':view==='music'?'Music':'Videos','Browse indexed media stored on this host.',false);renderMediaLibrary(view)}else if(view==='documents'){setPageHeading('Documents','Find documents across indexed storage.',false);renderDocuments()}else if(view==='search'){setPageHeading('Search','Search indexed files and folders across available storage.',false);renderSearch()}else if(view==='downloads'){setPageHeading('URL downloads','Manage files fetched directly by your PocketLink host.',false);renderDownloads();downloadRefreshTimer=setInterval(function(){if(currentView==='downloads')renderDownloads(true)},5000)}else if(view==='host'){setPageHeading('Host status','Read-only device, storage and index information.',false);renderHostStatus()}browserEvent('view_'+view);if(window.innerWidth<=850)$('sidebar').classList.remove('open')}
+function formatPlayerTime(seconds){
+  if(!Number.isFinite(seconds)||seconds<0)return '0:00';
+  var value=Math.floor(seconds),minutes=Math.floor(value/60),remaining=value%60;
+  return minutes+':'+String(remaining).padStart(2,'0');
+}
+function updatePlayerUi(){
+  var hasTrack=!!playerTrack;
+  $('playerDock').hidden=!hasTrack;
+  document.body.classList.toggle('has-player',hasTrack);
+  if(!hasTrack)return;
+  $('playerTitle').textContent=playerTrack.title||playerTrack.name||'Unknown track';
+  $('playerArtist').textContent=playerTrack.artist||'PocketLink';
+  $('nowPlayingTitle').textContent=playerTrack.title||playerTrack.name||'Unknown track';
+  $('nowPlayingArtist').textContent=playerTrack.artist||'PocketLink';
+  var artwork=playerTrack.thumbnailUrl||'';
+  ['playerArtwork','nowPlayingArtwork'].forEach(function(id){
+    var img=$(id);
+    if(artwork){img.hidden=false;if(img.src!==artwork)img.src=artwork;img.onerror=function(){img.hidden=true}}
+    else{img.hidden=true;img.removeAttribute('src')}
+  });
+  var duration=Number.isFinite(playerAudio.duration)?playerAudio.duration:0;
+  var current=Number.isFinite(playerAudio.currentTime)?playerAudio.currentTime:0;
+  var progress=duration>0?Math.max(0,Math.min(100,current/duration*100)):0;
+  $('playerProgressFill').style.width=progress+'%';
+  $('nowPlayingSeek').value=String(Math.round(progress*10));
+  $('nowPlayingElapsed').textContent=formatPlayerTime(current);
+  $('nowPlayingDuration').textContent=formatPlayerTime(duration);
+  var playing=!playerAudio.paused&&!playerAudio.ended;
+  $('playerToggle').textContent=playing?'Ⅱ':'▶';
+  $('playerToggle').setAttribute('aria-label',playing?'Pause':'Play');
+  $('nowPlayingToggle').textContent=playing?'Ⅱ':'▶';
+  $('nowPlayingToggle').setAttribute('aria-label',playing?'Pause':'Play');
+}
+function renderPlayerQueue(){
+  var root=$('playerQueueList');
+  root.textContent='';
+  if(!playerQueue.length){root.hidden=true;return}
+  root.hidden=false;
+  root.appendChild(sectionTitle('Up next'));
+  playerQueue.forEach(function(track,index){
+    var row=node('article','card job-card'),button=node('button','',((index===playerIndex?'▶ ':'')+(track.title||track.name||'Unknown track')+' · '+(track.artist||'PocketLink')));
+    button.type='button';
+    button.onclick=function(){playerIndex=index;playCurrentPlayerTrack()};
+    row.appendChild(button);
+    root.appendChild(row);
+  });
+}
+function startPlayerQueue(queue,index){
+  if(!queue||!queue.length)return;
+  playerQueue=queue.slice();
+  playerIndex=Math.max(0,Math.min(index||0,playerQueue.length-1));
+  playCurrentPlayerTrack();
+  renderPlayerQueue();
+}
+function playCurrentPlayerTrack(){
+  if(playerIndex<0||playerIndex>=playerQueue.length)return;
+  var generation=++playerResolveGeneration;
+  playerTrack=playerQueue[playerIndex];
+  $('nowPlayingStatus').textContent=playerTrack.kind==='discover'?'Resolving audio stream…':'';
+  playerAudio.pause();
+  playerAudio.removeAttribute('src');
+  playerAudio.load();
+  updatePlayerUi();
+  renderPlayerQueue();
+  function startSource(url){
+    if(generation!==playerResolveGeneration)return;
+    if(!url)throw new Error('No playable media URL was returned.');
+    playerAudio.src=url;
+    playerAudio.load();
+    playerAudio.play().then(function(){
+      $('nowPlayingStatus').textContent='';
+      updatePlayerUi();
+    }).catch(function(){
+      $('nowPlayingStatus').textContent='Press Play to start playback in this browser.';
+      updatePlayerUi();
+    });
+  }
+  if(playerTrack.kind==='discover'){
+    var url='/api/discover/resolve?video_id='+q(playerTrack.videoId)+'&quality=best_available&resolver_profile=automatic&region=IN';
+    api(url).then(function(r){return r.json()}).then(function(stream){
+      if(generation!==playerResolveGeneration)return;
+      startSource(stream.url);
+    }).catch(function(error){
+      if(generation===playerResolveGeneration)$('nowPlayingStatus').textContent=error.message||'Could not resolve this Discover track.';
+    });
+  }else{
+    try{startSource(indexedUrl(playerTrack))}catch(error){$('nowPlayingStatus').textContent=error.message||'Could not open this audio file.'}
+  }
+}
+function togglePlayerPlayback(){
+  if(!playerTrack)return;
+  if(playerAudio.paused){playerAudio.play().catch(function(){$('nowPlayingStatus').textContent='Playback could not start. Check browser media permissions.'})}
+  else playerAudio.pause();
+  updatePlayerUi();
+}
+function nextPlayerTrack(){
+  if(playerIndex+1<playerQueue.length){playerIndex++;playCurrentPlayerTrack()}
+  else{playerAudio.pause();playerAudio.currentTime=0;updatePlayerUi()}
+}
+function previousPlayerTrack(){
+  if(playerAudio.currentTime>3){playerAudio.currentTime=0;updatePlayerUi();return}
+  if(playerIndex>0){playerIndex--;playCurrentPlayerTrack()}
+}
+function stopPlayer(clearQueue){
+  playerResolveGeneration++;
+  playerAudio.pause();
+  playerAudio.removeAttribute('src');
+  playerAudio.load();
+  if(clearQueue){playerQueue=[];playerIndex=-1;playerTrack=null;localMusicQueue=[]}
+  updatePlayerUi();
+  renderPlayerQueue();
+}
+function openNowPlaying(){
+  if(!playerTrack)return;
+  $('nowPlayingOverlay').hidden=false;
+  $('playerQueueList').hidden=true;
+  updatePlayerUi();
+}
+function closeNowPlaying(){$('nowPlayingOverlay').hidden=true}
+function openVideoPlayer(item){
+  var video=$('videoElement');
+  $('videoPlayerTitle').textContent=item.title||item.name||'Video';
+  $('videoSpeed').value='1';
+  video.pause();
+  video.src=indexedUrl(item);
+  video.load();
+  $('videoPlayerModal').classList.add('open');
+  video.play().catch(function(){});
+}
+function closeVideoPlayer(){
+  var modal=$('videoPlayerModal');
+  if(!modal)return;
+  modal.classList.remove('open');
+  var video=$('videoElement');
+  if(video){video.pause();video.removeAttribute('src');video.load()}
+}
+playerAudio.addEventListener('timeupdate',updatePlayerUi);
+playerAudio.addEventListener('loadedmetadata',updatePlayerUi);
+playerAudio.addEventListener('play',updatePlayerUi);
+playerAudio.addEventListener('pause',updatePlayerUi);
+playerAudio.addEventListener('ended',nextPlayerTrack);
+playerAudio.addEventListener('error',function(){
+  if(playerTrack)$('nowPlayingStatus').textContent='This browser could not play the selected stream or file.';
+  updatePlayerUi();
+});
+function switchView(view){
+  releaseMediaUrls();
+  currentView=view;
+  pageRequest++;
+  if(downloadRefreshTimer){clearInterval(downloadRefreshTimer);downloadRefreshTimer=null}
+  document.querySelectorAll('[data-view]').forEach(function(button){
+    button.classList.toggle('active',button.dataset.view===view);
+    if(button.dataset.view===view)button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  });
+  var files=view==='files';
+  $('storageSelect').closest('.storage-row').style.display=files?'grid':'none';
+  document.querySelector('.content > .card').style.display=files?'block':'none';
+  $('dynamicView').hidden=files;
+  $('dynamicView').textContent='';
+  if(view==='home'){
+    setPageHeading('Overview','A live view of your PocketLink host and storage.',false);
+    renderOverview();
+  }else if(view==='explore'){
+    setPageHeading('Explore','Browse every available PocketLink library and tool.',false);
+    renderExplore();
+  }else if(view==='discover'){
+    setPageHeading('Discover','Explore music, moods and recommendations.',false);
+    renderDiscover();
+  }else if(files){
+    setPageHeading('Files','Browse and manage files on your PocketLink host.',true);
+    loadVolumes().then(loadFiles).catch(showError);
+  }else if(view==='photos'||view==='music'||view==='videos'){
+    setPageHeading(view==='photos'?'Photos':view==='music'?'Music':'Videos','Browse indexed media stored on this host.',false);
+    renderMediaLibrary(view);
+  }else if(view==='documents'){
+    setPageHeading('Documents','Find documents across indexed storage.',false);
+    renderDocuments();
+  }else if(view==='search'){
+    setPageHeading('Search','Search indexed files and folders across available storage.',false);
+    renderSearch();
+  }else if(view==='downloads'){
+    setPageHeading('URL downloads','Manage files fetched directly by your PocketLink host.',false);
+    renderDownloads();
+    downloadRefreshTimer=setInterval(function(){if(currentView==='downloads')renderDownloads(true)},5000);
+  }else if(view==='host'){
+    setPageHeading('Host status','Read-only device, storage and index information.',false);
+    renderHostStatus();
+  }
+  browserEvent('view_'+view);
+  if(window.innerWidth<=850)$('sidebar').classList.remove('open');
+}
 function renderOverview(){var root=$('dynamicView'),grid=node('div','workspace-grid');root.appendChild(grid);grid.appendChild(metric('Host','Loading…','Device status'));grid.appendChild(metric('Storage','Loading…','Available space'));grid.appendChild(metric('Battery','Loading…','Host battery'));grid.appendChild(metric('Indexed files','Loading…','Search index'));var panels=node('div','workspace-grid');root.appendChild(panels);var a=node('section','card host-panel');a.appendChild(node('h2','','Quick access'));var links=[['Browse files','files'],['Photos','photos'],['Music','music'],['Videos','videos'],['Search','search'],['URL downloads','downloads']];var toolbar=node('div','feature-toolbar');links.forEach(function(x){var b=node('button','btn',x[0]);b.type='button';b.onclick=function(){switchView(x[1])};toolbar.appendChild(b)});a.appendChild(toolbar);a.appendChild(node('p','muted-copy','Use the navigation to explore files, media, search and host-side URL downloads.'));panels.appendChild(a);var b=node('section','card host-panel');b.appendChild(node('h2','','Storage locations'));var status=node('div','muted-copy','Loading storage volumes…');b.appendChild(status);panels.appendChild(b);Promise.all([api('/api/system/telemetry').then(function(r){return r.json()}),api('/api/storage/volumes').then(function(r){return r.json()}),api('/api/index/status').then(function(r){return r.json()})]).then(function(values){var t=values[0],v=values[1].items||[],ix=values[2];grid.textContent='';var device=t.device||{},st=t.storage||{},bat=t.battery||{};grid.appendChild(metric('Host',device.model||'Android device',device.android_version?'Android '+device.android_version:'Device details unavailable'));grid.appendChild(metric('Internal storage',st.usage_percent==null?'Unavailable':Math.round(st.usage_percent)+'% used',st.available_bytes==null?'Capacity unavailable':formatSize(st.available_bytes)+' free'));grid.appendChild(metric('Battery',bat.percent==null?'Unavailable':bat.percent+'%',bat.status||''));grid.appendChild(metric('Indexed files',String(ix.file_count||ix.files_count||0),ix.state||'Index status'));status.textContent='';var internal=node('div','kv');internal.appendChild(node('strong','','Phone storage'));internal.appendChild(node('span','','Internal'));status.appendChild(internal);v.forEach(function(vol){var row=node('div','kv');row.appendChild(node('strong','',vol.name));row.appendChild(node('span','',!vol.available?'Unavailable':vol.writable?'Writable':'Read only'));status.appendChild(row)})}).catch(function(e){showError(e);status.textContent=e.message})}
 function mediaEndpoint(category,offset){return '/api/index/media?category='+q(category)+'&limit=40&offset='+(offset||0)}
 function mediaFavoriteStoreKey(category){return 'pocketlink.web.favorites.'+location.host+'.'+category}
