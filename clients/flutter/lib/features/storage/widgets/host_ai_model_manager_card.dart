@@ -139,6 +139,17 @@ class HostAiModelManagerCard extends StatelessWidget {
     final runtimeLoaded = runtime['loaded'] == true;
     final loadedModel = runtime['model']?.toString();
     const contextOptions = [512, 1024, 2048, 4096];
+    final safeContextSize = contextOptions.contains(contextSize) ? contextSize : 1024;
+    final safeMaxThreads = maxThreads.clamp(1, 8).toInt();
+    final safeThreads = threads.clamp(1, safeMaxThreads).toInt();
+    final uniqueModels = <String, Map<String, dynamic>>{};
+    for (final model in models) {
+      final name = model['name']?.toString().trim() ?? '';
+      if (name.isNotEmpty) {
+        uniqueModels.putIfAbsent(name.toLowerCase(), () => model);
+      }
+    }
+    final visibleModels = uniqueModels.values.toList(growable: false);
     final memoryEstimate = runtime['memory_estimate'] is Map
         ? Map<String, dynamic>.from(runtime['memory_estimate'] as Map)
         : const <String, dynamic>{};
@@ -241,13 +252,13 @@ class HostAiModelManagerCard extends StatelessWidget {
             leading: Icon(Icons.tune_rounded, color: colors.primary),
             title: const Text('Runtime settings'),
             subtitle: Text(
-              'Context: $contextSize tokens · CPU threads: $threads',
+              'Context: $safeContextSize tokens · CPU threads: $safeThreads',
             ),
             children: [
               Row(children: [
                 const Expanded(child: Text('Context length')),
                 DropdownButton<int>(
-                  value: contextSize,
+                  value: safeContextSize,
                   items: contextOptions
                       .map(
                         (value) => DropdownMenuItem<int>(
@@ -266,8 +277,8 @@ class HostAiModelManagerCard extends StatelessWidget {
               Row(children: [
                 const Expanded(child: Text('CPU threads')),
                 DropdownButton<int>(
-                  value: threads.clamp(1, maxThreads).toInt(),
-                  items: List<int>.generate(maxThreads, (index) => index + 1)
+                  value: safeThreads,
+                  items: List<int>.generate(safeMaxThreads, (index) => index + 1)
                       .map(
                         (value) => DropdownMenuItem<int>(
                           value: value,
@@ -305,7 +316,7 @@ class HostAiModelManagerCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          if (models.isEmpty)
+          if (visibleModels.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Text(
@@ -314,10 +325,11 @@ class HostAiModelManagerCard extends StatelessWidget {
               ),
             )
           else
-            ...models.map((model) {
+            ...visibleModels.map((model) {
               final name = model['name']?.toString() ?? 'Unknown model';
               final valid = model['valid_gguf'] == true;
               return Padding(
+                key: ValueKey<String>('host-ai-model-${name.toLowerCase()}'),
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Container(
                   padding: const EdgeInsets.all(12),
