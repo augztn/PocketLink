@@ -283,6 +283,49 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Server Setup and Storage show checking before Host status loads', (tester) async {
+    final statusCompleter = Completer<Map<String, Object?>>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'status':
+          return statusCompleter.future;
+        case 'token':
+          return 'test-token';
+        case 'getAutoStartOnBoot':
+          return false;
+        default:
+          return null;
+      }
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(home: LocalStorageSetupScreen()),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server Setup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server Control'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Checking Host status…'), findsOneWidget);
+    expect(find.text('Checking'), findsOneWidget);
+    expect(find.text('Stopped'), findsNothing);
+    expect(find.text('Complete a storage permission above before starting.'), findsNothing);
+
+    await tester.tap(find.text('Modules').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Storage'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Internal shared storage'), findsOneWidget);
+    expect(find.text('Checking'), findsOneWidget);
+    expect(find.text('Access needed'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('File Server reports checking until Host status loads', (tester) async {
     final statusCompleter = Completer<Map<String, Object?>>();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
