@@ -882,4 +882,28 @@ void main() {
     },
   );
 
+
+  testWidgets('Host root destinations fit a narrow phone viewport', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: LocalStorageSetupScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    expect(find.text('MCP Integration'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('General'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+
 }
