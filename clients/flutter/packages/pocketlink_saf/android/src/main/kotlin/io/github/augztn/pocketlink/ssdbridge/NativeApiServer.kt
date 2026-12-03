@@ -822,7 +822,7 @@ internal class NativeApiServer(
         } ?: return bad("A valid browser event payload is required")
         val event = body.optString("event")
         val allowedEvents = setOf(
-            "view_home", "view_files", "view_photos", "view_music", "view_videos",
+            "view_home", "view_explore", "view_discover", "view_files", "view_photos", "view_music", "view_videos",
             "view_documents", "view_search", "view_downloads", "view_host",
             "files_refreshed", "file_upload_started", "file_upload_completed", "file_upload_failed",
             "media_play_requested", "search_submitted", "url_download_added",

@@ -53,9 +53,16 @@ class NativeApiServerIntegrationTest {
             assertTrue("Browser previews must use direct native stream URLs", browserPage.second.contains("/api/files/stream?path="))
             assertTrue("Browser must not buffer full media into Blob URLs", !browserPage.second.contains("createObjectURL"))
             assertTrue("Browser must expose an embedded PDF preview path", browserPage.second.contains("'pdf':'pdf'"))
+            assertTrue("Browser must expose the Explore destination", browserPage.second.contains("data-view=\"explore\""))
+            assertTrue("Browser must expose a persistent music mini-player", browserPage.second.contains("id=\"playerDock\""))
+            assertTrue("Browser must expose a dedicated Now Playing screen", browserPage.second.contains("id=\"nowPlayingOverlay\""))
+            assertTrue("Browser must expose a dedicated video player", browserPage.second.contains("id=\"videoPlayerModal\""))
+            assertTrue("Browser Discover must use the authenticated native API", browserPage.second.contains("/api/discover/home?limit=30&region=IN"))
+            assertTrue("Browser must implement Discover rendering", browserPage.second.contains("function renderDiscover()"))
 
             listOf(
                 "data-view=\"home\"",
+                "data-view=\"explore\"",
                 "data-view=\"files\"",
                 "data-view=\"photos\"",
                 "data-view=\"music\"",
@@ -144,6 +151,14 @@ class NativeApiServerIntegrationTest {
 
             val unauthenticatedDiscover = request(port, "/api/discover/home")
             assertEquals("Discover endpoints must require the Host authentication contract", 401, unauthenticatedDiscover.first)
+
+            val invalidDiscoverResolve = request(
+                port,
+                "/api/discover/resolve?video_id=bad",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP)
+            )
+            assertEquals("Discover HTTP routes must surface native resolver validation errors", 500, invalidDiscoverResolve.first)
+            assertTrue(invalidDiscoverResolve.second.contains("Invalid YouTube video ID"))
 
             val wrongPassword = request(
                 port,
