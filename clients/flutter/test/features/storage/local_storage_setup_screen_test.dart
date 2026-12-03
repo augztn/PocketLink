@@ -384,24 +384,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Return to Client / Home'), findsOneWidget);
   });
-  testWidgets('Media Library exposes persisted automatic indexing controls', (tester) async {
-    tester.view.physicalSize = const Size(1200, 4000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  testWidgets(
+    'Media Library exposes persisted automatic indexing controls',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    var saved = <String, Object?>{
+      var saved = <String, Object?>{
       'enabled': true,
       'interval_minutes': 60,
       'scan_on_startup': true,
       'scan_on_storage_change': true,
       'next_scan_at': 0,
     };
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-      switch (call.method) {
-        case 'status':
-          return <String, Object?>{
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            switch (call.method) {
+              case 'status':
+                return <String, Object?>{
             'running': true,
             'apiRunning': true,
             'bridgeRunning': true,
@@ -409,35 +411,35 @@ void main() {
             'backgroundAccessGranted': true,
             'serverPasswordConfigured': true,
             'discoveredVolumes': <Object?>[],
+                };
+              case 'token':
+                return 'test-token';
+              case 'getAutoStartOnBoot':
+                return false;
+              case 'cloudflareGetConfig':
+                return <String, Object?>{};
+              case 'cloudflareGetStatus':
+                return <String, Object?>{'state': 'STOPPED'};
+              case 'mediaIndexStatus':
+                return jsonEncode({'state': 'idle'});
+              case 'mediaIndexSettings':
+                return jsonEncode(saved);
+              case 'updateMediaIndexSettings':
+                final args = Map<String, Object?>.from(call.arguments as Map);
+                saved = {
+                  'enabled': args['enabled'],
+                  'interval_minutes': args['intervalMinutes'],
+                  'scan_on_startup': args['scanOnStartup'],
+                  'scan_on_storage_change': args['scanOnStorageChange'],
+                  'next_scan_at': 0,
           };
-        case 'token':
-          return 'test-token';
-        case 'getAutoStartOnBoot':
-          return false;
-        case 'cloudflareGetConfig':
-          return <String, Object?>{};
-        case 'cloudflareGetStatus':
-          return <String, Object?>{'state': 'STOPPED'};
-        case 'mediaIndexStatus':
-          return jsonEncode({'state': 'idle'});
-        case 'mediaIndexSettings':
           return jsonEncode(saved);
-        case 'updateMediaIndexSettings':
-          final args = Map<String, Object?>.from(call.arguments as Map);
-          saved = {
-            'enabled': args['enabled'],
-            'interval_minutes': args['intervalMinutes'],
-            'scan_on_startup': args['scanOnStartup'],
-            'scan_on_storage_change': args['scanOnStorageChange'],
-            'next_scan_at': 0,
-          };
-          return jsonEncode(saved);
-        default:
+              default:
           return null;
-      }
-    });
+            }
+            });
 
-    await tester.pumpWidget(const MaterialApp(home: LocalStorageSetupScreen()));
+        await tester.pumpWidget(const MaterialApp(home: LocalStorageSetupScreen()));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
@@ -446,7 +448,7 @@ void main() {
     await tester.tap(find.text('Automatic indexing'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Automatic scanning'), findsOneWidget);
+      expect(find.text('Automatic scanning'), findsOneWidget);
     expect(find.text('Scan when Host starts'), findsOneWidget);
     expect(find.text('Scan when storage changes'), findsOneWidget);
 
