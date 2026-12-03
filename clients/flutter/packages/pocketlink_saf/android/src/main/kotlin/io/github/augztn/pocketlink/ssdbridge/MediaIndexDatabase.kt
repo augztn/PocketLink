@@ -443,9 +443,9 @@ internal class MediaIndexDatabase(context: Context) :
         if (query.isNotBlank()) {
             val escaped = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
             where += """
-                (name LIKE ? ESCAPE '\\' OR path LIKE ? ESCAPE '\\'
-                 OR title LIKE ? ESCAPE '\\' OR artist LIKE ? ESCAPE '\\'
-                 OR album LIKE ? ESCAPE '\\')
+                (name LIKE ? ESCAPE '\' OR path LIKE ? ESCAPE '\'
+                 OR title LIKE ? ESCAPE '\' OR artist LIKE ? ESCAPE '\'
+                 OR album LIKE ? ESCAPE '\')
             """.trimIndent()
             repeat(5) { args += escaped }
         }
@@ -467,7 +467,7 @@ internal class MediaIndexDatabase(context: Context) :
 
     fun searchFiles(query: String, limit: Int, offset: Int): List<IndexedFile> {
         val rows = mutableListOf<IndexedFile>()
-        val where = if (query.isBlank()) null else "name LIKE ? ESCAPE '\\' OR path LIKE ? ESCAPE '\\'"
+        val where = if (query.isBlank()) null else "name LIKE ? ESCAPE '\' OR path LIKE ? ESCAPE '\'"
         val escaped = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         readableDatabase.query(
             "files", arrayOf("volume","path","name","type","size","modified","mime"),
