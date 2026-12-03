@@ -7,7 +7,7 @@ The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses
 | Destination | Responsibility | Existing implementation |
 | --- | --- | --- |
 | Overview | Host identity, module readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
-| Modules | Seven-card, two-column directory with dedicated detail views for Server Setup, File Server, Media Library, Local AI, Storage, Remote Access and MCP Integration | Existing setup, module, indexing, AI, storage, Cloudflare, MCP and backend-bridge controls |
+| Modules | Five-entry, two-column directory. Files & Storage groups File Server, Media Library and Storage Manager | Existing setup, file bridge, indexing, storage-permission, AI, Cloudflare, MCP and backend-bridge controls |
 | Settings | General preferences, network/remote-access shortcut, security/authentication shortcut, diagnostics and About | Existing auto-start switch and routes to the owning Modules, Diagnostics and About screens |
 
 
@@ -15,7 +15,7 @@ The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses
 
 Server Setup is the first card inside Modules, not a separate bottom-navigation destination. It contains five expandable categories:
 
-1. **Storage & Permissions:** Android all-files access, recommended background-activity exemption, storage readiness and a shortcut to Modules → Storage for internal, USB, SD and SAF volume management.
+1. **Storage & Permissions:** storage readiness and a shortcut to Modules → Files & Storage → Storage Manager. Permission controls and ongoing volume management are owned by Storage Manager.
 2. **Security & Authentication:** native server password setup/update. The native API supports a password verifier, not a configurable username; no username field is fabricated.
 3. **Server Control:** existing File Server start/stop controls. The device-boot auto-start preference remains in Settings → General to avoid duplicate controls.
 4. **Network & Remote Access:** optional shortcut to Modules → Remote Access. Cloudflare configuration remains in one place; existing Tailscale/private-network behavior is unchanged.
@@ -27,13 +27,14 @@ Setup reuses the same underlying state and callbacks as the operational module s
 
 ## Modules responsibilities
 
-Modules is a compact two-column dashboard with seven cards. The grid is centered and width-constrained on larger displays, with a consistent card height so cards do not become excessively tall on tablets. Selecting a card opens its own management view; advanced controls and long inventories are not stacked on the directory page.
+Modules is a compact two-column dashboard with five top-level entries. Files & Storage is one grouped card with three independently selectable destinations. The grid is centered and width-constrained on larger displays, with consistent card geometry. Advanced controls and long inventories are not stacked on the directory page.
 
 - **Server Setup:** guided first-run configuration, readiness, authentication and server control.
-- **File Server:** inspect Host API, file bridge and storage-access health for connected clients. Lifecycle controls live in Modules → Server Setup.
+- **Files & Storage:** groups the three related file and storage destinations below.
+  - **File Server:** inspect file-bridge health for connected clients. Host API readiness and storage prerequisites are summarized on Overview; lifecycle controls live in Modules → Server Setup.
+    - **Storage Manager:** manage Android internal-storage access, recommended background-activity exemption, discovered removable volumes and manual folder selection.
 - **Media Library:** scan and index photos, videos, music and searchable files. Automatic indexing can be enabled or disabled, with a 15–1,440 minute interval, startup scanning and storage-change scanning controls.
-- **Local AI:** import, download, export, inspect and load/unload GGUF models.
-- **Storage:** internal shared-storage access, PocketLink model-folder location and removable-volume discovery/SAF permissions.
+- **Local AI:** import, download, export, inspect and load/unload GGUF models. Its **AI Model Storage** subsection owns the `PocketLink/AI Models` directory, GGUF inventory, verification count and total model size.
 - **Remote Access:** configure and operate the optional Cloudflare tunnel. Tailscale/private-network behavior remains unchanged. Generating a replacement Permanent Connect secret stops an active tunnel; the Host refreshes its status and prompts the user to update the Worker `TUNNEL_SECRET` before restarting.
 - **MCP Integration:** provider-neutral MCP server enablement, client pairing, scopes, token rotation/revocation and the backend bridge credential. MCP is not presented as a ChatGPT-only integration.
 
@@ -42,12 +43,11 @@ AI inventory/runtime and MCP client/server state are refreshed when their detail
 
 ## Storage responsibilities
 
-Storage is the single destination for physical and logical storage management:
-- **Internal storage:** current Android all-files access state and the shared-storage PocketLink model folder.
-- **PocketLink / AI Models:** actual GGUF inventory count, GGUF verification count and summed file size from the native model store. The folder path can be copied; model download/import/export/load actions remain in Modules → Local AI.
-- **External Drives:** discovered removable volumes, access mode, selected-volume status and manual folder selection.
+Storage responsibilities are separated by ownership:
+- **Files & Storage → Storage Manager:** Android all-files access, recommended background-activity exemption, discovered removable volumes, access mode, selected-volume status and manual folder selection.
+- **Local AI → AI Model Storage:** the `PocketLink/AI Models` directory, actual GGUF inventory count, verification count and summed file size from the native model store. The folder path can be copied; model download/import/export/load actions remain in the Local AI model manager.
 
-Server Setup surfaces storage readiness and a shortcut to Storage for first-run convenience; Storage remains the operational destination for ongoing volume management. Native volume-change notifications are separate from the explicit storage-picker completion event, so unrelated drive changes cannot clear an in-flight Host action. The full `StorageBrowserScreen` is a connected-server browser, not a local Host file manager. Host-local arbitrary file browsing, file rename/delete operations and a total-device storage capacity meter are not implemented by this screen and must not be presented as available. The Storage overview does not invent capacity values.
+Server Setup surfaces storage readiness and a shortcut to Storage Manager for first-run convenience; Storage Manager remains the operational destination for ongoing permission and volume management. Native volume-change notifications are separate from the explicit storage-picker completion event, so unrelated drive changes cannot clear an in-flight Host action. The full `StorageBrowserScreen` is a connected-server browser, not a local Host file manager. Host-local arbitrary file browsing, file rename/delete operations and a total-device storage capacity meter are not implemented by this screen and must not be presented as available. Storage Manager does not invent capacity values.
 
 ## Settings responsibilities
 
@@ -62,8 +62,8 @@ The Settings destination contains five clearly separated categories. Module-spec
 
 - Three bottom destinations, in this order: Overview, Modules, Settings.
 - Server Setup is the first card in the two-column Modules dashboard, not a separate navigation destination.
-- Modules uses seven cards with separate detail views.
-- Storage is a module destination, not a separate top-level navigation item.
+- Modules uses five top-level entries, with Files & Storage grouping three distinct detail views.
+- Files & Storage is a grouped module destination; File Server, Media Library and Storage Manager retain separate detail views.
 - The dock remains visible on the three root sections, except while the keyboard is open.
 - PageView swiping and destination taps select the same three sections. Each root page uses a stable PageStorageKey so its scroll position is retained while switching sections.
 - The Modules dock destination returns to the module directory when a detail view is open. The directory and each module detail view use separate scroll-storage keys so returning to the directory does not inherit a deep detail-page scroll offset.
@@ -98,6 +98,6 @@ flutter analyze
 flutter test
 ```
 
-Run the Android plugin's relevant Gradle unit and instrumentation tests for native Host changes. Widget tests cover the three-destination Host navigation, the seven-card Modules directory and five Server Setup categories, module detail navigation, Local AI model actions, storage access, auto-start persistence, media indexing controls and removable-volume readiness. Device testing is still required for Android permissions, SAF providers, background startup, indexing behavior and tunnel lifecycle.
+Run the Android plugin's relevant Gradle unit and instrumentation tests for native Host changes. Widget tests cover the three-destination Host navigation, the five-entry Modules directory and its Files & Storage grouping, five Server Setup categories, module detail navigation, Local AI model actions and AI Model Storage ownership, storage permissions, auto-start persistence, media indexing controls and removable-volume readiness. Device testing is still required for Android permissions, SAF providers, background startup, indexing behavior and tunnel lifecycle.
 
 Developer credit: **augztn (aka nightx24)**.
