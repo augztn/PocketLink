@@ -332,8 +332,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       final jobs = (decoded['items'] as List<dynamic>? ?? const [])
           .whereType<Map>()
           .map((item) => Map<String, dynamic>.from(item))
-          .where((job) => (job['destination_path']?.toString() ?? '')
-              .replaceAll('\\\\', '/').contains('AI Models'))
+          .where((job) => (job['file_name']?.toString().toLowerCase() ?? '').endsWith('.gguf'))
           .toList(growable: false);
       if (mounted) setState(() => _aiDownloadJobs = jobs);
       final active = jobs.any((job) =>
