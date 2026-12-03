@@ -140,15 +140,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Storage'));
+    await tester.tap(find.text('Storage Manager'));
     await tester.pumpAndSettle();
-    expect(find.text('Internal shared storage'), findsOneWidget);
+    expect(find.text('External Drives'), findsOneWidget);
 
     // The first system Back must return Storage → Modules, not pop Host.
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Internal shared storage'), findsNothing);
-    expect(find.text('Storage'), findsOneWidget);
+    expect(find.text('External Drives'), findsNothing);
+    expect(find.text('Files & Storage'), findsOneWidget);
     expect(find.text('Open Host'), findsNothing);
 
     // The next system Back returns Modules → Overview.
@@ -288,7 +288,7 @@ void main() {
     expect(find.text('Choose a folder manually'), findsOneWidget);
   });
 
-  testWidgets('File Server module status reflects API and bridge readiness',
+  testWidgets('Files & Storage summary reports Host service dependencies',
       (tester) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -319,7 +319,7 @@ void main() {
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
 
-    expect(find.text('API unavailable'), findsOneWidget);
+    expect(find.text('Host service unavailable'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -357,10 +357,10 @@ void main() {
 
     await tester.tap(find.text('Modules').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Storage'));
+    await tester.tap(find.text('Storage Manager'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Internal shared storage'), findsOneWidget);
+    expect(find.text('External Drives'), findsOneWidget);
     expect(find.text('Checking'), findsWidgets);
     expect(find.text('Checking connected storage'), findsOneWidget);
     expect(find.text('No removable drive detected'), findsNothing);
@@ -368,7 +368,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('File Server reports checking until Host status loads', (tester) async {
+  testWidgets('File Server bridge reports checking until Host status loads', (tester) async {
     final statusCompleter = Completer<Map<String, Object?>>();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -393,7 +393,7 @@ void main() {
     await tester.tap(find.text('File Server'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Checking'), findsNWidgets(3));
+    expect(find.text('Checking'), findsNWidgets(1));
     expect(find.text('Unavailable'), findsNothing);
     expect(tester.takeException(), isNull);
 
@@ -412,7 +412,7 @@ void main() {
   });
 
   testWidgets(
-    'Host navigation uses three destinations and a seven-card Modules dashboard',
+    'Host navigation groups file capabilities under Files & Storage',
     (tester) async {
       tester.view.physicalSize = const Size(1200, 4000);
       tester.view.devicePixelRatio = 1;
@@ -441,17 +441,18 @@ void main() {
       await tester.tap(find.text('Modules'));
       await tester.pumpAndSettle();
       expect(find.text('Server Setup'), findsOneWidget);
+      expect(find.text('Files & Storage'), findsOneWidget);
       expect(find.text('File Server'), findsOneWidget);
       expect(find.text('Media Library'), findsOneWidget);
       expect(find.text('Local AI'), findsOneWidget);
-      expect(find.text('Storage'), findsOneWidget);
+      expect(find.text('Storage Manager'), findsOneWidget);
       expect(find.text('Remote Access'), findsOneWidget);
       expect(find.text('MCP Integration'), findsOneWidget);
       expect(find.text('Check status'), findsOneWidget);
 
       await tester.tap(find.text('File Server'));
       await tester.pumpAndSettle();
-      expect(find.text('Host API'), findsOneWidget);
+      expect(find.text('Host API'), findsNothing);
       expect(find.text('File bridge'), findsOneWidget);
       expect(find.text('Open Server Setup'), findsOneWidget);
       expect(find.text('Start storage service'), findsNothing);
@@ -469,7 +470,7 @@ void main() {
       // Re-selecting Modules while a detail is open returns to the directory.
       await tester.tap(find.text('Modules').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Storage'));
+      await tester.tap(find.text('Storage Manager'));
       await tester.pumpAndSettle();
       expect(find.text('External Drives'), findsOneWidget);
       await tester.tap(find.text('Modules').last);
