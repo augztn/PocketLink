@@ -948,6 +948,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
 
   Future<void> _generateCloudflareSecret() async {
+    final tunnelWasRunning = _cloudflareStatus['running'] == true ||
+        _cloudflareStatus['connected'] == true;
     setState(() { _busy = true; _error = null; });
     try {
       final secret = await _channel.invokeMethod<String>('cloudflareGenerateSecret');
@@ -958,6 +960,15 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         _cloudflareHasSecret = true;
         _obscureCloudflareSecret = false;
       });
+      await _refreshCloudflareStatus();
+      if (tunnelWasRunning && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tunnel stopped because its secret changed. Update TUNNEL_SECRET in Cloudflare, then start the tunnel again.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     } on PlatformException catch (error) {
       if (mounted) setState(() => _error = error.message ?? 'Could not generate a Cloudflare tunnel secret.');
     } catch (error) {

@@ -589,6 +589,76 @@ void main() {
     },
   );
 
+  testWidgets('generating a Cloudflare secret refreshes a stopped tunnel state', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var generated = false;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'status':
+          return <String, Object?>{
+            'running': true,
+            'apiRunning': true,
+            'bridgeRunning': true,
+            'internalStorageGranted': true,
+            'backgroundAccessGranted': true,
+            'serverPasswordConfigured': true,
+            'discoveredVolumes': <Object?>[],
+          };
+        case 'token':
+          return 'test-token';
+        case 'getAutoStartOnBoot':
+          return false;
+        case 'mediaIndexStatus':
+          return jsonEncode({'state': 'idle'});
+        case 'cloudflareGetConfig':
+          return <String, Object?>{
+            'workerUrl': 'https://pocketlink.example.workers.dev',
+            'hasSecret': true,
+            'autoStart': false,
+            'mode': 'permanent',
+          };
+        case 'cloudflareGetStatus':
+          return generated
+              ? <String, Object?>{'mode': 'permanent', 'state': 'STOPPED', 'running': false, 'connected': false}
+              : <String, Object?>{
+                  'mode': 'permanent',
+                  'state': 'CONNECTED',
+                  'running': true,
+                  'connected': true,
+                  'publicUrl': 'https://pocketlink.example.workers.dev',
+                };
+        case 'cloudflareGenerateSecret':
+          generated = true;
+          return 'new-generated-secret';
+        default:
+          return null;
+      }
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(home: LocalStorageSetupScreen()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remote Access'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Host device link'), findsOneWidget);
+    await tester.tap(find.text('Generate secret'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Stopped'), findsOneWidget);
+    expect(find.text('Host device link'), findsNothing);
+    expect(find.textContaining('Tunnel stopped because its secret changed.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'lifecycle refresh does not clear an in-flight server action',
     (tester) async {
