@@ -1621,25 +1621,36 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         onRefresh: _refreshDeviceStatus,
       ),
     ];
-    Widget fileServerStatusRow(String label, bool available) {
+    Widget fileServerStatusRow(String label, bool? available) {
       final colors = Theme.of(context).colorScheme;
+      final value = available == null
+          ? 'Checking'
+          : available
+              ? 'Available'
+              : 'Unavailable';
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(
           children: [
             Icon(
-              available
-                  ? Icons.check_circle_outline_rounded
-                  : Icons.info_outline_rounded,
-              color: available ? colors.primary : colors.onSurfaceVariant,
+              available == null
+                  ? Icons.hourglass_empty_rounded
+                  : available
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.info_outline_rounded,
+              color: available == true
+                  ? colors.primary
+                  : colors.onSurfaceVariant,
               size: 20,
             ),
             const SizedBox(width: 12),
             Expanded(child: Text(label)),
             Text(
-              available ? 'Available' : 'Unavailable',
+              value,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: available ? colors.primary : colors.onSurfaceVariant,
+                    color: available == true
+                        ? colors.primary
+                        : colors.onSurfaceVariant,
                   ),
             ),
           ],
@@ -1664,12 +1675,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 10),
-              fileServerStatusRow('Host API', apiRunning),
+              fileServerStatusRow('Host API', _statusLoaded ? apiRunning : null),
               fileServerStatusRow(
                 'File bridge',
-                _status['bridgeRunning'] == true,
+                _statusLoaded ? _status['bridgeRunning'] == true : null,
               ),
-              fileServerStatusRow('Storage access', storageAccessReady),
+              fileServerStatusRow('Storage access', _statusLoaded ? storageAccessReady : null),
               const Divider(height: 24),
               const Text(
                 'Server lifecycle and authentication are managed in the Server Setup module.',
