@@ -303,6 +303,75 @@ void main() {
     expect(find.text('Cloudflare remote access'), findsOneWidget);
   });
 
+  testWidgets('service-specific status is loaded only when its detail opens', (tester) async {
+    var mediaStatusCalls = 0;
+    var remoteStatusCalls = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'status':
+          return <String, Object?>{
+            'running': true,
+            'apiRunning': true,
+            'bridgeRunning': true,
+            'internalStorageGranted': true,
+            'backgroundAccessGranted': true,
+            'serverPasswordConfigured': true,
+            'discoveredVolumes': <Object?>[],
+          };
+        case 'token':
+          return 'test-token';
+        case 'getAutoStartOnBoot':
+          return false;
+        case 'mediaIndexStatus':
+          mediaStatusCalls++;
+          return jsonEncode({'state': 'idle'});
+        case 'mediaIndexSettings':
+          return jsonEncode({
+            'enabled': true,
+            'interval_minutes': 60,
+            'scan_on_startup': true,
+            'scan_on_storage_change': true,
+          });
+        case 'cloudflareGetConfig':
+          return <String, Object?>{};
+        case 'cloudflareGetStatus':
+          remoteStatusCalls++;
+          return <String, Object?>{'state': 'STOPPED'};
+        default:
+          return null;
+      }
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, child) => MaterialUiCompatibilityBridge(
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: const LocalStorageSetupScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(mediaStatusCalls, 0);
+    expect(remoteStatusCalls, 0);
+
+    await tester.tap(find.text('Services'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Media Library'));
+    await tester.pumpAndSettle();
+    expect(mediaStatusCalls, 1);
+    expect(remoteStatusCalls, 0);
+
+    await tester.tap(find.text('Services').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remote Access'));
+    await tester.pumpAndSettle();
+    expect(remoteStatusCalls, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('curated AI models can be queued on the Host', (tester) async {
     Map<String, dynamic>? queued;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
