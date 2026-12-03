@@ -236,6 +236,15 @@ void main() {
       expect(find.text('Remote Access'), findsOneWidget);
       expect(find.text('MCP Integration'), findsOneWidget);
 
+      await tester.tap(find.text('File Server'));
+      await tester.pumpAndSettle();
+      expect(find.text('Host API'), findsOneWidget);
+      expect(find.text('File bridge'), findsOneWidget);
+      expect(find.text('Open Server Setup'), findsOneWidget);
+      expect(find.text('Start storage service'), findsNothing);
+      await tester.tap(find.text('Modules').last);
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('Server Setup'));
       await tester.pumpAndSettle();
       expect(find.text('Storage & Permissions'), findsOneWidget);
@@ -308,7 +317,7 @@ void main() {
     expect(find.text('Cloudflare remote access'), findsOneWidget);
   });
 
-  testWidgets('service-specific status is loaded only when its detail opens', (tester) async {
+  testWidgets('module-specific status is loaded only when its detail opens', (tester) async {
     var mediaStatusCalls = 0;
     var remoteStatusCalls = 0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -779,7 +788,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Modules'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('File Server'));
+      await tester.tap(find.text('Server Setup'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Server Control'));
       await tester.pumpAndSettle();
 
       final startButton = find.widgetWithText(FilledButton, 'Start storage service');

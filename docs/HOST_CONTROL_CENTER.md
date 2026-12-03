@@ -20,7 +20,7 @@ The Modules destination contains seven cards:
 | Module | Responsibility |
 | --- | --- |
 | Server Setup | Guided first-run configuration, storage readiness, authentication and server control |
-| File Server | Start/stop the Host file server and review availability |
+| File Server | File API, bridge and storage-access health for connected clients; lifecycle controls are in Server Setup |
 | Media Library | Indexing controls and media-index status |
 | Local AI | GGUF inventory, model operations and inference runtime |
 | Storage | Internal/removable volumes, folder access and AI model storage location |
