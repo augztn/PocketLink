@@ -68,7 +68,7 @@ class HostStatusCard extends StatelessWidget {
                     ? 'Checking'
                     : !serverPasswordConfigured || !storageReady
                         ? 'Needs setup'
-                        : !running || !apiRunning
+                        : !running || !apiRunning || !bridgeRunning
                             ? 'Stopped'
                             : 'Ready',
                 granted: statusLoaded &&
