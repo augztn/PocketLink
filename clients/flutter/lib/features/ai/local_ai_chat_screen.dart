@@ -733,7 +733,6 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
                       _messageController.selection = TextSelection.collapsed(
                         offset: _messageController.text.length,
                       );
-                      FocusScope.of(context).requestFocus(FocusNode());
                     },
                   ),
                   ActionChip(
