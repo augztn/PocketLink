@@ -54,7 +54,7 @@ This document describes the native Android implementation in `clients/flutter/pa
 | GET | `/api/media/thumbnail` | Query: `path`; optional `volume` | Generate a JPEG video preview thumbnail |
 | GET | `/api/index/status` | — | Start the first background index scan if needed and return scan/index status |
 | POST | `/api/index/scan` | — | Request a full index refresh |
-| GET | `/api/index/media` | Query: `category` (`music`, `video`, `photo`), optional `q`, `limit`, `offset` | Search indexed media metadata |
+| GET | `/api/index/media` | Query: `category` (`music`, `video`, `photo`), optional `q`, `limit`, `offset` | Search indexed media; returns `items`, filtered `total_count`, effective `limit`/`offset`, and scan `status` |
 | GET | `/api/index/files` | Query: optional `q`, `limit`, `offset` | Search indexed files and folders |
 | GET | `/api/discover/home` | Query: optional `limit`, `region` | Load YouTube Music home recommendations and continuation token |
 | GET | `/api/discover/home/more` | Query: `continuation`; optional `limit`, `region` | Load the next recommendation page |
