@@ -62,10 +62,9 @@ class MediaLibraryRepository {
       }
       final page = await api.indexedMedia(
         category,
-        // The host index only searches file paths/names. Music queries must
-        // run after embedded tags are attached so title/artist/album matches
-        // are not discarded before metadata lookup.
-        query: type == MediaLibraryType.music ? '' : query,
+        // The Host searches filenames, paths and embedded music tags in
+        // SQLite, so pagination only transfers matching catalog entries.
+        query: query,
         limit: _pageSize,
         offset: offset,
         cancelToken: cancelToken,
