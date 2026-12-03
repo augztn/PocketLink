@@ -64,7 +64,9 @@ class HostMcpClientsCard extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant, height: 1.4),
           ),
           const SizedBox(height: 8),
-          SwitchListTile.adaptive(
+          Material(
+            color: Colors.transparent,
+            child: SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             title: const Text('Enable MCP server'),
             subtitle: Text(serverEnabled
@@ -74,6 +76,7 @@ class HostMcpClientsCard extends StatelessWidget {
             onChanged: serverBusy || (clients.isEmpty && !serverEnabled)
                 ? null
                 : onServerEnabledChanged,
+            ),
           ),
           if (serverBusy) const LinearProgressIndicator(),
           if (serverError != null && serverError!.isNotEmpty)
