@@ -59,6 +59,10 @@ class NativeApiServerIntegrationTest {
             assertTrue("Browser must expose a dedicated video player", browserPage.second.contains("id=\"videoPlayerModal\""))
             assertTrue("Browser Discover must use the authenticated native API", browserPage.second.contains("/api/discover/home?limit=30&region=IN"))
             assertTrue("Browser must implement Discover rendering", browserPage.second.contains("function renderDiscover()"))
+            assertTrue("Explore must expose Local AI when the Host runtime supports it", browserPage.second.contains("function renderLocalAi()"))
+            assertTrue("Local AI must use the authenticated OpenAI-compatible endpoint", browserPage.second.contains("/v1/chat/completions"))
+            assertTrue("Explore must expose host-side downloads", browserPage.second.contains("Download manager"))
+            assertTrue("Explore must expose storage locations", browserPage.second.contains("Drives & storage"))
 
             listOf(
                 "data-view=\"home\"",
@@ -109,6 +113,33 @@ class NativeApiServerIntegrationTest {
             )
             assertEquals("Browser diagnostics must accept allow-listed navigation events", 200, browserEvent.first)
             assertTrue(browserEvent.second.contains("\"ok\":true"))
+            val exploreEvent = request(
+                port,
+                "/api/diagnostics/browser",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP),
+                method = "POST",
+                body = """{"event":"view_explore"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals("Explore navigation must be allow-listed", 200, exploreEvent.first)
+            val discoverEvent = request(
+                port,
+                "/api/diagnostics/browser",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP),
+                method = "POST",
+                body = """{"event":"view_discover"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals("Discover navigation must be allow-listed", 200, discoverEvent.first)
+            val localAiEvent = request(
+                port,
+                "/api/diagnostics/browser",
+                "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP),
+                method = "POST",
+                body = """{"event":"view_ai"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals("Local AI navigation must be allow-listed", 200, localAiEvent.first)
             val paginationEvent = request(
                 port,
                 "/api/diagnostics/browser",

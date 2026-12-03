@@ -207,7 +207,7 @@ function q(value){return encodeURIComponent(value||'')}
 function queryPath(path){return '?path='+q(path)}
 function endpoint(base,path,volume){var params=[];if(volume&&volume!=='internal')params.push('volume='+q(volume));params.push('path='+q(path));return base+'?'+params.join('&')}
 function activeVolume(){return volumes.find(function(v){return v.id===currentVolume})}
-function showLogin(message){stopPlayer(true);closeVideoPlayer();appView.hidden=true;loginView.style.display='grid';$('loginError').textContent=message||'';$('password').value='';if(downloadRefreshTimer){clearInterval(downloadRefreshTimer);downloadRefreshTimer=null}releaseMediaUrls()}
+function showLogin(message){stopPlayer(true);closeVideoPlayer();closeNowPlaying();if(localAiAbort)localAiAbort.abort();localAiAbort=null;localAiBusy=false;appView.hidden=true;loginView.style.display='grid';$('loginError').textContent=message||'';$('password').value='';if(downloadRefreshTimer){clearInterval(downloadRefreshTimer);downloadRefreshTimer=null}releaseMediaUrls()}
 function showApp(){$('password').value='';loginView.style.display='none';appView.hidden=false;loadVolumes().then(loadFiles).catch(showError)}
 function setStatus(message,type){$('status').textContent=message||'';$('status').className='status'+(type?' '+type:'')}
 function showError(e){setStatus(e&&e.message?e.message:String(e),'error')}
