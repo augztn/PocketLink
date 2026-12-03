@@ -5,6 +5,7 @@ import 'host_setup_section_title.dart';
 class HostStorageOverviewCard extends StatelessWidget {
   const HostStorageOverviewCard({
     required this.internalAccessGranted,
+    required this.statusLoaded,
     required this.modelDirectory,
     required this.models,
     required this.modelInventoryLoaded,
@@ -14,6 +15,7 @@ class HostStorageOverviewCard extends StatelessWidget {
   });
 
   final bool internalAccessGranted;
+  final bool statusLoaded;
   final String modelDirectory;
   final List<Map<String, dynamic>> models;
   final bool modelInventoryLoaded;
@@ -71,9 +73,17 @@ class HostStorageOverviewCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    internalAccessGranted ? 'Available' : 'Access needed',
+                    !statusLoaded
+                        ? 'Checking'
+                        : internalAccessGranted
+                            ? 'Available'
+                            : 'Access needed',
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: internalAccessGranted ? colors.primary : colors.error,
+                      color: !statusLoaded
+                          ? colors.onSurfaceVariant
+                          : internalAccessGranted
+                              ? colors.primary
+                              : colors.error,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
