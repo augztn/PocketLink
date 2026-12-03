@@ -14,6 +14,8 @@ void main() {
           serverPasswordConfigured: false,
           bridgeRunning: false,
           internalGranted: false,
+          storageReady: false,
+          removableStorageReady: false,
           usbStatus: 'Not connected',
           selectedVolumeCount: 0,
           detectedVolumeCount: 0,
@@ -43,6 +45,8 @@ void main() {
           serverPasswordConfigured: true,
           bridgeRunning: false,
           internalGranted: true,
+          storageReady: true,
+          removableStorageReady: true,
           usbStatus: '2 ready',
           selectedVolumeCount: 2,
           detectedVolumeCount: 2,
@@ -57,7 +61,7 @@ void main() {
     expect(find.text('Storage service'), findsOneWidget);
     expect(find.text('Native server API'), findsOneWidget);
     expect(find.text('Android storage bridge'), findsOneWidget);
-    expect(find.text('Internal storage'), findsOneWidget);
+    expect(find.text('Storage access'), findsOneWidget);
     expect(find.text('USB / external drives'), findsOneWidget);
     expect(find.text('2 ready'), findsOneWidget);
     expect(find.text('Updated 21/11 · 6:30 AM'), findsOneWidget);
@@ -76,6 +80,8 @@ void main() {
           serverPasswordConfigured: false,
           bridgeRunning: false,
           internalGranted: false,
+          storageReady: false,
+          removableStorageReady: false,
           usbStatus: 'Not connected',
           selectedVolumeCount: 0,
           detectedVolumeCount: 0,
@@ -103,6 +109,8 @@ void main() {
           serverPasswordConfigured: true,
           bridgeRunning: false,
           internalGranted: false,
+          storageReady: false,
+          removableStorageReady: false,
           usbStatus: 'Not connected',
           selectedVolumeCount: 0,
           detectedVolumeCount: 0,
@@ -126,6 +134,8 @@ void main() {
           serverPasswordConfigured: true,
           bridgeRunning: true,
           internalGranted: false,
+          storageReady: true,
+          removableStorageReady: true,
           usbStatus: '1 ready',
           selectedVolumeCount: 1,
           detectedVolumeCount: 1,
