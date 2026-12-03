@@ -406,10 +406,38 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.error("AI_RUNTIME_STATUS_FAILED", error.message ?: "Could not read AI runtime status.", null)
                 }
             }
+            "aiRuntimeSettings" -> {
+                val settings = context.getSharedPreferences("host-ai-runtime", Context.MODE_PRIVATE)
+                result.success(mapOf(
+                    "contextSize" to settings.getInt("context_size", 1024),
+                    "threads" to settings.getInt("threads", 2),
+                    "maxThreads" to Runtime.getRuntime().availableProcessors().coerceIn(1, 16)
+                ))
+            }
+            "aiRuntimeSaveSettings" -> {
+                val contextSize = call.argument<Number>("contextSize")?.toInt()
+                val threads = call.argument<Number>("threads")?.toInt()
+                val maxThreads = Runtime.getRuntime().availableProcessors().coerceIn(1, 16)
+                if (contextSize !in listOf(512, 1024, 2048, 4096, 8192) ||
+                    threads == null || threads !in 1..maxThreads) {
+                    result.error("INVALID_AI_RUNTIME_SETTINGS", "Choose a supported context length and a CPU thread count within this device's available processors.", null)
+                } else {
+                    val saved = context.getSharedPreferences("host-ai-runtime", Context.MODE_PRIVATE).edit()
+                        .putInt("context_size", contextSize)
+                        .putInt("threads", threads)
+                        .commit()
+                    if (!saved) {
+                        result.error("AI_RUNTIME_SETTINGS_SAVE_FAILED", "Could not persist Local AI runtime settings.", null)
+                    } else {
+                        result.success(mapOf("contextSize" to contextSize, "threads" to threads, "maxThreads" to maxThreads))
+                    }
+                }
+            }
             "aiRuntimeLoad" -> {
                 val filename = call.argument<String>("filename").orEmpty()
-                val contextSize = call.argument<Number>("contextSize")?.toInt() ?: 1024
-                val threads = call.argument<Number>("threads")?.toInt() ?: 2
+                val settings = context.getSharedPreferences("host-ai-runtime", Context.MODE_PRIVATE)
+                val contextSize = call.argument<Number>("contextSize")?.toInt() ?: settings.getInt("context_size", 1024)
+                val threads = call.argument<Number>("threads")?.toInt() ?: settings.getInt("threads", 2)
                 if (filename.isBlank()) {
                     result.error("AI_MODEL_REQUIRED", "Select a GGUF model before loading.", null)
                     return
