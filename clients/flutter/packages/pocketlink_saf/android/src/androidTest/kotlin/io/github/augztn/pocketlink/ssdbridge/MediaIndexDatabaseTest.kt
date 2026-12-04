@@ -14,6 +14,61 @@ import java.util.concurrent.atomic.AtomicReference
 @RunWith(AndroidJUnit4::class)
 class MediaIndexDatabaseTest {
     @Test
+    fun upgradesVersionFourAndRoundTripsVideoAndPhotoMetadata() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("pocketlink_index.db")
+        val legacyFile = context.getDatabasePath("pocketlink_index.db")
+        legacyFile.parentFile?.mkdirs()
+        val legacy = SQLiteDatabase.openOrCreateDatabase(legacyFile, null)
+        try {
+            legacy.execSQL("""
+                CREATE TABLE media (
+                    volume TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL,
+                    category TEXT NOT NULL, size INTEGER NOT NULL, modified INTEGER NOT NULL,
+                    mime TEXT NOT NULL, scan_id TEXT NOT NULL,
+                    title TEXT, artist TEXT, album TEXT, duration_ms INTEGER,
+                    metadata_scanned INTEGER NOT NULL DEFAULT 0,
+                    PRIMARY KEY(volume, path)
+                )
+            """.trimIndent())
+            legacy.execSQL(
+                "INSERT INTO media VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                arrayOf<Any?>("internal", "Videos/clip.mp4", "clip.mp4", "video",
+                    4096L, 200L, "video/mp4", "old-scan", null, null, null, 12500L, 1)
+            )
+            legacy.execSQL("PRAGMA user_version=4")
+        } finally {
+            legacy.close()
+        }
+
+        val database = MediaIndexDatabase(context)
+        try {
+            val migrated = database.queryMedia("video", "", 10, 0).single()
+            assertEquals("clip.mp4", migrated.name)
+            assertEquals(12500L, migrated.durationMs)
+            assertTrue(migrated.width == null)
+            database.upsertMedia(
+                listOf(migrated.copy(
+                    width = 1920,
+                    height = 1080,
+                    rotationDegrees = 90,
+                    orientation = 6
+                )),
+                "metadata-refresh"
+            )
+            val restored = database.queryMedia("video", "", 10, 0).single()
+            assertEquals(1920, restored.width)
+            assertEquals(1080, restored.height)
+            assertEquals(90, restored.rotationDegrees)
+            assertEquals(6, restored.orientation)
+        } finally {
+            database.close()
+            context.deleteDatabase("pocketlink_index.db")
+        }
+    }
+
+
+    @Test
     fun upgradesVersionThreeMediaRowsWithoutDiscardingIndexedFiles() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase("pocketlink_index.db")
