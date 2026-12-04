@@ -77,6 +77,50 @@ void main() {
       expect(item.category, 'music');
     });
 
+    test('parses indexed video and photo metadata fields', () {
+      final video = IndexedFile.fromJson({
+        'volume': 'internal',
+        'path': 'Videos/clip.mp4',
+        'name': 'clip.mp4',
+        'type': 'file',
+        'size': 4096,
+        'modified': '2026-12-04T00:00:00.000Z',
+        'mime': 'video/mp4',
+        'category': 'video',
+        'duration_ms': 12500,
+        'width': 1920,
+        'height': 1080,
+        'rotation_degrees': 90,
+        'metadata_scanned': true,
+      });
+      final photo = IndexedFile.fromJson({
+        'volume': 'internal',
+        'path': 'Photos/photo.jpg',
+        'name': 'photo.jpg',
+        'type': 'file',
+        'size': 2048,
+        'modified': '2026-12-04T00:00:00.000Z',
+        'mime': 'image/jpeg',
+        'category': 'photo',
+        'width': 4000,
+        'height': 3000,
+        'rotation_degrees': 90,
+        'orientation': 6,
+        'metadata_scanned': true,
+      });
+
+      expect(video.durationMs, 12500);
+      expect(video.width, 1920);
+      expect(video.height, 1080);
+      expect(video.rotationDegrees, 90);
+      expect(video.metadataScanned, isTrue);
+      expect(photo.width, 4000);
+      expect(photo.height, 3000);
+      expect(photo.rotationDegrees, 90);
+      expect(photo.orientation, 6);
+      expect(photo.metadataScanned, isTrue);
+    });
+
     test('parses media source availability and excluded folder settings', () {
       final source = MediaIndexSource.fromJson({
         'volume': 'usb1',
