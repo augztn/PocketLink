@@ -435,6 +435,39 @@ class MediaScanHistoryEntry {
   );
 }
 
+class MediaIndexSource {
+  const MediaIndexSource({
+    required this.volume,
+    required this.enabled,
+    required this.available,
+    required this.state,
+    this.excludedPaths = const [],
+    this.lastScannedAt = 0,
+    this.error,
+  });
+
+  final String volume;
+  final bool enabled;
+  final bool available;
+  final String state;
+  final List<String> excludedPaths;
+  final int lastScannedAt;
+  final String? error;
+
+  factory MediaIndexSource.fromJson(Map<String, dynamic> json) =>
+      MediaIndexSource(
+        volume: json['volume']?.toString() ?? '',
+        enabled: json['enabled'] != false,
+        available: json['available'] == true,
+        state: json['state']?.toString() ?? 'unknown',
+        excludedPaths: (json['excluded_paths'] as List<dynamic>? ?? const [])
+            .map((path) => path.toString())
+            .toList(growable: false),
+        lastScannedAt: (json['last_scanned_at'] as num?)?.toInt() ?? 0,
+        error: json['error']?.toString(),
+      );
+}
+
 class AutomaticMediaScanSettings {
   const AutomaticMediaScanSettings({
     this.enabled = true,
