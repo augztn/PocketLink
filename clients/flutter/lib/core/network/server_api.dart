@@ -779,6 +779,43 @@ class ServerApi {
     return MediaIndexStatus.fromJson(response.data ?? const {});
   }
 
+  Future<List<MediaIndexSource>> mediaIndexSources({
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/index/sources',
+      cancelToken: cancelToken,
+    );
+    return (response.data?['sources'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(MediaIndexSource.fromJson)
+        .where((source) => source.volume.isNotEmpty)
+        .toList(growable: false);
+  }
+
+  Future<List<MediaIndexSource>> updateMediaIndexSource({
+    required String volume,
+    bool? enabled,
+    String? excludedPath,
+    bool? excluded,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/index/source',
+      queryParameters: {
+        'volume': volume,
+        if (enabled != null) 'enabled': enabled,
+        if (excludedPath != null) 'excluded_path': excludedPath,
+        if (excluded != null) 'excluded': excluded,
+      },
+    );
+    invalidateIndexedMediaCache();
+    return (response.data?['sources'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(MediaIndexSource.fromJson)
+        .where((source) => source.volume.isNotEmpty)
+        .toList(growable: false);
+  }
+
   Future<MediaIndexStatus> startMediaIndexScan({CancelToken? cancelToken}) async {
     invalidateIndexedMediaCache();
     final response = await _dio.post<Map<String, dynamic>>(
