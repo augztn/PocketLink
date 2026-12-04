@@ -47,6 +47,105 @@ internal class MediaIndexScanner(
     private val appContext = context.applicationContext
     private val database = MediaIndexDatabase(appContext)
     private val reportPrefs = context.applicationContext.getSharedPreferences("media-index-report", Context.MODE_PRIVATE)
+
+    private fun readSourceConfig(): org.json.JSONObject = try {
+        org.json.JSONObject(reportPrefs.getString("source_config", "{}") ?: "{}")
+    } catch (_: Exception) {
+        org.json.JSONObject()
+    }
+
+    private fun sourceConfig(volume: String): org.json.JSONObject =
+        readSourceConfig().optJSONObject(volume)?.let { org.json.JSONObject(it.toString()) }
+            ?: org.json.JSONObject().put("enabled", true).put("excluded_paths", org.json.JSONArray())
+
+    private fun sourceEnabled(volume: String): Boolean = sourceConfig(volume).optBoolean("enabled", true)
+
+    private fun excludedPaths(volume: String): List<String> {
+        val values = sourceConfig(volume).optJSONArray("excluded_paths") ?: return emptyList()
+        return (0 until values.length()).mapNotNull { values.optString(it).takeIf(String::isNotBlank) }
+    }
+
+    private fun isExcludedPath(path: String, exclusions: List<String>): Boolean =
+        exclusions.any { excluded -> path == excluded || path.startsWith("$excluded/") }
+
+    private fun normalizeSourcePath(raw: String): String? {
+        val path = raw.trim().trim('/')
+        if (path.isEmpty() || path.length > 2048 || path.any { it.code == 92 }) return null
+        val segments = path.split('/')
+        if (segments.any { it.isBlank() || it == "." || it == ".." }) return null
+        return segments.joinToString("/")
+    }
+
+    /** Persistent source inventory and per-source indexing policy. */
+    @Synchronized fun sources(): org.json.JSONObject {
+        val available = try { externalRoots().map { it.first }.toSet() } catch (_: Exception) { emptySet() }
+        val known = linkedSetOf("internal").apply {
+            addAll(available)
+            addAll(snapshotVolumeReports().map { it.optString("volume") }.filter(String::isNotBlank))
+            addAll(readSourceConfig().keys().asSequence().toList())
+        }
+        val reports = snapshotVolumeReports().associateBy { it.optString("volume") }
+        val items = org.json.JSONArray()
+        known.sorted().forEach { volume ->
+            val config = sourceConfig(volume)
+            val enabled = config.optBoolean("enabled", true)
+            val isAvailable = volume == "internal" || volume in available
+            val report = reports[volume]
+            val state = when {
+                !enabled -> "disabled"
+                !isAvailable -> "unavailable"
+                report != null -> report.optString("state", "ready")
+                else -> "ready"
+            }
+            items.put(org.json.JSONObject()
+                .put("volume", volume)
+                .put("enabled", enabled)
+                .put("available", isAvailable)
+                .put("state", state)
+                .put("excluded_paths", config.optJSONArray("excluded_paths") ?: org.json.JSONArray())
+                .put("last_scanned_at", report?.optLong("completed_at") ?: 0L)
+                .put("error", report?.optString("error") ?: ""))
+        }
+        return org.json.JSONObject().put("sources", items)
+    }
+
+    @Synchronized fun configureSource(
+        volume: String,
+        enabled: Boolean? = null,
+        excludedPath: String? = null,
+        excluded: Boolean? = null
+    ): org.json.JSONObject {
+        require(volume == "internal" || volume == "usb1" || volume == "usb2" ||
+            Regex("usb-(?:[a-f0-9]{16}|manual-[a-f0-9]{16})").matches(volume)) {
+            "Unknown media source"
+        }
+        require((excludedPath == null) == (excluded == null)) {
+            "An excluded path and its enabled state must be supplied together"
+        }
+        val root = readSourceConfig()
+        val config = sourceConfig(volume)
+        if (enabled != null) config.put("enabled", enabled)
+        if (excludedPath != null && excluded != null) {
+            val normalized = normalizeSourcePath(excludedPath)
+                ?: throw IllegalArgumentException("Excluded path must be a safe relative folder path")
+            val current = config.optJSONArray("excluded_paths") ?: org.json.JSONArray()
+            val paths = (0 until current.length()).map { current.optString(it) }.toMutableSet()
+            if (excluded) {
+                require(paths.size < 100 || normalized in paths) { "A source can have at most 100 excluded folders" }
+                paths.add(normalized)
+            } else {
+                paths.remove(normalized)
+            }
+            config.put("excluded_paths", org.json.JSONArray().also { array ->
+                paths.sorted().forEach(array::put)
+            })
+        }
+        root.put(volume, config)
+        reportPrefs.edit().putString("source_config", root.toString()).apply()
+        dirty.set(true)
+        requestScan(force = true, trigger = "source-settings")
+        return sources()
+    }
     private val executor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "PocketLink-MediaIndex").apply { isDaemon = true }
     }
@@ -289,21 +388,23 @@ internal class MediaIndexScanner(
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
             try {
                 val sources = mutableListOf<Pair<String, Any>>()
-                sources += "internal" to internalRoot()
+                if (sourceEnabled("internal")) sources += "internal" to internalRoot()
                 externalRoots()
-                    .filterNot { (id, _) -> id in disconnectedVolumes || volumeReports[id]?.optString("state") == "unavailable" }
+                    .filterNot { (id, _) -> id in disconnectedVolumes || volumeReports[id]?.optString("state") == "unavailable" || !sourceEnabled(id) }
                     .forEach { (id, root) -> sources += id to root }
                 val previousVolumes = snapshotVolumeReports()
                 val activeVolumeIds = sources.map { it.first }.toSet()
                 volumeReports.clear()
                 previousVolumes.filter { it.optString("volume") !in activeVolumeIds }.forEach { previous ->
                     val volume = previous.optString("volume")
+                    val disabled = !sourceEnabled(volume)
                     volumeReports[volume] = org.json.JSONObject()
                         .put("volume", volume)
-                        .put("state", "unavailable")
+                        .put("state", if (disabled) "disabled" else "unavailable")
                         .put("stale", true)
                         .put("last_scanned_at", previous.optLong("completed_at"))
-                        .put("error", "Storage volume is disconnected or no longer accessible")
+                        .put("error", if (disabled) "Indexing disabled; existing catalog entries are retained"
+                            else "Storage volume is disconnected or no longer accessible")
                 }
                 var incompleteVolume = false
                 sources.forEach { (id, root) ->
@@ -597,6 +698,7 @@ internal class MediaIndexScanner(
             return current
         }
 
+        val excluded = excludedPaths(volume)
         var deferredDirectories = false
         while (true) {
             ensureScanActive()
@@ -612,6 +714,7 @@ internal class MediaIndexScanner(
                 ensureVolumeConnected(volume)
                 val relativePath = pendingItem.path
                 currentPath = relativePath
+                if (isExcludedPath(relativePath, excluded)) continue
                 val identity: String
                 val children: Array<out Any>
                 when (root) {
@@ -703,6 +806,7 @@ internal class MediaIndexScanner(
                                 return@forEach
                             }
                             val childPath = canonical.relativeTo(baseDirectory).invariantSeparatorsPath
+                            if (isExcludedPath(childPath, excluded)) return@forEach
                             add(childPath, child.name, child.isDirectory, if (child.isFile) child.length() else 0L,
                                 child.lastModified(), MediaFileClassifier.mimeForName(child.name), canonical)
                             if (child.isDirectory) pendingPaths.add(childPath)
@@ -715,6 +819,7 @@ internal class MediaIndexScanner(
                                 return@forEach
                             }
                             val childPath = if (relativePath.isEmpty()) name else "$relativePath/$name"
+                            if (isExcludedPath(childPath, excluded)) return@forEach
                             add(childPath, name, child.isDirectory, if (child.isFile) child.length() else 0L,
                                 child.lastModified(), child.type ?: MediaFileClassifier.mimeForName(name), child)
                             if (child.isDirectory) pendingPaths.add(childPath)
@@ -742,6 +847,7 @@ internal class MediaIndexScanner(
             ensureScanActive()
             ensureVolumeConnected(volume)
             if (complete && filesHealthy && mediaHealthy && !deferredDirectories) {
+                database.removeExcludedSubtrees(volume, excluded)
                 database.finishFilesSource(volume, scanId)
                 ensureScanActive()
                 ensureVolumeConnected(volume)
