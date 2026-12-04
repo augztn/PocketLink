@@ -555,6 +555,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           .toList(growable: false);
       if (!mounted) return false;
       setState(() => _mediaSources = sources);
+      unawaited(_refreshMediaLibrary());
       return true;
     } on PlatformException catch (error) {
       if (mounted) setState(() => _mediaSourcesError =
