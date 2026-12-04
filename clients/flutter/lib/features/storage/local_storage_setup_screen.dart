@@ -10,6 +10,7 @@ import '../../core/navigation/pocketlink_navigation.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import 'widgets/host_section_destination.dart';
 import 'widgets/host_media_scan_card.dart';
+import 'widgets/host_media_sources_card.dart';
 import 'widgets/host_server_password_card.dart';
 import 'widgets/host_mcp_clients_card.dart';
 import 'widgets/host_cloudflare_tunnel_card.dart';
@@ -74,6 +75,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _scanningMedia = false;
   bool _watchingMediaScan = false;
   Map<String, dynamic> _mediaScanStatus = const {};
+  List<Map<String, dynamic>> _mediaSources = const [];
+  bool _mediaSourcesBusy = false;
+  String? _mediaSourcesError;
   Map<String, dynamic> _mediaIndexSettings = const {
     'enabled': true,
     'interval_minutes': 60,
@@ -471,6 +475,26 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       final status = raw == null
           ? const <String, dynamic>{}
           : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      try {
+        final sourcesRaw = await _channel.invokeMethod<String>('mediaIndexSources');
+        if (sourcesRaw != null) {
+          final decoded = jsonDecode(sourcesRaw) as Map;
+          final sources = (decoded['sources'] as List<dynamic>? ?? const [])
+              .whereType<Map>()
+              .map((source) => Map<String, dynamic>.from(source))
+              .toList(growable: false);
+          if (mounted) setState(() {
+            _mediaSources = sources;
+            _mediaSourcesError = null;
+          });
+        }
+      } on PlatformException catch (error) {
+        if (mounted) setState(() => _mediaSourcesError =
+            error.message ?? 'Could not load Media Library sources.');
+      } on FormatException {
+        if (mounted) setState(() => _mediaSourcesError =
+            'The Host returned invalid Media Library source data.');
+      }
       Map<String, dynamic>? settings;
       try {
         final settingsRaw = await _channel.invokeMethod<String>('mediaIndexSettings');
@@ -494,6 +518,54 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       }
     } on FormatException {
       if (mounted) setState(() => _error = 'The Host returned invalid Media Library status.');
+    }
+  }
+
+  Future<bool> _configureMediaIndexSource({
+    required String volume,
+    bool? enabled,
+    String? excludedPath,
+    bool? excluded,
+  }) async {
+    if (_mediaSourcesBusy) return false;
+    setState(() {
+      _mediaSourcesBusy = true;
+      _mediaSourcesError = null;
+    });
+    try {
+      final raw = await _channel.invokeMethod<String>(
+        'configureMediaIndexSource',
+        {
+          'volume': volume,
+          if (enabled != null) 'enabled': enabled,
+          if (excludedPath != null) 'excludedPath': excludedPath,
+          if (excluded != null) 'excluded': excluded,
+        },
+      );
+      if (raw == null) {
+        throw PlatformException(
+          code: 'SERVER_NOT_RUNNING',
+          message: 'Start the Host server before changing media sources.',
+        );
+      }
+      final decoded = jsonDecode(raw) as Map;
+      final sources = (decoded['sources'] as List<dynamic>? ?? const [])
+          .whereType<Map>()
+          .map((source) => Map<String, dynamic>.from(source))
+          .toList(growable: false);
+      if (!mounted) return false;
+      setState(() => _mediaSources = sources);
+      return true;
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _mediaSourcesError =
+          error.message ?? 'Could not update the Media Library source.');
+      return false;
+    } on FormatException {
+      if (mounted) setState(() => _mediaSourcesError =
+          'The Host returned invalid Media Library source data.');
+      return false;
+    } finally {
+      if (mounted) setState(() => _mediaSourcesBusy = false);
     }
   }
 
@@ -2054,6 +2126,21 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             settingsBusy: _mediaIndexSettingsBusy,
             settingsAvailable: apiRunning,
             onSettingsChanged: _saveMediaIndexSettings,
+          ),
+          const SizedBox(height: 12),
+          HostMediaSourcesCard(
+            sources: _mediaSources,
+            busy: _mediaSourcesBusy,
+            available: apiRunning,
+            error: _mediaSourcesError,
+            onSourceEnabledChanged: (volume, enabled) =>
+                _configureMediaIndexSource(volume: volume, enabled: enabled),
+            onExcludedPathChanged: (volume, path, excluded) =>
+                _configureMediaIndexSource(
+                  volume: volume,
+                  excludedPath: path,
+                  excluded: excluded,
+                ),
           ),
         ];
         case 3: return [
