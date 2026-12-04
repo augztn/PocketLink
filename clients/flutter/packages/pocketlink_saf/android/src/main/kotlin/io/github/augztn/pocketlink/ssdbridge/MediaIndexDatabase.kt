@@ -29,6 +29,7 @@ internal class MediaIndexDatabase(context: Context) :
                 mime TEXT NOT NULL, scan_id TEXT NOT NULL,
                 title TEXT, artist TEXT, album TEXT, duration_ms INTEGER,
                 metadata_scanned INTEGER NOT NULL DEFAULT 0,
+                width INTEGER, height INTEGER, rotation_degrees INTEGER, orientation INTEGER,
                 PRIMARY KEY(volume, path)
             )
         """.trimIndent())
@@ -49,6 +50,12 @@ internal class MediaIndexDatabase(context: Context) :
             db.execSQL("ALTER TABLE media ADD COLUMN album TEXT")
             db.execSQL("ALTER TABLE media ADD COLUMN duration_ms INTEGER")
             db.execSQL("ALTER TABLE media ADD COLUMN metadata_scanned INTEGER NOT NULL DEFAULT 0")
+        }
+        if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE media ADD COLUMN width INTEGER")
+            db.execSQL("ALTER TABLE media ADD COLUMN height INTEGER")
+            db.execSQL("ALTER TABLE media ADD COLUMN rotation_degrees INTEGER")
+            db.execSQL("ALTER TABLE media ADD COLUMN orientation INTEGER")
         }
     }
 
@@ -305,8 +312,8 @@ internal class MediaIndexDatabase(context: Context) :
         db.beginTransaction()
         try {
             val statement = db.compileStatement("""
-                INSERT OR REPLACE INTO media(volume,path,name,category,size,modified,mime,scan_id,title,artist,album,duration_ms,metadata_scanned)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                INSERT OR REPLACE INTO media(volume,path,name,category,size,modified,mime,scan_id,title,artist,album,duration_ms,metadata_scanned,width,height,rotation_degrees,orientation)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """.trimIndent())
             try {
                 mediaItems.forEach { item ->
@@ -324,6 +331,10 @@ internal class MediaIndexDatabase(context: Context) :
                     if (item.album == null) statement.bindNull(11) else statement.bindString(11, item.album)
                     if (item.durationMs == null) statement.bindNull(12) else statement.bindLong(12, item.durationMs)
                     statement.bindLong(13, if (item.metadataScanned) 1L else 0L)
+                    if (item.width == null) statement.bindNull(14) else statement.bindLong(14, item.width.toLong())
+                    if (item.height == null) statement.bindNull(15) else statement.bindLong(15, item.height.toLong())
+                    if (item.rotationDegrees == null) statement.bindNull(16) else statement.bindLong(16, item.rotationDegrees.toLong())
+                    if (item.orientation == null) statement.bindNull(17) else statement.bindLong(17, item.orientation.toLong())
                     statement.executeInsert()
                 }
             } finally { statement.close() }
@@ -478,7 +489,11 @@ internal class MediaIndexDatabase(context: Context) :
                 cursor.getString(0), cursor.getString(1), cursor.getString(2), "file",
                 cursor.getLong(4), cursor.getLong(5), cursor.getString(6), cursor.getString(3),
                 cursor.getString(7), cursor.getString(8), cursor.getString(9),
-                if (cursor.isNull(10)) null else cursor.getLong(10), cursor.getInt(11) != 0
+                if (cursor.isNull(10)) null else cursor.getLong(10), cursor.getInt(11) != 0,
+                if (cursor.isNull(12)) null else cursor.getInt(12),
+                if (cursor.isNull(13)) null else cursor.getInt(13),
+                if (cursor.isNull(14)) null else cursor.getInt(14),
+                if (cursor.isNull(15)) null else cursor.getInt(15)
             )
         }
         return rows

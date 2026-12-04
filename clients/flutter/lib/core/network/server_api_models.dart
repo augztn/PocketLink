@@ -278,7 +278,8 @@ class IndexedFile {
     required this.type, required this.size, required this.modified,
     required this.mime, this.category, this.created,
     this.title, this.artist, this.album, this.durationMs,
-    this.metadataScanned = false,
+    this.metadataScanned = false, this.width, this.height,
+    this.rotationDegrees, this.orientation,
   });
   final String volume;
   final String path;
@@ -294,6 +295,7 @@ class IndexedFile {
   final String? album;
   final int? durationMs;
   final bool metadataScanned;
+  final int? width, height, rotationDegrees, orientation;
   bool get isDirectory => type == 'directory';
 
   factory IndexedFile.fromJson(Map<String, dynamic> json) => IndexedFile(
@@ -311,6 +313,10 @@ class IndexedFile {
     album: _optionalMetadataText(json['album']),
     durationMs: (json['duration_ms'] as num?)?.toInt(),
     metadataScanned: json['metadata_scanned'] == true,
+    width: (json['width'] as num?)?.toInt(),
+    height: (json['height'] as num?)?.toInt(),
+    rotationDegrees: (json['rotation_degrees'] as num?)?.toInt(),
+    orientation: (json['orientation'] as num?)?.toInt(),
   );
 
   FileEntry toFileEntry() => FileEntry(
