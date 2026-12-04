@@ -91,7 +91,11 @@ internal class MediaIndexApiRoutes(
                         .put("artist", item.artist)
                         .put("album", item.album)
                         .put("duration_ms", item.durationMs)
-                        .put("metadata_scanned", item.metadataScanned)\n                        .put("width", item.width)\n                        .put("height", item.height)\n                        .put("rotation_degrees", item.rotationDegrees)\n                        .put("orientation", item.orientation))
+                        .put("metadata_scanned", item.metadataScanned)
+                        .put("width", item.width)
+                        .put("height", item.height)
+                        .put("rotation_degrees", item.rotationDegrees)
+                        .put("orientation", item.orientation))
                 }
                 jsonResponse(JSONObject()
                     .put("items", items)
