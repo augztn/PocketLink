@@ -25,6 +25,25 @@ internal class MediaIndexApiRoutes(
             }
             session.uri == "/api/index/settings" && session.method == NanoHTTPD.Method.GET ->
                 jsonResponse(JSONObject(mediaIndex.automaticSettings().toString()))
+            session.uri == "/api/index/sources" && session.method == NanoHTTPD.Method.GET ->
+                jsonResponse(mediaIndex.sources())
+            session.uri == "/api/index/source" && session.method == NanoHTTPD.Method.POST -> {
+                val volume = query["volume"]?.takeIf { it.isNotBlank() }
+                    ?: return badRequest("A media source volume is required")
+                val enabled = if ("enabled" in query) query["enabled"]?.toBooleanStrictOrNull()
+                    ?: return badRequest("A valid source enabled value is required") else null
+                val excludedPath = query["excluded_path"]
+                val excluded = if ("excluded" in query) query["excluded"]?.toBooleanStrictOrNull()
+                    ?: return badRequest("A valid excluded value is required") else null
+                if ((excludedPath == null) != (excluded == null)) {
+                    return badRequest("An excluded path and its enabled state must be supplied together")
+                }
+                try {
+                    jsonResponse(mediaIndex.configureSource(volume, enabled, excludedPath, excluded))
+                } catch (error: IllegalArgumentException) {
+                    badRequest(error.message ?: "Invalid media source configuration")
+                }
+            }
             session.uri == "/api/index/settings" && session.method == NanoHTTPD.Method.POST -> {
                 val enabled = query["enabled"]?.toBooleanStrictOrNull()
                     ?: return badRequest("A valid automatic scanning enabled value is required")
