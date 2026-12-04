@@ -80,3 +80,24 @@ This avoids initializing every service workflow when the user only opens Overvie
 - Keep the primary navigation limited to Overview, Modules and Settings.
 - Preserve all existing module actions and platform-channel contracts.
 - Do not add placeholder controls or imply that optional integrations are required.
+
+## Media Library operations
+
+Media Library uses the Host's shared media-indexing backend and catalog. Flutter and the Host web interface consume the same indexed inventory; clients do not maintain a second authoritative media database.
+
+The Media Library detail view is organized around:
+- **Library Overview:** indexed media counts and size, source count, scan state/progress and last successful scan.
+- **Library Sources:** configured source availability, indexing health, last indexed time, source errors and recovery guidance. Reconnecting an unavailable source resumes from retained indexing checkpoints.
+- **Indexing:** manual scan, progress, scan history, skipped-item diagnostics and automatic indexing preferences.
+- **Metadata:** searchable and paginated Music, Video and Photos catalog entries, using metadata already indexed by the Host.
+- **Library Issues:** failed or skipped work, source errors and retry of failed indexing work.
+- **Library Settings:** automatic indexing behavior, including scheduler enablement, scan interval, startup scans and storage-change scans.
+
+### Indexing and recovery behavior
+
+Indexing is incremental and checkpointed. A retry resumes failed indexing work using the existing checkpoint state; it does not delete or rebuild the catalog. Retry is available only when there is indexing work to recover and is disabled while a scan is already active.
+
+When a source becomes unavailable, its indexed records are retained and the source is reported as unavailable/stale. Removing or disabling a source does not delete the original media files. Reconnecting an enabled source allows indexing to resume.
+
+Skipped items and source failures are surfaced with the diagnostic information supplied by the Host scanner. The UI must not imply that unsupported media formats were successfully indexed or decoded.
+
