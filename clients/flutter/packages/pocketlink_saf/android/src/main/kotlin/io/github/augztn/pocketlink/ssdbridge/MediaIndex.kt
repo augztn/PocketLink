@@ -62,15 +62,17 @@ internal class MediaIndexScanner(
 
     private fun excludedPaths(volume: String): List<String> {
         val values = sourceConfig(volume).optJSONArray("excluded_paths") ?: return emptyList()
-        return (0 until values.length()).mapNotNull { values.optString(it).takeIf(String::isNotBlank) }
+        return (0 until values.length()).mapNotNull { values.optString(it).takeIf { path -> path.isNotBlank() } }
     }
 
     private fun isExcludedPath(path: String, exclusions: List<String>): Boolean =
         exclusions.any { excluded -> path == excluded || path.startsWith("$excluded/") }
 
     private fun normalizeSourcePath(raw: String): String? {
-        val path = raw.trim().trim('/')
-        if (path.isEmpty() || path.length > 2048 || path.any { it.code == 92 }) return null
+        val trimmed = raw.trim()
+        if (trimmed.startsWith("/") || trimmed.length > 2048 || trimmed.any { it.code == 92 }) return null
+        val path = trimmed.trimEnd('/')
+        if (path.isEmpty()) return null
         val segments = path.split('/')
         if (segments.any { it.isBlank() || it == "." || it == ".." }) return null
         return segments.joinToString("/")
@@ -137,7 +139,7 @@ internal class MediaIndexScanner(
                 paths.remove(normalized)
             }
             config.put("excluded_paths", org.json.JSONArray().also { array ->
-                paths.sorted().forEach(array::put)
+                paths.sorted().forEach { path -> array.put(path) }
             })
         }
         root.put(volume, config)
