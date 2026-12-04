@@ -18,6 +18,7 @@ class _HostMediaMetadataCardState extends State<HostMediaMetadataCard> {
   int _total = 0, _offset = 0;
   bool _loading = false;
   String? _error;
+  int _requestGeneration = 0;
 
   @override
   void initState() { super.initState(); _load(); }
@@ -25,28 +26,37 @@ class _HostMediaMetadataCardState extends State<HostMediaMetadataCard> {
   void dispose() { _search.dispose(); super.dispose(); }
 
   Future<void> _load({bool append = false}) async {
-    if (_loading) return;
+    final generation = ++_requestGeneration;
+    final category = _category;
+    final query = _search.text.trim();
+    final offset = append ? _offset : 0;
     setState(() { _loading = true; _error = null; });
     try {
       final raw = await _channel.invokeMethod<String>('mediaIndexMedia', {
-        'category': _category, 'query': _search.text.trim(),
-        'limit': 50, 'offset': append ? _offset : 0,
+        'category': category, 'query': query,
+        'limit': 50, 'offset': offset,
       });
       final payload = jsonDecode(raw ?? '{}') as Map;
       final page = (payload['items'] as List<dynamic>? ?? const [])
           .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
-      if (!mounted) return;
+      if (!mounted || generation != _requestGeneration) return;
       setState(() {
         _items = append ? [..._items, ...page] : page;
         _offset = (payload['offset'] as num? ?? 0).toInt() + page.length;
         _total = (payload['total_count'] as num? ?? 0).toInt();
       });
     } on PlatformException catch (error) {
-      if (mounted) setState(() => _error = error.message ?? 'Could not load indexed metadata.');
+      if (mounted && generation == _requestGeneration) {
+        setState(() => _error = error.message ?? 'Could not load indexed metadata.');
+      }
     } on FormatException {
-      if (mounted) setState(() => _error = 'The Host returned invalid metadata.');
+      if (mounted && generation == _requestGeneration) {
+        setState(() => _error = 'The Host returned invalid metadata.');
+      }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && generation == _requestGeneration) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -78,6 +88,11 @@ class _HostMediaMetadataCardState extends State<HostMediaMetadataCard> {
           const Icon(Icons.photo_library_outlined), const SizedBox(width: 9),
           Expanded(child: Text('Metadata Catalog', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
           Text('$_total', style: theme.textTheme.labelLarge?.copyWith(color: colors.primary)),
+          IconButton(
+            tooltip: 'Refresh catalog',
+            onPressed: _loading ? null : () => _load(),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
         ]),
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
@@ -89,18 +104,24 @@ class _HostMediaMetadataCardState extends State<HostMediaMetadataCard> {
           ],
           onChanged: _loading ? null : (value) {
             if (value == null) return;
-            setState(() { _category = value; _offset = 0; });
+            setState(() { _category = value; _offset = 0; _items = const []; _total = 0; });
             _load();
           },
         ),
         const SizedBox(height: 9),
         TextField(
           controller: _search, textInputAction: TextInputAction.search,
-          onSubmitted: (_) => _load(),
+          onSubmitted: (_) {
+            setState(() { _offset = 0; _items = const []; _total = 0; });
+            _load();
+          },
           decoration: InputDecoration(
             hintText: 'Search names and embedded tags',
             prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: IconButton(onPressed: _loading ? null : _load,
+            suffixIcon: IconButton(onPressed: () {
+              setState(() { _offset = 0; _items = const []; _total = 0; });
+              _load();
+            },
               icon: const Icon(Icons.arrow_forward_rounded)),
           ),
         ),
