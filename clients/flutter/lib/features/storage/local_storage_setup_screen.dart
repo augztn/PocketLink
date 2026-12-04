@@ -1811,9 +1811,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ),
       ),
     ];
-    final feedbackSections = <Widget>[
-      HostActionFeedbackSection(busy: _busy, error: _error),
-    ];
     final cloudflareSections = <Widget>[
       const SizedBox(height: 18),
       HostCloudflareTunnelCard(
