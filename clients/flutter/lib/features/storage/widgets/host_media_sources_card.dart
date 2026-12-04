@@ -62,7 +62,7 @@ class _HostMediaSourcesCardState extends State<HostMediaSourcesCard> {
           children: [
             Row(
               children: [
-                Icon(Icons.folder_managed_outlined, color: colors.primary),
+                Icon(Icons.folder_open_outlined, color: colors.primary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
