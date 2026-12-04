@@ -109,10 +109,13 @@ class MediaIndexScannerTest {
             mkdirs()
         }
         val photo = File(root, "sample.png")
-        Bitmap.createBitmap(3, 2, Bitmap.Config.ARGB_8888).use { bitmap ->
+        val bitmap = Bitmap.createBitmap(3, 2, Bitmap.Config.ARGB_8888)
+        try {
             photo.outputStream().use { output ->
                 assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
             }
+        } finally {
+            bitmap.recycle()
         }
         val scanner = MediaIndexScanner(context, { root }, { emptyList() })
         try {
