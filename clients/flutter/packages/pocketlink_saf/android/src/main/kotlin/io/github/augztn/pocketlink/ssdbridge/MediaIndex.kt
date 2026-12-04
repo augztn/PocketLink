@@ -581,7 +581,13 @@ internal class MediaIndexScanner(
                 "photo" -> {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     openMetadataStream(source)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-                    val exif = openMetadataStream(source)?.use { ExifInterface(it) }
+                    val exif = try {
+                        openMetadataStream(source)?.use { ExifInterface(it) }
+                    } catch (error: SecurityException) {
+                        throw error
+                    } catch (_: Exception) {
+                        null
+                    }
                     val orientation = exif?.getAttributeInt(
                         ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED
                     )?.takeIf { it != ExifInterface.ORIENTATION_UNDEFINED }
