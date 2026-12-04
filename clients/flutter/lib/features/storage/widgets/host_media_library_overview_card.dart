@@ -75,8 +75,8 @@ class HostMediaLibraryOverviewCard extends StatelessWidget {
         const SizedBox(height: 14),
         Divider(color: colors.outlineVariant),
         Row(children: [
-          metric('INDEXED FILES', _count('file_count'), Icons.folder_outlined),
-          metric('SOURCES', sourceCount.toString(), Icons.storage_outlined),
+          metric('INDEXED FILES', _count('regular_file_count'), Icons.folder_outlined),
+          metric('SCANNED SOURCES', sourceCount.toString(), Icons.storage_outlined),
           metric('MEDIA SIZE', _bytes('media_bytes'), Icons.sd_storage_outlined),
         ]),
         const SizedBox(height: 12),
