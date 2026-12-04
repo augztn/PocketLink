@@ -11,7 +11,7 @@ internal data class IndexDatabaseStats(
 )
 
 internal class MediaIndexDatabase(context: Context) :
-    SQLiteOpenHelper(context, "pocketlink_index.db", null, 4) {
+    SQLiteOpenHelper(context, "pocketlink_index.db", null, 5) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -470,7 +470,7 @@ internal class MediaIndexDatabase(context: Context) :
         }
         val rows = mutableListOf<IndexedFile>()
         readableDatabase.query(
-            "media", arrayOf("volume","path","name","category","size","modified","mime","title","artist","album","duration_ms","metadata_scanned"),
+            "media", arrayOf("volume","path","name","category","size","modified","mime","title","artist","album","duration_ms","metadata_scanned","width","height","rotation_degrees","orientation"),
             where.joinToString(" AND "), args.toTypedArray(), null, null,
             "name COLLATE NOCASE ASC", "$offset,$limit"
         ).use { cursor ->

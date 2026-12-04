@@ -1,9 +1,13 @@
 package io.github.augztn.pocketlink.ssdbridge
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import androidx.exifinterface.media.ExifInterface
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
 import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -21,7 +25,11 @@ internal data class IndexedFile(
     val artist: String? = null,
     val album: String? = null,
     val durationMs: Long? = null,
-    val metadataScanned: Boolean = false
+    val metadataScanned: Boolean = false,
+    val width: Int? = null,
+    val height: Int? = null,
+    val rotationDegrees: Int? = null,
+    val orientation: Int? = null
 )
 
 internal data class IndexStamp(
@@ -508,48 +516,97 @@ internal class MediaIndexScanner(
         }
     }
 
-    private data class EmbeddedMusicMetadata(
-        val title: String?,
-        val artist: String?,
-        val album: String?,
-        val durationMs: Long?,
+    private data class EmbeddedMediaMetadata(
+        val title: String? = null,
+        val artist: String? = null,
+        val album: String? = null,
+        val durationMs: Long? = null,
+        val width: Int? = null,
+        val height: Int? = null,
+        val rotationDegrees: Int? = null,
+        val orientation: Int? = null,
         val scanned: Boolean
     )
 
+    private fun openMetadataStream(source: Any): InputStream? = when (source) {
+        is File -> FileInputStream(source)
+        is DocumentFile -> appContext.contentResolver.openInputStream(source.uri)
+        else -> null
+    }
+
     /**
-     * Extract tags only when the file's size/modified stamp changes or its
-     * metadata has never been attempted. Unreadable SAF grants remain retryable.
+     * Extract metadata without decoding full-resolution image pixels. Permission
+     * failures remain retryable; unsupported or malformed files are marked attempted.
      */
-    private fun extractMusicMetadata(source: Any?): EmbeddedMusicMetadata {
-        if (source == null) return EmbeddedMusicMetadata(null, null, null, null, false)
-        val retriever = MediaMetadataRetriever()
+    private fun extractMediaMetadata(source: Any?, category: String): EmbeddedMediaMetadata {
+        if (source == null) return EmbeddedMediaMetadata(scanned = false)
         return try {
-            when (source) {
-                is File -> retriever.setDataSource(source.absolutePath)
-                is DocumentFile -> retriever.setDataSource(
-                    appContext, source.uri
-                )
-                else -> return EmbeddedMusicMetadata(null, null, null, null, false)
+            when (category) {
+                "music", "video" -> {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        when (source) {
+                            is File -> retriever.setDataSource(source.absolutePath)
+                            is DocumentFile -> retriever.setDataSource(appContext, source.uri)
+                            else -> return EmbeddedMediaMetadata(scanned = false)
+                        }
+                        fun value(key: Int): String? = retriever.extractMetadata(key)
+                            ?.trim()?.takeIf { it.isNotEmpty() }
+                        if (category == "music") {
+                            EmbeddedMediaMetadata(
+                                title = value(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                                artist = value(MediaMetadataRetriever.METADATA_KEY_ARTIST),
+                                album = value(MediaMetadataRetriever.METADATA_KEY_ALBUM),
+                                durationMs = value(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                                    ?.toLongOrNull()?.takeIf { it > 0L },
+                                scanned = true
+                            )
+                        } else {
+                            EmbeddedMediaMetadata(
+                                durationMs = value(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                                    ?.toLongOrNull()?.takeIf { it > 0L },
+                                width = value(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                                    ?.toIntOrNull()?.takeIf { it > 0 },
+                                height = value(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                                    ?.toIntOrNull()?.takeIf { it > 0 },
+                                rotationDegrees = value(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)
+                                    ?.toIntOrNull()?.let { ((it % 360) + 360) % 360 },
+                                scanned = true
+                            )
+                        }
+                    } finally {
+                        try { retriever.release() } catch (_: Exception) { }
+                    }
+                }
+                "photo" -> {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    openMetadataStream(source)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+                    val exif = openMetadataStream(source)?.use { ExifInterface(it) }
+                    val orientation = exif?.getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_UNDEFINED
+                    )?.takeIf { it != ExifInterface.ORIENTATION_UNDEFINED }
+                    val rotation = when (orientation) {
+                        ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                        ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                        ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                        ExifInterface.ORIENTATION_TRANSPOSE -> 90
+                        ExifInterface.ORIENTATION_TRANSVERSE -> 270
+                        else -> 0
+                    }
+                    EmbeddedMediaMetadata(
+                        width = bounds.outWidth.takeIf { it > 0 },
+                        height = bounds.outHeight.takeIf { it > 0 },
+                        rotationDegrees = rotation,
+                        orientation = orientation,
+                        scanned = true
+                    )
+                }
+                else -> EmbeddedMediaMetadata(scanned = true)
             }
-            fun tag(key: Int): String? = retriever.extractMetadata(key)
-                ?.trim()?.takeIf { it.isNotEmpty() }
-            EmbeddedMusicMetadata(
-                title = tag(MediaMetadataRetriever.METADATA_KEY_TITLE),
-                artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST),
-                album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM),
-                durationMs = tag(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-                    ?.takeIf { it > 0L },
-                scanned = true
-            )
         } catch (_: SecurityException) {
-            // The SAF grant may be restored later; keep this metadata retryable.
-            EmbeddedMusicMetadata(null, null, null, null, false)
+            EmbeddedMediaMetadata(scanned = false)
         } catch (_: Exception) {
-            // Unsupported or malformed audio is a completed metadata attempt;
-            // file indexing remains successful and the filename fallback is used.
-            EmbeddedMusicMetadata(null, null, null, null, true)
-        } finally {
-            try { retriever.release() } catch (_: Exception) { }
+            EmbeddedMediaMetadata(scanned = true)
         }
     }
 
@@ -587,7 +644,7 @@ internal class MediaIndexScanner(
         val batch = ArrayList<IndexedFile>(200)
         val unchangedFiles = ArrayList<String>(200)
         val unchangedMedia = ArrayList<String>(200)
-        val musicSources = HashMap<String, Any>(200)
+        val metadataSources = HashMap<String, Any>(200)
         fun processPendingIndexItems() {
             if (pendingIndexItems.isEmpty()) return
             val paths = pendingIndexItems.map { it.path }
@@ -610,7 +667,7 @@ internal class MediaIndexScanner(
                     item.modified <= 0L -> previousMedia.modified <= 0L
                     else -> previousMedia.modified == item.modified
                 }
-                val metadataNeedsRefresh = item.category == "music" &&
+                val metadataNeedsRefresh = item.category != null &&
                     (!mediaUnchanged || previousMedia?.metadataScanned != true)
                 scannedBytes += item.size
                 scanned++
@@ -620,20 +677,24 @@ internal class MediaIndexScanner(
                     if (item.category != null) unchangedMedia += item.path
                 } else {
                     val indexedItem = if (metadataNeedsRefresh) {
-                        val metadata = extractMusicMetadata(musicSources[item.path])
+                        val metadata = extractMediaMetadata(metadataSources[item.path], item.category.orEmpty())
                         item.copy(
                             title = metadata.title,
                             artist = metadata.artist,
                             album = metadata.album,
                             durationMs = metadata.durationMs,
-                            metadataScanned = metadata.scanned
+                            metadataScanned = metadata.scanned,
+                            width = metadata.width,
+                            height = metadata.height,
+                            rotationDegrees = metadata.rotationDegrees,
+                            orientation = metadata.orientation
                         )
                     } else item
                     batch += indexedItem
                 }
             }
             pendingIndexItems.clear()
-            musicSources.clear()
+            metadataSources.clear()
         }
         fun flush() {
             processPendingIndexItems()
@@ -677,7 +738,7 @@ internal class MediaIndexScanner(
             val category = if (directory) null else MediaFileClassifier.categoryFor(name, mime)
             pendingIndexItems += IndexedFile(volume, path, name, if (directory) "directory" else "file",
                 safeSize, safeModified, mime, category)
-            if (category == "music" && source != null) musicSources[path] = source
+            if (category != null && source != null) metadataSources[path] = source
             if (pendingIndexItems.size >= 200) flush()
         }
 

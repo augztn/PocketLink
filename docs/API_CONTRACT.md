@@ -56,7 +56,7 @@ This document describes the native Android implementation in `clients/flutter/pa
 | GET | `/api/index/sources` | — | Return registered media sources, availability, indexing state, and excluded relative folders |
 | POST | `/api/index/source` | Query: `volume`; optional `enabled`; optional paired `excluded_path` and `excluded` | Persist source indexing enablement or add/remove a folder exclusion; triggers a reconciliation scan |
 | POST | `/api/index/scan` | — | Request a full index refresh |
-| GET | `/api/index/media` | Query: `category` (`music`, `video`, `photo`), optional `q`, `limit`, `offset` | Search indexed media; returns `items`, filtered `total_count`, effective `limit`/`offset`, and scan `status` |
+| GET | `/api/index/media` | Query: `category` (`music`, `video`, `photo`), optional `q`, `limit`, `offset` | Search indexed media; returns `items`, filtered `total_count`, effective `limit`/`offset`, and scan `status`. Items include `metadata_scanned`; video metadata may include `duration_ms`, `width`, `height`, `rotation_degrees`; photo metadata may include `width`, `height`, `rotation_degrees`, and EXIF `orientation` |
 | GET | `/api/index/files` | Query: optional `q`, `limit`, `offset` | Search indexed files and folders |
 | GET | `/api/discover/home` | Query: optional `limit`, `region` | Load YouTube Music home recommendations and continuation token |
 | GET | `/api/discover/home/more` | Query: `continuation`; optional `limit`, `region` | Load the next recommendation page |
