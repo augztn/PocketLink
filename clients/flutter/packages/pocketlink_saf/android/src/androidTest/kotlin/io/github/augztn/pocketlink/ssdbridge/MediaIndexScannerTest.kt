@@ -1,6 +1,7 @@
 package io.github.augztn.pocketlink.ssdbridge
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.database.sqlite.SQLiteDatabase
 import android.os.SystemClock
 import androidx.documentfile.provider.DocumentFile
@@ -85,6 +86,44 @@ class MediaIndexScannerTest {
             assertEquals("complete", restored.getString("state"))
             assertEquals(setOf("keep.mp3", "secret.mp3"), scanner.media("music", "", 10, 0).map { it.name }.toSet())
             assertTrue(original.exists())
+        } finally {
+            scanner.close()
+            root.deleteRecursively()
+            context.deleteDatabase("pocketlink_index.db")
+            context.getSharedPreferences("media-index-report", Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun extractsPhotoDimensionsWithoutLoadingFullResolutionPixels() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("pocketlink_index.db")
+        context.getSharedPreferences("media-index-report", Context.MODE_PRIVATE).edit()
+            .clear()
+            .putBoolean("automatic_scanning_enabled", false)
+            .putBoolean("scan_on_startup", false)
+            .putBoolean("scan_on_storage_change", false)
+            .commit()
+        val root = File(context.cacheDir, "media-index-photo-metadata").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val photo = File(root, "sample.png")
+        Bitmap.createBitmap(3, 2, Bitmap.Config.ARGB_8888).use { bitmap ->
+            photo.outputStream().use { output ->
+                assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
+            }
+        }
+        val scanner = MediaIndexScanner(context, { root }, { emptyList() })
+        try {
+            scanner.requestScan(force = true)
+            val result = awaitFinished(scanner)
+            assertEquals("complete", result.getString("state"))
+            val indexed = scanner.media("photo", "", 10, 0).single()
+            assertEquals(3, indexed.width)
+            assertEquals(2, indexed.height)
+            assertTrue(indexed.metadataScanned)
+            assertTrue(photo.exists())
         } finally {
             scanner.close()
             root.deleteRecursively()
