@@ -30,6 +30,7 @@ class MediaIndexScannerTest {
             assertEquals("internal", disabled.getString("volume"))
             assertEquals(false, disabled.getBoolean("enabled"))
             assertEquals("disabled", disabled.getString("state"))
+            val disabledScan = awaitFinished(scanner)
 
             val excluded = scanner.configureSource(
                 "internal",
@@ -39,6 +40,7 @@ class MediaIndexScannerTest {
             assertEquals(false, excluded.getBoolean("enabled"))
             assertEquals(1, excluded.getJSONArray("excluded_paths").length())
             assertEquals("Music/Private", excluded.getJSONArray("excluded_paths").getString(0))
+            awaitFinished(scanner, disabledScan.getLong("last_scan_started_at"))
         } finally {
             scanner.close()
             root.deleteRecursively()
