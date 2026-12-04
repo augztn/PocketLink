@@ -582,6 +582,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
         const SizedBox(height: 14),
         _groupCard(context, [
           ExpansionTile(
+            key: const PageStorageKey<String>('audio-output-more-modes'),
             leading: const Icon(Icons.tune_rounded),
             title: const Text('More output modes'),
             subtitle: const Text('Advanced transports requiring PAC native output'),

@@ -224,6 +224,7 @@ class _HostMediaSourcesCardState extends State<HostMediaSourcesCard> {
                     ),
                   ),
                   ExpansionTile(
+                    key: const PageStorageKey<String>('host-media-excluded-folders'),
                     tilePadding: EdgeInsets.zero,
                     childrenPadding: const EdgeInsets.only(bottom: 10),
                     title: const Text('Excluded folders'),

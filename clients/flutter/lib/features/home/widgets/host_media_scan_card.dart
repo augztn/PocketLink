@@ -95,6 +95,7 @@ class HostMediaScanCard extends StatelessWidget {
         ],
         if (status != null) ...[
           ExpansionTile(
+            key: const PageStorageKey<String>('host-media-scan-details'),
             tilePadding: EdgeInsets.zero,
             childrenPadding: EdgeInsets.zero,
             title: Text('Scan details', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),

@@ -249,6 +249,7 @@ class HostAiModelManagerCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           ExpansionTile(
+            key: const PageStorageKey<String>('host-ai-runtime-settings'),
             tilePadding: EdgeInsets.zero,
             childrenPadding: const EdgeInsets.only(bottom: 8),
             leading: Icon(Icons.tune_rounded, color: colors.primary),

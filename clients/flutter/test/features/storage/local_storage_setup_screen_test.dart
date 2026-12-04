@@ -932,7 +932,9 @@ void main() {
   testWidgets(
     'Local AI runtime settings are persisted before model loading',
     (tester) async {
-      tester.view.physicalSize = const Size(1200, 4000);
+      // Keep the Host detail viewport small so scrolling persists a non-zero
+      // PageStorage offset before the Local AI detail page is recreated.
+      tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -1001,6 +1003,24 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Local AI'));
       await tester.pumpAndSettle();
+
+      final aiScrollable = find.descendant(
+        of: find.byKey(const PageStorageKey<String>('host-module-detail-3')),
+        matching: find.byType(Scrollable),
+      ).first;
+      await tester.scrollUntilVisible(
+        find.text('Runtime settings'),
+        240,
+        scrollable: aiScrollable,
+      );
+      // Recreate the detail ListView after its scroll offset has been saved.
+      // Without a key on the ExpansionTile, it can read that double offset as
+      // its bool expanded state and crash in _ExpansibleState.initState.
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Local AI'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('Runtime settings'));
       await tester.pumpAndSettle();
       expect(find.text('8192 tokens'), findsNothing);
