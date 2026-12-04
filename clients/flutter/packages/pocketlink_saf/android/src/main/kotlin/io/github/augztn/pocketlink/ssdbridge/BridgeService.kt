@@ -350,6 +350,9 @@ class BridgeService : Service() {
         fun mediaIndexSettings(): String? = activeApiServer?.mediaIndexSettings()
 
         fun mediaIndexSources(): String? = activeApiServer?.mediaIndexSources()
+        fun mediaIndexMedia(category: String, query: String, limit: Int, offset: Int): String? =
+            activeApiServer?.mediaIndexMedia(category, query, limit, offset)
+
 
         fun configureMediaIndexSource(
             volume: String,

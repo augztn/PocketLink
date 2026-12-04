@@ -12,6 +12,7 @@ import 'widgets/host_section_destination.dart';
 import 'widgets/host_media_scan_card.dart';
 import 'widgets/host_media_sources_card.dart';
 import 'widgets/host_media_library_issues_card.dart';
+import 'widgets/host_media_metadata_card.dart';
 import 'widgets/host_server_password_card.dart';
 import 'widgets/host_mcp_clients_card.dart';
 import 'widgets/host_cloudflare_tunnel_card.dart';
@@ -2144,6 +2145,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   excluded: excluded,
                 ),
           ),
+          const SizedBox(height: 12),
+          const HostMediaMetadataCard(),
           const SizedBox(height: 12),
           HostMediaLibraryIssuesCard(status: _mediaScanStatus),
         ];

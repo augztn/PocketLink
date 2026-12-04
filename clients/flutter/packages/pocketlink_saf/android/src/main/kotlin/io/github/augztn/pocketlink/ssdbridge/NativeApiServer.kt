@@ -570,6 +570,28 @@ internal class NativeApiServer(
 
     fun mediaIndexSources(): String = mediaIndex.sources().toString()
 
+    fun mediaIndexMedia(category: String, query: String, limit: Int, offset: Int): String {
+        require(category in setOf("music", "video", "photo")) { "Invalid media category" }
+        val safeLimit = limit.coerceIn(1, 100)
+        val safeOffset = offset.coerceAtLeast(0)
+        mediaIndex.ensureStarted()
+        val items = JSONArray()
+        mediaIndex.media(category, query, safeLimit, safeOffset).forEach { item ->
+            items.put(JSONObject()
+                .put("volume", item.volume).put("path", item.path).put("name", item.name)
+                .put("type", item.type).put("size", item.size)
+                .put("modified", fileMetadata.formatDate(item.modified)).put("mime", item.mime)
+                .put("category", item.category).put("title", item.title).put("artist", item.artist)
+                .put("album", item.album).put("duration_ms", item.durationMs)
+                .put("metadata_scanned", item.metadataScanned).put("width", item.width)
+                .put("height", item.height).put("rotation_degrees", item.rotationDegrees)
+                .put("orientation", item.orientation))
+        }
+        return JSONObject().put("items", items)
+            .put("total_count", mediaIndex.mediaCount(category, query))
+            .put("limit", safeLimit).put("offset", safeOffset).toString()
+    }
+
     fun configureMediaIndexSource(
         volume: String,
         enabled: Boolean?,

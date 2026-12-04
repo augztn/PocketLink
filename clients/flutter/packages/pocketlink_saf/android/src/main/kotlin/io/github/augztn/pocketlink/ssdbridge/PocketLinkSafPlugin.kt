@@ -560,6 +560,17 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             "mediaIndexStatus" -> result.success(BridgeService.mediaIndexStatus())
             "mediaIndexSettings" -> result.success(BridgeService.mediaIndexSettings())
             "mediaIndexSources" -> result.success(BridgeService.mediaIndexSources())
+            "mediaIndexMedia" -> {
+                val category = call.argument<String>("category") ?: "music"
+                val query = call.argument<String>("query").orEmpty()
+                val limit = call.argument<Number>("limit")?.toInt() ?: 50
+                val offset = call.argument<Number>("offset")?.toInt() ?: 0
+                try {
+                    result.success(BridgeService.mediaIndexMedia(category, query, limit, offset))
+                } catch (error: IllegalArgumentException) {
+                    result.error("INVALID_MEDIA_QUERY", error.message, null)
+                }
+            }
             "configureMediaIndexSource" -> {
                 val volume = call.argument<String>("volume")?.takeIf { it.isNotBlank() }
                 val enabled = call.argument<Boolean>("enabled")
