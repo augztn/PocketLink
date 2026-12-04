@@ -225,4 +225,34 @@ class MediaIndexDatabaseTest {
             context.deleteDatabase("pocketlink_index.db")
         }
     }
+
+    @Test
+    fun excludedSubtreesRemoveOnlyCatalogRowsAndPreserveSiblingEntries() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("pocketlink_index.db")
+        val database = MediaIndexDatabase(context)
+        try {
+            val entries = listOf(
+                IndexedFile("internal", "Music/keep.mp3", "keep.mp3", "file", 100L, 1L, "audio/mpeg", "music"),
+                IndexedFile("internal", "Music/Private/secret.mp3", "secret.mp3", "file", 200L, 2L, "audio/mpeg", "music"),
+                IndexedFile("internal", "Music/Private/Nested/hidden.flac", "hidden.flac", "file", 300L, 3L, "audio/flac", "music"),
+                IndexedFile("internal", "Music/Private", "Private", "directory", 0L, 4L, "application/octet-stream", null),
+                IndexedFile("internal", "Music/Privateer/not-excluded.mp3", "not-excluded.mp3", "file", 400L, 5L, "audio/mpeg", "music")
+            )
+            database.upsertFiles(entries, "scan")
+            database.upsertMedia(entries, "scan")
+
+            database.removeExcludedSubtrees("internal", listOf("Music/Private"))
+
+            val remaining = database.searchFiles("", 50, 0).map { it.path }.toSet()
+            assertTrue("Music/keep.mp3" in remaining)
+            assertTrue("Music/Privateer/not-excluded.mp3" in remaining)
+            assertTrue(remaining.none { it == "Music/Private" || it.startsWith("Music/Private/") })
+            assertEquals(2, database.countMedia("music", ""))
+        } finally {
+            database.close()
+            context.deleteDatabase("pocketlink_index.db")
+        }
+    }
+
 }
