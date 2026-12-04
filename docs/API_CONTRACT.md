@@ -53,6 +53,8 @@ This document describes the native Android implementation in `clients/flutter/pa
 | GET | `/api/media/audio-metadata` | Query: `path`; optional `volume` | Read source audio codec, sample rate, bit depth when exposed, channels, bitrate, tags, and file details without decoding the track |
 | GET | `/api/media/thumbnail` | Query: `path`; optional `volume` | Generate a JPEG video preview thumbnail |
 | GET | `/api/index/status` | — | Start the first background index scan if needed and return scan/index status |
+| GET | `/api/index/sources` | — | Return registered media sources, availability, indexing state, and excluded relative folders |
+| POST | `/api/index/source` | Query: `volume`; optional `enabled`; optional paired `excluded_path` and `excluded` | Persist source indexing enablement or add/remove a folder exclusion; triggers a reconciliation scan |
 | POST | `/api/index/scan` | — | Request a full index refresh |
 | GET | `/api/index/media` | Query: `category` (`music`, `video`, `photo`), optional `q`, `limit`, `offset` | Search indexed media; returns `items`, filtered `total_count`, effective `limit`/`offset`, and scan `status` |
 | GET | `/api/index/files` | Query: optional `q`, `limit`, `offset` | Search indexed files and folders |
@@ -110,6 +112,7 @@ Mutation and upload success responses return `{"ok":true,"name":"..."}` (delete 
 ## Persistent indexing and fallback
 
 - The Android host maintains a persistent SQLite file index and a separate media index for music, videos, and photos.
+- Media source enablement and excluded relative folder paths are persisted by the Host. Disabling a source retains its existing catalog rows; excluding a folder removes only matching catalog rows during a successful scan and never deletes or modifies original files. Re-enabling a source or removing an exclusion allows the next scan to index it again.
 - The first authenticated index request starts a background scan of internal storage and granted USB/SSD SAF volumes. Requests read persisted rows while a refresh runs.
 - Explicit refresh requests a new scan; if one is already running, the request is coalesced into one follow-up scan. Complete source scans prune deleted entries; partial or failed scans retain previous rows.
 - Scan status includes entries visited, directories visited, unchanged and newly indexed entries, current source/path, skipped-item details, and separate directory/file/media counts.
