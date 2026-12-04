@@ -77,6 +77,26 @@ void main() {
       expect(item.category, 'music');
     });
 
+    test('parses media source availability and excluded folder settings', () {
+      final source = MediaIndexSource.fromJson({
+        'volume': 'usb1',
+        'enabled': true,
+        'available': false,
+        'state': 'unavailable',
+        'excluded_paths': ['Movies/Private', 'Pictures/Raw'],
+        'last_scanned_at': 1794900005000,
+        'error': 'Storage disconnected',
+      });
+
+      expect(source.volume, 'usb1');
+      expect(source.enabled, isTrue);
+      expect(source.available, isFalse);
+      expect(source.state, 'unavailable');
+      expect(source.excludedPaths, ['Movies/Private', 'Pictures/Raw']);
+      expect(source.lastScannedAt, 1794900005000);
+      expect(source.error, 'Storage disconnected');
+    });
+
     test('parses index scan status without requiring optional error fields', () {
       final status = MediaIndexStatus.fromJson({
         'state': 'scanning',
