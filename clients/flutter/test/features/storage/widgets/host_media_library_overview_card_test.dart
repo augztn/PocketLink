@@ -39,7 +39,7 @@ void main() {
       body: HostMediaLibraryOverviewCard(status: {'state': 'scanning'}),
     )));
     expect(find.text('SCANNING'), findsOneWidget);
-    expect(find.text('—'), findsNWidgets(7));
+    expect(find.text('—'), findsNWidgets(6));
     expect(find.text('No completed scan recorded'), findsOneWidget);
     expect(find.textContaining('Indexing is running'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
