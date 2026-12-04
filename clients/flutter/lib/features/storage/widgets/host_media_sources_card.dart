@@ -119,6 +119,24 @@ class _HostMediaSourcesCardState extends State<HostMediaSourcesCard> {
                   .where((path) => path.isNotEmpty)
                   .toList(growable: false);
               final state = source['state']?.toString() ?? 'unknown';
+              final sourceError = source['error']?.toString().trim() ?? '';
+              final lastScanned = source['last_scanned_at'];
+              final lastScannedLabel = lastScanned is num && lastScanned > 0
+                  ? DateTime.fromMillisecondsSinceEpoch(lastScanned.toInt())
+                      .toLocal()
+                      .toString()
+                      .substring(0, 16)
+                  : null;
+              final healthLabel = switch (state) {
+                'scanning' => 'Scanning',
+                'complete' || 'ready' => 'Indexed successfully',
+                'partial' => 'Partially indexed',
+                'stale' => 'Catalog is stale',
+                'failed' => 'Indexing failed',
+                'unavailable' => 'Storage disconnected',
+                'disabled' => 'Indexing disabled',
+                _ => state.replaceAll('_', ' '),
+              };
               final controller = _controllerFor(volume);
               return Column(
                 children: [
@@ -147,6 +165,63 @@ class _HostMediaSourcesCardState extends State<HostMediaSourcesCard> {
                         : (value) async {
                             await widget.onSourceEnabledChanged(volume, value);
                           },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, bottom: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              state == 'failed' || state == 'unavailable' || state == 'stale'
+                                  ? Icons.warning_amber_rounded
+                                  : state == 'complete' || state == 'ready'
+                                      ? Icons.check_circle_outline_rounded
+                                      : Icons.info_outline_rounded,
+                              size: 15,
+                              color: state == 'failed' || state == 'unavailable' || state == 'stale'
+                                  ? colors.error
+                                  : colors.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                healthLabel,
+                                style: theme.textTheme.labelSmall
+                                    ?.copyWith(color: colors.onSurfaceVariant),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (lastScannedLabel != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Last indexed: $lastScannedLabel',
+                            style: theme.textTheme.labelSmall
+                                ?.copyWith(color: colors.onSurfaceVariant),
+                          ),
+                        ],
+                        if (sourceError.isNotEmpty) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            sourceError,
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(color: colors.error),
+                          ),
+                        ],
+                        if (!available || state == 'stale' || state == 'failed') ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            !available
+                                ? 'Reconnect this storage location. Existing catalog entries are kept and can be refreshed after reconnection.'
+                                : 'Restore access to this source, then run a Media Library scan to refresh its catalog.',
+                            style: theme.textTheme.labelSmall
+                                ?.copyWith(color: colors.onSurfaceVariant),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,
