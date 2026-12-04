@@ -339,6 +339,25 @@ internal class MediaIndexDatabase(context: Context) :
         writableDatabase.delete("media", "volume=? AND scan_id<>?", arrayOf(volume, scanId))
     }
 
+    /** Removes only catalog rows beneath excluded paths; original storage is never touched. */
+    @Synchronized fun removeExcludedSubtrees(volume: String, paths: Collection<String>) {
+        val exclusions = paths.distinct().filter { it.isNotBlank() }
+        if (exclusions.isEmpty()) return
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            exclusions.forEach { path ->
+                val selection = "volume=? AND (path=? OR substr(path,1,length(?) + 1)=? || '/')"
+                val args = arrayOf(volume, path, path, path)
+                db.delete("files", selection, args)
+                db.delete("media", selection, args)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     @Synchronized fun fileSnapshot(volume: String, paths: Collection<String>): Map<String, IndexStamp> {
         if (paths.isEmpty()) return emptyMap()
         val requested = paths.distinct()
