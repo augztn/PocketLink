@@ -568,6 +568,15 @@ internal class NativeApiServer(
 
     fun mediaIndexSettings(): String = mediaIndex.automaticSettings().toString()
 
+    fun mediaIndexSources(): String = mediaIndex.sources().toString()
+
+    fun configureMediaIndexSource(
+        volume: String,
+        enabled: Boolean?,
+        excludedPath: String?,
+        excluded: Boolean?
+    ): String = mediaIndex.configureSource(volume, enabled, excludedPath, excluded).toString()
+
     fun updateMediaIndexSettings(
         enabled: Boolean,
         intervalMinutes: Int,
