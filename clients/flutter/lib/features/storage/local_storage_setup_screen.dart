@@ -80,6 +80,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Map<String, dynamic> _mediaScanStatus = const {};
   List<Map<String, dynamic>> _mediaSources = const [];
   bool _mediaSourcesBusy = false;
+  bool _mediaRetryBusy = false;
   String? _mediaSourcesError;
   Map<String, dynamic> _mediaIndexSettings = const {
     'enabled': true,
@@ -744,6 +745,39 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       });
     } finally {
       if (mounted) setState(() => _mediaIndexSettingsBusy = false);
+    }
+  }
+
+  Future<void> _retryMediaIndex() async {
+    if (_mediaRetryBusy || _scanningMedia || _busy) return;
+    setState(() {
+      _mediaRetryBusy = true;
+      _error = null;
+    });
+    try {
+      final raw = await _channel.invokeMethod<String>('retryMediaIndex');
+      if (raw == null) {
+        throw PlatformException(
+          code: 'SERVER_NOT_RUNNING',
+          message: 'Start the Host server before retrying media indexing.',
+        );
+      }
+      final status = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      if (!mounted) return;
+      setState(() {
+        _mediaScanStatus = status;
+        _scanningMedia = status['state'] == 'scanning';
+      });
+      if (_scanningMedia) unawaited(_watchMediaScan());
+      unawaited(_refreshMediaLibrary());
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _error =
+          error.message ?? 'Could not retry failed media indexing work.');
+    } on FormatException {
+      if (mounted) setState(() =>
+          _error = 'The Host returned invalid media retry status.');
+    } finally {
+      if (mounted) setState(() => _mediaRetryBusy = false);
     }
   }
 
@@ -2151,7 +2185,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           const SizedBox(height: 12),
           const HostMediaMetadataCard(),
           const SizedBox(height: 12),
-          HostMediaLibraryIssuesCard(status: _mediaScanStatus),
+          HostMediaLibraryIssuesCard(
+            status: _mediaScanStatus,
+            retryBusy: _mediaRetryBusy,
+            scanning: _scanningMedia,
+            onRetry: _retryMediaIndex,
+          ),
         ];
         case 3: return [
           const SizedBox(height: 18),

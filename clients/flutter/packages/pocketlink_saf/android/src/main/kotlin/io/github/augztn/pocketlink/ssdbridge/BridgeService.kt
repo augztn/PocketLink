@@ -373,6 +373,8 @@ class BridgeService : Service() {
         )
 
         fun refreshMediaIndex(): String? = activeApiServer?.refreshMediaIndex()
+
+        fun retryMediaIndex(): String? = activeApiServer?.retryMediaIndex()
         
         fun serverDownloadJobs(): String? = activeApiServer?.serverDownloadJobs()
 

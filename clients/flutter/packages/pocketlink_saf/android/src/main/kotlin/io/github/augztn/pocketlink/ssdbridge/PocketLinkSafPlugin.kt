@@ -612,6 +612,14 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     }
                 }
             }
+            "retryMediaIndex" -> {
+                val scanStatus = BridgeService.retryMediaIndex()
+                if (scanStatus == null) {
+                    result.error("SERVER_NOT_RUNNING", "Start the native PocketLink server before retrying media indexing.", null)
+                } else {
+                    result.success(scanStatus)
+                }
+            }
             "refreshMediaIndex" -> {
                 val scanStatus = BridgeService.refreshMediaIndex()
                 if (scanStatus == null) {

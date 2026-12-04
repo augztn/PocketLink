@@ -3,7 +3,17 @@ import 'package:material_ui/material_ui.dart';
 
 /// Displays real scanner diagnostics from the Host media-index status payload.
 class HostMediaLibraryIssuesCard extends StatelessWidget {
-  const HostMediaLibraryIssuesCard({required this.status, super.key});
+  const HostMediaLibraryIssuesCard({
+    required this.status,
+    required this.retryBusy,
+    required this.scanning,
+    required this.onRetry,
+    super.key,
+  });
+
+  final bool retryBusy;
+  final bool scanning;
+  final VoidCallback onRetry;
 
   final Map<String, dynamic> status;
 
@@ -103,6 +113,24 @@ class HostMediaLibraryIssuesCard extends StatelessWidget {
                 '${entry['scanned'] ?? 0} scanned · ${entry['skipped'] ?? 0} skipped · ${entry['duration_ms'] ?? 0} ms',
                 icon: Icons.history_rounded,
               ),
+          ],
+          if (issueCount > 0) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: retryBusy || scanning ? null : onRetry,
+                icon: retryBusy
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.restart_alt_rounded),
+                label: Text(retryBusy ? 'Retrying failed items…' : 'Retry failed indexing work'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Retries saved scanner checkpoints and deferred folders; it does not remove existing catalog entries.',
+              style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+            ),
           ],
           if (issueCount == 0 && history.isEmpty)
             Text('Scan history will appear after the Host records a completed scan.',
