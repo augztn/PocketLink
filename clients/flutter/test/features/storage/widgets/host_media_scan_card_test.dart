@@ -21,7 +21,7 @@ void main() {
               'photo_count': 12,
               'video_count': 3,
               'music_count': 8,
-              'file_count': 21,
+              'regular_file_count': 21,
               'scanned': 44,
             },
             scanning: false,

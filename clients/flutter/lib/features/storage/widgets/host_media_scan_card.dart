@@ -105,7 +105,7 @@ class HostMediaScanCard extends StatelessWidget {
               HostMediaMetric(label: 'Photos', value: status['photo_count'] ?? 0, icon: Icons.photo_outlined),
               HostMediaMetric(label: 'Videos', value: status['video_count'] ?? 0, icon: Icons.video_library_outlined),
               HostMediaMetric(label: 'Music', value: status['music_count'] ?? 0, icon: Icons.music_note_rounded),
-              HostMediaMetric(label: 'Files', value: status['file_count'] ?? 0, icon: Icons.insert_drive_file_outlined),
+              HostMediaMetric(label: 'Files', value: status['regular_file_count'] ?? 0, icon: Icons.insert_drive_file_outlined),
             ],
           ),
           Text(
