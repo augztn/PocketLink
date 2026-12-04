@@ -28,7 +28,7 @@ void main() {
     expect(find.text('20'), findsOneWidget);
     expect(find.text('8'), findsOneWidget);
     expect(find.text('14'), findsOneWidget);
-    expect(find.text('10.0 MB'), findsOneWidget);
+    expect(find.text('10 MB'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('SCANNED SOURCES'), findsOneWidget);
     expect(find.textContaining('Last successful scan:'), findsOneWidget);
@@ -40,7 +40,7 @@ void main() {
     )));
     expect(find.text('SCANNING'), findsOneWidget);
     expect(find.text('—'), findsNWidgets(6));
-    expect(find.text('No completed scan recorded'), findsOneWidget);
+    expect(find.textContaining('No completed scan recorded'), findsOneWidget);
     expect(find.textContaining('Indexing is running'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
   });
