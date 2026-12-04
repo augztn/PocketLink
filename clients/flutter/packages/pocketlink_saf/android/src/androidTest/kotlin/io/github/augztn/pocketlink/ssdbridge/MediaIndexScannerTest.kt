@@ -15,6 +15,83 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class MediaIndexScannerTest {
     @Test
+    fun persistsSourceEnablementAndExcludedFolderConfiguration() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("pocketlink_index.db")
+        context.getSharedPreferences("media-index-report", Context.MODE_PRIVATE).edit().clear().commit()
+        val root = File(context.cacheDir, "media-index-source-config").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val scanner = MediaIndexScanner(context, { root }, { emptyList() })
+        try {
+            val disabled = scanner.configureSource("internal", enabled = false)
+                .getJSONArray("sources").getJSONObject(0)
+            assertEquals("internal", disabled.getString("volume"))
+            assertEquals(false, disabled.getBoolean("enabled"))
+            assertEquals("disabled", disabled.getString("state"))
+
+            val excluded = scanner.configureSource(
+                "internal",
+                excludedPath = "Music/Private",
+                excluded = true
+            ).getJSONArray("sources").getJSONObject(0)
+            assertEquals(false, excluded.getBoolean("enabled"))
+            assertEquals(1, excluded.getJSONArray("excluded_paths").length())
+            assertEquals("Music/Private", excluded.getJSONArray("excluded_paths").getString(0))
+        } finally {
+            scanner.close()
+            root.deleteRecursively()
+            context.deleteDatabase("pocketlink_index.db")
+            context.getSharedPreferences("media-index-report", Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
+    @Test
+    fun excludedFolderIsRemovedFromCatalogWithoutDeletingOriginalFilesAndCanBeRestored() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("pocketlink_index.db")
+        context.getSharedPreferences("media-index-report", Context.MODE_PRIVATE).edit()
+            .clear()
+            .putBoolean("automatic_scanning_enabled", false)
+            .putBoolean("scan_on_startup", false)
+            .putBoolean("scan_on_storage_change", false)
+            .commit()
+        val root = File(context.cacheDir, "media-index-excluded-folder").apply {
+            deleteRecursively()
+            mkdirs()
+        }
+        val music = File(root, "Music").apply { mkdirs() }
+        val private = File(music, "Private").apply { mkdirs() }
+        val original = File(private, "secret.mp3").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        File(music, "keep.mp3").writeBytes(byteArrayOf(4, 5, 6))
+        val scanner = MediaIndexScanner(context, { root }, { emptyList() })
+        try {
+            scanner.requestScan(force = true)
+            val first = awaitFinished(scanner)
+            assertEquals("complete", first.getString("state"))
+            assertEquals(2, scanner.media("music", "", 10, 0).size)
+
+            scanner.configureSource("internal", excludedPath = "Music/Private", excluded = true)
+            val excluded = awaitFinished(scanner, first.getLong("last_scan_started_at"))
+            assertEquals("complete", excluded.getString("state"))
+            assertEquals(listOf("keep.mp3"), scanner.media("music", "", 10, 0).map { it.name })
+            assertTrue("Excluding a folder must not delete its original file", original.exists())
+
+            scanner.configureSource("internal", excludedPath = "Music/Private", excluded = false)
+            val restored = awaitFinished(scanner, excluded.getLong("last_scan_started_at"))
+            assertEquals("complete", restored.getString("state"))
+            assertEquals(setOf("keep.mp3", "secret.mp3"), scanner.media("music", "", 10, 0).map { it.name }.toSet())
+            assertTrue(original.exists())
+        } finally {
+            scanner.close()
+            root.deleteRecursively()
+            context.deleteDatabase("pocketlink_index.db")
+            context.getSharedPreferences("media-index-report", Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
+    @Test
     fun emptyExternalDirectoryListingRetainsPreviouslyIndexedMedia() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase("pocketlink_index.db")
