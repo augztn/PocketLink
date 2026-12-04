@@ -559,6 +559,29 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             }
             "mediaIndexStatus" -> result.success(BridgeService.mediaIndexStatus())
             "mediaIndexSettings" -> result.success(BridgeService.mediaIndexSettings())
+            "mediaIndexSources" -> result.success(BridgeService.mediaIndexSources())
+            "configureMediaIndexSource" -> {
+                val volume = call.argument<String>("volume")?.takeIf { it.isNotBlank() }
+                val enabled = call.argument<Boolean>("enabled")
+                val excludedPath = call.argument<String>("excludedPath")
+                val excluded = call.argument<Boolean>("excluded")
+                if (volume == null || ((excludedPath == null) != (excluded == null))) {
+                    result.error("INVALID_MEDIA_SOURCE", "A source volume and a complete excluded-folder update are required.", null)
+                } else {
+                    try {
+                        val sources = BridgeService.configureMediaIndexSource(
+                            volume, enabled, excludedPath, excluded
+                        )
+                        if (sources == null) {
+                            result.error("SERVER_NOT_RUNNING", "Start the native PocketLink server before changing media sources.", null)
+                        } else {
+                            result.success(sources)
+                        }
+                    } catch (error: IllegalArgumentException) {
+                        result.error("INVALID_MEDIA_SOURCE", error.message ?: "Invalid media source configuration.", null)
+                    }
+                }
+            }
             "updateMediaIndexSettings" -> {
                 val enabled = call.argument<Boolean>("enabled")
                 val intervalMinutes = call.argument<Number>("intervalMinutes")?.toInt()
