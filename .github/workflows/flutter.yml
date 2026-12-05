@@ -813,8 +813,8 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: |
-            packages/pocketlink_saf/android/src/main/jniLibs/arm64-v8a/libcloudflared.so
-            packages/pocketlink_saf/android/src/main/assets/cloudflared/LICENSE
+            clients/flutter/packages/pocketlink_saf/android/src/main/jniLibs/arm64-v8a/libcloudflared.so
+            clients/flutter/packages/pocketlink_saf/android/src/main/assets/cloudflared/LICENSE
           key: ${{ runner.os }}-cloudflared-2026.11.2-go1.27.4-ndk27.3.13750724-arm64-v1
       - name: Build official cloudflared Quick Tunnel runtime for Android ARM64
         if: steps.cloudflared-runtime-cache.outputs.cache-hit != 'true'
