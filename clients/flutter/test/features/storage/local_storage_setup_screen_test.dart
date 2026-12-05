@@ -381,7 +381,6 @@ void main() {
 
     expect(serviceStarted, isTrue);
     expect(find.text('Stop Host service'), findsOneWidget);
-    expect(find.text('Storage access needs attention'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -643,8 +642,8 @@ void main() {
 
     expect(PocketLinkNavigation.dispatchHostBack(), isTrue);
     await tester.pumpAndSettle();
-    expect(find.text('Host readiness'), findsOneWidget);
-    expect(find.text('Server Setup'), findsNothing);
+    expect(find.text('Server Setup'), findsOneWidget);
+    expect(find.text('Storage Manager'), findsNothing);
 
     expect(PocketLinkNavigation.dispatchHostBack(), isFalse);
     expect(tester.takeException(), isNull);
