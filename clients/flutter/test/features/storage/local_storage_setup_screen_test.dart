@@ -191,18 +191,14 @@ void main() {
       const MaterialApp(home: LocalStorageSetupScreen()),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server Setup'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Startup & Recovery'));
+    await tester.tap(find.text('Startup & Recovery'));
     await tester.pumpAndSettle();
 
-    final overviewScrollable = find.descendant(
-      of: find.byKey(const PageStorageKey<String>('host-settings')),
-      matching: find.byType(Scrollable),
-    );
-    await tester.scrollUntilVisible(
-      find.text('Start server on device boot'),
-      240,
-      scrollable: overviewScrollable.first,
-    );
     expect(find.text('Start server on device boot'), findsOneWidget);
     final toggle = tester.widget<SwitchListTile>(
       find.widgetWithText(SwitchListTile, 'Start server on device boot'),
@@ -466,6 +462,7 @@ void main() {
       expect(find.text('Server Control'), findsOneWidget);
       expect(find.text('Network & Remote Access'), findsOneWidget);
       expect(find.text('MCP & Integrations'), findsOneWidget);
+      expect(find.text('Startup & Recovery'), findsOneWidget);
 
       // Re-selecting Modules while a detail is open returns to the directory.
       await tester.tap(find.text('Modules').last);
@@ -547,7 +544,8 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
 
-    expect(find.text('General'), findsOneWidget);
+    expect(find.text('General'), findsNothing);
+    expect(find.text('Start server on device boot'), findsNothing);
     expect(find.text('Network & Remote Access'), findsOneWidget);
     expect(find.text('Security & Access'), findsOneWidget);
     expect(find.text('Diagnostics & Logs'), findsOneWidget);
