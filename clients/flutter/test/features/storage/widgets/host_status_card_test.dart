@@ -131,6 +131,33 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
+  testWidgets('reports stopped when neither configured listener is active', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: HostStatusCard(
+          statusLoaded: true,
+          running: false,
+          apiRunning: false,
+          serverPasswordConfigured: true,
+          bridgeRunning: false,
+          internalGranted: true,
+          storageReady: true,
+          removableStorageReady: false,
+          usbStatus: 'Not connected',
+          selectedVolumeCount: 0,
+          detectedVolumeCount: 0,
+          refreshing: false,
+          busy: false,
+          statusCheckedLabel: 'Updated just now',
+          onRefresh: _noop,
+        ),
+      ),
+    ));
+
+    expect(find.text('Stopped'), findsOneWidget);
+    expect(find.text('Configuration is present; start the host service to accept connections.'), findsOneWidget);
+  });
+
   testWidgets('reports storage limitation separately when both listeners are healthy', (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Scaffold(
