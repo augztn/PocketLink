@@ -155,6 +155,7 @@ void main() {
     ));
 
     expect(find.text('Partial'), findsOneWidget);
+    expect(find.text('Ready'), findsNothing);
     expect(find.text('Native server API'), findsOneWidget);
     expect(find.text('Stopped'), findsOneWidget);
     expect(find.textContaining('One listener is running while the other is unavailable'), findsOneWidget);
