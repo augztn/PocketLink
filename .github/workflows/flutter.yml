@@ -808,7 +808,16 @@ jobs:
             ~/go/pkg/mod
             ~/.cache/go-build
           key: ${{ runner.os }}-go-cloudflared-2026.11.2-go1.27.4
+      - name: Cache prebuilt cloudflared Android ARM64 runtime
+        id: cloudflared-runtime-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            packages/pocketlink_saf/android/src/main/jniLibs/arm64-v8a/libcloudflared.so
+            packages/pocketlink_saf/android/src/main/assets/cloudflared/LICENSE
+          key: ${{ runner.os }}-cloudflared-2026.11.2-go1.27.4-ndk27.3.13750724-arm64-v1
       - name: Build official cloudflared Quick Tunnel runtime for Android ARM64
+        if: steps.cloudflared-runtime-cache.outputs.cache-hit != 'true'
         working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
@@ -831,6 +840,15 @@ jobs:
           chmod 755 "$OUTPUT/libcloudflared.so"
           file "$OUTPUT/libcloudflared.so"
           readelf -h "$OUTPUT/libcloudflared.so" | grep -E 'Class:.*ELF64|Machine:.*AArch64'
+      - name: Verify cached or freshly built cloudflared runtime
+        run: |
+          set -euo pipefail
+          LIB="packages/pocketlink_saf/android/src/main/jniLibs/arm64-v8a/libcloudflared.so"
+          LICENSE="packages/pocketlink_saf/android/src/main/assets/cloudflared/LICENSE"
+          test -s "$LIB"
+          test -s "$LICENSE"
+          file "$LIB"
+          readelf -h "$LIB" | grep -E 'Class:.*ELF64|Machine:.*AArch64'
       - name: Package cloudflared as an executable Android native library
         run: |
           python3 - <<'PY'
@@ -950,8 +968,31 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           script: |
-            adb wait-for-device
-            adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+            set -euo pipefail
+            # Emulator startup can briefly report "offline" before adbd is ready.
+            for attempt in $(seq 1 90); do
+              state="$(adb get-state 2>/dev/null || true)"
+              if [ "$state" = "device" ]; then
+                break
+              fi
+              sleep 2
+            done
+            if [ "$(adb get-state 2>/dev/null || true)" != "device" ]; then
+              adb devices -l
+              echo "::error::Android emulator did not become available to ADB within 180 seconds"
+              exit 1
+            fi
+            for attempt in $(seq 1 90); do
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')" = "1" ]; then
+                break
+              fi
+              sleep 2
+            done
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')" != "1" ]; then
+              adb logcat -d -t 300
+              echo "::error::Android emulator did not finish booting within 180 seconds"
+              exit 1
+            fi
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
