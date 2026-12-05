@@ -271,6 +271,7 @@ internal class ServerDownloadManager(
                 val directory = destinationDirectory(job.requestedDirectory, name, result.header("Content-Type"))
                 val target = uniqueFile(directory, name)
                 synchronized(lock) {
+                    if (!isCurrentAttemptLocked(job, generation)) throw InterruptedDownload()
                     if (job.destinationPath == null) {
                         job.fileName = name
                         job.destinationPath = target.canonicalPath
@@ -305,6 +306,7 @@ internal class ServerDownloadManager(
                 throw IOException("Cannot restart partial download")
             }
             synchronized(lock) {
+                if (!isCurrentAttemptLocked(job, generation)) throw InterruptedDownload()
                 job.totalBytes = contentRangeTotal ?: body.contentLength().takeIf { it >= 0 }?.let { it + if (append) offset else 0L }
                 job.downloadedBytes = if (append) offset else 0L
                 persistLocked()
@@ -325,6 +327,7 @@ internal class ServerDownloadManager(
                         output.write(buffer, 0, count)
                         val now = System.nanoTime()
                         synchronized(lock) {
+                            if (!isCurrentAttemptLocked(job, generation)) throw InterruptedDownload()
                             job.downloadedBytes += count
                             if (now - sampleAt >= 500_000_000L) {
                                 job.speedBytesPerSecond = ((job.downloadedBytes - sampleBytes) * 1_000_000_000L /
