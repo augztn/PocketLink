@@ -194,13 +194,13 @@ class BridgeService : Service() {
         if (apiConfigured && apiServer?.isAlive != true) {
             stopApiServer()
             try {
-                apiServer = NativeApiServer(this, credentials).also {
-                    it.start()
-                    check(it.isAlive) { "Native API listener did not become active." }
-                    activeApiServer = it
-                    it.ensureMediaIndexStarted()
-                    it.ensureServerDownloadsStarted()
-                }
+                val server = NativeApiServer(this, credentials)
+                apiServer = server
+                server.start()
+                check(server.isAlive) { "Native API listener did not become active." }
+                activeApiServer = server
+                server.ensureMediaIndexStarted()
+                server.ensureServerDownloadsStarted()
                 apiRunning = true
                 apiRetryAttempt = 0
                 cloudflareTunnel = CloudflareEdgeTunnel.getInstance(this)
