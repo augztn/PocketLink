@@ -659,6 +659,24 @@ class NativeApiServerIntegrationTest {
         safServer.start(30_000, false)
 
         try {
+            val nativeHealth = request(nativeServer.listeningPort, "/health")
+            assertEquals("Native API health must be independently reachable", 200, nativeHealth.first)
+            assertTrue(nativeHealth.second.contains("\"service\":\"pocketlink-native\""))
+
+            val bridgeHealth = request(safServer.listeningPort, "/health")
+            assertEquals("File Bridge health must be independently reachable", 200, bridgeHealth.first)
+            assertTrue(bridgeHealth.second.contains("\"service\":\"saf-bridge\""))
+            assertEquals(
+                "File Bridge operations must reject missing credentials",
+                401,
+                request(safServer.listeningPort, "/v1/volumes").first
+            )
+            assertEquals(
+                "File Bridge operations must accept the configured token",
+                200,
+                request(safServer.listeningPort, "/v1/volumes", "Bearer $token").first
+            )
+
             val started = CountDownLatch(2)
             val nativeRequest = executor.submit<Pair<Int, String>> {
                 started.countDown()
