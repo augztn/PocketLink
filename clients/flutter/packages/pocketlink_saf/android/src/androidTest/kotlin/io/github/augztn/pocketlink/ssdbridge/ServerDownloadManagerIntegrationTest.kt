@@ -427,13 +427,19 @@ class ServerDownloadManagerIntegrationTest {
             var firstChunkDelivered = false
             val source = object : Source {
                 override fun read(sink: Buffer, byteCount: Long): Long {
-                    if (isCancelled()) throw IOException("Canceled")
+                    if (isCancelled()) {
+                        Thread.sleep(100)
+                        throw IOException("Canceled")
+                    }
                     if (offset >= endAt) return -1
                     if (pauseAfterFirstChunk && firstChunkDelivered) {
                         if (!releaseBody.await(10, TimeUnit.SECONDS)) {
                             throw IOException("Test response timed out")
                         }
-                        if (isCancelled()) throw IOException("Canceled")
+                        if (isCancelled()) {
+                            Thread.sleep(100)
+                            throw IOException("Canceled")
+                        }
                     }
                     val count = minOf(
                         byteCount.toInt(),
