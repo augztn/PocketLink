@@ -42,7 +42,8 @@ internal class ServerDownloadManager(
         var totalBytes: Long? = null,
         var speedBytesPerSecond: Long = 0,
         var status: String = QUEUED,
-        var error: String? = null
+        var error: String? = null,
+        var attemptGeneration: Long = 0
     )
 
     private val preferences = context.getSharedPreferences("server-downloads", Context.MODE_PRIVATE)
@@ -136,6 +137,7 @@ internal class ServerDownloadManager(
             if (value.status == COMPLETED || value.status == CANCELLED) return jobJson(value)
             wasActive = value.status == DOWNLOADING
             value.status = PAUSED
+            value.attemptGeneration++
             value.speedBytesPerSecond = 0
             persistLocked()
             jobJson(value)
@@ -150,6 +152,7 @@ internal class ServerDownloadManager(
             val job = jobs[id] ?: return null
             if (job.status == COMPLETED) return jobJson(job)
             job.status = QUEUED
+            job.attemptGeneration++
             job.error = null
             job.speedBytesPerSecond = 0
             persistLocked()
@@ -165,7 +168,10 @@ internal class ServerDownloadManager(
         val result = synchronized(lock) {
             val job = jobs[id] ?: return null
             wasActive = job.status == DOWNLOADING
-            if (job.status != COMPLETED) job.status = CANCELLED
+            if (job.status != COMPLETED) {
+                job.status = CANCELLED
+                job.attemptGeneration++
+            }
             job.speedBytesPerSecond = 0
             persistLocked()
             jobJson(job)
@@ -182,6 +188,8 @@ internal class ServerDownloadManager(
         val job = synchronized(lock) {
             val value = jobs.remove(id) ?: return false
             wasActive = value.status == DOWNLOADING
+            value.status = CANCELLED
+            value.attemptGeneration++
             persistLocked()
             value
         }
@@ -199,15 +207,17 @@ internal class ServerDownloadManager(
             if (!started || closed || jobs.values.any { it.status == DOWNLOADING }) return
             jobs.values.firstOrNull { it.status == QUEUED }?.also {
                 it.status = DOWNLOADING
+                it.attemptGeneration++
                 it.error = null
                 persistLocked()
             }
         } ?: return
+        val generation = next.attemptGeneration
         recordJobEvent("INFO", "started", next.id, DOWNLOADING)
-        executor.execute { runJob(next) }
+        executor.execute { runJob(next, generation) }
     }
 
-    private fun runJob(job: Job) {
+    private fun runJob(job: Job, generation: Long) {
         var response: okhttp3.Response? = null
         try {
             val existingTarget = job.destinationPath?.let(::File)
@@ -215,6 +225,7 @@ internal class ServerDownloadManager(
                 job.totalBytes != null &&
                 existingTarget.length() == job.totalBytes) {
                 synchronized(lock) {
+                    if (!isCurrentAttemptLocked(job, generation)) return
                     job.status = COMPLETED
                     job.downloadedBytes = existingTarget.length()
                     job.speedBytesPerSecond = 0
@@ -307,7 +318,7 @@ internal class ServerDownloadManager(
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     while (true) {
                         synchronized(lock) {
-                            if (job.status != DOWNLOADING || closed) throw InterruptedDownload()
+                            if (!isCurrentAttemptLocked(job, generation)) throw InterruptedDownload()
                         }
                         val count = input.read(buffer)
                         if (count < 0) break
@@ -331,7 +342,7 @@ internal class ServerDownloadManager(
                 }
             }
             synchronized(lock) {
-                if (job.status != DOWNLOADING || closed) throw InterruptedDownload()
+                if (!isCurrentAttemptLocked(job, generation)) throw InterruptedDownload()
                 persistLocked()
             }
             val expectedBytes = job.totalBytes
@@ -339,9 +350,10 @@ internal class ServerDownloadManager(
             if (expectedBytes != null && actualBytes != expectedBytes) {
                 throw IOException("Download ended before the expected file size")
             }
-            if (target.exists()) throw IOException("A file with this name already exists")
-            if (!part.renameTo(target)) throw IOException("Could not finalize downloaded file")
             synchronized(lock) {
+                if (!isCurrentAttemptLocked(job, generation)) throw InterruptedDownload()
+                if (target.exists()) throw IOException("A file with this name already exists")
+                if (!part.renameTo(target)) throw IOException("Could not finalize downloaded file")
                 job.status = COMPLETED
                 job.downloadedBytes = target.length()
                 job.totalBytes = target.length()
@@ -355,7 +367,7 @@ internal class ServerDownloadManager(
             // Pause/cancel/host shutdown already persisted the intended state.
         } catch (error: Exception) {
             val failed = synchronized(lock) {
-                if (job.status == DOWNLOADING) {
+                if (isCurrentAttemptLocked(job, generation)) {
                     job.status = FAILED
                     job.error = error.message?.take(300) ?: "Download failed"
                     job.speedBytesPerSecond = 0
@@ -375,6 +387,9 @@ internal class ServerDownloadManager(
             pump()
         }
     }
+
+    private fun isCurrentAttemptLocked(job: Job, generation: Long): Boolean =
+        !closed && jobs[job.id] === job && job.attemptGeneration == generation && job.status == DOWNLOADING
 
     /**
      * Diagnostic events deliberately omit source URLs, filenames, destination paths,
@@ -505,6 +520,7 @@ internal class ServerDownloadManager(
             closed = true
             jobs.values.filter { it.status == DOWNLOADING }.forEach {
                 it.status = QUEUED
+                it.attemptGeneration++
                 it.speedBytesPerSecond = 0
             }
             persistLocked()
