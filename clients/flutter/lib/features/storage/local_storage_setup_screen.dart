@@ -1670,7 +1670,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ),
       ),
     ];
-    final settingsSections = <Widget>[];
     final networkSettingsSections = <Widget>[
       const SizedBox(height: 24),
       const HostSetupSectionTitle(
@@ -1977,7 +1976,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ExpansionTile(
         key: const PageStorageKey<String>('host-setup-startup-recovery'),
         leading: const Icon(Icons.restart_alt_rounded),
-        title: const Text('Startup & Recovery'),
+        title: const Text('Startup'),
         subtitle: Text(
           !_statusLoaded
               ? 'Checking startup preference'
@@ -2272,7 +2271,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             ],
           ),
           sectionList(layoutContext, 'host-settings', [
-            ...settingsSections,
             ...networkSettingsSections,
             ...securitySettingsSections,
             ...supportSettingsSections,
