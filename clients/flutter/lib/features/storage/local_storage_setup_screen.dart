@@ -1611,7 +1611,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final selectedVolumeCount = _discoveredVolumes.where((v) => v['selected'] == true).length;
     final storageAccessReady = internalGranted || legacySelected || selectedVolumeCount > 0;
     final requiredAccessReady = _statusLoaded && storageAccessReady;
-    final canStart = internalGranted || legacySelected || selectedVolumeCount > 0;
+    final canStart = (_token?.isNotEmpty ?? false) || _serverPasswordConfigured;
     final skippedScanItems = (_mediaScanStatus['skipped'] as num?)?.toInt() ?? 0;
     final completedScanAt = _formatScanTimestamp(_mediaScanStatus['last_completed_at']);
 
@@ -1799,9 +1799,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 icon: Icons.tune_rounded,
                 title: 'Server Setup',
                 subtitle: 'Readiness, authentication and server control',
-                status: running && apiRunning && _serverPasswordConfigured && storageAccessReady
-                    ? 'Ready'
-                    : 'Needs attention',
+                status: !_statusLoaded
+                    ? 'Checking'
+                    : running && apiRunning && bridgeRunning && _serverPasswordConfigured && storageAccessReady
+                        ? 'Ready'
+                        : 'Needs attention',
                 onTap: () => _selectService(0),
               ),
               _serviceDestinationCard(
@@ -1855,9 +1857,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ),
         child: Row(children: [
           Icon(
-            running && apiRunning && _serverPasswordConfigured && storageAccessReady
+            _statusLoaded && running && apiRunning && bridgeRunning && _serverPasswordConfigured && storageAccessReady
                 ? Icons.check_circle_rounded : Icons.tune_rounded,
-            color: running && apiRunning && _serverPasswordConfigured && storageAccessReady
+            color: _statusLoaded && running && apiRunning && bridgeRunning && _serverPasswordConfigured && storageAccessReady
                 ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 12),
@@ -1868,8 +1870,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               !_statusLoaded ? 'Checking current configuration…'
                   : !storageAccessReady ? 'Storage access needs attention'
                   : !_serverPasswordConfigured ? 'Set a password to protect client access'
-                  : !running || !apiRunning ? 'Configuration is saved; start the server'
-                  : 'Core server checks are ready',
+                  : !running || !apiRunning ? 'Native server API is not running'
+                  : !bridgeRunning ? 'File Bridge is unavailable'
+                  : 'Core server and storage checks are ready',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
             ),
           ])),
