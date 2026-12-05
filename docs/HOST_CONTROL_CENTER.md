@@ -82,7 +82,7 @@ This avoids initializing every service workflow when the user only opens Overvie
 ## UI constraints
 
 - Preserve PocketLink's AMOLED-first theme and existing typography/color tokens.
-- Use a two-column Modules grid with consistent card geometry; Files & Storage is one grouped entry with three distinct destinations.
+- Use a two-column Modules grid with consistent card geometry; Files & Storage is one grouped entry with two distinct destinations.
 - Keep the primary navigation limited to Overview, Modules and Settings.
 - Preserve all existing module actions and platform-channel contracts.
 - Do not add placeholder controls or imply that optional integrations are required.
@@ -106,4 +106,3 @@ Indexing is incremental and checkpointed. A retry resumes failed indexing work u
 When a source becomes unavailable, its indexed records are retained and the source is reported as unavailable/stale. Removing or disabling a source does not delete the original media files. Reconnecting an enabled source allows indexing to resume.
 
 Skipped items and source failures are surfaced with the diagnostic information supplied by the Host scanner. The UI must not imply that unsupported media formats were successfully indexed or decoded.
-
