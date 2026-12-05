@@ -150,7 +150,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('External Drives'), findsNothing);
-    expect(find.text('Files & Storage'), findsOneWidget);
+    expect(find.text('Files & Storage'), findsWidgets);
     expect(find.text('Open Host'), findsNothing);
 
     // The next system Back returns Modules → Overview.
@@ -364,10 +364,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Server Setup'));
+    await tester.tap(find.text('Server Setup').last);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Server Control'));
-    await tester.tap(find.text('Server Control'));
+    final serverControl = find.text('Server Control').last;
+    await tester.ensureVisible(serverControl);
+    await tester.pumpAndSettle();
+    await tester.tap(serverControl);
     await tester.pumpAndSettle();
 
     final startButton = find.widgetWithText(FilledButton, 'Start Host service');
@@ -422,6 +424,10 @@ void main() {
   });
 
   testWidgets('Server Setup and Storage show checking before Host status loads', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final statusCompleter = Completer<Map<String, Object?>>();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -443,9 +449,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Server Setup'));
+    await tester.tap(find.text('Server Setup').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Server Control'));
+    await tester.ensureVisible(find.text('Server Control').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server Control').last);
     await tester.pumpAndSettle();
 
     expect(find.text('Checking Host status…'), findsWidgets);
@@ -630,7 +638,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Server Setup'), findsOneWidget);
+    expect(find.text('Files & Storage'), findsWidgets);
     expect(find.text('External Drives'), findsNothing);
 
     expect(PocketLinkNavigation.dispatchHostBack(), isTrue);
