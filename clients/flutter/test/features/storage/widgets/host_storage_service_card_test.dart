@@ -18,12 +18,12 @@ void main() {
       ),
     ));
 
-    expect(find.text('Storage service'), findsOneWidget);
+    expect(find.text('Host service'), findsOneWidget);
     expect(find.text('Running'), findsOneWidget);
-    expect(find.text('PocketLink storage access is running on this phone.'), findsOneWidget);
-    expect(find.text('Stop storage service'), findsOneWidget);
+    expect(find.text('PocketLink Host is running on this phone.'), findsOneWidget);
+    expect(find.text('Stop Host service'), findsOneWidget);
 
-    await tester.tap(find.text('Stop storage service'));
+    await tester.tap(find.text('Stop Host service'));
     expect(stopCalls, 1);
   });
 
@@ -43,8 +43,8 @@ void main() {
     ));
 
     expect(find.text('Stopped'), findsOneWidget);
-    expect(find.text('Complete a storage permission above before starting.'), findsOneWidget);
-    expect(find.text('Enable All-files access or grant access to a USB folder to continue.'), findsOneWidget);
+    expect(find.text('Complete server authentication before starting.'), findsOneWidget);
+    expect(find.text('Configure server authentication before starting the Host service.'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
     expect(startCalls, 0);
   });
@@ -64,8 +64,8 @@ void main() {
       ),
     ));
 
-    expect(find.text('Your storage setup is ready. Start the service when needed.'), findsOneWidget);
-    await tester.tap(find.text('Start storage service'));
+    expect(find.text('Host configuration is ready. Start the service when needed.'), findsOneWidget);
+    await tester.tap(find.text('Start Host service'));
     expect(startCalls, 1);
 
     await tester.pumpWidget(MaterialApp(
