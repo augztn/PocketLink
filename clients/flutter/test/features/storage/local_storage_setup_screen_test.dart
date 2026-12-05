@@ -195,8 +195,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Server Setup'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Startup & Recovery'));
-    await tester.tap(find.text('Startup & Recovery'));
+    await tester.ensureVisible(find.text('Startup'));
+    await tester.tap(find.text('Startup'));
     await tester.pumpAndSettle();
 
     expect(find.text('Start server on device boot'), findsOneWidget);
@@ -462,7 +462,7 @@ void main() {
       expect(find.text('Server Control'), findsOneWidget);
       expect(find.text('Network & Remote Access'), findsOneWidget);
       expect(find.text('MCP & Integrations'), findsOneWidget);
-      expect(find.text('Startup & Recovery'), findsOneWidget);
+      expect(find.text('Startup'), findsOneWidget);
 
       // Re-selecting Modules while a detail is open returns to the directory.
       await tester.tap(find.text('Modules').last);
