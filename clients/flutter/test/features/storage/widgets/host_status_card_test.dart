@@ -184,7 +184,8 @@ void main() {
       ),
     ));
 
-    expect(find.text('Stopped'), findsOneWidget);
+    // The pill and each of the three service rows independently report Stopped.
+    expect(find.text('Stopped'), findsNWidgets(4));
     expect(find.text('Configuration is present; start the host service to accept connections.'), findsOneWidget);
   });
 

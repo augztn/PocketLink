@@ -682,11 +682,17 @@ class NativeApiServerIntegrationTest {
                 invalidBridgeAuth.first
             )
             assertTrue(invalidBridgeAuth.second.contains("Unauthorized"))
+            val authorizedBridgeVolumes = request(
+                safServer.listeningPort,
+                "/v1/volumes",
+                "Bearer $token"
+            )
             assertEquals(
                 "File Bridge operations must accept the configured token",
                 200,
-                request(safServer.listeningPort, "/v1/volumes", "Bearer $token").first
+                authorizedBridgeVolumes.first
             )
+            assertTrue(authorizedBridgeVolumes.second.contains("\"items\""))
 
             val started = CountDownLatch(2)
             val nativeRequest = executor.submit<Pair<Int, String>> {
