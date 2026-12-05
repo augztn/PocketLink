@@ -366,7 +366,7 @@ void main() {
 
     expect(serviceStarted, isTrue);
     expect(find.text('Stop Host service'), findsOneWidget);
-    expect(find.text('Access required'), findsOneWidget);
+    expect(find.text('Storage access needs attention'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
