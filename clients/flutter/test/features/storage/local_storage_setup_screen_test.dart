@@ -645,6 +645,9 @@ void main() {
     expect(find.text('Server Setup'), findsOneWidget);
     expect(find.text('Storage Manager'), findsNothing);
 
+    expect(PocketLinkNavigation.dispatchHostBack(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.text('Overview'), findsWidgets);
     expect(PocketLinkNavigation.dispatchHostBack(), isFalse);
     expect(tester.takeException(), isNull);
   });
