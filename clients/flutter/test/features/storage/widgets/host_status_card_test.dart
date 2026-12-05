@@ -131,6 +131,35 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
+  testWidgets('reports partial when only File Bridge remains active', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: HostStatusCard(
+          statusLoaded: true,
+          running: true,
+          apiRunning: false,
+          serverPasswordConfigured: true,
+          bridgeRunning: true,
+          internalGranted: true,
+          storageReady: true,
+          removableStorageReady: false,
+          usbStatus: 'Not connected',
+          selectedVolumeCount: 0,
+          detectedVolumeCount: 0,
+          refreshing: false,
+          busy: false,
+          statusCheckedLabel: 'Updated just now',
+          onRefresh: _noop,
+        ),
+      ),
+    ));
+
+    expect(find.text('Partial'), findsOneWidget);
+    expect(find.text('Native server API'), findsOneWidget);
+    expect(find.text('Stopped'), findsOneWidget);
+    expect(find.textContaining('One listener is running while the other is unavailable'), findsOneWidget);
+  });
+
   testWidgets('reports stopped when neither configured listener is active', (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Scaffold(
