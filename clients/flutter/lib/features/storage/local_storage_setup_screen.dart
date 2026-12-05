@@ -1974,7 +1974,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         )],
       ),
       ExpansionTile(
-        key: const PageStorageKey<String>('host-setup-startup-recovery'),
+        key: const PageStorageKey<String>('host-setup-startup'),
         leading: const Icon(Icons.restart_alt_rounded),
         title: const Text('Startup'),
         subtitle: Text(
