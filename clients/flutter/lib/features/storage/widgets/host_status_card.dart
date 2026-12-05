@@ -112,7 +112,7 @@ class HostStatusCard extends StatelessWidget {
             const LinearProgressIndicator()
           else ...[
             HostServiceStatusRow(
-              label: 'Storage service',
+              label: 'Host service',
               value: running ? 'Running' : 'Stopped',
               ready: running,
               neutral: !running,
