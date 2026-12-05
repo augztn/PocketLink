@@ -50,7 +50,7 @@ Configuration remains owned by its operational module; shortcuts do not create d
 
 ## Readiness semantics
 
-Local Host readiness is derived from independent checks for the Android Host service, native server API, File Bridge, server-password configuration and storage access. The UI reports each service separately; an unavailable File Bridge must not be hidden by a healthy API state, or vice versa.
+Local Host readiness is derived from independent checks for the Android Host service, native server API, File Bridge, server-password configuration and storage access. The UI reports each service separately and distinguishes a fully stopped Host from partial availability: if either configured listener remains active while the other is unavailable, the aggregate state is **Partial**, not **Stopped**. Storage limitations are reported separately from listener availability, so healthy listeners are not mislabeled as stopped when no storage source is authorized. An unavailable File Bridge must not be hidden by a healthy API state, or vice versa.
 
 The native Host service can start when its bridge token or native server password is configured. Storage access is a separate capability check and must not disable server startup; file operations remain limited until an approved storage source is available.
 
