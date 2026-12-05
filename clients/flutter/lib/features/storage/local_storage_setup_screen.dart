@@ -1501,72 +1501,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
-  Widget _filesStorageDestinationCard({
-    required String fileServerStatus,
-    required String mediaStatus,
-    required String storageStatus,
-  }) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    Widget destination(IconData icon, String title, String status, int index) =>
-        InkWell(
-          onTap: () => _selectService(index),
-          borderRadius: BorderRadius.circular(10),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-            child: Row(children: [
-              Icon(icon, size: 17, color: colors.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-                ),
-              ),
-              Flexible(
-                child: Text(
-                  status,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right_rounded, size: 17, color: colors.onSurfaceVariant),
-            ]),
-          ),
-        );
-    return Material(
-      color: colors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.35)),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              Icon(Icons.folder_rounded, color: colors.primary, size: 23),
-              const SizedBox(width: 8),
-              Expanded(child: Text('Files & Storage', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
-            ]),
-            const SizedBox(height: 5),
-            destination(Icons.folder_shared_outlined, 'File Server', fileServerStatus, 1),
-            destination(Icons.perm_media_outlined, 'Media Library', mediaStatus, 2),
-            destination(Icons.storage_rounded, 'Storage Manager', storageStatus, 4),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _serviceDestinationCard({
     required IconData icon,
     required String title,
@@ -1639,6 +1573,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         4 => 'Storage Manager',
         5 => 'Remote Access',
         6 => 'MCP Integration',
+        7 => 'Files & Storage',
         _ => 'Server Setup',
       };
 
@@ -1976,18 +1911,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                     : 'Needs attention',
                 onTap: () => _selectService(0),
               ),
-              _filesStorageDestinationCard(
-                fileServerStatus: !_statusLoaded
-                    ? 'Checking'
-                    : bridgeRunning
-                        ? 'Bridge ready'
-                        : 'Bridge unavailable',
-                mediaStatus: _scanningMedia ? 'Indexing' : 'Manage index',
-                storageStatus: !_statusLoaded
-                    ? 'Checking'
-                    : selectedVolumeCount > 0
-                        ? '$selectedVolumeCount volume(s) ready'
-                        : (internalGranted ? 'Internal storage ready' : 'Access setup'),
+              _serviceDestinationCard(
+                icon: Icons.folder_rounded,
+                title: 'Files & Storage',
+                subtitle: 'File Server, Media Library and storage access',
+                status: '3 services',
+                onTap: () => _selectService(7),
               ),
               _serviceDestinationCard(
                 icon: Icons.psychology_alt_outlined,
@@ -2221,6 +2150,53 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           HostExternalStorageSection(volumes: _discoveredVolumes, statusLoaded: _statusLoaded, selectedVolumeCount: selectedVolumeCount,
             detectedVolumeCount: detectedVolumeCount, busy: _busy, refreshing: _refreshingStorage,
             onRefresh: _refreshStorage, onChooseFolder: _chooseStorageFolder, onSelectVolume: _select),
+        ];
+        case 7: return [
+          const SizedBox(height: 18),
+          const HostSetupSectionTitle(
+            title: 'Files & Storage',
+            subtitle: 'Manage file serving, media indexing and connected storage.',
+          ),
+          const SizedBox(height: 12),
+          GridView.count(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 164,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            children: [
+              _serviceDestinationCard(
+                icon: Icons.folder_shared_outlined,
+                title: 'File Server',
+                subtitle: 'Serve approved files to connected clients',
+                status: !_statusLoaded
+                    ? 'Checking'
+                    : bridgeRunning
+                        ? 'Bridge ready'
+                        : 'Bridge unavailable',
+                onTap: () => _selectService(1),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.perm_media_outlined,
+                title: 'Media Library',
+                subtitle: 'Index and manage searchable media',
+                status: _scanningMedia ? 'Indexing' : 'Manage index',
+                onTap: () => _selectService(2),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.storage_rounded,
+                title: 'Storage Manager',
+                subtitle: 'Manage internal, USB, SD and folder access',
+                status: !_statusLoaded
+                    ? 'Checking'
+                    : selectedVolumeCount > 0
+                        ? '$selectedVolumeCount volume(s) ready'
+                        : (internalGranted ? 'Internal storage ready' : 'Access setup'),
+                onTap: () => _selectService(4),
+              ),
+            ],
+          ),
         ];
         case 5: return [...cloudflareSections];
         case 6: return [
