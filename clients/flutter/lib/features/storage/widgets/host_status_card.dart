@@ -44,6 +44,30 @@ class HostStatusCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final servicesReady = running && apiRunning && bridgeRunning;
+    final servicesPartiallyAvailable =
+        running && (apiRunning || bridgeRunning) && !servicesReady;
+    final readinessLabel = !statusLoaded
+        ? 'Checking'
+        : !serverPasswordConfigured
+            ? 'Needs setup'
+            : servicesPartiallyAvailable
+                ? 'Partial'
+                : !servicesReady
+                    ? 'Stopped'
+                    : !storageReady
+                        ? 'Storage needed'
+                        : 'Ready';
+    final readinessDescription = !statusLoaded
+        ? 'Checking the Android host service.'
+        : !serverPasswordConfigured
+            ? 'Set a native server password before accepting client connections.'
+            : servicesPartiallyAvailable
+                ? 'The Host is partially available. One listener is running while the other is unavailable.'
+                : !servicesReady
+                    ? 'Configuration is present; start the host service to accept connections.'
+                    : !storageReady
+                        ? 'Host services are running, but file access needs an approved storage source.'
+                        : 'Required host services and access checks are ready.';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -65,13 +89,7 @@ class HostStatusCard extends StatelessWidget {
                 ),
               ),
               PocketLinkStatusPill(
-                label: !statusLoaded
-                    ? 'Checking'
-                    : !serverPasswordConfigured || !storageReady
-                        ? 'Needs setup'
-                        : !servicesReady
-                            ? 'Stopped'
-                            : 'Ready',
+                label: readinessLabel,
                 granted: statusLoaded &&
                     serverPasswordConfigured &&
                     storageReady &&
@@ -92,17 +110,7 @@ class HostStatusCard extends StatelessWidget {
             ],
           ),
           Text(
-            !statusLoaded
-                ? 'Checking the Android host service.'
-                : !serverPasswordConfigured
-                    ? 'Set a native server password before accepting client connections.'
-                    : !storageReady
-                        ? 'Grant internal storage access or select an approved removable volume to make host files available.'
-                        : !running || !apiRunning
-                            ? 'Configuration is present; start the host service to accept connections.'
-                            : !bridgeRunning
-                                ? 'The Android storage bridge is not running. Refresh host status or restart the host service.'
-                                : 'Required host services and access checks are ready.',
+            readinessDescription,
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
