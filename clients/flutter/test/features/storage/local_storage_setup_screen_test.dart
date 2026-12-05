@@ -370,6 +370,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Server Setup readiness includes File Bridge independently', (tester) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'status':
+          return <String, Object?>{
+            'running': true,
+            'apiRunning': true,
+            'bridgeRunning': false,
+            'internalStorageGranted': true,
+            'backgroundAccessGranted': true,
+            'serverPasswordConfigured': true,
+            'discoveredVolumes': <Object?>[],
+          };
+        case 'token':
+          return 'test-token';
+        case 'getAutoStartOnBoot':
+          return false;
+        default:
+          return null;
+      }
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(home: LocalStorageSetupScreen()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Needs attention'), findsOneWidget);
+    await tester.tap(find.text('Server Setup'));
+    await tester.pumpAndSettle();
+    expect(find.text('File Bridge is unavailable'), findsOneWidget);
+    expect(find.text('Unavailable'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Server Setup and Storage show checking before Host status loads', (tester) async {
     final statusCompleter = Completer<Map<String, Object?>>();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
