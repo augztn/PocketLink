@@ -697,7 +697,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     final period = date.hour < 12 ? 'AM' : 'PM';
     return '${date.day}/${date.month}/${date.year} · $hour:$minute $period';
   }
-
   Future<void> _saveMediaIndexSettings(
     Map<String, dynamic> nextSettings,
   ) async {
@@ -1397,8 +1396,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     if (PocketLinkNavigation.onHostBackRequested == _handleHostBackStep) {
       PocketLinkNavigation.onHostBackRequested = null;
     }
-    WidgetsBinding.instance.removeObserver(this);
-    _serverPasswordController.dispose();
+    WidgetsBinding.instance.removeObserver(this);    _serverPasswordController.dispose();
     _cloudflareUrlController.dispose();
     _cloudflareStatusTimer?.cancel();
     _cloudflareStatusTimer = null;
@@ -1567,7 +1565,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
   String _serviceTitle(int index) => switch (index) {
         0 => 'Server Setup',
-        1 => 'File Server',
         2 => 'Media Library',
         3 => 'Local AI',
         4 => 'Storage Manager',
@@ -1780,82 +1777,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         onRefresh: _refreshDeviceStatus,
       ),
     ];
-    Widget fileServerStatusRow(String label, bool? available) {
-      final colors = Theme.of(context).colorScheme;
-      final value = available == null
-          ? 'Checking'
-          : available
-              ? 'Available'
-              : 'Unavailable';
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            Icon(
-              available == null
-                  ? Icons.hourglass_empty_rounded
-                  : available
-                      ? Icons.check_circle_outline_rounded
-                      : Icons.info_outline_rounded,
-              color: available == true
-                  ? colors.primary
-                  : colors.onSurfaceVariant,
-              size: 20,
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: Text(label)),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: available == true
-                        ? colors.primary
-                        : colors.onSurfaceVariant,
-                  ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final serviceSections = <Widget>[
-      const SizedBox(height: 18),
-      const HostSetupSectionTitle(
-        title: 'File Server',
-        subtitle: 'File access and service health. Start/stop controls are managed in Server Setup.',
-      ),
-      Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Service status',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 10),
-              fileServerStatusRow(
-                'File bridge',
-                _statusLoaded ? _status['bridgeRunning'] == true : null,
-              ),
-              const Divider(height: 24),
-              const Text(
-                'Server lifecycle and authentication are managed in the Server Setup module.',
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: () => _selectService(0),
-                  icon: const Icon(Icons.tune_rounded),
-                  label: const Text('Open Server Setup'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ];
     final feedbackSections = <Widget>[
       HostActionFeedbackSection(busy: _busy, error: _error),
     ];
@@ -1914,8 +1835,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               _serviceDestinationCard(
                 icon: Icons.folder_rounded,
                 title: 'Files & Storage',
-                subtitle: 'File Server, Media Library and storage access',
-                status: '3 services',
+                subtitle: 'Media Library and storage access',
+                status: '2 services',
                 onTap: () => _selectService(7),
               ),
               _serviceDestinationCard(
@@ -1988,6 +1909,38 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 : const Icon(Icons.refresh_rounded),
           ),
         ]),
+      ),
+      Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              bridgeRunning ? Icons.check_circle_outline_rounded : Icons.info_outline_rounded,
+              color: bridgeRunning
+                  ? Theme.of(context).colorScheme.primary
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('File Bridge')),
+            Text(
+              !_statusLoaded ? 'Checking' : bridgeRunning ? 'Available' : 'Unavailable',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: bridgeRunning
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ],
+        ),
       ),
       ExpansionTile(
         key: const PageStorageKey<String>('host-setup-storage-permissions'),
@@ -2082,7 +2035,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     List<Widget> serviceDetailSections() {
       switch (_selectedServiceIndex) {
         case 0: return [...setupSections];
-        case 1: return [...serviceSections];
         case 2: return [
           const SizedBox(height: 18),
           const HostSetupSectionTitle(title: 'Media Library', subtitle: 'Index photos, videos, music and searchable files.'),
@@ -2097,8 +2049,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           const SizedBox(height: 12),
           HostMediaSourcesCard(
             sources: _mediaSources,
-            busy: _mediaSourcesBusy,
-            available: apiRunning,
+            busy: _mediaSourcesBusy,            available: apiRunning,
             error: _mediaSourcesError,
             onSourceEnabledChanged: (volume, enabled) =>
                 _configureMediaIndexSource(volume: volume, enabled: enabled),
@@ -2166,17 +2117,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             children: [
-              _serviceDestinationCard(
-                icon: Icons.folder_shared_outlined,
-                title: 'File Server',
-                subtitle: 'Serve approved files to connected clients',
-                status: !_statusLoaded
-                    ? 'Checking'
-                    : bridgeRunning
-                        ? 'Bridge ready'
-                        : 'Bridge unavailable',
-                onTap: () => _selectService(1),
-              ),
               _serviceDestinationCard(
                 icon: Icons.perm_media_outlined,
                 title: 'Media Library',
