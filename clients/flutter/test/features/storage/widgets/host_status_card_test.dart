@@ -30,7 +30,7 @@ void main() {
     expect(find.text('Host readiness'), findsOneWidget);
     expect(find.text('Checking'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(find.text('Storage service'), findsNothing);
+    expect(find.text('Host service'), findsNothing);
     await tester.tap(find.byTooltip('Refresh host status'));
     expect(refreshCalls, 1);
   });
@@ -58,7 +58,7 @@ void main() {
       ),
     ));
 
-    expect(find.text('Storage service'), findsOneWidget);
+    expect(find.text('Host service'), findsOneWidget);
     expect(find.text('Native server API'), findsOneWidget);
     expect(find.text('Android storage bridge'), findsOneWidget);
     expect(find.text('Storage access'), findsOneWidget);
