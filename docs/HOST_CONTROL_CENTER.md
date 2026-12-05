@@ -8,7 +8,7 @@
 The Host has three persistent destinations, in this order:
 
 1. **Overview** — Host lifecycle, readiness, connection summary, quick actions and diagnostics guidance.
-2. **Modules** — A two-column directory of five entries, with Files & Storage grouping three related operational areas.
+2. **Modules** — A two-column directory of five entries, with Files & Storage grouping Media Library and Storage Manager.
 3. **Settings** — Host-wide preferences, shortcuts to the owning modules, diagnostics and About.
 
 Setup is the first module detail view: **Modules → Server Setup**. It is not a separate bottom-navigation destination.
@@ -20,7 +20,7 @@ The Modules destination contains five top-level entries:
 | Entry | Responsibility |
 | --- | --- |
 | Server Setup | Guided first-run configuration, authentication and server lifecycle |
-| Files & Storage | Parent group for File Server, Media Library and Storage Manager |
+| Files & Storage | Parent group for Media Library and Storage Manager |
 | Local AI | GGUF inventory, model operations, AI Model Storage and inference runtime |
 | Remote Access | Cloudflare tunnel and private-network access |
 | MCP Integration | MCP server, compatible client pairing and access management |
