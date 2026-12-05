@@ -319,6 +319,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Host service can start without storage access', (tester) async {
+    var serviceStarted = false;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'status':
+          return <String, Object?>{
+            'running': serviceStarted,
+            'apiRunning': false,
+            'bridgeRunning': serviceStarted,
+            'internalStorageGranted': false,
+            'backgroundAccessGranted': false,
+            'serverPasswordConfigured': false,
+            'discoveredVolumes': <Object?>[],
+          };
+        case 'token':
+          return 'test-token';
+        case 'getAutoStartOnBoot':
+          return false;
+        case 'start':
+          serviceStarted = true;
+          return true;
+        default:
+          return null;
+      }
+    });
+
+    await tester.pumpWidget(
+      const MaterialApp(home: LocalStorageSetupScreen()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server Setup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server Control'));
+    await tester.pumpAndSettle();
+
+    final startButton = find.widgetWithText(FilledButton, 'Start Host service');
+    expect(tester.widget<FilledButton>(startButton).onPressed, isNotNull);
+    await tester.tap(startButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 160));
+    await tester.pumpAndSettle();
+
+    expect(serviceStarted, isTrue);
+    expect(find.text('Stop Host service'), findsOneWidget);
+    expect(find.text('Access required'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Server Setup and Storage show checking before Host status loads', (tester) async {
     final statusCompleter = Completer<Map<String, Object?>>();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
