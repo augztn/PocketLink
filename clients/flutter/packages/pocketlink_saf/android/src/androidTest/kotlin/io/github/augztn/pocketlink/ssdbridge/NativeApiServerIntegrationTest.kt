@@ -671,11 +671,17 @@ class NativeApiServerIntegrationTest {
                 401,
                 request(safServer.listeningPort, "/v1/volumes").first
             )
+            val invalidBridgeAuth = request(
+                safServer.listeningPort,
+                "/v1/volumes",
+                "Bearer invalid-token"
+            )
             assertEquals(
                 "File Bridge operations must reject an invalid token",
                 401,
-                request(safServer.listeningPort, "/v1/volumes", "Bearer invalid-token").first
+                invalidBridgeAuth.first
             )
+            assertTrue(invalidBridgeAuth.second.contains("Unauthorized"))
             assertEquals(
                 "File Bridge operations must accept the configured token",
                 200,
