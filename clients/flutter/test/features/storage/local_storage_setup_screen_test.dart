@@ -140,6 +140,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Files & Storage'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Storage Manager'));
     await tester.pumpAndSettle();
     expect(find.text('External Drives'), findsOneWidget);
@@ -269,6 +271,8 @@ void main() {
     expect(find.text('Ready'), findsOneWidget);
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Files & Storage'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Storage Manager'));
     await tester.pumpAndSettle();
 
@@ -288,7 +292,7 @@ void main() {
     expect(find.text('Choose a folder manually'), findsOneWidget);
   });
 
-  testWidgets('Files & Storage reports bridge readiness independently of Host API',
+  testWidgets('Files & Storage exposes its destinations independently of Host API',
       (tester) async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -318,8 +322,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Files & Storage'));
+    await tester.pumpAndSettle();
 
-    expect(find.text('Bridge ready'), findsOneWidget);
+    expect(find.text('Media Library'), findsOneWidget);
+    expect(find.text('Storage Manager'), findsOneWidget);
+    expect(find.text('File Server'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -358,6 +366,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Server Setup'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Server Control'));
     await tester.tap(find.text('Server Control'));
     await tester.pumpAndSettle();
 
@@ -445,6 +454,8 @@ void main() {
     expect(find.text('Complete a storage permission above before starting.'), findsNothing);
 
     await tester.tap(find.text('Modules').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Files & Storage'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Storage Manager'));
     await tester.pumpAndSettle();
@@ -564,7 +575,9 @@ void main() {
       // Re-selecting Modules while a detail is open returns to the directory.
       await tester.tap(find.text('Modules').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Storage Manager'));
+      await tester.tap(find.text('Files & Storage'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Storage Manager'));
       await tester.pumpAndSettle();
       expect(find.text('External Drives'), findsOneWidget);
       await tester.tap(find.text('Modules').last);
@@ -608,6 +621,8 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Files & Storage'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Storage Manager'));
     await tester.pumpAndSettle();
@@ -750,6 +765,8 @@ void main() {
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('Files & Storage'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Storage Manager'));
     await tester.pumpAndSettle();
     expect(find.text('AI Model Storage'), findsNothing);
