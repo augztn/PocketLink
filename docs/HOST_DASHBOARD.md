@@ -8,7 +8,7 @@ The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses
 | --- | --- | --- |
 | Overview | Host identity, module readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
 | Modules | Five-entry, two-column directory. Files & Storage groups Media Library and Storage Manager | Existing setup, File Bridge status, indexing, storage-permission, AI, Cloudflare, MCP and backend-bridge controls |
-| Settings | General preferences, network/remote-access shortcut, security/authentication shortcut, diagnostics and About | Existing auto-start switch and routes to the owning Modules, Diagnostics and About screens |
+| Settings | Network/remote-access shortcut, security/authentication shortcut, diagnostics and About | Routes to the owning Modules, Diagnostics and About screens |
 
 
 ## Server Setup
