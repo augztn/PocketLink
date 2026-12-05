@@ -1670,34 +1670,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ),
       ),
     ];
-    final settingsSections = <Widget>[
-      const SizedBox(height: 18),
-      const HostSetupSectionTitle(
-        title: 'General',
-        subtitle: 'Configure how PocketLink Host starts and runs on this device.',
-      ),
-      const SizedBox(height: 10),
-      Material(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(
-            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: SwitchListTile(
-          secondary: const Icon(Icons.restart_alt_rounded),
-          title: const Text('Start server on device boot'),
-          subtitle: const Text(
-            'Automatically start PocketLink after this phone restarts. '
-            'Android or device battery settings may restrict background startup.',
-          ),
-          value: _autoStartOnBoot,
-          onChanged: _statusLoaded && !_busy ? _setAutoStartOnBoot : null,
-        ),
-      ),
-    ];
+    final settingsSections = <Widget>[];
     final networkSettingsSections = <Widget>[
       const SizedBox(height: 24),
       const HostSetupSectionTitle(
@@ -2000,6 +1973,47 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             onStop: _stop,
           ),
         )],
+      ),
+      ExpansionTile(
+        key: const PageStorageKey<String>('host-setup-startup-recovery'),
+        leading: const Icon(Icons.restart_alt_rounded),
+        title: const Text('Startup & Recovery'),
+        subtitle: Text(
+          !_statusLoaded
+              ? 'Checking startup preference'
+              : _autoStartOnBoot
+                  ? 'Automatic startup is enabled'
+                  : 'Automatic startup is disabled',
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+            child: Material(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .outlineVariant
+                      .withValues(alpha: 0.35),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: SwitchListTile(
+                secondary: const Icon(Icons.restart_alt_rounded),
+                title: const Text('Start server on device boot'),
+                subtitle: const Text(
+                  'Automatically start PocketLink after this phone restarts. '
+                  'Android or device battery settings may restrict background startup.',
+                ),
+                value: _autoStartOnBoot,
+                onChanged:
+                    _statusLoaded && !_busy ? _setAutoStartOnBoot : null,
+              ),
+            ),
+          ),
+        ],
       ),
       ExpansionTile(
         key: const PageStorageKey<String>('host-setup-network'),
