@@ -724,6 +724,8 @@ void main() {
 
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Files & Storage'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Media Library'));
     await tester.pumpAndSettle();
     expect(mediaStatusCalls, 1);
