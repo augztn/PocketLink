@@ -7,31 +7,31 @@ The Flutter Host experience is implemented by `LocalStorageSetupScreen`. It uses
 | Destination | Responsibility | Existing implementation |
 | --- | --- | --- |
 | Overview | Host identity, module readiness, status refresh, quick actions and diagnostics guidance | Host intro/status cards and quick actions |
-| Modules | Five-entry, two-column directory. Files & Storage groups File Server, Media Library and Storage Manager | Existing setup, file bridge, indexing, storage-permission, AI, Cloudflare, MCP and backend-bridge controls |
+| Modules | Five-entry, two-column directory. Files & Storage groups Media Library and Storage Manager | Existing setup, File Bridge status, indexing, storage-permission, AI, Cloudflare, MCP and backend-bridge controls |
 | Settings | General preferences, network/remote-access shortcut, security/authentication shortcut, diagnostics and About | Existing auto-start switch and routes to the owning Modules, Diagnostics and About screens |
 
 
 ## Server Setup
 
-Server Setup is the first card inside Modules, not a separate bottom-navigation destination. It contains five expandable categories:
+Server Setup is the first card inside Modules, not a separate bottom-navigation destination. It contains six expandable categories:
 
 1. **Storage & Permissions:** storage readiness and a shortcut to Modules → Files & Storage → Storage Manager. Permission controls and ongoing volume management are owned by Storage Manager.
 2. **Security & Authentication:** native server password setup/update. The native API supports a password verifier, not a configurable username; no username field is fabricated.
-3. **Server Control:** existing File Server start/stop controls. The device-boot auto-start preference remains in Settings → General to avoid duplicate controls.
-4. **Network & Remote Access:** optional shortcut to Modules → Remote Access. Cloudflare configuration remains in one place; existing Tailscale/private-network behavior is unchanged.
-5. **MCP & Integrations:** optional shortcut to Modules → MCP Integration for provider-neutral MCP server configuration, external client pairing and access scopes.
+3. **Server Control:** start/stop controls for the aggregate Android Host foreground service. Server startup is not blocked by missing storage access when the bridge token or native server password is configured.
+4. **Startup:** persisted device-boot auto-start preference. Background activity exemption remains a separate recommended permission managed by Storage Manager.
+5. **Network & Remote Access:** optional shortcut to Modules → Remote Access. Cloudflare configuration remains in one place; existing Tailscale/private-network behavior is unchanged.
+6. **MCP & Integrations:** optional shortcut to Modules → MCP Integration for provider-neutral MCP server configuration, external client pairing and access scopes.
 
-The readiness summary is derived from actual native Host status, storage access and password configuration. It does not display a fabricated percentage or make optional integrations mandatory. Local server operation does not require Cloudflare, Tailscale or MCP. Background activity exemption remains recommended rather than a hard prerequisite. Server start remains gated by actual storage access/selected-volume availability and the existing native implementation.
+The readiness summary is derived from independent native status values: aggregate Host service, native server API, File Bridge, storage access and native server-password configuration. The API and File Bridge are displayed separately; the summary must not report full readiness if either required service is unavailable. Local server operation does not require Cloudflare, Tailscale or MCP. Background activity exemption remains recommended rather than a hard prerequisite. Server startup is not gated by storage permission; storage-dependent file operations remain unavailable until a supported storage source is authorized.
 
 Setup reuses the same underlying state and callbacks as the operational module sections. Configuration controls are not duplicated.
 
 ## Modules responsibilities
 
-Modules is a compact two-column dashboard with five top-level entries. Files & Storage is one grouped card with three independently selectable destinations. The grid is centered and width-constrained on larger displays, with consistent card geometry. Advanced controls and long inventories are not stacked on the directory page.
+Modules is a compact two-column dashboard with five top-level entries. Files & Storage is one grouped card with two independently selectable destinations. The grid is centered and width-constrained on larger displays, with consistent card geometry. Advanced controls and long inventories are not stacked on the directory page.
 
 - **Server Setup:** guided first-run configuration, readiness, authentication and server control.
-- **Files & Storage:** groups three related destinations:
-  - **File Server:** inspect file-bridge health for connected clients. Host API readiness and storage prerequisites are summarized on Overview; lifecycle controls live in Modules → Server Setup.
+- **Files & Storage:** groups two related destinations:
   - **Media Library:** scan and index photos, videos, music and searchable files. Automatic indexing can be enabled or disabled, with a 15–1,440 minute interval, startup scanning and storage-change scanning controls.
   - **Storage Manager:** manage Android internal-storage access, recommended background-activity exemption, discovered removable volumes and manual folder selection.
 - **Local AI:** import, download, export, inspect and load/unload GGUF models. Its **AI Model Storage** subsection owns the `PocketLink/AI Models` directory, GGUF inventory, verification count and total model size.
@@ -51,8 +51,8 @@ Server Setup surfaces storage readiness and a shortcut to Storage Manager for fi
 
 ## Settings responsibilities
 
-The Settings destination contains five clearly separated categories. Module-specific options stay inside their owning module; Settings contains only Host-wide preferences and shortcuts:
-- **General:** automatic Host startup on device boot. The setting is persisted by the native Host preference; the Modules → Server Setup page does not duplicate this switch.
+The Settings destination contains four clearly separated categories. Module-specific options stay inside their owning module; Settings contains only Host-wide shortcuts:
+- Automatic Host startup on device boot is configured in Modules → Server Setup → Startup. Settings does not duplicate the switch.
 - **Network & Remote Access:** a shortcut to Modules → Remote Access. Tunnel controls remain owned by that module.
 - **Security & Access:** a shortcut to Modules → Server Setup → Security & Authentication. The native server-password editor remains in one place; Settings does not create a second password form or unsupported session controls.
 - **Diagnostics & Logs:** opens the existing diagnostics screen for native logs and diagnostic reports.
@@ -62,14 +62,14 @@ The Settings destination contains five clearly separated categories. Module-spec
 
 - Three bottom destinations, in this order: Overview, Modules, Settings.
 - Server Setup is the first card in the two-column Modules dashboard, not a separate navigation destination.
-- Modules uses five top-level entries, with Files & Storage grouping three distinct detail views.
-- Files & Storage is a grouped module destination; File Server, Media Library and Storage Manager retain separate detail views.
+- Modules uses five top-level entries, with Files & Storage grouping Media Library and Storage Manager.
+- Files & Storage is a grouped module destination; Media Library and Storage Manager retain separate detail views. File Bridge availability is shown in Server Setup, not as a standalone module.
 - The dock remains visible on the three root sections, except while the keyboard is open.
 - PageView swiping and destination taps select the same three sections. Each root page uses a stable PageStorageKey so its scroll position is retained while switching sections.
 - The Modules dock destination returns to the module directory when a detail view is open. The directory and each module detail view use separate scroll-storage keys so returning to the directory does not inherit a deep detail-page scroll offset.
 - Module detail headers identify the active module. The Host app-bar Back action calls the embedded Host exit callback when supplied; when Host is opened as a standalone route, it pops that route instead of presenting a no-op control.
 - Overview quick actions route to Modules → Files & Storage → Storage Manager and Modules → Server Setup.
-- Preserve existing Android storage permissions, SAF grants, removable-volume IDs, media indexing and Server Setup start/stop behavior.
+- Preserve existing Android storage permissions, SAF grants, removable-volume IDs, media indexing and Server Setup start/stop behavior. Starting the Host service must not be blocked solely because storage access has not yet been granted.
 - An approved removable volume satisfies Host storage readiness even when Android all-files access for internal storage is unavailable.
 - Preserve the server password and backend bridge-token flows.
 - Keep Cloudflare optional. Do not change existing Tailscale/private-network behavior or connection defaults.
@@ -98,6 +98,6 @@ flutter analyze
 flutter test
 ```
 
-Run the Android plugin's relevant Gradle unit and instrumentation tests for native Host changes. Widget tests cover the three-destination Host navigation, the five-entry Modules directory and its Files & Storage grouping, five Server Setup categories, module detail navigation, Local AI model actions and AI Model Storage ownership, storage permissions, auto-start persistence, media indexing controls and removable-volume readiness. Device testing is still required for Android permissions, SAF providers, background startup, indexing behavior and tunnel lifecycle.
+Run the Android plugin's relevant Gradle unit and instrumentation tests for native Host changes. Widget tests cover the three-destination Host navigation, the five-entry Modules directory and its Files & Storage grouping, six Server Setup categories, module detail navigation, Local AI model actions and AI Model Storage ownership, storage permissions, auto-start persistence, media indexing controls and removable-volume readiness. Device testing is still required for Android permissions, SAF providers, background startup, indexing behavior and tunnel lifecycle.
 
 Developer credit: **augztn (aka nightx24)**.
