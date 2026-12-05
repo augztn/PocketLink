@@ -54,6 +54,8 @@ Local Host readiness is derived from independent checks for the Android Host ser
 
 The native Host service can start when its bridge token or native server password is configured. Storage access is a separate capability check and must not disable server startup; file operations remain limited until an approved storage source is available.
 
+Native API and File Bridge start, stop and recover independently. A failure in one listener does not tear down the other. The foreground Host service retains partial availability, retries only unavailable configured listeners with bounded backoff, and monitors NanoHTTPD listener liveness. The aggregate service is reported running while at least one listener remains active; the native error status identifies unavailable configured listeners.
+
 Local Host readiness is independent from optional remote connectivity and MCP integration.
 
 Storage access is ready when at least one supported source is authorized:
