@@ -315,8 +315,12 @@ internal class ServerDownloadManager(
             var sampleAt = startedAt
             var sampleBytes = job.downloadedBytes
             var lastPersistAt = startedAt
+            val output = synchronized(lock) {
+                if (!isCurrentAttemptLocked(job, generation)) throw InterruptedDownload()
+                FileOutputStream(part, append)
+            }
             body.byteStream().use { input ->
-                FileOutputStream(part, append).use { output ->
+                output.use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     while (true) {
                         synchronized(lock) {
