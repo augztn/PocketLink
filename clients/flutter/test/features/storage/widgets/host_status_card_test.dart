@@ -66,10 +66,12 @@ void main() {
     expect(find.text('2 ready'), findsOneWidget);
     expect(find.text('Updated 21/11 · 6:30 AM'), findsOneWidget);
     expect(find.text('Running'), findsNWidgets(2));
-    // The readiness pill must not say Ready while the Android file bridge is down.
-    expect(find.text('Stopped'), findsNWidgets(2));
+    // The aggregate state must distinguish partial availability from a fully
+    // stopped Host while preserving the failed listener's individual state.
+    expect(find.text('Partial'), findsOneWidget);
+    expect(find.text('Stopped'), findsOneWidget);
     expect(
-      find.textContaining('Android storage bridge is not running'),
+      find.textContaining('One listener is running while the other is unavailable'),
       findsOneWidget,
     );
   });
@@ -129,6 +131,34 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
+  testWidgets('reports storage limitation separately when both listeners are healthy', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: HostStatusCard(
+          statusLoaded: true,
+          running: true,
+          apiRunning: true,
+          serverPasswordConfigured: true,
+          bridgeRunning: true,
+          internalGranted: false,
+          storageReady: false,
+          removableStorageReady: false,
+          usbStatus: 'Not connected',
+          selectedVolumeCount: 0,
+          detectedVolumeCount: 0,
+          refreshing: false,
+          busy: false,
+          statusCheckedLabel: 'Updated just now',
+          onRefresh: _noop,
+        ),
+      ),
+    ));
+
+    expect(find.text('Storage needed'), findsOneWidget);
+    expect(find.text('Host services are running, but file access needs an approved storage source.'), findsOneWidget);
+    expect(find.text('Running'), findsNWidgets(3));
+  });
+
   testWidgets('approved removable storage satisfies Host readiness without internal all-files access', (tester) async {
     await tester.pumpWidget(const MaterialApp(
       home: Scaffold(
