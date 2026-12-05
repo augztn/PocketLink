@@ -158,7 +158,7 @@ void main() {
     expect(find.text('Open Host'), findsNothing);
   });
 
-  testWidgets('auto-start preference can be enabled and saved', (tester) async {
+  testWidgets('Server Setup auto-start preference can be enabled and saved', (tester) async {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
