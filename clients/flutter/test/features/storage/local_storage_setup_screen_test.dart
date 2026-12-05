@@ -451,7 +451,7 @@ void main() {
       expect(find.text('Host API'), findsNothing);
       expect(find.text('File bridge'), findsOneWidget);
       expect(find.text('Open Server Setup'), findsOneWidget);
-      expect(find.text('Start storage service'), findsNothing);
+      expect(find.text('Start Host service'), findsNothing);
       await tester.tap(find.text('Modules').last);
       await tester.pumpAndSettle();
 
@@ -1169,7 +1169,7 @@ void main() {
       await tester.tap(find.text('Server Control'));
       await tester.pumpAndSettle();
 
-      final startButton = find.widgetWithText(FilledButton, 'Start storage service');
+      final startButton = find.widgetWithText(FilledButton, 'Start Host service');
       expect(tester.widget<FilledButton>(startButton).onPressed, isNotNull);
       await tester.tap(startButton);
       await tester.pump();
@@ -1204,7 +1204,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 160));
       await tester.pump();
-      expect(find.text('Stop storage service'), findsOneWidget);
+      expect(find.text('Stop Host service'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
