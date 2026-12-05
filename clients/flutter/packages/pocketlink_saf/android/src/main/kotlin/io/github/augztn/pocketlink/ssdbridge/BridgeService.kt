@@ -32,11 +32,46 @@ class BridgeService : Service() {
     private val listenerMonitor = object : Runnable {
         override fun run() {
             if (stopping) return
+            val apiWasRunning = apiRunning
+            val bridgeWasRunning = bridgeRunning
             apiRunning = apiServer?.isAlive == true
             bridgeRunning = bridgeServer?.isAlive == true
             isRunning = apiRunning || bridgeRunning
+            if (apiWasRunning && !apiRunning) {
+                stopApiServer()
+                apiRetryAttempt++
+                recordListenerFailure(
+                    "native_api_server",
+                    IllegalStateException("Native API listener stopped unexpectedly."),
+                    apiRetryAttempt
+                )
+            }
+            if (bridgeWasRunning && !bridgeRunning) {
+                stopBridgeServer()
+                bridgeRetryAttempt++
+                recordListenerFailure(
+                    "saf_http_server",
+                    IllegalStateException("File Bridge listener stopped unexpectedly."),
+                    bridgeRetryAttempt
+                )
+            }
             if ((apiConfigured && !apiRunning) || (bridgeConfigured && !bridgeRunning)) {
-                startHostComponents()
+                val apiDelay = if (apiConfigured && !apiRunning)
+                    HostStartupRetryPolicy.delayForRetry(apiRetryAttempt) else null
+                val bridgeDelay = if (bridgeConfigured && !bridgeRunning)
+                    HostStartupRetryPolicy.delayForRetry(bridgeRetryAttempt) else null
+                val retryDelay = listOfNotNull(apiDelay, bridgeDelay).minOrNull()
+                scanHandler.removeCallbacks(startupRetry)
+                if (retryDelay != null) scanHandler.postDelayed(startupRetry, retryDelay)
+                lastError = buildList {
+                    if (apiConfigured && !apiRunning) add("Native API: unavailable")
+                    if (bridgeConfigured && !bridgeRunning) add("File Bridge: unavailable")
+                }.joinToString("; ")
+                if (retryDelay == null && !isRunning) {
+                    stopForegroundCompat()
+                    stopSelf()
+                    return
+                }
             }
             scanHandler.postDelayed(this, LISTENER_MONITOR_INTERVAL_MS)
         }
