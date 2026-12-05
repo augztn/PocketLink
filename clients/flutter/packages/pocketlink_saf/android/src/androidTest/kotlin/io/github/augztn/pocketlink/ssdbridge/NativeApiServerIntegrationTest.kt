@@ -672,6 +672,11 @@ class NativeApiServerIntegrationTest {
                 request(safServer.listeningPort, "/v1/volumes").first
             )
             assertEquals(
+                "File Bridge operations must reject an invalid token",
+                401,
+                request(safServer.listeningPort, "/v1/volumes", "Bearer invalid-token").first
+            )
+            assertEquals(
                 "File Bridge operations must accept the configured token",
                 200,
                 request(safServer.listeningPort, "/v1/volumes", "Bearer $token").first
