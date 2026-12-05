@@ -968,35 +968,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           script: |
-            set -euo pipefail
-            # Emulator startup can briefly report "offline" before adbd is ready.
-            for attempt in $(seq 1 90); do
-              state="$(adb get-state 2>/dev/null || true)"
-              if [ "$state" = "device" ]; then
-                break
-              fi
-              sleep 2
-            done
-            if [ "$(adb get-state 2>/dev/null || true)" != "device" ]; then
-              adb devices -l
-              echo "::error::Android emulator did not become available to ADB within 180 seconds"
-              exit 1
-            fi
-            for attempt in $(seq 1 90); do
-              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')" = "1" ]; then
-                break
-              fi
-              sleep 2
-            done
-            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')" != "1" ]; then
-              adb logcat -d -t 300
-              echo "::error::Android emulator did not finish booting within 180 seconds"
-              exit 1
-            fi
-            adb shell settings put global window_animation_scale 0
-            adb shell settings put global transition_animation_scale 0
-            adb shell settings put global animator_duration_scale 0
-            cd clients/flutter/android && ./gradlew --no-daemon --stacktrace :pocketlink_saf:connectedDebugAndroidTest
+            adb wait-for-device && adb shell 'until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done' && adb shell settings put global window_animation_scale 0 && adb shell settings put global transition_animation_scale 0 && adb shell settings put global animator_duration_scale 0 && cd clients/flutter/android && ./gradlew --no-daemon --stacktrace :pocketlink_saf:connectedDebugAndroidTest
 
   workflow-summary:
     name: CI result summary
