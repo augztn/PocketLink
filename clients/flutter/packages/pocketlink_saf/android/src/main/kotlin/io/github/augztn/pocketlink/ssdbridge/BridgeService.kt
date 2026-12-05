@@ -34,8 +34,8 @@ class BridgeService : Service() {
             if (stopping) return
             val apiWasRunning = apiRunning
             val bridgeWasRunning = bridgeRunning
-            apiRunning = apiServer?.isAlive == true
-            bridgeRunning = bridgeServer?.isAlive == true
+            apiRunning = apiServer?.isAlive() == true
+            bridgeRunning = bridgeServer?.isAlive() == true
             isRunning = apiRunning || bridgeRunning
             if (apiWasRunning && !apiRunning) {
                 stopApiServer()
@@ -178,11 +178,11 @@ class BridgeService : Service() {
         bridgeConfigured = token.isNotBlank()
         apiConfigured = credentials.isConfigured()
 
-        if (bridgeConfigured && bridgeServer?.isAlive != true) {
+        if (bridgeConfigured && bridgeServer?.isAlive() != true) {
             stopBridgeServer()
             try {
                 bridgeServer = SafHttpServer(this, token).also { it.start() }
-                bridgeRunning = bridgeServer?.isAlive == true
+                bridgeRunning = bridgeServer?.isAlive() == true
                 check(bridgeRunning) { "File Bridge did not become active." }
                 bridgeRetryAttempt = 0
             } catch (error: Exception) {
@@ -191,13 +191,13 @@ class BridgeService : Service() {
             }
         }
 
-        if (apiConfigured && apiServer?.isAlive != true) {
+        if (apiConfigured && apiServer?.isAlive() != true) {
             stopApiServer()
             try {
                 val server = NativeApiServer(this, credentials)
                 apiServer = server
                 server.start()
-                check(server.isAlive) { "Native API listener did not become active." }
+                check(server.isAlive()) { "Native API listener did not become active." }
                 activeApiServer = server
                 server.ensureMediaIndexStarted()
                 server.ensureServerDownloadsStarted()
@@ -232,8 +232,8 @@ class BridgeService : Service() {
             }
         }
 
-        apiRunning = apiServer?.isAlive == true
-        bridgeRunning = bridgeServer?.isAlive == true
+        apiRunning = apiServer?.isAlive() == true
+        bridgeRunning = bridgeServer?.isAlive() == true
         isRunning = apiRunning || bridgeRunning
         val anyConfigured = apiConfigured || bridgeConfigured
         val apiDelay = if (apiConfigured && !apiRunning)
