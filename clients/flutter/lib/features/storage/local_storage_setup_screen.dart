@@ -1617,6 +1617,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
     final apiRunning = _status['apiRunning'] == true;
     final bridgeRunning = _status['bridgeRunning'] == true;
+    final hostSetupReady = _statusLoaded &&
+        running &&
+        apiRunning &&
+        bridgeRunning &&
+        _serverPasswordConfigured &&
+        storageAccessReady;
     final detectedVolumeCount = _discoveredVolumes.length;
     final usbStatus = selectedVolumeCount > 0
         ? '$selectedVolumeCount ready'
@@ -1801,7 +1807,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 subtitle: 'Readiness, authentication and server control',
                 status: !_statusLoaded
                     ? 'Checking'
-                    : running && apiRunning && bridgeRunning && _serverPasswordConfigured && storageAccessReady
+                    : hostSetupReady
                         ? 'Ready'
                         : 'Needs attention',
                 onTap: () => _selectService(0),
@@ -1857,10 +1863,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         ),
         child: Row(children: [
           Icon(
-            _statusLoaded && running && apiRunning && bridgeRunning && _serverPasswordConfigured && storageAccessReady
-                ? Icons.check_circle_rounded : Icons.tune_rounded,
-            color: _statusLoaded && running && apiRunning && bridgeRunning && _serverPasswordConfigured && storageAccessReady
-                ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
+            hostSetupReady ? Icons.check_circle_rounded : Icons.tune_rounded,
+            color: hostSetupReady
+                ? Theme.of(context).colorScheme.primary
+                : Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
