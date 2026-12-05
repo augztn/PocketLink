@@ -58,7 +58,7 @@ class HostStorageServiceCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Storage service',
+                          'Host service',
                           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 2),
@@ -66,10 +66,10 @@ class HostStorageServiceCard extends StatelessWidget {
                           !statusLoaded
                               ? 'Checking Host status…'
                               : running
-                                  ? 'PocketLink storage access is running on this phone.'
+                                  ? 'PocketLink Host is running on this phone.'
                                   : canStart
-                                      ? 'Your storage setup is ready. Start the service when needed.'
-                                      : 'Complete a storage permission above before starting.',
+                                      ? 'Host configuration is ready. Start the service when needed.'
+                                      : 'Complete server authentication before starting.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.onSurfaceVariant,
                             height: 1.35,
@@ -92,7 +92,7 @@ class HostStorageServiceCard extends StatelessWidget {
                       ? null
                       : (running ? onStop : onStart),
                   icon: Icon(running ? Icons.stop_rounded : Icons.play_arrow_rounded),
-                  label: Text(running ? 'Stop storage service' : 'Start storage service'),
+                  label: Text(running ? 'Stop Host service' : 'Start Host service'),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(50),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -102,7 +102,7 @@ class HostStorageServiceCard extends StatelessWidget {
               if (statusLoaded && !running && !canStart) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Enable All-files access or grant access to a USB folder to continue.',
+                  'Configure server authentication before starting the Host service.',
                   style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                 ),
               ],
