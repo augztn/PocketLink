@@ -67,6 +67,32 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
+    fun rapidPauseResumeDoesNotLetCancelledAttemptFailTheNewAttempt() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val payload = ByteArray(96 * 1024) { (it % 251).toByte() }
+        val transport = ControlledCallFactory(payload)
+        val manager = manager(context, root, transport)
+        manager.start()
+        try {
+            val id = manager.enqueue("https://pocketlink.test/rapid-resume.bin", "Downloads/test", "rapid.bin")
+                .getString("id")
+            assertTrue("The first response did not start", transport.firstChunkSent.await(5, TimeUnit.SECONDS))
+            val destination = awaitDestination(manager, id)
+            awaitCondition("Partial file was not written") { File("$destination.part").length() >= 1024 }
+
+            manager.pause(id)
+            manager.resume(id)
+            awaitStatus(manager, id, "completed")
+
+            assertArrayEquals(payload, File(destination).readBytes())
+            assertTrue("A resumed attempt was not started", transport.rangeHeaders.size >= 2)
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
     fun hostRestartRecoversPersistedDownloadingJobAndResumesPartialFile() {
         val context = isolatedContext()
         val root = testRoot(context)
