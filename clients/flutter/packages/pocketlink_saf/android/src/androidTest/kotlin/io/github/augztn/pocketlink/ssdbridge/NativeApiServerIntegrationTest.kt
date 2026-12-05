@@ -105,7 +105,7 @@ class NativeApiServerIntegrationTest {
                 "\"id\":\"media.index\"",
                 "\"id\":\"downloads.host\"",
                 "\"id\":\"discover.music\"",
-                "\"GET /api/discover/stream\",
+                "\"GET /api/discover/stream\"",
                 "\"id\":\"system.telemetry\""
             ).forEach { field ->
                 assertTrue("Capability manifest is missing $field", capabilities.second.contains(field))
