@@ -25,10 +25,11 @@ The Modules destination contains five top-level entries:
 | Remote Access | Cloudflare tunnel and private-network access |
 | MCP Integration | MCP server, compatible client pairing and access management |
 
-**Files & Storage** opens three dedicated destinations:
-- **File Server:** file-bridge health for connected clients. Host lifecycle and authentication remain in Server Setup; general Host readiness remains on Overview.
+**Files & Storage** opens two dedicated destinations:
 - **Media Library:** media indexing, scan status and indexing preferences.
 - **Storage Manager:** internal storage permissions, background-access guidance, removable volumes and approved folder locations.
+
+File Bridge is a service status, not a standalone settings module. Its availability is displayed inside Modules → Server Setup.
 
 **AI Model Storage** is owned by Local AI. It shows the GGUF model directory, inventory, verification count and total model size. It is not part of general Storage Manager.
 
@@ -40,13 +41,18 @@ Server Setup contains the guided setup categories:
 
 - **Storage & Permissions:** storage readiness and a shortcut to Modules → Files & Storage → Storage Manager. Permission controls live in Storage Manager.
 - **Security & Authentication:** native server password setup and update.
-- **Server Control:** existing Host start/stop controls.
+- **Server Control:** start/stop controls for the aggregate Android Host foreground service.
+- **Startup:** persisted device-boot auto-start preference.
 - **Network & Remote Access:** shortcut to Modules → Remote Access.
 - **MCP & Integrations:** shortcut to Modules → MCP Integration.
 
 Configuration remains owned by its operational module; shortcuts do not create duplicate controls.
 
 ## Readiness semantics
+
+Local Host readiness is derived from independent checks for the Android Host service, native server API, File Bridge, server-password configuration and storage access. The UI reports each service separately; an unavailable File Bridge must not be hidden by a healthy API state, or vice versa.
+
+The native Host service can start when its bridge token or native server password is configured. Storage access is a separate capability check and must not disable server startup; file operations remain limited until an approved storage source is available.
 
 Local Host readiness is independent from optional remote connectivity and MCP integration.
 
