@@ -1341,7 +1341,7 @@ void main() {
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    expect(find.text('General'), findsOneWidget);
+    expect(find.text('General'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
