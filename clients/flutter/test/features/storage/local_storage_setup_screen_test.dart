@@ -159,6 +159,10 @@ void main() {
   });
 
   testWidgets('auto-start preference can be enabled and saved', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     var savedValue = false;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -453,7 +457,11 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('File Server bridge reports checking until Host status loads', (tester) async {
+  testWidgets('File Bridge status is shown inside Server Setup', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     final statusCompleter = Completer<Map<String, Object?>>();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -475,10 +483,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Modules'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('File Server'));
+    await tester.tap(find.text('Server Setup'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Checking'), findsNWidgets(1));
+    expect(find.text('File Bridge'), findsOneWidget);
+    expect(find.text('Checking'), findsOneWidget);
     expect(find.text('Unavailable'), findsNothing);
     expect(tester.takeException(), isNull);
 
@@ -527,20 +536,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Server Setup'), findsOneWidget);
       expect(find.text('Files & Storage'), findsOneWidget);
-      expect(find.text('File Server'), findsOneWidget);
-      expect(find.text('Media Library'), findsOneWidget);
+      expect(find.text('File Server'), findsNothing);
+      expect(find.text('Media Library'), findsNothing);
+      expect(find.text('Storage Manager'), findsNothing);
       expect(find.text('Local AI'), findsOneWidget);
-      expect(find.text('Storage Manager'), findsOneWidget);
       expect(find.text('Remote Access'), findsOneWidget);
       expect(find.text('MCP Integration'), findsOneWidget);
       expect(find.text('Check status'), findsOneWidget);
 
-      await tester.tap(find.text('File Server'));
+      await tester.tap(find.text('Files & Storage'));
       await tester.pumpAndSettle();
-      expect(find.text('Host API'), findsNothing);
-      expect(find.text('File bridge'), findsOneWidget);
-      expect(find.text('Open Server Setup'), findsOneWidget);
-      expect(find.text('Start Host service'), findsNothing);
+      expect(find.text('Media Library'), findsOneWidget);
+      expect(find.text('Storage Manager'), findsOneWidget);
+      expect(find.text('File Server'), findsNothing);
       await tester.tap(find.text('Modules').last);
       await tester.pumpAndSettle();
 
@@ -563,7 +571,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('External Drives'), findsNothing);
       expect(find.text('Server Setup'), findsOneWidget);
-      expect(find.text('File Server'), findsOneWidget);
+      expect(find.text('File Server'), findsNothing);
 
       await tester.tap(find.text('Remote Access'));
       await tester.pumpAndSettle();
@@ -573,7 +581,7 @@ void main() {
 
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
-      expect(find.text('General'), findsOneWidget);
+      expect(find.text('General'), findsNothing);
       expect(find.text('Network & Remote Access'), findsOneWidget);
       expect(find.text('Diagnostics & Logs'), findsOneWidget);
       expect(find.text('About PocketLink Host'), findsOneWidget);
@@ -998,6 +1006,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Modules'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Files & Storage'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Media Library'));
       await tester.pumpAndSettle();
