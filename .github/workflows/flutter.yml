@@ -965,14 +965,15 @@ jobs:
 
           gradle = Path("packages/pocketlink_saf/android/build.gradle")
           content = gradle.read_text()
-          marker = "    defaultConfig {\\n"
+          marker = "    defaultConfig {"
           if content.count(marker) != 1:
               raise SystemExit("Could not locate the SAF Android defaultConfig block exactly once")
           if "abiFilters" in content:
               raise SystemExit("Unexpected existing ABI filter; refusing to overwrite it")
           content = content.replace(
               marker,
-              marker + "        // Instrumentation runs on the x86_64 CI emulator; release APK ABI coverage is built earlier.\\n"
+              marker + "\\n"
+              + "        // Instrumentation runs on the x86_64 CI emulator; release APK ABI coverage is built earlier.\\n"
               + "        ndk { abiFilters 'x86_64' }\\n",
               1,
           )
