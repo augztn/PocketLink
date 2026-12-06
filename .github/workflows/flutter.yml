@@ -970,13 +970,14 @@ jobs:
               raise SystemExit("Could not locate the SAF Android defaultConfig block exactly once")
           if "abiFilters" in content:
               raise SystemExit("Unexpected existing ABI filter; refusing to overwrite it")
-          content = content.replace(
-              marker,
-              marker + "\\n"
-              + "        // Instrumentation runs on the x86_64 CI emulator; release APK ABI coverage is built earlier.\\n"
-              + "        ndk { abiFilters 'x86_64' }\\n",
-              1,
+          newline = chr(10)
+          addition = (
+              "        // Instrumentation runs on the x86_64 CI emulator; release APK ABI coverage is built earlier."
+              + newline
+              + "        ndk { abiFilters 'x86_64' }"
+              + newline
           )
+          content = content.replace(marker, marker + newline + addition, 1)
           gradle.write_text(content)
           print("Restricted this CI-only instrumentation build to x86_64.")
           PY
