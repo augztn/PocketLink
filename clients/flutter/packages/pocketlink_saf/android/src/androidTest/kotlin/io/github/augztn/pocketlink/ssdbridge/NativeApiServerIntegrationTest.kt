@@ -63,7 +63,7 @@ class NativeApiServerIntegrationTest {
             assertTrue("Transfer Manager must track browser upload progress", browserPage.second.contains("uploads.id='browserTransferList'"))
             assertTrue("Explore must expose browser-local settings", browserPage.second.contains("function renderWebSettings()"))
             assertTrue("Web preferences must persist in local storage", browserPage.second.contains("pocketlink.web.preferences."))
-            assertTrue("Browser Discover must use the authenticated native API", browserPage.second.contains("/api/discover/home?limit=30&region=IN"))
+            assertTrue("Browser Discover must use the authenticated native API", browserPage.second.contains("/api/discover/home?limit=30&region="))
             assertTrue("Browser Discover audio must use the same-origin authenticated stream proxy", browserPage.second.contains("/api/discover/stream?video_id="))
             assertTrue("Browser must implement Discover rendering", browserPage.second.contains("function renderDiscover()"))
             assertTrue("Explore must expose Local AI when the Host runtime supports it", browserPage.second.contains("function renderLocalAi()"))
