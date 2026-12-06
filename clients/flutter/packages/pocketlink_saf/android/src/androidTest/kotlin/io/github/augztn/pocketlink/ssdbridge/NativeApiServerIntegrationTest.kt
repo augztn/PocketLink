@@ -97,19 +97,36 @@ class NativeApiServerIntegrationTest {
             assertEquals("Capability discovery must require authentication", 401, unauthenticatedCapabilities.first)
             val capabilities = request(port, "/api/capabilities", "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP))
             assertEquals(200, capabilities.first)
-            listOf(
-                "\"schema_version\":1",
-                "\"api_versioning\":\"legacy-unversioned\"",
-                "\"id\":\"storage.internal\"",
-                "\"id\":\"storage.saf\"",
-                "\"id\":\"media.index\"",
-                "\"id\":\"downloads.host\"",
-                "\"id\":\"discover.music\"",
-                "\"GET /api/discover/stream\"",
-                "\"id\":\"system.telemetry\""
-            ).forEach { field ->
-                assertTrue("Capability manifest is missing $field", capabilities.second.contains(field))
+            val capabilityManifest = org.json.JSONObject(capabilities.second)
+            assertEquals(1, capabilityManifest.getInt("schema_version"))
+            assertEquals("legacy-unversioned", capabilityManifest.getString("api_versioning"))
+            val advertisedCapabilities = capabilityManifest.getJSONArray("capabilities")
+            val capabilityIds = (0 until advertisedCapabilities.length()).map {
+                advertisedCapabilities.getJSONObject(it).getString("id")
             }
+            listOf(
+                "storage.internal",
+                "storage.saf",
+                "media.index",
+                "downloads.host",
+                "discover.music",
+                "system.telemetry"
+            ).forEach { id ->
+                assertTrue(
+                    "Capability manifest is missing $id. Returned IDs: $capabilityIds",
+                    id in capabilityIds
+                )
+            }
+            val discoverCapability = (0 until advertisedCapabilities.length())
+                .map { advertisedCapabilities.getJSONObject(it) }
+                .single { it.getString("id") == "discover.music" }
+            val discoverOperations = discoverCapability.getJSONArray("operations")
+            assertTrue(
+                "Discover capability is missing GET /api/discover/stream. Returned operations: $discoverOperations",
+                (0 until discoverOperations.length()).any {
+                    discoverOperations.getString(it) == "GET /api/discover/stream"
+                }
+            )
 
             val browserEvent = request(
                 port,
