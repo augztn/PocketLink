@@ -240,6 +240,13 @@ jobs:
         with:
           path: /usr/local/lib/android/sdk/ndk/27.3.13750724
           key: ${{ runner.os }}-android-ndk-27.3.13750724
+      - name: Cache Android NDK and CMake required by Gradle plugins
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk/28.2.13676358
+            /usr/local/lib/android/sdk/cmake/3.22.1
+          key: ${{ runner.os }}-android-ndk-28.2.13676358-cmake-3.22.1
       - name: Configure Android NDK cross compiler
         shell: bash
         run: |
