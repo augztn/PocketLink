@@ -968,7 +968,18 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
           script: |
-            adb wait-for-device && adb shell 'until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done' && adb shell settings put global window_animation_scale 0 && adb shell settings put global transition_animation_scale 0 && adb shell settings put global animator_duration_scale 0 && cd clients/flutter/android && ./gradlew --no-daemon --stacktrace :pocketlink_saf:connectedDebugAndroidTest
+            adb wait-for-device && adb shell 'until [ "$(getprop sys.boot_completed)" = "1" ]; do sleep 2; done' && adb shell settings put global window_animation_scale 0 && adb shell settings put global transition_animation_scale 0 && adb shell settings put global animator_duration_scale 0 && cd clients/flutter/android && mkdir -p ../build && (./gradlew --no-daemon --stacktrace :pocketlink_saf:connectedDebugAndroidTest; test_status=$?; adb logcat -d -v threadtime > ../build/android-instrumentation-logcat.txt 2>&1; exit "$test_status")
+      - name: Upload Android instrumentation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: PocketLink-Android-Instrumentation-Diagnostics
+          path: |
+            clients/flutter/build/android-instrumentation-logcat.txt
+            clients/flutter/packages/pocketlink_saf/build/outputs/androidTest-results/connected/debug/
+            clients/flutter/packages/pocketlink_saf/build/reports/androidTests/connected/debug/
+          if-no-files-found: warn
+          retention-days: 14
 
   workflow-summary:
     name: CI result summary
