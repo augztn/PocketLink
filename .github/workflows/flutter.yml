@@ -976,8 +976,8 @@ jobs:
           name: PocketLink-Android-Instrumentation-Diagnostics
           path: |
             clients/flutter/build/android-instrumentation-logcat.txt
-            clients/flutter/packages/pocketlink_saf/build/outputs/androidTest-results/connected/debug/
-            clients/flutter/packages/pocketlink_saf/build/reports/androidTests/connected/debug/
+            clients/flutter/build/pocketlink_saf/outputs/androidTest-results/connected/debug/
+            clients/flutter/build/pocketlink_saf/reports/androidTests/connected/debug/
           if-no-files-found: warn
           retention-days: 14
 
