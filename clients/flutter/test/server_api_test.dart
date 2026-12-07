@@ -26,6 +26,39 @@ class _RequestCaptureAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+class _IndexCacheAdapter implements HttpClientAdapter {
+  _IndexCacheAdapter({this.firstState = 'complete', this.delayFirst = false});
+
+  final String firstState;
+  final bool delayFirst;
+  int requests = 0;
+  final firstStarted = Completer<void>();
+  final releaseFirst = Completer<void>();
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests++;
+    final requestNumber = requests;
+    if (requestNumber == 1 && delayFirst) {
+      if (!firstStarted.isCompleted) firstStarted.complete();
+      await releaseFirst.future;
+    }
+    final state = requestNumber == 1 ? firstState : 'complete';
+    return ResponseBody.fromString(
+      '{"items":[],"status":{"state":"$state"},"total_count":0}',
+      200,
+      headers: {Headers.contentTypeHeader: ['application/json']},
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 class _RouteMissingAdapter implements HttpClientAdapter {
   final Map<String, int> requests = {};
 
@@ -555,6 +588,41 @@ void main() {
       api.invalidateIndexedMediaCache();
       await api.indexedMedia('music');
       expect(adapter.requests, hasLength(2));
+      api.close();
+    });
+
+    test('does not cache media pages returned during an active scan', () async {
+      final adapter = _IndexCacheAdapter(firstState: 'scanning');
+      final api = ServerApi(
+        baseUrl: 'http://127.0.0.1:8000',
+        username: 'admin',
+        password: 'secret',
+        httpClientAdapter: adapter,
+      );
+
+      expect((await api.indexedMedia('music')).status.isScanning, isTrue);
+      expect((await api.indexedMedia('music')).status.state, 'complete');
+      expect(adapter.requests, 2);
+      api.close();
+    });
+
+    test('in-flight media responses cannot repopulate cache after invalidation', () async {
+      final adapter = _IndexCacheAdapter(delayFirst: true);
+      final api = ServerApi(
+        baseUrl: 'http://127.0.0.1:8000',
+        username: 'admin',
+        password: 'secret',
+        httpClientAdapter: adapter,
+      );
+
+      final pending = api.indexedMedia('music');
+      await adapter.firstStarted.future;
+      api.invalidateIndexedMediaCache();
+      adapter.releaseFirst.complete();
+      await pending;
+      await api.indexedMedia('music');
+
+      expect(adapter.requests, 2);
       api.close();
     });
 
