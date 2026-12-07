@@ -217,7 +217,8 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
     List<_Photo> seedPhotos = const [],
   }) async {
     if (!mounted) return;
-    if (refresh) widget.api.invalidateDirectoryCache();
+    // Partial-index recovery must use fresh directory listings as well.
+    widget.api.invalidateDirectoryCache();
     setState(() {
       loading = true;
       error = null;
@@ -238,9 +239,8 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
           pending.add((path: '', volume: v.id, depth: 0));
         }
       } catch (_) {}
-      for (final root in const ['DCIM','Pictures','Download']) {
-        pending.add((path: root, volume: null, depth: 0));
-      }
+      // Photos may be stored outside the conventional DCIM/Pictures folders.
+      pending.add((path: '', volume: null, depth: 0));
       var cursor = 0;
       while (mounted && cursor < pending.length && visited.length < 3000) {
         final current = pending[cursor++];
