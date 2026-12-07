@@ -192,8 +192,9 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
       if (wasScanning && status.state != 'failed') {
         found = await _readIndexedPhotos();
       }
-      if ((status.state == 'failed' || status.state == 'partial') && found.isEmpty) {
-        await _scanLegacy();
+      if (status.state == 'failed' || status.state == 'partial') {
+        // Retain the indexed snapshot while filling gaps from live storage.
+        await _scanLegacy(seedPhotos: found);
         return;
       }
       if (mounted) {
@@ -210,12 +211,23 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
     }
   }
 
-  Future<void> _scanLegacy({bool refresh = false}) async {
+  Future<void> _scanLegacy({
+    bool refresh = false,
+    List<_Photo> seedPhotos = const [],
+  }) async {
     if (!mounted) return;
     if (refresh) widget.api.invalidateDirectoryCache();
-    setState(() { loading = true; error = null; photos = []; selected.clear(); });
+    setState(() {
+      loading = true;
+      error = null;
+      photos = List.unmodifiable(seedPhotos);
+      selected.clear();
+    });
     _syncBackHandler();
-    final found = <_Photo>[];
+    final found = <String, _Photo>{
+      for (final photo in seedPhotos)
+        '${photo.volume ?? 'internal'}::${photo.path}': photo,
+    };
     final pending = <({String path, String? volume, int depth})>[];
     final visited = <String>{};
     try {
@@ -244,17 +256,27 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
               if (current.depth < 24) pending.add((path: path, volume: current.volume, depth: current.depth + 1));
             } else {
               final ext = item.name.contains('.') ? item.name.split('.').last.toLowerCase() : '';
-              if (extensions.contains(ext)) found.add(_Photo(item, path, current.volume));
+              if (extensions.contains(ext)) {
+                found.putIfAbsent(
+                  '${current.volume ?? 'internal'}::$path',
+                  () => _Photo(item, path, current.volume),
+                );
+              }
             }
           }
         } catch (_) {}
-        if (mounted && cursor % 10 == 0) setState(() => photos = List.of(found));
+        if (mounted && cursor % 10 == 0) {
+          setState(() => photos = List.unmodifiable(found.values));
+        }
       }
-      found.sort((a,b) => b.date.compareTo(a.date));
+      
     } catch (e) {
       error = 'Could not scan photos: $e';
     } finally {
-      if (mounted) setState(() { photos = List.unmodifiable(found); loading = false; });
+      if (mounted) setState(() {
+        photos = List.unmodifiable(found.values);
+        loading = false;
+      });
     }
   }
 
