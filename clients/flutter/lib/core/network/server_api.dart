@@ -97,6 +97,7 @@ class ServerApi {
     _cacheGeneration++;
     _directoryCache.clear();
     _directoryRequests.clear();
+    _indexedMediaGeneration++;
     _indexedMediaCache.clear();
     _volumesCache = null;
     _volumesRequest = null;
