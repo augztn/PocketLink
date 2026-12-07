@@ -617,7 +617,7 @@ void main() {
 
       final pending = api.indexedMedia('music');
       await adapter.firstStarted.future;
-      api.invalidateIndexedMediaCache();
+      api.invalidateDirectoryCache();
       adapter.releaseFirst.complete();
       await pending;
       await api.indexedMedia('music');
