@@ -190,6 +190,7 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
       }
       if (!mounted) return;
       if (wasScanning && status.state != 'failed') {
+        widget.api.invalidateIndexedMediaCache();
         found = await _readIndexedPhotos();
       }
       if (status.state == 'failed' || status.state == 'partial') {
