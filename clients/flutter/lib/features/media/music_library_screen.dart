@@ -125,13 +125,23 @@ class _MusicLibraryScreenState extends State<MusicLibraryScreen> {
 
   Future<void> _load({bool refresh = false}) async {
     if (!mounted || !_routeIsCurrent) return;
-    if (refresh) widget.api.invalidateIndexedMediaCache();
+    if (refresh) {
+      widget.api.invalidateIndexedMediaCache();
+      widget.api.invalidateDirectoryCache();
+    }
     _indexRequestToken?.cancel('Superseded music index request');
     final requestToken = CancelToken();
     _indexRequestToken = requestToken;
     setState(() { _loading = true; _error = null; });
     try {
       MediaIndexStatus? indexStatus;
+      if (refresh) {
+        try {
+          await widget.api.startMediaIndexScan(cancelToken: requestToken);
+        } on DioException {
+          // A scan may already be running; status polling below handles it.
+        }
+      }
       try {
         indexStatus = await widget.api.mediaIndexStatus(cancelToken: requestToken);
         if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
