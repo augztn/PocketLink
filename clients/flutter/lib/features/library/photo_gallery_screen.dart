@@ -274,7 +274,9 @@ class _PhotoGalleryScreenState extends State<PhotoGalleryScreen> {
       error = 'Could not scan photos: $e';
     } finally {
       if (mounted) setState(() {
-        photos = List.unmodifiable(found.values);
+        final ordered = found.values.toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
+        photos = List.unmodifiable(ordered);
         loading = false;
       });
     }
