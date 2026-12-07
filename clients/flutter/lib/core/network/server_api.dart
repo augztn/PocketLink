@@ -51,6 +51,7 @@ class ServerApi {
   static const _maxCachedDirectories = 512;
   static const _indexedMediaCacheTtl = Duration(minutes: 2);
   final Map<String, _CacheEntry<IndexedMediaPage>> _indexedMediaCache = {};
+  int _indexedMediaGeneration = 0;
   final Map<String, _CacheEntry<DirectoryListing>> _directoryCache = {};
   final Map<String, Future<DirectoryListing>> _directoryRequests = {};
   _CacheEntry<List<StorageVolume>>? _volumesCache;
@@ -892,7 +893,10 @@ class ServerApi {
     return future;
   }
 
-  void invalidateIndexedMediaCache() => _indexedMediaCache.clear();
+  void invalidateIndexedMediaCache() {
+    _indexedMediaGeneration++;
+    _indexedMediaCache.clear();
+  }
 
   Future<IndexedMediaPage> indexedMedia(
     String category, {
@@ -906,6 +910,7 @@ class ServerApi {
     if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
       return cached.value;
     }
+    final generation = _indexedMediaGeneration;
     final response = await _dio.get<Map<String, dynamic>>(
       '/api/index/media',
       queryParameters: {
@@ -927,7 +932,11 @@ class ServerApi {
       ),
       totalCount: (data['total_count'] as num?)?.toInt(),
     );
-    if (!(cancelToken?.isCancelled ?? false)) {
+    // A scan-time page is only a snapshot of the partially reconciled index.
+    // An older in-flight response must also never repopulate a cache after refresh.
+    if (generation == _indexedMediaGeneration &&
+        !page.status.isScanning &&
+        !(cancelToken?.isCancelled ?? false)) {
       if (_indexedMediaCache.length >= 64 && !_indexedMediaCache.containsKey(key)) {
         _indexedMediaCache.remove(_indexedMediaCache.keys.first);
       }
