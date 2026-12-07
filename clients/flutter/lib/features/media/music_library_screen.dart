@@ -131,10 +131,29 @@ class _MusicLibraryScreenState extends State<MusicLibraryScreen> {
     _indexRequestToken = requestToken;
     setState(() { _loading = true; _error = null; });
     try {
+      MediaIndexStatus? indexStatus;
       try {
-        final status = await widget.api.mediaIndexStatus(cancelToken: requestToken);
+        indexStatus = await widget.api.mediaIndexStatus(cancelToken: requestToken);
         if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
-        setState(() => _indexedSongCount = status.musicCount);
+        setState(() => _indexedSongCount = indexStatus!.musicCount);
+
+        // A scan can begin from Host setup while Music is already open. Reading
+        // the index once during that window returns an empty/partial snapshot;
+        // wait for the same host scan to finish before publishing the catalog.
+        var polls = 0;
+        while (indexStatus!.isScanning && polls < 30) {
+          await Future<void>.delayed(const Duration(seconds: 2));
+          if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
+          indexStatus = await widget.api.mediaIndexStatus(
+            cancelToken: requestToken,
+          );
+          polls++;
+        }
+        if (polls > 0) {
+          widget.api.invalidateIndexedMediaCache();
+          if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
+          setState(() => _indexedSongCount = indexStatus!.musicCount);
+        }
       } on DioException {
         // The indexed page read below remains the source of truth if status is unavailable.
       }
