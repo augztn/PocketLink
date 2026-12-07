@@ -331,9 +331,11 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
         status = result.status;
       }
 
-      if ((status.state == 'failed' || status.state == 'partial') &&
-          found.isEmpty) {
-        await _scanLegacy();
+      if (status.state == 'failed' || status.state == 'partial') {
+        // A partial index may contain older rows while omitting files from an
+        // unreadable source. Reconcile it with the live directory listing,
+        // keeping indexed metadata and deduplicating by volume + relative path.
+        await _scanLegacy(refresh: refresh, seedItems: found);
         return;
       }
       setState(() {
@@ -369,7 +371,10 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
     return path == null || path.isEmpty ? label : '$label/$path';
   }
 
-  Future<void> _scanLegacy({bool refresh = false}) async {
+  Future<void> _scanLegacy({
+    bool refresh = false,
+    List<MediaFileItem> seedItems = const [],
+  }) async {
     if (!mounted) return;
     if (refresh) widget.api.invalidateDirectoryCache();
     _cancelAllVideoRequests();
@@ -378,13 +383,18 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
     setState(() {
       _loading = true;
       _error = null;
-      if (!refresh) _media = const [];
+      if (!refresh || seedItems.isNotEmpty) {
+        _media = List.unmodifiable(seedItems);
+      }
       _scannedDirectories = 0;
       _skippedDirectories = 0;
       _scanLocation = '';
     });
 
-    final found = <MediaFileItem>[];
+    final found = <String, MediaFileItem>{
+      for (final item in seedItems)
+        '${item.volume ?? 'internal'}::${item.path}': item,
+    };
     final visited = <String>{};
     final pending = <({String path, int depth, String? volume})>[];
 
@@ -450,21 +460,26 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
               _skippedDirectories++;
             }
           } else if (_isMedia(item)) {
-            found.add(MediaFileItem(
+            final media = MediaFileItem(
               entry: item,
               path: itemPath,
               volume: current.volume,
-            ));
+            );
+            found.putIfAbsent(
+              '${current.volume ?? 'internal'}::$itemPath',
+              () => media,
+            );
           }        }
 
         if (mounted) {
-          setState(() => _media = List.unmodifiable(found));
+          setState(() => _media = List.unmodifiable(found.values));
         }
       }
 
       if (cursor < pending.length) _skippedDirectories++;
-      found.sort((a, b) =>
-          a.entry.name.toLowerCase().compareTo(b.entry.name.toLowerCase()));
+      final ordered = found.values.toList()
+        ..sort((a, b) =>
+            a.entry.name.toLowerCase().compareTo(b.entry.name.toLowerCase()));
     } on DioException catch (error) {
       if (!mounted) return;
       final status = error.response?.statusCode;
@@ -478,7 +493,7 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
     } finally {
       if (mounted) {
         setState(() {
-          _media = List.unmodifiable(found);
+          _media = List.unmodifiable(found.values);
           _loading = false;
         });
         WidgetsBinding.instance.addPostFrameCallback((_) => _restoreScrollOffset());
