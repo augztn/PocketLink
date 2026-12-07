@@ -325,6 +325,7 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
       }
       if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
       if (wasScanning && status.state != 'failed') {
+        widget.api.invalidateIndexedMediaCache();
         result = await _readIndexedMedia(cancelToken: requestToken);
         if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
         found = result.items;
