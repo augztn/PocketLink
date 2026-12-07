@@ -140,16 +140,16 @@ class _MusicLibraryScreenState extends State<MusicLibraryScreen> {
         // A scan can begin from Host setup while Music is already open. Reading
         // the index once during that window returns an empty/partial snapshot;
         // wait for the same host scan to finish before publishing the catalog.
-        var polls = 0;
-        while (indexStatus!.isScanning && polls < 30) {
+        var waitedForScan = false;
+        while (indexStatus!.isScanning) {
           await Future<void>.delayed(const Duration(seconds: 2));
           if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
           indexStatus = await widget.api.mediaIndexStatus(
             cancelToken: requestToken,
           );
-          polls++;
+          waitedForScan = true;
         }
-        if (polls > 0) {
+        if (waitedForScan) {
           widget.api.invalidateIndexedMediaCache();
           if (!mounted || requestToken.isCancelled || !_routeIsCurrent) return;
           setState(() => _indexedSongCount = indexStatus!.musicCount);
