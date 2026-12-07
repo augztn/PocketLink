@@ -127,7 +127,9 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
 
   bool get _isMusic => widget.type == MediaLibraryType.music;
   String get _title => _isMusic ? 'Music' : 'Videos';
-  List<String> get _roots => _isMusic ? const ['Music'] : const [''];
+  // Both libraries must cover the same storage roots as File Manager.
+  // Music files are not guaranteed to live inside a folder named "Music".
+  List<String> get _roots => const [''];
 
   @override
   void didChangeDependencies() {
@@ -377,7 +379,9 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
     List<MediaFileItem> seedItems = const [],
   }) async {
     if (!mounted) return;
-    if (refresh) widget.api.invalidateDirectoryCache();
+    // The fallback must read current directory contents even when entered
+    // after a partial index scan rather than an explicit pull-to-refresh.
+    widget.api.invalidateDirectoryCache();
     _cancelAllVideoRequests();
     widget.api.clearMediaCache();
     _musicDurationRequests.clear();
