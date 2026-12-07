@@ -469,7 +469,8 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
               '${current.volume ?? 'internal'}::$itemPath',
               () => media,
             );
-          }        }
+          }
+        }
 
         if (mounted) {
           setState(() => _media = List.unmodifiable(found.values));
@@ -477,9 +478,6 @@ class _MediaBrowserScreenState extends State<MediaBrowserScreen> {
       }
 
       if (cursor < pending.length) _skippedDirectories++;
-      final ordered = found.values.toList()
-        ..sort((a, b) =>
-            a.entry.name.toLowerCase().compareTo(b.entry.name.toLowerCase()));
     } on DioException catch (error) {
       if (!mounted) return;
       final status = error.response?.statusCode;
