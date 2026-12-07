@@ -715,7 +715,17 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
             'scanRunId': finalStatus.scanRunId,
             'scanTrigger': finalStatus.scanTrigger,
             'scanned': finalStatus.scanned,
+            'scannedDirectories': finalStatus.scannedDirectories,
             'skipped': finalStatus.skipped,
+            'lastError': finalStatus.lastError,
+            'skippedReasons': finalStatus.skippedItems
+                .map((item) => item.reason)
+                .toSet()
+                .take(5)
+                .toList(growable: false),
+            'volumeStates': finalStatus.volumes
+                .map((volume) => '${volume.volume}:${volume.state}')
+                .toList(growable: false),
             'photoCount': finalStatus.photoCount,
             'videoCount': finalStatus.videoCount,
             'musicCount': finalStatus.musicCount,
