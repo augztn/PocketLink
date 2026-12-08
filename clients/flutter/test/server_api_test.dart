@@ -465,6 +465,34 @@ void main() {
     });
 
 
+    test('concurrent SAF listings share one storage route capability probe', () async {
+      final adapter = _NativeStorageAdapter();
+      final api = ServerApi(
+        baseUrl: 'http://127.0.0.1:8000',
+        username: 'admin',
+        password: 'secret',
+        httpClientAdapter: adapter,
+      );
+
+      final listings = await Future.wait(
+        List.generate(
+          12,
+          (index) => api.listStorageDirectory('usb1', 'Folder$index'),
+        ),
+      );
+
+      expect(listings, hasLength(12));
+      expect(
+        adapter.requests.where((request) => request.uri.path == '/api/storage/list'),
+        hasLength(1),
+      );
+      expect(
+        adapter.requests.where((request) => request.uri.path == '/api/storage/usb1/'),
+        hasLength(12),
+      );
+      api.close();
+    });
+
     test('SAF storage methods use the native Android generic route contract', () async {
       final adapter = _StorageRoutesAdapter();
       final api = ServerApi(
