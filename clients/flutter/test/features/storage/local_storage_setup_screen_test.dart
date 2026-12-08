@@ -160,6 +160,38 @@ void main() {
     expect(find.text('Open Host'), findsNothing);
   });
 
+  testWidgets('Server Setup deep links preserve the previous page on system Back', (tester) async {
+    tester.view.physicalSize = const Size(1200, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: LocalStorageSetupScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Modules'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Server Setup'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Storage & Permissions'));
+    await tester.tap(find.text('Storage & Permissions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open Storage Manager'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('External Drives'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Server setup'), findsOneWidget);
+    expect(find.text('Storage & Permissions'), findsOneWidget);
+    expect(find.text('External Drives'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Server Setup auto-start preference can be enabled and saved', (tester) async {
     tester.view.physicalSize = const Size(1200, 4000);
     tester.view.devicePixelRatio = 1;
