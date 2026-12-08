@@ -368,24 +368,27 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
     final coverSize = screenWidth * .56;
 
     return Material(
-      color: const Color(0xFF000000),
+      type: MaterialType.transparency,
+      color: Colors.transparent,
       child: Stack(
         clipBehavior: Clip.hardEdge,
         fit: StackFit.expand,
         children: [
-          AnimatedContainer(
-            key: const ValueKey('discover-gacha-background'),
-            duration: const Duration(milliseconds: 420),
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(-.35, -.15),
-                radius: 1.18,
-                colors: [
-                  _ambient[0].withValues(alpha: .88),
-                  _ambient[1].withValues(alpha: .72),
-                  const Color(0xFF000000),
-                ],
-                stops: const [0, .62, 1],
+          Positioned.fill(
+            child: AnimatedContainer(
+              key: const ValueKey('discover-gacha-background'),
+              duration: const Duration(milliseconds: 420),
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(-.35, -.15),
+                  radius: 1.18,
+                  colors: [
+                    _ambient[0].withValues(alpha: .88),
+                    _ambient[1].withValues(alpha: .72),
+                    const Color(0xFF000000),
+                  ],
+                  stops: const [0, .62, 1],
+                ),
               ),
             ),
           ),
