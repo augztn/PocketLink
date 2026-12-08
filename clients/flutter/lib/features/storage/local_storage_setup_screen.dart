@@ -1731,7 +1731,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         icon: Icons.shield_outlined,
         title: 'Server authentication',
         subtitle: 'Set or update the Host password in Modules → Server Setup.',
-        onTap: () { _selectHostSection(1); _selectService(0); },
+        onTap: () { _navigateToService(0); },
       ),
     ];
     final supportSettingsSections = <Widget>[
@@ -1967,7 +1967,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             _hostSettingsLinkCard(
               context, icon: Icons.storage_rounded, title: 'Open Storage Manager',
               subtitle: 'Grant internal access and manage USB, SD and folder locations.',
-              onTap: () { _selectHostSection(1); _selectService(4); },
+              onTap: () { _navigateToService(4); },
             ),
           ]),
         )],
