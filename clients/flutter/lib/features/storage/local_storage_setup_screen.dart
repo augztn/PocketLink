@@ -1481,10 +1481,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     return true;
   }
 
-  void _selectService(int index) {
-    if (_selectedServiceIndex == index) return;
-    _rememberHostLocation();
-    setState(() => _selectedServiceIndex = index);
+  void _refreshServiceData(int index) {
     if (index == 2) {
       unawaited(_refreshMediaLibrary());
     } else if (index == 3) {
@@ -1497,6 +1494,35 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       unawaited(_refreshMcpClients());
       unawaited(_refreshMcpServerStatus());
     }
+  }
+
+  void _selectService(int index) {
+    if (_selectedSectionIndex != 1 || _selectedServiceIndex == index) return;
+    _rememberHostLocation();
+    setState(() => _selectedServiceIndex = index);
+    _refreshServiceData(index);
+  }
+
+  /// Opens a module directly while recording only the screen the user came
+  /// from. Avoids inserting an intermediate Modules entry into Back history.
+  void _navigateToService(int index) {
+    if (_selectedSectionIndex == 1) {
+      _selectService(index);
+      return;
+    }
+    _rememberHostLocation();
+    setState(() {
+      _selectedSectionIndex = 1;
+      _selectedServiceIndex = index;
+    });
+    if (_sectionPageController.hasClients) {
+      _sectionPageController.animateToPage(
+        1,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    _refreshServiceData(index);
   }
 
   Widget _serviceDestinationCard({
@@ -1664,8 +1690,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ),
       const SizedBox(height: 14),
       HostQuickActionsCard(
-        onManageStorage: () { _selectHostSection(1); _selectService(4); },
-        onSecuritySettings: () { _selectHostSection(1); _selectService(0); },
+        onManageStorage: () { _navigateToService(4); },
+        onSecuritySettings: () { _navigateToService(0); },
       ),
       const SizedBox(height: 14),
       DiagnosticsGuidanceCard(
@@ -1689,8 +1715,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         title: 'Remote access and connection',
         subtitle: 'Open tunnel configuration, connection mode and tunnel status.',
         onTap: () {
-          _selectHostSection(1);
-          _selectService(5);
+          _navigateToService(5);
         },
       ),
     ];
@@ -2033,7 +2058,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           child: _hostSettingsLinkCard(
             context, icon: Icons.cloud_outlined, title: 'Configure remote access',
             subtitle: 'Manage Cloudflare Tunnel and private-network access in Modules.',
-            onTap: () { _selectHostSection(1); _selectService(5); },
+            onTap: () { _navigateToService(5); },
           ),
         )],
       ),
@@ -2047,7 +2072,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           child: _hostSettingsLinkCard(
             context, icon: Icons.hub_outlined, title: 'Manage MCP integration',
             subtitle: 'Configure the MCP server, pair external clients and manage access scopes.',
-            onTap: () { _selectHostSection(1); _selectService(6); },
+            onTap: () { _navigateToService(6); },
           ),
         )],
       ),
