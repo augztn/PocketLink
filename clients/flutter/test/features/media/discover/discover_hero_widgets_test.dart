@@ -62,6 +62,15 @@ void main() {
     ));
     await tester.pump();
 
+    final heroSurface = tester.widget<Material>(
+      find.ancestor(
+        of: find.byKey(const ValueKey('discover-gacha-background')),
+        matching: find.byType(Material),
+      ).first,
+    );
+    expect(heroSurface.type, MaterialType.transparency);
+    expect(heroSurface.color, Colors.transparent);
+
     final background = tester.widget<AnimatedContainer>(
       find.byKey(const ValueKey('discover-gacha-background')),
     );
