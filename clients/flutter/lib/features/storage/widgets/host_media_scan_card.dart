@@ -157,6 +157,7 @@ class HostMediaScanCard extends StatelessWidget {
           const SizedBox(height: 12),
           Divider(color: colors.outlineVariant.withValues(alpha: 0.45)),
           ExpansionTile(
+            key: const PageStorageKey<String>('host-media-library-indexing-settings'),
             tilePadding: EdgeInsets.zero,
             childrenPadding: const EdgeInsets.only(bottom: 8),
             leading: Icon(Icons.schedule_rounded, color: colors.primary),
