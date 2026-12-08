@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io' show HttpDate;
@@ -42,6 +43,8 @@ class ServerApi {
   // The native Android host uses query-based storage routes. Legacy FastAPI
   // deployments are detected only when the native route returns a route-level 404.
   bool _storageUsesVolumeScopedRoutes = false;
+  bool _storageRouteModeResolved = false;
+  Future<void>? _storageRouteModeDiscovery;
   final Set<CancelToken> _mediaRequestTokens = {};
   final Map<String, CancelToken> _thumbnailRequestTokens = {};
   final Map<String, CancelToken> _metadataRequestTokens = {};
@@ -1004,25 +1007,40 @@ class ServerApi {
           }
 
           Future<DirectoryListing> load() async {
-            if (_storageUsesVolumeScopedRoutes) {
+            Future<DirectoryListing> useResolvedRoute() =>
+                _storageUsesVolumeScopedRoutes
+                    ? requestScoped()
+                    : requestGeneric();
+
+            if (_storageRouteModeResolved) return useResolvedRoute();
+
+            // Concurrent folder reads must share one route-capability probe.
+            // Otherwise every request can race to the legacy endpoint and
+            // generate a burst of expected 404s before the first probe settles.
+            final activeDiscovery = _storageRouteModeDiscovery;
+            if (activeDiscovery != null) {
+              await activeDiscovery;
+              return useResolvedRoute();
+            }
+
+            final discovery = Completer<void>();
+            _storageRouteModeDiscovery = discovery.future;
+            try {
               try {
-                final listing = await requestScoped();
-                _storageUsesVolumeScopedRoutes = true;
+                final listing = await requestGeneric();
+                _storageUsesVolumeScopedRoutes = false;
+                _storageRouteModeResolved = true;
                 return listing;
               } on DioException catch (error) {
                 if (!_isRouteLevelNotFound(error)) rethrow;
-                _storageUsesVolumeScopedRoutes = false;
-                return requestGeneric();
+                final listing = await requestScoped();
+                _storageUsesVolumeScopedRoutes = true;
+                _storageRouteModeResolved = true;
+                return listing;
               }
-            }
-            try {
-              final listing = await requestGeneric();
-              _storageUsesVolumeScopedRoutes = false;
-              return listing;
-            } on DioException catch (error) {
-              if (!_isRouteLevelNotFound(error)) rethrow;
-              _storageUsesVolumeScopedRoutes = true;
-              return requestScoped();
+            } finally {
+              _storageRouteModeDiscovery = null;
+              discovery.complete();
             }
           }
 
