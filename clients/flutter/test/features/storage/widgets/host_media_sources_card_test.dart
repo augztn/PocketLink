@@ -66,4 +66,38 @@ void main() {
     expect(find.text('Permission denied'), findsOneWidget);
     expect(find.textContaining('run a Media Library scan'), findsOneWidget);
   });
+  testWidgets('excluded folders expansion stays on the dark source surface', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData.dark(useMaterial3: true),
+      home: Scaffold(
+        body: HostMediaSourcesCard(
+          sources: [
+            {
+              'volume': 'internal',
+              'enabled': true,
+              'available': true,
+              'state': 'complete',
+              'excluded_paths': <String>[],
+            },
+          ],
+          busy: false,
+          available: true,
+          error: null,
+          onSourceEnabledChanged: (_, __) async => true,
+          onExcludedPathChanged: (_, __, ___) async => true,
+        ),
+      ),
+    ));
+
+    final tile = tester.widget<ExpansionTile>(find.byType(ExpansionTile));
+    final surface = ThemeData.dark(useMaterial3: true).colorScheme.surfaceContainerLow;
+    expect(tile.backgroundColor, surface);
+    expect(tile.collapsedBackgroundColor, surface);
+
+    await tester.tap(find.text('Excluded folders'));
+    await tester.pumpAndSettle();
+    expect(find.text('No folders excluded'), findsOneWidget);
+    expect(find.text('Folder path'), findsOneWidget);
+  });
+
 }
