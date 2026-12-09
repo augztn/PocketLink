@@ -20,11 +20,32 @@ void main() {
       selectionGeneration: 7,
     ), isTrue);
     expect(guard.matches(
+      queueSession: 5,
+      queueIndex: 1,
+      playbackTransition: 2,
+      trackId: 'discover:track-a',
+      selectionGeneration: 7,
+    ), isFalse);
+    expect(guard.matches(
       queueSession: 4,
       queueIndex: 2,
+      playbackTransition: 2,
+      trackId: 'discover:track-a',
+      selectionGeneration: 7,
+    ), isFalse);
+    expect(guard.matches(
+      queueSession: 4,
+      queueIndex: 1,
       playbackTransition: 3,
+      trackId: 'discover:track-a',
+      selectionGeneration: 7,
+    ), isFalse);
+    expect(guard.matches(
+      queueSession: 4,
+      queueIndex: 1,
+      playbackTransition: 2,
       trackId: 'discover:track-b',
-      selectionGeneration: 8,
+      selectionGeneration: 7,
     ), isFalse);
     expect(guard.matches(
       queueSession: 4,
