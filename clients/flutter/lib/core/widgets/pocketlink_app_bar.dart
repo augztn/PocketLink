@@ -65,7 +65,18 @@ class PocketLinkAppBar extends StatelessWidget implements PreferredSizeWidget {
       scopedHome();
       return;
     }
-    Navigator.of(context, rootNavigator: true).popUntil(
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final observer = PocketLinkNavigation.observer;
+
+    // Standalone Discover is pushed directly over Connection, without a
+    // dashboard route. Return to the existing root instead of searching for
+    // a route name that is not present (which can otherwise empty the stack).
+    if (observer.isStandaloneDiscoverFlow) {
+      navigator.popUntil((route) => route.isFirst);
+      return;
+    }
+
+    navigator.popUntil(
       (route) => route.settings.name == dashboardRouteName,
     );
   }
