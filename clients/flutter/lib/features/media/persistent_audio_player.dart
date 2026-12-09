@@ -257,6 +257,28 @@ class PersistentAudioPlayer extends ChangeNotifier {
         AppSettings.instance.audioPlaybackRate.toStringAsFixed(2),
       );
     }
+    await _configureStreamRecovery();
+  }
+
+  Future<void> _configureStreamRecovery() async {
+    const properties = <String, String>{
+      'demuxer-lavf-o':
+          'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5',
+      'demuxer-max-bytes': '33554432',
+      'demuxer-readahead-secs': '20',
+    };
+    for (final entry in properties.entries) {
+      try {
+        await player.setRawProperty(entry.key, entry.value);
+      } catch (error) {
+        AppLogger.warning(
+          'Could not configure mpv stream recovery property',
+          category: 'media',
+          component: 'audio_engine',
+          fields: {'property': entry.key, 'error': error.toString()},
+        );
+      }
+    }
   }
 
   Future<String> _waitForAudioDriver(
