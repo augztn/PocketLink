@@ -96,6 +96,10 @@ internal object NativeCapabilities {
                 "POST /api/ai/models/import",
                 "GET /api/ai/models/download?filename={filename}",
                 "POST /api/ai/models/download",
+                "GET /api/ai/runtime",
+                "PUT /api/ai/runtime/settings",
+                "POST /api/ai/runtime/load",
+                "POST /api/ai/runtime/unload",
                 "GET /v1/models",
                 "POST /v1/chat/completions"
             ),
