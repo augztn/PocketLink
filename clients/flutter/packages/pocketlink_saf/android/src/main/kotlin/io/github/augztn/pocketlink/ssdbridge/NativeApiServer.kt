@@ -772,7 +772,14 @@ internal class NativeApiServer(
         } catch (error: SecurityException) {
             jsonError(Response.Status.FORBIDDEN, "Android storage permission was revoked")
         } catch (error: Exception) {
-            jsonError(Response.Status.INTERNAL_ERROR, error.message ?: "Storage operation failed")
+            NativeDiagnostics.record(
+                level = "ERROR",
+                category = "api",
+                component = "native_api",
+                message = "Unhandled API request failure",
+                fields = mapOf("exception_type" to error.javaClass.simpleName)
+            )
+            jsonError(Response.Status.INTERNAL_ERROR, "The request could not be completed")
         }
     }
 
@@ -786,6 +793,12 @@ internal class NativeApiServer(
         }
         val region = query["region"].orEmpty().ifBlank { "IN" }
         val limit = query["limit"]?.toIntOrNull() ?: 30
+        if (session.uri == "/api/discover/resolve") {
+            val videoId = query["video_id"].orEmpty()
+            if (!Regex("[A-Za-z0-9_-]{6,20}").matches(videoId)) {
+                return bad("Invalid YouTube video ID")
+            }
+        }
         val dispatch: ((MethodChannel.Result) -> Unit) = when (session.uri) {
             "/api/discover/home" -> { result ->
                 DiscoverBridge.homeFeed(limit, region, result)
@@ -887,7 +900,16 @@ internal class NativeApiServer(
             )
         }
         if (!completed) return DiscoverAwaitResult(error = "Discover request timed out")
-        failure.get()?.let { return DiscoverAwaitResult(error = it) }
+        failure.get()?.let {
+            NativeDiagnostics.record(
+                level = "WARN",
+                category = "api",
+                component = "discover",
+                message = "Discover operation failed",
+                fields = mapOf("failure_code" to it.take(64))
+            )
+            return DiscoverAwaitResult(error = "Discover operation failed")
+        }
         return DiscoverAwaitResult(payload = payload.get())
     }
 
@@ -914,10 +936,14 @@ internal class NativeApiServer(
     }
 
     private fun serveDiscoverStream(session: IHTTPSession, query: Map<String, String>): Response {
+        val videoId = query["video_id"].orEmpty()
+        if (!Regex("[A-Za-z0-9_-]{6,20}").matches(videoId)) {
+            return bad("Invalid YouTube video ID")
+        }
         val region = query["region"].orEmpty().ifBlank { "IN" }
         val outcome = awaitDiscoverPayload { result ->
             DiscoverBridge.resolve(
-                query["video_id"].orEmpty(),
+                videoId,
                 query["quality"] ?: "best_available",
                 query["resolver_profile"] ?: "automatic",
                 region,
