@@ -276,14 +276,13 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   int _wheelIndex = 0;
   bool _rolling = false;
   DiscoverTrack? _landed;
-  List<Color> _ambient = const [Color(0xFF7047A5), Color(0xFF241B36), Color(0xFF08080B)];
   String? _ambientTrackId;
 
   @override
   void initState() {
     super.initState();
     _wheelController = FixedExtentScrollController();
-    if (widget.tracks.isNotEmpty) _setAmbient(widget.tracks.first, extract: true);
+    if (widget.tracks.isNotEmpty) _ambientTrackId = widget.tracks.first.videoId;
   }
 
   @override
@@ -293,7 +292,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
         widget.tracks.isNotEmpty &&
         oldWidget.tracks.first.videoId != widget.tracks.first.videoId) {
       _landed = null;
-      _setAmbient(widget.tracks.first, extract: true);
+      _ambientTrackId = widget.tracks.first.videoId;
     }
   }
 
@@ -305,26 +304,9 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   }
 
   void _setAmbient(DiscoverTrack track, {bool extract = false}) {
-    final fallback = NowPlayingArtworkPalette.fallback(
-      title: track.title,
-      folderName: track.artist,
-      path: track.videoId,
-    );
+    // The Gacha hero keeps one full-width warm background. Artwork-derived
+    // colors must not change the exposed gaps around the reel.
     _ambientTrackId = track.videoId;
-    if (mounted) setState(() => _ambient = _paletteCache[track.videoId] ?? fallback);
-    if (!extract || track.thumbnailUrl.isEmpty || _paletteCache.containsKey(track.videoId)) return;
-    final id = track.videoId;
-    unawaited(DiscoverThumbnailCache.load(
-      DiscoverThumbnailCache.urlForSize(track.thumbnailUrl, 160),
-    ).then((bytes) async {
-      if (bytes == null) return;
-      final colors = await NowPlayingArtworkPalette.extract(bytes);
-      if (colors == null) return;
-      _paletteCache[id] = colors;
-      if (mounted && _ambientTrackId == id) {
-        setState(() => _ambient = colors);
-      }
-    }));
   }
 
   Future<void> _roll() async {
@@ -379,15 +361,15 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
               key: const ValueKey('discover-gacha-background'),
               duration: const Duration(milliseconds: 420),
               decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(-.35, -.15),
+                gradient: const RadialGradient(
+                  center: Alignment(-.35, -.15),
                   radius: 1.18,
                   colors: [
-                    _ambient[0].withValues(alpha: .88),
-                    _ambient[1].withValues(alpha: .72),
-                    const Color(0xFF000000),
+                    Color(0xFFFF493D),
+                    Color(0xFFE5222D),
+                    Color(0xFF8E101B),
                   ],
-                  stops: const [0, .62, 1],
+                  stops: [0, .62, 1],
                 ),
               ),
             ),
@@ -397,14 +379,10 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
             bottom: 0,
             right: -28,
             width: coverSize,
-            child: Material(
-              key: const ValueKey('discover-gacha-reel-surface'),
-              type: MaterialType.transparency,
-              color: Colors.transparent,
-              child: ClipRect(
-                key: const ValueKey('discover-gacha-reel'),
-                child: RepaintBoundary(
-                  child: ListWheelScrollView.useDelegate(
+            child: ClipRect(
+              key: const ValueKey('discover-gacha-reel'),
+              child: RepaintBoundary(
+                child: ListWheelScrollView.useDelegate(
                     controller: _wheelController,
                     itemExtent: coverSize + 16,
                     perspective: .0022,
@@ -448,33 +426,24 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
                       },
                       childCount: null,
                     ),
-                  ),
                 ),
               ),
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 150,
+          Positioned.fill(
             child: IgnorePointer(
-              child: SizedBox(
+              child: DecoratedBox(
                 key: const ValueKey('discover-gacha-bottom-scrim'),
-                width: double.infinity,
-                height: 150,
-                child: const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0x00000000),
-                        Color(0xD9000000),
-                        Color(0xFF000000),
-                      ],
-                      stops: [0, .85, 1],
-                    ),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.transparent,
+                      Colors.black,
+                    ],
+                    stops: [0.0, 0.55, 1.0],
                   ),
                 ),
               ),
