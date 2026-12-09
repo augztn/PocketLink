@@ -96,10 +96,9 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
   }
 
   Future<void> _importModel() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['gguf'],
-      withData: false,
     );
     if (result == null || result.files.isEmpty) return;
     final file = result.files.single;
@@ -147,7 +146,7 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
   }
 
   Future<void> _exportModel(String filename) async {
-    final directory = await FilePicker.platform.getDirectoryPath(
+    final directory = await FilePicker.getDirectoryPath(
       dialogTitle: 'Choose where to save the Host model',
     );
     if (directory == null) return;
