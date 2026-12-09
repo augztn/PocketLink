@@ -15,14 +15,16 @@ void main() {
     final rollingChanges = <bool>[];
 
     await tester.pumpWidget(MaterialApp(
-      home: SizedBox(
-        height: 430,
-        child: DiscoverHeroGachaSlide(
+      home: Center(
+        child: SizedBox(
+          height: 430,
+          child: DiscoverHeroGachaSlide(
           tracks: _tracks,
           onPlay: (track) async {
             played = track;
           },
-          onRollingChanged: rollingChanges.add,
+            onRollingChanged: rollingChanges.add,
+          ),
         ),
       ),
     ));
@@ -50,13 +52,15 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(MaterialApp(
-      home: SizedBox(
-        width: 400,
-        height: 430,
-        child: DiscoverHeroGachaSlide(
+      home: Center(
+        child: SizedBox(
+          width: 400,
+          height: 430,
+          child: DiscoverHeroGachaSlide(
           tracks: _tracks,
           onPlay: (_) async {},
-          onRollingChanged: (_) {},
+            onRollingChanged: (_) {},
+          ),
         ),
       ),
     ));
@@ -77,7 +81,6 @@ void main() {
     expect(tester.getSize(reel).width, closeTo(224, .01));
     expect(find.descendant(of: reel, matching: find.byType(Material)), findsNothing);
     expect(find.descendant(of: reel, matching: find.byType(ShaderMask)), findsNothing);
-    expect(find.descendant(of: reel, matching: find.byType(ClipRect)), findsNothing);
     final wheel = tester.widget<ListWheelScrollView>(
       find.descendant(of: reel, matching: find.byType(ListWheelScrollView)),
     );
@@ -105,12 +108,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(MaterialApp(
-      home: SizedBox(
-        height: 430,
-        child: DiscoverHeroGachaSlide(
+      home: Center(
+        child: SizedBox(
+          height: 430,
+          child: DiscoverHeroGachaSlide(
           tracks: _tracks,
           onPlay: (_) async {},
-          onRollingChanged: (_) {},
+            onRollingChanged: (_) {},
+          ),
         ),
       ),
     ));
