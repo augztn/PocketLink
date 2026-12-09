@@ -888,7 +888,14 @@ internal class NativeApiServer(
                 }
             })
         } catch (error: Exception) {
-            return DiscoverAwaitResult(error = error.message ?: "Could not start Discover request")
+            NativeDiagnostics.record(
+                level = "ERROR",
+                category = "api",
+                component = "discover",
+                message = "Could not dispatch Discover request",
+                fields = mapOf("exception_type" to error.javaClass.simpleName)
+            )
+            return DiscoverAwaitResult(error = "Discover operation failed")
         }
         val completed = try {
             latch.await(45, TimeUnit.SECONDS)
