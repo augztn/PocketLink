@@ -787,30 +787,11 @@ class PersistentAudioPlayer extends ChangeNotifier {
   bool get isSelectionLoading => _selectionLoading;
   String? get storagePlaybackIssue => _storagePlaybackIssue;
 
-  /// Publishes track metadata immediately while its playable source resolves.
-  /// The returned session invalidates any older in-flight selection.
-  int beginQueueSelection({
-    required ServerApi? api,
-    required MediaQueueItem item,
-    required bool isMusic,
-  }) {
+  /// Reserves a new selection and invalidates older resolver work without
+  /// replacing the currently playing item's metadata before its source opens.
+  int beginQueueSelection() {
     final session = ++_queueSession;
-    _api = api;
-    _lastRecordedTrackKey = null;
-    _lastCompletedPlaybackKey = null;
-    _lastPlaylistSignature = null;
-    _lastPlaylistIndex = null;
-    _playbackTransition = 0;
-    _queue = List.unmodifiable([item]);
-    _currentIndex = 0;
-    _music = isMusic;
-    _active = true;
-    _miniPlayerDismissed = false;
     _selectionLoading = true;
-    _retriedDiscoverTracks.clear();
-    _retryingDiscoverPlayback = false;
-    _storageFailureStreak = 0;
-    _storagePlaybackIssue = null;
     notifyListeners();
     return session;
   }
