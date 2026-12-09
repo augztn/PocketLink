@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/network/server_api.dart';
+import '../storage/widgets/host_ai_model_manager_card.dart';
 
 class HostAiModelManagerScreen extends StatefulWidget {
   const HostAiModelManagerScreen({required this.api, super.key});
@@ -246,6 +247,34 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
                       trailing: Text(job.progress == null ? job.status : '${(job.progress! * 100).round()}%'),
                     )),
                   ],
+                  const SizedBox(height: 16),
+                  Text('Recommended GGUF models',
+                    style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 6),
+                  ...HostAiModelCatalogEntry.available.map((entry) {
+                    final installed = _models.any((model) =>
+                        model['name']?.toString().toLowerCase() == entry.filename.toLowerCase());
+                    final activeJob = _downloads.any((job) =>
+                        job.fileName.toLowerCase() == entry.filename.toLowerCase() &&
+                        !['completed', 'cancelled', 'failed'].contains(job.status.toLowerCase()));
+                    return Card(
+                      child: ListTile(
+                        title: Text(entry.name),
+                        subtitle: Text('${entry.size} · ${entry.recommendation}\\n${entry.description}'),
+                        isThreeLine: true,
+                        trailing: IconButton(
+                          tooltip: installed ? 'Already on Host' : 'Download directly to Host',
+                          onPressed: _busy || installed || activeJob
+                              ? null
+                              : () => _run(() async {
+                                  await widget.api.enqueueHostAiModelDownload(entry.url, entry.filename);
+                                }),
+                          icon: Icon(installed ? Icons.check_circle : activeJob
+                              ? Icons.downloading : Icons.download),
+                        ),
+                      ),
+                    );
+                  }),
                   const SizedBox(height: 16),
                   Text('Models on Host · PocketLink/AI Models',
                     style: theme.textTheme.titleMedium),
