@@ -6,6 +6,7 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart' as mpv;
 
 import 'audio_output_status.dart';
 import 'audio_engine_adapter.dart';
+import 'discover_retry_guard.dart';
 
 import '../../core/logging/app_logger.dart';
 import '../../core/network/server_api.dart';
@@ -561,6 +562,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   Future<void> _queueMutationTail = Future<void>.value();
   final Set<String> _retriedDiscoverTracks = <String>{};
   bool _retryingDiscoverPlayback = false;
+  int _trackSelectionGeneration = 0;
   int _storageFailureStreak = 0;
   Timer? _storageFailureResetTimer;
   bool _refreshingStoragePlayback = false;
@@ -976,6 +978,13 @@ class PersistentAudioPlayer extends ChangeNotifier {
       reason: 'Playback failed; prioritizing audio recovery',
     );
     final session = _queueSession;
+    final retryGuard = DiscoverRetryGuard(
+      queueSession: session,
+      queueIndex: _currentIndex,
+      playbackTransition: _playbackTransition,
+      trackId: item.stableTrackId,
+      selectionGeneration: _trackSelectionGeneration,
+    );
     final isServerVolumeTrack = item.volume != null &&
         item.volume != 'internal' &&
         item.localPath == null &&
@@ -1057,7 +1066,10 @@ class PersistentAudioPlayer extends ChangeNotifier {
           'region': settings.discoverRegion,
         },
       );
-      if (session != _queueSession) return;
+      if (!_isDiscoverRetryCurrent(retryGuard)) {
+        await _logDiscardedDiscoverRetry();
+        return;
+      }
       if (resolved == null || (resolved['url']?.toString().isEmpty ?? true)) {
         await AppLogger.warning(
           'Discover alternate resolver returned no playable stream',
@@ -1089,10 +1101,10 @@ class PersistentAudioPlayer extends ChangeNotifier {
       );
       var retryIndex = -1;
       await _serializeQueueMutation(() async {
-        if (session != _queueSession) return;
+        if (!_isDiscoverRetryCurrent(retryGuard)) return;
         final updated = _queue.toList();
         retryIndex = updated.indexWhere(
-          (queued) => queued.lyricsVideoId == item.lyricsVideoId &&
+          (queued) => queued.stableTrackId == retryGuard.trackId &&
               queued.streamUrl == item.streamUrl,
         );
         if (retryIndex < 0 || session != _queueSession) return;
@@ -1149,6 +1161,21 @@ class PersistentAudioPlayer extends ChangeNotifier {
       _retryingDiscoverPlayback = false;
     }
   }
+
+  bool _isDiscoverRetryCurrent(DiscoverRetryGuard guard) => guard.matches(
+        queueSession: _queueSession,
+        queueIndex: _currentIndex,
+        playbackTransition: _playbackTransition,
+        trackId: currentItem?.stableTrackId,
+        selectionGeneration: _trackSelectionGeneration,
+      );
+
+  Future<void> _logDiscardedDiscoverRetry() => AppLogger.warning(
+        'Discover retry discarded because playback selection changed',
+        category: 'media',
+        component: 'discover_resolver',
+        fields: {'queue_index': _currentIndex},
+      );
 
   /// Re-resolves a remounted USB/OTG volume and retries the current queue item.
   Future<bool> refreshStoragePlayback() =>
@@ -1326,12 +1353,14 @@ class PersistentAudioPlayer extends ChangeNotifier {
         _storageFailureStreak = 0;
         _storagePlaybackIssue = null;
         _recordTrackChangeDirection(1);
+        _trackSelectionGeneration++;
         await player.next();
       });
 
   Future<void> skipToPrevious() => _serializeQueueMutation(() async {
         if (!_active || _queue.isEmpty) return;
         _recordTrackChangeDirection(-1);
+        _trackSelectionGeneration++;
         await player.previous();
       });
 
