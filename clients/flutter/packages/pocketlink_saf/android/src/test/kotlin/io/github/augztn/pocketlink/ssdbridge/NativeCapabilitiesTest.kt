@@ -50,6 +50,10 @@ class NativeCapabilitiesTest {
 
         assertTrue(operations.contains("GET /v1/models"))
         assertTrue(operations.contains("POST /v1/chat/completions"))
+        assertTrue(operations.contains("GET /api/ai/runtime"))
+        assertTrue(operations.contains("PUT /api/ai/runtime/settings"))
+        assertTrue(operations.contains("POST /api/ai/runtime/load"))
+        assertTrue(operations.contains("POST /api/ai/runtime/unload"))
     }
 
     @Test
