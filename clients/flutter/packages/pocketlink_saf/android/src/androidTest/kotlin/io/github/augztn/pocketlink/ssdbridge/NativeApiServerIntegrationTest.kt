@@ -93,6 +93,22 @@ class NativeApiServerIntegrationTest {
             assertEquals("Auth probe must accept the configured password", 200, browserAuth.first)
             assertTrue(browserAuth.second.contains("\"authenticated\":true"))
 
+            val runtimeUnauthenticated = request(port, "/api/ai/runtime")
+            assertEquals("Host AI runtime controls must require authentication", 401, runtimeUnauthenticated.first)
+            val runtimeAuth = "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP)
+            val runtimeStatus = request(port, "/api/ai/runtime", runtimeAuth)
+            assertEquals(200, runtimeStatus.first)
+            assertTrue(runtimeStatus.second.contains("\"settings\""))
+            val invalidRuntimeSettings = request(
+                port,
+                "/api/ai/runtime/settings",
+                runtimeAuth,
+                method = "PUT",
+                body = """{"context_size":123,"threads":0}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals("Unsupported runtime settings must be rejected", 400, invalidRuntimeSettings.first)
+
             val unauthenticatedCapabilities = request(port, "/api/capabilities")
             assertEquals("Capability discovery must require authentication", 401, unauthenticatedCapabilities.first)
             val capabilities = request(port, "/api/capabilities", "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP))
