@@ -608,6 +608,7 @@ class ServerApi {
         'context_size': contextSize,
         'threads': threads,
       },
+      options: Options(receiveTimeout: const Duration(seconds: 190)),
     );
     return response.data ?? const <String, dynamic>{};
   }
