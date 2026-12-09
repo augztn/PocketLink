@@ -631,9 +631,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       final stale = persistedStale || DiscoverCache.instance.isStale(cacheEntry);
       AppLogger.event('discover.home_cache_restored', category: 'discover',
         component: 'discover_screen',
-        fields: {'shelf_count': cacheEntry.value.shelves.length,
-          'track_count': cacheEntry.value.shelves.fold<int>(0, (sum, shelf) => sum + shelf.tracks.length),
-          'stale': stale, 'persistent': true});
+        fields: {
+          'screen_instance_id': identityHashCode(this),
+          'region': region,
+          'force_refresh': forceRefresh,
+          'shelf_count': cacheEntry.value.shelves.length,
+          'track_count': cacheEntry.value.shelves.fold<int>(
+            0,
+            (sum, shelf) => sum + shelf.tracks.length,
+          ),
+          'stale': stale,
+          'persistent': true,
+        });
       if (!forceRefresh && !stale) return;
       if (!forceRefresh) {
         unawaited(_fetchHome(cacheKey, showLoading: false));
@@ -668,8 +677,13 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final generation = ++_requestGeneration;
     AppLogger.event('discover.home_loading_started', category: 'discover',
       component: 'discover_screen',
-      fields: {'show_loading': showLoading, 'generation': generation,
-        'cache_hit': _homeShelves.isNotEmpty});
+      fields: {
+        'screen_instance_id': identityHashCode(this),
+        'region': AppSettings.instance.discoverRegion,
+        'show_loading': showLoading,
+        'generation': generation,
+        'cache_hit': _homeShelves.isNotEmpty,
+      });
     if (showLoading) {
       setState(() {
         _loading = true;
