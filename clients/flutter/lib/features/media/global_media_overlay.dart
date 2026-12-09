@@ -45,6 +45,8 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   double _nowPlayingOriginRadius = 20;
   bool _nowPlayingUsesMiniAnchor = true;
   final ValueNotifier<Uint8List?> _sharedArtwork = ValueNotifier(null);
+  final GlobalKey<_NowPlayingMorphOverlayState> _nowPlayingMorphKey =
+      GlobalKey<_NowPlayingMorphOverlayState>();
   late final AnimationController _nowPlayingController;
   MediaQueueItem? _lastTrack;
   late bool _lastPlayerActive;
@@ -657,13 +659,17 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                     },
                   ),
                 ),
-              if (player.isMusic && player.isActive && player.currentItem != null)
+              // Keep the expanded player mounted for the entire active music
+              // queue. currentItem can briefly be null while the native
+              // playlist publishes a seek/track transition.
+              if (player.isMusic && player.isActive && player.queue.isNotEmpty)
                 Positioned.fill(
                   key: const ValueKey<String>('global-now-playing-overlay'),
                   child: AnimatedBuilder(
                     animation: _nowPlayingController,
                     child: RepaintBoundary(
                       child: _NowPlayingMorphOverlay(
+                        key: _nowPlayingMorphKey,
                         animation: _nowPlayingController,
                         media: media,
                         onArtworkChanged: _publishSharedArtwork,
@@ -737,6 +743,8 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
 }
 
 class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
+  final GlobalKey<State<NowPlayingScreen>> _screenKey =
+      GlobalKey<State<NowPlayingScreen>>();
   Rect? _heroArtworkRect;
   int _measurementGeneration = 0;
 
@@ -813,6 +821,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
         animation: animation,
         child: RepaintBoundary(
           child: NowPlayingScreen(
+            key: _screenKey,
             api: api,
             queue: player.queue,
             initialIndex: player.currentIndex,
