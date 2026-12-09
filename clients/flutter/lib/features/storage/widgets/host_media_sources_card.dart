@@ -224,9 +224,23 @@ class _HostMediaSourcesCardState extends State<HostMediaSourcesCard> {
                     ),
                   ),
                   ExpansionTile(
-                    key: const PageStorageKey<String>('host-media-excluded-folders'),
-                    tilePadding: EdgeInsets.zero,
-                    childrenPadding: const EdgeInsets.only(bottom: 10),
+                    key: PageStorageKey<String>('host-media-excluded-folders-$volume'),
+                    backgroundColor: colors.surfaceContainerLow,
+                    collapsedBackgroundColor: colors.surfaceContainerLow,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: colors.outlineVariant.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    collapsedShape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: colors.outlineVariant.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 8),
+                    childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
                     title: const Text('Excluded folders'),
                     subtitle: Text(
                       excluded.isEmpty
