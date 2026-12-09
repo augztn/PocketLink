@@ -271,7 +271,6 @@ class DiscoverHeroGachaSlide extends StatefulWidget {
 class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   late final FixedExtentScrollController _wheelController;
   final math.Random _random = math.Random();
-  final Map<String, List<Color>> _paletteCache = {};
   int _wheelIndex = 0;
   bool _rolling = false;
   DiscoverTrack? _landed;
