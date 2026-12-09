@@ -1021,6 +1021,37 @@ void main() {
       expect(adapter.requests, 1);
     });
 
+    test('exposes authenticated Host AI model management routes', () async {
+      final adapter = _RequestCaptureAdapter();
+      final api = ServerApi(
+        baseUrl: 'http://127.0.0.1:8000',
+        username: 'admin',
+        password: 'secret',
+        httpClientAdapter: adapter,
+      );
+      await api.listHostAiModels();
+      await api.getHostAiRuntime();
+      await api.saveHostAiRuntimeSettings(contextSize: 2048, threads: 2);
+      await api.loadHostAiModel(filename: 'small.gguf', contextSize: 2048, threads: 2);
+      await api.unloadHostAiModel();
+      await api.enqueueHostAiModelDownload('https://example.com/model.gguf', 'model.gguf');
+      await api.importHostAiModel('import.gguf', Uint8List.fromList([1, 2, 3]));
+
+      expect(adapter.requests.map((request) => request.uri.path), [
+        '/api/ai/models',
+        '/api/ai/runtime',
+        '/api/ai/runtime/settings',
+        '/api/ai/runtime/load',
+        '/api/ai/runtime/unload',
+        '/api/ai/models/download',
+        '/api/ai/models/import',
+      ]);
+      expect(adapter.requests[2].method, 'PUT');
+      expect(adapter.requests[3].method, 'POST');
+      expect(adapter.requests[6].headers['Authorization'], startsWith('Basic '));
+      api.close();
+    });
+
     test('accepts host and port without a scheme', () {
       expect(
         () => ServerApi(
