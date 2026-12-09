@@ -12,7 +12,7 @@ This document describes the native Android implementation in `clients/flutter/pa
 - Other LAN/public peers receive HTTP 403. Use a TLS-terminating reverse proxy for non-Tailscale network access; do not expose port 8000 directly.
 - Every route, including `/health`, is subject to the peer policy.
 - `GET /health`, `GET /`, and `GET /login` are reachable without HTTP Basic authentication so the service probe and browser sign-in page can load. API routes accept HTTP Basic authentication (username `admin`) or a valid short-lived browser session cookie. The native server verifies passwords against a salted PBKDF2-HMAC-SHA256 verifier. Flutter stores credentials using platform secure storage.
-- Error responses use JSON: `{"detail":"..."}`.
+- Error responses use JSON: `{"detail":"..."}`. Invalid Discover `video_id` values return HTTP 400. Unexpected server-side failures return a generic HTTP 500 detail; diagnostic records retain only the exception type or controlled failure code, not the exception message.
 
 ## Path and volume rules
 
