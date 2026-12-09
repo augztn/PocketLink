@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../../core/logging/app_logger.dart';
 import '../../core/network/server_api.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
+import 'host_ai_model_manager_screen.dart';
 
 class LocalAiChatScreen extends StatefulWidget {
   const LocalAiChatScreen({this.hostApi, super.key});
@@ -443,6 +444,16 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
         showMoreMenu: false,
         title: const Text('Local AI'),
         actionsBeforeHome: [
+          if (widget.hostApi != null)
+            IconButton(
+              tooltip: 'Manage Host models',
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => HostAiModelManagerScreen(api: widget.hostApi!),
+                ),
+              ),
+              icon: const Icon(Icons.memory_rounded),
+            ),
           IconButton(
             tooltip: 'Provider settings',
             onPressed: () => setState(() => _showSettings = !_showSettings),
