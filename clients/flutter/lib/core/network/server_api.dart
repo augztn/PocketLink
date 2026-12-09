@@ -645,6 +645,15 @@ class ServerApi {
     return response.data ?? const <String, dynamic>{};
   }
 
+  Future<Uint8List> exportHostAiModelBytes(String filename) async {
+    final response = await _dio.get<List<int>>(
+      '/api/ai/models/download',
+      queryParameters: {'filename': filename},
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(response.data ?? const <int>[]);
+  }
+
   Future<void> exportHostAiModel(
     String filename,
     String destination, {
