@@ -43,7 +43,7 @@ void main() {
     expect(find.text('roll!!'), findsOneWidget);
   });
 
-  testWidgets('transparent reel preserves the ambient gradient behind wheel gaps', (tester) async {
+  testWidgets('transparent reel exposes the same full-width warm gradient', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -62,33 +62,35 @@ void main() {
     ));
     await tester.pump();
 
-    final heroSurface = tester.widget<Material>(
-      find.ancestor(
-        of: find.byKey(const ValueKey('discover-gacha-background')),
-        matching: find.byType(Material),
-      ).first,
-    );
-    expect(heroSurface.type, MaterialType.transparency);
-    expect(heroSurface.color, Colors.transparent);
-
     final background = tester.widget<AnimatedContainer>(
       find.byKey(const ValueKey('discover-gacha-background')),
     );
     final gradient = (background.decoration! as BoxDecoration).gradient! as RadialGradient;
-    expect(gradient.colors.first.a, greaterThan(0));
+    expect(gradient.center, const Alignment(-.35, -.15));
+    expect(gradient.colors, const [
+      Color(0xFFFF493D),
+      Color(0xFFE5222D),
+      Color(0xFF8E101B),
+    ]);
 
-    final reel = tester.widget<Material>(
-      find.byKey(const ValueKey('discover-gacha-reel-surface')),
+    final reel = find.byKey(const ValueKey('discover-gacha-reel'));
+    expect(tester.getSize(reel).width, closeTo(224, .01));
+    expect(find.descendant(of: reel, matching: find.byType(Material)), findsNothing);
+    expect(find.descendant(of: reel, matching: find.byType(ShaderMask)), findsNothing);
+
+    final scrim = tester.widget<DecoratedBox>(
+      find.byKey(const ValueKey('discover-gacha-bottom-scrim')),
     );
-    expect(reel.type, MaterialType.transparency);
-    expect(reel.color, Colors.transparent);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('discover-gacha-reel-surface')),
-        matching: find.byType(ListWheelScrollView),
-      ),
-      findsOneWidget,
-    );
+    final dissolve = (scrim.decoration as BoxDecoration).gradient! as LinearGradient;
+    expect(dissolve.begin, Alignment.topCenter);
+    expect(dissolve.end, Alignment.bottomCenter);
+    expect(dissolve.stops, const [0.0, 0.55, 1.0]);
+    expect(dissolve.colors, const [
+      Colors.transparent,
+      Colors.transparent,
+      Colors.black,
+    ]);
+    expect(tester.getSize(find.byKey(const ValueKey('discover-gacha-bottom-scrim'))), const Size(400, 430));
   });
 
   testWidgets('Gacha hero uses the full-bleed Mochy-style layout', (tester) async {
@@ -121,14 +123,9 @@ void main() {
       tester.getSize(find.byKey(const ValueKey('discover-gacha-reel'))).width,
       closeTo(224, .01),
     );
-    final reelSurface = tester.widget<Material>(
-      find.byKey(const ValueKey('discover-gacha-reel-surface')),
-    );
-    expect(reelSurface.type, MaterialType.transparency);
-    expect(reelSurface.color, Colors.transparent);
     expect(
-      tester.getSize(find.byKey(const ValueKey('discover-gacha-bottom-scrim'))).height,
-      150,
+      tester.getSize(find.byKey(const ValueKey('discover-gacha-bottom-scrim'))),
+      const Size(400, 430),
     );
     expect(
       tester.getSize(find.byKey(const ValueKey('discover-gacha-play-pointer'))),
