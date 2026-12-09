@@ -178,6 +178,13 @@ class PersistentAudioPlayer extends ChangeNotifier {
             error.prefix.toLowerCase().contains('ao/aaudio') &&
             error.level.toString().toLowerCase().contains('error') &&
             AppSettings.instance.audioOutputDriver == 'aaudio';
+        final current = currentItem;
+        final normalizedMessage = error.message.toLowerCase();
+        final isPrematureDiscoverStreamEnd =
+            error.level.toString().toLowerCase().contains('error') &&
+            normalizedMessage.contains('stream ends prematurely') &&
+            current?.streamUrl != null &&
+            current?.lyricsVideoId != null;
         AppLogger.warning(
           'Playback engine emitted an mpv log error',
           category: 'media',
@@ -188,10 +195,16 @@ class PersistentAudioPlayer extends ChangeNotifier {
             'engine_message': error.message,
             'queue_index': _currentIndex,
             'audio_output_recovery_triggered': isAaudioOutputError,
+            'stream_recovery_triggered': isPrematureDiscoverStreamEnd,
           },
         );
         if (isAaudioOutputError) {
           unawaited(_fallbackAfterAudioOutputError(cause: error.message));
+        } else if (isPrematureDiscoverStreamEnd) {
+          // FFmpeg can report a truncated progressive response as a log
+          // error before media_kit emits an EndFileError. Route it through
+          // the existing one-retry alternate Discover resolver path.
+          unawaited(_handlePlaybackError(error.message));
         }
         return;
       }
