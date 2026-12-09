@@ -1103,11 +1103,14 @@ class PersistentAudioPlayer extends ChangeNotifier {
       await _serializeQueueMutation(() async {
         if (!_isDiscoverRetryCurrent(retryGuard)) return;
         final updated = _queue.toList();
-        retryIndex = updated.indexWhere(
-          (queued) => queued.stableTrackId == retryGuard.trackId &&
-              queued.streamUrl == item.streamUrl,
-        );
-        if (retryIndex < 0 || session != _queueSession) return;
+        retryIndex = retryGuard.queueIndex;
+        if (retryIndex >= updated.length ||
+            updated[retryIndex].stableTrackId != retryGuard.trackId ||
+            updated[retryIndex].streamUrl != item.streamUrl ||
+            session != _queueSession) {
+          retryIndex = -1;
+          return;
+        }
         updated[retryIndex] = updated[retryIndex].mergeMetadata(retryItem);
         _queue = List.unmodifiable(updated);
         _currentIndex = retryIndex;
