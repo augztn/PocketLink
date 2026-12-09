@@ -629,12 +629,12 @@ class ServerApi {
 
   Future<Map<String, dynamic>> importHostAiModel(
     String filename,
-    Uint8List bytes, {
+    String sourcePath, {
     ProgressCallback? onSendProgress,
     CancelToken? cancelToken,
   }) async {
     final form = FormData.fromMap({
-      'file': MultipartFile.fromBytes(bytes, filename: filename),
+      'file': await MultipartFile.fromFile(sourcePath, filename: filename),
     });
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/ai/models/import',
