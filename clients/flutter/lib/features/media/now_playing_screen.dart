@@ -2449,10 +2449,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     const SizedBox(width: 6),
                   ],
                   Flexible(
-                    child: _lyricsLoading && lines.isEmpty
-                        ? const _LyricsSearchingPulse()
-                        : Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 17, fontWeight: FontWeight.w500)),
+                    child: Text(
+                      preview,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.72),
+                        fontSize: 17,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                   if (preview.isNotEmpty) ...[
                     const SizedBox(width: 6),
@@ -3307,8 +3313,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   end: Alignment.bottomCenter,
                   colors: [
                     Colors.transparent,
-                    Colors.black.withValues(alpha: 0.36),
-                    Colors.black.withValues(alpha: 0.28),
+                    Colors.black.withValues(alpha: 0.42),
+                    Colors.black.withValues(alpha: 0.42),
                   ],
                   stops: const [0, 0.46, 1],
                 ),
