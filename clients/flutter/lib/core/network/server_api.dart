@@ -575,6 +575,92 @@ class ServerApi {
     invalidateDirectoryCache();
   }
 
+  Future<Map<String, dynamic>> listHostAiModels() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/ai/models');
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getHostAiRuntime() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/ai/runtime');
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> saveHostAiRuntimeSettings({
+    required int contextSize,
+    required int threads,
+  }) async {
+    final response = await _dio.put<Map<String, dynamic>>(
+      '/api/ai/runtime/settings',
+      data: {'context_size': contextSize, 'threads': threads},
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> loadHostAiModel({
+    required String filename,
+    required int contextSize,
+    required int threads,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/ai/runtime/load',
+      data: {
+        'filename': filename,
+        'context_size': contextSize,
+        'threads': threads,
+      },
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> unloadHostAiModel() async {
+    final response = await _dio.post<Map<String, dynamic>>('/api/ai/runtime/unload');
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> enqueueHostAiModelDownload(
+    String url, String filename,
+  ) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/ai/models/download',
+      data: {'url': url, 'filename': filename},
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> importHostAiModel(
+    String filename,
+    Uint8List bytes, {
+    ProgressCallback? onSendProgress,
+    CancelToken? cancelToken,
+  }) async {
+    final form = FormData.fromMap({
+      'file': MultipartFile.fromBytes(bytes, filename: filename),
+    });
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/ai/models/import',
+      data: form,
+      onSendProgress: onSendProgress,
+      cancelToken: cancelToken,
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  Future<void> exportHostAiModel(
+    String filename,
+    String destination, {
+    ProgressCallback? onReceiveProgress,
+    CancelToken? cancelToken,
+  }) async {
+    await _dio.download(
+      '/api/ai/models/download',
+      destination,
+      queryParameters: {'filename': filename},
+      onReceiveProgress: onReceiveProgress,
+      cancelToken: cancelToken,
+      deleteOnError: true,
+    );
+  }
+
   Future<ServerDownloadJob> enqueueServerDownload(
     String url, {String? directory, String? fileName}
   ) async {
