@@ -938,24 +938,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final queueTracks = selectedIndex < 0 ? <DiscoverTrack>[track] : results;
     final startIndex = selectedIndex < 0 ? 0 : selectedIndex;
     final player = PersistentAudioPlayer.instance;
-    final provisionalItem = MediaQueueItem(
-      title: track.title,
-      path: track.videoId,
-      artist: track.artist,
-      artworkUrl: track.thumbnailUrl,
-      lyricsVideoId: track.videoId,
-      durationText: track.durationText,
-      isDiscover: true,
-    );
-    final session = player.beginQueueSelection(
-      api: widget.api,
-      item: provisionalItem,
-      isMusic: true,
-    );
-
-    // Publish the selected track and reveal Now Playing before resolving a
-    // remote stream or asking media_kit to open it.
-    NowPlayingOverlayController.open();
+    // Reserve the selection so older resolver work cannot replace it, but
+    // keep the current track visible and audible until the new source is ready.
+    final session = player.beginQueueSelection();
 
     try {
       final item = await _queueItem(queueTracks[startIndex]);
@@ -972,6 +957,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       if (request != _playRequestGeneration ||
           session != player.queueSession) return;
 
+      // Reveal the new metadata only after the engine has accepted the source.
+      NowPlayingOverlayController.open();
       _recordRecentlyPlayed(track);
       unawaited(_populateQueue(
         queueTracks,
