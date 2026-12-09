@@ -101,8 +101,8 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
       type: FileType.custom,
       allowedExtensions: const ['gguf'],
     );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.single;
+    if (result.isEmpty) return;
+    final file = result.single;
     final sourcePath = file.path;
     if (sourcePath == null || sourcePath.isEmpty) {
       setState(() => _error = 'The selected file is not accessible as a local file on this device.');
