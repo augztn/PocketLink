@@ -77,6 +77,11 @@ void main() {
     expect(tester.getSize(reel).width, closeTo(224, .01));
     expect(find.descendant(of: reel, matching: find.byType(Material)), findsNothing);
     expect(find.descendant(of: reel, matching: find.byType(ShaderMask)), findsNothing);
+    expect(find.descendant(of: reel, matching: find.byType(ClipRect)), findsNothing);
+    final wheel = tester.widget<ListWheelScrollView>(
+      find.descendant(of: reel, matching: find.byType(ListWheelScrollView)),
+    );
+    expect(wheel.clipBehavior, Clip.none);
 
     final scrim = tester.widget<DecoratedBox>(
       find.byKey(const ValueKey('discover-gacha-bottom-scrim')),
