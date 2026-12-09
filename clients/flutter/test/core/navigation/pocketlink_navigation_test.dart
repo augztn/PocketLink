@@ -150,6 +150,7 @@ void main() {
 
     expect(find.text('Connect to your server'), findsOneWidget);
     expect(find.text('Return to Home'), findsNothing);
+    expect(navigatorKey.currentState!.canPop(), isFalse);
     expect(PocketLinkNavigation.observer.isStandaloneDiscoverFlow, isFalse);
   });
 
