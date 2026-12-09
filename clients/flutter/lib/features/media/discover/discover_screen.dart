@@ -2375,7 +2375,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final api = widget.api;
     if (api == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Connect to a PocketLink server to open your music library.')),
+        SnackBar(
+          content: const Text(
+            'Connect to a PocketLink server to open your music library.',
+            style: TextStyle(color: Colors.white),
+          ),
+          backgroundColor: const Color(0xFF18181B),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
       );
       return;
     }
