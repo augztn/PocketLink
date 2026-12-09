@@ -706,6 +706,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
 class _NowPlayingMorphOverlay extends StatefulWidget {
   const _NowPlayingMorphOverlay({
+    super.key,
     required this.animation,
     required this.media,
     required this.onArtworkChanged,
@@ -751,6 +752,11 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
   @override
   void initState() {
     super.initState();
+    unawaited(AppLogger.info('Now Playing morph overlay initialized', fields: {
+      'instanceId': identityHashCode(this),
+      'playerQueueLength': widget.player.queue.length,
+      'queueSession': widget.player.queueSession,
+    }));
     widget.animation.addListener(_onMorphAnimationChanged);
     _scheduleArtworkTargetMeasurement();
   }
@@ -793,6 +799,11 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
 
   @override
   void dispose() {
+    unawaited(AppLogger.info('Now Playing morph overlay disposed', fields: {
+      'instanceId': identityHashCode(this),
+      'playerQueueLength': widget.player.queue.length,
+      'queueSession': widget.player.queueSession,
+    }));
     _measurementGeneration++;
     widget.animation.removeListener(_onMorphAnimationChanged);
     super.dispose();
