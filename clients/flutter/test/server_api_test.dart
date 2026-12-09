@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -1035,7 +1036,11 @@ void main() {
       await api.loadHostAiModel(filename: 'small.gguf', contextSize: 2048, threads: 2);
       await api.unloadHostAiModel();
       await api.enqueueHostAiModelDownload('https://example.com/model.gguf', 'model.gguf');
-      await api.importHostAiModel('import.gguf', Uint8List.fromList([1, 2, 3]));
+      final tempDirectory = await Directory.systemTemp.createTemp('pocketlink-ai-test-');
+      final modelFile = File('${tempDirectory.path}/import.gguf');
+      await modelFile.writeAsBytes([1, 2, 3]);
+      await api.importHostAiModel('import.gguf', modelFile.path);
+      await tempDirectory.delete(recursive: true);
 
       expect(adapter.requests.map((request) => request.uri.path), [
         '/api/ai/models',
