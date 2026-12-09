@@ -2427,11 +2427,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               : 0;
           final inInstrumentalGap = _activeLyrics?.synced == true &&
               (index < 0 || (index < lines.length - 1 && lines[index + 1].timeMs - position > 12000));
-          final preview = inInstrumentalGap
+          final rawPreview = inInstrumentalGap
               ? 'Instrumental'
               : lines.isEmpty
                   ? (_lyricsLoading ? 'Finding lyrics…' : 'Tap to view lyrics')
                   : lines[index < 0 ? 0 : index].text;
+          final preview = rawPreview.trim().isEmpty
+              ? (_lyricsLoading ? 'Finding lyrics…' : 'Tap to view lyrics')
+              : rawPreview.trim();
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => unawaited(_showTrackLyrics()),
@@ -2451,8 +2454,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                         : Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 17, fontWeight: FontWeight.w500)),
                   ),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.chevron_right_rounded, color: Colors.white54, size: 16),
+                  if (preview.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    const Icon(Icons.chevron_right_rounded, color: Colors.white54, size: 16),
+                  ],
                 ]),
               ),
             ),
