@@ -1,7 +1,42 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketlink_client/features/media/persistent_audio_player.dart';
 
+import 'package:pocketlink_client/features/media/discover_retry_guard.dart';
+
 void main() {
+  test('Discover retry guard rejects a newer track selection', () {
+    const guard = DiscoverRetryGuard(
+      queueSession: 4,
+      queueIndex: 1,
+      playbackTransition: 2,
+      trackId: 'discover:track-a',
+      selectionGeneration: 7,
+    );
+
+    expect(guard.matches(
+      queueSession: 4,
+      queueIndex: 1,
+      playbackTransition: 2,
+      trackId: 'discover:track-a',
+      selectionGeneration: 7,
+    ), isTrue);
+    expect(guard.matches(
+      queueSession: 4,
+      queueIndex: 2,
+      playbackTransition: 3,
+      trackId: 'discover:track-b',
+      selectionGeneration: 8,
+    ), isFalse);
+    expect(guard.matches(
+      queueSession: 4,
+      queueIndex: 1,
+      playbackTransition: 2,
+      trackId: 'discover:track-a',
+      selectionGeneration: 8,
+    ), isFalse);
+  });
+
+
   test('provisional Discover tracks retain their source before stream resolution', () {
     const item = MediaQueueItem(
       title: 'Discover track',
