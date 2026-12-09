@@ -70,6 +70,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   int _shelfRevealBurstCount = 0;
   static final Map<String, List<IndexedFile>> _localLibraryCache = {};
   static final Map<String, DateTime> _localLibraryCacheUpdated = {};
+  static final Map<String, Future<void>> _sharedHomeRequests = {};
   final DiscoverService _service = DiscoverService();
   late final AnimationController _shimmerController;
   late final AnimationController _spotlightWipeCurveController;
@@ -654,25 +655,44 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         _tracks = const [];
       });
     }
-    await _fetchHome(cacheKey, showLoading: true);
+    await _fetchHome(
+      cacheKey,
+      showLoading: true,
+      forceRefresh: forceRefresh,
+    );
   }
 
   Future<void> _fetchHome(
     String cacheKey, {
     required bool showLoading,
+    bool forceRefresh = false,
   }) {
-    final pending = _homeRequest;
-    if (pending != null) return pending;
-    final request = _performFetchHome(cacheKey, showLoading: showLoading);
+    final pending = _homeRequest ?? _sharedHomeRequests[cacheKey];
+    if (pending != null) {
+      _homeRequest = pending;
+      return pending.whenComplete(() {
+        if (identical(_homeRequest, pending)) _homeRequest = null;
+      });
+    }
+    final request = _performFetchHome(
+      cacheKey,
+      showLoading: showLoading,
+      forceRefresh: forceRefresh,
+    );
     _homeRequest = request;
+    _sharedHomeRequests[cacheKey] = request;
     return request.whenComplete(() {
       if (identical(_homeRequest, request)) _homeRequest = null;
+      if (identical(_sharedHomeRequests[cacheKey], request)) {
+        _sharedHomeRequests.remove(cacheKey);
+      }
     });
   }
 
   Future<void> _performFetchHome(
     String cacheKey, {
     required bool showLoading,
+    required bool forceRefresh,
   }) async {
     final generation = ++_requestGeneration;
     AppLogger.event('discover.home_loading_started', category: 'discover',
@@ -681,6 +701,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         'screen_instance_id': identityHashCode(this),
         'region': AppSettings.instance.discoverRegion,
         'show_loading': showLoading,
+        'force_refresh': forceRefresh,
         'generation': generation,
         'cache_hit': _homeShelves.isNotEmpty,
       });
