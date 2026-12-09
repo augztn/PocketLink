@@ -99,17 +99,17 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
     final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['gguf'],
-      withData: true,
+      withData: false,
     );
     if (result == null || result.files.isEmpty) return;
     final file = result.files.single;
-    final bytes = file.bytes;
-    if (bytes == null || bytes.isEmpty) {
-      setState(() => _error = 'The selected file could not be read on this device.');
+    final sourcePath = file.path;
+    if (sourcePath == null || sourcePath.isEmpty) {
+      setState(() => _error = 'The selected file is not accessible as a local file on this device.');
       return;
     }
     await _run(() async {
-      await widget.api.importHostAiModel(file.name, bytes);
+      await widget.api.importHostAiModel(file.name, sourcePath);
     });
   }
 
@@ -147,10 +147,13 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
   }
 
   Future<void> _exportModel(String filename) async {
+    final directory = await FilePicker.platform.getDirectoryPath(
+      dialogTitle: 'Choose where to save the Host model',
+    );
+    if (directory == null) return;
+    final separator = directory.endsWith('/') ? '' : '/';
     await _run(() async {
-      final bytes = await widget.api.exportHostAiModelBytes(filename);
-      final saved = await FilePicker.platform.saveFile(fileName: filename, bytes: bytes);
-      if (saved == null) throw StateError('Export was cancelled before saving.');
+      await widget.api.exportHostAiModel(filename, '$directory$separator$filename');
     });
   }
 
