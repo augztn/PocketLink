@@ -260,7 +260,7 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
                     return Card(
                       child: ListTile(
                         title: Text(entry.name),
-                        subtitle: Text('${entry.size} · ${entry.recommendation}\\n${entry.description}'),
+                        subtitle: Text('${entry.size} · ${entry.recommendation}\n${entry.description}'),
                         isThreeLine: true,
                         trailing: IconButton(
                           tooltip: installed ? 'Already on Host' : 'Download directly to Host',
