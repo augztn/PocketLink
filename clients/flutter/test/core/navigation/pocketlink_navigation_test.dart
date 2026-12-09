@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -126,7 +128,7 @@ void main() {
       ),
     );
 
-    await navigatorKey.currentState!.push<void>(
+    unawaited(navigatorKey.currentState!.push<void>(
       MaterialPageRoute<void>(
         settings: const RouteSettings(
           name: PocketLinkRouteNames.standaloneDiscover,
@@ -140,7 +142,7 @@ void main() {
           ),
         ),
       ),
-    );
+    ));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Return to Home'));
