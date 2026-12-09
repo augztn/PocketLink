@@ -321,7 +321,11 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
       return;
     }
     if (!mounted) return;
+    // Reconcile the controller and the displayed landing item explicitly.
+    // onSelectedItemChanged can arrive during the settle animation; the final
+    // selected track must remain the exact item passed to playback.
     _wheelIndex = target;
+    _wheelController.jumpToItem(target);
     setState(() {
       _rolling = false;
       _landed = selected;
