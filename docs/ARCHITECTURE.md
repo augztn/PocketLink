@@ -153,3 +153,15 @@ Before merging a structural change, verify:
 - [Host control centre navigation and readiness](HOST_CONTROL_CENTER.md)
 - [Host control centre navigation and readiness](HOST_CONTROL_CENTER.md)
 - [Repository README](../README.md)
+## 10. Media overlay and network-stream lifecycle
+
+The Flutter media queue is app-scoped. PersistentAudioPlayer owns the MPV player and queue; GlobalMediaOverlay owns the mini-player/expanded-player presentation. A music queue must retain one NowPlayingScreen state for the lifetime of that active queue, including brief native playlist transitions where the current item may be temporarily unavailable. The expanded screen is kept offstage while collapsed rather than conditionally recreated for open/close animation frames.
+
+The MPV engine configures HTTP demuxer recovery before the first queue is opened:
+
+- FFmpeg reconnect on network errors and streamed connections, with a five-second maximum reconnect delay.
+- A 32 MiB demuxer cache and 20-second readahead window.
+
+These settings improve recovery from transient HTTP interruptions; they do not guarantee that every CDN response is resumable. Playback errors remain observable and must not be converted into successful completion without a verified recovery. Long-form stream seek/reconnect behavior and Android memory use require physical-device validation.
+
+Discover home-feed requests are deduplicated by region across concurrently mounted Discover screens. A fresh cache snapshot remains the first-render source; only stale snapshots or explicit refreshes should start a network refresh. Diagnostic events include the Discover screen instance, region, cache staleness, and whether a refresh was explicitly forced so a fresh-cache reload can be traced to its caller.
