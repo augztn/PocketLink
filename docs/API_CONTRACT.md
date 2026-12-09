@@ -67,6 +67,14 @@ This document describes the native Android implementation in `clients/flutter/pa
 | GET | `/api/discover/resolve` | Query: `video_id`; optional `quality`, `resolver_profile`, `region` | Resolve a temporary playable audio stream |
 | GET | `/api/discover/stream` | Query: `video_id`; optional `quality`, `resolver_profile`, `region`; supports a single byte `Range` | Proxy the resolved audio stream with native resolver headers and HTTP range support |
 | GET | `/api/discover/lyrics` | Query: `video_id`; optional `region` | Retrieve available lyrics metadata |
+| GET | `/api/ai/models` | — | List validated GGUF files stored on the Host |
+| POST | `/api/ai/models/import` | Multipart: `file` | Import a GGUF file to Host model storage without overwriting |
+| GET | `/api/ai/models/download` | Query: `filename` | Export a Host GGUF model as original bytes |
+| POST | `/api/ai/models/download` | JSON: `{url, filename}` | Queue an HTTPS GGUF download directly to Host model storage |
+| GET | `/api/ai/runtime` | — | Read Host runtime status and saved context/thread settings |
+| PUT | `/api/ai/runtime/settings` | JSON: `{context_size, threads}` | Save validated settings for the next model load |
+| POST | `/api/ai/runtime/load` | JSON: `{filename, context_size, threads}` | Load a validated GGUF model into the Host runtime |
+| POST | `/api/ai/runtime/unload` | — | Unload the active Host model |
 | GET | `/v1/models` | — | List the loaded local Host model using the OpenAI-compatible API |
 | POST | `/v1/chat/completions` | JSON: `{model, messages, max_tokens, stream}` | Generate text with the loaded local Host model |
 | POST | `/api/diagnostics/browser` | JSON: `{event}` | Record allow-listed browser navigation and operation events without storing paths, credentials, or search terms |
@@ -84,7 +92,7 @@ The response contains:
 
 `available: true` means the host build implements those operations; it does not imply a removable drive is connected, a SAF grant is valid, or the caller is authorized for a particular action. For example, `storage.saf` can be implemented while its volume is unavailable or read-only.
 
-The manifest describes implemented host functionality, including authentication, internal and SAF storage, media metadata and indexing, host-side URL downloads, local GGUF model chat, native YouTube Music discovery and stream resolution, MCP, system telemetry, and browser diagnostics. It does not advertise planned or unimplemented modules.
+The manifest describes implemented host functionality, including authentication, internal and SAF storage, media metadata and indexing, host-side URL downloads, local GGUF model chat, native YouTube Music discovery and stream resolution, MCP, system telemetry, and browser diagnostics. Host model management includes authenticated inventory, import, export, download, runtime status, settings, load, and unload operations. It does not advertise planned or unimplemented modules.
 
 Clients may use this endpoint to discover host support, but must retain their existing fallback behavior if the endpoint is unavailable or an older host does not implement it. Unknown capability IDs and unknown schema versions must be ignored safely. Do not use the manifest as a substitute for handling API errors.
 
