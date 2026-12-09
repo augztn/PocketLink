@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:pocketlink_client/core/navigation/pocketlink_navigation.dart';
+import 'package:pocketlink_client/core/widgets/pocketlink_app_bar.dart';
 
 void main() {
   testWidgets('resolves mini-player and dock anchors in overlay coordinates',
@@ -112,6 +113,42 @@ void main() {
 
     observer.didPop(discoverRoute, null);
     expect(observer.isStandaloneDiscoverFlow, isFalse);
+  });
+
+  testWidgets('standalone Discover Return to Home preserves root route',
+      (tester) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigatorKey,
+        navigatorObservers: [PocketLinkNavigation.observer],
+        home: const Scaffold(body: Text('Connect to your server')),
+      ),
+    );
+
+    await navigatorKey.currentState!.push<void>(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(
+          name: PocketLinkRouteNames.standaloneDiscover,
+        ),
+        builder: (context) => Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => PocketLinkAppBar.goToDashboard(context),
+              child: const Text('Return to Home'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Return to Home'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Connect to your server'), findsOneWidget);
+    expect(find.text('Return to Home'), findsNothing);
+    expect(PocketLinkNavigation.observer.isStandaloneDiscoverFlow, isFalse);
   });
 
   test('dashboard back dispatcher invokes one active-shell handler', () {
