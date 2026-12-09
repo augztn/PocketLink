@@ -25,13 +25,23 @@ class HostMediaSourcesCard extends StatefulWidget {
 
 class _HostMediaSourcesCardState extends State<HostMediaSourcesCard> {
   final Map<String, TextEditingController> _controllers = {};
+  final Map<String, ScrollController> _scrollControllers = {};
 
   TextEditingController _controllerFor(String volume) =>
       _controllers.putIfAbsent(volume, TextEditingController.new);
 
+  ScrollController _scrollControllerFor(String volume) =>
+      _scrollControllers.putIfAbsent(
+        volume,
+        () => ScrollController(keepScrollOffset: false),
+      );
+
   @override
   void dispose() {
     for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    for (final controller in _scrollControllers.values) {
       controller.dispose();
     }
     super.dispose();
@@ -279,6 +289,7 @@ class _HostMediaSourcesCardState extends State<HostMediaSourcesCard> {
                           Expanded(
                             child: TextField(
                               controller: controller,
+                              scrollController: _scrollControllerFor(volume),
                               enabled: widget.available && !widget.busy && available,
                               decoration: const InputDecoration(
                                 labelText: 'Folder path',
