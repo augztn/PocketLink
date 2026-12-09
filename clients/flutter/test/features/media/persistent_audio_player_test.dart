@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketlink_client/features/media/persistent_audio_player.dart';
-
 import 'package:pocketlink_client/features/media/discover_retry_guard.dart';
+import 'package:pocketlink_client/features/media/persistent_audio_player.dart';
 
 void main() {
   test('Discover retry guard rejects a newer track selection', () {
@@ -35,7 +34,6 @@ void main() {
       selectionGeneration: 8,
     ), isFalse);
   });
-
 
   test('provisional Discover tracks retain their source before stream resolution', () {
     const item = MediaQueueItem(
