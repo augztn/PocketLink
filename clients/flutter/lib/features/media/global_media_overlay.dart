@@ -955,7 +955,12 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                           opacity: foregroundOpacity,
                           child: Transform.scale(
                             alignment: Alignment.topLeft,
-                            scale: 0.92 + 0.08 * curvedT,
+                            scaleX: (rect.width / media.size.width)
+                                .clamp(0.01, 1.0)
+                                .toDouble(),
+                            scaleY: (rect.height / screenHeight)
+                                .clamp(0.01, 1.0)
+                                .toDouble(),
                             child: RepaintBoundary(child: screen!),
                           ),
                         ),
