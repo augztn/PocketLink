@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../now_playing_artwork_palette.dart';
 import 'discover_models.dart';
 import 'discover_thumbnail_cache.dart';
 
@@ -276,13 +275,11 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   int _wheelIndex = 0;
   bool _rolling = false;
   DiscoverTrack? _landed;
-  String? _ambientTrackId;
 
   @override
   void initState() {
     super.initState();
     _wheelController = FixedExtentScrollController();
-    if (widget.tracks.isNotEmpty) _ambientTrackId = widget.tracks.first.videoId;
   }
 
   @override
@@ -292,7 +289,6 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
         widget.tracks.isNotEmpty &&
         oldWidget.tracks.first.videoId != widget.tracks.first.videoId) {
       _landed = null;
-      _ambientTrackId = widget.tracks.first.videoId;
     }
   }
 
@@ -303,11 +299,6 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
     super.dispose();
   }
 
-  void _setAmbient(DiscoverTrack track, {bool extract = false}) {
-    // The Gacha hero keeps one full-width warm background. Artwork-derived
-    // colors must not change the exposed gaps around the reel.
-    _ambientTrackId = track.videoId;
-  }
 
   Future<void> _roll() async {
     if (_rolling || widget.tracks.isEmpty) return;
@@ -337,7 +328,6 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
       _landed = selected;
     });
     widget.onRollingChanged(false);
-    _setAmbient(selected, extract: true);
     await widget.onPlay(selected);
   }
 
@@ -392,8 +382,6 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
                     physics: const NeverScrollableScrollPhysics(),
                     onSelectedItemChanged: (index) {
                       _wheelIndex = index;
-                      final track = tracks[index % tracks.length];
-                      _setAmbient(track);
                     },
                     childDelegate: ListWheelChildBuilderDelegate(
                       builder: (context, index) {
