@@ -128,6 +128,15 @@ internal class NativeApiServer(
     private val aiModelStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         HostAiModelStore(internalRoot)
     }
+    private val aiRuntimeRoutes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        HostAiRuntimeApiRoutes(
+            context = context,
+            json = { value -> json(value) },
+            bad = ::bad,
+            error = ::jsonError,
+            parseJsonBody = requestBodyParser::jsonBody
+        )
+    }
     private val serverDownloadsDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         ServerDownloadManager(context, { internalRoot }, ::markMediaIndexDirty)
     }
@@ -690,6 +699,7 @@ internal class NativeApiServer(
             if (session.uri == "/v1/chat/completions" && session.method == Method.POST) {
                 return aiChatCompletion(session)
             }
+            aiRuntimeRoutes.serve(session)?.let { return it }
             if (session.uri == "/api/ai/models" && session.method == Method.GET) {
                 return json(aiModelStore.list()).apply { addHeader("Cache-Control", "no-store") }
             }
