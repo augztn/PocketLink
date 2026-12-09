@@ -241,7 +241,7 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
                       leading: const Icon(Icons.downloading),
                       title: Text(job.fileName),
                       subtitle: Text(job.status),
-                      trailing: Text(job.progressLabel),
+                      trailing: Text(job.progress == null ? job.status : '${(job.progress! * 100).round()}%'),
                     )),
                   ],
                   const SizedBox(height: 16),
