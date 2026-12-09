@@ -1,0 +1,294 @@
+import 'dart:async';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/network/server_api.dart';
+
+class HostAiModelManagerScreen extends StatefulWidget {
+  const HostAiModelManagerScreen({required this.api, super.key});
+
+  final ServerApi api;
+
+  @override
+  State<HostAiModelManagerScreen> createState() => _HostAiModelManagerScreenState();
+}
+
+class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
+  List<Map<String, dynamic>> _models = const [];
+  List<ServerDownloadJob> _downloads = const [];
+  Map<String, dynamic> _runtime = const {};
+  int _contextSize = 1024;
+  int _threads = 2;
+  int _maxThreads = 2;
+  bool _busy = false;
+  bool _loading = true;
+  String? _error;
+  Timer? _poller;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    _poller?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final results = await Future.wait([
+        widget.api.listHostAiModels(),
+        widget.api.getHostAiRuntime(),
+        widget.api.listServerDownloads(),
+      ]);
+      final inventory = results[0] as Map<String, dynamic>;
+      final runtime = results[1] as Map<String, dynamic>;
+      final jobs = results[2] as List<ServerDownloadJob>;
+      final settings = runtime['settings'] is Map
+          ? Map<String, dynamic>.from(runtime['settings'] as Map)
+          : <String, dynamic>{};
+      if (!mounted) return;
+      setState(() {
+        _models = (inventory['items'] as List<dynamic>? ?? const [])
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .where((item) => (item['name']?.toString() ?? '').toLowerCase().endsWith('.gguf'))
+            .toList(growable: false);
+        _runtime = runtime;
+        _contextSize = (settings['context_size'] as num?)?.toInt() ?? _contextSize;
+        _threads = (settings['threads'] as num?)?.toInt() ?? _threads;
+        _maxThreads = (settings['max_threads'] as num?)?.toInt() ?? _maxThreads;
+        _downloads = jobs.where((job) => job.fileName.toLowerCase().endsWith('.gguf')).toList();
+        _error = null;
+        _loading = false;
+      });
+      final hasActive = _downloads.any((job) =>
+          ['queued', 'downloading', 'paused'].contains(job.status.toLowerCase()));
+      if (hasActive && _poller == null) {
+        _poller = Timer.periodic(const Duration(seconds: 3), (_) => _refresh());
+      } else if (!hasActive) {
+        _poller?.cancel();
+        _poller = null;
+      }
+    } catch (error) {
+      if (mounted) setState(() {
+        _loading = false;
+        _error = 'Could not reach the Host model manager: $error';
+      });
+    }
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await action();
+      await _refresh();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _importModel() async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['gguf'],
+      withData: true,
+    );
+    if (result == null || result.files.isEmpty) return;
+    final file = result.files.single;
+    final bytes = file.bytes;
+    if (bytes == null || bytes.isEmpty) {
+      setState(() => _error = 'The selected file could not be read on this device.');
+      return;
+    }
+    await _run(() async {
+      await widget.api.importHostAiModel(file.name, bytes);
+    });
+  }
+
+  Future<void> _downloadModel() async {
+    final url = TextEditingController();
+    final filename = TextEditingController(text: 'model.gguf');
+    final values = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Download model to Host'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: url, keyboardType: TextInputType.url,
+            decoration: const InputDecoration(labelText: 'HTTPS GGUF URL')),
+          const SizedBox(height: 10),
+          TextField(controller: filename,
+            decoration: const InputDecoration(labelText: 'Host filename')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, [url.text.trim(), filename.text.trim()]),
+            child: const Text('Queue on Host')),
+        ],
+      ),
+    );
+    url.dispose();
+    filename.dispose();
+    if (values == null) return;
+    if (!values[0].startsWith('https://') || !values[1].toLowerCase().endsWith('.gguf')) {
+      setState(() => _error = 'Use an HTTPS URL and a filename ending in .gguf.');
+      return;
+    }
+    await _run(() async {
+      await widget.api.enqueueHostAiModelDownload(values[0], values[1]);
+    });
+  }
+
+  Future<void> _exportModel(String filename) async {
+    await _run(() async {
+      final bytes = await widget.api.exportHostAiModelBytes(filename);
+      final saved = await FilePicker.platform.saveFile(fileName: filename, bytes: bytes);
+      if (saved == null) throw StateError('Export was cancelled before saving.');
+    });
+  }
+
+  Future<void> _loadModel(String filename) async {
+    await _run(() async {
+      await widget.api.saveHostAiRuntimeSettings(contextSize: _contextSize, threads: _threads);
+      final status = await widget.api.loadHostAiModel(
+        filename: filename, contextSize: _contextSize, threads: _threads,
+      );
+      if (mounted) setState(() => _runtime = status);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final loaded = _runtime['loaded'] == true;
+    final loadedName = _runtime['model']?.toString();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Host Model Manager')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Card(child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Icon(loaded ? Icons.check_circle : Icons.memory,
+                          color: loaded ? colors.primary : colors.onSurfaceVariant),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(
+                          loaded ? 'Loaded on Host · $loadedName' :
+                            (_runtime['available'] == true ? 'Host runtime ready · no model loaded' : 'Host runtime unavailable'),
+                          style: theme.textTheme.titleSmall,
+                        )),
+                        if (loaded) TextButton(
+                          onPressed: _busy ? null : () => _run(() async {
+                            final result = await widget.api.unloadHostAiModel();
+                            if (mounted) setState(() => _runtime = result);
+                          }),
+                          child: const Text('Unload'),
+                        ),
+                      ]),
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<int>(
+                        value: _contextSize,
+                        decoration: const InputDecoration(labelText: 'Context length'),
+                        items: const [512, 1024, 2048, 4096]
+                            .map((v) => DropdownMenuItem(value: v, child: Text('$v tokens'))).toList(),
+                        onChanged: _busy ? null : (v) => setState(() => _contextSize = v ?? _contextSize),
+                      ),
+                      const SizedBox(height: 8),
+                      DropdownButtonFormField<int>(
+                        value: _threads.clamp(1, _maxThreads),
+                        decoration: const InputDecoration(labelText: 'CPU threads'),
+                        items: List.generate(_maxThreads, (i) => i + 1)
+                            .map((v) => DropdownMenuItem(value: v, child: Text('$v'))).toList(),
+                        onChanged: _busy ? null : (v) => setState(() => _threads = v ?? _threads),
+                      ),
+                      const SizedBox(height: 6),
+                      Text('Settings apply the next time a model is loaded.',
+                        style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+                    ]),
+                  )),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(child: OutlinedButton.icon(
+                      onPressed: _busy ? null : _downloadModel,
+                      icon: const Icon(Icons.download),
+                      label: const Text('Download to Host'),
+                    )),
+                    const SizedBox(width: 8),
+                    Expanded(child: FilledButton.icon(
+                      onPressed: _busy ? null : _importModel,
+                      icon: const Icon(Icons.file_upload_outlined),
+                      label: const Text('Import from Client'),
+                    )),
+                  ]),
+                  if (_downloads.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text('Host downloads', style: theme.textTheme.titleMedium),
+                    ..._downloads.map((job) => ListTile(
+                      leading: const Icon(Icons.downloading),
+                      title: Text(job.fileName),
+                      subtitle: Text(job.status),
+                      trailing: Text(job.progressLabel),
+                    )),
+                  ],
+                  const SizedBox(height: 16),
+                  Text('Models on Host · PocketLink/AI Models',
+                    style: theme.textTheme.titleMedium),
+                  if (_models.isEmpty)
+                    const Padding(padding: EdgeInsets.symmetric(vertical: 20),
+                      child: Text('No GGUF models found on the Host.'))
+                  else
+                    ..._models.map((model) {
+                      final name = model['name']?.toString() ?? 'Unknown model';
+                      final valid = model['valid_gguf'] == true;
+                      return Card(
+                        child: ListTile(
+                          leading: Icon(Icons.memory, color: valid ? colors.primary : colors.error),
+                          title: Text(name),
+                          subtitle: Text('${model['size_bytes'] ?? 0} bytes · ${valid ? 'GGUF verified' : 'Invalid GGUF'}'),
+                          trailing: Wrap(spacing: 0, children: [
+                            IconButton(
+                              tooltip: 'Load on Host',
+                              onPressed: _busy || !valid || _runtime['available'] != true
+                                  ? null : () => _loadModel(name),
+                              icon: const Icon(Icons.play_circle_outline),
+                            ),
+                            IconButton(
+                              tooltip: 'Export to Client',
+                              onPressed: _busy || !valid ? null : () => _exportModel(name),
+                              icon: const Icon(Icons.ios_share),
+                            ),
+                          ]),
+                        ),
+                      );
+                    }),
+                  if (_busy) const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: LinearProgressIndicator(),
+                  ),
+                  if (_error != null) Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(_error!, style: TextStyle(color: colors.error)),
+                  ),
+                  const SizedBox(height: 20),
+                  Text('Model storage and inference run on the Host. The Client only transfers files and sends authenticated management commands.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant)),
+                ],
+              ),
+            ),
+    );
+  }
+}
