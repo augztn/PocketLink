@@ -233,14 +233,14 @@ class NativeApiServerIntegrationTest {
                 "/api/discover/resolve?video_id=bad",
                 "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP)
             )
-            assertEquals("Discover HTTP routes must surface native resolver validation errors", 500, invalidDiscoverResolve.first)
+            assertEquals("Invalid Discover video IDs must be rejected as client errors", 400, invalidDiscoverResolve.first)
             assertTrue(invalidDiscoverResolve.second.contains("Invalid YouTube video ID"))
             val invalidDiscoverStream = request(
                 port,
                 "/api/discover/stream?video_id=bad",
                 "Basic " + Base64.encodeToString("admin:$password".toByteArray(), Base64.NO_WRAP)
             )
-            assertEquals("Discover stream proxy must validate native resolver input", 500, invalidDiscoverStream.first)
+            assertEquals("Invalid Discover stream IDs must be rejected as client errors", 400, invalidDiscoverStream.first)
             assertTrue(invalidDiscoverStream.second.contains("Invalid YouTube video ID"))
 
             val wrongPassword = request(
