@@ -300,19 +300,24 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   }
 
   Future<void> _precacheReelArtwork({List<DiscoverTrack>? tracks}) async {
+    const artworkDecodeSize = 640;
     final generation = ++_precacheGeneration;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || generation != _precacheGeneration) return;
     for (final track in tracks ?? _reelTracks) {
       final rawUrl = track.thumbnailUrl.trim();
       if (rawUrl.isEmpty) continue;
-      final url = DiscoverThumbnailCache.urlForSize(rawUrl, 640);
+      final url = DiscoverThumbnailCache.urlForSize(rawUrl, artworkDecodeSize);
       final bytes = await DiscoverThumbnailCache.load(url);
       if (!mounted || generation != _precacheGeneration) return;
       if (bytes == null || bytes.isEmpty) continue;
       try {
         await precacheImage(
-          ResizeImage.resizeIfNeeded(640, 640, MemoryImage(bytes)),
+          ResizeImage.resizeIfNeeded(
+            artworkDecodeSize,
+            artworkDecodeSize,
+            MemoryImage(bytes),
+          ),
           context,
         );
       } catch (_) {
