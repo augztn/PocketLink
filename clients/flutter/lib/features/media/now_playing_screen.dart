@@ -3444,7 +3444,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   behavior: HitTestBehavior.translucent,
                   onHorizontalDragStart: AppSettings.instance.enableNowPlayingGestures
                       ? (_) {
-                          if (_carouselSkipInFlight || _verticalDismissGestureActive) return;
+                          if (_carouselSkipInFlight ||
+                              _verticalDismissGestureActive) return;
                           final currentOffset = _carouselSettleController.value;
                           _carouselSettleController.stop();
                           setState(() {
@@ -3455,7 +3456,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       : null,
                   onHorizontalDragUpdate: AppSettings.instance.enableNowPlayingGestures
                       ? (details) {
-                          if (_carouselSkipInFlight || !_trackSwipeActive || _verticalDismissGestureActive) return;
+                          if (_carouselSkipInFlight ||
+                              !_trackSwipeActive ||
+                              _verticalDismissGestureActive) return;
                           setState(() {
                             _trackSwipeDistance = (_trackSwipeDistance +
                                     (details.primaryDelta ?? 0))
@@ -3493,7 +3496,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       : null,
                   onHorizontalDragCancel: AppSettings.instance.enableNowPlayingGestures
                       ? () {
-                          if (!_carouselSkipInFlight && _trackSwipeActive && !_verticalDismissGestureActive) {
+                          if (!_carouselSkipInFlight &&
+                              _trackSwipeActive &&
+                              !_verticalDismissGestureActive) {
                             unawaited(_settleCarousel());
                           }
                         }
