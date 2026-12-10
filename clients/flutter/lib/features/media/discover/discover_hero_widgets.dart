@@ -315,12 +315,19 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   @override
   void didUpdateWidget(covariant DiscoverHeroGachaSlide oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.tracks.isNotEmpty &&
-        widget.tracks.isNotEmpty &&
-        oldWidget.tracks.first.videoId != widget.tracks.first.videoId) {
-      _landed = null;
-      _wheelIndex = 0;
+    final oldTrackIds = oldWidget.tracks.map((track) => track.videoId).join('|');
+    final nextTrackIds = widget.tracks.map((track) => track.videoId).join('|');
+    if (oldTrackIds != nextTrackIds) {
+      final landedId = _landed?.videoId;
+      final nextIndex = _reelTracks.indexWhere((track) => track.videoId == landedId);
+      _landed = nextIndex < 0 ? null : _reelTracks[nextIndex];
+      _wheelIndex = nextIndex < 0 ? 0 : nextIndex;
       _precacheReelArtwork();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _wheelController.hasClients) {
+          _wheelController.jumpToItem(_wheelIndex);
+        }
+      });
     }
   }
 
