@@ -40,6 +40,8 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   bool _nowPlayingOpen = false;
   bool _closingNowPlaying = false;
   Rect? _miniArtworkOriginRect;
+  Rect? _nowPlayingSourceRect;
+  double _nowPlayingSourceRadius = 22.0;
   Map<String, Rect> _miniElementOrigins = const <String, Rect>{};
   bool _nowPlayingUsesMiniAnchor = true;
   int _morphTransitionGeneration = 0;
@@ -75,8 +77,8 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     }));
     _nowPlayingController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 360),
-      reverseDuration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 380),
+      reverseDuration: const Duration(milliseconds: 320),
     );
     NowPlayingOverlayController.register(
       _openNowPlaying,
@@ -176,6 +178,43 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   void _captureNowPlayingOrigin({required bool preferMiniPlayer}) {
     final useMini = preferMiniPlayer && _shouldShowMiniPlayer();
     _nowPlayingUsesMiniAnchor = useMini;
+    final media = MediaQuery.of(context);
+    final sourceKey = useMini
+        ? PocketLinkNavigation.miniPlayerKey
+        : PocketLinkNavigation.nowPlayingDockButtonKey;
+    var sourceRect = PocketLinkNavigation.resolveMediaRect(sourceKey);
+
+    // The dock is translated below the viewport while Now Playing is open.
+    // Undo that presentation transform to recover its original button bounds.
+    if (!useMini && sourceRect != null) {
+      final dockProgress = (_nowPlayingController.value / 0.40)
+          .clamp(0.0, 1.0)
+          .toDouble();
+      final dockTravel = _homeDockHeight + media.padding.bottom;
+      sourceRect = sourceRect.shift(Offset(0, -dockTravel * dockProgress));
+    }
+
+    sourceRect ??= useMini
+        ? Rect.fromLTWH(
+            16,
+            media.size.height -
+                media.padding.bottom -
+                _homeDockHeight -
+                8 -
+                _miniPlayerHeight,
+            media.size.width - 32,
+            _miniPlayerHeight,
+          )
+        : Rect.fromLTWH(
+            media.size.width - 16 - 64,
+            media.size.height - media.padding.bottom - 10 - 64,
+            64,
+            64,
+          );
+    _nowPlayingSourceRect = sourceRect;
+    _nowPlayingSourceRadius =
+        useMini ? 22.0 : sourceRect.shortestSide / 2;
+
     _miniArtworkOriginRect = useMini
         ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniArtworkKey)
         : null;
@@ -264,7 +303,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       if (velocity.abs() < 0.01) {
         await _nowPlayingController.animateTo(
           target,
-          duration: Duration(milliseconds: target > _nowPlayingController.value ? 360 : 300),
+          duration: Duration(milliseconds: target > _nowPlayingController.value ? 380 : 320),
           curve: target > _nowPlayingController.value
               ? Curves.easeOutCubic
               : Curves.easeInOutCubicEmphasized,
@@ -629,7 +668,9 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                       return IgnorePointer(
                         ignoring: morphProgress > 0.05 || !visible,
                         child: AnimatedSlide(
-                          offset: visible ? Offset.zero : const Offset(0, 0.12),
+                          offset: visible || _nowPlayingOpen
+                              ? Offset.zero
+                              : const Offset(0, 0.12),
                           duration: reduceMotion || drawerOpen
                               ? Duration.zero
                               : const Duration(milliseconds: 280),
@@ -672,6 +713,8 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                         api: player.api,
                         onDismiss: () => _closeNowPlaying(),
                         miniArtworkRect: _miniArtworkOriginRect,
+                        sourceRect: _nowPlayingSourceRect,
+                        sourceRadius: _nowPlayingSourceRadius,
                         miniElementOrigins: _miniElementOrigins,
                         sharedArtwork: _sharedArtwork,
                         onDragStart: _onNowPlayingDragStart,
@@ -707,6 +750,8 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
     required this.api,
     required this.onDismiss,
     required this.miniArtworkRect,
+    required this.sourceRect,
+    required this.sourceRadius,
     required this.miniElementOrigins,
     required this.sharedArtwork,
     required this.onDragStart,
@@ -721,6 +766,8 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
   final ServerApi? api;
   final VoidCallback onDismiss;
   final Rect? miniArtworkRect;
+  final Rect? sourceRect;
+  final double sourceRadius;
   final Map<String, Rect> miniElementOrigins;
   final ValueListenable<Uint8List?> sharedArtwork;
   final VoidCallback onDragStart;
@@ -764,7 +811,9 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
       widget.animation.addListener(_onMorphAnimationChanged);
       _scheduleArtworkTargetMeasurement();
     }
-    if (oldWidget.media.size != widget.media.size) {
+    if (oldWidget.media.size != widget.media.size ||
+        oldWidget.sourceRect != widget.sourceRect ||
+        oldWidget.sourceRadius != widget.sourceRadius) {
       _scheduleArtworkTargetMeasurement();
     }
   }
@@ -780,8 +829,21 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
       final rect = PocketLinkNavigation.resolveMediaRect(
         PocketLinkNavigation.nowPlayingArtworkKey,
       );
-      if (rect != null && rect != _heroArtworkRect) {
-        setState(() => _heroArtworkRect = rect);
+      if (rect != null) {
+        // The player subtree is subtly scaled during the morph. Convert its
+        // measured target back into final full-screen coordinates so the
+        // shared artwork target does not drift with the presentation scale.
+        final progress = widget.animation.value.clamp(0.0, 1.0).toDouble();
+        final scale = 0.94 + 0.06 * progress;
+        final finalRect = Rect.fromLTRB(
+          rect.left / scale,
+          rect.top / scale,
+          rect.right / scale,
+          rect.bottom / scale,
+        );
+        if (finalRect != _heroArtworkRect) {
+          setState(() => _heroArtworkRect = finalRect);
+        }
       }
     });
   }
@@ -836,36 +898,46 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
         ),
         builder: (context, screen) {
           final t = animation.value.clamp(0.0, 1.0).toDouble();
-          // The controller is eased for programmatic motion; pointer drags set
-          // its value directly, keeping geometry 1:1 with the finger.
+          // Programmatic motion is eased by the single controller; direct
+          // drags remain linear so the card follows the finger 1:1.
           final curvedT = t;
-          final sheetOffset = Offset(0, screenHeight * (1.0 - curvedT));
-          final sheetRadius = 22.0 * (1.0 - curvedT);
-          // Keep the player subtree visible throughout the morph. Fading it
-          // from zero exposed the empty sheet surface during opening/closing.
-          const foregroundOpacity = 1.0;
+          final fullScreenRect = Offset.zero & media.size;
+          final originRect = widget.sourceRect ??
+              Rect.fromLTWH(
+                media.size.width - 80,
+                media.size.height - media.padding.bottom - 76,
+                64,
+                64,
+              );
+          final morphRect = Rect.lerp(originRect, fullScreenRect, curvedT)!;
+          final morphRadius = widget.sourceRadius * (1.0 - curvedT);
+          final miniControlsOpacity =
+              (1.0 - curvedT / 0.42).clamp(0.0, 1.0).toDouble();
+          final fullControlsOpacity =
+              ((curvedT - 0.35) / 0.55).clamp(0.0, 1.0).toDouble();
+          final contentScale = 0.94 + 0.06 * curvedT;
           final track = player.currentItem;
           final folderName = track == null || !track.path.contains('/')
               ? 'Internal storage'
               : track.path.substring(0, track.path.lastIndexOf('/')).split('/').last;
           final palette = track == null
-              ? const <Color>[Color(0xFF252832), Color(0xFF17181B)]
+              ? const <Color>[
+                  Color(0xFF252832),
+                  Color(0xFF17181B),
+                  Color(0xFF101114),
+                ]
               : NowPlayingArtworkPalette.fallback(
                   title: track.title,
                   folderName: folderName,
                   path: track.path,
                 );
-          // Keep the morph sheet neutral until the artwork-backed player
-          // background is fully visible. A generated fallback palette here
-          // caused a bright color flash during the mini-player expansion.
-          const surfaceColor = Color(0xFF17181B);
-
-          // The target is expressed in the final, untranslated sheet
-          // coordinates; the measured render box follows the sheet while it
-          // moves, so remove that transient translation before interpolating.
-          final heroArtworkRect = _heroArtworkRect?.shift(
-                Offset(0, -sheetOffset.dy),
-              ) ??
+          final ambientColors = <Color>[
+            Color.lerp(palette[0], const Color(0xFFB65D38), 0.22)!,
+            Color.lerp(palette[1], const Color(0xFF6D3427), 0.32)!,
+            Color.lerp(palette[2], palette[1], 0.24)!,
+            Color.lerp(palette[2], palette[1], 0.38)!,
+          ];
+          final heroArtworkRect = _heroArtworkRect ??
               Rect.fromLTWH(
                 0,
                 0,
@@ -874,20 +946,10 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
               );
           final movingArtworkRect = miniArtworkRect == null
               ? null
-              : _morphArtworkRect(
-                  miniArtworkRect,
-                  heroArtworkRect,
-                  curvedT,
-                );
+              : Rect.lerp(miniArtworkRect, heroArtworkRect, curvedT);
+          final movingArtworkRadius = 10.0 * (1.0 - curvedT);
           final posterStyle =
               AppSettings.instance.nowPlayingPlayerStyle == 'poster';
-          final rawCoverGrowth =
-              ((curvedT - 0.7) / 0.3).clamp(0.0, 1.0).toDouble();
-          final coverGrowth =
-              rawCoverGrowth * rawCoverGrowth * (3 - 2 * rawCoverGrowth);
-          final movingArtworkRadius = posterStyle
-              ? 14 + (heroArtworkRect.shortestSide / 2 - 14) * coverGrowth
-              : AppSettings.instance.thumbnailCornerRadius * (1 - curvedT);
 
           return Stack(
             fit: StackFit.expand,
@@ -895,64 +957,102 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
               Positioned.fill(
                 child: IgnorePointer(
                   child: ColoredBox(
-                    color: Colors.black.withValues(alpha: 0.45 * curvedT),
+                    color: Colors.black.withValues(alpha: 0.38 * curvedT),
                   ),
                 ),
               ),
-              if (movingArtworkRect != null && t > 0.001 && t < 0.999)
-                ValueListenableBuilder<Uint8List?>(
-                  valueListenable: sharedArtwork,
-                  builder: (context, bytes, _) => Positioned.fromRect(
-                    rect: movingArtworkRect,
-                    child: IgnorePointer(
-                      child: Opacity(
-                        opacity: (1.0 - ((t - 0.75) / 0.25))
-                            .clamp(0.0, 1.0)
-                            .toDouble(),
-                        child: TrackArtworkView(
-                          bytes: bytes,
-                          artworkUrl: track?.artworkUrl,
-                          fallbackColors: palette,
-                          fallbackIconSize: 92,
-                          fit: BoxFit.cover,
-                          borderRadius: BorderRadius.circular(
-                            movingArtworkRadius,
+              Positioned.fromRect(
+                rect: morphRect,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(morphRadius),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: Opacity(
+                          opacity: 1.0 - miniControlsOpacity,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: ambientColors,
+                                stops: const [0.0, 0.34, 0.70, 1.0],
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-              Positioned.fill(
-                child: Transform.translate(
-                  offset: sheetOffset,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(sheetRadius),
-                    ),
-                    child: ColoredBox(
-                      color: surfaceColor,
-                      child: IgnorePointer(
-                        ignoring: t < 0.38,
-                        child: Opacity(
-                          opacity: foregroundOpacity,
-                          child: RepaintBoundary(child: screen!),
+                      if (movingArtworkRect != null)
+                        Positioned(
+                          left: -morphRect.left,
+                          top: -morphRect.top,
+                          width: media.size.width,
+                          height: media.size.height,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned.fromRect(
+                                rect: movingArtworkRect,
+                                child: IgnorePointer(
+                                  child: ValueListenableBuilder<Uint8List?>(
+                                    valueListenable: sharedArtwork,
+                                    builder: (context, bytes, _) =>
+                                        TrackArtworkView(
+                                      bytes: bytes,
+                                      artworkUrl: track?.artworkUrl,
+                                      fallbackColors: palette,
+                                      fallbackIconSize: 92,
+                                      fit: BoxFit.cover,
+                                      borderRadius: BorderRadius.circular(
+                                        movingArtworkRadius,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Positioned(
+                        left: -morphRect.left,
+                        top: -morphRect.top,
+                        width: media.size.width,
+                        height: media.size.height,
+                        child: IgnorePointer(
+                          ignoring: curvedT < 0.35,
+                          child: Opacity(
+                            opacity: fullControlsOpacity,
+                            child: Transform.scale(
+                              scale: contentScale,
+                              alignment: Alignment.topLeft,
+                              child: RepaintBoundary(child: screen!),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                      if (miniElementOrigins.isNotEmpty &&
+                          t > 0.001 &&
+                          t < 0.999)
+                        Positioned(
+                          left: -morphRect.left,
+                          top: -morphRect.top,
+                          width: media.size.width,
+                          height: media.size.height,
+                          child: _MorphingMiniPlayerElements(
+                            progress: t,
+                            sourceRects: miniElementOrigins,
+                            item: track,
+                            isPlaying:
+                                player.player.state.playback.playWhenReady,
+                            posterStyle: posterStyle,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
-              if (miniElementOrigins.isNotEmpty && t > 0.001 && t < 0.999)
-                Positioned.fill(
-                  child: _MorphingMiniPlayerElements(
-                    progress: t,
-                    sourceRects: miniElementOrigins,
-                    item: track,
-                    isPlaying: player.player.state.playback.playWhenReady,
-                    posterStyle: AppSettings.instance.nowPlayingPlayerStyle == 'poster',
-                  ),
-                ),
             ],
           );
         },
@@ -1063,15 +1163,8 @@ class _MorphingMiniPlayerElementsState
     super.dispose();
   }
 
-  double get _opacity {
-    final arrival = (progress / 0.18).clamp(0.0, 1.0).toDouble();
-    final handoff = const Interval(
-      0.22,
-      0.62,
-      curve: Curves.easeOutCubic,
-    ).transform(progress.clamp(0.0, 1.0));
-    return arrival * (1 - handoff);
-  }
+  double get _opacity =>
+      (1.0 - progress / 0.42).clamp(0.0, 1.0).toDouble();
 
   Rect? _textSource() {
     final title = sourceRects['title'];
