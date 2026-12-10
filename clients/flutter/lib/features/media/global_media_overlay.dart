@@ -171,37 +171,8 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     _prepareNowPlaying(fromMiniPlayer: true);
   }
 
-  void _captureNowPlayingOrigin({
-    required bool preferMiniPlayer,
-    bool compensateDockTranslation = false,
-  }) {
-    final overlayObject = PocketLinkNavigation.mediaOverlayKey.currentContext
-        ?.findRenderObject();
-    final overlaySize = overlayObject is RenderBox && overlayObject.hasSize
-        ? overlayObject.size
-        : MediaQuery.sizeOf(context);
+  void _captureNowPlayingOrigin({required bool preferMiniPlayer}) {
     final useMini = preferMiniPlayer && _shouldShowMiniPlayer();
-    final anchorKey = useMini
-        ? PocketLinkNavigation.miniPlayerAnchorKey
-        : PocketLinkNavigation.nowPlayingDockButtonKey;
-    final measured = PocketLinkNavigation.resolveMediaRect(anchorKey);
-    final safeBottom = MediaQuery.paddingOf(context).bottom;
-    final fallback = useMini
-        ? Rect.fromLTWH(
-            16,
-            overlaySize.height - safeBottom - _homeDockHeight - 8 - _miniPlayerHeight,
-            math.max(1.0, overlaySize.width - 32).toDouble(),
-            _miniPlayerHeight,
-          )
-        : Rect.fromLTWH(
-            math.max(0.0, overlaySize.width - 14 - 64).toDouble(),
-            math.max(0.0, overlaySize.height - safeBottom - 10 - 64),
-            64,
-            64,
-          );
-    final dockProgress = (_nowPlayingController.value / 0.42)
-        .clamp(0.0, 1.0)
-        .toDouble();
     _nowPlayingUsesMiniAnchor = useMini;
     _miniArtworkOriginRect = useMini
         ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniArtworkKey)
@@ -309,10 +280,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   Future<void> _closeNowPlaying({double velocity = 0}) async {
     if (!_nowPlayingOpen || _closingNowPlaying) return;
     final transitionGeneration = ++_morphTransitionGeneration;
-    _captureNowPlayingOrigin(
-      preferMiniPlayer: _nowPlayingUsesMiniAnchor,
-      compensateDockTranslation: true,
-    );
+    _captureNowPlayingOrigin(preferMiniPlayer: _nowPlayingUsesMiniAnchor);
     _closingNowPlaying = true;
     try {
       await _animateNowPlayingTo(0, velocity: velocity);
@@ -386,10 +354,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   void _onNowPlayingDragStart() {
     if (!_nowPlayingOpen) return;
-    _captureNowPlayingOrigin(
-      preferMiniPlayer: _nowPlayingUsesMiniAnchor,
-      compensateDockTranslation: true,
-    );
+    _captureNowPlayingOrigin(preferMiniPlayer: _nowPlayingUsesMiniAnchor);
   }
 
   void _updateNowPlayingDrag(double delta) {
