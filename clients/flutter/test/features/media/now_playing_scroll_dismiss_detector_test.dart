@@ -38,7 +38,7 @@ void main() {
     expect(dismissals, 1);
   });
 
-  testWidgets('direction is locked only after 10 px of downward movement',
+  testWidgets('direction is locked after the initial 8 px of movement',
       (tester) async {
     var starts = 0;
     var ends = 0;
@@ -69,17 +69,17 @@ void main() {
     expect(starts, 0);
     expect(updates, isEmpty);
 
-    await gesture.moveBy(const Offset(0, 8));
+    await gesture.moveBy(const Offset(0, 3));
     await tester.pump();
     expect(starts, 1);
-    expect(updates.fold<double>(0, (sum, value) => sum + value), 14);
+    expect(updates.fold<double>(0, (sum, value) => sum + value), 9);
 
     await gesture.up();
     await tester.pump();
     expect(ends, 1);
   });
 
-  testWidgets('movement below 10 px does not start dismissal on release',
+  testWidgets('movement below 8 px does not start dismissal on release',
       (tester) async {
     var starts = 0;
     var ends = 0;
@@ -218,6 +218,45 @@ void main() {
     await gesture.up();
     await tester.pump();
     expect(dismissals, 0);
+  });
+
+  testWidgets('near-diagonal downward movement locks vertical dismissal',
+      (tester) async {
+    var starts = 0;
+    var ends = 0;
+    final updates = <double>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: NowPlayingScrollDismissDetector(
+            onDismissDragStart: () => starts++,
+            onDismissDragUpdate: updates.add,
+            onDismissDragEnd: (_) => ends++,
+            child: const SizedBox(
+              height: 300,
+              child: SingleChildScrollView(
+                child: SizedBox(height: 700),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(SingleChildScrollView)),
+    );
+    await gesture.moveBy(const Offset(10, 9));
+    await tester.pump();
+    expect(starts, 1);
+    await gesture.moveBy(const Offset(40, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+
+    expect(starts, 1);
+    expect(ends, 1);
+    expect(updates.fold<double>(0, (sum, value) => sum + value), 9);
   });
 
   testWidgets('pointer cancellation ends an active vertical dismissal', (tester) async {
