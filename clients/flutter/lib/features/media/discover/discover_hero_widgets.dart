@@ -310,10 +310,15 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
       final bytes = await DiscoverThumbnailCache.load(url);
       if (!mounted || generation != _precacheGeneration) return;
       if (bytes == null || bytes.isEmpty) continue;
-      await precacheImage(
-        ResizeImage.resizeIfNeeded(544, 544, MemoryImage(bytes)),
-        context,
-      );
+      try {
+        await precacheImage(
+          ResizeImage.resizeIfNeeded(544, 544, MemoryImage(bytes)),
+          context,
+        );
+      } catch (_) {
+        // A failed decode keeps the dark artwork fallback; it must not strand
+        // the Gacha roll before its animation can start.
+      }
     }
   }
 
