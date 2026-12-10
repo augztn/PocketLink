@@ -16,7 +16,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   PaintingBinding.instance.imageCache
     ..maximumSizeBytes = 45 << 20
-    ..maximumSize = 120;
+    ..maximumSize = 90;
   await AppLogger.initialize();
   try {
     await shader_blur.ProgressiveBlur.precache();
