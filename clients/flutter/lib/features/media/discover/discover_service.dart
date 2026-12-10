@@ -89,6 +89,21 @@ class DiscoverService {
         },
       );
       final feed = DiscoverHomeFeed.fromJson(raw ?? const {});
+      final playableVideoIds = <String>{};
+      for (final shelf in feed.shelves) {
+        playableVideoIds.addAll(
+          shelf.tracks.map((track) => track.videoId).where((id) => id.isNotEmpty),
+        );
+        playableVideoIds.addAll(
+          shelf.items
+              .where((item) => item.isPlayableTrack)
+              .map((item) => item.videoId),
+        );
+      }
+      final playableItemCount = feed.shelves.fold<int>(
+        0,
+        (sum, shelf) => sum + shelf.items.where((item) => item.isPlayableTrack).length,
+      );
       stopwatch.stop();
       AppLogger.event(
         'discover.home_feed_request_completed',
@@ -97,10 +112,8 @@ class DiscoverService {
         fields: {
           'duration_ms': stopwatch.elapsedMilliseconds,
           'shelf_count': feed.shelves.length,
-          'track_count': feed.shelves.fold<int>(
-            0,
-            (sum, shelf) => sum + shelf.tracks.length,
-          ),
+          'track_count': playableVideoIds.length,
+          'playable_item_count': playableItemCount,
           'item_count': feed.shelves.fold<int>(
             0,
             (sum, shelf) => sum + shelf.items.length,
