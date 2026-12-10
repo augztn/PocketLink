@@ -69,8 +69,8 @@ class FloatingNavigationDock extends StatelessWidget {
           animation: progress,
           builder: (context, _) {
             final value = progress.value.clamp(0.0, 1.0).toDouble();
-            // Clear the dock during the first 42% of the container morph.
-            final dockT = (value / 0.42).clamp(0.0, 1.0).toDouble();
+            // Translate the dock fully out during the first 40% of the container morph.
+            final dockT = (value / 0.40).clamp(0.0, 1.0).toDouble();
             final dockTotalHeight = 82.0 + MediaQuery.paddingOf(context).bottom;
             return IgnorePointer(
               ignoring: value > 0.05,
