@@ -659,9 +659,9 @@ class _DiscoverMoodTileState extends State<_DiscoverMoodTile> {
           : DiscoverThumbnail(
               url: DiscoverThumbnailCache.urlForSize(
                 url,
-                size <= 60 ? 160 : 400,
+                size <= 60 ? 160 : 320,
               ),
-              cacheWidth: size <= 60 ? 160 : 400,
+              cacheWidth: size <= 60 ? 160 : 320,
               fallback: const ColoredBox(color: Color(0xFF1A1B20)),
               errorFallback: const ColoredBox(color: Color(0xFF393941)),
             ),
