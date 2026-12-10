@@ -38,7 +38,7 @@ void main() {
     expect(dismissals, 1);
   });
 
-  testWidgets('direction is locked only after 16 px of downward movement',
+  testWidgets('direction is locked only after 10 px of downward movement',
       (tester) async {
     var starts = 0;
     var ends = 0;
@@ -64,7 +64,7 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.byType(SingleChildScrollView)),
     );
-    await gesture.moveBy(const Offset(0, 12));
+    await gesture.moveBy(const Offset(0, 6));
     await tester.pump();
     expect(starts, 0);
     expect(updates, isEmpty);
@@ -72,7 +72,7 @@ void main() {
     await gesture.moveBy(const Offset(0, 8));
     await tester.pump();
     expect(starts, 1);
-    expect(updates.fold<double>(0, (sum, value) => sum + value), 20);
+    expect(updates.fold<double>(0, (sum, value) => sum + value), 14);
 
     await gesture.up();
     await tester.pump();
