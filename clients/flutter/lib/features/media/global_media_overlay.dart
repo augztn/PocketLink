@@ -363,7 +363,9 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   void _onNowPlayingDragStart() {
     _morphSettleWatchdog?.cancel();
     if (!_nowPlayingOpen) return;
-    if (_openingNowPlaying || _closingNowPlaying || _nowPlayingController.isAnimating) {
+    if (_openingNowPlaying ||
+        _closingNowPlaying ||
+        _nowPlayingController.isAnimating) {
       _morphTransitionGeneration++;
       _openingNowPlaying = false;
       _closingNowPlaying = false;
