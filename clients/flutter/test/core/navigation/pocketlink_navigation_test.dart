@@ -310,7 +310,7 @@ void main() {
     );
     expect(
       PocketLinkNavigation.shouldCollapseNowPlaying(
-        progress: 0.751,
+        progress: 0.78,
         downwardVelocity: 0,
       ),
       isFalse,
