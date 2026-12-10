@@ -325,11 +325,15 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   @override
   void didUpdateWidget(covariant DiscoverHeroGachaSlide oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final oldTrackIds = oldWidget.tracks.map((track) => track.videoId).join('|');
+    final oldTrackIds = oldWidget.tracks
+        .map((track) => track.videoId)
+        .join('|');
     final nextTrackIds = widget.tracks.map((track) => track.videoId).join('|');
     if (oldTrackIds != nextTrackIds) {
       final landedId = _landed?.videoId;
-      final nextIndex = _reelTracks.indexWhere((track) => track.videoId == landedId);
+      final nextIndex = _reelTracks.indexWhere(
+        (track) => track.videoId == landedId,
+      );
       _landed = nextIndex < 0 ? null : _reelTracks[nextIndex];
       _wheelIndex = nextIndex < 0 ? 0 : nextIndex;
       _precacheReelArtwork();
@@ -358,7 +362,9 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
       _landed = null;
     });
     widget.onRollingChanged(true);
-    final current = _wheelController.hasClients ? _wheelController.selectedItem : _wheelIndex;
+    final current = _wheelController.hasClients
+        ? _wheelController.selectedItem
+        : _wheelIndex;
     final target = current + 12 + _random.nextInt(5);
     final selected = tracks[target % tracks.length];
     try {
