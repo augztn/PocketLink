@@ -836,6 +836,13 @@ class ServerApi {
       );
     }
     if (forceRefresh && cancelToken == null) return refreshStorageVolumes();
+    if (forceRefresh) invalidateDirectoryCache();
+    if (!forceRefresh) {
+      final cached = _volumesCache;
+      if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
+        return cached.value;
+      }
+    }
 
     // A screen-owned token must own the actual request; sharing a future would
     // let navigation cancel neither its queued slot nor its in-flight socket.
@@ -857,10 +864,6 @@ class ServerApi {
       return volumes;
     }
 
-    final cached = _volumesCache;
-    if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
-      return cached.value;
-    }
     final existing = _volumesRequest;
     if (existing != null) return existing;
     final generation = _cacheGeneration;
