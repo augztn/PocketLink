@@ -232,7 +232,10 @@ void main() {
             onDismissDragStart: () => starts++,
             onDismissDragUpdate: updates.add,
             onDismissDragEnd: (_) => ends++,
-            child: const SizedBox.expand(),
+            child: const ColoredBox(
+              color: Colors.transparent,
+              child: SizedBox.expand(),
+            ),
           ),
         ),
       ),
