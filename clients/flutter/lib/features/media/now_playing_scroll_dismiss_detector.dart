@@ -30,7 +30,7 @@ class _NowPlayingScrollDismissDetectorState
   // Wait for a clear 16 px directional movement before treating the pointer
   // as a dismissal drag. This observes direction without stealing the
   // gesture arena from the nested scrollable.
-  static const double _directionLockDistance = 16;
+  static const double _directionLockDistance = 10;
   static const double _minimumDismissVelocity = 350;
 
   double _scrollOffset = 0;
@@ -81,13 +81,9 @@ class _NowPlayingScrollDismissDetectorState
 
     final total = position - start;
     if (_axisLock == 0 && total.distance >= _directionLockDistance) {
-      if (total.dx.abs() > total.dy.abs() * 1.15) {
-        _axisLock = 1;
-      } else if (total.dy > 0 && total.dy > total.dx.abs() * 1.15) {
-        _axisLock = 2;
-      }
+      _axisLock = total.dx.abs() > total.dy.abs() ? 1 : 2;
     }
-    if (_axisLock == 2 && !_dismissDragStarted) {
+    if (_axisLock == 2 && total.dy > 0 && !_dismissDragStarted) {
       _dismissDragStarted = true;
       widget.onDismissDragStart();
       widget.onDismissDragUpdate(total.dy);
@@ -113,14 +109,11 @@ class _NowPlayingScrollDismissDetectorState
     final velocity = tracker.getVelocity().pixelsPerSecond.dy;
 
     if (_axisLock == 0 && total.distance >= _directionLockDistance) {
-      if (total.dx.abs() > total.dy.abs() * 1.15) {
-        _axisLock = 1;
-      } else if (total.dy > 0 && total.dy > total.dx.abs() * 1.15) {
-        _axisLock = 2;
-      }
+      _axisLock = total.dx.abs() > total.dy.abs() ? 1 : 2;
     }
     if (!_dismissDragStarted &&
         _axisLock == 2 &&
+        total.dy > 0 &&
         _scrollOffsetAtPointerDown <= 0.5 &&
         (total.dy >= MediaQuery.sizeOf(context).height * 0.20 ||
             velocity >= _minimumDismissVelocity)) {
