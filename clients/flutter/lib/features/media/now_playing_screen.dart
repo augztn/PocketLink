@@ -3404,18 +3404,20 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       animation: Listenable.merge(listenables),
       builder: (context, _) {
         final progress = animation?.value ?? 1.0;
-        final contentOpacity = const Interval(
-          0.22,
-          0.62,
-          curve: Curves.easeOutCubic,
-        ).transform(progress);
+        final contentOpacity = animation == null
+            ? const Interval(
+                0.22,
+                0.62,
+                curve: Curves.easeOutCubic,
+              ).transform(progress)
+            : 1.0;
         final useDarkStatusIcons =
             progress > 0.85 && _trackPalette.first.computeLuminance() > 0.5;
         // The morph animation object remains attached for the route's entire
         // lifetime. Only use the clipped morph artwork while the controller is
         // actually between its collapsed and fully expanded states.
         return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: const SystemUiOverlayStyle(
+            value: SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
             statusBarIconBrightness:
                 useDarkStatusIcons ? Brightness.dark : Brightness.light,
