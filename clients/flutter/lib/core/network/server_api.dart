@@ -403,7 +403,7 @@ class ServerApi {
         cancelToken: cancelToken,
         connectTimeout: const Duration(seconds: 5),
         receiveTimeout: const Duration(seconds: 5),
-        maxRetries: 1,
+        maxRetries: 0,
       );
 
   Future<DirectoryListing> listDirectory(
@@ -823,11 +823,55 @@ class ServerApi {
 
   Future<List<StorageVolume>> listStorageVolumes({
     bool forceRefresh = false,
+    CancelToken? cancelToken,
   }) async {
-    if (forceRefresh) return refreshStorageVolumes();
+    if (cancelToken?.isCancelled ?? false) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/api/storage/volumes'),
+        type: DioExceptionType.cancel,
+        message: 'Storage-volume request cancelled before dispatch.',
+      );
+    }
+    if (forceRefresh) {
+      if (cancelToken == null) return refreshStorageVolumes();
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/storage/volumes',
+        cancelToken: cancelToken,
+      );
+      final volumes = (response.data?['items'] as List<dynamic>? ?? const [])
+          .map((item) => StorageVolume.fromJson(item as Map<String, dynamic>))
+          .toList(growable: false);
+      if (!(cancelToken.isCancelled)) {
+        _rememberStorageVolumes(volumes);
+        _volumesCache = _CacheEntry(
+          volumes,
+          DateTime.now().add(_directoryCacheTtl),
+        );
+      }
+      return volumes;
+    }
     final cached = _volumesCache;
     if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
       return cached.value;
+    }
+    // A screen-owned token must own the actual request; sharing a future would
+    // let navigation cancel neither its queued slot nor its in-flight socket.
+    if (cancelToken != null) {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/storage/volumes',
+        cancelToken: cancelToken,
+      );
+      final volumes = (response.data?['items'] as List<dynamic>? ?? const [])
+          .map((item) => StorageVolume.fromJson(item as Map<String, dynamic>))
+          .toList(growable: false);
+      if (!cancelToken.isCancelled) {
+        _rememberStorageVolumes(volumes);
+        _volumesCache = _CacheEntry(
+          volumes,
+          DateTime.now().add(_directoryCacheTtl),
+        );
+      }
+      return volumes;
     }
     final existing = _volumesRequest;
     if (existing != null) return existing;
