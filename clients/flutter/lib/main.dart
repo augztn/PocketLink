@@ -15,7 +15,7 @@ import 'features/media/persistent_audio_player.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   PaintingBinding.instance.imageCache
-    ..maximumSizeBytes = 50 << 20
+    ..maximumSizeBytes = 45 << 20
     ..maximumSize = 120;
   await AppLogger.initialize();
   try {
