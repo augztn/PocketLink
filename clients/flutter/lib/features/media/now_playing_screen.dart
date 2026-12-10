@@ -3472,7 +3472,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       : null,
                   onHorizontalDragEnd: AppSettings.instance.enableNowPlayingGestures
                       ? (details) {
-                          if (_carouselSkipInFlight || !_trackSwipeActive || _verticalDismissGestureActive) return;
+                          if (_carouselSkipInFlight ||
+                              !_trackSwipeActive ||
+                              _verticalDismissGestureActive) return;
                           final distance = _trackSwipeDistance;
                           final velocity = details.primaryVelocity ?? 0;
                           final index = _carouselIndex;
