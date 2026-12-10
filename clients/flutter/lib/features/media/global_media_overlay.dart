@@ -44,6 +44,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   Map<String, Rect> _miniElementOrigins = const <String, Rect>{};
   double _nowPlayingOriginRadius = 20;
   bool _nowPlayingUsesMiniAnchor = true;
+  int _morphTransitionGeneration = 0;
   final ValueNotifier<Uint8List?> _sharedArtwork = ValueNotifier(null);
   final GlobalKey<_NowPlayingMorphOverlayState> _nowPlayingMorphKey =
       GlobalKey<_NowPlayingMorphOverlayState>();
@@ -160,7 +161,10 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     final player = _player;
     final standaloneDiscover =
         PocketLinkNavigation.observer.isStandaloneDiscoverFlow;
-    return player.shouldShowMiniPlayer &&
+    return player.isMusic &&
+        player.isActive &&
+        player.queue.isNotEmpty &&
+        !player.isMiniPlayerDismissed &&
         (standaloneDiscover || AppSettings.instance.showMiniPlayer);
   }
 
@@ -250,9 +254,18 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   }
 
   Future<void> _openNowPlaying() async {
-    if (_openingNowPlaying || _nowPlayingOpen || _closingNowPlaying ||
-        _nowPlayingController.value > 0.001) return;
-    _prepareNowPlaying();
+    if (_openingNowPlaying ||
+        (_nowPlayingOpen && !_closingNowPlaying) ||
+        (!_nowPlayingOpen && _nowPlayingController.value > 0.001)) return;
+
+    if (_closingNowPlaying && _nowPlayingOpen) {
+      // Reverse an in-flight close instead of ignoring a second open gesture.
+      _morphTransitionGeneration++;
+      _closingNowPlaying = false;
+      _openingNowPlaying = true;
+    } else {
+      _prepareNowPlaying();
+    }
     if (!_nowPlayingOpen) return;
     try {
       await WidgetsBinding.instance.endOfFrame;
@@ -304,6 +317,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   Future<void> _closeNowPlaying({double velocity = 0}) async {
     if (!_nowPlayingOpen || _closingNowPlaying) return;
+    final transitionGeneration = ++_morphTransitionGeneration;
     _captureNowPlayingOrigin(
       preferMiniPlayer: _nowPlayingUsesMiniAnchor,
       compensateDockTranslation: true,
@@ -316,7 +330,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     }
 
     await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
+    if (!mounted || transitionGeneration != _morphTransitionGeneration) return;
     _nowPlayingController.value = 0;
     _openingNowPlaying = false;
     _closingNowPlaying = false;
@@ -646,7 +660,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                             reduceMotion: reduceMotion || _nowPlayingOpen,
                             player: player,
                             artworkBytes: _sharedArtwork,
-                            surfaceIntensity: miniPlayerOpacity,
+                            surfaceIntensity: 1.0,
                             opacity: visible ? miniPlayerOpacity : 0.0,
                             onOpen: _openNowPlaying,
                             onDismiss: player.dismissMiniPlayer,
@@ -852,15 +866,8 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           // The controller is eased for programmatic motion; pointer drags set
           // its value directly, keeping geometry 1:1 with the finger.
           final curvedT = t;
-          final fullScreen = Offset.zero & media.size;
-          final source = originRect ?? Rect.fromLTWH(
-            media.size.width - 78,
-            media.size.height - media.padding.bottom - 74,
-            56,
-            56,
-          );
-          final rect = Rect.lerp(source, fullScreen, curvedT)!;
-          final radius = originRadius * (1.0 - curvedT);
+          final sheetOffset = Offset(0, screenHeight * (1.0 - curvedT));
+          final sheetRadius = 22.0 * (1.0 - curvedT);
           // Keep the player subtree visible throughout the morph. Fading it
           // from zero exposed the empty sheet surface during opening/closing.
           const foregroundOpacity = 1.0;
@@ -937,32 +944,20 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                     ),
                   ),
                 ),
-              Positioned.fromRect(
-                rect: rect,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(radius),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(color: surfaceColor),
-                    child: OverflowBox(
-                      alignment: Alignment.topLeft,
-                      minWidth: media.size.width,
-                      maxWidth: media.size.width,
-                      minHeight: screenHeight,
-                      maxHeight: screenHeight,
+              Positioned.fill(
+                child: Transform.translate(
+                  offset: sheetOffset,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(sheetRadius),
+                    ),
+                    child: ColoredBox(
+                      color: surfaceColor,
                       child: IgnorePointer(
                         ignoring: t < 0.38,
                         child: Opacity(
                           opacity: foregroundOpacity,
-                          child: Transform.scale(
-                            alignment: Alignment.topLeft,
-                            scaleX: (rect.width / media.size.width)
-                                .clamp(0.01, 1.0)
-                                .toDouble(),
-                            scaleY: (rect.height / screenHeight)
-                                .clamp(0.01, 1.0)
-                                .toDouble(),
-                            child: RepaintBoundary(child: screen!),
-                          ),
+                          child: RepaintBoundary(child: screen!),
                         ),
                       ),
                     ),
