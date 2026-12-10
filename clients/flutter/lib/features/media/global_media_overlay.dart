@@ -328,6 +328,9 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     _morphSettleWatchdog?.cancel();
     final transitionGeneration = ++_morphTransitionGeneration;
     _captureNowPlayingOrigin(preferMiniPlayer: _nowPlayingUsesMiniAnchor);
+    // Publish the freshly measured source bounds before the reverse morph
+    // starts; the same rect is then interpolated all the way to the origin.
+    if (mounted) setState(() {});
     _closingNowPlaying = true;
     try {
       await _animateNowPlayingTo(0, velocity: velocity);
