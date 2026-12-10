@@ -3409,14 +3409,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           0.62,
           curve: Curves.easeOutCubic,
         ).transform(progress);
+        final useDarkStatusIcons =
+            progress > 0.85 && _trackPalette.first.computeLuminance() > 0.5;
         // The morph animation object remains attached for the route's entire
         // lifetime. Only use the clipped morph artwork while the controller is
         // actually between its collapsed and fully expanded states.
         return AnnotatedRegion<SystemUiOverlayStyle>(
             value: const SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
-            statusBarIconBrightness: Brightness.light,
-            statusBarBrightness: Brightness.dark,
+            statusBarIconBrightness:
+                useDarkStatusIcons ? Brightness.dark : Brightness.light,
+            statusBarBrightness:
+                useDarkStatusIcons ? Brightness.light : Brightness.dark,
             systemNavigationBarColor: Colors.transparent,
             systemNavigationBarIconBrightness: Brightness.light,
           ),
