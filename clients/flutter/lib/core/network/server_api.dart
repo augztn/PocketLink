@@ -403,7 +403,8 @@ class ServerApi {
         cancelToken: cancelToken,
         connectTimeout: const Duration(seconds: 5),
         receiveTimeout: const Duration(seconds: 5),
-        maxRetries: 0,
+        maxRetries: 1,
+        retryConnectionTimeout: false,
       );
 
   Future<DirectoryListing> listDirectory(
@@ -412,6 +413,7 @@ class ServerApi {
     Duration? connectTimeout,
     Duration? receiveTimeout,
     int? maxRetries,
+    bool retryConnectionTimeout = true,
     bool background = false,
   }) => _cachedGet(
         'files:$path',
@@ -427,6 +429,7 @@ class ServerApi {
                 receiveTimeout: receiveTimeout,
                 extra: {
                   if (maxRetries != null) 'pocketlink.maxRetries': maxRetries,
+                  'pocketlink.retryConnectionTimeout': retryConnectionTimeout,
                   if (background) 'pocketlink.priority': 'background',
                 },
               ),
@@ -832,28 +835,8 @@ class ServerApi {
         message: 'Storage-volume request cancelled before dispatch.',
       );
     }
-    if (forceRefresh) {
-      if (cancelToken == null) return refreshStorageVolumes();
-      final response = await _dio.get<Map<String, dynamic>>(
-        '/api/storage/volumes',
-        cancelToken: cancelToken,
-      );
-      final volumes = (response.data?['items'] as List<dynamic>? ?? const [])
-          .map((item) => StorageVolume.fromJson(item as Map<String, dynamic>))
-          .toList(growable: false);
-      if (!(cancelToken.isCancelled)) {
-        _rememberStorageVolumes(volumes);
-        _volumesCache = _CacheEntry(
-          volumes,
-          DateTime.now().add(_directoryCacheTtl),
-        );
-      }
-      return volumes;
-    }
-    final cached = _volumesCache;
-    if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
-      return cached.value;
-    }
+    if (forceRefresh && cancelToken == null) return refreshStorageVolumes();
+
     // A screen-owned token must own the actual request; sharing a future would
     // let navigation cancel neither its queued slot nor its in-flight socket.
     if (cancelToken != null) {
@@ -872,6 +855,11 @@ class ServerApi {
         );
       }
       return volumes;
+    }
+
+    final cached = _volumesCache;
+    if (cached != null && cached.expiresAt.isAfter(DateTime.now())) {
+      return cached.value;
     }
     final existing = _volumesRequest;
     if (existing != null) return existing;
