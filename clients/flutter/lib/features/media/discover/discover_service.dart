@@ -104,7 +104,8 @@ class DiscoverService {
       }
       final playableItemCount = feed.shelves.fold<int>(
         0,
-        (sum, shelf) => sum + shelf.items.where((item) => item.isPlayableTrack).length,
+        (sum, shelf) =>
+            sum + shelf.items.where((item) => item.isPlayableTrack).length,
       );
       stopwatch.stop();
       AppLogger.event(
