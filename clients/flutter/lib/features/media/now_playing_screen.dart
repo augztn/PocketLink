@@ -96,6 +96,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   Set<String> _favorites = <String>{};
   double _trackSwipeDistance = 0;
   bool _trackSwipeActive = false;
+  bool _verticalDismissGestureActive = false;
   bool _carouselSkipInFlight = false;
   final List<int> _queuedCarouselSkips = <int>[];
   Completer<void>? _carouselTrackChangeCompleter;
@@ -3433,7 +3434,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   behavior: HitTestBehavior.translucent,
                   onHorizontalDragStart: AppSettings.instance.enableNowPlayingGestures
                       ? (_) {
-                          if (_carouselSkipInFlight) return;
+                          if (_carouselSkipInFlight || _verticalDismissGestureActive) return;
                           final currentOffset = _carouselSettleController.value;
                           _carouselSettleController.stop();
                           setState(() {
@@ -3444,7 +3445,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       : null,
                   onHorizontalDragUpdate: AppSettings.instance.enableNowPlayingGestures
                       ? (details) {
-                          if (_carouselSkipInFlight || !_trackSwipeActive) return;
+                          if (_carouselSkipInFlight || !_trackSwipeActive || _verticalDismissGestureActive) return;
                           setState(() {
                             _trackSwipeDistance = (_trackSwipeDistance +
                                     (details.primaryDelta ?? 0))
@@ -3458,7 +3459,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       : null,
                   onHorizontalDragEnd: AppSettings.instance.enableNowPlayingGestures
                       ? (details) {
-                          if (_carouselSkipInFlight || !_trackSwipeActive) return;
+                          if (_carouselSkipInFlight || !_trackSwipeActive || _verticalDismissGestureActive) return;
                           final distance = _trackSwipeDistance;
                           final velocity = details.primaryVelocity ?? 0;
                           final index = _carouselIndex;
@@ -3482,7 +3483,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       : null,
                   onHorizontalDragCancel: AppSettings.instance.enableNowPlayingGestures
                       ? () {
-                          if (!_carouselSkipInFlight && _trackSwipeActive) {
+                          if (!_carouselSkipInFlight && _trackSwipeActive && !_verticalDismissGestureActive) {
                             unawaited(_settleCarousel());
                           }
                         }
