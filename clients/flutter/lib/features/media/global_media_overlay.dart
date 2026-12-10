@@ -43,6 +43,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   Map<String, Rect> _miniElementOrigins = const <String, Rect>{};
   bool _nowPlayingUsesMiniAnchor = true;
   int _morphTransitionGeneration = 0;
+  Timer? _morphSettleWatchdog;
   final ValueNotifier<Uint8List?> _sharedArtwork = ValueNotifier(null);
   final GlobalKey<_NowPlayingMorphOverlayState> _nowPlayingMorphKey =
       GlobalKey<_NowPlayingMorphOverlayState>();
@@ -101,6 +102,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     WidgetsBinding.instance.removeObserver(this);
     _player.removeListener(_onPlayerChanged);
     NowPlayingOverlayController.unregister();
+    _morphSettleWatchdog?.cancel();
     _nowPlayingController.stop();
     _sharedArtwork.dispose();
     _nowPlayingController.dispose();
@@ -353,6 +355,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   }
 
   void _onNowPlayingDragStart() {
+    _morphSettleWatchdog?.cancel();
     if (!_nowPlayingOpen) return;
     _captureNowPlayingOrigin(preferMiniPlayer: _nowPlayingUsesMiniAnchor);
   }
@@ -383,14 +386,29 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       progress: _nowPlayingController.value,
       downwardVelocity: velocity,
     );
+    _verticalDismissGestureActiveReset();
     if (collapse) {
       unawaited(_closeNowPlaying(velocity: -velocity / extent));
-    } else {
-      unawaited(_animateNowPlayingTo(
-        1,
-        velocity: -velocity / extent,
-      ));
+      return;
     }
+    unawaited(_animateNowPlayingTo(1, velocity: -velocity / extent));
+    // Recover if an interrupted recognizer leaves the controller idle between
+    // endpoints. A genuine new pointer cancels this one-shot watchdog.
+    _morphSettleWatchdog?.cancel();
+    _morphSettleWatchdog = Timer(const Duration(milliseconds: 700), () {
+      if (!mounted || !_nowPlayingOpen || _closingNowPlaying ||
+          _nowPlayingController.isAnimating) return;
+      final progress = _nowPlayingController.value;
+      if (progress > 0.001 && progress < 0.999) {
+        unawaited(_animateNowPlayingTo(1));
+      }
+    });
+  }
+
+  void _verticalDismissGestureActiveReset() {
+    // The screen's pointer arbiter owns axis state; this clears only overlay
+    // transition recovery state when the gesture has completed.
+    _morphSettleWatchdog?.cancel();
   }
 
   @override
@@ -873,7 +891,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                   ),
                 ),
               ),
-              if (movingArtworkRect != null && t < 1)
+              if (movingArtworkRect != null && t > 0.001 && t < 0.999)
                 ValueListenableBuilder<Uint8List?>(
                   valueListenable: sharedArtwork,
                   builder: (context, bytes, _) => Positioned.fromRect(
@@ -917,7 +935,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                   ),
                 ),
               ),
-              if (miniElementOrigins.isNotEmpty && t < 1)
+              if (miniElementOrigins.isNotEmpty && t > 0.001 && t < 0.999)
                 Positioned.fill(
                   child: _MorphingMiniPlayerElements(
                     progress: t,
