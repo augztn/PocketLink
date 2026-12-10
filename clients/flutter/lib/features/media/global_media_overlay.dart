@@ -218,6 +218,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   }
 
   Future<void> _openNowPlaying() async {
+    _morphSettleWatchdog?.cancel();
     if (_openingNowPlaying ||
         (_nowPlayingOpen && !_closingNowPlaying) ||
         (!_nowPlayingOpen && _nowPlayingController.value > 0.001)) return;
@@ -281,6 +282,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   Future<void> _closeNowPlaying({double velocity = 0}) async {
     if (!_nowPlayingOpen || _closingNowPlaying) return;
+    _morphSettleWatchdog?.cancel();
     final transitionGeneration = ++_morphTransitionGeneration;
     _captureNowPlayingOrigin(preferMiniPlayer: _nowPlayingUsesMiniAnchor);
     _closingNowPlaying = true;
@@ -386,7 +388,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       progress: _nowPlayingController.value,
       downwardVelocity: velocity,
     );
-    _verticalDismissGestureActiveReset();
+    _morphSettleWatchdog?.cancel();
     if (collapse) {
       unawaited(_closeNowPlaying(velocity: -velocity / extent));
       return;
@@ -403,12 +405,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
         unawaited(_animateNowPlayingTo(1));
       }
     });
-  }
-
-  void _verticalDismissGestureActiveReset() {
-    // The screen's pointer arbiter owns axis state; this clears only overlay
-    // transition recovery state when the gesture has completed.
-    _morphSettleWatchdog?.cancel();
   }
 
   @override
