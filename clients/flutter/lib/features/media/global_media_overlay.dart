@@ -704,32 +704,28 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
               if (player.isMusic && player.isActive && player.queue.isNotEmpty)
                 Positioned.fill(
                   key: const ValueKey<String>('global-now-playing-overlay'),
-                  child: AnimatedBuilder(
-                    animation: _nowPlayingController,
-                    child: RepaintBoundary(
-                      child: _NowPlayingMorphOverlay(
-                        key: _nowPlayingMorphKey,
-                        animation: _nowPlayingController,
-                        media: media,
-                        onArtworkChanged: _publishSharedArtwork,
-                        player: player,
-                        api: player.api,
-                        onDismiss: () => _closeNowPlaying(),
-                        miniArtworkRect: _miniArtworkOriginRect,
-                        sourceRect: _nowPlayingSourceRect,
-                        sourceRadius: _nowPlayingSourceRadius,
-                        miniElementOrigins: _miniElementOrigins,
-                        sharedArtwork: _sharedArtwork,
-                        onDragStart: _onNowPlayingDragStart,
-                        onDragUpdate: _updateNowPlayingDrag,
-                        onDragEnd: _endNowPlayingDrag,
-                      ),
-                    ),
-                    builder: (context, child) => Offstage(
-                      offstage: !_nowPlayingOpen,
-                      child: TickerMode(
-                        enabled: _nowPlayingOpen && _nowPlayingController.value > 0.01,
-                        child: child!,
+                  child: Offstage(
+                    offstage: !_nowPlayingOpen,
+                    child: TickerMode(
+                      enabled: _nowPlayingOpen,
+                      child: RepaintBoundary(
+                        child: _NowPlayingMorphOverlay(
+                          key: _nowPlayingMorphKey,
+                          animation: _nowPlayingController,
+                          media: media,
+                          onArtworkChanged: _publishSharedArtwork,
+                          player: player,
+                          api: player.api,
+                          onDismiss: () => _closeNowPlaying(),
+                          miniArtworkRect: _miniArtworkOriginRect,
+                          sourceRect: _nowPlayingSourceRect,
+                          sourceRadius: _nowPlayingSourceRadius,
+                          miniElementOrigins: _miniElementOrigins,
+                          sharedArtwork: _sharedArtwork,
+                          onDragStart: _onNowPlayingDragStart,
+                          onDragUpdate: _updateNowPlayingDrag,
+                          onDragEnd: _endNowPlayingDrag,
+                        ),
                       ),
                     ),
                   ),
