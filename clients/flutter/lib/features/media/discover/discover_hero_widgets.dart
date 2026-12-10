@@ -274,11 +274,42 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   int _wheelIndex = 0;
   bool _rolling = false;
   DiscoverTrack? _landed;
+  int _precacheGeneration = 0;
+
+  List<DiscoverTrack> get _reelTracks {
+    final source = widget.tracks;
+    if (source.length <= 8) return source;
+    return List<DiscoverTrack>.generate(
+      8,
+      (index) => source[(index * source.length) ~/ 8],
+      growable: false,
+    );
+  }
+
+  void _precacheReelArtwork() {
+    final generation = ++_precacheGeneration;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || generation != _precacheGeneration) return;
+      for (final track in _reelTracks) {
+        final rawUrl = track.thumbnailUrl.trim();
+        if (rawUrl.isEmpty) continue;
+        final url = DiscoverThumbnailCache.urlForSize(rawUrl, 544);
+        final bytes = await DiscoverThumbnailCache.load(url);
+        if (!mounted || generation != _precacheGeneration) return;
+        if (bytes == null || bytes.isEmpty) continue;
+        await precacheImage(
+          ResizeImage.resizeIfNeeded(544, 544, MemoryImage(bytes)),
+          context,
+        );
+      }
+    });
+  }
 
   @override
   void initState() {
     super.initState();
     _wheelController = FixedExtentScrollController();
+    _precacheReelArtwork();
   }
 
   @override
@@ -288,11 +319,14 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
         widget.tracks.isNotEmpty &&
         oldWidget.tracks.first.videoId != widget.tracks.first.videoId) {
       _landed = null;
+      _wheelIndex = 0;
+      _precacheReelArtwork();
     }
   }
 
   @override
   void dispose() {
+    _precacheGeneration++;
     if (_rolling) widget.onRollingChanged(false);
     _wheelController.dispose();
     super.dispose();
@@ -300,7 +334,8 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
 
 
   Future<void> _roll() async {
-    if (_rolling || widget.tracks.isEmpty) return;
+    final tracks = _reelTracks;
+    if (_rolling || tracks.isEmpty) return;
     setState(() {
       _rolling = true;
       _landed = null;
@@ -308,7 +343,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
     widget.onRollingChanged(true);
     final current = _wheelController.hasClients ? _wheelController.selectedItem : _wheelIndex;
     final target = current + 12 + _random.nextInt(5);
-    final selected = widget.tracks[target % widget.tracks.length];
+    final selected = tracks[target % tracks.length];
     try {
       await _wheelController.animateToItem(
         target,
@@ -336,7 +371,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
 
   @override
   Widget build(BuildContext context) {
-    final tracks = widget.tracks;
+    final tracks = _reelTracks;
     if (tracks.isEmpty) return const SizedBox.shrink();
     final active = _landed ?? tracks[_wheelIndex % tracks.length];
     final screenWidth = MediaQuery.sizeOf(context).width;
