@@ -27,11 +27,11 @@ class NowPlayingScrollDismissDetector extends StatefulWidget {
 
 class _NowPlayingScrollDismissDetectorState
     extends State<NowPlayingScrollDismissDetector> {
-  // Wait for a clear 16 px directional movement before treating the pointer
+  // Wait for a initial 8 px directional movement before treating the pointer
   // as a dismissal drag. This observes direction without stealing the
   // gesture arena from the nested scrollable.
-  static const double _directionLockDistance = 10;
-  static const double _minimumDismissVelocity = 350;
+  static const double _directionLockDistance = 8;
+  static const double _minimumDismissVelocity = 220;
 
   int? _activePointer;
   double _scrollOffset = 0;
@@ -83,7 +83,7 @@ class _NowPlayingScrollDismissDetectorState
 
     final total = position - start;
     if (_axisLock == 0 && total.distance >= _directionLockDistance) {
-      _axisLock = total.dx.abs() > total.dy.abs() ? 1 : 2;
+      _axisLock = total.dy.abs() >= total.dx.abs() * 0.85 ? 2 : 1;
     }
     if (_axisLock == 2 && total.dy > 0 && !_dismissDragStarted) {
       _dismissDragStarted = true;
@@ -111,7 +111,7 @@ class _NowPlayingScrollDismissDetectorState
     final velocity = tracker.getVelocity().pixelsPerSecond.dy;
 
     if (_axisLock == 0 && total.distance >= _directionLockDistance) {
-      _axisLock = total.dx.abs() > total.dy.abs() ? 1 : 2;
+      _axisLock = total.dy.abs() >= total.dx.abs() * 0.85 ? 2 : 1;
     }
     if (!_dismissDragStarted &&
         _axisLock == 2 &&
