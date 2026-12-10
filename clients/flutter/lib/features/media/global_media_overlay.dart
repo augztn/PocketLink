@@ -913,8 +913,10 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
               );
           final morphRect = Rect.lerp(originRect, fullScreenRect, curvedT)!;
           final morphRadius = widget.sourceRadius * (1.0 - curvedT);
-          final miniControlsOpacity =
-              (1.0 - curvedT / 0.42).clamp(0.0, 1.0).toDouble();
+          // The card surface takes over as the static pill fades, so the
+          // source never exposes a blank or transparent frame.
+          final miniPlayerSurfaceOpacity =
+              (curvedT / 0.18).clamp(0.0, 1.0).toDouble();
           final fullControlsOpacity =
               ((curvedT - 0.35) / 0.55).clamp(0.0, 1.0).toDouble();
           final contentScale = 0.94 + 0.06 * curvedT;
@@ -973,7 +975,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                     children: [
                       Positioned.fill(
                         child: Opacity(
-                          opacity: 1.0 - miniControlsOpacity,
+                          opacity: miniPlayerSurfaceOpacity,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
