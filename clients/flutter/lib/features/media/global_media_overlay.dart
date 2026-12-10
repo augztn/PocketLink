@@ -503,6 +503,33 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
           final media = MediaQuery.of(context);
           final reduceMotion = media.disableAnimations;
           final bottomInset = media.padding.bottom;
+          final miniPlayerLeft = compactDiscoverControls ? 14.0 : 0.0;
+          final miniPlayerRight = compactDiscoverControls ? 88.0 : 0.0;
+          final miniPlayerBottom = bottomInset +
+              (onDashboard && !compactDiscoverControls
+                  ? _homeDockHeight + 8
+                  : 10);
+          // Reparent the actual mini-player widget into the morphing clip while
+          // expanded. Its GlobalKeys move with it, so the pill is never a
+          // second surface fading underneath a separate sheet.
+          final morphMiniPlayer =
+              shouldRenderMiniPlayer && _nowPlayingOpen
+                  ? _GlobalMiniPlayerBar(
+                      compact: compactDiscoverControls,
+                      visible: true,
+                      hasFloatingNavBar: onDashboard,
+                      reduceMotion: true,
+                      player: player,
+                      artworkBytes: _sharedArtwork,
+                      surfaceIntensity: 1.0,
+                      opacity: 1.0,
+                      onOpen: _openNowPlaying,
+                      onDismiss: player.dismissMiniPlayer,
+                      onExpandDragStart: _onMiniPlayerDragStart,
+                      onExpandDragUpdate: _updateMiniPlayerDrag,
+                      onExpandDragEnd: _endMiniPlayerDrag,
+                    )
+                  : null;
 
           // Keep the navigator at full height. Every route reads the same
           // measured header and mounted-overlay geometry from this scope.
@@ -652,12 +679,11 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                         PocketLinkNavigation.onDashboardMusicPressed?.call(),
                   ),
                 ),
-              if (shouldRenderMiniPlayer)
+              if (shouldRenderMiniPlayer && !_nowPlayingOpen)
                 Positioned(
-                  left: compactDiscoverControls ? 14 : 0,
-                  right: compactDiscoverControls ? 88 : 0,
-                  bottom: bottomInset +
-                      (onDashboard && !compactDiscoverControls ? _homeDockHeight + 8 : 10),
+                  left: miniPlayerLeft,
+                  right: miniPlayerRight,
+                  bottom: miniPlayerBottom,
                   child: AnimatedBuilder(
                     animation: _nowPlayingController,
                     builder: (context, _) {
@@ -718,6 +744,10 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                           api: player.api,
                           onDismiss: () => _closeNowPlaying(),
                           miniArtworkRect: _miniArtworkOriginRect,
+                          miniPlayerLayer: morphMiniPlayer,
+                          miniPlayerLeft: miniPlayerLeft,
+                          miniPlayerRight: miniPlayerRight,
+                          miniPlayerBottom: miniPlayerBottom,
                           sourceRect: _nowPlayingSourceRect,
                           sourceRadius: _nowPlayingSourceRadius,
                           miniElementOrigins: _miniElementOrigins,
@@ -749,6 +779,10 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
     required this.api,
     required this.onDismiss,
     required this.miniArtworkRect,
+    required this.miniPlayerLayer,
+    required this.miniPlayerLeft,
+    required this.miniPlayerRight,
+    required this.miniPlayerBottom,
     required this.sourceRect,
     required this.sourceRadius,
     required this.miniElementOrigins,
@@ -765,6 +799,10 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
   final ServerApi? api;
   final VoidCallback onDismiss;
   final Rect? miniArtworkRect;
+  final Widget? miniPlayerLayer;
+  final double miniPlayerLeft;
+  final double miniPlayerRight;
+  final double miniPlayerBottom;
   final Rect? sourceRect;
   final double sourceRadius;
   final Map<String, Rect> miniElementOrigins;
@@ -868,6 +906,10 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
     final api = widget.api;
     final onDismiss = widget.onDismiss;
     final miniArtworkRect = widget.miniArtworkRect;
+    final miniPlayerLayer = widget.miniPlayerLayer;
+    final miniPlayerLeft = widget.miniPlayerLeft;
+    final miniPlayerRight = widget.miniPlayerRight;
+    final miniPlayerBottom = widget.miniPlayerBottom;
     final miniElementOrigins = widget.miniElementOrigins;
     final sharedArtwork = widget.sharedArtwork;
     final onDragStart = widget.onDragStart;
@@ -984,6 +1026,29 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                           ),
                         ),
                       ),
+                      if (miniPlayerLayer != null)
+                        Positioned(
+                          left: -morphRect.left,
+                          top: -morphRect.top,
+                          width: media.size.width,
+                          height: media.size.height,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned(
+                                left: miniPlayerLeft,
+                                right: miniPlayerRight,
+                                bottom: miniPlayerBottom,
+                                child: Opacity(
+                                  opacity: (1.0 - curvedT / 0.18)
+                                      .clamp(0.0, 1.0)
+                                      .toDouble(),
+                                  child: miniPlayerLayer,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       if (movingArtworkRect != null)
                         Positioned(
                           left: -morphRect.left,
