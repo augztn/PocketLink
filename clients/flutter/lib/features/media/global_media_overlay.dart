@@ -874,7 +874,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
     final onDragStart = widget.onDragStart;
     final onDragUpdate = widget.onDragUpdate;
     final onDragEnd = widget.onDragEnd;
-    final screenHeight = media.size.height;
     return MediaQuery(
       data: media,
       child: AnimatedBuilder(
@@ -1059,18 +1058,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
       ),
     );
   }
-}
-
-Rect _morphArtworkRect(Rect source, Rect target, double progress) {
-  // Mochy's cover travels toward its destination before it grows, avoiding a
-  // thumbnail that balloons while it is still crossing the screen.
-  final travel = 1 - math.pow(1 - progress, 2).toDouble();
-  final rawGrowth = ((progress - 0.7) / 0.3).clamp(0.0, 1.0).toDouble();
-  final growth = rawGrowth * rawGrowth * (3 - 2 * rawGrowth);
-  final center = Offset.lerp(source.center, target.center, travel)!;
-  final width = source.width + (target.width - source.width) * growth;
-  final height = source.height + (target.height - source.height) * growth;
-  return Rect.fromCenter(center: center, width: width, height: height);
 }
 
 /// Moves the mini-player's text and transport controls into their expanded
