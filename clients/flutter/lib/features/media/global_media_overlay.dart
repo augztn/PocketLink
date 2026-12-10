@@ -1046,11 +1046,14 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                                 left: miniPlayerLeft,
                                 right: miniPlayerRight,
                                 bottom: miniPlayerBottom,
-                                child: Opacity(
-                                  opacity: (1.0 - curvedT / 0.18)
-                                      .clamp(0.0, 1.0)
-                                      .toDouble(),
-                                  child: miniPlayerLayer,
+                                child: IgnorePointer(
+                                  ignoring: curvedT > 0.18,
+                                  child: Opacity(
+                                    opacity: (1.0 - curvedT / 0.18)
+                                        .clamp(0.0, 1.0)
+                                        .toDouble(),
+                                    child: miniPlayerLayer,
+                                  ),
                                 ),
                               ),
                             ],
@@ -1093,7 +1096,8 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                         width: media.size.width,
                         height: media.size.height,
                         child: IgnorePointer(
-                          ignoring: curvedT < 0.35,
+                          ignoring:
+                              curvedT < (miniPlayerLayer != null ? 0.18 : 0.05),
                           child: Opacity(
                             opacity: fullControlsOpacity,
                             child: Transform.scale(
