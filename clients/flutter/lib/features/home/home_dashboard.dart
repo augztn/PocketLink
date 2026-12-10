@@ -984,37 +984,29 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
 
   Future<void> _refreshVolumesAndRecentFiles(int generation) async {
     if (!mounted || !widget.isActive) return;
-    List<StorageVolume> volumes;
-    try {
-      volumes = await widget.api.listStorageVolumes();
-      if (!mounted || generation != _refreshGeneration || !widget.isActive) {
-        return;
-      }
-      setState(() {
-        _volumes = volumes;
-        _volumeError = null;
-      });
-    } catch (_) {
-      if (!mounted || generation != _refreshGeneration || !widget.isActive) {
-        return;
-      }
-      setState(() {
-        _volumes = const [];
-        _recentFiles = const [];
-        _volumeError = 'Could not load mounted storage from the host.';
-        _recentFilesError = 'Could not load recent files from the host.';
-      });
-      return;
-    }
-
-    _recentFilesToken?.cancel('Superseded dashboard recent-file scan');
+    _recentFilesToken?.cancel('Superseded dashboard storage refresh');
     final requestToken = CancelToken();
     _recentFilesToken = requestToken;
     try {
-      final recentFiles = await widget.api.listRecentFiles(
-        volumes: volumes,
-        cancelToken: requestToken,
-      );
+      List<StorageVolume> volumes;
+      try {
+        volumes = await widget.api.listStorageVolumes(
+          cancelToken: requestToken,
+        );
+      } catch (_) {
+        if (mounted &&
+            generation == _refreshGeneration &&
+            widget.isActive &&
+            !requestToken.isCancelled) {
+          setState(() {
+            _volumes = const [];
+            _recentFiles = const [];
+            _volumeError = 'Could not load mounted storage from the host.';
+            _recentFilesError = 'Could not load recent files from the host.';
+          });
+        }
+        return;
+      }
       if (!mounted ||
           generation != _refreshGeneration ||
           !widget.isActive ||
@@ -1022,18 +1014,35 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
         return;
       }
       setState(() {
-        _recentFiles = recentFiles;
-        _recentFilesError = null;
+        _volumes = volumes;
+        _volumeError = null;
       });
-    } catch (_) {
-      if (mounted &&
-          generation == _refreshGeneration &&
-          widget.isActive &&
-          !requestToken.isCancelled) {
+
+      try {
+        final recentFiles = await widget.api.listRecentFiles(
+          volumes: volumes,
+          cancelToken: requestToken,
+        );
+        if (!mounted ||
+            generation != _refreshGeneration ||
+            !widget.isActive ||
+            requestToken.isCancelled) {
+          return;
+        }
         setState(() {
-          _recentFiles = const [];
-          _recentFilesError = 'Could not load recent files from the host.';
+          _recentFiles = recentFiles;
+          _recentFilesError = null;
         });
+      } catch (_) {
+        if (mounted &&
+            generation == _refreshGeneration &&
+            widget.isActive &&
+            !requestToken.isCancelled) {
+          setState(() {
+            _recentFiles = const [];
+            _recentFilesError = 'Could not load recent files from the host.';
+          });
+        }
       }
     } finally {
       if (identical(_recentFilesToken, requestToken)) {
