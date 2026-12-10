@@ -278,12 +278,22 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
 
   List<DiscoverTrack> get _reelTracks {
     final source = widget.tracks;
-    if (source.length <= 8) return source;
-    return List<DiscoverTrack>.generate(
-      8,
-      (index) => source[(index * source.length) ~/ 8],
-      growable: false,
-    );
+    final candidates = source.length <= 8
+        ? source.toList()
+        : List<DiscoverTrack>.generate(
+            8,
+            (index) => source[(index * source.length) ~/ 8],
+          );
+    final landed = _landed;
+    if (landed != null &&
+        !candidates.any((track) => track.videoId == landed.videoId)) {
+      if (candidates.length == 8) {
+        candidates[7] = landed;
+      } else {
+        candidates.insert(0, landed);
+      }
+    }
+    return candidates;
   }
 
   void _precacheReelArtwork() {
