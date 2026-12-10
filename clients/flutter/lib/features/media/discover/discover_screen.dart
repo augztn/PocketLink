@@ -1382,9 +1382,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             ? DiscoverThumbnail(
                 url: DiscoverThumbnailCache.urlForSize(
                   track.thumbnailUrl,
-                  size <= 60 ? 160 : 544,
+                  size <= 60 ? 160 : 320,
                 ),
-                cacheWidth: size <= 60 ? 160 : 544,
+                cacheWidth: size <= 60 ? 160 : 320,
                 fit: fit,
                 fallback: placeholder,
                 errorFallback: _artFallback(size),
