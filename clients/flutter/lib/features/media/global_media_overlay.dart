@@ -986,8 +986,10 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
             Color.lerp(palette[2], palette[1], 0.24)!,
             Color.lerp(palette[2], palette[1], 0.38)!,
           ];
-          final expandedArtHeight =
-              _heroArtworkRect?.height ?? media.size.height * 0.56;
+          final expandedArtHeight = (_heroArtworkRect?.height ??
+                  media.size.height * 0.56)
+              .clamp(1.0, media.size.height)
+              .toDouble();
           // Stretch directly toward the edge-to-edge hero bounds. Do not use
           // the centered square artwork-card measurement as the morph target.
           final heroArtworkRect = Rect.fromLTWH(
