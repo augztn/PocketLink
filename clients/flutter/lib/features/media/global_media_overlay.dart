@@ -1124,7 +1124,15 @@ class _MorphingMiniPlayerElementsState
       final measured = <String, Rect>{};
       void measure(String id, GlobalKey key) {
         final rect = PocketLinkNavigation.resolveMediaRect(key);
-        if (rect != null) measured[id] = rect;
+        if (rect == null) return;
+        final progress = widget.progress.clamp(0.0, 1.0).toDouble();
+        final scale = 0.94 + 0.06 * progress;
+        measured[id] = Rect.fromLTRB(
+          rect.left / scale,
+          rect.top / scale,
+          rect.right / scale,
+          rect.bottom / scale,
+        );
       }
 
       measure('title', PocketLinkNavigation.nowPlayingTitleKey);
@@ -1153,8 +1161,17 @@ class _MorphingMiniPlayerElementsState
     super.dispose();
   }
 
-  double get _opacity =>
-      (1.0 - progress / 0.42).clamp(0.0, 1.0).toDouble();
+  double get _opacity {
+    // The static mini-player fades out first; these measured elements take
+    // over as they leave the pill, then crossfade into the expanded controls.
+    final arrival = (progress / 0.18).clamp(0.0, 1.0).toDouble();
+    final handoff = const Interval(
+      0.22,
+      0.62,
+      curve: Curves.easeOutCubic,
+    ).transform(progress.clamp(0.0, 1.0));
+    return arrival * (1.0 - handoff);
+  }
 
   Rect? _textSource() {
     final title = sourceRects['title'];
