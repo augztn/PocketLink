@@ -834,7 +834,13 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           // caused a bright color flash during the mini-player expansion.
           const surfaceColor = Color(0xFF17181B);
 
-          final heroArtworkRect = _heroArtworkRect ?? Rect.fromLTWH(
+          // The target is expressed in the final, untranslated sheet
+          // coordinates; the measured render box follows the sheet while it
+          // moves, so remove that transient translation before interpolating.
+          final heroArtworkRect = _heroArtworkRect?.shift(
+                Offset(0, -sheetOffset.dy),
+              ) ??
+              Rect.fromLTWH(
                 0,
                 0,
                 media.size.width,
