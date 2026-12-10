@@ -274,9 +274,11 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   int _wheelIndex = 0;
   bool _rolling = false;
   DiscoverTrack? _landed;
+  List<DiscoverTrack> _rollingCandidates = const <DiscoverTrack>[];
   int _precacheGeneration = 0;
 
   List<DiscoverTrack> get _reelTracks {
+    if (_rolling && _rollingCandidates.isNotEmpty) return _rollingCandidates;
     final source = widget.tracks;
     final candidates = source.length <= 8
         ? source.toList()
@@ -296,30 +298,29 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
     return candidates;
   }
 
-  void _precacheReelArtwork() {
+  Future<void> _precacheReelArtwork({List<DiscoverTrack>? tracks}) async {
     final generation = ++_precacheGeneration;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || generation != _precacheGeneration) return;
+    for (final track in tracks ?? _reelTracks) {
+      final rawUrl = track.thumbnailUrl.trim();
+      if (rawUrl.isEmpty) continue;
+      final url = DiscoverThumbnailCache.urlForSize(rawUrl, 544);
+      final bytes = await DiscoverThumbnailCache.load(url);
       if (!mounted || generation != _precacheGeneration) return;
-      for (final track in _reelTracks) {
-        final rawUrl = track.thumbnailUrl.trim();
-        if (rawUrl.isEmpty) continue;
-        final url = DiscoverThumbnailCache.urlForSize(rawUrl, 544);
-        final bytes = await DiscoverThumbnailCache.load(url);
-        if (!mounted || generation != _precacheGeneration) return;
-        if (bytes == null || bytes.isEmpty) continue;
-        await precacheImage(
-          ResizeImage.resizeIfNeeded(544, 544, MemoryImage(bytes)),
-          context,
-        );
-      }
-    });
+      if (bytes == null || bytes.isEmpty) continue;
+      await precacheImage(
+        ResizeImage.resizeIfNeeded(544, 544, MemoryImage(bytes)),
+        context,
+      );
+    }
   }
 
   @override
   void initState() {
     super.initState();
     _wheelController = FixedExtentScrollController();
-    _precacheReelArtwork();
+    unawaited(_precacheReelArtwork());
   }
 
   @override
@@ -336,7 +337,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
       );
       _landed = nextIndex < 0 ? null : _reelTracks[nextIndex];
       _wheelIndex = nextIndex < 0 ? 0 : nextIndex;
-      _precacheReelArtwork();
+      unawaited(_precacheReelArtwork());
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _wheelController.hasClients) {
           _wheelController.jumpToItem(_wheelIndex);
@@ -357,16 +358,23 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   Future<void> _roll() async {
     final tracks = _reelTracks;
     if (_rolling || tracks.isEmpty) return;
+    final shuffled = List<DiscoverTrack>.of(widget.tracks)..shuffle(_random);
+    final candidates = shuffled.take(8).toList(growable: false);
     setState(() {
       _rolling = true;
       _landed = null;
     });
     widget.onRollingChanged(true);
+    await _precacheReelArtwork(tracks: candidates);
+    if (!mounted) return;
+    setState(() => _rollingCandidates = candidates);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     final current = _wheelController.hasClients
         ? _wheelController.selectedItem
         : _wheelIndex;
     final target = current + 12 + _random.nextInt(5);
-    final selected = tracks[target % tracks.length];
+    final selected = candidates[target % candidates.length];
     try {
       await _wheelController.animateToItem(
         target,
@@ -382,12 +390,16 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
     // Reconcile the controller and the displayed landing item explicitly.
     // onSelectedItemChanged can arrive during the settle animation; the final
     // selected track must remain the exact item passed to playback.
-    _wheelIndex = target;
-    _wheelController.jumpToItem(target);
     setState(() {
       _rolling = false;
       _landed = selected;
+      _rollingCandidates = const <DiscoverTrack>[];
+      _wheelIndex = _reelTracks.indexWhere(
+        (track) => track.videoId == selected.videoId,
+      );
+      if (_wheelIndex < 0) _wheelIndex = 0;
     });
+    _wheelController.jumpToItem(_wheelIndex);
     widget.onRollingChanged(false);
     await widget.onPlay(selected);
   }
