@@ -60,7 +60,9 @@ int _countPlayableDiscoverTracks(
       if (track.videoId.isNotEmpty) track.videoId,
   };
   for (final shelf in shelves) {
-    ids.addAll(shelf.tracks.map((track) => track.videoId).where((id) => id.isNotEmpty));
+    ids.addAll(
+      shelf.tracks.map((track) => track.videoId).where((id) => id.isNotEmpty),
+    );
     ids.addAll(shelf.items
         .where((item) => item.isPlayableTrack)
         .map((item) => item.videoId));
