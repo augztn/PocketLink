@@ -470,7 +470,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     AppLogger.event('screen.closed', category: 'screen', component: 'discover',
       fields: {
         'loading': _loading,
-        'track_count': _countPlayableDiscoverTracks(_homeShelves, fallback: _tracks),
+        'track_count': _countPlayableDiscoverTracks(
+          _homeShelves,
+          fallback: _tracks,
+        ),
         'playable_item_count': _countPlayableDiscoverItems(_homeShelves),
         'item_count': _homeShelves.fold<int>(0, (sum, shelf) => sum + shelf.items.length),
         'shelf_count': _homeShelves.length,
