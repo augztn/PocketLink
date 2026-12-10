@@ -39,10 +39,8 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   bool _openingNowPlaying = false;
   bool _nowPlayingOpen = false;
   bool _closingNowPlaying = false;
-  Rect? _nowPlayingOriginRect;
   Rect? _miniArtworkOriginRect;
   Map<String, Rect> _miniElementOrigins = const <String, Rect>{};
-  double _nowPlayingOriginRadius = 20;
   bool _nowPlayingUsesMiniAnchor = true;
   int _morphTransitionGeneration = 0;
   final ValueNotifier<Uint8List?> _sharedArtwork = ValueNotifier(null);
@@ -204,11 +202,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     final dockProgress = (_nowPlayingController.value / 0.42)
         .clamp(0.0, 1.0)
         .toDouble();
-    _nowPlayingOriginRect = measured == null
-        ? fallback
-        : (!useMini && compensateDockTranslation
-            ? measured.shift(Offset(0, -(82.0 + safeBottom) * dockProgress))
-            : measured);
     _nowPlayingUsesMiniAnchor = useMini;
     _miniArtworkOriginRect = useMini
         ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniArtworkKey)
@@ -231,8 +224,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       if (miniPlayRect != null) 'play': miniPlayRect,
       if (miniNextRect != null) 'next': miniNextRect,
     };
-    _nowPlayingOriginRadius =
-        useMini ? 20 : _nowPlayingOriginRect!.shortestSide / 2;
   }
 
   void _prepareNowPlaying({bool fromMiniPlayer = false}) {
@@ -334,7 +325,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     _nowPlayingController.value = 0;
     _openingNowPlaying = false;
     _closingNowPlaying = false;
-    _nowPlayingOriginRect = null;
     _miniArtworkOriginRect = null;
     _miniElementOrigins = const <String, Rect>{};
     setState(() => _nowPlayingOpen = false);
@@ -690,8 +680,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                         player: player,
                         api: player.api,
                         onDismiss: () => _closeNowPlaying(),
-                        originRect: _nowPlayingOriginRect,
-                        originRadius: _nowPlayingOriginRadius,
                         miniArtworkRect: _miniArtworkOriginRect,
                         miniElementOrigins: _miniElementOrigins,
                         sharedArtwork: _sharedArtwork,
@@ -727,8 +715,6 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
     required this.player,
     required this.api,
     required this.onDismiss,
-    required this.originRect,
-    required this.originRadius,
     required this.miniArtworkRect,
     required this.miniElementOrigins,
     required this.sharedArtwork,
@@ -743,8 +729,6 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
   final PersistentAudioPlayer player;
   final ServerApi? api;
   final VoidCallback onDismiss;
-  final Rect? originRect;
-  final double originRadius;
   final Rect? miniArtworkRect;
   final Map<String, Rect> miniElementOrigins;
   final ValueListenable<Uint8List?> sharedArtwork;
@@ -1320,7 +1304,12 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final item = player.currentItem;
+    final queue = player.queue;
+    final current = player.currentItem;
+    final item = current ??
+        (queue.isEmpty
+            ? null
+            : queue[player.currentIndex.clamp(0, queue.length - 1)]);
     if (item == null) return const SizedBox.shrink();
 
     return ValueListenableBuilder<Uint8List?>(
