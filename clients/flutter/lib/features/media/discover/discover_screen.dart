@@ -73,7 +73,8 @@ int _countPlayableDiscoverTracks(
 int _countPlayableDiscoverItems(Iterable<_DiscoverShelf> shelves) =>
     shelves.fold<int>(
       0,
-      (sum, shelf) => sum + shelf.items.where((item) => item.isPlayableTrack).length,
+      (sum, shelf) =>
+          sum + shelf.items.where((item) => item.isPlayableTrack).length,
     );
 
 class DiscoverScreen extends StatefulWidget {
