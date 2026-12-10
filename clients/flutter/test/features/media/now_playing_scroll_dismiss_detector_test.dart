@@ -232,19 +232,14 @@ void main() {
             onDismissDragStart: () => starts++,
             onDismissDragUpdate: updates.add,
             onDismissDragEnd: (_) => ends++,
-            child: const SizedBox(
-              height: 300,
-              child: SingleChildScrollView(
-                child: SizedBox(height: 700),
-              ),
-            ),
+            child: const SizedBox.expand(),
           ),
         ),
       ),
     );
 
     final gesture = await tester.startGesture(
-      tester.getCenter(find.byType(SingleChildScrollView)),
+      tester.getCenter(find.byType(NowPlayingScrollDismissDetector)),
     );
     await gesture.moveBy(const Offset(10, 9));
     await tester.pump();
