@@ -204,4 +204,32 @@ void main() {
 
     expect(dismissals, 0);
   });
+
+  testWidgets('diagonal swipe locks horizontal and never starts dismissal', (tester) async {
+    var dismissals = 0;
+    await tester.pumpWidget(buildSubject(onDismiss: () => dismissals++));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(SingleChildScrollView)),
+    );
+    await gesture.moveBy(const Offset(22, 10));
+    await tester.pump();
+    await gesture.moveBy(const Offset(0, 42));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+    expect(dismissals, 0);
+  });
+
+  testWidgets('pointer cancellation ends an active vertical dismissal', (tester) async {
+    var dismissals = 0;
+    await tester.pumpWidget(buildSubject(onDismiss: () => dismissals++));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(SingleChildScrollView)),
+    );
+    await gesture.moveBy(const Offset(0, 40));
+    await tester.pump();
+    await gesture.cancel();
+    await tester.pump();
+    expect(dismissals, 1);
+  });
 }
