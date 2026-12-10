@@ -963,7 +963,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           final miniPlayerSurfaceOpacity =
               (curvedT / 0.18).clamp(0.0, 1.0).toDouble();
           final fullControlsOpacity =
-              ((curvedT - 0.35) / 0.55).clamp(0.0, 1.0).toDouble();
+              ((curvedT - 0.38) / 0.50).clamp(0.0, 1.0).toDouble();
           final contentScale = 0.94 + 0.06 * curvedT;
           final track = player.currentItem;
           final folderName = track == null || !track.path.contains('/')
@@ -986,17 +986,20 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
             Color.lerp(palette[2], palette[1], 0.24)!,
             Color.lerp(palette[2], palette[1], 0.38)!,
           ];
-          final heroArtworkRect = _heroArtworkRect ??
-              Rect.fromLTWH(
-                0,
-                0,
-                media.size.width,
-                media.size.height * 0.56,
-              );
+          final expandedArtHeight =
+              _heroArtworkRect?.height ?? media.size.height * 0.56;
+          // Stretch directly toward the edge-to-edge hero bounds. Do not use
+          // the centered square artwork-card measurement as the morph target.
+          final heroArtworkRect = Rect.fromLTWH(
+            0,
+            0,
+            media.size.width,
+            expandedArtHeight,
+          );
           final movingArtworkRect = miniArtworkRect == null
               ? null
               : Rect.lerp(miniArtworkRect, heroArtworkRect, curvedT);
-          final movingArtworkRadius = 10.0 * (1.0 - curvedT);
+          const movingArtworkRadius = 0.0;
           final posterStyle =
               AppSettings.instance.nowPlayingPlayerStyle == 'poster';
 
@@ -1078,6 +1081,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                                       bytes: bytes,
                                       artworkUrl: track?.artworkUrl,
                                       fallbackColors: palette,
+                                      cacheWidth: 640,
                                       fallbackIconSize: 92,
                                       fit: BoxFit.cover,
                                       borderRadius: BorderRadius.circular(
@@ -1097,7 +1101,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                         height: media.size.height,
                         child: IgnorePointer(
                           ignoring:
-                              curvedT < (miniPlayerLayer != null ? 0.18 : 0.05),
+                              curvedT < 0.38,
                           child: Opacity(
                             opacity: fullControlsOpacity,
                             child: Transform.scale(
@@ -1240,8 +1244,8 @@ class _MorphingMiniPlayerElementsState
     // over as they leave the pill, then crossfade into the expanded controls.
     final arrival = (progress / 0.18).clamp(0.0, 1.0).toDouble();
     final handoff = const Interval(
-      0.22,
-      0.62,
+      0.18,
+      0.25,
       curve: Curves.easeOutCubic,
     ).transform(progress.clamp(0.0, 1.0));
     return arrival * (1.0 - handoff);
