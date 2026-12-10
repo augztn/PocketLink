@@ -871,11 +871,26 @@ void main() {
         httpClientAdapter: adapter,
       );
 
-      final listing = await api.authenticate();
+      final listing = await api.listDirectory('Music');
 
       expect(listing.items, isEmpty);
       expect(adapter.requests, 2);
       expect(adapter.retryUsedFreshConnection, isTrue);
+    });
+
+    test('does not retry an unreachable authentication route timeout', () async {
+      final adapter = _NetworkHandoffAdapter();
+      final api = ServerApi(
+        baseUrl: 'http://100.114.216.8:8000',
+        username: 'admin',
+        password: 'secret',
+        httpClientAdapter: adapter,
+      );
+
+      await expectLater(api.authenticate(), throwsA(isA<DioException>()));
+
+      expect(adapter.requests, 1);
+      expect(adapter.retryUsedFreshConnection, isFalse);
     });
 
     test('deduplicates identical in-flight directory requests and caches briefly', () async {
@@ -1013,6 +1028,23 @@ void main() {
       expect(tracker.active, 0);
       firstApi.close();
       secondApi.close();
+    });
+
+    test('honors cancellation for a screen-owned storage-volume read', () async {
+      final adapter = _RequestCaptureAdapter();
+      final api = ServerApi(
+        baseUrl: 'http://127.0.0.1:8000',
+        username: 'admin',
+        password: 'secret',
+        httpClientAdapter: adapter,
+      );
+      final token = CancelToken()..cancel('Home tab left');
+      await expectLater(
+        api.listStorageVolumes(cancelToken: token),
+        throwsA(isA<DioException>()),
+      );
+      expect(adapter.requests, isEmpty);
+      api.close();
     });
 
     test('does not retry authentication failures', () async {
