@@ -120,6 +120,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   final GlobalKey _lyricsViewportKey = GlobalKey();
   String _configuredPlayerStyle = AppSettings.instance.nowPlayingPlayerStyle;
 
+  void _handleDismissDragStart() {
+    _verticalDismissGestureActive = true;
+    widget.onDismissDragStart();
+  }
+
+  void _handleDismissDragEnd(double velocity) {
+    _verticalDismissGestureActive = false;
+    widget.onDismissDragEnd(velocity);
+  }
+
   bool _handleBackRequest() {
     final expanded = (widget.morphAnimation?.value ?? 0) > 0.001;
     if (!expanded) return false;
@@ -3492,9 +3502,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   // are inset by SafeArea inside _playerLayout.
                   child: NowPlayingScrollDismissDetector(
                     enabled: AppSettings.instance.enableNowPlayingGestures,
-                    onDismissDragStart: widget.onDismissDragStart,
+                    onDismissDragStart: _handleDismissDragStart,
                     onDismissDragUpdate: widget.onDismissDragUpdate,
-                    onDismissDragEnd: widget.onDismissDragEnd,
+                    onDismissDragEnd: _handleDismissDragEnd,
                     child: _playerLayout(contentOpacity),
                   ),
                     ),
@@ -3511,9 +3521,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                           ).transform(_lyricsController.value),
                           child: NowPlayingScrollDismissDetector(
                             enabled: AppSettings.instance.enableNowPlayingGestures,
-                            onDismissDragStart: widget.onDismissDragStart,
+                            onDismissDragStart: _handleDismissDragStart,
                             onDismissDragUpdate: widget.onDismissDragUpdate,
-                            onDismissDragEnd: widget.onDismissDragEnd,
+                            onDismissDragEnd: _handleDismissDragEnd,
                             scrollableKey: _lyricsViewportKey,
                             child: _lyricsMode(_lyricsController.value),
                           ),
