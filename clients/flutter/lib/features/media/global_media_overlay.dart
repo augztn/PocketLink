@@ -176,13 +176,20 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   }
 
   void _captureNowPlayingOrigin({required bool preferMiniPlayer}) {
-    final useMini = preferMiniPlayer && _shouldShowMiniPlayer();
-    _nowPlayingUsesMiniAnchor = useMini;
     final media = MediaQuery.of(context);
-    final sourceKey = useMini
-        ? PocketLinkNavigation.miniPlayerKey
-        : PocketLinkNavigation.nowPlayingDockButtonKey;
-    var sourceRect = PocketLinkNavigation.resolveMediaRect(sourceKey);
+    final requestedMini = preferMiniPlayer && _shouldShowMiniPlayer();
+    final miniSourceRect = requestedMini
+        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerKey)
+        : null;
+    // Only choose the pill when its keyed render box is actually mounted.
+    // Otherwise the dock button is the real visible origin.
+    final useMini = requestedMini && miniSourceRect != null;
+    _nowPlayingUsesMiniAnchor = useMini;
+    var sourceRect = useMini
+        ? miniSourceRect
+        : PocketLinkNavigation.resolveMediaRect(
+            PocketLinkNavigation.nowPlayingDockButtonKey,
+          );
 
     // The dock is translated below the viewport while Now Playing is open.
     // Undo that presentation transform to recover its original button bounds.
