@@ -33,6 +33,7 @@ class _NowPlayingScrollDismissDetectorState
   static const double _directionLockDistance = 10;
   static const double _minimumDismissVelocity = 350;
 
+  int? _activePointer;
   double _scrollOffset = 0;
   double _scrollOffsetAtPointerDown = 0;
   Offset? _pointerStart;
@@ -42,7 +43,8 @@ class _NowPlayingScrollDismissDetectorState
   int _axisLock = 0; // 0 undecided, 1 horizontal, 2 vertical
 
   void _handlePointerDown(PointerDownEvent event) {
-    if (!widget.enabled) return;
+    if (!widget.enabled || _activePointer != null) return;
+    _activePointer = event.pointer;
     _pointerStart = event.position;
     _lastPointerPosition = event.position;
     _scrollOffsetAtPointerDown = _scrollOffset;
@@ -64,7 +66,7 @@ class _NowPlayingScrollDismissDetectorState
   }
 
   void _handlePointerMove(PointerMoveEvent event) {
-    if (!widget.enabled) return;
+    if (!widget.enabled || event.pointer != _activePointer) return;
     _velocityTracker?.addPosition(event.timeStamp, event.position);
     _applyPointerPosition(event.position);
   }
@@ -96,7 +98,7 @@ class _NowPlayingScrollDismissDetectorState
   }
 
   void _handlePointerUp(PointerUpEvent event) {
-    if (!widget.enabled) return;
+    if (!widget.enabled || event.pointer != _activePointer) return;
     final tracker = _velocityTracker;
     if (tracker == null) {
       _resetPointer();
@@ -128,12 +130,14 @@ class _NowPlayingScrollDismissDetectorState
   }
 
   void _handlePointerCancel(PointerCancelEvent event) {
+    if (event.pointer != _activePointer) return;
     final shouldEnd = _dismissDragStarted;
     _resetPointer();
     if (shouldEnd) widget.onDismissDragEnd(0);
   }
 
   void _resetPointer() {
+    _activePointer = null;
     _pointerStart = null;
     _lastPointerPosition = null;
     _velocityTracker = null;
