@@ -51,6 +51,29 @@ class _DiscoverFeedSnapshot {
   final String continuation;
 }
 
+int _countPlayableDiscoverTracks(
+  Iterable<_DiscoverShelf> shelves, {
+  List<DiscoverTrack> fallback = const [],
+}) {
+  final ids = <String>{
+    for (final track in fallback)
+      if (track.videoId.isNotEmpty) track.videoId,
+  };
+  for (final shelf in shelves) {
+    ids.addAll(shelf.tracks.map((track) => track.videoId).where((id) => id.isNotEmpty));
+    ids.addAll(shelf.items
+        .where((item) => item.isPlayableTrack)
+        .map((item) => item.videoId));
+  }
+  return ids.length;
+}
+
+int _countPlayableDiscoverItems(Iterable<_DiscoverShelf> shelves) =>
+    shelves.fold<int>(
+      0,
+      (sum, shelf) => sum + shelf.items.where((item) => item.isPlayableTrack).length,
+    );
+
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({this.api, this.embedded = false, super.key});
 
@@ -442,7 +465,13 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   @override
   void dispose() {
     AppLogger.event('screen.closed', category: 'screen', component: 'discover',
-      fields: {'loading': _loading, 'track_count': _tracks.length, 'shelf_count': _homeShelves.length});
+      fields: {
+        'loading': _loading,
+        'track_count': _countPlayableDiscoverTracks(_homeShelves, fallback: _tracks),
+        'playable_item_count': _countPlayableDiscoverItems(_homeShelves),
+        'item_count': _homeShelves.fold<int>(0, (sum, shelf) => sum + shelf.items.length),
+        'shelf_count': _homeShelves.length,
+      });
     WidgetsBinding.instance.removeObserver(this);
     _resolverGeneration++;
     AppSettings.instance.removeListener(_onSettingsChanged);
@@ -747,7 +776,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       AppLogger.event('discover.home_loading_completed', category: 'discover',
         component: 'discover_screen',
         fields: {'generation': generation, 'shelf_count': snapshot.shelves.length,
-          'track_count': snapshot.shelves.fold<int>(0, (sum, shelf) => sum + shelf.tracks.length),
+          'track_count': _countPlayableDiscoverTracks(snapshot.shelves),
+          'playable_item_count': _countPlayableDiscoverItems(snapshot.shelves),
           'has_continuation': snapshot.continuation.isNotEmpty});
       final shouldRevealLoadedFeed = _loading && _homeShelves.isEmpty &&
           AppSettings.instance.discoverMotion;
