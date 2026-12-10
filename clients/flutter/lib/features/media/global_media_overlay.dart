@@ -260,24 +260,28 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       stiffness: 520,
       ratio: 0.90,
     );
-    if (velocity.abs() < 0.01) {
-      await _nowPlayingController.animateTo(
-        target,
-        duration: Duration(milliseconds: target > _nowPlayingController.value ? 360 : 300),
-        curve: target > _nowPlayingController.value
-            ? Curves.easeOutCubic
-            : Curves.easeInOutCubicEmphasized,
+    try {
+      if (velocity.abs() < 0.01) {
+        await _nowPlayingController.animateTo(
+          target,
+          duration: Duration(milliseconds: target > _nowPlayingController.value ? 360 : 300),
+          curve: target > _nowPlayingController.value
+              ? Curves.easeOutCubic
+              : Curves.easeInOutCubicEmphasized,
+        );
+        return;
+      }
+      await _nowPlayingController.animateWith(
+        SpringSimulation(
+          spring,
+          _nowPlayingController.value,
+          target,
+          velocity,
+        ),
       );
-      return;
+    } on TickerCanceled {
+      // A newer pointer gesture or transition now owns the controller.
     }
-    await _nowPlayingController.animateWith(
-      SpringSimulation(
-        spring,
-        _nowPlayingController.value,
-        target,
-        velocity,
-      ),
-    );
   }
 
   Future<void> _closeNowPlaying({double velocity = 0}) async {
