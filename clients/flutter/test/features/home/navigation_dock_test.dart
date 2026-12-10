@@ -143,7 +143,7 @@ void main() {
       );
       final dockedTop = tester.getTopLeft(capsule).dy;
 
-      controller.value = 0.21;
+      controller.value = 0.20;
       await tester.pump();
       final halfwayTop = tester.getTopLeft(capsule).dy;
       expect(halfwayTop - dockedTop, closeTo(82 * 0.5, 0.5));
