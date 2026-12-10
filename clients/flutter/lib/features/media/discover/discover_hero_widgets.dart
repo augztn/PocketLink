@@ -40,8 +40,8 @@ Widget _heroArtwork(DiscoverTrack track, {double radius = 16, BoxFit fit = BoxFi
             child: Center(child: Icon(Icons.music_note_rounded, color: Colors.white54)),
           )
         : DiscoverThumbnail(
-            url: DiscoverThumbnailCache.urlForSize(url, 544),
-            cacheWidth: 544,
+            url: DiscoverThumbnailCache.urlForSize(url, 640),
+            cacheWidth: 640,
             fit: fit,
             fallback: const ColoredBox(color: Color(0xFF25262B)),
             errorFallback: const ColoredBox(
