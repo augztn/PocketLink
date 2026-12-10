@@ -27,7 +27,7 @@ class NowPlayingScrollDismissDetector extends StatefulWidget {
 
 class _NowPlayingScrollDismissDetectorState
     extends State<NowPlayingScrollDismissDetector> {
-  // Wait for a initial 8 px directional movement before treating the pointer
+  // Wait for an initial 8 px directional movement before treating the pointer
   // as a dismissal drag. This observes direction without stealing the
   // gesture arena from the nested scrollable.
   static const double _directionLockDistance = 8;
