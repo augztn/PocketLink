@@ -999,7 +999,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           final movingArtworkRect = miniArtworkRect == null
               ? null
               : Rect.lerp(miniArtworkRect, heroArtworkRect, curvedT);
-          const movingArtworkRadius = 0.0;
+          final movingArtworkRadius = 10.0 * (1.0 - curvedT);
           final posterStyle =
               AppSettings.instance.nowPlayingPlayerStyle == 'poster';
 
