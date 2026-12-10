@@ -306,13 +306,13 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
     for (final track in tracks ?? _reelTracks) {
       final rawUrl = track.thumbnailUrl.trim();
       if (rawUrl.isEmpty) continue;
-      final url = DiscoverThumbnailCache.urlForSize(rawUrl, 544);
+      final url = DiscoverThumbnailCache.urlForSize(rawUrl, 640);
       final bytes = await DiscoverThumbnailCache.load(url);
       if (!mounted || generation != _precacheGeneration) return;
       if (bytes == null || bytes.isEmpty) continue;
       try {
         await precacheImage(
-          ResizeImage.resizeIfNeeded(544, 544, MemoryImage(bytes)),
+          ResizeImage.resizeIfNeeded(640, 640, MemoryImage(bytes)),
           context,
         );
       } catch (_) {
