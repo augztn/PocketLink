@@ -48,6 +48,27 @@ void main() {
       findsOneWidget,
       reason: 'The centered reel cover must match the exact track sent to playback.',
     );
+
+    await tester.pumpWidget(MaterialApp(
+      home: Center(
+        child: SizedBox(
+          height: 430,
+          child: DiscoverHeroGachaSlide(
+            tracks: const [
+              DiscoverTrack(videoId: 'replacement', title: 'Replacement', artist: 'Artist D'),
+            ],
+            onPlay: (_) async {},
+            onRollingChanged: (_) {},
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(
+      find.byKey(ValueKey('discover-gacha-selected-${played!.videoId}')),
+      findsOneWidget,
+      reason: 'A feed refresh must not replace the last rolled track with an unrelated cover.',
+    );
   });
 
   testWidgets('transparent reel exposes the same full-width warm gradient', (tester) async {
