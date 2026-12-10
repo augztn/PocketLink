@@ -780,8 +780,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
     final player = widget.player;
     final api = widget.api;
     final onDismiss = widget.onDismiss;
-    final originRect = widget.originRect;
-    final originRadius = widget.originRadius;
     final miniArtworkRect = widget.miniArtworkRect;
     final miniElementOrigins = widget.miniElementOrigins;
     final sharedArtwork = widget.sharedArtwork;
