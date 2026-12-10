@@ -276,6 +276,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   DiscoverTrack? _landed;
   List<DiscoverTrack> _rollingCandidates = const <DiscoverTrack>[];
   int _precacheGeneration = 0;
+  int _rollGeneration = 0;
 
   List<DiscoverTrack> get _reelTracks {
     if (_rolling && _rollingCandidates.isNotEmpty) return _rollingCandidates;
@@ -331,6 +332,12 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
         .join('|');
     final nextTrackIds = widget.tracks.map((track) => track.videoId).join('|');
     if (oldTrackIds != nextTrackIds) {
+      _rollGeneration++;
+      if (_rolling) {
+        _rolling = false;
+        _rollingCandidates = const <DiscoverTrack>[];
+        widget.onRollingChanged(false);
+      }
       final landedId = _landed?.videoId;
       final nextIndex = _reelTracks.indexWhere(
         (track) => track.videoId == landedId,
@@ -349,6 +356,7 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
   @override
   void dispose() {
     _precacheGeneration++;
+    _rollGeneration++;
     if (_rolling) widget.onRollingChanged(false);
     _wheelController.dispose();
     super.dispose();
@@ -356,8 +364,8 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
 
 
   Future<void> _roll() async {
-    final tracks = _reelTracks;
-    if (_rolling || tracks.isEmpty) return;
+    if (_rolling || widget.tracks.isEmpty) return;
+    final rollGeneration = ++_rollGeneration;
     final shuffled = List<DiscoverTrack>.of(widget.tracks)..shuffle(_random);
     final candidates = shuffled.take(8).toList(growable: false);
     setState(() {
@@ -366,10 +374,10 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
     });
     widget.onRollingChanged(true);
     await _precacheReelArtwork(tracks: candidates);
-    if (!mounted) return;
+    if (!mounted || rollGeneration != _rollGeneration) return;
     setState(() => _rollingCandidates = candidates);
     await WidgetsBinding.instance.endOfFrame;
-    if (!mounted) return;
+    if (!mounted || rollGeneration != _rollGeneration) return;
     final current = _wheelController.hasClients
         ? _wheelController.selectedItem
         : _wheelIndex;
@@ -382,11 +390,16 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
         curve: Curves.easeOutCubic,
       );
     } catch (_) {
-      if (mounted) setState(() => _rolling = false);
-      widget.onRollingChanged(false);
+      if (mounted && rollGeneration == _rollGeneration) {
+        setState(() {
+          _rolling = false;
+          _rollingCandidates = const <DiscoverTrack>[];
+        });
+        widget.onRollingChanged(false);
+      }
       return;
     }
-    if (!mounted) return;
+    if (!mounted || rollGeneration != _rollGeneration) return;
     // Reconcile the controller and the displayed landing item explicitly.
     // onSelectedItemChanged can arrive during the settle animation; the final
     // selected track must remain the exact item passed to playback.
