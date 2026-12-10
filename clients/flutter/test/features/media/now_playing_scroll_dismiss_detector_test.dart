@@ -79,7 +79,7 @@ void main() {
     expect(ends, 1);
   });
 
-  testWidgets('movement below 16 px does not start dismissal on release',
+  testWidgets('movement below 10 px does not start dismissal on release',
       (tester) async {
     var starts = 0;
     var ends = 0;
@@ -104,7 +104,7 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.byType(SingleChildScrollView)),
     );
-    await gesture.moveBy(const Offset(0, 12));
+    await gesture.moveBy(const Offset(0, 6));
     await gesture.up();
     await tester.pump();
 
