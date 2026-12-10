@@ -186,9 +186,13 @@ class _ServerApiTransport {
         final status = error.response?.statusCode;
         final transientStatus = status == 408 || status == 425 || status == 429 ||
             status == 500 || status == 502 || status == 503 || status == 504;
-        final transientNetwork = error.type == DioExceptionType.connectionError ||
-            error.type == DioExceptionType.connectionTimeout ||
-            error.type == DioExceptionType.receiveTimeout;
+        final retryConnectionTimeout =
+            options.extra['pocketlink.retryConnectionTimeout'] != false;
+        final transientNetwork =
+            error.type == DioExceptionType.connectionError ||
+            error.type == DioExceptionType.receiveTimeout ||
+            (error.type == DioExceptionType.connectionTimeout &&
+                retryConnectionTimeout);
         final maxRetries = options.extra['pocketlink.maxRetries'] as int? ?? 3;
         if (options.method.toUpperCase() == 'GET' &&
             attempts < maxRetries && !cancelled && (transientNetwork || transientStatus)) {
