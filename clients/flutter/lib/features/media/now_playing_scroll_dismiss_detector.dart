@@ -39,6 +39,7 @@ class _NowPlayingScrollDismissDetectorState
   Offset? _lastPointerPosition;
   VelocityTracker? _velocityTracker;
   bool _dismissDragStarted = false;
+  int _axisLock = 0; // 0 undecided, 1 horizontal, 2 vertical
 
   void _handlePointerDown(PointerDownEvent event) {
     if (!widget.enabled) return;
@@ -57,6 +58,7 @@ class _NowPlayingScrollDismissDetectorState
       }
     }
     _dismissDragStarted = false;
+    _axisLock = 0;
     _velocityTracker = VelocityTracker.withKind(event.kind)
       ..addPosition(event.timeStamp, event.position);
   }
@@ -78,19 +80,22 @@ class _NowPlayingScrollDismissDetectorState
     }
 
     final total = position - start;
-    if (!_dismissDragStarted) {
-      if (total.distance < _directionLockDistance ||
-          total.dy <= 0 ||
-          total.dy <= total.dx.abs() * 1.15) {
-        return;
+    if (_axisLock == 0 && total.distance >= _directionLockDistance) {
+      if (total.dx.abs() > total.dy.abs() * 1.15) {
+        _axisLock = 1;
+      } else if (total.dy > 0 && total.dy > total.dx.abs() * 1.15) {
+        _axisLock = 2;
       }
+    }
+    if (_axisLock == 2 && !_dismissDragStarted) {
       _dismissDragStarted = true;
       widget.onDismissDragStart();
       widget.onDismissDragUpdate(total.dy);
-    } else {
+    } else if (_axisLock == 2 && _dismissDragStarted) {
       final delta = position.dy - previous.dy;
       if (delta != 0) widget.onDismissDragUpdate(delta);
     }
+    // Always advance the sample, including undecided/horizontal movement.
     _lastPointerPosition = position;
   }
 
@@ -107,11 +112,16 @@ class _NowPlayingScrollDismissDetectorState
     final total = start == null ? Offset.zero : event.position - start;
     final velocity = tracker.getVelocity().pixelsPerSecond.dy;
 
+    if (_axisLock == 0 && total.distance >= _directionLockDistance) {
+      if (total.dx.abs() > total.dy.abs() * 1.15) {
+        _axisLock = 1;
+      } else if (total.dy > 0 && total.dy > total.dx.abs() * 1.15) {
+        _axisLock = 2;
+      }
+    }
     if (!_dismissDragStarted &&
+        _axisLock == 2 &&
         _scrollOffsetAtPointerDown <= 0.5 &&
-        total.distance >= _directionLockDistance &&
-        total.dy > 0 &&
-        total.dy > total.dx.abs() * 1.15 &&
         (total.dy >= MediaQuery.sizeOf(context).height * 0.20 ||
             velocity >= _minimumDismissVelocity)) {
       _dismissDragStarted = true;
@@ -135,6 +145,7 @@ class _NowPlayingScrollDismissDetectorState
     _lastPointerPosition = null;
     _velocityTracker = null;
     _dismissDragStarted = false;
+    _axisLock = 0;
     _scrollOffsetAtPointerDown = 0;
   }
 
