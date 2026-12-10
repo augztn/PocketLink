@@ -92,7 +92,9 @@ class DiscoverService {
       final playableVideoIds = <String>{};
       for (final shelf in feed.shelves) {
         playableVideoIds.addAll(
-          shelf.tracks.map((track) => track.videoId).where((id) => id.isNotEmpty),
+          shelf.tracks
+              .map((track) => track.videoId)
+              .where((id) => id.isNotEmpty),
         );
         playableVideoIds.addAll(
           shelf.items
