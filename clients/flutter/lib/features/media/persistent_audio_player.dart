@@ -181,9 +181,10 @@ class PersistentAudioPlayer extends ChangeNotifier {
             AppSettings.instance.audioOutputDriver == 'aaudio';
         final current = currentItem;
         final normalizedMessage = error.message.toLowerCase();
-        final isPrematureDiscoverStreamEnd =
+        final isRecoverableDiscoverNetworkDrop =
             error.level.toString().toLowerCase().contains('error') &&
-            normalizedMessage.contains('stream ends prematurely') &&
+            (normalizedMessage.contains('stream ends prematurely') ||
+                normalizedMessage.contains('unexpected eof while reading')) &&
             current?.streamUrl != null &&
             current?.lyricsVideoId != null;
         AppLogger.warning(
@@ -196,15 +197,15 @@ class PersistentAudioPlayer extends ChangeNotifier {
             'engine_message': error.message,
             'queue_index': _currentIndex,
             'audio_output_recovery_triggered': isAaudioOutputError,
-            'stream_recovery_triggered': isPrematureDiscoverStreamEnd,
+            'stream_recovery_triggered': isRecoverableDiscoverNetworkDrop,
           },
         );
         if (isAaudioOutputError) {
           unawaited(_fallbackAfterAudioOutputError(cause: error.message));
-        } else if (isPrematureDiscoverStreamEnd) {
-          // FFmpeg can report a truncated progressive response as a log
-          // error before media_kit emits an EndFileError. Route it through
-          // the existing one-retry alternate Discover resolver path.
+        } else if (isRecoverableDiscoverNetworkDrop) {
+          // FFmpeg can report truncated HTTP ranges and TLS EOFs as log
+          // errors before media_kit emits an EndFileError. Route them through
+          // the one-retry alternate Discover resolver path.
           unawaited(_handlePlaybackError(error.message));
         }
         return;
@@ -277,7 +278,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   Future<void> _configureStreamRecovery() async {
     const properties = <String, String>{
       'demuxer-lavf-o':
-          'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=5',
+          'reconnect=1,reconnect_streamed=1,reconnect_at_eof=1,reconnect_on_network_error=1,reconnect_delay_max=5',
       'demuxer-max-bytes': '33554432',
       'demuxer-readahead-secs': '20',
     };
