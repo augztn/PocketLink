@@ -55,7 +55,11 @@ void main() {
           height: 430,
           child: DiscoverHeroGachaSlide(
             tracks: const [
-              DiscoverTrack(videoId: 'replacement', title: 'Replacement', artist: 'Artist D'),
+              DiscoverTrack(
+                videoId: 'replacement',
+                title: 'Replacement',
+                artist: 'Artist D',
+              ),
             ],
             onPlay: (_) async {},
             onRollingChanged: (_) {},
