@@ -244,7 +244,7 @@ abstract final class PocketLinkNavigation {
     required double progress,
     required double downwardVelocity,
   }) =>
-      progress < 0.75 || downwardVelocity > 350;
+      progress < 0.78 || downwardVelocity > 220;
 
   static bool shouldExpandFromMiniPlayer({
     required double progress,
