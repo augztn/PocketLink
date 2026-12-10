@@ -384,7 +384,9 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
                     squeeze: 1,
                     physics: const NeverScrollableScrollPhysics(),
                     onSelectedItemChanged: (index) {
-                      _wheelIndex = index;
+                      // Ignore late wheel notifications after the final snap.
+                      // The settled target is authoritative once rolling ends.
+                      if (_rolling) _wheelIndex = index;
                     },
                     childDelegate: ListWheelChildBuilderDelegate(
                       builder: (context, index) {
@@ -392,6 +394,9 @@ class _DiscoverHeroGachaSlideState extends State<DiscoverHeroGachaSlide> {
                         final selected = index == _wheelIndex;
                         return Center(
                           child: AnimatedContainer(
+                            key: selected
+                                ? ValueKey<String>('discover-gacha-selected-${track.videoId}')
+                                : null,
                             duration: const Duration(milliseconds: 180),
                             width: coverSize,
                             height: coverSize,
