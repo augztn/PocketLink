@@ -16,6 +16,7 @@ class TrackArtworkView extends StatelessWidget {
     this.fadeBottom = false,
     this.fadeBottomStart = 0.56,
     this.fit = BoxFit.cover,
+    this.cacheWidth = 320,
     this.fallbackAlignment = Alignment.center,
     super.key,
   });
@@ -28,6 +29,7 @@ class TrackArtworkView extends StatelessWidget {
   final bool fadeBottom;
   final double fadeBottomStart;
   final BoxFit fit;
+  final int cacheWidth;
   final Alignment fallbackAlignment;
 
   @override
@@ -57,16 +59,16 @@ class TrackArtworkView extends StatelessWidget {
     final image = bytes != null && bytes!.isNotEmpty
         ? Image.memory(
             bytes!,
-            cacheWidth: 544,
-            cacheHeight: 544,
+            cacheWidth: cacheWidth,
+            cacheHeight: cacheWidth,
             fit: fit,
             gaplessPlayback: true,
             errorBuilder: (_, __, ___) => fallback,
           )
         : artworkUrl?.isNotEmpty == true
             ? DiscoverThumbnail(
-                url: DiscoverThumbnailCache.urlForSize(artworkUrl!, 544),
-                cacheWidth: 544,
+                url: DiscoverThumbnailCache.urlForSize(artworkUrl!, cacheWidth),
+                cacheWidth: cacheWidth,
                 fit: fit,
                 fallback: fallback,
               )
