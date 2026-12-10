@@ -43,6 +43,11 @@ void main() {
     expect(played, isNotNull);
     expect(rollingChanges, [true, false]);
     expect(find.text('roll!!'), findsOneWidget);
+    expect(
+      find.byKey(ValueKey('discover-gacha-selected-${played!.videoId}')),
+      findsOneWidget,
+      reason: 'The centered reel cover must match the exact track sent to playback.',
+    );
   });
 
   testWidgets('transparent reel exposes the same full-width warm gradient', (tester) async {
@@ -81,6 +86,11 @@ void main() {
     expect(tester.getSize(reel).width, closeTo(224, .01));
     expect(find.descendant(of: reel, matching: find.byType(Material)), findsNothing);
     expect(find.descendant(of: reel, matching: find.byType(ShaderMask)), findsNothing);
+    expect(
+      find.descendant(of: reel, matching: find.byType(CircularProgressIndicator)),
+      findsNothing,
+      reason: 'Unloaded Gacha artwork should use a clean dark placeholder, not a status dot.',
+    );
     final wheel = tester.widget<ListWheelScrollView>(
       find.descendant(of: reel, matching: find.byType(ListWheelScrollView)),
     );
