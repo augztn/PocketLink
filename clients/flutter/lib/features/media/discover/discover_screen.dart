@@ -20,6 +20,7 @@ import '../music_library_screen.dart';
 import 'imported_playlist_manager_screen.dart';
 import '../playlist_import_service.dart';
 import '../persistent_audio_player.dart';
+import '../../../core/widgets/glass_primitives.dart';
 import 'discover_models.dart';
 import 'discover_service.dart';
 import 'discover_cache.dart';
@@ -1368,9 +1369,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Theme.of(context).colorScheme.surface,
+        backgroundColor: Colors.transparent,
         builder: (context) => SafeArea(
-          child: SizedBox(
+          child: GlassSheet(
+            padding: EdgeInsets.zero,
+            child: SizedBox(
             height: MediaQuery.sizeOf(context).height * 0.72,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1439,6 +1442,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               ],
             ),
           ),
+          ),
         ),
       );
     } catch (_) {
@@ -1497,10 +1501,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }) async {
     final action = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF15161B),
+      backgroundColor: Colors.transparent,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
-        child: Column(
+        child: GlassSheet(
+          padding: EdgeInsets.zero,
+          child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
@@ -1527,6 +1533,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                 onTap: () => Navigator.pop(sheetContext, 'lyrics'),
               ),
           ],
+          ),
         ),
       ),
     );
