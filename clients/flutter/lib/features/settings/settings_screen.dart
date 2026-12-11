@@ -954,6 +954,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             mochy_controls.MochyCustomisationIsland(
               title: 'Glass corner radius',
               readout: '${glassRadiusScale.toStringAsFixed(2)}×',
+              preview: Container(
+                height: 72,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF17191F),
+                  borderRadius: BorderRadius.circular(22 * glassRadiusScale),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+                ),
+                child: const Center(child: Text('Glass surface preview')),
+              ),
               subtitle: 'Applies to shared glass surfaces, not artwork thumbnails',
               onReset: () => _settings.setGlassCornerRadiusScale(1.0),
             ),
