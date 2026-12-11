@@ -11,9 +11,9 @@ PocketLink's original first-party code is licensed under GPL-3.0-only. Third-par
 | AndroidX Media | 1.8.0 | Apache-2.0 | https://github.com/androidx/media |
 | NanoHTTPD | 2.3.1 | BSD-3-Clause | https://github.com/NanoHttpd/nanohttpd |
 | NewPipeExtractor | v0.27.1 | GPL-3.0-or-later | https://github.com/TeamNewPipe/NewPipeExtractor |
-| InnerTubeX | v0.13.2 | GPL-3.0 | https://github.com/MetrolistGroup/innertubex |
+| InnerTubeX | v0.14.0 | GPL-3.0 | https://github.com/MetrolistGroup/innertubex |
 | QuackJS (InnerTubeX transitive dependency) | 0.1.4 | GPL-3.0 | https://github.com/MetrolistGroup/quackjs |
-| Ktor CIO client (InnerTubeX transport engine) | 3.6.0 | Apache-2.0 | https://github.com/ktorio/ktor |
+| Ktor CIO client (InnerTubeX transport engine) | 3.6.2 | Apache-2.0 | https://github.com/ktorio/ktor |
 | OkHttp | 5.5.1 | Apache-2.0 | https://github.com/square/okhttp |
 | RE2J | 1.9 | Apache-2.0 | https://github.com/google/re2j |
 | cloudflared | 2026.11.2 | Apache-2.0 | https://github.com/cloudflare/cloudflared — built from upstream source for Android ARM64; upstream LICENSE is packaged at `assets/cloudflared/LICENSE` |
