@@ -1650,8 +1650,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _spotlightAutoAdvanceTimer = null;
     if (!mounted ||
         !_appResumed ||
-        !AppSettings.instance.discoverMotion ||
-        _spotlightPageCount < 2) {
+        !AppSettings.instance.discoverMotion) {
       return;
     }
     _spotlightAutoAdvanceTimer = Timer.periodic(
@@ -2065,10 +2064,14 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         final page = _spotlightPageController.hasClients
             ? (_spotlightPageController.page ?? index.toDouble())
             : index.toDouble();
-        final distance = (index - page).clamp(-1.0, 1.0).toDouble();
-        return Transform.translate(
-          offset: Offset(-distance * MediaQuery.sizeOf(context).width, 0),
-          child: content,
+        final progress = (index - page).abs().clamp(0.0, 1.0).toDouble();
+        return Opacity(
+          opacity: 1 - progress * .16,
+          child: Transform.scale(
+            alignment: Alignment.center,
+            scale: 1 - progress * .035,
+            child: content,
+          ),
         );
       },
     );
