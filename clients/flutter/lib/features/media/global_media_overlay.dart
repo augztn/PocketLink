@@ -1046,8 +1046,10 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                                       cacheWidth: 640,
                                       fallbackIconSize: 92,
                                       fit: BoxFit.cover,
-                                      fadeBottom: true,
-                                      fadeBottomStart: 0.72,
+                                      // The morph clip owns the card edge. An
+                                      // internal alpha fade exposed the fallback
+                                      // palette as a horizontal/vertical seam.
+                                      fadeBottom: false,
                                       borderRadius: BorderRadius.circular(
                                         movingArtworkRadius,
                                       ),
