@@ -841,8 +841,9 @@ class PersistentAudioPlayer extends ChangeNotifier {
   MediaQueueItem? get presentationItem => _pendingSelectionItem ?? currentItem;
   String? get storagePlaybackIssue => _storagePlaybackIssue;
 
-  /// Reserves a new selection and invalidates older resolver work without
-  /// replacing the currently playing item's metadata before its source opens.
+  /// Reserves a new selection and invalidates older resolver work.
+  /// [pendingItem] is presentation-only; it never enters the engine queue.
+  /// The active queue remains playable until a resolved source is opened.
   int beginQueueSelection({MediaQueueItem? pendingItem}) {
     final session = ++_queueSession;
     _pendingSelectionItem = pendingItem;
