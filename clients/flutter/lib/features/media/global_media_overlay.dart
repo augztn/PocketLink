@@ -288,7 +288,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       final distance = (target - _nowPlayingController.value).abs();
       final fullDuration = target > _nowPlayingController.value ? 340 : 300;
       final duration = Duration(
-        milliseconds: (fullDuration * distance).round().clamp(90, fullDuration),
+        milliseconds: (fullDuration * distance).round().clamp(90, fullDuration).toInt(),
       );
       await _nowPlayingController.animateTo(
         target,
