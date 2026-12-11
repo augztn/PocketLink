@@ -2246,7 +2246,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final top = LayoutInsetsScope.of(context).topClearance;
     final bottom = LayoutInsetsScope.of(context).bottomClearance;
     final hasTracks = _tracks.isNotEmpty;
-    final hasPersonalContent = _recentlyPlayed.isNotEmpty ||
+    final hasPersonalContent = _speedDial.isNotEmpty ||
+        _recentlyPlayed.isNotEmpty ||
         _listeningPicks.isNotEmpty;
     final hasHomeContent = hasTracks || _homeShelves.isNotEmpty || hasPersonalContent;
     final showSpotlightHero = AppSettings.instance.discoverSpotlight &&
@@ -2366,6 +2367,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                   ],
                 ],
               ] else ...[
+                _speedDialShelf(),
                 if (_sectionTitle == 'Top charts in India' ||
                     _sectionTitle.startsWith('Discover in ')) ...[
                   _recentlyPlayedShelf(),
