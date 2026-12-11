@@ -77,6 +77,7 @@ class DiscoverPlaybackOptionsTest {
         assertEquals(expected, DiscoverPlaybackOptions.resolverOrder("player_api_first", "INNERTUBEX"))
         assertEquals(expected, DiscoverPlaybackOptions.resolverOrder("unknown", "NEWPIPE"))
     }
+
     @Test
     fun normalizesRegionAndUnsupportedOptionsSafely() {
         assertEquals("IN", DiscoverPlaybackOptions.normalizeRegion(null))
