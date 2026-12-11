@@ -13,7 +13,7 @@ class ResolvedStreamCacheTest {
             expirySafetySeconds = 30,
             nowEpochSeconds = { now }
         )
-        val key = ResolvedStreamCache.Key("abcdefghijk", "best_available", "IN")
+        val key = ResolvedStreamCache.Key("abcdefghijk", "best_available", "IN", "automatic")
         val payload = mapOf(
             "url" to "https://rr.googlevideo.com/audio?expire=${now + 120}",
             "audioOnly" to true,
@@ -30,7 +30,7 @@ class ResolvedStreamCacheTest {
     @Test
     fun doesNotCacheUrlsWithoutExpiryOrNonAudioStreams() {
         val cache = ResolvedStreamCache(nowEpochSeconds = { 1_800_000_000L })
-        val key = ResolvedStreamCache.Key("abcdefghijk", "best_available", "IN")
+        val key = ResolvedStreamCache.Key("abcdefghijk", "best_available", "IN", "automatic")
 
         cache.put(key, mapOf("url" to "https://rr.googlevideo.com/audio", "audioOnly" to true))
         assertNull(cache.get(key))
@@ -56,9 +56,9 @@ class ResolvedStreamCacheTest {
             "url" to "https://rr.googlevideo.com/audio?expire=$expiry",
             "audioOnly" to true
         )
-        val first = ResolvedStreamCache.Key("aaaaaaaaaaa", "best_available", "IN")
-        val second = ResolvedStreamCache.Key("bbbbbbbbbbb", "best_available", "IN")
-        val third = ResolvedStreamCache.Key("ccccccccccc", "best_available", "IN")
+        val first = ResolvedStreamCache.Key("aaaaaaaaaaa", "best_available", "IN", "automatic")
+        val second = ResolvedStreamCache.Key("bbbbbbbbbbb", "best_available", "IN", "automatic")
+        val third = ResolvedStreamCache.Key("ccccccccccc", "best_available", "IN", "automatic")
 
         cache.put(first, payload(1_800_000_300L))
         cache.put(second, payload(1_800_000_300L))
