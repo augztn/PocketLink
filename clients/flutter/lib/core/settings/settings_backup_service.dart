@@ -59,6 +59,7 @@ class SettingsBackupService {
     'settings_animation_speed',
     'settings_blur_strength',
     'settings_glass_blur_strength',
+    'settings_glass_corner_radius_scale',
     'settings_thumbnail_corner_radius',
     'settings_lyrics_text_size',
     'settings_lyrics_line_spacing',
@@ -97,6 +98,7 @@ class SettingsBackupService {
     if (key == 'settings_video_subtitle_font_size') return value is double && value >= 14 && value <= 32;
     if (key == 'settings_animation_speed') return value is double && value >= 0.5 && value <= 2.0;
     if (key == 'settings_blur_strength' || key == 'settings_glass_blur_strength') return value is double && value >= 0 && value <= 32;
+    if (key == 'settings_glass_corner_radius_scale') return value is double && value >= 0.75 && value <= 1.25;
     if (key == 'settings_thumbnail_corner_radius') return value is double && value >= 0 && value <= 45;
     if (key == 'settings_lyrics_text_size') return value is double && value >= 14 && value <= 44;
     if (key == 'settings_lyrics_line_spacing') return value is double && value >= 0.8 && value <= 2.0;
