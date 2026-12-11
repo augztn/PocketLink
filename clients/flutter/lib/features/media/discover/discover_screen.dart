@@ -182,7 +182,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     if (_appResumed == resumed) return;
     _appResumed = resumed;
     if (!resumed) {
-      _spotlightUserDragging = false;
       _syncShimmerMotion();
       // MethodChannel resolution already in flight cannot be interrupted, but
       // its batch is invalidated so no further tracks are resolved or queued.
