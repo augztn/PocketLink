@@ -221,8 +221,14 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
           borderRadius: BorderRadius.vertical(top: Radius.circular(28 * _settings.glassCornerRadiusScale)),
         ),
       ),
-      snackBarTheme: const SnackBarThemeData(
+      snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
+        backgroundColor: effectiveScheme.surfaceContainerHigh,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16 * _settings.glassCornerRadiusScale),
+          side: BorderSide(color: effectiveScheme.outlineVariant.withValues(alpha: 0.5)),
+        ),
       ),
     ).copyWith(
       extensions: [
