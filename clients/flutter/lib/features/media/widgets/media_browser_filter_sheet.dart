@@ -1,8 +1,7 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/server_api.dart';
+import '../../../core/widgets/glass_primitives.dart';
 
 class MediaBrowserFilterSheet extends StatefulWidget {
   const MediaBrowserFilterSheet({
@@ -27,27 +26,14 @@ class _MediaBrowserFilterSheetState extends State<MediaBrowserFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.all(12),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xEE17191F)
-                  : const Color(0xEEF8FAFC),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: Colors.white.withValues(
-                  alpha: isDark ? 0.14 : 0.55,
-                ),
-              ),
-            ),
-            child: Column(
+      child: GlassSurface(
+        tier: GlassTier.elevated,
+        radius: BorderRadius.circular(24),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
+          child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -127,7 +113,6 @@ class _MediaBrowserFilterSheetState extends State<MediaBrowserFilterSheet> {
                   ),
                 ),
               ],
-            ),
           ),
         ),
       ),
