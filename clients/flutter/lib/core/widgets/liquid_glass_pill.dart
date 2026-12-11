@@ -15,6 +15,7 @@ class LiquidGlassSurface extends StatelessWidget {
     this.lightRefractive = false,
     this.intensity = 1.0,
     this.fillOpacity = 0.66,
+    this.enableBlur = true,
     super.key,
   });
 
@@ -24,6 +25,7 @@ class LiquidGlassSurface extends StatelessWidget {
   final bool lightRefractive;
   final double intensity;
   final double fillOpacity;
+  final bool enableBlur;
 
   @override
   Widget build(BuildContext context) {
@@ -61,7 +63,7 @@ class LiquidGlassSurface extends StatelessWidget {
           child: DecoratedBox(decoration: decoration, child: child),
         );
         final blurSigma = AppSettings.instance.glassBlurStrength * value;
-        final glassContent = enabled && blurSigma > 0
+        final glassContent = enabled && enableBlur && blurSigma > 0
             ? BackdropFilter(
                 filter: ui.ImageFilter.blur(
                   sigmaX: blurSigma,
@@ -99,6 +101,7 @@ class SmokedGlassSurface extends StatelessWidget {
     this.refractive = false,
     this.intensity = 1.0,
     this.fillOpacity = 0.66,
+    this.enableBlur = true,
     super.key,
   });
 
@@ -107,6 +110,7 @@ class SmokedGlassSurface extends StatelessWidget {
   final bool refractive;
   final double intensity;
   final double fillOpacity;
+  final bool enableBlur;
 
   @override
   Widget build(BuildContext context) {
@@ -116,6 +120,7 @@ class SmokedGlassSurface extends StatelessWidget {
       refractive: refractive,
       intensity: intensity,
       fillOpacity: fillOpacity,
+      enableBlur: enableBlur,
     );
   }
 }
