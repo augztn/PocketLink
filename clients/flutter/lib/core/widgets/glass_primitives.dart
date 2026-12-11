@@ -38,10 +38,10 @@ class GlassSurface extends StatelessWidget {
         final settings = AppSettings.instance;
         final scale = glass.cornerRadiusScale.clamp(0.75, 1.25);
         final baseRadius = switch (tier) {
-          GlassTier.subtle => 16.0,
-          GlassTier.standard => 20.0,
-          GlassTier.elevated => 28.0,
-          GlassTier.active => 20.0,
+          GlassTier.subtle => glass.subtleRadius,
+          GlassTier.standard => glass.standardRadius,
+          GlassTier.elevated => glass.elevatedRadius,
+          GlassTier.active => glass.activeRadius,
         };
         final suppliedRadius = radius?.resolve(Directionality.of(context));
         final effectiveRadius = suppliedRadius == null
