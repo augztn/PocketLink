@@ -2537,12 +2537,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   String _pacOutputFormatLabel() {
     if (_persistent.isPacDopActive) return 'DoP carrier · packed 24-bit PCM';
-    final encoding = switch (_persistent.pacEncodingCode) {
-      2 => '16-bit PCM',
-      3 => '24-bit packed PCM',
-      4 => '32-bit PCM',
-      _ => 'PCM encoding unavailable',
-    };
+    final reportedEncoding = _persistent.pacOutputEncodingLabel;
+    final encoding = reportedEncoding.isNotEmpty
+        ? reportedEncoding
+        : switch (_persistent.pacEncodingCode) {
+            2 => '16-bit PCM',
+            3 => '24-bit packed PCM',
+            4 => '32-bit PCM',
+            _ => 'PCM encoding unavailable',
+          };
     final rate = _persistent.pacSampleRateHz;
     final channels = _persistent.pacChannelCount;
     final parts = <String>[
