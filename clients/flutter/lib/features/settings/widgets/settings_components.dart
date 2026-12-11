@@ -6,6 +6,7 @@ import 'package:flutter/material.dart' as material;
 import '../../../core/motion/pocketlink_motion.dart';
 import '../../../core/theme/pocketlink_design_tokens.dart';
 import '../../../core/widgets/pocketlink_scaffold.dart';
+import '../../../core/widgets/glass_primitives.dart';
 
 const Color settingsGroupColor = PocketLinkDesignTokens.surfaceElevated;
 const Color settingsDividerColor = PocketLinkDesignTokens.divider;
@@ -200,12 +201,10 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
             thickness: 1,
             space: 1,
           ),
-          child: Material(
-            color: settingsGroupColor,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(PocketLinkDesignTokens.settingsGroupRadius),
-            ),
-            clipBehavior: Clip.antiAlias,
+          child: GlassSurface(
+            tier: GlassTier.standard,
+            enableBlur: false,
+            radius: BorderRadius.circular(PocketLinkDesignTokens.settingsGroupRadius),
             child: AnimatedSize(
               duration: _settingsMotionEnabled(context)
                 ? const Duration(milliseconds: 300)
