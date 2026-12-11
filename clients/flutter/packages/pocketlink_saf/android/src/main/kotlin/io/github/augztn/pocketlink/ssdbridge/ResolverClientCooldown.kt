@@ -7,8 +7,13 @@ package io.github.augztn.pocketlink.ssdbridge
 internal class ResolverClientCooldown(
     private val failureThreshold: Int = 2,
     private val cooldownMs: Long = 30_000L,
-    private val nowMs: () -> Long = { System.currentTimeMillis() }
+    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000L }
 ) {
+    init {
+        require(failureThreshold > 0) { "failureThreshold must be positive." }
+        require(cooldownMs > 0L) { "cooldownMs must be positive." }
+    }
+
     private data class State(
         var consecutiveFailures: Int = 0,
         var retryAfterMs: Long = 0L
