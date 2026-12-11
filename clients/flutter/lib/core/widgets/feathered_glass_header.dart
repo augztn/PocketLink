@@ -68,7 +68,7 @@ class FeatheredGlassHeaderBackground extends StatelessWidget {
                     )
                   : const SizedBox.expand();
               final settings = AppSettings.instance;
-              if (!settings.progressiveBlurEnabled || settings.blurStrength <= 0) {
+              if (!settings.useLiquidGlass || !settings.progressiveBlurEnabled || settings.blurStrength <= 0) {
                 return backdrop;
               }
               return ProgressiveBlur(
