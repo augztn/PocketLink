@@ -377,6 +377,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             setState(() {
               _spotlightFallbackTracks = tracks.take(5).toList(growable: false);
             });
+            _precacheSpotlightArtwork(_spotlightPage);
             AppLogger.event(
               'discover.spotlight_fallback_hydrated',
               category: 'discover',
