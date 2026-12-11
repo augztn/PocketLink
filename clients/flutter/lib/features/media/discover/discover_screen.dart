@@ -127,7 +127,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   bool _loadingMore = false;
   Future<void>? _homeRequest;
   final ScrollController _scrollController = ScrollController();
-  final ValueNotifier<double> _heroScrollProgress = ValueNotifier(0);
   late String _lastRegion;
   late bool _lastLocalLossless;
 
@@ -466,7 +465,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _scrollController.removeListener(_onDiscoverScroll);
     _scrollController.dispose();
     _skeletonRevealTimer?.cancel();
-    _heroScrollProgress.dispose();
     _shimmerController.dispose();
     super.dispose();
   }
@@ -820,13 +818,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   void _onDiscoverScroll() {
-    if (_scrollController.hasClients) {
-      final heroHeight = MediaQuery.sizeOf(context).height * .60;
-      final progress = (_scrollController.offset / heroHeight).clamp(0.0, 1.0).toDouble();
-      if ((_heroScrollProgress.value - progress).abs() > .001) {
-        _heroScrollProgress.value = progress;
-      }
-    }
     if (!_scrollController.hasClients ||
         _loading ||
         _loadingMore ||
