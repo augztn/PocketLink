@@ -13,6 +13,7 @@ class LiquidGlassSurface extends StatelessWidget {
     this.intensity = 1.0,
     this.fillOpacity = 0.66,
     this.enableBlur = true,
+    this.expandProgress = 1.0,
     super.key,
   });
 
@@ -23,6 +24,7 @@ class LiquidGlassSurface extends StatelessWidget {
   final double intensity;
   final double fillOpacity;
   final bool enableBlur;
+  final double expandProgress;
 
   @override
   Widget build(BuildContext context) => GlassSurface(
@@ -31,6 +33,7 @@ class LiquidGlassSurface extends StatelessWidget {
     intensity: intensity,
     fillOpacity: fillOpacity,
     enableBlur: enableBlur,
+    expandProgress: expandProgress,
     child: child,
   );
 }
@@ -45,6 +48,7 @@ class SmokedGlassSurface extends StatelessWidget {
     this.intensity = 1.0,
     this.fillOpacity = 0.66,
     this.enableBlur = true,
+    this.expandProgress = 1.0,
     super.key,
   });
 
@@ -54,6 +58,7 @@ class SmokedGlassSurface extends StatelessWidget {
   final double intensity;
   final double fillOpacity;
   final bool enableBlur;
+  final double expandProgress;
 
   @override
   Widget build(BuildContext context) => LiquidGlassSurface(
@@ -63,6 +68,7 @@ class SmokedGlassSurface extends StatelessWidget {
     intensity: intensity,
     fillOpacity: fillOpacity,
     enableBlur: enableBlur,
+    expandProgress: expandProgress,
   );
 }
 
@@ -74,6 +80,7 @@ class LiquidGlassPill extends StatelessWidget {
     this.refractive = false,
     this.intensity = 1.0,
     this.fillOpacity = 0.66,
+    this.expandProgress = 1.0,
     super.key,
   });
 
@@ -82,6 +89,7 @@ class LiquidGlassPill extends StatelessWidget {
   final bool refractive;
   final double intensity;
   final double fillOpacity;
+  final double expandProgress;
 
   @override
   Widget build(BuildContext context) => LiquidGlassSurface(
@@ -89,6 +97,7 @@ class LiquidGlassPill extends StatelessWidget {
     refractive: refractive,
     intensity: intensity,
     fillOpacity: fillOpacity,
+    expandProgress: expandProgress,
     child: child,
   );
 }
