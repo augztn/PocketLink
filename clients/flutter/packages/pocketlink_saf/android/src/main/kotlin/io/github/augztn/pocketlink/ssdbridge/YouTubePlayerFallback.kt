@@ -29,15 +29,26 @@ internal class YouTubePlayerFallback(client: OkHttpClient) {
         .readTimeout(8, TimeUnit.SECONDS)
         .callTimeout(10, TimeUnit.SECONDS)
         .build()
+    private val clientCooldown = ResolverClientCooldown()
 
     fun resolve(videoId: String, regionCode: String, quality: String): YouTubePlayerStream? {
         require(VIDEO_ID.matches(videoId)) { "Invalid YouTube video ID." }
         var progressiveFallback: YouTubePlayerStream? = null
         for (profile in CLIENTS) {
+            if (clientCooldown.shouldSkip(profile.id)) continue
             val response = runCatching {
                 requestPlayer(videoId, profile, regionCode)
-            }.getOrNull() ?: continue
-            val streams = parseStreams(response, profile)
+            }.getOrNull()
+            if (response == null) {
+                clientCooldown.recordFailure(profile.id)
+                continue
+            }
+            val streams = runCatching { parseStreams(response, profile) }.getOrDefault(emptyList())
+            if (streams.isEmpty()) {
+                clientCooldown.recordFailure(profile.id)
+                continue
+            }
+            clientCooldown.recordSuccess(profile.id)
             val audio = streams.filter { it.audioOnly }
             val selected = DiscoverPlaybackOptions.selectAudioFormat(
                 audio,
