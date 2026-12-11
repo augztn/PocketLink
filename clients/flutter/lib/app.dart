@@ -217,7 +217,7 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: effectiveScheme.surfaceContainerLow,
         modalBackgroundColor: effectiveScheme.surfaceContainerLow,
-        shape: const RoundedRectangleBorder(
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(28 * _settings.glassCornerRadiusScale)),
         ),
       ),
