@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../../core/settings/app_settings.dart';
+import '../../../core/widgets/glass_primitives.dart';
 import 'lyrics_repository.dart';
 
 class LyricsViewport extends StatefulWidget {
@@ -309,83 +310,38 @@ class LyricsTranslationControlPill extends StatelessWidget {
   final VoidCallback onToggleTranslation;
 
   @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(99),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Container(
-            height: 44,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .14),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: Colors.white.withValues(alpha: .16)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _LyricsPillAction(
-                  icon: Icons.language_rounded,
-                  tooltip: 'Choose lyrics provider',
-                  onTap: onChooseProvider,
-                ),
-                Container(
-                  width: 1,
-                  height: 18,
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  color: Colors.white.withValues(alpha: .18),
-                ),
-                _LyricsPillAction(
-                  icon: Icons.translate_rounded,
-                  tooltip: translationEnabled
-                      ? 'Disable translation / romanization'
-                      : 'Enable translation / romanization',
-                  selected: translationEnabled,
-                  onTap: onToggleTranslation,
-                ),
-              ],
-            ),
+  Widget build(BuildContext context) => GlassSurface(
+    tier: GlassTier.subtle,
+    radius: BorderRadius.circular(99),
+    intensity: 1,
+    fillOpacity: 0.18,
+    child: Container(
+      height: 44,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _LyricsPillAction(
+            icon: Icons.language_rounded,
+            tooltip: 'Choose lyrics provider',
+            onTap: onChooseProvider,
           ),
-        ),
-      );
-}
-
-class _LyricsPillAction extends StatelessWidget {
-  const _LyricsPillAction({
-    required this.icon,
-    required this.tooltip,
-    required this.onTap,
-    this.selected = false,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback onTap;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-        message: tooltip,
-        child: Material(
-          color: selected
-              ? Colors.white.withValues(alpha: .16)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(99),
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const StadiumBorder(),
-            child: SizedBox(
-              width: 36,
-              height: 36,
-              child: Icon(
-                icon,
-                color: Colors.white,
-                size: 16,
-              ),
-            ),
+          Container(
+            width: 1,
+            height: 18,
+            margin: const EdgeInsets.symmetric(horizontal: 8),
+            color: Colors.white24,
           ),
-        ),
-      );
+          _LyricsPillAction(
+            icon: translationEnabled ? Icons.translate_rounded : Icons.translate,
+            tooltip: translationEnabled ? 'Disable translation' : 'Enable translation',
+            onTap: onToggleTranslation,
+            active: translationEnabled,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 Future<String?> showLyricsProviderSheet(
