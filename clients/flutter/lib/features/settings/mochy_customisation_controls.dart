@@ -2,6 +2,8 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/glass_primitives.dart';
+
 /// Settings preview card shared by the Appearance and Customisation pages.
 class MochyCustomisationIsland extends StatelessWidget {
   const MochyCustomisationIsland({
@@ -26,50 +28,50 @@ class MochyCustomisationIsland extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E2025),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.07)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GlassSurface(
+        tier: GlassTier.standard,
+        enableBlur: false,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                    if (subtitle != null) ...[
-                      const SizedBox(height: 3),
-                      Text(subtitle!, style: theme.textTheme.bodySmall?.copyWith(color: Colors.white60)),
-                    ],
-                  ],
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 3),
+                          Text(subtitle!, style: theme.textTheme.bodySmall?.copyWith(color: Colors.white60)),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (readout != null)
+                    Text(readout!, style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  if (onReset != null)
+                    IconButton(
+                      tooltip: 'Reset $title',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onReset,
+                      icon: const Icon(Icons.restart_alt_rounded, size: 19),
+                    ),
+                ],
               ),
-              if (readout != null)
-                Text(readout!, style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
-              if (onReset != null)
-                IconButton(
-                  tooltip: 'Reset $title',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: onReset,
-                  icon: const Icon(Icons.restart_alt_rounded, size: 19),
-                ),
+              const SizedBox(height: 12),
+              SizedBox(height: height, width: double.infinity, child: preview),
+              if (controls != null) ...[
+                const SizedBox(height: 10),
+                controls!,
+              ],
             ],
           ),
-          const SizedBox(height: 12),
-          SizedBox(height: height, width: double.infinity, child: preview),
-          if (controls != null) ...[
-            const SizedBox(height: 10),
-            controls!,
-          ],
-        ],
+        ),
       ),
     );
   }
