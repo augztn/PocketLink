@@ -1299,8 +1299,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       streamResolver: stream.resolver,
       streamBitrateBps: stream.bitrateBps,
       httpHeaders: {
-        'User-Agent': stream.userAgent,
-        'Accept': '*/*',
+        ...stream.headers,
+        if (!stream.headers.keys.any((key) => key.toLowerCase() == 'user-agent') &&
+            stream.userAgent.isNotEmpty)
+          'User-Agent': stream.userAgent,
+        if (!stream.headers.keys.any((key) => key.toLowerCase() == 'accept'))
+          'Accept': '*/*',
       },
     );
   }
