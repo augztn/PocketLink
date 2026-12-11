@@ -206,7 +206,7 @@ class DiscoverService {
       {
         'videoId': track.videoId,
         'quality': settings.discoverAudioQuality,
-        'resolverProfile': settings.discoverResolverProfile,
+        'resolverProfile': 'automatic',
         'region': settings.discoverRegion,
       },
     );
