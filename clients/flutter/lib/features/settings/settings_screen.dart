@@ -61,6 +61,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   double? _pendingGlassBlurStrength;
   double? _pendingLyricsInactiveBlur;
   double? _pendingThumbnailCornerRadius;
+  double? _pendingGlassCornerRadiusScale;
   double? _pendingLyricsTextSize;
   double? _pendingLyricsLineSpacing;
   String _settingsSearchQuery = '';
@@ -819,6 +820,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _settings.setBlurStrength(24.0);
     await _settings.setGlassBlurStrength(20.0);
     await _settings.setThumbnailCornerRadius(10.0);
+    await _settings.setGlassCornerRadiusScale(1.0);
     await _settings.setUseLiquidGlass(false);
     await _settings.setProgressiveBlurEnabled(true);
     await _settings.setAnimationsEnabled(true);
@@ -908,6 +910,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   List<Widget> _buildVisualSettingsSections({required bool full}) {
     final radius = _pendingThumbnailCornerRadius ?? _settings.thumbnailCornerRadius;
+    final glassRadiusScale = _pendingGlassCornerRadiusScale ?? _settings.glassCornerRadiusScale;
     final blur = _pendingBlurStrength ?? _settings.blurStrength;
     final glassBlur = _pendingGlassBlurStrength ?? _settings.glassBlurStrength;
     final speed = _pendingAnimationSpeed ?? _settings.animationSpeed;
@@ -944,6 +947,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
       _visualSettingsSection(
+        'Glass corner radius',
+        'glass surface corner radius card sheet dialog control geometry',
+        Column(
+          children: [
+            mochy_controls.MochyCustomisationIsland(
+              title: 'Glass corner radius',
+              readout: '${glassRadiusScale.toStringAsFixed(2)}×',
+              subtitle: 'Applies to shared glass surfaces, not artwork thumbnails',
+              onReset: () => _settings.setGlassCornerRadiusScale(1.0),
+            ),
+            _visualSliderGroup(
+              title: 'Corner radius scale',
+              valueLabel: '${glassRadiusScale.toStringAsFixed(2)}×',
+              value: glassRadiusScale,
+              min: 0.75,
+              max: 1.25,
+              divisions: 20,
+              startLabel: 'Sharper',
+              endLabel: 'Rounder',
+              onChanged: (value) => setState(() => _pendingGlassCornerRadiusScale = value),
+              onChangeEnd: (value) async {
+                setState(() => _pendingGlassCornerRadiusScale = null);
+                await _settings.setGlassCornerRadiusScale(value);
+              },
+            ),
+          ],
+        ),
+      ),
+      _visualSettingsSection(
         'Blur & Glass',
         'blur liquid glass progressive header glass surface strength quality',
         Column(
@@ -967,7 +999,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               controls: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _compactVisualSwitch('Liquid Glass UI', _settings.useLiquidGlass, _settings.setUseLiquidGlass),
+                  _compactVisualSwitch('Enable Blur Effects', _settings.useLiquidGlass, _settings.setUseLiquidGlass),
                   _compactVisualSwitch('Progressive Blur', _settings.progressiveBlurEnabled, _settings.setProgressiveBlurEnabled),
                 ],
               ),
