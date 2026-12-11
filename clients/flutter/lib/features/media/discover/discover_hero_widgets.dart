@@ -51,6 +51,28 @@ Widget _heroArtwork(DiscoverTrack track, {double radius = 16, BoxFit fit = BoxFi
   );
 }
 
+class _HeroPill extends StatelessWidget {
+  const _HeroPill({required this.label, required this.icon, required this.onTap});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.white.withValues(alpha: .88),
+          foregroundColor: const Color(0xFF202124),
+          minimumSize: const Size(0, 38),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: const StadiumBorder(),
+        ),
+        icon: Icon(icon, size: 18),
+        label: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+      );
+}
+
 class DiscoverHeroEditorialSlide extends StatelessWidget {
   const DiscoverHeroEditorialSlide({
     required this.track,
