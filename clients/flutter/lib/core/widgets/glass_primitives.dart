@@ -17,6 +17,7 @@ class GlassSurface extends StatelessWidget {
     this.enableBlur = true,
     this.intensity = 1.0,
     this.fillOpacity,
+    this.expandProgress = 1.0,
     this.clipBehavior = Clip.antiAlias,
     super.key,
   });
@@ -27,6 +28,7 @@ class GlassSurface extends StatelessWidget {
   final bool enableBlur;
   final double intensity;
   final double? fillOpacity;
+  final double expandProgress;
   final Clip clipBehavior;
 
   @override
@@ -62,7 +64,9 @@ class GlassSurface extends StatelessWidget {
             settings.useLiquidGlass &&
             glass.blurEnabled &&
             settings.glassBlurStrength > 0 &&
-            glass.blurSigma > 0;
+            glass.blurSigma > 0 &&
+            expandProgress.isFinite &&
+            !(expandProgress > 0 && expandProgress < 1);
         final effectiveAlpha = (fillOpacity ?? fill.a) * intensity.clamp(0.0, 1.0);
         final content = DecoratedBox(
           decoration: BoxDecoration(
