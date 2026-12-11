@@ -105,6 +105,25 @@ extension AppSettingsAppearance on AppSettings {
     await preferences.setDouble(AppSettings._glassBlurStrengthKey, value);
   }
 
+  Future<void> setGlassElementBlurEnabled(bool value) async {
+    if (_glassElementBlurEnabled == value) return;
+    _glassElementBlurEnabled = value;
+    _notifySettingsChanged();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(AppSettings._glassElementBlurEnabledKey, value);
+  }
+
+  Future<void> setGlassBlurQuality(String value) async {
+    if (!const {'low', 'high'}.contains(value)) {
+      throw ArgumentError.value(value, 'value', 'Unsupported glass blur profile');
+    }
+    if (_glassBlurQuality == value) return;
+    _glassBlurQuality = value;
+    _notifySettingsChanged();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setString(AppSettings._glassBlurQualityKey, value);
+  }
+
   Future<void> setGlassCornerRadiusScale(double value) async {
     if (!value.isFinite || value < 0.75 || value > 1.25) {
       throw ArgumentError.value(value, 'value', 'Must be between 0.75 and 1.25');
