@@ -1120,6 +1120,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           'failure_type': error.runtimeType.toString(),
         },
       );
+      if (session == player.queueSession && player.currentItem == null) {
+        // A failed cold-start has no underlying player surface to reveal.
+        // Finish the reverse morph before removing its pending presentation.
+        await NowPlayingOverlayController.collapse();
+      }
       player.failQueueSelection(session);
       if (!mounted || request != _playRequestGeneration) return;
       ScaffoldMessenger.of(context).showSnackBar(
