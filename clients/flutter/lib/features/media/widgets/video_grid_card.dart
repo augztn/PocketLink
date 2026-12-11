@@ -1,8 +1,7 @@
-import 'dart:ui';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/feathered_glass_header.dart';
+import '../../../core/widgets/glass_primitives.dart';
 import '../../../core/widgets/smoked_glass_popover_menu.dart';
 import 'video_tag.dart';
 
@@ -66,9 +65,7 @@ class VideoGridCard extends StatelessWidget {
                     Positioned(right: 8, bottom: 8, child: durationBadge),
                     Center(
                       child: ClipOval(
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                          child: Container(
+                        child: Container(
                             width: 44,
                             height: 44,
                             decoration: BoxDecoration(
@@ -83,7 +80,6 @@ class VideoGridCard extends StatelessWidget {
                               color: Colors.white,
                               size: 28,
                             ),
-                          ),
                         ),
                       ),
                     ),
