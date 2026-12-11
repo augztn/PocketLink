@@ -195,3 +195,8 @@ Dashboard refreshes use one screen-owned cancellation token for the storage-volu
 
 
 Discover uses the original full-bleed animated hero carousel without the Gacha slide or its random-selection behavior. Pages are built only from the active music item, real playable spotlight/feed tracks, an artist fallback when no playable track exists, and the saved Speed Dial collection when populated. The carousel supports manual swiping, five-second auto-advance while Discover is visible and at the top of the feed, paused while the Now Playing overlay is opening or expanded, page indicators, and lightweight artwork/text parallax; auto-advance pauses while the app is backgrounded, another route is active, the user is dragging, or Discover motion is disabled. The radial ShaderMask wipe is intentionally not restored, avoiding the earlier hard-edge/crease rendering risk. Speed Dial remains a real saved-track collection with its own collection view; Gacha and its random-roll UI remain removed. Recently Played and Made for You remain separate data-backed shelves, while upstream feed shelves and mood/genre browsing remain intact.
+
+
+#### Full-width Now Playing morph artwork
+
+The shared Now Playing artwork interpolates from the current morph card rectangle to the full-width hero rectangle. It must not interpolate from the measured square mini-player thumbnail: that produces a partial-width cover and exposes the ambient card gradient as a vertical strip during the transition. The mini-player thumbnail measurement remains available only as a signal for shared-artwork handoff; it is not the morph geometry origin. The outer card continues to own its four-edge rectangle and corner-radius interpolation.
