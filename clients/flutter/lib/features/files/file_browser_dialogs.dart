@@ -11,30 +11,37 @@ Future<String?> showFileBrowserNameDialog({
   try {
     final result = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Name'),
-          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+      builder: (dialogContext) => GlassDialog(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(title, style: Theme.of(dialogContext).textTheme.titleLarge),
+            const SizedBox(height: 18),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Name'),
+              onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+                  child: const Text('Save'),
+                ),
+              ],
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () =>
-                Navigator.pop(dialogContext, controller.text.trim()),
-            child: const Text('Save'),
-          ),
-        ],
       ),
-    ),
     );
     if (result == null || result.trim().isEmpty) return null;
     return result.trim();
@@ -50,22 +57,30 @@ Future<bool> confirmFileBrowserDelete({
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => GlassDialog(
-      child: AlertDialog(
-      backgroundColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      title: const Text('Delete item?'),
-      content: Text('Delete "$itemName"? Folders must be empty.'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, true),
-          child: const Text('Delete'),
-        ),
-      ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Delete item?', style: Theme.of(dialogContext).textTheme.titleLarge),
+          const SizedBox(height: 12),
+          Text('Delete "$itemName"? Folders must be empty.'),
+          const SizedBox(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancel'),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+        ],
+      ),
     ),
   );
   return confirmed == true;
@@ -87,15 +102,13 @@ Future<void> showFileBrowserDetails({
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => GlassDialog(
-      child: AlertDialog(
-      backgroundColor: Colors.transparent,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
-      content: Column(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: Theme.of(dialogContext).textTheme.titleLarge),
+          const SizedBox(height: 16),
           _FileDetailRow(label: 'Type', value: isDirectory ? 'Folder' : 'File'),
           _FileDetailRow(label: 'Size', value: isDirectory ? '—' : size),
           _FileDetailRow(label: 'Modified', value: modifiedLabel),
@@ -103,15 +116,17 @@ Future<void> showFileBrowserDetails({
           const SizedBox(height: 10),
           const Text('Location', style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          SelectableText(path, style: Theme.of(context).textTheme.bodySmall),
+          SelectableText(path, style: Theme.of(dialogContext).textTheme.bodySmall),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ),
         ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Close'),
-        ),
-      ],
     ),
   );
 }
