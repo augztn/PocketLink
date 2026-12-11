@@ -15,6 +15,8 @@ class GlassSurface extends StatelessWidget {
     this.tier = GlassTier.standard,
     this.radius,
     this.enableBlur = true,
+    this.intensity = 1.0,
+    this.fillOpacity,
     this.clipBehavior = Clip.antiAlias,
     super.key,
   });
@@ -23,6 +25,8 @@ class GlassSurface extends StatelessWidget {
   final GlassTier tier;
   final BorderRadius? radius;
   final bool enableBlur;
+  final double intensity;
+  final double? fillOpacity;
   final Clip clipBehavior;
 
   @override
@@ -50,9 +54,10 @@ class GlassSurface extends StatelessWidget {
             settings.useLiquidGlass &&
             settings.glassBlurStrength > 0 &&
             glass.blurSigma > 0;
+        final effectiveAlpha = (fillOpacity ?? fill.a) * intensity.clamp(0.0, 1.0);
         final content = DecoratedBox(
           decoration: BoxDecoration(
-            color: fill,
+            color: fill.withValues(alpha: effectiveAlpha),
             borderRadius: effectiveRadius,
             border: Border.all(color: glass.rim, width: 0.8),
           ),
