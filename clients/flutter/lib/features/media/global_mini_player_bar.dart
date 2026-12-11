@@ -235,9 +235,9 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                                     )
                                   : AnimatedSwitcher(
                                       duration: const Duration(milliseconds: 180),
-                                      transitionBuilder: (child, animation) => ScaleTransition(
-                                        scale: animation,
-                                        child: FadeTransition(opacity: animation, child: child),
+                                      transitionBuilder: (child, animation) => FadeTransition(
+                                        opacity: animation,
+                                        child: child,
                                       ),
                                       child: Icon(
                                         isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
