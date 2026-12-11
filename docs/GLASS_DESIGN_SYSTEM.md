@@ -39,13 +39,21 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 - Use ease-in-out transitions without scale pop, bounce, elastic curves, or overshoot.
 - 60/120 FPS is a profiling target, not a guarantee. Validate on physical Android devices at both refresh rates; Flutter widget tests cannot establish frame pacing.
 
-## Migration phases
+## Migration status
 
-1. Centralize theme values, surface tiers, geometry, and primitives.
-2. Apply the theme to app-level surfaces, headers, popovers, and navigation.
-3. Migrate mini-player, Now Playing, Discover, lyrics, and media controls.
-4. Migrate Files, dialogs, action sheets, and feedback surfaces.
-5. Migrate Host modules and Settings surfaces.
-6. Audit remaining ad-hoc fills, radii, filters, and motion curves; run analysis, tests, and device profiling.
+- Foundation: implemented (`GlassTheme`, four tiers, shared primitives, compatibility facades, focused widget tests).
+- App theme: implemented for card, dialog, bottom-sheet, and snackbar geometry; global blur/radius settings are wired live.
+- Shared controls: migrated Now Playing frosted controls, lyrics translation/provider surfaces, popovers, and shared headers.
+- Files: migrated sort sheet, name/delete/details dialogs.
+- Settings: migrated customisation islands and settings group surfaces.
+- Host: migrated Host readiness status card; remaining Host module cards use the shared app card theme where they use Material `Card`.
+- Discover: image-forward artwork and hero surfaces remain intentionally unfiltered; content imagery must not receive glass overlays.
+
+## Remaining verification and migration
+
+1. Audit remaining custom `Container` decorations and feature-specific sheets across Discover, Files, and Host; migrate only non-imagery surfaces.
+2. Audit all motion curves and ensure no elastic, bounce, overshoot, or scale-pop transitions remain in app navigation and overlays.
+3. Run `flutter analyze` and the complete Flutter test suite through CI.
+4. Profile Android physical devices at 60 Hz and 120 Hz; do not infer frame pacing from widget tests.
 
 Credits: augztn (developer) and nightx24 (ideas and concept).
