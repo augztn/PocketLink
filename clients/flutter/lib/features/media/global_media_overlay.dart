@@ -58,7 +58,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _lastTrack = _player.currentItem;
+    _lastTrack = _player.presentationItem;
     _lastPlayerActive = _player.isActive;
     _lastPlayerIsMusic = _player.isMusic;
     _lastHasCurrentItem = _player.currentItem != null;
@@ -120,8 +120,9 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   void _onPlayerChanged() {
     final current = _player.currentItem;
-    final changed = current?.stableTrackId != _lastTrack?.stableTrackId;
-    _lastTrack = current;
+    final presentation = _player.presentationItem;
+    final changed = presentation?.stableTrackId != _lastTrack?.stableTrackId;
+    _lastTrack = presentation;
 
     final playerActive = _player.isActive;
     final playerIsMusic = _player.isMusic;
