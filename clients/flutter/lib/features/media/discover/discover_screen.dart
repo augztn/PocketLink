@@ -1057,11 +1057,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       isDiscover: true,
     );
     final session = player.beginQueueSelection(pendingItem: pendingItem);
-    if (player.isActive && player.currentItem != null) {
-      // Existing playback can morph immediately; the pending selection is
-      // displayed while the previous audio continues until resolution.
-      NowPlayingOverlayController.open();
-    }
+    // Open immediately for both warm and cold starts. The global overlay
+    // renders the pending metadata while the resolver works; no unresolved
+    // URL is passed to the playback engine.
+    NowPlayingOverlayController.open();
 
     try {
       final item = await _queueItem(queueTracks[startIndex]);
