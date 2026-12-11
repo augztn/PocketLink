@@ -8,6 +8,7 @@ import 'features/media/media_browser_state_store.dart';
 
 import 'core/settings/app_settings.dart';
 import 'core/theme/pocketlink_design_tokens.dart';
+import 'core/theme/glass_theme.dart';
 import 'core/logging/diagnostic_observer.dart';
 import 'core/widgets/persistent_overlay_host.dart';
 import 'core/navigation/pocketlink_navigation.dart';
@@ -223,6 +224,14 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
       ),
+    ).copyWith(
+      extensions: [
+        GlassTheme.fromSettings(
+          cornerRadiusScale: _settings.glassCornerRadiusScale,
+          blurSigma: _settings.glassBlurStrength,
+          blurEnabled: _settings.useLiquidGlass,
+        ),
+      ],
     );
   }
 
