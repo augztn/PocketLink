@@ -44,6 +44,7 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 - Foundation: implemented (`GlassTheme`, four tiers, shared primitives, compatibility facades, focused widget tests).
 - App theme: implemented for card, dialog, bottom-sheet, and snackbar geometry; global blur/radius settings are wired live.
 - Shared controls: migrated Now Playing frosted controls, lyrics translation/provider surfaces, popovers, and shared headers.
+- Navigation motion: removed scale-pop from the dock and music shortcut menu; mini-player transport icons now fade without scaling. Page transitions and popovers use restrained fade/slide motion.
 - Files: migrated sort sheet, name/delete/details dialogs.
 - Settings: migrated customisation islands and settings group surfaces.
 - Host: migrated Host readiness status card; remaining Host module cards use the shared app card theme where they use Material `Card`.
@@ -52,7 +53,7 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 ## Remaining verification and migration
 
 1. Audit remaining custom `Container` decorations and feature-specific sheets across Discover, Files, and Host; migrate only non-imagery surfaces.
-2. Audit all motion curves and ensure no elastic, bounce, overshoot, or scale-pop transitions remain in app navigation and overlays.
+2. Audit remaining feature-specific motion and confirm no elastic, bounce, overshoot, or scale-pop transitions remain in app navigation and overlays.
 3. Run `flutter analyze` and the complete Flutter test suite through CI.
 4. Profile Android physical devices at 60 Hz and 120 Hz; do not infer frame pacing from widget tests.
 
