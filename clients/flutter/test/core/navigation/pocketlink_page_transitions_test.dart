@@ -35,7 +35,7 @@ void main() {
 
       expect(find.byType(FadeTransition), findsNothing);
       expect(find.byType(SlideTransition), findsOneWidget);
-      expect(find.byType(ScaleTransition), findsOneWidget);
+      expect(find.byType(ScaleTransition), findsNothing);
       expect(find.byKey(const ValueKey<String>('route-content')), findsOneWidget);
     });
 
