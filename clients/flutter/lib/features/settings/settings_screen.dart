@@ -1005,6 +1005,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 await _settings.setGlassBlurStrength(20);
                 await _settings.setProgressiveBlurEnabled(true);
                 await _settings.setUseLiquidGlass(false);
+                await _settings.setGlassElementBlurEnabled(true);
+                await _settings.setGlassBlurQuality('high');
               },
               controls: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -1032,7 +1034,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             _visualSliderGroup(
-              title: 'Blur strength',
+              title: 'Header blur strength',
               valueLabel: '${blur.round()}',
               value: blur,
               min: 0,
