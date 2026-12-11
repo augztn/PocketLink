@@ -12,6 +12,19 @@ import org.junit.Test
 
 class PacPlaybackSessionTest {
     @Test
+    fun exposesTheCurrentOutputRouteFromTheActiveBackend() {
+        val output = RecordingOutput().apply {
+            routedDeviceName = "USB DAC"
+            routedDeviceType = 22
+        }
+        val session = PacPlaybackSession(output = output)
+
+        assertEquals("USB DAC", session.routedDeviceName)
+        assertEquals(22, session.routedDeviceType)
+        session.close()
+    }
+
+    @Test
     fun startsFromAResolvedDecoderSourceWithoutRequiringAPath() {
         val output = RecordingOutput()
         val decoder = RecordingDecoder(blocksBeforeEof = 1)
@@ -347,6 +360,12 @@ class PacPlaybackSessionTest {
     }
 
     private class RecordingOutput : PacPlaybackOutput {
+        @Volatile var routedDeviceName: String? = null
+        @Volatile var routedDeviceType: Int? = null
+        override val routedDeviceName: String?
+            get() = this.routedDeviceName
+        override val routedDeviceType: Int?
+            get() = this.routedDeviceType
         val writeCount = AtomicInteger()
         val prepareCount = AtomicInteger()
         val stopCount = AtomicInteger()
