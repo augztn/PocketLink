@@ -369,6 +369,21 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 result.success(true)
             }
             "getAudioOutputStatus" -> result.success(audioOutputMonitor?.snapshot() ?: mapOf("connected" to false, "androidApi" to Build.VERSION.SDK_INT))
+            "getPacOutputStatus" -> {
+                val session = pacSession
+                result.success(
+                    session?.let {
+                        mapOf(
+                            "outputDeviceName" to it.routedDeviceName,
+                            "outputDeviceType" to it.routedDeviceType,
+                            "outputSampleRateHz" to it.outputSampleRateHz,
+                            "outputChannelCount" to it.outputChannelCount,
+                            "outputEncodingCode" to it.outputEncodingCode,
+                            "isDopCarrier" to it.isDopCarrier
+                        )
+                    }
+                )
+            }
             "setAudioBitPerfectPreference" -> {
                 val deviceId = call.argument<Number>("deviceId")?.toInt()
                 val sampleRateHz = call.argument<Number>("sampleRateHz")?.toInt()
