@@ -306,11 +306,13 @@ class DiscoverResolvedStream {
     this.quality = 'best_available',
     this.qualityFallbackReason = '',
     this.audioOnly = true,
+    this.headers = const {},
   });
 
   final String url;
   final String mimeType;
   final String userAgent;
+  final Map<String, String> headers;
   final int bitrateBps;
   final String resolver;
   final String codec;
@@ -329,5 +331,9 @@ class DiscoverResolvedStream {
         quality: json['quality']?.toString() ?? 'best_available',
         qualityFallbackReason: json['qualityFallbackReason']?.toString() ?? '',
         audioOnly: json['audioOnly'] as bool? ?? true,
+        headers: (json['headers'] as Map?)?.map(
+              (key, value) => MapEntry(key.toString(), value.toString()),
+            ) ??
+            const {},
       );
 }
