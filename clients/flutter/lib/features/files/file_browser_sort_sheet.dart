@@ -11,7 +11,6 @@ Future<String?> showFileBrowserSortOptions({
     backgroundColor: Colors.transparent,
     showDragHandle: true,
     builder: (sheetContext) {
-      final sheetColors = Theme.of(sheetContext).colorScheme;
       const options = [
         ('name', 'Name', Icons.sort_by_alpha_rounded),
         ('newest', 'Newest', Icons.schedule_rounded),
