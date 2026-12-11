@@ -168,10 +168,7 @@ class _MusicShortcutMenuState extends State<MusicShortcutMenu>
           begin: const Offset(0, 0.12),
           end: Offset.zero,
         ).animate(animation),
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
-          child: tile,
-        ),
+        child: tile,
       ),
     );
   }
