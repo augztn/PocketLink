@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/widgets/glass_primitives.dart';
+
 Future<String?> showFileBrowserNameDialog({
   required BuildContext context,
   required String title,
@@ -10,6 +12,9 @@ Future<String?> showFileBrowserNameDialog({
     final result = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
         title: Text(title),
         content: TextField(
           controller: controller,
@@ -29,6 +34,7 @@ Future<String?> showFileBrowserNameDialog({
           ),
         ],
       ),
+    ),
     );
     if (result == null || result.trim().isEmpty) return null;
     return result.trim();
@@ -43,7 +49,11 @@ Future<bool> confirmFileBrowserDelete({
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
+    builder: (dialogContext) => GlassDialog(
+      child: AlertDialog(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
       title: const Text('Delete item?'),
       content: Text('Delete "$itemName"? Folders must be empty.'),
       actions: [
@@ -76,7 +86,11 @@ Future<void> showFileBrowserDetails({
       : MaterialLocalizations.of(context).formatFullDate(parsedModified);
   await showDialog<void>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
+    builder: (dialogContext) => GlassDialog(
+      child: AlertDialog(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
       title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
       content: Column(
         mainAxisSize: MainAxisSize.min,
