@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Shared visual constants for PocketLink's Mochy-inspired dark interface.
+/// Shared visual constants for PocketLink's restrained smoked-glass interface.
 /// These values describe surfaces and geometry; user-selected accent colours
 /// remain owned by AppSettings.
 abstract final class PocketLinkDesignTokens {
