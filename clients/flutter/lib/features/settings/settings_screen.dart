@@ -1831,6 +1831,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ..._buildVisualSettingsSections(full: true),
                 if (widget.category == 'Dashboard & Shortcuts')
                   _section('Dashboard & Shortcuts', [
+                    ListTile(
+                      leading: const SettingsIcon(Icons.dashboard_rounded),
+                      title: const Text('Home layout'),
+                      subtitle: const Text('Choose the dashboard content density'),
+                      trailing: DropdownButton<String>(
+                        value: _settings.homeLayoutStyle,
+                        underline: const SizedBox.shrink(),
+                        items: const [
+                          DropdownMenuItem(value: 'standard', child: Text('Standard')),
+                          DropdownMenuItem(value: 'compact', child: Text('Compact')),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) _settings.setHomeLayoutStyle(value);
+                        },
+                      ),
+                    ),
+                    const Divider(height: 1),
                     SwitchListTile(
                       secondary: const SettingsIcon(Icons.dashboard_customize_rounded),
                       title: const Text('Quick actions'),
@@ -1888,6 +1905,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ]),
                 if (widget.category == 'Discover')
                   _section('Discover', [
+                    ListTile(
+                      leading: const SettingsIcon(Icons.view_agenda_rounded),
+                      title: const Text('Playlist layout'),
+                      subtitle: const Text('Choose how imported playlists are displayed'),
+                      trailing: DropdownButton<String>(
+                        value: _settings.playlistLayoutStyle,
+                        underline: const SizedBox.shrink(),
+                        items: const [
+                          DropdownMenuItem(value: 'list', child: Text('List')),
+                          DropdownMenuItem(value: 'grid', child: Text('Grid')),
+                        ],
+                        onChanged: (value) {
+                          if (value != null) _settings.setPlaylistLayoutStyle(value);
+                        },
+                      ),
+                    ),
+                    const Divider(height: 1),
                     SwitchListTile(
                       secondary: const SettingsIcon(Icons.explore_rounded),
                       title: const Text('Enable Discover'),
