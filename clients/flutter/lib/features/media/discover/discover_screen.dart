@@ -132,6 +132,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     initialPage: _spotlightInitialPage,
   );
   Timer? _spotlightAutoAdvanceTimer;
+  Animation<double>? _observedNowPlayingProgress;
+  bool _spotlightPausedForNowPlaying = false;
   int _spotlightPage = _spotlightInitialPage;
   bool _spotlightUserDragging = false;
   late String _lastRegion;
@@ -156,6 +158,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _scrollController.addListener(_onDiscoverScroll);
     AppSettings.instance.addListener(_onSettingsChanged);
     PersistentAudioPlayer.instance.addListener(_onPersistentPlayerChanged);
+    _observedNowPlayingProgress = NowPlayingOverlayController.expandProgress;
+    _observedNowPlayingProgress?.addListener(_onNowPlayingProgressChanged);
+    _spotlightPausedForNowPlaying =
+        (_observedNowPlayingProgress?.value ?? 0.0) > 0.05;
     _loadHome();
     _startSpotlightAutoAdvance();
     unawaited(_loadRecentlyPlayed());
@@ -164,6 +170,22 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   void _onPersistentPlayerChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _onNowPlayingProgressChanged() {
+    final paused = (_observedNowPlayingProgress?.value ?? 0.0) > 0.05;
+    if (paused == _spotlightPausedForNowPlaying) return;
+    _spotlightPausedForNowPlaying = paused;
+    if (paused) {
+      _spotlightAutoAdvanceTimer?.cancel();
+      _spotlightAutoAdvanceTimer = null;
+      // Stop an in-flight hero page animation while the player covers it.
+      if (_spotlightPageController.hasClients) {
+        _spotlightPageController.jumpToPage(_spotlightPage);
+      }
+    } else {
+      _startSpotlightAutoAdvance();
+    }
   }
 
   void _syncShimmerMotion() {
@@ -502,6 +524,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _resolverGeneration++;
     AppSettings.instance.removeListener(_onSettingsChanged);
     PersistentAudioPlayer.instance.removeListener(_onPersistentPlayerChanged);
+    _observedNowPlayingProgress?.removeListener(_onNowPlayingProgressChanged);
     _scrollController.removeListener(_onDiscoverScroll);
     _scrollController.dispose();
     _spotlightAutoAdvanceTimer?.cancel();
@@ -1678,6 +1701,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _spotlightAutoAdvanceTimer = null;
     if (!mounted ||
         !_appResumed ||
+        _spotlightPausedForNowPlaying ||
+        (_observedNowPlayingProgress?.value ?? 0.0) > 0.05 ||
         !AppSettings.instance.discoverMotion) {
       return;
     }
