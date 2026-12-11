@@ -17,7 +17,6 @@ import 'global_mini_player_bar.dart';
 import 'now_playing_screen.dart';
 import 'now_playing_artwork_palette.dart';
 import 'track_artwork_view.dart';
-import 'media_metadata.dart';
 import 'persistent_audio_player.dart';
 import 'now_playing_overlay_controller.dart';
 
@@ -363,9 +362,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   void _finishMiniPlayerDrag(double velocity) {
     if (!_nowPlayingOpen) return;
     _openingNowPlaying = false;
-    final extent = _morphTravelExtent(
-      fallback: math.max(1.0, MediaQuery.sizeOf(context).height),
-    );
     final expand = PocketLinkNavigation.shouldExpandFromMiniPlayer(
       progress: _nowPlayingController.value,
       upwardVelocity: velocity,
@@ -410,9 +406,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     // Clear the gesture state even if another close path removed the route
     // before the recognizer delivered its end/cancel callback.
     if (!_nowPlayingOpen) return;
-    final extent = _morphTravelExtent(
-      fallback: math.max(1.0, MediaQuery.sizeOf(context).height),
-    );
     final collapse = PocketLinkNavigation.shouldCollapseNowPlaying(
       progress: _nowPlayingController.value,
       downwardVelocity: velocity,
@@ -992,9 +985,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                   movingArtworkHeight,
                 );
           final movingArtworkRadius = morphRadius;
-          final posterStyle =
-              AppSettings.instance.nowPlayingPlayerStyle == 'poster';
-
           return Stack(
             fit: StackFit.expand,
             children: [
