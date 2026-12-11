@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/glass_primitives.dart';
+
 class HostQuickActionsCard extends StatelessWidget {
   const HostQuickActionsCard({
     required this.onManageStorage,
@@ -15,14 +17,13 @@ class HostQuickActionsCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.35)),
-      ),
-      child: Column(
+    return GlassSurface(
+      tier: GlassTier.standard,
+      enableBlur: false,
+      radius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
@@ -56,6 +57,7 @@ class HostQuickActionsCard extends StatelessWidget {
             ],
           ),
         ],
+        ),
       ),
     );
   }
