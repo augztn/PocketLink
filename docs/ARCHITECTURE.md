@@ -7,7 +7,7 @@
 ## Media transition and Discover rendering safeguards
 
 - The global Now Playing overlay keeps its player subtree mounted while music is active. Opening starts on the next animation frame without an extra post-frame wait; closing uses a 300 ms full-distance settle and scales the settle duration to the remaining drag distance (with a 90 ms minimum).
-- The morph clip interpolates the source corner radius to zero and owns an opaque full-screen hit-test layer while expanded, preventing downward dismiss gestures from reaching Discover underneath. The static mini-player is suppressed while the morph controller is above its collapsed threshold.
+- The morph clip interpolates the source corner radius to zero and owns an opaque full-screen hit-test layer while expanded, preventing downward dismiss gestures from reaching Discover underneath. The static mini-player is suppressed while the morph controller is above its collapsed threshold. The shared cover remains opaque during the morph; its own bottom-alpha shader is disabled so it cannot expose the card fallback palette as an edge seam.
 - Discover hero media and foreground copy remain anchored during paging; only the PageView performs horizontal movement. The extra per-page translation/scale that exposed a black viewport seam has been removed. The current, previous and next hero artworks are warmed through the existing bounded thumbnail cache.
 - CI can validate widget logic and builds, but frame pacing, peak RSS and repeated physical touch interactions still require an Android device run. RSS is not a frame-timing metric.
 
