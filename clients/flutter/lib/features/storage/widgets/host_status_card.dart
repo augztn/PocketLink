@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/widgets/shared/status_pill.dart';
+import '../../../core/widgets/glass_primitives.dart';
 import 'host_service_status_row.dart';
 
 class HostStatusCard extends StatelessWidget {
@@ -68,14 +69,13 @@ class HostStatusCard extends StatelessWidget {
                     : !storageReady
                         ? 'Host services are running, but file access needs an approved storage source.'
                         : 'Required host services and access checks are ready.';
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.4)),
-      ),
-      child: Column(
+    return GlassSurface(
+      tier: GlassTier.standard,
+      enableBlur: false,
+      radius: BorderRadius.circular(20),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -166,6 +166,7 @@ class HostStatusCard extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }
