@@ -3449,6 +3449,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                               KeyedSubtree(
                                 key: PocketLinkNavigation.nowPlayingArtistKey,
                                 child: _ArtworkTitleMarquee(
+                                  enabled: (widget.morphAnimation?.value ?? 1.0) >= 0.99,
                                   text: resolveMediaArtist(
                                     artist: _track.artist,
                                     title: _track.title,
@@ -3474,6 +3475,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                 child: KeyedSubtree(
                                   key: PocketLinkNavigation.nowPlayingTrackTitleKey,
                                   child: _ArtworkTitleMarquee(
+                                    enabled: (widget.morphAnimation?.value ?? 1.0) >= 0.99,
                                     text: _fileName,
                                     style: TextStyle(
                                       color: Colors.white.withValues(alpha: 0.90),
@@ -3716,7 +3718,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                         ).transform(_lyricsController.value),
                         child: GestureDetector(
                   behavior: HitTestBehavior.translucent,
-                  onHorizontalDragStart: AppSettings.instance.enableNowPlayingGestures
+                  onHorizontalDragStart: AppSettings.instance.enableNowPlayingGestures &&
+                          (widget.morphAnimation?.value ?? 1.0) >= 0.99
                       ? (_) {
                           if (_carouselSkipInFlight ||
                               _verticalDismissGestureActive) return;
@@ -3863,9 +3866,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
 
 class _ArtworkTitleMarquee extends StatefulWidget {
-  const _ArtworkTitleMarquee({required this.text, required this.style});
+  const _ArtworkTitleMarquee({
+    required this.text,
+    required this.style,
+    this.enabled = true,
+  });
   final String text;
   final TextStyle style;
+  final bool enabled;
 
   @override
   State<_ArtworkTitleMarquee> createState() => _ArtworkTitleMarqueeState();
@@ -3904,7 +3912,7 @@ class _ArtworkTitleMarqueeState extends State<_ArtworkTitleMarquee>
             textDirection: Directionality.of(context),
           )..layout();
           final overflow = painter.width - constraints.maxWidth;
-          if (overflow <= 1 || !PocketLinkMotion.enabled(context)) {
+          if (overflow <= 1 || !widget.enabled || !PocketLinkMotion.enabled(context)) {
             _controller.stop();
             _controller.value = 0;
             return Text(widget.text, maxLines: 1, softWrap: false, style: widget.style);
