@@ -2100,47 +2100,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     );
   }
 
-  Widget _spotlightHero() {
-    final slides = _spotlightSlides;
-    if (slides.isEmpty) return const SliverToBoxAdapter();
-
-    const heroHeight = 390.0;
-    final slide = slides.first;
-    final track = slide.track!;
-    final player = PersistentAudioPlayer.instance;
-    return SliverToBoxAdapter(
-      child: SizedBox(
-        height: heroHeight,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
-            child: DiscoverHeroEditorialSlide(
-              track: track,
-              label: slide.label,
-              title: slide.title,
-              ctaLabel: slide.kind == DiscoverHeroSlideKind.nowPlaying
-                  ? (player.isPlaying ? 'Pause' : 'Play')
-                  : slide.ctaLabel,
-              onTap: () {
-                if (slide.kind == DiscoverHeroSlideKind.nowPlaying) {
-                  if (player.isPlaying) {
-                    player.pause();
-                  } else {
-                    player.play();
-                  }
-                } else if (slide.kind == DiscoverHeroSlideKind.artist) {
-                  _openHomeItem(slide.artistItem!, slide.artistItems);
-                } else {
-                  _play(track, queueOverride: slide.queue);
-                }
-              },
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   Duration _nextShelfRevealDelay() {
     final now = DateTime.now();
