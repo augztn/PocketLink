@@ -90,7 +90,8 @@ class HostDeviceMetricsCard extends StatelessWidget {
             ],
           ),
         ),
-      );
+      ),
+    );
     }
 
     final memoryDetail = telemetry?.memoryUsedBytes != null &&
