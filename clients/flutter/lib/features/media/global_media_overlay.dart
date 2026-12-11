@@ -957,16 +957,15 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
             media.size.width,
             expandedArtHeight,
           );
-          // The artwork is the card's full-width visual surface at every
-          // frame. The mini-player layer is composited above it and fades out
-          // to reveal the same cover as the card expands.
-          // Interpolate from the measured 42×42 mini-player artwork bounds,
-          // not from the full-width pill. This keeps the cover anchored to its
-          // thumbnail during the first frames instead of painting a sharp slab.
-          final movingArtworkRect = miniArtworkRect == null
-              ? null
-              : Rect.lerp(miniArtworkRect, heroArtworkRect, curvedT)!;
-          final movingArtworkRadius = 12.0 * (1.0 - curvedT);
+          // The artwork fills the entire morphing card at every frame.
+          // Interpolating from the thumbnail's measured square bounds caused
+          // the cover to occupy only part of the expanding pill, exposing an
+          // ambient-gradient strip until the final frame. Use the card's
+          // interpolated bounds as the artwork origin instead.
+          final movingArtworkRect =
+              Rect.lerp(morphRect, heroArtworkRect, curvedT)!;
+          final movingArtworkRadius =
+              widget.sourceRadius * (1.0 - curvedT);
           return Stack(
             fit: StackFit.expand,
             children: [
