@@ -47,6 +47,8 @@ class AppSettings extends ChangeNotifier {
   static const _accentColorKey = 'settings_accent_color';
   static const _blurStrengthKey = 'settings_blur_strength';
   static const _glassBlurStrengthKey = 'settings_glass_blur_strength';
+  static const _glassElementBlurEnabledKey = 'settings_glass_element_blur_enabled';
+  static const _glassBlurQualityKey = 'settings_glass_blur_quality';
   static const _glassCornerRadiusScaleKey = 'settings_glass_corner_radius_scale';
   static const _thumbnailCornerRadiusKey = 'settings_thumbnail_corner_radius';
   static const _lyricsTextSizeKey = 'settings_lyrics_text_size';
@@ -166,6 +168,8 @@ class AppSettings extends ChangeNotifier {
   int _accentColorValue = 0xFF536DFE;
   double _blurStrength = 24.0;
   double _glassBlurStrength = 20.0;
+  bool _glassElementBlurEnabled = true;
+  String _glassBlurQuality = 'high';
   double _glassCornerRadiusScale = 1.0;
   double _thumbnailCornerRadius = 10.0;
   double _lyricsTextSize = 31.0;
@@ -244,6 +248,8 @@ class AppSettings extends ChangeNotifier {
   int get accentColorValue => _accentColorValue;
   double get blurStrength => _blurStrength;
   double get glassBlurStrength => _glassBlurStrength;
+  bool get glassElementBlurEnabled => _glassElementBlurEnabled;
+  String get glassBlurQuality => _glassBlurQuality;
   double get glassCornerRadiusScale => _glassCornerRadiusScale;
   double get thumbnailCornerRadius => _thumbnailCornerRadius;
   double get lyricsTextSize => _lyricsTextSize;
@@ -319,6 +325,8 @@ class AppSettings extends ChangeNotifier {
     _pageTransitionsEnabled = true;
     _lyricsAnimationsEnabled = true;
     _glassBlurStrength = 20.0;
+    _glassElementBlurEnabled = true;
+    _glassBlurQuality = 'high';
     _lyricsGlow = false;
     _lyricsBloom = false;
     _lyricsSoftLight = false;
@@ -342,6 +350,11 @@ class AppSettings extends ChangeNotifier {
       _blurStrength = storedBlurStrength.isFinite
           ? storedBlurStrength.clamp(0.0, 32.0).toDouble()
           : 24.0;
+      _glassElementBlurEnabled = preferences.getBool(_glassElementBlurEnabledKey) ?? true;
+      final storedGlassBlurQuality = preferences.getString(_glassBlurQualityKey);
+      _glassBlurQuality = const {'low', 'high'}.contains(storedGlassBlurQuality)
+          ? storedGlassBlurQuality!
+          : 'high';
       final storedGlassBlurStrength = preferences.getDouble(_glassBlurStrengthKey) ?? 20.0;
       _glassBlurStrength = storedGlassBlurStrength.isFinite
           ? storedGlassBlurStrength.clamp(0.0, 32.0).toDouble()
