@@ -122,6 +122,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   bool _audioOutputPanelOpen = false;
   Future<AudioOutputStatus?>? _audioOutputStatusFuture;
   Future<AudioEngineOutputStatus>? _audioEngineOutputFuture;
+  Future<Map<String, dynamic>?>? _pacOutputStatusFuture;
 
   void _handleDismissDragStart() {
     _verticalDismissGestureActive = true;
@@ -2527,6 +2528,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       _audioOutputStatusFuture = AudioOutputStatus.read();
       _audioEngineOutputFuture =
           AudioEngineOutputStatus.readFromMpvPlayer(_player);
+      _pacOutputStatusFuture = _persistent.isPacActive
+          ? _persistent.readPacOutputStatus()
+          : null;
     });
   }
 
@@ -2564,6 +2568,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final outputFuture = _audioOutputStatusFuture;
     final engineFuture = _audioEngineOutputFuture;
     final pacActive = _persistent.isPacActive;
+    final pacOutputFuture = _pacOutputStatusFuture;
     return Positioned.fill(
       child: Material(
         color: Colors.black.withValues(alpha: 0.62),
@@ -2687,7 +2692,30 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                 );
                               },
                             ),
-                          if (outputFuture != null)
+                          if (pacActive && pacOutputFuture != null)
+                            FutureBuilder<Map<String, dynamic>?>(
+                              future: pacOutputFuture,
+                              builder: (context, snapshot) {
+                                final route = snapshot.data;
+                                if (snapshot.connectionState == ConnectionState.waiting) {
+                                  return const MediaInfoRow('AudioTrack route', 'Reading…');
+                                }
+                                if (route == null) {
+                                  return const MediaInfoRow('AudioTrack route', 'Not reported');
+                                }
+                                final name = route['outputDeviceName'] as String?;
+                                final type = (route['outputDeviceType'] as num?)?.toInt();
+                                return MediaInfoRow(
+                                  'AudioTrack route',
+                                  name?.trim().isNotEmpty == true
+                                      ? name!
+                                      : type == null
+                                          ? 'Not reported by Android'
+                                          : 'Android output type $type',
+                                );
+                              },
+                            ),
+                          if (!pacActive && outputFuture != null)
                             FutureBuilder<AudioOutputStatus?>(
                               future: outputFuture,
                               builder: (context, snapshot) {
