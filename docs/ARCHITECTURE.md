@@ -200,3 +200,8 @@ Discover uses the original full-bleed animated hero carousel without the Gacha s
 #### Full-width Now Playing morph artwork
 
 The shared Now Playing artwork interpolates from the current morph card rectangle to the full-width hero rectangle. It must not interpolate from the measured square mini-player thumbnail: that produces a partial-width cover and exposes the ambient card gradient as a vertical strip during the transition. The mini-player thumbnail measurement remains available only as a signal for shared-artwork handoff; it is not the morph geometry origin. The outer card continues to own its four-edge rectangle and corner-radius interpolation.
+
+
+#### Discover pending-selection presentation
+
+Discover publishes a lightweight pending `MediaQueueItem` presentation record before resolving a remote stream. `PersistentAudioPlayer.presentationItem` prefers that record for Now Playing metadata while `currentItem` and the native engine queue remain unchanged. This lets an already-active Now Playing surface switch title, artwork, and lyric identity immediately without attempting to play an unresolved URL or interrupting the previous audio. A successful `openQueue` clears the pending record as the resolved queue is published; `failQueueSelection` clears only the still-current selection. Queue-session checks prevent older resolver requests from replacing a newer selection. On cold start, where there is no active queue to present, the overlay still opens after a playable source is resolved.
