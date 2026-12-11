@@ -1045,9 +1045,23 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final queueTracks = selectedIndex < 0 ? <DiscoverTrack>[track] : results;
     final startIndex = selectedIndex < 0 ? 0 : selectedIndex;
     final player = PersistentAudioPlayer.instance;
-    // Reserve the selection so older resolver work cannot replace it, but
-    // keep the current track visible and audible until the new source is ready.
-    final session = player.beginQueueSelection();
+    // Publish lightweight presentation metadata immediately while keeping
+    // the active engine queue intact until NewPipe returns a playable source.
+    final pendingItem = MediaQueueItem(
+      title: track.title,
+      path: track.videoId,
+      artist: track.artist,
+      artworkUrl: track.thumbnailUrl,
+      lyricsVideoId: track.videoId,
+      durationText: track.durationText,
+      isDiscover: true,
+    );
+    final session = player.beginQueueSelection(pendingItem: pendingItem);
+    if (player.isActive && player.currentItem != null) {
+      // Existing playback can morph immediately; the pending selection is
+      // displayed while the previous audio continues until resolution.
+      NowPlayingOverlayController.open();
+    }
 
     try {
       final item = await _queueItem(queueTracks[startIndex]);
