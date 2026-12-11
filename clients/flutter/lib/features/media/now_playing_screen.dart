@@ -2532,17 +2532,26 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         },
       );
 
+  void _loadAudioOutputSnapshot() {
+    _audioOutputStatusFuture = AudioOutputStatus.read();
+    _audioEngineOutputFuture =
+        AudioEngineOutputStatus.readFromMpvPlayer(_player);
+    _pacOutputStatusFuture = _persistent.isPacActive
+        ? _persistent.readPacOutputStatus()
+        : null;
+  }
+
   Future<void> _showAudioOutput() async {
     if (!mounted) return;
     setState(() {
       _audioOutputPanelOpen = true;
-      _audioOutputStatusFuture = AudioOutputStatus.read();
-      _audioEngineOutputFuture =
-          AudioEngineOutputStatus.readFromMpvPlayer(_player);
-      _pacOutputStatusFuture = _persistent.isPacActive
-          ? _persistent.readPacOutputStatus()
-          : null;
+      _loadAudioOutputSnapshot();
     });
+  }
+
+  void _refreshAudioOutput() {
+    if (!mounted || !_audioOutputPanelOpen) return;
+    setState(_loadAudioOutputSnapshot);
   }
 
   void _closeAudioOutputPanel() {
@@ -2624,6 +2633,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                     fontSize: 18,
                                     fontWeight: FontWeight.w700,
                                   ),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Refresh output status',
+                                onPressed: _refreshAudioOutput,
+                                icon: const Icon(
+                                  Icons.refresh_rounded,
+                                  color: Colors.white70,
                                 ),
                               ),
                               IconButton(
