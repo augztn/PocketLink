@@ -26,6 +26,8 @@ internal interface PacPlaybackDecoder : Closeable {
 }
 
 internal interface PacPlaybackOutput : Closeable {
+    val routedDeviceName: String? get() = null
+    val routedDeviceType: Int? get() = null
     fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int)
     fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int, isDopCarrier: Boolean) =
         prepare(sampleRateHz, channelCount, encodingCode)
@@ -71,6 +73,8 @@ internal class PacPlaybackSession(
     val outputChannelCount: Int get() = decoder?.outputChannelCount ?: 0
     val outputEncodingCode: Int get() = decoder?.outputEncodingCode ?: 0
     val isDopCarrier: Boolean get() = decoder?.isDopCarrier ?: false
+    val routedDeviceName: String? get() = output.routedDeviceName
+    val routedDeviceType: Int? get() = output.routedDeviceType
     val durationFrames: Long get() = decoder?.durationFrames ?: -1L
     val hasKnownDuration: Boolean get() = decoder?.hasKnownDuration ?: false
 
