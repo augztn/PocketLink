@@ -30,6 +30,13 @@ The shared theme owns fill, rim, top-edge highlight, radius scale, and blur inte
 
 Thumbnail corner radius remains independent and keeps its existing preference key. Existing settings are preserved; the new scale is stored separately.
 
+## Mochy-inspired presentation controls
+
+- Home presentation is independently selectable as Standard or Compact. Compact changes dashboard density and horizontal gutters; it preserves the user's existing section visibility and custom order.
+- Imported playlist presentation is independently selectable as List or Grid. The selected layout changes the actual playlist manager, not only its preview. Playlist records remain server-backed and the layout preference remains local to the app.
+- Now Playing retains its existing independent PocketLink, Poster, and Lyrics styles.
+- These presentation choices do not alter the shared glass material, global blur enablement, progressive header blur, or blur intensity.
+
 ## Performance and motion constraints
 
 - Do not mount a BackdropFilter when blur is disabled or intensity is zero.
@@ -47,7 +54,7 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 - Navigation motion: removed scale-pop from the dock and music shortcut menu; mini-player transport icons now fade without scaling. Page transitions and popovers use restrained fade/slide motion.
 - Files: migrated sort sheet, name/delete/details dialogs, and the Documents empty-state surface.
 - Media browsing: migrated the filter sheet; removed live blur from the video play affordance over artwork, retaining a restrained translucent control fill.
-- Settings: migrated customisation islands and settings group surfaces.
+- Settings: migrated customisation islands and settings group surfaces. Added persisted Standard/Compact Home and List/Grid imported-playlist presentation modes; existing Now Playing styles remain independent.
 - Host: migrated readiness, quick-actions, and AI model storage overview surfaces. Existing Material `Card` surfaces inherit shared app card geometry; custom telemetry/scan cards retain their caller-supplied status decoration to avoid changing semantic state colours.
 - Discover: lyrics and track-action sheets use `GlassSheet`. Image-forward artwork, feed cards, hero covers, and Speed Dial artwork remain intentionally unfiltered; content imagery must not receive glass overlays.
 
