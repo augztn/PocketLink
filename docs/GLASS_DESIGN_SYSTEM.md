@@ -49,7 +49,7 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 - Media browsing: migrated the filter sheet; removed live blur from the video play affordance over artwork, retaining a restrained translucent control fill.
 - Settings: migrated customisation islands and settings group surfaces.
 - Host: migrated readiness, quick-actions, and AI model storage overview surfaces. Existing Material `Card` surfaces inherit shared app card geometry; custom telemetry/scan cards retain their caller-supplied status decoration to avoid changing semantic state colours.
-- Discover: image-forward artwork and hero surfaces remain intentionally unfiltered; content imagery must not receive glass overlays.
+- Discover: lyrics and track-action sheets use `GlassSheet`. Image-forward artwork, feed cards, hero covers, and Speed Dial artwork remain intentionally unfiltered; content imagery must not receive glass overlays.
 
 ## Remaining verification and migration
 
