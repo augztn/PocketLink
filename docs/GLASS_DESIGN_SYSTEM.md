@@ -37,6 +37,15 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 - Now Playing retains its existing independent PocketLink, Poster, and Lyrics styles.
 - These presentation choices do not alter the shared glass material, global blur enablement, progressive header blur, or blur intensity.
 
+## Blur controls and rendering profiles
+
+- Enable Blur Effects controls the existing global glass/header blur preference.
+- Element Blur is a separate gate for shared glass surfaces; turning it off preserves their translucent fills and rim treatment without mounting their BackdropFilters.
+- Progressive Blur remains the independent feathered-header effect.
+- Blur Intensity controls the existing glass-surface sigma value (0–32).
+- Blur Quality is implemented as a coverage profile, not a downsampled pixel-quality control: Low skips BackdropFilter on subtle-tier surfaces; High allows blur on all eligible tiers. Flutter's current BackdropFilter path does not expose BitChord's custom downsampled backdrop capture resolution, so the UI does not claim to change render resolution.
+- Lyrics inactive-line blur remains a separate lyrics-specific effect and is labelled accordingly.
+
 ## Performance and motion constraints
 
 - Do not mount a BackdropFilter when blur is disabled or intensity is zero.
