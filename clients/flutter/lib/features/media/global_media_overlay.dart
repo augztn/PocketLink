@@ -77,8 +77,8 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     }));
     _nowPlayingController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 380),
-      reverseDuration: const Duration(milliseconds: 320),
+      duration: const Duration(milliseconds: 340),
+      reverseDuration: const Duration(milliseconds: 340),
     );
     NowPlayingOverlayController.register(
       _openNowPlaying,
@@ -265,65 +265,50 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   Future<void> _openNowPlaying() async {
     _morphSettleWatchdog?.cancel();
-    if (_openingNowPlaying ||
-        (_nowPlayingOpen && !_closingNowPlaying) ||
-        (!_nowPlayingOpen && _nowPlayingController.value > 0.001)) return;
-
-    if (_closingNowPlaying && _nowPlayingOpen) {
-      // Reverse an in-flight close instead of ignoring a second open gesture.
-      _morphTransitionGeneration++;
-      _closingNowPlaying = false;
-      _openingNowPlaying = true;
-    } else {
-      _prepareNowPlaying();
-    }
+    final needsMountFrame = !_nowPlayingOpen;
+    if (needsMountFrame) _prepareNowPlaying();
     if (!_nowPlayingOpen) return;
+
+    // Each request takes ownership. animateTo cancels the previous ticker
+    // and continues from the controller's current value.
+    final transitionGeneration = ++_morphTransitionGeneration;
+    _closingNowPlaying = false;
+    _openingNowPlaying = true;
     try {
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || !_nowPlayingOpen) return;
+      if (needsMountFrame) {
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      if (!mounted ||
+          transitionGeneration != _morphTransitionGeneration ||
+          !_nowPlayingOpen) {
+        return;
+      }
       if (MediaQuery.of(context).disableAnimations) {
         _nowPlayingController.value = 1;
       } else {
         await _animateNowPlayingTo(1);
       }
     } on TickerCanceled {
-      // A close gesture can interrupt the opening animation.
+      // A newer open, close or drag request owns the controller.
     } finally {
-      _openingNowPlaying = false;
+      if (mounted && transitionGeneration == _morphTransitionGeneration) {
+        _openingNowPlaying = false;
+      }
     }
   }
 
-  Future<void> _animateNowPlayingTo(
-    double target, {
-    double velocity = 0,
-  }) async {
+  Future<void> _animateNowPlayingTo(double target) async {
     if (MediaQuery.of(context).disableAnimations) {
       _nowPlayingController.value = target;
       return;
     }
-    final spring = SpringDescription.withDampingRatio(
-      mass: 1,
-      stiffness: 520,
-      ratio: 0.90,
-    );
     try {
-      if (velocity.abs() < 0.01) {
-        await _nowPlayingController.animateTo(
-          target,
-          duration: Duration(milliseconds: target > _nowPlayingController.value ? 380 : 320),
-          curve: target > _nowPlayingController.value
-              ? Curves.easeOutCubic
-              : Curves.easeInOutCubicEmphasized,
-        );
-        return;
-      }
-      await _nowPlayingController.animateWith(
-        SpringSimulation(
-          spring,
-          _nowPlayingController.value,
-          target,
-          velocity,
-        ),
+      await _nowPlayingController.animateTo(
+        target,
+        duration: const Duration(milliseconds: 340),
+        curve: target > _nowPlayingController.value
+            ? Curves.easeOutCubic
+            : Curves.easeInOutCubic,
       );
     } on TickerCanceled {
       // A newer pointer gesture or transition now owns the controller.
@@ -331,18 +316,19 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   }
 
   Future<void> _closeNowPlaying({double velocity = 0}) async {
-    if (!_nowPlayingOpen || _closingNowPlaying) return;
+    if (!_nowPlayingOpen) return;
     _morphSettleWatchdog?.cancel();
     final transitionGeneration = ++_morphTransitionGeneration;
     _captureNowPlayingOrigin(preferMiniPlayer: _nowPlayingUsesMiniAnchor);
     // Publish the freshly measured source bounds before the reverse morph
     // starts; the same rect is then interpolated all the way to the origin.
     if (mounted) setState(() {});
+    _openingNowPlaying = false;
     _closingNowPlaying = true;
     try {
-      await _animateNowPlayingTo(0, velocity: velocity);
+      await _animateNowPlayingTo(0);
     } on TickerCanceled {
-      // A close gesture can interrupt the opening animation.
+      // A newer open, close or drag request owns the controller.
     }
 
     await WidgetsBinding.instance.endOfFrame;
@@ -403,7 +389,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       upwardVelocity: velocity,
     );
     if (expand) {
-      unawaited(_animateNowPlayingTo(1, velocity: -velocity / extent));
+      unawaited(_animateNowPlayingTo(1));
     } else {
       unawaited(_closeNowPlaying(velocity: -velocity / extent));
     }
@@ -454,7 +440,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       unawaited(_closeNowPlaying(velocity: -velocity / extent));
       return;
     }
-    unawaited(_animateNowPlayingTo(1, velocity: -velocity / extent));
+    unawaited(_animateNowPlayingTo(1));
     // Recover if an interrupted recognizer leaves the controller idle between
     // endpoints. A genuine new pointer cancels this one-shot watchdog.
     _morphSettleWatchdog?.cancel();
@@ -927,7 +913,12 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
       child: AnimatedBuilder(
         animation: animation,
         child: RepaintBoundary(
-          child: NowPlayingScreen(
+          child: OverflowBox(
+            minWidth: media.size.width,
+            maxWidth: media.size.width,
+            minHeight: media.size.height,
+            maxHeight: media.size.height,
+            child: NowPlayingScreen(
             key: _screenKey,
             api: api,
             queue: player.queue,
@@ -941,6 +932,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
             onDismissDragStart: onDragStart,
             onDismissDragUpdate: onDragUpdate,
             onDismissDragEnd: onDragEnd,
+            ),
           ),
         ),
         builder: (context, screen) {
@@ -963,7 +955,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           final miniPlayerSurfaceOpacity =
               (curvedT / 0.18).clamp(0.0, 1.0).toDouble();
           final fullControlsOpacity =
-              ((curvedT - 0.38) / 0.50).clamp(0.0, 1.0).toDouble();
+              ((curvedT - 0.36) / 0.54).clamp(0.0, 1.0).toDouble();
           final contentScale = 0.94 + 0.06 * curvedT;
           final track = player.currentItem;
           final folderName = track == null || !track.path.contains('/')
@@ -998,10 +990,32 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
             media.size.width,
             expandedArtHeight,
           );
+          // The artwork is the card's full-width visual surface at every
+          // frame. The mini-player layer is composited above it and fades out
+          // to reveal the same cover as the card expands.
           final movingArtworkRect = miniArtworkRect == null
               ? null
-              : Rect.lerp(miniArtworkRect, heroArtworkRect, curvedT);
-          final movingArtworkRadius = 10.0 * (1.0 - curvedT);
+              : Rect.fromLTWH(
+                  morphRect.left,
+                  morphRect.top,
+                  morphRect.width,
+                  Rect.lerp(
+                    Rect.fromLTWH(
+                      miniArtworkRect.left,
+                      miniArtworkRect.top,
+                      miniArtworkRect.width,
+                      morphRect.height,
+                    ),
+                    Rect.fromLTWH(
+                      0,
+                      0,
+                      media.size.width,
+                      expandedArtHeight,
+                    ),
+                    curvedT,
+                  )!.height,
+                );
+          final movingArtworkRadius = morphRadius;
           final posterStyle =
               AppSettings.instance.nowPlayingPlayerStyle == 'poster';
 
@@ -1011,7 +1025,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
               Positioned.fill(
                 child: IgnorePointer(
                   child: ColoredBox(
-                    color: Colors.black.withValues(alpha: 0.38 * curvedT),
+                    color: Colors.black.withValues(alpha: 0.45 * curvedT),
                   ),
                 ),
               ),
@@ -1038,32 +1052,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                           ),
                         ),
                       ),
-                      if (miniPlayerLayer != null)
-                        Positioned(
-                          left: -morphRect.left,
-                          top: -morphRect.top,
-                          width: media.size.width,
-                          height: media.size.height,
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              Positioned(
-                                left: miniPlayerLeft,
-                                right: miniPlayerRight,
-                                bottom: miniPlayerBottom,
-                                child: IgnorePointer(
-                                  ignoring: curvedT > 0.18,
-                                  child: Opacity(
-                                    opacity: (1.0 - curvedT / 0.18)
-                                        .clamp(0.0, 1.0)
-                                        .toDouble(),
-                                    child: miniPlayerLayer,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                       if (movingArtworkRect != null)
                         Positioned(
                           left: -morphRect.left,
@@ -1086,10 +1074,38 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                                       cacheWidth: 640,
                                       fallbackIconSize: 92,
                                       fit: BoxFit.cover,
+                                      fadeBottom: true,
+                                      fadeBottomStart: 0.72,
                                       borderRadius: BorderRadius.circular(
                                         movingArtworkRadius,
                                       ),
                                     ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (miniPlayerLayer != null)
+                        Positioned(
+                          left: -morphRect.left,
+                          top: -morphRect.top,
+                          width: media.size.width,
+                          height: media.size.height,
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              Positioned(
+                                left: miniPlayerLeft,
+                                right: miniPlayerRight,
+                                bottom: miniPlayerBottom,
+                                child: IgnorePointer(
+                                  ignoring: curvedT > 0.28,
+                                  child: Opacity(
+                                    opacity: (1.0 - curvedT / 0.28)
+                                        .clamp(0.0, 1.0)
+                                        .toDouble(),
+                                    child: miniPlayerLayer,
                                   ),
                                 ),
                               ),
@@ -1103,7 +1119,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                         height: media.size.height,
                         child: IgnorePointer(
                           ignoring:
-                              curvedT < 0.38,
+                              curvedT < 0.36,
                           child: Opacity(
                             opacity: fullControlsOpacity,
                             child: Transform.scale(
