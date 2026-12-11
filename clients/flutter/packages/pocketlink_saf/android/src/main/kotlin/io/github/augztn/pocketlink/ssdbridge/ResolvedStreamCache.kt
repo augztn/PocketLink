@@ -45,7 +45,7 @@ internal class ResolvedStreamCache(
         val expiresAt = advertisedExpiry(url) ?: return
         if (expiresAt <= nowEpochSeconds() + expirySafetySeconds) return
 
-        entries[key] = payload.toMap()
+        entries[key] = Entry(payload.toMap(), expiresAt)
         while (entries.size > maxEntries) {
             val eldest = entries.entries.iterator()
             if (!eldest.hasNext()) break
