@@ -52,6 +52,7 @@ class GlassSurface extends StatelessWidget {
         };
         final useBlur = enableBlur &&
             settings.useLiquidGlass &&
+            glass.blurEnabled &&
             settings.glassBlurStrength > 0 &&
             glass.blurSigma > 0;
         final effectiveAlpha = (fillOpacity ?? fill.a) * intensity.clamp(0.0, 1.0);
