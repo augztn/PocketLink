@@ -132,9 +132,7 @@ class GlassSheet extends StatelessWidget {
   Widget build(BuildContext context) => GlassSurface(
     tier: GlassTier.elevated,
     enableBlur: enableBlur,
-    radius: BorderRadius.vertical(
-      top: Radius.circular(28 * GlassTheme.of(context).cornerRadiusScale),
-    ),
+    radius: const BorderRadius.vertical(top: Radius.circular(28)),
     child: Padding(padding: padding, child: child),
   );
 }
