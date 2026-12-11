@@ -205,3 +205,10 @@ The shared Now Playing artwork interpolates from the current morph card rectangl
 #### Discover pending-selection presentation
 
 Discover publishes a lightweight pending `MediaQueueItem` presentation record before resolving a remote stream. `PersistentAudioPlayer.presentationItem` prefers that record for Now Playing metadata while `currentItem` and the native engine queue remain unchanged. This lets an already-active Now Playing surface switch title, artwork, and lyric identity immediately without attempting to play an unresolved URL or interrupting the previous audio. A successful `openQueue` clears the pending record as the resolved queue is published; `failQueueSelection` clears only the still-current selection. Queue-session checks prevent older resolver requests from replacing a newer selection. On cold start, where there is no active queue to present, the overlay still opens after a playable source is resolved.
+
+
+#### Cold-start Discover playback and resolver diagnostics
+
+A Discover selection publishes its presentation-only track record before stream extraction and opens the global Now Playing surface even when the engine queue is empty. The morph surface uses that pending record as its temporary one-item presentation queue; it does not pass an unresolved URL to MPV/PAC or mark playback as active. The transport remains in its selection-loading state until a resolved source is accepted by `openQueue`. On success, the resolved queue replaces the temporary presentation; on failure, the matching pending selection is cleared and the existing playable queue is preserved.
+
+The Android Discover resolver now includes phase timings in its result metadata: NewPipe initialization, NewPipe stream extraction, Player API resolution when attempted, and total native resolver duration. Flutter logs these under `discover_resolver.native_timings_ms` alongside the end-to-end method-channel duration. These measurements are diagnostic only; they do not change resolver priority. Compare several cold and warm selections before changing the default resolver profile.
