@@ -2690,7 +2690,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                             ),
                           MediaInfoRow(
                             'Playback',
-                            _player.stream.playWhenReady ? 'Playing' : 'Paused',
+                            _persistent.isPlaying ? 'Playing' : 'Paused',
                           ),
                           const Divider(color: Colors.white12, height: 20),
                           MediaInfoRow(
