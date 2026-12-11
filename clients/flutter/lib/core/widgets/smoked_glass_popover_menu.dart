@@ -165,10 +165,10 @@ class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
   String? get barrierLabel => 'Dismiss menu';
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 220);
+  Duration get transitionDuration => const Duration(milliseconds: 240);
 
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 170);
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 190);
 
   @override
   Widget buildPage(
@@ -210,8 +210,8 @@ class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final curved = CurvedAnimation(
       parent: animation,
-      curve: Curves.easeOutCubic,
-      reverseCurve: Curves.easeInCubic,
+      curve: Curves.easeInOutCubic,
+      reverseCurve: Curves.easeInOutCubic,
     );
     final foreground = isDark ? Colors.white : const Color(0xFF172033);
     final iconColor = isDark ? const Color(0xFFD0D5DD) : const Color(0xFF475569);
@@ -228,17 +228,10 @@ class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
               opacity: curved,
               child: SlideTransition(
                 position: Tween<Offset>(
-                  begin: Offset(0, openAbove ? 0.04 : -0.04),
+                  begin: Offset(0, openAbove ? 0.018 : -0.018),
                   end: Offset.zero,
                 ).animate(curved),
-                child: ScaleTransition(
-                  alignment: titleMenu
-                      ? Alignment.topLeft
-                      : openAbove
-                          ? Alignment.bottomRight
-                          : Alignment.topRight,
-                  scale: Tween<double>(begin: 0.84, end: 1).animate(curved),
-                  child: ConstrainedBox(
+                child: ConstrainedBox(
                     constraints: BoxConstraints(
                       minWidth: menuWidth,
                       maxWidth: menuWidth,
