@@ -94,7 +94,7 @@ void main() {
 
     await tester.tap(find.text('Rename'));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pumpAndSettle();
 
     expect(selected, 'rename');
     expect(find.text('Rename'), findsNothing);
@@ -201,7 +201,7 @@ void main() {
 
     await tester.tapAt(const Offset(24, 24));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pumpAndSettle();
 
     expect(find.text('Refresh'), findsNothing);
   });
