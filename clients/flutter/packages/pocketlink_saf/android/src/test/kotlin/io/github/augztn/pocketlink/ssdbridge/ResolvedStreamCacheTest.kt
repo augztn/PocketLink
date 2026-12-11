@@ -46,6 +46,24 @@ class ResolvedStreamCacheTest {
     }
 
     @Test
+    fun usesExtractorExpiryWhenUrlDoesNotExposeExpireQuery() {
+        val now = 1_800_000_000L
+        val cache = ResolvedStreamCache(
+            expirySafetySeconds = 30,
+            nowEpochSeconds = { now }
+        )
+        val key = ResolvedStreamCache.Key("abcdefghijk", "best_available", "IN", "automatic")
+        val payload = mapOf(
+            "url" to "https://rr.googlevideo.com/audio?source=innertubex",
+            "audioOnly" to true,
+            "expiresAtEpochSeconds" to (now + 120)
+        )
+
+        cache.put(key, payload)
+        assertEquals(payload, cache.get(key))
+    }
+
+    @Test
     fun evictsLeastRecentlyUsedEntryWhenBoundIsReached() {
         val cache = ResolvedStreamCache(
             maxEntries = 2,
