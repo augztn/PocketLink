@@ -51,6 +51,7 @@ internal object DiscoverBridge {
 
     private val catalog = YouTubeMusicCatalog(httpClient)
     private val playerFallback = YouTubePlayerFallback(httpClient)
+    private val resolvedStreamCache = ResolvedStreamCache(maxEntries = 64, expirySafetySeconds = 30)
     @Volatile private var initializedCountry: String? = null
     @Volatile private var lastSuccessfulResolver: String? = null
     private val initLock = Any()
@@ -267,7 +268,14 @@ internal object DiscoverBridge {
                 require(ID_PATTERN.matches(id)) { "Invalid YouTube video ID." }
                 val selectedQuality = DiscoverPlaybackOptions.normalizeQuality(quality)
                 val selectedRegion = DiscoverPlaybackOptions.normalizeRegion(regionCode)
+                val cacheKey = ResolvedStreamCache.Key(id, selectedQuality, selectedRegion)
                 val resolveStartedAt = SystemClock.elapsedRealtime()
+                val cached = resolvedStreamCache.get(cacheKey)
+                if (cached != null) {
+                    val cacheTimings = mapOf("cache_hit" to 1L, "total_ms" to 0L)
+                    mainHandler.post { result.success(cached + mapOf("timingsMs" to cacheTimings)) }
+                    return@submit
+                }
                 val resolverTimings = linkedMapOf<String, Long>()
                 val order = DiscoverPlaybackOptions.resolverOrder(
                     resolverProfile,
@@ -327,6 +335,8 @@ internal object DiscoverBridge {
                     "No playable stream was exposed by NewPipe or the alternate YouTube player clients." +
                         (newPipeFailure?.let { " NewPipe: $it." } ?: "")
                 )
+                resolvedStreamCache.put(cacheKey, resolved)
+                resolverTimings["cache_hit"] = 0L
                 resolverTimings["total_ms"] = SystemClock.elapsedRealtime() - resolveStartedAt
                 mainHandler.post {
                     result.success(resolved + mapOf("timingsMs" to resolverTimings))
