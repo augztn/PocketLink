@@ -105,6 +105,17 @@ extension AppSettingsAppearance on AppSettings {
     await preferences.setDouble(AppSettings._glassBlurStrengthKey, value);
   }
 
+  Future<void> setGlassCornerRadiusScale(double value) async {
+    if (!value.isFinite || value < 0.75 || value > 1.25) {
+      throw ArgumentError.value(value, 'value', 'Must be between 0.75 and 1.25');
+    }
+    if ((_glassCornerRadiusScale - value).abs() < 0.001) return;
+    _glassCornerRadiusScale = value;
+    _notifySettingsChanged();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setDouble(AppSettings._glassCornerRadiusScaleKey, value);
+  }
+
   Future<void> setThumbnailCornerRadius(double value) async {
     if (!value.isFinite || value < 0 || value > 45) {
       throw ArgumentError.value(value, 'value', 'Must be between 0 and 45');
