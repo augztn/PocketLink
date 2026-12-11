@@ -218,12 +218,38 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       generation == _resolverGeneration &&
       session == player.queueSession;
 
+  void _precacheSpotlightArtwork(int page) {
+    final slides = _spotlightSlides;
+    final pageCount = slides.length + (_speedDial.isEmpty ? 0 : 1);
+    if (pageCount == 0) return;
+    final seen = <String>{};
+    for (var offset = -1; offset <= 1; offset++) {
+      final pageIndex = ((page + offset - _spotlightInitialPage) % pageCount +
+              pageCount) %
+          pageCount;
+      final track = pageIndex == slides.length
+          ? (_speedDial.isEmpty ? null : _speedDial.first)
+          : slides[pageIndex].track;
+      if (track == null || track.thumbnailUrl.isEmpty) continue;
+      final url = DiscoverThumbnailCache.urlForSize(track.thumbnailUrl, 320);
+      if (!seen.add(url)) continue;
+      unawaited(DiscoverThumbnailCache.load(url).then((bytes) {
+        if (!mounted || bytes == null || bytes.isEmpty) return;
+        unawaited(precacheImage(
+          ResizeImage(MemoryImage(bytes), width: 320, height: 320),
+          context,
+        ));
+      }));
+    }
+  }
+
   Future<void> _loadSpeedDial() async {
     final generation = ++_speedDialGeneration;
     try {
       final tracks = await DiscoverSpeedDialStore.read();
       if (!mounted || generation != _speedDialGeneration) return;
       setState(() => _speedDial = tracks);
+      _precacheSpotlightArtwork(_spotlightPage);
     } catch (error) {
       AppLogger.warning(
         'Discover Speed Dial could not be restored',
@@ -655,6 +681,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       }
       _ensureListeningPicks(cacheEntry.value.shelves);
       _hydrateSpotlightFromShelves(cacheEntry.value.shelves);
+      _precacheSpotlightArtwork(_spotlightPage);
       final stale = persistedStale || DiscoverCache.instance.isStale(cacheEntry);
       AppLogger.event('discover.home_cache_restored', category: 'discover',
         component: 'discover_screen',
@@ -806,6 +833,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       });
       _ensureListeningPicks(shelves);
       _hydrateSpotlightFromShelves(shelves);
+      _precacheSpotlightArtwork(_spotlightPage);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _onDiscoverScroll();
       });
@@ -1677,26 +1705,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   Widget _spotlightMediaMotion(int index, Widget child) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([_spotlightPageController, AppSettings.instance]),
-      child: child,
-      builder: (context, content) {
-        if (!AppSettings.instance.discoverMotion) return content!;
-        final page = _spotlightPageController.hasClients
-            ? (_spotlightPageController.page ?? index.toDouble())
-            : index.toDouble();
-        final distance = (index - page).clamp(-1.0, 1.0).toDouble();
-        final progress = distance.abs();
-        return Transform.translate(
-          offset: Offset(distance * MediaQuery.sizeOf(context).width * .16, 0),
-          child: Transform.scale(
-            alignment: Alignment.center,
-            scale: 1 + progress * .24,
-            child: content,
-          ),
-        );
-      },
-    );
+    // PageView already owns horizontal paging. A second per-page translation
+    // and scale exposed the viewport's black background as a vertical slit.
+    return child;
   }
 
   Widget _spotlightTextMotion(int index, Widget child) {
@@ -1708,12 +1719,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         final page = _spotlightPageController.hasClients
             ? (_spotlightPageController.page ?? index.toDouble())
             : index.toDouble();
-        final distance = (index - page).clamp(-1.0, 1.0).toDouble();
-        final opacity = (1 - distance.abs() * 1.9).clamp(0.0, 1.0).toDouble();
-        return Transform.translate(
-          offset: Offset(distance * MediaQuery.sizeOf(context).width * .42, 0),
-          child: Opacity(opacity: opacity, child: content),
-        );
+        final distance = (index - page).abs().clamp(0.0, 1.0).toDouble();
+        final opacity = (1 - distance * 1.9).clamp(0.0, 1.0).toDouble();
+        return Opacity(opacity: opacity, child: content);
       },
     );
   }
@@ -1869,6 +1877,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             onPageChanged: (index) {
               if (!mounted) return;
               if (index != _spotlightPage) setState(() => _spotlightPage = index);
+              _precacheSpotlightArtwork(index);
               if (!_spotlightUserDragging) _startSpotlightAutoAdvance();
             },
             itemBuilder: (context, index) {
