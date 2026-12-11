@@ -85,5 +85,7 @@ class DiscoverPlaybackOptionsTest {
         assertEquals("JP", DiscoverPlaybackOptions.normalizeRegion(" jp "))
         assertEquals("best_available", DiscoverPlaybackOptions.normalizeQuality("unknown"))
         assertEquals("automatic", DiscoverPlaybackOptions.normalizeResolverProfile("unknown"))
+        assertEquals("newpipe_first", DiscoverPlaybackOptions.normalizeResolverProfile("newpipe_first"))
+        assertEquals("player_api_first", DiscoverPlaybackOptions.normalizeResolverProfile("player_api_first"))
     }
 }
