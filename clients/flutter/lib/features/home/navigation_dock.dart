@@ -425,11 +425,7 @@ class _MusicDockButtonState extends State<_MusicDockButton> {
                               begin: offset,
                               end: Offset.zero,
                             ).animate(animation),
-                            child: ScaleTransition(
-                              scale: Tween<double>(begin: 0.72, end: 1)
-                                  .animate(animation),
-                              child: child,
-                            ),
+                            child: child,
                           ),
                         );
                       },
