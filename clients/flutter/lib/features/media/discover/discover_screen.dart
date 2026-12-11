@@ -1,9 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
-import 'dart:ui' as ui show Gradient;
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -1591,13 +1588,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   List<DiscoverHeroSlideData> get _spotlightSlides {
-    final slides = <DiscoverHeroSlideData>[];
-    if (_speedDial.isNotEmpty) {
-      slides.add(DiscoverHeroSlideData(
-        kind: DiscoverHeroSlideKind.speedDial,
-        queue: _speedDial,
-      ));
-    }
     final player = PersistentAudioPlayer.instance;
     final current = player.currentItem;
     if (player.isActive &&
@@ -1611,67 +1601,62 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         durationText: current.durationText,
         thumbnailUrl: current.artworkUrl!,
       );
-      slides.add(DiscoverHeroSlideData(
-        kind: DiscoverHeroSlideKind.nowPlaying,
-        track: track,
-        queue: [track],
-        label: 'NOW PLAYING',
-        title: track.title,
-        ctaLabel: player.isPlaying ? 'Pause' : 'Play',
-      ));
+      return [
+        DiscoverHeroSlideData(
+          kind: DiscoverHeroSlideKind.nowPlaying,
+          track: track,
+          queue: [track],
+          label: 'NOW PLAYING',
+          title: track.title,
+          ctaLabel: player.isPlaying ? 'Pause' : 'Play',
+        ),
+      ];
     }
 
-    for (final track in _listeningPicks.take(2)) {
-      slides.add(DiscoverHeroSlideData(
-        kind: DiscoverHeroSlideKind.editorial,
-        track: track,
-        queue: _listeningPicks,
-        label: 'BECAUSE YOU LISTEN TO ' + track.artist.toUpperCase(),
-        title: track.title,
-        ctaLabel: 'Play',
-      ));
+    final picks = _listeningPicks.isNotEmpty
+        ? _listeningPicks
+        : _spotlightTracks;
+    if (picks.isNotEmpty) {
+      final track = picks.first;
+      return [
+        DiscoverHeroSlideData(
+          kind: DiscoverHeroSlideKind.editorial,
+          track: track,
+          queue: picks,
+          label: _listeningPicks.isNotEmpty
+              ? 'MADE FOR YOU'
+              : 'DISCOVER',
+          title: track.title,
+          ctaLabel: 'Play',
+        ),
+      ];
     }
 
     for (final shelf in _homeShelves) {
-      DiscoverHomeItem? artist;
       for (final item in shelf.items) {
         if (item.type == DiscoverHomeItemType.artist &&
             item.browseId.isNotEmpty &&
             item.thumbnailUrl.isNotEmpty) {
-          artist = item;
-          break;
+          return [
+            DiscoverHeroSlideData(
+              kind: DiscoverHeroSlideKind.artist,
+              track: DiscoverTrack(
+                videoId: item.videoId,
+                title: item.title,
+                artist: item.subtitle.isEmpty ? 'Artist' : item.subtitle,
+                thumbnailUrl: item.thumbnailUrl,
+              ),
+              label: 'ARTIST SPOTLIGHT',
+              title: item.title,
+              ctaLabel: 'View',
+              artistItem: item,
+              artistItems: shelf.items,
+            ),
+          ];
         }
       }
-      if (artist != null) {
-        slides.add(DiscoverHeroSlideData(
-          kind: DiscoverHeroSlideKind.artist,
-          track: DiscoverTrack(
-            videoId: artist.videoId,
-            title: artist.title,
-            artist: artist.subtitle.isEmpty ? 'Artist' : artist.subtitle,
-            thumbnailUrl: artist.thumbnailUrl,
-          ),
-          label: 'ARTIST SPOTLIGHT',
-          title: artist.title,
-          ctaLabel: 'View',
-          artistItem: artist,
-          artistItems: shelf.items,
-        ));
-        break;
-      }
     }
-
-    if (slides.isEmpty && _spotlightTracks.isNotEmpty) {
-      final track = _spotlightTracks.first;
-      slides.add(DiscoverHeroSlideData(
-        kind: DiscoverHeroSlideKind.editorial,
-        track: track,
-        queue: _spotlightTracks,
-        label: 'CONTINUE LISTENING',
-        title: track.title,
-      ));
-    }
-    return slides;
+    return const [];
   }
 
   int get _spotlightPageCount => _spotlightSlides.length;
@@ -1704,228 +1689,48 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   void _startSpotlightAutoAdvance() {
     _spotlightAutoAdvanceTimer?.cancel();
-    if (!mounted || !_appResumed) return;
-    _spotlightAutoAdvanceTimer = Timer.periodic(
-      const Duration(milliseconds: 6000),
-      (_) {
-        final pageCount = _spotlightPageCount;
-        if (!mounted ||
-            !_appResumed ||
-            ModalRoute.of(context)?.isCurrent == false ||
-            _spotlightUserDragging ||
-            pageCount < 2 ||
-            !hasSinglePageControllerClient(_spotlightPageController) ||
-            (_scrollController.hasClients && _scrollController.offset > 48)) {
-          return;
-        }
-        final next = _spotlightPage + 1;
-        _spotlightPageController.animateToPage(
-          next,
-          duration: Duration(milliseconds: AppSettings.instance.discoverMotionDurationMs),
-          curve: const Cubic(0.32, 0, 0.15, 1),
-        );
-      },
-    );
+    _spotlightAutoAdvanceTimer = null;
   }
 
-  Widget _spotlightPageMotion(int index, Widget child) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([
-        _spotlightPageController,
-        _spotlightWipeCurveController,
-        AppSettings.instance,
-      ]),
-      child: child,
-      builder: (context, content) {
-        final page = safePageControllerPage(
-          _spotlightPageController,
-          index.toDouble(),
-        );
-        final distance = (index - page).clamp(-1.0, 1.0).toDouble();
-        final progress = distance.abs();
-        if (!AppSettings.instance.discoverMotion) return content!;
-
-        final curve = .04 +
-            .96 * Curves.easeOutCubic.transform(_spotlightWipeCurveController.value);
-        return Transform.translate(
-          offset: Offset(-distance * MediaQuery.sizeOf(context).width, 0),
-          child: ClipRect(
-            child: ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (bounds) {
-                final width = bounds.width;
-                final height = bounds.height;
-                if (progress < .001) {
-                  return ui.Gradient.linear(
-                    Offset.zero,
-                    Offset(width, 0),
-                    [Colors.white, Colors.white],
-                  );
-                }
-                if (progress >= .999) {
-                  return ui.Gradient.linear(
-                    Offset.zero,
-                    Offset(width, 0),
-                    [Colors.transparent, Colors.transparent],
-                  );
-                }
-
-                const featherShare = .55;
-                const curveReach = .6;
-                const wipeTrail = .25;
-                final feather = width * featherShare;
-                final offset = width * curveReach / curve;
-                final center = Offset(width + offset, height / 2);
-                final farthest = math.sqrt(
-                  center.dx * center.dx + center.dy * center.dy,
-                );
-                final wipeProgress = distance > 0 ? 1 - distance : -distance;
-                final radius = offset - feather +
-                    (farthest - (offset - feather)) * wipeProgress;
-                final incoming = distance > 0;
-                final inner = incoming ? radius : radius - feather * wipeTrail;
-                final outer = inner + feather;
-                final edge = (inner / outer).clamp(0.0, 1.0).toDouble();
-
-                // Smooth the feather so the radial edge does not form a visible crease.
-                const featherEase = [0.0, .104, .352, .648, .896, 1.0];
-                final stops = <double>[0, edge];
-                final colors = <Color>[
-                  incoming ? Colors.white : Colors.transparent,
-                  incoming ? Colors.white : Colors.transparent,
-                ];
-                for (var featherIndex = 1;
-                    featherIndex < featherEase.length;
-                    featherIndex++) {
-                  final eased = featherEase[featherIndex];
-                  stops.add(
-                    edge + (1 - edge) * featherIndex / (featherEase.length - 1),
-                  );
-                  final alpha = incoming ? 1 - eased : eased;
-                  colors.add(Colors.white.withValues(alpha: alpha));
-                }
-                return ui.Gradient.radial(center, outer, colors, stops);
-              },
-              child: content,
-            ),
-          ),
-        );
-      },
-    );
-  }
+  Widget _spotlightPageMotion(int index, Widget child) => child;
 
   Widget _spotlightHero() {
     final slides = _spotlightSlides;
-    final pageCount = slides.length;
-    if (pageCount == 0) return const SliverToBoxAdapter();
+    if (slides.isEmpty) return const SliverToBoxAdapter();
 
-    const heroHeight = 430.0;
+    const heroHeight = 390.0;
+    final slide = slides.first;
+    final track = slide.track!;
+    final player = PersistentAudioPlayer.instance;
     return SliverToBoxAdapter(
       child: SizedBox(
         height: heroHeight,
-        child: ValueListenableBuilder<double>(
-          valueListenable: _heroScrollProgress,
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (notification) {
-              if (notification is ScrollStartNotification &&
-                  notification.dragDetails != null) {
-                _spotlightUserDragging = true;
-                _spotlightWipeCurveController.forward();
-                _spotlightAutoAdvanceTimer?.cancel();
-                _spotlightAutoAdvanceTimer = null;
-              } else if (notification is ScrollEndNotification &&
-                  _spotlightUserDragging) {
-                _spotlightUserDragging = false;
-                _spotlightWipeCurveController.reverse();
-                _startSpotlightAutoAdvance();
-              }
-              return false;
-            },
-            child: PageView.builder(
-              controller: _spotlightPageController,
-              physics: pageCount <= 1
-                  ? const NeverScrollableScrollPhysics()
-                  : const PageScrollPhysics(),
-              onPageChanged: (index) {
-                if (!mounted) return;
-                if (index != _spotlightPage) {
-                  setState(() => _spotlightPage = index);
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: DiscoverHeroEditorialSlide(
+              track: track,
+              label: slide.label,
+              title: slide.title,
+              ctaLabel: slide.kind == DiscoverHeroSlideKind.nowPlaying
+                  ? (player.isPlaying ? 'Pause' : 'Play')
+                  : slide.ctaLabel,
+              onTap: () {
+                if (slide.kind == DiscoverHeroSlideKind.nowPlaying) {
+                  if (player.isPlaying) {
+                    player.pause();
+                  } else {
+                    player.play();
+                  }
+                } else if (slide.kind == DiscoverHeroSlideKind.artist) {
+                  _openHomeItem(slide.artistItem!, slide.artistItems);
+                } else {
+                  _play(track, queueOverride: slide.queue);
                 }
-                if (!_spotlightUserDragging) _startSpotlightAutoAdvance();
-              },
-              itemBuilder: (context, index) {
-                final pageIndex =
-                    ((index - _spotlightInitialPage) % pageCount + pageCount) % pageCount;
-                final slide = slides[pageIndex];
-                Widget page;
-                switch (slide.kind) {
-                  case DiscoverHeroSlideKind.speedDial:
-                    page = DiscoverHeroSpeedDialSlide(
-                      tracks: slide.queue,
-                      onSummon: _openSpeedDialSheet,
-                    );
-                    break;
-                  case DiscoverHeroSlideKind.editorial:
-                    final editorialTrack = slide.track!;
-                    page = DiscoverHeroEditorialSlide(
-                      track: editorialTrack,
-                      label: slide.label,
-                      title: slide.title,
-                      ctaLabel: slide.ctaLabel,
-                      onTap: () => _play(editorialTrack, queueOverride: slide.queue),
-                    );
-                    break;
-                  case DiscoverHeroSlideKind.artist:
-                    final artistTrack = slide.track!;
-                    page = DiscoverHeroEditorialSlide(
-                      track: artistTrack,
-                      label: slide.label,
-                      title: slide.title,
-                      ctaLabel: slide.ctaLabel,
-                      onTap: () => _openHomeItem(slide.artistItem!, slide.artistItems),
-                    );
-                    break;
-                  case DiscoverHeroSlideKind.nowPlaying:
-                    final activePlayer = PersistentAudioPlayer.instance;
-                    final nowPlayingTrack = slide.track!;
-                    page = DiscoverHeroEditorialSlide(
-                      track: nowPlayingTrack,
-                      label: slide.label,
-                      title: slide.title,
-                      ctaLabel: activePlayer.isPlaying ? 'Pause' : 'Play',
-                      onTap: () {
-                        if (activePlayer.isPlaying) {
-                          activePlayer.pause();
-                        } else {
-                          activePlayer.play();
-                        }
-                      },
-                    );
-                    break;
-                }
-                return _spotlightPageMotion(index, page);
               },
             ),
           ),
-          builder: (context, progress, child) {
-            final blur = progress * 8;
-            return ClipRect(
-              child: Transform.translate(
-                offset: Offset(0, -heroHeight * .14 * progress),
-                child: Transform.scale(
-                  alignment: Alignment.topCenter,
-                  scale: 1 + progress * .08,
-                  child: Opacity(
-                    opacity: 1 - progress * .35,
-                    child: ImageFiltered(
-                      imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-                      child: child!,
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
         ),
       ),
     );
@@ -2000,6 +1805,38 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           ),
         ],
       ),
+      ),
+    );
+  }
+
+  Widget _speedDialShelf() {
+    if (_speedDial.isEmpty) return const SliverToBoxAdapter();
+    return SliverToBoxAdapter(
+      child: _shelfReveal(
+        key: 'speed_dial',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _shelfHeading('Speed Dial', onSeeAll: _openSpeedDialSheet),
+            SizedBox(
+              height: 190,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                scrollDirection: Axis.horizontal,
+                itemCount: _speedDial.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 15),
+                itemBuilder: (context, index) => _cardReveal(
+                  key: 'speed_dial:${_speedDial[index].videoId}',
+                  index: index,
+                  child: _feedCard(
+                    _speedDial[index],
+                    queueOverride: _speedDial,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2541,6 +2378,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                 // BitChord Home order: Top Picks, Recents, then the live
                 // upstream shelves. Find Your Mood is inserted after the
                 // lead feed shelf rather than before the feed.
+                _speedDialShelf(),
                 _recentlyPlayedShelf(),
                 _listeningPicksShelf(),
                 for (var index = 0; index < _homeShelves.length; index++) ...[
