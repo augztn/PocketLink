@@ -966,25 +966,13 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           // The artwork is the card's full-width visual surface at every
           // frame. The mini-player layer is composited above it and fades out
           // to reveal the same cover as the card expands.
-          final movingArtworkHeight = Rect.lerp(
-            Rect.fromLTWH(
-              morphRect.left,
-              morphRect.top,
-              morphRect.width,
-              originRect.height,
-            ),
-            heroArtworkRect,
-            curvedT,
-          )!.height;
+          // Interpolate from the measured 42×42 mini-player artwork bounds,
+          // not from the full-width pill. This keeps the cover anchored to its
+          // thumbnail during the first frames instead of painting a sharp slab.
           final movingArtworkRect = miniArtworkRect == null
               ? null
-              : Rect.fromLTWH(
-                  morphRect.left,
-                  morphRect.top,
-                  morphRect.width,
-                  movingArtworkHeight,
-                );
-          final movingArtworkRadius = morphRadius;
+              : Rect.lerp(miniArtworkRect, heroArtworkRect, curvedT)!;
+          final movingArtworkRadius = 12.0 * (1.0 - curvedT);
           return Stack(
             fit: StackFit.expand,
             children: [
