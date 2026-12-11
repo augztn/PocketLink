@@ -1781,9 +1781,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         playing: _player.stream.playWhenReady,
         buffering: _player.stream.buffering,
         duration: _player.stream.duration,
+        position: _player.stream.position,
         initialPlaying: _player.state.playback.playWhenReady,
         initialBuffering: _player.state.network.buffering,
         initialDuration: _player.state.playback.duration,
+        initialPosition: _player.state.playback.position,
         selectionLoading: () => _persistent.isSelectionLoading,
         hasMultipleTracks: () => _persistent.queue.length > 1,
         onPrevious: () => unawaited(_requestTrackSkip(-1)),
@@ -2334,7 +2336,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         mainAxisSize: MainAxisSize.min,
         children: [
           if (current)
-            _ArtworkTitleMarquee(text: title, style: titleStyle)
+            AnimatedBuilder(
+              animation: widget.morphAnimation ??
+                  const AlwaysStoppedAnimation<double>(1),
+              builder: (context, _) => _ArtworkTitleMarquee(
+                text: title,
+                style: titleStyle,
+                enabled: (widget.morphAnimation?.value ?? 1.0) >= 0.99,
+              ),
+            )
           else
             Text(
               title,
