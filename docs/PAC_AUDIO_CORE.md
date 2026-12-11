@@ -37,7 +37,7 @@ Codec support means the source implementation exists; it does not imply every co
 ### Now Playing output diagnostics
 
 - The Now Playing Audio Output panel is rendered inside the player overlay so it remains above the expanded player and does not depend on a separate root-navigator modal route.
-- The panel identifies the current queue item's title and artist, the active renderer (PAC or MPV), PAC's active PCM encoding/sample rate/channel count when PAC owns output, and Android's reported route/device capabilities.
+- The panel identifies the current queue item's title and artist, the active renderer (PAC or MPV), PAC's active AudioTrack output encoding/sample rate/channel count when PAC owns output, and Android's reported route/device capabilities. Android 11's S24/S32-to-Float32 conversion is reported as Float32 rather than the decoder's source encoding.
 - When PAC is active, MPV is only the queue/timeline shadow; its `audioOutParams` must not be presented as the PCM format reaching Android AudioTrack. When PAC is inactive, the panel reads MPV's active output parameters.
 - Android-reported device capabilities and route names are not proof of the physical DAC's negotiated format or bit-perfect delivery.
 - Server-hosted and Discover network streams, mixed queues, non-Android targets, AAudio mode and non-unit playback speed remain on MPV.
