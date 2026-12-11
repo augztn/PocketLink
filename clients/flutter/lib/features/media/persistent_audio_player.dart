@@ -861,6 +861,19 @@ class PersistentAudioPlayer extends ChangeNotifier {
   int get pacChannelCount => _pacChannelCount;
   int get pacEncodingCode => _pacEncodingCode;
   String get pacOutputEncodingLabel => _pacOutputEncodingLabel;
+
+  Future<Map<String, dynamic>?> readPacOutputStatus() async {
+    if (!_pacActive) return null;
+    try {
+      return await _mediaChannel.invokeMapMethod<String, dynamic>(
+        'getPacOutputStatus',
+      );
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
   bool get isPacDopActive => _pacIsDop;
   bool get hasSleepTimer => _sleepTimer?.isActive ?? false;
 
