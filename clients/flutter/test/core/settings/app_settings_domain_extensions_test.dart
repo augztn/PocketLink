@@ -164,6 +164,25 @@ void main() {
     await expectLater(settings.setPlaylistLayoutStyle('tiles'), throwsArgumentError);
   });
 
+  test('glass element blur and quality profile persist and validate', () async {
+    final settings = AppSettings.instance;
+    expect(settings.glassElementBlurEnabled, isTrue);
+    expect(settings.glassBlurQuality, 'high');
+
+    await settings.setGlassElementBlurEnabled(false);
+    await settings.setGlassBlurQuality('low');
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool('settings_glass_element_blur_enabled'), isFalse);
+    expect(preferences.getString('settings_glass_blur_quality'), 'low');
+
+    await settings.reloadPreferences();
+    expect(settings.glassElementBlurEnabled, isFalse);
+    expect(settings.glassBlurQuality, 'low');
+
+    await expectLater(settings.setGlassBlurQuality('medium'), throwsArgumentError);
+  });
+
   test('Now Playing style defaults to PocketLink and persists', () async {
     final settings = AppSettings.instance;
     expect(settings.nowPlayingPlayerStyle, 'pocketlink');
