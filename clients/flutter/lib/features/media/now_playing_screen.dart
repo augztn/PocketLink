@@ -412,6 +412,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     );
   }
 
+  void _onPersistentPlayerChanged() {
+    if (!mounted) return;
+    // Queue metadata is published synchronously before the media engine emits
+    // its playlist stream. Observe that boundary so old artwork/lyrics cannot
+    // survive for an extra engine/network event cycle.
+    unawaited(_onTrackChanged());
+  }
+
   @override
   void initState() {
     super.initState();
@@ -443,6 +451,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       'playerIsMusic': _persistent.isMusic,
     }));
     _playlistSubscription = _player.stream.playlist.listen((_) => _onTrackChanged());
+    _persistent.addListener(_onPersistentPlayerChanged);
     unawaited(_initialize());
     if (!widget.resumeExisting) unawaited(_openQueue());
   }
@@ -3851,6 +3860,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       'playerIsMusic': _persistent.isMusic,
     }));
     AppSettings.instance.removeListener(_onAppSettingsChanged);
+    _persistent.removeListener(_onPersistentPlayerChanged);
     PocketLinkNavigation.onNowPlayingBackRequested = null;
     unawaited(_playlistSubscription.cancel());
     _lyricsController.dispose();
