@@ -16,7 +16,8 @@ internal class ResolvedStreamCache(
     internal data class Key(
         val videoId: String,
         val quality: String,
-        val region: String
+        val region: String,
+        val resolverProfile: String
     )
 
     private data class Entry(
