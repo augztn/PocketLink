@@ -1030,7 +1030,17 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     }));
 
     final request = ++_playRequestGeneration;
+    final playbackStopwatch = Stopwatch()..start();
     _startingPlayback = true;
+    AppLogger.event(
+      'discover.playback_selection_started',
+      category: 'media',
+      component: 'discover_screen',
+      fields: {
+        'video_id': track.videoId,
+        'queue_override': queueOverride != null,
+      },
+    );
     var sourceTracks = queueOverride ?? _tracks;
     if (queueOverride == null) {
       for (final shelf in _homeShelves) {
@@ -1067,12 +1077,24 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       if (request != _playRequestGeneration ||
           session != player.queueSession) return;
 
+      final queueOpenStopwatch = Stopwatch()..start();
       await player.openQueue(
         api: widget.api,
         queue: [item],
         initialIndex: 0,
         isMusic: true,
         expectedSession: session,
+      );
+      queueOpenStopwatch.stop();
+      AppLogger.event(
+        'discover.playback_queue_opened',
+        category: 'media',
+        component: 'discover_screen',
+        fields: {
+          'duration_ms': playbackStopwatch.elapsedMilliseconds,
+          'queue_open_ms': queueOpenStopwatch.elapsedMilliseconds,
+          'video_id': track.videoId,
+        },
       );
       if (request != _playRequestGeneration ||
           session != player.queueSession) return;
@@ -1087,6 +1109,17 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         _resolverGeneration,
       ).catchError((Object _) {}));
     } catch (error) {
+      playbackStopwatch.stop();
+      AppLogger.warning(
+        'Discover playback selection failed',
+        category: 'media',
+        component: 'discover_screen',
+        fields: {
+          'duration_ms': playbackStopwatch.elapsedMilliseconds,
+          'video_id': track.videoId,
+          'failure_type': error.runtimeType.toString(),
+        },
+      );
       player.failQueueSelection(session);
       if (!mounted || request != _playRequestGeneration) return;
       ScaffoldMessenger.of(context).showSnackBar(
