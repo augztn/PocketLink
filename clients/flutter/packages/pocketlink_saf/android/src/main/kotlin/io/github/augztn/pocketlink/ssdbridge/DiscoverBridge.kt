@@ -1,6 +1,7 @@
 package io.github.augztn.pocketlink.ssdbridge
 
 import android.os.Handler
+import android.os.SystemClock
 import android.os.Looper
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -266,6 +267,8 @@ internal object DiscoverBridge {
                 require(ID_PATTERN.matches(id)) { "Invalid YouTube video ID." }
                 val selectedQuality = DiscoverPlaybackOptions.normalizeQuality(quality)
                 val selectedRegion = DiscoverPlaybackOptions.normalizeRegion(regionCode)
+                val resolveStartedAt = SystemClock.elapsedRealtime()
+                val resolverTimings = linkedMapOf<String, Long>()
                 val order = DiscoverPlaybackOptions.resolverOrder(
                     resolverProfile,
                     lastSuccessfulResolver
@@ -278,7 +281,10 @@ internal object DiscoverBridge {
                 for (resolver in order) {
                     when (resolver) {
                         "PLAYER_API" -> {
+                            val playerApiStartedAt = SystemClock.elapsedRealtime()
                             val candidate = resolveWithPlayerApi(id, selectedRegion, selectedQuality)
+                            resolverTimings["player_api_ms"] =
+                                SystemClock.elapsedRealtime() - playerApiStartedAt
                             if (candidate?.get("audioOnly") == false) {
                                 if (progressiveFallback == null) progressiveFallback = candidate
                             } else if (candidate != null) {
@@ -289,7 +295,7 @@ internal object DiscoverBridge {
                         else -> {
                             newPipeAttempted = true
                             val streams = runCatching {
-                                resolveNewPipeStreams(id, selectedRegion, selectedQuality)
+                                resolveNewPipeStreams(id, selectedRegion, selectedQuality, resolverTimings)
                             }.onFailure { error ->
                                 newPipeFailure = error.javaClass.simpleName
                             }.getOrNull()
@@ -305,7 +311,7 @@ internal object DiscoverBridge {
 
                 if (payload == null && !newPipeAttempted) {
                     val streams = runCatching {
-                        resolveNewPipeStreams(id, selectedRegion, selectedQuality)
+                        resolveNewPipeStreams(id, selectedRegion, selectedQuality, resolverTimings)
                     }.onFailure { error ->
                         newPipeFailure = error.javaClass.simpleName
                     }.getOrNull()
@@ -321,7 +327,10 @@ internal object DiscoverBridge {
                     "No playable stream was exposed by NewPipe or the alternate YouTube player clients." +
                         (newPipeFailure?.let { " NewPipe: $it." } ?: "")
                 )
-                mainHandler.post { result.success(resolved) }
+                resolverTimings["total_ms"] = SystemClock.elapsedRealtime() - resolveStartedAt
+                mainHandler.post {
+                    result.success(resolved + mapOf("timingsMs" to resolverTimings))
+                }
             } catch (error: Exception) {
                 mainHandler.post {
                     result.error(
@@ -362,14 +371,21 @@ internal object DiscoverBridge {
     private fun resolveNewPipeStreams(
         videoId: String,
         regionCode: String,
-        quality: String
+        quality: String,
+        timings: MutableMap<String, Long>
     ): Pair<Map<String, Any>?, Map<String, Any>?> {
         return newPipeLock.withLock {
+            val initializationStartedAt = SystemClock.elapsedRealtime()
             ensureInitialized(regionCode)
+            timings["newpipe_init_ms"] =
+                SystemClock.elapsedRealtime() - initializationStartedAt
+            val extractionStartedAt = SystemClock.elapsedRealtime()
             val info = StreamInfo.getInfo(
                 ServiceList.YouTube,
                 "https://www.youtube.com/watch?v=$videoId"
             )
+            timings["newpipe_extract_ms"] =
+                SystemClock.elapsedRealtime() - extractionStartedAt
         val audio = info.audioStreams.orEmpty()
             .filter { it.content.orEmpty().startsWith("https://") }
         val selectedAudio = DiscoverPlaybackOptions.selectAudioFormat(
