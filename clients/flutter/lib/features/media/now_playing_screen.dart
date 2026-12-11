@@ -186,7 +186,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   bool get _isFavorite => _favorites.contains(_favoriteId);
 
-  String get _outputDeviceLabel => 'Audio output';
+  String get _outputDeviceLabel {
+    if (_persistent.isPacActive) {
+      return 'PAC · ${_pacOutputFormatLabel()}';
+    }
+    final output = _player.state.output;
+    final driver = output.currentAo.trim();
+    final device = output.audioDevice.name.trim();
+    return [
+      driver.isEmpty ? 'Android output' : driver,
+      if (device.isNotEmpty) device,
+    ].join(' · ');
+  }
 
   String get _fileName {
     final pathName = _track.path.split('/').last;
