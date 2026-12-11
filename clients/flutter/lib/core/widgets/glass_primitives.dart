@@ -43,7 +43,15 @@ class GlassSurface extends StatelessWidget {
           GlassTier.elevated => 28.0,
           GlassTier.active => 20.0,
         };
-        final effectiveRadius = radius ?? BorderRadius.circular(baseRadius * scale);
+        final suppliedRadius = radius?.resolve(Directionality.of(context));
+        final effectiveRadius = suppliedRadius == null
+            ? BorderRadius.circular(baseRadius * scale)
+            : BorderRadius.only(
+                topLeft: suppliedRadius.topLeft * scale,
+                topRight: suppliedRadius.topRight * scale,
+                bottomLeft: suppliedRadius.bottomLeft * scale,
+                bottomRight: suppliedRadius.bottomRight * scale,
+              );
         final fill = switch (tier) {
           GlassTier.subtle => glass.subtleFill,
           GlassTier.standard => glass.standardFill,
@@ -124,7 +132,9 @@ class GlassSheet extends StatelessWidget {
   Widget build(BuildContext context) => GlassSurface(
     tier: GlassTier.elevated,
     enableBlur: enableBlur,
-    radius: const BorderRadius.vertical(top: Radius.circular(28)),
+    radius: BorderRadius.vertical(
+      top: Radius.circular(28 * GlassTheme.of(context).cornerRadiusScale),
+    ),
     child: Padding(padding: padding, child: child),
   );
 }
