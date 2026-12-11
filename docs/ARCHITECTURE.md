@@ -182,3 +182,6 @@ mpv's FFmpeg HTTP options include `reconnect_at_eof=1`. Discover stream error ha
 
 
 Dashboard refreshes use one screen-owned cancellation token for the storage-volume snapshot and bounded recent-file scan; navigating away from Home cancels both queued and in-flight requests. The authentication root probe does not retry connection-timeout failures, avoiding a second five-second wait on an unreachable route while preserving retries for transient HTTP responses.
+
+
+Discover presentation uses one stable editorial hero rather than an auto-advancing carousel. The hero selects the active music item when playback is active, otherwise a real listening pick or playable feed item, and falls back to an artist spotlight only when no playable track is available. Speed Dial remains available as its own saved-track shelf and collection view; it is not used as the hero or a random-play promotion. The hero no longer runs a radial ShaderMask wipe, periodic page animation, or scroll-driven blur/scale pass. Recently Played and Made for You remain separate data-backed shelves, while upstream feed shelves and mood/genre browsing remain intact.
