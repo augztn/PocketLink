@@ -47,6 +47,7 @@ class AppSettings extends ChangeNotifier {
   static const _accentColorKey = 'settings_accent_color';
   static const _blurStrengthKey = 'settings_blur_strength';
   static const _glassBlurStrengthKey = 'settings_glass_blur_strength';
+  static const _glassCornerRadiusScaleKey = 'settings_glass_corner_radius_scale';
   static const _thumbnailCornerRadiusKey = 'settings_thumbnail_corner_radius';
   static const _lyricsTextSizeKey = 'settings_lyrics_text_size';
   static const _lyricsLineSpacingKey = 'settings_lyrics_line_spacing';
@@ -161,6 +162,7 @@ class AppSettings extends ChangeNotifier {
   int _accentColorValue = 0xFF536DFE;
   double _blurStrength = 24.0;
   double _glassBlurStrength = 20.0;
+  double _glassCornerRadiusScale = 1.0;
   double _thumbnailCornerRadius = 10.0;
   double _lyricsTextSize = 31.0;
   double _lyricsLineSpacing = 1.22;
@@ -236,6 +238,7 @@ class AppSettings extends ChangeNotifier {
   int get accentColorValue => _accentColorValue;
   double get blurStrength => _blurStrength;
   double get glassBlurStrength => _glassBlurStrength;
+  double get glassCornerRadiusScale => _glassCornerRadiusScale;
   double get thumbnailCornerRadius => _thumbnailCornerRadius;
   double get lyricsTextSize => _lyricsTextSize;
   double get lyricsLineSpacing => _lyricsLineSpacing;
@@ -337,6 +340,10 @@ class AppSettings extends ChangeNotifier {
       _glassBlurStrength = storedGlassBlurStrength.isFinite
           ? storedGlassBlurStrength.clamp(0.0, 32.0).toDouble()
           : 20.0;
+      final storedGlassCornerScale = preferences.getDouble(_glassCornerRadiusScaleKey) ?? 1.0;
+      _glassCornerRadiusScale = storedGlassCornerScale.isFinite
+          ? storedGlassCornerScale.clamp(0.75, 1.25).toDouble()
+          : 1.0;
       final storedCornerRadius = preferences.getDouble(_thumbnailCornerRadiusKey) ?? 10.0;
       _thumbnailCornerRadius = storedCornerRadius.isFinite
           ? storedCornerRadius.clamp(0.0, 45.0).toDouble()
