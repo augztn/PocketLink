@@ -97,16 +97,22 @@ class GlassSurface extends StatelessWidget {
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                    borderRadius: effectiveRadius,
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0, 0.12, 0.5],
-                      colors: [
-                        glass.topHighlight,
-                        Colors.transparent,
-                        Colors.transparent,
-                      ],
+                      borderRadius: effectiveRadius,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0, 0.12, 0.5],
+                        colors: [
+                          glass.topHighlight,
+                          Colors.transparent,
+                          Colors.transparent,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
                     ),
                   ),
                 ),
