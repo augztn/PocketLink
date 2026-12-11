@@ -42,7 +42,9 @@ internal class ResolvedStreamCache(
         if (maxEntries <= 0 || payload["audioOnly"] != true) return
         val url = payload["url"] as? String ?: return
         if (!url.startsWith("https://", ignoreCase = true)) return
-        val expiresAt = advertisedExpiry(url) ?: return
+        val expiresAt = (payload["expiresAtEpochSeconds"] as? Number)?.toLong()
+            ?: advertisedExpiry(url)
+            ?: return
         if (expiresAt <= nowEpochSeconds() + expirySafetySeconds) return
 
         entries[key] = Entry(payload.toMap(), expiresAt)
