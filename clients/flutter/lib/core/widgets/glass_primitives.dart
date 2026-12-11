@@ -60,8 +60,12 @@ class GlassSurface extends StatelessWidget {
           GlassTier.elevated => glass.elevatedFill,
           GlassTier.active => glass.activeFill,
         };
+        final qualityAllowsTier =
+            settings.glassBlurQuality == 'high' || tier != GlassTier.subtle;
         final useBlur = enableBlur &&
             settings.useLiquidGlass &&
+            settings.glassElementBlurEnabled &&
+            qualityAllowsTier &&
             glass.blurEnabled &&
             settings.glassBlurStrength > 0 &&
             glass.blurSigma > 0 &&
