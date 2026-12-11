@@ -157,7 +157,7 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(22 * _settings.glassCornerRadiusScale),
           side: BorderSide(
             color: effectiveScheme.outlineVariant.withValues(alpha: 0.48),
           ),
@@ -188,7 +188,7 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
         backgroundColor: effectiveScheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(28 * _settings.glassCornerRadiusScale),
         ),
       ),
       dividerColor: effectiveScheme.outlineVariant.withValues(alpha: 0.7),
@@ -218,7 +218,7 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
         backgroundColor: effectiveScheme.surfaceContainerLow,
         modalBackgroundColor: effectiveScheme.surfaceContainerLow,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28 * _settings.glassCornerRadiusScale)),
         ),
       ),
       snackBarTheme: const SnackBarThemeData(
