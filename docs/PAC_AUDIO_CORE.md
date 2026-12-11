@@ -33,6 +33,13 @@ Codec support means the source implementation exists; it does not imply every co
 - The app-scoped PersistentAudioPlayer selects PAC for Android music queues whose items all resolve to local paths and when the configured output is Android's system output at normal playback speed.
 - Flutter routes play, pause, seek, stop, track changes and media-session controls through the PAC adapter.
 - MPV remains the queue/position shadow and automatic fallback. A PAC failure restores MPV output at the current position.
+
+### Now Playing output diagnostics
+
+- The Now Playing Audio Output panel is rendered inside the player overlay so it remains above the expanded player and does not depend on a separate root-navigator modal route.
+- The panel identifies the current queue item's title and artist, the active renderer (PAC or MPV), PAC's active PCM encoding/sample rate/channel count when PAC owns output, and Android's reported route/device capabilities.
+- When PAC is active, MPV is only the queue/timeline shadow; its `audioOutParams` must not be presented as the PCM format reaching Android AudioTrack. When PAC is inactive, the panel reads MPV's active output parameters.
+- Android-reported device capabilities and route names are not proof of the physical DAC's negotiated format or bit-perfect delivery.
 - Server-hosted and Discover network streams, mixed queues, non-Android targets, AAudio mode and non-unit playback speed remain on MPV.
 
 ## DoP status
