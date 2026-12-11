@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/widgets/glass_primitives.dart';
+
 Future<String?> showFileBrowserSortOptions({
   required BuildContext context,
   required String selectedSort,
@@ -16,13 +18,12 @@ Future<String?> showFileBrowserSortOptions({
         ('largest', 'Largest', Icons.storage_rounded),
       ];
       return SafeArea(
-        child: Container(
-          decoration: BoxDecoration(
-            color: sheetColors.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Column(
+        child: GlassSurface(
+          tier: GlassTier.elevated,
+          radius: const BorderRadius.vertical(top: Radius.circular(24)),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Padding(
@@ -53,6 +54,7 @@ Future<String?> showFileBrowserSortOptions({
                 ),
               ],
             ],
+            ),
           ),
         ),
       );
