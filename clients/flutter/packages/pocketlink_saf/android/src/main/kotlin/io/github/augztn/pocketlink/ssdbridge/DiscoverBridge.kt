@@ -52,6 +52,7 @@ internal object DiscoverBridge {
     private val catalog = YouTubeMusicCatalog(httpClient)
     private val playerFallback = YouTubePlayerFallback(httpClient)
     private val resolvedStreamCache = ResolvedStreamCache(maxEntries = 64, expirySafetySeconds = 30)
+    private val innerTubeXCooldown = ResolverClientCooldown()
     @Volatile private var initializedCountry: String? = null
     @Volatile private var lastSuccessfulResolver: String? = null
     private val initLock = Any()
@@ -304,6 +305,23 @@ internal object DiscoverBridge {
                                 lastSuccessfulResolver = "PLAYER_API"
                             }
                         }
+                        "INNERTUBEX" -> {
+                            if (!innerTubeXCooldown.shouldSkip("INNERTUBEX")) {
+                                val innerTubeStartedAt = SystemClock.elapsedRealtime()
+                                val candidate = runCatching {
+                                    InnerTubeXResolver.resolve(id, selectedQuality)
+                                }.getOrNull()
+                                resolverTimings["innertubex_ms"] =
+                                    SystemClock.elapsedRealtime() - innerTubeStartedAt
+                                if (candidate != null && candidate["audioOnly"] == true) {
+                                    innerTubeXCooldown.recordSuccess("INNERTUBEX")
+                                    payload = candidate
+                                    lastSuccessfulResolver = "INNERTUBEX"
+                                } else {
+                                    innerTubeXCooldown.recordFailure("INNERTUBEX")
+                                }
+                            }
+                        }
                         else -> {
                             newPipeAttempted = true
                             val streams = runCatching {
@@ -336,7 +354,7 @@ internal object DiscoverBridge {
                 if (payload == null) payload = progressiveFallback
 
                 val resolved = payload ?: throw IOException(
-                    "No playable stream was exposed by NewPipe or the alternate YouTube player clients." +
+                    "No playable stream was exposed by NewPipe, InnerTubeX or the alternate YouTube player clients." +
                         (newPipeFailure?.let { " NewPipe: $it." } ?: "")
                 )
                 resolvedStreamCache.put(cacheKey, resolved)
