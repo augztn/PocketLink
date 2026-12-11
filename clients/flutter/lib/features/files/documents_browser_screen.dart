@@ -1,4 +1,3 @@
-import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import '../../core/navigation/pocketlink_navigation.dart';
 import '../../core/widgets/pocketlink_content_reveal.dart';
@@ -7,6 +6,7 @@ import '../../core/widgets/pocketlink_scaffold.dart';
 import '../../core/widgets/compact_search_field.dart';
 import '../../core/widgets/pocketlink_file_icon.dart';
 import '../../core/widgets/pocketlink_skeleton.dart';
+import '../../core/widgets/glass_primitives.dart';
 import '../../core/widgets/smoked_glass_popover_menu.dart';
 import '../downloads/download_manager_service.dart';
 
@@ -328,15 +328,12 @@ tooltip: 'Filter document types',
                   : filtered.isEmpty
                       ? Center(child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: ClipRRect(borderRadius: BorderRadius.circular(22), child: BackdropFilter(
-                        filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                        child: Container(
+                      child: GlassSurface(
+                        tier: GlassTier.standard,
+                        enableBlur: false,
+                        radius: BorderRadius.circular(22),
+                        child: Padding(
                           padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: Theme.of(context).colorScheme.surfaceContainerLow.withValues(alpha: 0.88),
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.45)),
-                          ),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
                             if (_loading) const SizedBox(width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 2.5))
                             else Icon(Icons.description_outlined, size: 44, color: Theme.of(context).colorScheme.outline),
@@ -348,7 +345,7 @@ tooltip: 'Filter document types',
                             ],
                           ]),
                         ),
-                      )),
+                      ),
                     ))
                   : ListView.separated(
                       padding: EdgeInsets.fromLTRB(
