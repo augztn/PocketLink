@@ -174,7 +174,10 @@ class _SettingsGroupCardState extends State<SettingsGroupCard> {
                 ),
               );
             },
-            child: widget.children[index],
+            child: Material(
+              color: Colors.transparent,
+              child: widget.children[index],
+            ),
           ),
           ),
       ];
@@ -382,7 +385,10 @@ class _SettingsNestedGroupState extends State<SettingsNestedGroup> {
                                   ),
                                 );
                               },
-                              child: widget.children[index],
+                              child: Material(
+              color: Colors.transparent,
+              child: widget.children[index],
+            ),
                             ),
                           ),
                       ],
