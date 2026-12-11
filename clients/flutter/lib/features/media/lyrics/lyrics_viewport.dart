@@ -390,48 +390,41 @@ Future<String?> showLyricsProviderSheet(
     backgroundColor: Colors.transparent,
     builder: (sheetContext) => SafeArea(
       top: false,
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          child: Container(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * .72),
-            decoration: BoxDecoration(
-              color: const Color(0xFF17181D).withValues(alpha: .91),
-              border: Border.all(color: Colors.white.withValues(alpha: .10)),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 12),
-                Container(width: 36, height: 4, decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(4))),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(20, 18, 20, 12),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Choose lyrics provider', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                  ),
+      child: GlassSurface(
+        tier: GlassTier.elevated,
+        radius: const BorderRadius.vertical(top: Radius.circular(26)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(sheetContext).height * .72),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
+              Container(width: 36, height: 4, decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(4))),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 18, 20, 12),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Choose lyrics provider', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
                 ),
-                Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
-                    children: [
-                      for (final provider in providers)
-                        _ProviderTile(
-                          provider: provider,
-                          result: results[provider.id],
-                          active: activeProvider == provider.id,
-                          onTap: results[provider.id]?.status == LyricsLookupStatus.found
-                              ? () => Navigator.pop(sheetContext, provider.id)
-                              : null,
-                        ),
-                    ],
-                  ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 20),
+                  children: [
+                    for (final provider in providers)
+                      _ProviderTile(
+                        provider: provider,
+                        result: results[provider.id],
+                        active: activeProvider == provider.id,
+                        onTap: results[provider.id]?.status == LyricsLookupStatus.found
+                            ? () => Navigator.pop(sheetContext, provider.id)
+                            : null,
+                      ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
