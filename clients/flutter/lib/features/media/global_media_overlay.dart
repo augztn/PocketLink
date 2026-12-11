@@ -241,7 +241,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   }
 
   Future<void> _openNowPlaying() async {
-    _morphSettleWatchdog?.cancel();
     if (_nowPlayingOpen && _openingNowPlaying && !_closingNowPlaying) {
       return;
     }
@@ -302,7 +301,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   Future<void> _closeNowPlaying() async {
     if (!_nowPlayingOpen || _closingNowPlaying) return;
-    _morphSettleWatchdog?.cancel();
     final transitionGeneration = ++_morphTransitionGeneration;
     _captureNowPlayingOrigin(preferMiniPlayer: _nowPlayingUsesMiniAnchor);
     // Publish the freshly measured source bounds before the reverse morph
@@ -377,7 +375,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   }
 
   void _onNowPlayingDragStart() {
-    _morphSettleWatchdog?.cancel();
     if (!_nowPlayingOpen) return;
     if (_openingNowPlaying ||
         _closingNowPlaying ||
@@ -413,7 +410,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       progress: _nowPlayingController.value,
       downwardVelocity: velocity,
     );
-    _morphSettleWatchdog?.cancel();
     if (collapse) {
       unawaited(_closeNowPlaying());
       return;
