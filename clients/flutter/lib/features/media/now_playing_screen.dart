@@ -162,7 +162,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
 
   MediaQueueItem get _track =>
-      _persistent.currentItem ??
+      _persistent.presentationItem ??
       widget.queue[widget.initialIndex.clamp(0, widget.queue.length - 1).toInt()];
 
   BuildContext? get _rootNavigatorContext =>
