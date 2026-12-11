@@ -45,7 +45,8 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 - App theme: implemented for card, dialog, bottom-sheet, and snackbar geometry; global blur/radius settings are wired live.
 - Shared controls: migrated Now Playing frosted controls, lyrics translation/provider surfaces, popovers, and shared headers.
 - Navigation motion: removed scale-pop from the dock and music shortcut menu; mini-player transport icons now fade without scaling. Page transitions and popovers use restrained fade/slide motion.
-- Files: migrated sort sheet, name/delete/details dialogs.
+- Files: migrated sort sheet, name/delete/details dialogs, and the Documents empty-state surface.
+- Media browsing: migrated the filter sheet; removed live blur from the video play affordance over artwork, retaining a restrained translucent control fill.
 - Settings: migrated customisation islands and settings group surfaces.
 - Host: migrated Host readiness status card; remaining Host module cards use the shared app card theme where they use Material `Card`.
 - Discover: image-forward artwork and hero surfaces remain intentionally unfiltered; content imagery must not receive glass overlays.
