@@ -90,7 +90,12 @@ internal object InnerTubeXResolver {
                 "itag" to stream.itag,
                 "resolver" to "InnerTubeX:${stream.clientName}",
                 "quality" to DiscoverPlaybackOptions.normalizeQuality(quality),
-                "qualityFallbackReason" to "",
+                "qualityFallbackReason" to (
+                    DiscoverPlaybackOptions.qualityFallbackReason(
+                        quality,
+                        (stream.bitrate ?: 0).toLong()
+                    ) ?: ""
+                ),
                 "audioOnly" to true
             )
             stream.expiresAt?.let {
