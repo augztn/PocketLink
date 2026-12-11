@@ -114,7 +114,7 @@ internal object InnerTubeXResolver {
             val key = name.trim()
             val cleanValue = value.trim()
             if (key.lowercase() !in allowed || key.isEmpty() || cleanValue.isEmpty() ||
-                key.any { it <= ' ' || it == ':' } || cleanValue.any { it == '\\r' || it == '\\n' }
+                key.any { it <= ' ' || it == ':' } || cleanValue.any { it == '\r' || it == '\n' }
             ) {
                 null
             } else {
