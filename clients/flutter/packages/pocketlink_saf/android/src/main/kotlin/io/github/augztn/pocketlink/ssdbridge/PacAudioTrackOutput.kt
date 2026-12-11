@@ -50,6 +50,13 @@ internal class PacAudioTrackOutput(
 
     private val generation = AtomicLong(0)
 
+    override val routedDeviceName: String?
+        get() = audioTrack?.routedDevice?.productName?.toString()
+            ?.trim()?.takeIf { it.isNotEmpty() }
+
+    override val routedDeviceType: Int?
+        get() = audioTrack?.routedDevice?.type
+
     override fun prepare(sampleRateHz: Int, channelCount: Int, encodingCode: Int) =
         prepare(sampleRateHz, channelCount, encodingCode, false)
 
