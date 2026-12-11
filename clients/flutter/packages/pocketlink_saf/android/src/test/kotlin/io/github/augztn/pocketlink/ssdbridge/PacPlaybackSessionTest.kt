@@ -14,8 +14,8 @@ class PacPlaybackSessionTest {
     @Test
     fun exposesTheCurrentOutputRouteFromTheActiveBackend() {
         val output = RecordingOutput().apply {
-            routedDeviceName = "USB DAC"
-            routedDeviceType = 22
+            routeName = "USB DAC"
+            routeType = 22
         }
         val session = PacPlaybackSession(output = output)
 
@@ -360,12 +360,12 @@ class PacPlaybackSessionTest {
     }
 
     private class RecordingOutput : PacPlaybackOutput {
-        @Volatile var routedDeviceName: String? = null
-        @Volatile var routedDeviceType: Int? = null
+        @Volatile var routeName: String? = null
+        @Volatile var routeType: Int? = null
         override val routedDeviceName: String?
-            get() = this.routedDeviceName
+            get() = routeName
         override val routedDeviceType: Int?
-            get() = this.routedDeviceType
+            get() = routeType
         val writeCount = AtomicInteger()
         val prepareCount = AtomicInteger()
         val stopCount = AtomicInteger()
