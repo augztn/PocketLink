@@ -1597,16 +1597,15 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       ));
     }
 
-    final tracks = _spotlightTracks;
-    final queue = _listeningPicks.isNotEmpty ? _listeningPicks : tracks;
-    for (final track in tracks) {
+    final picks = _listeningPicks.isNotEmpty ? _listeningPicks : _spotlightTracks;
+    for (final track in picks) {
       if (slides.any((slide) => slide.track?.videoId == track.videoId)) {
         continue;
       }
       slides.add(DiscoverHeroSlideData(
         kind: DiscoverHeroSlideKind.editorial,
         track: track,
-        queue: queue,
+        queue: picks,
         label: _listeningPicks.isNotEmpty ? 'MADE FOR YOU' : 'CONTINUE LISTENING',
         title: track.title,
         ctaLabel: 'Play',
