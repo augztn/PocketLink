@@ -257,9 +257,9 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     _closingNowPlaying = false;
     _openingNowPlaying = true;
     try {
-      if (needsMountFrame) {
-        await WidgetsBinding.instance.endOfFrame;
-      }
+      // The Now Playing subtree stays mounted offstage while music is
+      // active, so the transition can start on the next vsync without waiting
+      // for an extra layout frame after revealing it.
       if (!mounted ||
           transitionGeneration != _morphTransitionGeneration ||
           !_nowPlayingOpen) {
@@ -285,9 +285,14 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       return;
     }
     try {
+      final distance = (target - _nowPlayingController.value).abs();
+      final fullDuration = target > _nowPlayingController.value ? 340 : 300;
+      final duration = Duration(
+        milliseconds: (fullDuration * distance).round().clamp(90, fullDuration),
+      );
       await _nowPlayingController.animateTo(
         target,
-        duration: const Duration(milliseconds: 340),
+        duration: duration,
         curve: target > _nowPlayingController.value
             ? Curves.easeOutCubic
             : Curves.easeInOutCubic,
@@ -648,7 +653,9 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                         PocketLinkNavigation.onDashboardMusicPressed?.call(),
                   ),
                 ),
-              if (shouldRenderMiniPlayer && !_nowPlayingOpen)
+              if (shouldRenderMiniPlayer &&
+                  !_nowPlayingOpen &&
+                  _nowPlayingController.value <= 0.001)
                 Positioned(
                   left: miniPlayerLeft,
                   right: miniPlayerRight,
@@ -922,7 +929,11 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                 64,
               );
           final morphRect = Rect.lerp(originRect, fullScreenRect, curvedT)!;
-          final morphRadius = widget.sourceRadius * (1.0 - curvedT);
+          final morphRadius = BorderRadius.lerp(
+            BorderRadius.circular(widget.sourceRadius),
+            BorderRadius.zero,
+            curvedT,
+          )!;
           // The card surface takes over as the static pill fades, so the
           // source never exposes a blank or transparent frame.
           final miniPlayerSurfaceOpacity =
@@ -976,6 +987,13 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           return Stack(
             fit: StackFit.expand,
             children: [
+              if (curvedT > 0.001)
+                const Positioned.fill(
+                  child: Listener(
+                    behavior: HitTestBehavior.opaque,
+                    child: SizedBox.expand(),
+                  ),
+                ),
               Positioned.fill(
                 child: IgnorePointer(
                   child: ColoredBox(
@@ -986,7 +1004,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
               Positioned.fromRect(
                 rect: morphRect,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(morphRadius),
+                  borderRadius: morphRadius,
                   child: Stack(
                     fit: StackFit.expand,
                     clipBehavior: Clip.none,
