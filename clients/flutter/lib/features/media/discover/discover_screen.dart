@@ -139,7 +139,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   Timer? _spotlightAutoAdvanceTimer;
   final ValueNotifier<double> _heroScrollProgress = ValueNotifier(0);
   int _spotlightPage = _spotlightInitialPage;
-  bool _gachaRolling = false;
   late String _lastRegion;
   late bool _lastLocalLossless;
 
@@ -1591,23 +1590,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     );
   }
 
-  List<DiscoverTrack> get _gachaTracks {
-    final candidates = <DiscoverTrack>[
-      ..._spotlightTracks,
-      ..._recentlyPlayed,
-      ..._listeningPicks,
-      ..._speedDial,
-    ];
-    final seen = <String>{};
-    return candidates
-        .where((track) =>
-            track.videoId.isNotEmpty &&
-            track.thumbnailUrl.isNotEmpty &&
-            seen.add(track.videoId))
-        .take(24)
-        .toList(growable: false);
-  }
-
   List<DiscoverHeroSlideData> get _spotlightSlides {
     final slides = <DiscoverHeroSlideData>[];
     if (_speedDial.isNotEmpty) {
@@ -1616,14 +1598,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         queue: _speedDial,
       ));
     }
-    final gacha = _gachaTracks;
-    if (gacha.isNotEmpty) {
-      slides.add(DiscoverHeroSlideData(
-        kind: DiscoverHeroSlideKind.gacha,
-        queue: gacha,
-      ));
-    }
-
     final player = PersistentAudioPlayer.instance;
     final current = player.currentItem;
     if (player.isActive &&
@@ -1702,16 +1676,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   int get _spotlightPageCount => _spotlightSlides.length;
 
-  void _onGachaRollingChanged(bool rolling) {
-    _gachaRolling = rolling;
-    if (rolling) {
-      _spotlightAutoAdvanceTimer?.cancel();
-      _spotlightAutoAdvanceTimer = null;
-    } else {
-      _startSpotlightAutoAdvance();
-    }
-  }
-
   void _openSpeedDialSheet() {
     final tracks = List<DiscoverTrack>.of(_speedDial);
     if (tracks.isEmpty) return;
@@ -1749,7 +1713,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             !_appResumed ||
             ModalRoute.of(context)?.isCurrent == false ||
             _spotlightUserDragging ||
-            _gachaRolling ||
             pageCount < 2 ||
             !hasSinglePageControllerClient(_spotlightPageController) ||
             (_scrollController.hasClients && _scrollController.offset > 48)) {
@@ -1900,13 +1863,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                     page = DiscoverHeroSpeedDialSlide(
                       tracks: slide.queue,
                       onSummon: _openSpeedDialSheet,
-                    );
-                    break;
-                  case DiscoverHeroSlideKind.gacha:
-                    page = DiscoverHeroGachaSlide(
-                      tracks: slide.queue,
-                      onRollingChanged: _onGachaRollingChanged,
-                      onPlay: (track) => _play(track, queueOverride: slide.queue),
                     );
                     break;
                   case DiscoverHeroSlideKind.editorial:
