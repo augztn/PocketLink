@@ -1010,7 +1010,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _compactVisualSwitch('Enable Blur Effects', _settings.useLiquidGlass, _settings.setUseLiquidGlass),
+                  _compactVisualSwitch('Element Blur', _settings.glassElementBlurEnabled, _settings.setGlassElementBlurEnabled),
                   _compactVisualSwitch('Progressive Blur', _settings.progressiveBlurEnabled, _settings.setProgressiveBlurEnabled),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Blur quality'),
+                    subtitle: const Text('Low reduces blur coverage on subtle surfaces; High enables every eligible glass tier.'),
+                    trailing: DropdownButton<String>(
+                      value: _settings.glassBlurQuality,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(value: 'low', child: Text('Low')),
+                        DropdownMenuItem(value: 'high', child: Text('High')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) _settings.setGlassBlurQuality(value);
+                      },
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1058,7 +1075,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           height: 132,
           preview: MochyElementBlurDot(strength: inactiveBlur),
           controls: _compactVisualSwitch(
-            'Enable element blur',
+            'Blur inactive lyrics',
             _settings.lyricsInactiveBlur > 0,
             (enabled) => _settings.setLyricsOptions(
               inactiveBlur: enabled ? (_settings.lyricsInactiveBlur > 0 ? _settings.lyricsInactiveBlur : 1.7) : 0,
