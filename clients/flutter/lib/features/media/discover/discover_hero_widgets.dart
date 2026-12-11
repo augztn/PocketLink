@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'discover_models.dart';
 import 'discover_thumbnail_cache.dart';
 
-enum DiscoverHeroSlideKind { speedDial, editorial, artist, nowPlaying}
+enum DiscoverHeroSlideKind { speedDial, editorial, artist, nowPlaying }
 
 class DiscoverHeroSlideData {
   const DiscoverHeroSlideData({
