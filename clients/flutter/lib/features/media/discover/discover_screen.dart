@@ -2690,7 +2690,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         _listeningPicks.isNotEmpty;
     final hasHomeContent = hasTracks || _homeShelves.isNotEmpty || hasPersonalContent;
     final showSpotlightHero = AppSettings.instance.discoverSpotlight &&
-        _spotlightSlides.isNotEmpty &&
+        _spotlightPageCount > 0 &&
         (_homeShelves.isNotEmpty ||
             _sectionTitle == 'Top charts in India' ||
             _sectionTitle.startsWith('Discover in '));
