@@ -1951,21 +1951,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const Divider(height: 1),
                     ListTile(
                       leading: const SettingsIcon(Icons.route_rounded),
-                      title: const Text('Resolver profile'),
-                      subtitle: const Text('Choose which stream resolver is tried first'),
-                      trailing: DropdownButton<String>(
-                        value: _settings.discoverResolverProfile,
-                        underline: const SizedBox.shrink(),
-                        items: const [
-                          DropdownMenuItem(value: 'automatic', child: Text('Automatic')),
-                          DropdownMenuItem(value: 'newpipe_first', child: Text('NewPipe first')),
-                          DropdownMenuItem(value: 'player_api_first', child: Text('Player API first')),
-                        ],
-                        onChanged: (value) {
-                          if (value != null) {
-                            _settings.setDiscoverPlaybackOptions(resolverProfile: value);
-                          }
-                        },
+                      title: const Text('Stream resolver order'),
+                      subtitle: const Text(
+                        'InnerTubeX first, then NewPipeExtractor, then YouTube Player API as fallback.',
                       ),
                     ),
                     const Divider(height: 1),
