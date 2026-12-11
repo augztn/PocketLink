@@ -404,11 +404,12 @@ class _OptionalGlassBackdropFilter extends StatelessWidget {
     return AnimatedBuilder(
       animation: AppSettings.instance,
       builder: (context, _) {
-        if (!AppSettings.instance.useLiquidGlass) return child;
+        final settings = AppSettings.instance;
+        if (!settings.useLiquidGlass || settings.glassBlurStrength <= 0) return child;
         return BackdropFilter(
           filter: ui.ImageFilter.blur(
-            sigmaX: 20,
-            sigmaY: 20,
+            sigmaX: settings.glassBlurStrength,
+            sigmaY: settings.glassBlurStrength,
             tileMode: ui.TileMode.clamp,
           ),
           child: child,
