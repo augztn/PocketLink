@@ -2549,6 +2549,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     });
   }
 
+  // Re-read route and renderer state without dismissing the player overlay.
   void _refreshAudioOutput() {
     if (!mounted || !_audioOutputPanelOpen) return;
     setState(_loadAudioOutputSnapshot);
