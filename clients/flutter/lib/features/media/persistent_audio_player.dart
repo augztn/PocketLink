@@ -551,6 +551,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   bool _active = false;
   bool _music = false;
   bool _selectionLoading = false;
+  MediaQueueItem? _pendingSelectionItem;
   bool _miniPlayerDismissed = false;
   int? _pendingTrackDirection;
   DateTime? _pendingTrackDirectionAt;
@@ -836,12 +837,15 @@ class PersistentAudioPlayer extends ChangeNotifier {
   bool get isActive => _active;
   bool get isMusic => _music;
   bool get isSelectionLoading => _selectionLoading;
+  MediaQueueItem? get pendingSelectionItem => _pendingSelectionItem;
+  MediaQueueItem? get presentationItem => _pendingSelectionItem ?? currentItem;
   String? get storagePlaybackIssue => _storagePlaybackIssue;
 
   /// Reserves a new selection and invalidates older resolver work without
   /// replacing the currently playing item's metadata before its source opens.
-  int beginQueueSelection() {
+  int beginQueueSelection({MediaQueueItem? pendingItem}) {
     final session = ++_queueSession;
+    _pendingSelectionItem = pendingItem;
     _selectionLoading = true;
     notifyListeners();
     return session;
@@ -850,6 +854,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   void failQueueSelection(int session) {
     if (session != _queueSession || !_selectionLoading) return;
     _selectionLoading = false;
+    _pendingSelectionItem = null;
     notifyListeners();
   }
   bool get isMiniPlayerDismissed => _miniPlayerDismissed;
@@ -936,6 +941,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
     _lastPlaylistIndex = null;
     _playbackTransition = 0;
     _queue = List.unmodifiable(queue);
+    _pendingSelectionItem = null;
     _retriedDiscoverTracks.clear();
     _retryingDiscoverPlayback = false;
     _storageFailureStreak = 0;
