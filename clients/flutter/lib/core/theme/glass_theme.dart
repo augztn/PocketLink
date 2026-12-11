@@ -7,6 +7,10 @@ import 'package:material_ui/material_ui.dart';
 class GlassTheme extends ThemeExtension<GlassTheme> {
   const GlassTheme({
     this.cornerRadiusScale = 1,
+    this.subtleRadius = 16,
+    this.standardRadius = 20,
+    this.elevatedRadius = 28,
+    this.activeRadius = 20,
     this.subtleFill = const Color(0xB3101115),
     this.standardFill = const Color(0xD916171C),
     this.elevatedFill = const Color(0xE61C1E24),
@@ -18,6 +22,10 @@ class GlassTheme extends ThemeExtension<GlassTheme> {
   });
 
   final double cornerRadiusScale;
+  final double subtleRadius;
+  final double standardRadius;
+  final double elevatedRadius;
+  final double activeRadius;
   final Color subtleFill;
   final Color standardFill;
   final Color elevatedFill;
@@ -43,6 +51,10 @@ class GlassTheme extends ThemeExtension<GlassTheme> {
   @override
   GlassTheme copyWith({
     double? cornerRadiusScale,
+    double? subtleRadius,
+    double? standardRadius,
+    double? elevatedRadius,
+    double? activeRadius,
     Color? subtleFill,
     Color? standardFill,
     Color? elevatedFill,
@@ -53,6 +65,10 @@ class GlassTheme extends ThemeExtension<GlassTheme> {
     bool? blurEnabled,
   }) => GlassTheme(
     cornerRadiusScale: cornerRadiusScale ?? this.cornerRadiusScale,
+    subtleRadius: subtleRadius ?? this.subtleRadius,
+    standardRadius: standardRadius ?? this.standardRadius,
+    elevatedRadius: elevatedRadius ?? this.elevatedRadius,
+    activeRadius: activeRadius ?? this.activeRadius,
     subtleFill: subtleFill ?? this.subtleFill,
     standardFill: standardFill ?? this.standardFill,
     elevatedFill: elevatedFill ?? this.elevatedFill,
@@ -68,6 +84,10 @@ class GlassTheme extends ThemeExtension<GlassTheme> {
     if (other is! GlassTheme) return this;
     return GlassTheme(
       cornerRadiusScale: lerpDouble(cornerRadiusScale, other.cornerRadiusScale, t)!,
+      subtleRadius: lerpDouble(subtleRadius, other.subtleRadius, t)!,
+      standardRadius: lerpDouble(standardRadius, other.standardRadius, t)!,
+      elevatedRadius: lerpDouble(elevatedRadius, other.elevatedRadius, t)!,
+      activeRadius: lerpDouble(activeRadius, other.activeRadius, t)!,
       subtleFill: Color.lerp(subtleFill, other.subtleFill, t)!,
       standardFill: Color.lerp(standardFill, other.standardFill, t)!,
       elevatedFill: Color.lerp(elevatedFill, other.elevatedFill, t)!,
