@@ -54,7 +54,6 @@ internal object DiscoverBridge {
     private val resolvedStreamCache = ResolvedStreamCache(maxEntries = 64, expirySafetySeconds = 30)
     private val innerTubeXCooldown = ResolverClientCooldown()
     @Volatile private var initializedCountry: String? = null
-    @Volatile private var lastSuccessfulResolver: String? = null
     private val initLock = Any()
 
 
@@ -282,10 +281,7 @@ internal object DiscoverBridge {
                     return@submit
                 }
                 val resolverTimings = linkedMapOf<String, Long>()
-                val order = DiscoverPlaybackOptions.resolverOrder(
-                    resolverProfile,
-                    lastSuccessfulResolver
-                )
+                val order = DiscoverPlaybackOptions.resolverOrder(selectedProfile, null)
                 var payload: Map<String, Any>? = null
                 var progressiveFallback: Map<String, Any>? = null
                 var newPipeFailure: String? = null
@@ -302,7 +298,6 @@ internal object DiscoverBridge {
                                 if (progressiveFallback == null) progressiveFallback = candidate
                             } else if (candidate != null) {
                                 payload = candidate
-                                lastSuccessfulResolver = "PLAYER_API"
                             }
                         }
                         "INNERTUBEX" -> {
@@ -316,7 +311,6 @@ internal object DiscoverBridge {
                                 if (candidate != null && candidate["audioOnly"] == true) {
                                     innerTubeXCooldown.recordSuccess("INNERTUBEX")
                                     payload = candidate
-                                    lastSuccessfulResolver = "INNERTUBEX"
                                 } else {
                                     innerTubeXCooldown.recordFailure("INNERTUBEX")
                                 }
@@ -332,7 +326,6 @@ internal object DiscoverBridge {
                             if (progressiveFallback == null) progressiveFallback = streams?.second
                             if (streams?.first != null) {
                                 payload = streams.first
-                                lastSuccessfulResolver = "NEWPIPE"
                             }
                         }
                     }
@@ -348,13 +341,12 @@ internal object DiscoverBridge {
                     if (progressiveFallback == null) progressiveFallback = streams?.second
                     if (streams?.first != null) {
                         payload = streams.first
-                        lastSuccessfulResolver = "NEWPIPE"
                     }
                 }
                 if (payload == null) payload = progressiveFallback
 
                 val resolved = payload ?: throw IOException(
-                    "No playable stream was exposed by NewPipe, InnerTubeX or the alternate YouTube player clients." +
+                    "No playable stream was exposed by InnerTubeX, NewPipeExtractor or the YouTube Player API." +
                         (newPipeFailure?.let { " NewPipe: $it." } ?: "")
                 )
                 resolvedStreamCache.put(cacheKey, resolved)
