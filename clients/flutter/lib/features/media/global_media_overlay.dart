@@ -41,7 +41,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   Rect? _miniArtworkOriginRect;
   Rect? _nowPlayingSourceRect;
   double _nowPlayingSourceRadius = 22.0;
-  Map<String, Rect> _miniElementOrigins = const <String, Rect>{};
   bool _nowPlayingUsesMiniAnchor = true;
   int _morphTransitionGeneration = 0;
   Timer? _morphSettleWatchdog;
@@ -224,24 +223,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     _miniArtworkOriginRect = useMini
         ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniArtworkKey)
         : null;
-    final miniTitleRect = useMini
-        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerTitleKey)
-        : null;
-    final miniArtistRect = useMini
-        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerArtistKey)
-        : null;
-    final miniPlayRect = useMini
-        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerPlayKey)
-        : null;
-    final miniNextRect = useMini
-        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerNextKey)
-        : null;
-    _miniElementOrigins = <String, Rect>{
-      if (miniTitleRect != null) 'title': miniTitleRect,
-      if (miniArtistRect != null) 'artist': miniArtistRect,
-      if (miniPlayRect != null) 'play': miniPlayRect,
-      if (miniNextRect != null) 'next': miniNextRect,
-    };
   }
 
   void _prepareNowPlaying({bool fromMiniPlayer = false}) {
@@ -339,7 +320,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     _openingNowPlaying = false;
     _closingNowPlaying = false;
     _miniArtworkOriginRect = null;
-    _miniElementOrigins = const <String, Rect>{};
     setState(() => _nowPlayingOpen = false);
   }
 
@@ -747,7 +727,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                           miniPlayerBottom: miniPlayerBottom,
                           sourceRect: _nowPlayingSourceRect,
                           sourceRadius: _nowPlayingSourceRadius,
-                          miniElementOrigins: _miniElementOrigins,
                           sharedArtwork: _sharedArtwork,
                           onDragStart: _onNowPlayingDragStart,
                           onDragUpdate: _updateNowPlayingDrag,
@@ -782,7 +761,6 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
     required this.miniPlayerBottom,
     required this.sourceRect,
     required this.sourceRadius,
-    required this.miniElementOrigins,
     required this.sharedArtwork,
     required this.onDragStart,
     required this.onDragUpdate,
@@ -802,7 +780,6 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
   final double miniPlayerBottom;
   final Rect? sourceRect;
   final double sourceRadius;
-  final Map<String, Rect> miniElementOrigins;
   final ValueListenable<Uint8List?> sharedArtwork;
   final VoidCallback onDragStart;
   final ValueChanged<double> onDragUpdate;
@@ -907,7 +884,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
     final miniPlayerLeft = widget.miniPlayerLeft;
     final miniPlayerRight = widget.miniPlayerRight;
     final miniPlayerBottom = widget.miniPlayerBottom;
-    final miniElementOrigins = widget.miniElementOrigins;
     final sharedArtwork = widget.sharedArtwork;
     final onDragStart = widget.onDragStart;
     final onDragUpdate = widget.onDragUpdate;
@@ -1130,23 +1106,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                           ),
                         ),
                       ),
-                      if (miniElementOrigins.isNotEmpty &&
-                          t > 0.001 &&
-                          t < 0.999)
-                        Positioned(
-                          left: -morphRect.left,
-                          top: -morphRect.top,
-                          width: media.size.width,
-                          height: media.size.height,
-                          child: _MorphingMiniPlayerElements(
-                            progress: t,
-                            sourceRects: miniElementOrigins,
-                            item: track,
-                            isPlaying:
-                                player.player.state.playback.playWhenReady,
-                            posterStyle: posterStyle,
-                          ),
-                        ),
                     ],
                   ),
                 ),
@@ -1155,309 +1114,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           );
         },
       ),
-    );
-  }
-}
-
-/// Moves the mini-player's text and transport controls into their expanded
-/// counterparts, following the same measured-element morph used by Mochy.
-class _MorphingMiniPlayerElements extends StatefulWidget {
-  const _MorphingMiniPlayerElements({
-    required this.progress,
-    required this.sourceRects,
-    required this.item,
-    required this.isPlaying,
-    required this.posterStyle,
-  });
-
-  final double progress;
-  final Map<String, Rect> sourceRects;
-  final MediaQueueItem? item;
-  final bool isPlaying;
-  final bool posterStyle;
-
-  @override
-  State<_MorphingMiniPlayerElements> createState() =>
-      _MorphingMiniPlayerElementsState();
-}
-
-class _MorphingMiniPlayerElementsState
-    extends State<_MorphingMiniPlayerElements> {
-  Map<String, Rect> _targetRects = const {};
-  int _measurementGeneration = 0;
-
-  double get progress => widget.progress;
-  Map<String, Rect> get sourceRects => widget.sourceRects;
-  MediaQueueItem? get item => widget.item;
-  bool get isPlaying => widget.isPlaying;
-  bool get posterStyle => widget.posterStyle;
-
-  @override
-  void initState() {
-    super.initState();
-    _scheduleTargetMeasurement();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _scheduleTargetMeasurement();
-  }
-
-  @override
-  void didUpdateWidget(covariant _MorphingMiniPlayerElements oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.progress != widget.progress ||
-        oldWidget.posterStyle != widget.posterStyle) {
-      _scheduleTargetMeasurement();
-    }
-  }
-
-  void _scheduleTargetMeasurement() {
-    final generation = ++_measurementGeneration;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || generation != _measurementGeneration) return;
-      final measured = <String, Rect>{};
-      void measure(String id, GlobalKey key) {
-        final rect = PocketLinkNavigation.resolveMediaRect(key);
-        if (rect == null) return;
-        final progress = widget.progress.clamp(0.0, 1.0).toDouble();
-        final scale = 0.94 + 0.06 * progress;
-        measured[id] = Rect.fromLTRB(
-          rect.left / scale,
-          rect.top / scale,
-          rect.right / scale,
-          rect.bottom / scale,
-        );
-      }
-
-      measure('title', PocketLinkNavigation.nowPlayingTitleKey);
-      measure('artist', PocketLinkNavigation.nowPlayingArtistKey);
-      measure('posterTitle', PocketLinkNavigation.nowPlayingTrackTitleKey);
-      measure('previous', PocketLinkNavigation.nowPlayingPreviousKey);
-      measure('play', PocketLinkNavigation.nowPlayingPlayKey);
-      measure('next', PocketLinkNavigation.nowPlayingNextKey);
-
-      if (_sameTargetRects(_targetRects, measured)) return;
-      setState(() => _targetRects = measured);
-    });
-  }
-
-  bool _sameTargetRects(Map<String, Rect> a, Map<String, Rect> b) {
-    if (a.length != b.length) return false;
-    for (final entry in a.entries) {
-      if (b[entry.key] != entry.value) return false;
-    }
-    return true;
-  }
-
-  @override
-  void dispose() {
-    _measurementGeneration++;
-    super.dispose();
-  }
-
-  double get _opacity {
-    // The static mini-player fades out first; these measured elements take
-    // over as they leave the pill, then crossfade into the expanded controls.
-    final arrival = (progress / 0.18).clamp(0.0, 1.0).toDouble();
-    final handoff = const Interval(
-      0.18,
-      0.25,
-      curve: Curves.easeOutCubic,
-    ).transform(progress.clamp(0.0, 1.0));
-    return arrival * (1.0 - handoff);
-  }
-
-  Rect? _textSource() {
-    final title = sourceRects['title'];
-    final artist = sourceRects['artist'];
-    if (title == null) return artist;
-    return artist == null ? title : title.expandToInclude(artist);
-  }
-
-  Widget _movingPosterCredit({
-    required String sourceId,
-    required String targetId,
-    required String text,
-    required double sourceFontSize,
-    required double targetFontSize,
-    required Color color,
-    required FontWeight weight,
-  }) {
-    final source = sourceRects[sourceId];
-    final target = _targetRects[targetId];
-    if (source == null || target == null || text.trim().isEmpty) {
-      return const SizedBox.shrink();
-    }
-    final rect = Rect.lerp(source, target, progress)!;
-    final fontSize = sourceFontSize +
-        (targetFontSize - sourceFontSize) * progress;
-    return Positioned.fromRect(
-      rect: rect,
-      child: IgnorePointer(
-        child: Opacity(
-          opacity: _opacity,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: color,
-                fontSize: fontSize,
-                fontWeight: weight,
-                height: 1.05,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _movingPosterCredits(MediaQueueItem current) {
-    final artist = resolveMediaArtist(
-      artist: current.artist,
-      title: current.title,
-      path: current.path,
-      fallback: current.sourceLabel,
-    );
-    final rawTitle = current.title.trim().isNotEmpty
-        ? current.title
-        : current.path.split('/').last;
-    final dot = rawTitle.lastIndexOf('.');
-    final title = (dot > 0 ? rawTitle.substring(0, dot) : rawTitle)
-        .replaceAll('_', ' ')
-        .trim();
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        _movingPosterCredit(
-          sourceId: 'artist',
-          targetId: 'artist',
-          text: artist,
-          sourceFontSize: 8,
-          targetFontSize: 13,
-          color: Colors.white70,
-          weight: FontWeight.w600,
-        ),
-        _movingPosterCredit(
-          sourceId: 'title',
-          targetId: 'posterTitle',
-          text: title,
-          sourceFontSize: 13,
-          targetFontSize: 19,
-          color: Colors.white,
-          weight: FontWeight.w800,
-        ),
-      ],
-    );
-  }
-
-  Widget _movingText(BuildContext context) {
-    final current = item;
-    if (posterStyle && current != null) {
-      return _movingPosterCredits(current);
-    }
-    final source = _textSource();
-    final target = _targetRects['title'];
-    if (source == null || target == null || current == null) {
-      return const SizedBox.shrink();
-    }
-    final rect = Rect.lerp(source, target, progress)!;
-    final titleSize = 13 + 5 * progress;
-    final artistSize = 8 + 4 * progress;
-    return Positioned.fromRect(
-      rect: rect,
-      child: IgnorePointer(
-        child: Opacity(
-          opacity: _opacity,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                current.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: titleSize,
-                  fontWeight: FontWeight.w800,
-                  height: 1.05,
-                ),
-              ),
-              Text(
-                resolveMediaArtist(
-                  artist: current.artist,
-                  title: current.title,
-                  path: current.path,
-                  fallback: current.sourceLabel,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: artistSize,
-                  fontWeight: FontWeight.w600,
-                  height: 1.1,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _movingControl({
-    required String sourceId,
-    required IconData icon,
-    required double targetIconSize,
-  }) {
-    final source = sourceRects[sourceId];
-    final target = _targetRects[sourceId];
-    if (source == null || target == null) return const SizedBox.shrink();
-    final rect = Rect.lerp(source, target, progress)!;
-    final iconSize = 20 + (targetIconSize - 20) * progress;
-    return Positioned.fromRect(
-      rect: rect,
-      child: IgnorePointer(
-        child: Opacity(
-          opacity: _opacity,
-          child: Center(
-            child: Icon(icon, color: Colors.white, size: iconSize),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final current = item;
-    if (current == null || progress >= 1) return const SizedBox.shrink();
-    final posterStyle =
-        AppSettings.instance.nowPlayingPlayerStyle == 'poster';
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        _movingText(context),
-        _movingControl(
-          sourceId: 'play',
-          icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-          targetIconSize: posterStyle ? 24 : 45,
-        ),
-        _movingControl(
-          sourceId: 'next',
-          icon: posterStyle
-              ? Icons.skip_next_rounded
-              : Icons.fast_forward_rounded,
-          targetIconSize: posterStyle ? 24 : 42,
-        ),
-      ],
     );
   }
 }
