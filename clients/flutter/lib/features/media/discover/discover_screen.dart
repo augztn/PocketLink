@@ -1705,7 +1705,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     );
   }
 
-  Widget _spotlightMediaMotion(int index, Widget child) {
+  Widget _spotlightMediaMotion(int _, Widget child) {
     // PageView already owns horizontal paging. A second per-page translation
     // and scale exposed the viewport's black background as a vertical slit.
     return child;
