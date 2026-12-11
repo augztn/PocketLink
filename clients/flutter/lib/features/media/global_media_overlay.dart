@@ -1015,8 +1015,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                           ),
                         ),
                       ),
-                      if (movingArtworkRect != null)
-                        Positioned(
+                      Positioned(
                           left: -morphRect.left,
                           top: -morphRect.top,
                           width: media.size.width,
