@@ -229,9 +229,11 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
         _closingNowPlaying ||
         _nowPlayingController.value > 0.001) return;
     final player = _player;
-    if (!player.isMusic || !player.isActive || player.currentItem == null) {
-      return;
-    }
+    final hasPlayableQueue =
+        player.isMusic && player.isActive && player.currentItem != null;
+    final hasPendingDiscoverSelection =
+        player.isSelectionLoading && player.pendingSelectionItem != null;
+    if (!hasPlayableQueue && !hasPendingDiscoverSelection) return;
 
     _captureNowPlayingOrigin(
       preferMiniPlayer: fromMiniPlayer || _shouldShowMiniPlayer(),
@@ -688,7 +690,11 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
               // Keep the expanded player mounted for the entire active music
               // queue. currentItem can briefly be null while the native
               // playlist publishes a seek/track transition.
-              if (player.isMusic && player.isActive && player.queue.isNotEmpty)
+              if ((player.isMusic &&
+                      player.isActive &&
+                      player.queue.isNotEmpty) ||
+                  (player.isSelectionLoading &&
+                      player.pendingSelectionItem != null))
                 Positioned.fill(
                   key: const ValueKey<String>('global-now-playing-overlay'),
                   child: Offstage(
@@ -885,8 +891,10 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
             child: NowPlayingScreen(
               key: _screenKey,
               api: api,
-              queue: player.queue,
-              initialIndex: player.currentIndex,
+              queue: player.queue.isNotEmpty
+                  ? player.queue
+                  : <MediaQueueItem>[player.pendingSelectionItem!],
+              initialIndex: player.queue.isNotEmpty ? player.currentIndex : 0,
               resumeExisting: true,
               morphAnimation: animation,
               useSharedArtwork: miniArtworkRect != null,
@@ -925,7 +933,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           final fullControlsOpacity =
               ((curvedT - 0.36) / 0.54).clamp(0.0, 1.0).toDouble();
           final contentScale = 0.94 + 0.06 * curvedT;
-          final track = player.currentItem;
+          final track = player.presentationItem;
           final folderName = track == null || !track.path.contains('/')
               ? 'Internal storage'
               : track.path.substring(0, track.path.lastIndexOf('/')).split('/').last;
