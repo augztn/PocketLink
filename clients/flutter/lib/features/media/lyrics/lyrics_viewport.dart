@@ -333,12 +333,46 @@ class LyricsTranslationControlPill extends StatelessWidget {
             color: Colors.white24,
           ),
           _LyricsPillAction(
-            icon: translationEnabled ? Icons.translate_rounded : Icons.translate,
-            tooltip: translationEnabled ? 'Disable translation' : 'Enable translation',
+            icon: Icons.translate_rounded,
+            tooltip: translationEnabled
+                ? 'Disable translation / romanization'
+                : 'Enable translation / romanization',
+            selected: translationEnabled,
             onTap: onToggleTranslation,
-            active: translationEnabled,
           ),
         ],
+      ),
+    ),
+  );
+}
+
+class _LyricsPillAction extends StatelessWidget {
+  const _LyricsPillAction({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.selected = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: Material(
+      color: selected ? Colors.white.withValues(alpha: .16) : Colors.transparent,
+      borderRadius: BorderRadius.circular(99),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
+        child: SizedBox(
+          width: 36,
+          height: 36,
+          child: Icon(icon, color: Colors.white, size: 16),
+        ),
       ),
     ),
   );
