@@ -374,7 +374,10 @@ internal object DiscoverBridge {
         quality: String,
         timings: MutableMap<String, Long>
     ): Pair<Map<String, Any>?, Map<String, Any>?> {
+        val lockWaitStartedAt = SystemClock.elapsedRealtime()
         return newPipeLock.withLock {
+            timings["newpipe_lock_wait_ms"] =
+                SystemClock.elapsedRealtime() - lockWaitStartedAt
             val initializationStartedAt = SystemClock.elapsedRealtime()
             ensureInitialized(regionCode)
             timings["newpipe_init_ms"] =
