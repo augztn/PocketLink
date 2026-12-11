@@ -579,6 +579,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       _trackSwipeDistance = 0;
       _trackSwipeActive = false;
       _trackChangeDirection = direction;
+      if (_audioOutputPanelOpen) _loadAudioOutputSnapshot();
       if (identityChanged) {
         _artwork = null;
         _artworkKey = null;
