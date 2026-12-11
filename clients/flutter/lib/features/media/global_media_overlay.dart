@@ -264,6 +264,9 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   Future<void> _openNowPlaying() async {
     _morphSettleWatchdog?.cancel();
+    if (_nowPlayingOpen && _openingNowPlaying && !_closingNowPlaying) {
+      return;
+    }
     final needsMountFrame = !_nowPlayingOpen;
     if (needsMountFrame) _prepareNowPlaying();
     if (!_nowPlayingOpen) return;
@@ -315,7 +318,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   }
 
   Future<void> _closeNowPlaying() async {
-    if (!_nowPlayingOpen) return;
+    if (!_nowPlayingOpen || _closingNowPlaying) return;
     _morphSettleWatchdog?.cancel();
     final transitionGeneration = ++_morphTransitionGeneration;
     _captureNowPlayingOrigin(preferMiniPlayer: _nowPlayingUsesMiniAnchor);
