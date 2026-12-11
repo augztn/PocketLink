@@ -1736,7 +1736,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                   Color(0xB8000000),
                   Color(0x20000000),
                   Color(0x3A000000),
-                  Color(0xF0000000),
+                  Colors.black,
                 ],
                 stops: [0, .30, .52, 1],
               ),
@@ -2055,25 +2055,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   Widget _spotlightPageMotion(int index, Widget child) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([_spotlightPageController, AppSettings.instance]),
-      child: child,
-      builder: (context, content) {
-        if (!AppSettings.instance.discoverMotion) return content!;
-        final page = _spotlightPageController.hasClients
-            ? (_spotlightPageController.page ?? index.toDouble())
-            : index.toDouble();
-        final progress = (index - page).abs().clamp(0.0, 1.0).toDouble();
-        return Opacity(
-          opacity: 1 - progress * .16,
-          child: Transform.scale(
-            alignment: Alignment.center,
-            scale: 1 - progress * .035,
-            child: content,
-          ),
-        );
-      },
-    );
+    // Keep adjacent pages edge-to-edge during a swipe. Scaling each page down
+    // exposed the PageView's dark viewport behind it as a vertical black seam.
+    return child;
   }
 
   void _openSpeedDialSheet() {
