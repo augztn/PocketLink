@@ -126,6 +126,14 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   bool _loadingMore = false;
   Future<void>? _homeRequest;
   final ScrollController _scrollController = ScrollController();
+  static const int _spotlightInitialPage = 10000;
+  final PageController _spotlightPageController = PageController(
+    viewportFraction: 1,
+    initialPage: _spotlightInitialPage,
+  );
+  Timer? _spotlightAutoAdvanceTimer;
+  int _spotlightPage = _spotlightInitialPage;
+  bool _spotlightUserDragging = false;
   late String _lastRegion;
   late bool _lastLocalLossless;
 
@@ -149,6 +157,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     AppSettings.instance.addListener(_onSettingsChanged);
     PersistentAudioPlayer.instance.addListener(_onPersistentPlayerChanged);
     _loadHome();
+    _startSpotlightAutoAdvance();
     unawaited(_loadRecentlyPlayed());
     unawaited(_loadSpeedDial());
   }
@@ -181,6 +190,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _appResumed = resumed;
     if (!resumed) {
       _syncShimmerMotion();
+      _spotlightAutoAdvanceTimer?.cancel();
+      _spotlightAutoAdvanceTimer = null;
+      _spotlightUserDragging = false;
       // MethodChannel resolution already in flight cannot be interrupted, but
       // its batch is invalidated so no further tracks are resolved or queued.
       _resolverGeneration++;
@@ -192,6 +204,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       );
     } else {
       _syncShimmerMotion();
+      _startSpotlightAutoAdvance();
     }
   }
 
@@ -408,6 +421,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       _skeletonOverlayFading = false;
     }
     setState(() {});
+    _startSpotlightAutoAdvance();
     if (region == _lastRegion) return;
     _lastRegion = region;
     _requestGeneration++;
@@ -463,6 +477,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     PersistentAudioPlayer.instance.removeListener(_onPersistentPlayerChanged);
     _scrollController.removeListener(_onDiscoverScroll);
     _scrollController.dispose();
+    _spotlightAutoAdvanceTimer?.cancel();
+    _spotlightPageController.dispose();
     _skeletonRevealTimer?.cancel();
     _shimmerController.dispose();
     super.dispose();
@@ -1557,6 +1573,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   List<DiscoverHeroSlideData> get _spotlightSlides {
+    final slides = <DiscoverHeroSlideData>[];
     final player = PersistentAudioPlayer.instance;
     final current = player.currentItem;
     if (player.isActive &&
@@ -1570,44 +1587,40 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         durationText: current.durationText,
         thumbnailUrl: current.artworkUrl!,
       );
-      return [
-        DiscoverHeroSlideData(
-          kind: DiscoverHeroSlideKind.nowPlaying,
-          track: track,
-          queue: [track],
-          label: 'NOW PLAYING',
-          title: track.title,
-          ctaLabel: player.isPlaying ? 'Pause' : 'Play',
-        ),
-      ];
+      slides.add(DiscoverHeroSlideData(
+        kind: DiscoverHeroSlideKind.nowPlaying,
+        track: track,
+        queue: [track],
+        label: 'NOW PLAYING',
+        title: track.title,
+        ctaLabel: player.isPlaying ? 'Pause' : 'Play',
+      ));
     }
 
-    final picks = _listeningPicks.isNotEmpty
-        ? _listeningPicks
-        : _spotlightTracks;
-    if (picks.isNotEmpty) {
-      final track = picks.first;
-      return [
-        DiscoverHeroSlideData(
-          kind: DiscoverHeroSlideKind.editorial,
-          track: track,
-          queue: picks,
-          label: _listeningPicks.isNotEmpty
-              ? 'MADE FOR YOU'
-              : 'DISCOVER',
-          title: track.title,
-          ctaLabel: 'Play',
-        ),
-      ];
+    final tracks = _spotlightTracks;
+    final queue = _listeningPicks.isNotEmpty ? _listeningPicks : tracks;
+    for (final track in tracks) {
+      if (slides.any((slide) => slide.track?.videoId == track.videoId)) {
+        continue;
+      }
+      slides.add(DiscoverHeroSlideData(
+        kind: DiscoverHeroSlideKind.editorial,
+        track: track,
+        queue: queue,
+        label: _listeningPicks.isNotEmpty ? 'MADE FOR YOU' : 'CONTINUE LISTENING',
+        title: track.title,
+        ctaLabel: 'Play',
+      ));
+      if (slides.length >= 5) break;
     }
 
-    for (final shelf in _homeShelves) {
-      for (final item in shelf.items) {
-        if (item.type == DiscoverHomeItemType.artist &&
-            item.browseId.isNotEmpty &&
-            item.thumbnailUrl.isNotEmpty) {
-          return [
-            DiscoverHeroSlideData(
+    if (slides.isEmpty) {
+      for (final shelf in _homeShelves) {
+        for (final item in shelf.items) {
+          if (item.type == DiscoverHomeItemType.artist &&
+              item.browseId.isNotEmpty &&
+              item.thumbnailUrl.isNotEmpty) {
+            slides.add(DiscoverHeroSlideData(
               kind: DiscoverHeroSlideKind.artist,
               track: DiscoverTrack(
                 videoId: item.videoId,
@@ -1620,12 +1633,445 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               ctaLabel: 'View',
               artistItem: item,
               artistItems: shelf.items,
-            ),
-          ];
+            ));
+            return slides;
+          }
         }
       }
     }
-    return const [];
+    return slides;
+  }
+
+  int get _spotlightPageCount =>
+      _spotlightSlides.length + (_speedDial.isEmpty ? 0 : 1);
+
+  void _startSpotlightAutoAdvance() {
+    _spotlightAutoAdvanceTimer?.cancel();
+    _spotlightAutoAdvanceTimer = null;
+    if (!mounted ||
+        !_appResumed ||
+        !AppSettings.instance.discoverMotion ||
+        _spotlightPageCount < 2) {
+      return;
+    }
+    _spotlightAutoAdvanceTimer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) {
+        if (!mounted ||
+            !_appResumed ||
+            !AppSettings.instance.discoverMotion ||
+            ModalRoute.of(context)?.isCurrent == false ||
+            _spotlightUserDragging ||
+            _spotlightPageCount < 2 ||
+            !_spotlightPageController.hasClients ||
+            (_scrollController.hasClients && _scrollController.offset > 48)) {
+          return;
+        }
+        _spotlightPageController.animateToPage(
+          _spotlightPage + 1,
+          duration: Duration(
+            milliseconds: AppSettings.instance.discoverMotionDurationMs,
+          ),
+          curve: const Cubic(0.32, 0, 0.15, 1),
+        );
+      },
+    );
+  }
+
+  Widget _spotlightMediaMotion(int index, Widget child) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([_spotlightPageController, AppSettings.instance]),
+      child: child,
+      builder: (context, content) {
+        if (!AppSettings.instance.discoverMotion) return content!;
+        final page = _spotlightPageController.hasClients
+            ? (_spotlightPageController.page ?? index.toDouble())
+            : index.toDouble();
+        final distance = (index - page).clamp(-1.0, 1.0).toDouble();
+        final progress = distance.abs();
+        return Transform.translate(
+          offset: Offset(distance * MediaQuery.sizeOf(context).width * .16, 0),
+          child: Transform.scale(
+            alignment: Alignment.center,
+            scale: 1 + progress * .24,
+            child: content,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _spotlightTextMotion(int index, Widget child) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([_spotlightPageController, AppSettings.instance]),
+      child: child,
+      builder: (context, content) {
+        if (!AppSettings.instance.discoverMotion) return content!;
+        final page = _spotlightPageController.hasClients
+            ? (_spotlightPageController.page ?? index.toDouble())
+            : index.toDouble();
+        final distance = (index - page).clamp(-1.0, 1.0).toDouble();
+        final opacity = (1 - distance.abs() * 1.9).clamp(0.0, 1.0).toDouble();
+        return Transform.translate(
+          offset: Offset(distance * MediaQuery.sizeOf(context).width * .42, 0),
+          child: Opacity(opacity: opacity, child: content),
+        );
+      },
+    );
+  }
+
+  Widget _speedDialHeroPage() {
+    final tracks = _speedDial;
+    if (tracks.isEmpty) return const SizedBox.shrink();
+    return Material(
+      color: const Color(0xFF08090C),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _art(tracks.first, size: double.infinity, radius: 0, fit: BoxFit.cover),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xB8000000),
+                  Color(0x20000000),
+                  Color(0x3A000000),
+                  Color(0xF0000000),
+                ],
+                stops: [0, .30, .52, 1],
+              ),
+            ),
+          ),
+          Positioned(
+            top: 84,
+            right: 30,
+            child: Row(
+              children: [
+                for (final track in tracks.take(3))
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .7),
+                          width: 1.2,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Colors.black45,
+                            blurRadius: 14,
+                            offset: Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: _art(track, size: 58, radius: 0, fit: BoxFit.cover),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Positioned(
+            left: 36,
+            right: 28,
+            bottom: 62,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'YOUR SPEED DIAL',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: .72),
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Your saved tracks',
+                  maxLines: 2,
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    height: 1.04,
+                    letterSpacing: -.7,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  '${tracks.length} pinned songs, ready when you are',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: .68),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 15),
+                FilledButton.icon(
+                  onPressed: _openSpeedDialSheet,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: .88),
+                    foregroundColor: const Color(0xFF202124),
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    shape: const StadiumBorder(),
+                  ),
+                  icon: const Icon(Icons.queue_music_rounded, size: 18),
+                  label: const Text(
+                    'Open Speed Dial',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _spotlightHero() {
+    final slides = _spotlightSlides;
+    final pageCount = slides.length + (_speedDial.isEmpty ? 0 : 1);
+    if (pageCount == 0) return const SliverToBoxAdapter();
+
+    final activePage = ((_spotlightPage - _spotlightInitialPage) % pageCount + pageCount) % pageCount;
+    final heroHeight = (MediaQuery.sizeOf(context).height * .60)
+        .clamp(420.0, 460.0)
+        .toDouble();
+    return SliverToBoxAdapter(
+      child: SizedBox(
+        height: heroHeight,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if (notification is ScrollStartNotification &&
+                notification.dragDetails != null) {
+              _spotlightUserDragging = true;
+              _spotlightAutoAdvanceTimer?.cancel();
+              _spotlightAutoAdvanceTimer = null;
+            } else if (notification is ScrollEndNotification &&
+                _spotlightUserDragging) {
+              _spotlightUserDragging = false;
+              _startSpotlightAutoAdvance();
+            }
+            return false;
+          },
+          child: PageView.builder(
+            controller: _spotlightPageController,
+            physics: pageCount <= 1
+                ? const NeverScrollableScrollPhysics()
+                : const PageScrollPhysics(),
+            onPageChanged: (index) {
+              if (!mounted) return;
+              if (index != _spotlightPage) setState(() => _spotlightPage = index);
+              if (!_spotlightUserDragging) _startSpotlightAutoAdvance();
+            },
+            itemBuilder: (context, index) {
+              final pageIndex =
+                  ((index - _spotlightInitialPage) % pageCount + pageCount) % pageCount;
+              if (_speedDial.isNotEmpty && pageIndex == slides.length) {
+                return _spotlightPageMotion(
+                  index,
+                  _speedDialHeroPage(),
+                );
+              }
+              final slide = slides[pageIndex];
+              final track = slide.track!;
+              final player = PersistentAudioPlayer.instance;
+              final isNowPlaying = slide.kind == DiscoverHeroSlideKind.nowPlaying;
+              final isArtist = slide.kind == DiscoverHeroSlideKind.artist;
+              return _spotlightPageMotion(
+                index,
+                Material(
+                  color: const Color(0xFF08090C),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _spotlightMediaMotion(
+                        index,
+                        _art(
+                          track,
+                          size: double.infinity,
+                          radius: 0,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0xB8000000),
+                              Color(0x17000000),
+                              Color(0x28000000),
+                              Color(0xF0000000),
+                            ],
+                            stops: [0, .30, .52, 1],
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 36,
+                        right: 28,
+                        bottom: 62,
+                        child: _spotlightTextMotion(
+                          index,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                slide.label,
+                                maxLines: 1,
+                                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                  color: Colors.white.withValues(alpha: .72),
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.35,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                slide.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.04,
+                                  letterSpacing: -.7,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                track.artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: Colors.white.withValues(alpha: .68),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: 15),
+                              Row(
+                                children: [
+                                  FilledButton.icon(
+                                    onPressed: () {
+                                      if (isNowPlaying) {
+                                        if (player.isPlaying) {
+                                          player.pause();
+                                        } else {
+                                          player.play();
+                                        }
+                                      } else if (isArtist) {
+                                        _openHomeItem(slide.artistItem!, slide.artistItems);
+                                      } else {
+                                        _play(track, queueOverride: slide.queue);
+                                      }
+                                    },
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: Colors.white.withValues(alpha: .88),
+                                      foregroundColor: const Color(0xFF202124),
+                                      minimumSize: const Size(0, 36),
+                                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    icon: Icon(
+                                      isNowPlaying && player.isPlaying
+                                          ? Icons.pause_rounded
+                                          : isArtist
+                                              ? Icons.arrow_forward_rounded
+                                              : Icons.play_arrow_rounded,
+                                      size: 19,
+                                    ),
+                                    label: Text(
+                                      isNowPlaying
+                                          ? (player.isPlaying ? 'Pause' : 'Play')
+                                          : slide.ctaLabel,
+                                      style: const TextStyle(fontWeight: FontWeight.w700),
+                                    ),
+                                  ),
+                                  if (!isNowPlaying && !isArtist && slide.queue.length > 1) ...[
+                                    const SizedBox(width: 10),
+                                    IconButton(
+                                      tooltip: 'Shuffle featured tracks',
+                                      onPressed: () {
+                                        final tracks = slide.queue;
+                                        if (tracks.isEmpty) return;
+                                        final selected = tracks[math.Random().nextInt(tracks.length)];
+                                        _play(selected, queueOverride: tracks);
+                                      },
+                                      style: IconButton.styleFrom(
+                                        backgroundColor: Colors.white.withValues(alpha: .16),
+                                        foregroundColor: Colors.white,
+                                        fixedSize: const Size(38, 38),
+                                      ),
+                                      icon: const Icon(Icons.shuffle_rounded, size: 18),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (pageCount > 1)
+                        Positioned(
+                          top: 18,
+                          right: 20,
+                          child: Row(
+                            children: List.generate(pageCount, (dotIndex) {
+                              final selected = dotIndex == activePage;
+                              return AnimatedContainer(
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOutCubic,
+                                margin: const EdgeInsets.only(left: 4),
+                                width: selected ? 18 : 5,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? Colors.white.withValues(alpha: .9)
+                                      : Colors.white.withValues(alpha: .38),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              );
+                            }),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _spotlightPageMotion(int index, Widget child) {
+    return AnimatedBuilder(
+      animation: Listenable.merge([_spotlightPageController, AppSettings.instance]),
+      child: child,
+      builder: (context, content) {
+        if (!AppSettings.instance.discoverMotion) return content!;
+        final page = _spotlightPageController.hasClients
+            ? (_spotlightPageController.page ?? index.toDouble())
+            : index.toDouble();
+        final distance = (index - page).clamp(-1.0, 1.0).toDouble();
+        return Transform.translate(
+          offset: Offset(-distance * MediaQuery.sizeOf(context).width, 0),
+          child: content,
+        );
+      },
+    );
   }
 
   void _openSpeedDialSheet() {
