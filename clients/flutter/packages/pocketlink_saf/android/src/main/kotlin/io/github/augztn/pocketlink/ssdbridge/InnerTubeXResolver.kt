@@ -75,6 +75,9 @@ internal object InnerTubeXResolver {
                 audioQuality = selectedQuality
             ) ?: return@withTimeout null
 
+            if (stream.requireBoundedRange || stream.useRangeChunks) {
+                return@withTimeout null
+            }
             if (!isApprovedMediaUrl(stream.audioUrl)) return@withTimeout null
             val headers = playbackHeaders(stream.headers)
             val userAgent = headers.entries.firstOrNull {
