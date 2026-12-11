@@ -1115,6 +1115,27 @@ class PersistentAudioPlayer extends ChangeNotifier {
         return;
       }
 
+      final resolvedHeaders = (resolved['headers'] as Map?)
+              ?.entries
+              .where((entry) => entry.key != null && entry.value != null)
+              .map((entry) => MapEntry(entry.key.toString(), entry.value.toString()))
+              .toList(growable: false) ??
+          const <MapEntry<String, String>>[];
+      final retryHeaders = <String, String>{
+        for (final entry in resolvedHeaders) entry.key: entry.value,
+      };
+      final hasUserAgent = retryHeaders.keys.any(
+        (key) => key.toLowerCase() == 'user-agent',
+      );
+      final hasAccept = retryHeaders.keys.any(
+        (key) => key.toLowerCase() == 'accept',
+      );
+      final userAgent = resolved['userAgent']?.toString() ?? '';
+      if (!hasUserAgent && userAgent.isNotEmpty) {
+        retryHeaders['User-Agent'] = userAgent;
+      }
+      if (!hasAccept) retryHeaders['Accept'] = '*/*';
+
       final retryItem = MediaQueueItem(
         title: item.title,
         path: item.path,
@@ -1129,10 +1150,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         streamCodec: resolved['codec']?.toString(),
         streamResolver: resolved['resolver']?.toString(),
         streamBitrateBps: (resolved['bitrateBps'] as num?)?.toInt(),
-        httpHeaders: {
-          'User-Agent': resolved['userAgent']?.toString() ?? '',
-          'Accept': '*/*',
-        },
+        httpHeaders: retryHeaders,
       );
       var retryIndex = -1;
       await _serializeQueueMutation(() async {
