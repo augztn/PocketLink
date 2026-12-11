@@ -2721,15 +2721,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                               builder: (context, snapshot) {
                                 final output = snapshot.data;
                                 if (snapshot.connectionState == ConnectionState.waiting) {
-                                  return const MediaInfoRow('Android route', 'Detecting…');
+                                  return const MediaInfoRow('Detected output', 'Detecting…');
                                 }
                                 if (output == null) {
-                                  return const MediaInfoRow('Android route', 'Unavailable');
+                                  return const MediaInfoRow('Detected output', 'Unavailable');
                                 }
                                 return Column(
                                   children: [
                                     MediaInfoRow(
-                                      'Android route',
+                                      'Detected output',
                                       output.deviceName ??
                                           output.route ??
                                           'Android-managed output',
@@ -2756,7 +2756,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                             ),
                           const SizedBox(height: 10),
                           const Text(
-                            'Android route and device capabilities do not prove the physical DAC format. Use Android’s media output selector to change Bluetooth or cast routes.',
+                            'For MPV, Android’s detected output is a system route report, not per-stream confirmation. PAC reads the route from its active AudioTrack. Device capabilities do not prove the physical DAC format. Use Android’s media output selector to change Bluetooth or cast routes.',
                             style: TextStyle(
                               color: Colors.white54,
                               fontSize: 11,
