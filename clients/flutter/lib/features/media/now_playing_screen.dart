@@ -123,6 +123,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   Future<AudioOutputStatus?>? _audioOutputStatusFuture;
   Future<AudioEngineOutputStatus>? _audioEngineOutputFuture;
   Future<Map<String, dynamic>?>? _pacOutputStatusFuture;
+  Future<AudioTrackMetadata?>? _audioSourceMetadataFuture;
 
   void _handleDismissDragStart() {
     _verticalDismissGestureActive = true;
@@ -2539,7 +2540,73 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     _pacOutputStatusFuture = _persistent.isPacActive
         ? _persistent.readPacOutputStatus()
         : null;
+    final api = widget.api;
+    final isServerFile = !_track.isDiscover &&
+        _track.streamUrl == null &&
+        _track.localPath == null &&
+        api != null;
+    _audioSourceMetadataFuture = isServerFile
+        ? api.audioTrackMetadata(_track.path, volume: _track.volume)
+        : Future<AudioTrackMetadata?>.value(null);
   }
+
+  Widget _audioSourceFormatRows() => FutureBuilder<AudioTrackMetadata?>(
+        future: _audioSourceMetadataFuture,
+        builder: (context, metadataSnapshot) =>
+            StreamBuilder<mpv.MpvTrack?>(
+          stream: _player.stream.currentAudioTrack,
+          initialData: _player.state.file.currentAudioTrack,
+          builder: (context, trackSnapshot) => StreamBuilder<double?>(
+            stream: _player.stream.audioBitrate,
+            initialData: _player.state.file.audioBitrate,
+            builder: (context, bitrateSnapshot) {
+              final metadata = metadataSnapshot.data;
+              final sourceTrack = trackSnapshot.data ??
+                  _player.state.file.currentAudioTrack;
+              final bitrate = metadata?.bitrateBps != null
+                  ? _formatBitrate(metadata!.bitrateBps!.toDouble())
+                  : _formatBitrate(
+                      sourceTrack?.demuxBitrate?.toDouble() ??
+                          bitrateSnapshot.data ??
+                          _player.state.file.audioBitrate,
+                    );
+              final sampleRate = metadata?.sampleRateHz ?? sourceTrack?.sampleRate;
+              final channels = metadata?.channels ?? sourceTrack?.channelCount;
+              final codec = metadata?.codec ?? sourceTrack?.codec;
+              final extension = metadata?.fileExtension ??
+                  (_track.path.contains('.') ? _track.path.split('.').last : null);
+              String value(String? raw) =>
+                  raw == null || raw.trim().isEmpty ? 'Unavailable' : raw;
+              String rateLabel(int? rate) => rate == null || rate <= 0
+                  ? 'Unavailable'
+                  : rate >= 1000
+                      ? '${(rate / 1000).toStringAsFixed(rate % 1000 == 0 ? 0 : 1)} kHz'
+                      : '$rate Hz';
+              final pending = metadataSnapshot.connectionState ==
+                  ConnectionState.waiting;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  MediaInfoRow('Source codec', pending && codec == null
+                      ? 'Reading…' : value(codec?.toUpperCase())),
+                  MediaInfoRow('Source bitrate', pending && metadata?.bitrateBps == null &&
+                          sourceTrack?.demuxBitrate == null
+                      ? 'Reading…' : bitrate),
+                  MediaInfoRow('Original bit depth', pending && metadata?.bitDepth == null
+                      ? 'Reading…'
+                      : metadata?.bitDepth == null
+                          ? 'Not reported by source'
+                          : '${metadata!.bitDepth}-bit'),
+                  MediaInfoRow('Source sample rate', rateLabel(sampleRate)),
+                  MediaInfoRow('Source channels', channels == null
+                      ? 'Unavailable' : '$channels'),
+                  MediaInfoRow('Container', value(extension?.toUpperCase())),
+                ],
+              );
+            },
+          ),
+        ),
+      );
 
   Future<void> _showAudioOutput() async {
     if (!mounted) return;
@@ -2692,6 +2759,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                             'Playback',
                             _persistent.isPlaying ? 'Playing' : 'Paused',
                           ),
+                          const Divider(color: Colors.white12, height: 20),
+                          const Text(
+                            'ORIGINAL TRACK',
+                            style: TextStyle(
+                              color: Colors.white54,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          _audioSourceFormatRows(),
                           const Divider(color: Colors.white12, height: 20),
                           MediaInfoRow(
                             'Renderer',
