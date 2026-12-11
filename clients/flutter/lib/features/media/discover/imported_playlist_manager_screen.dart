@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/network/server_api.dart';
+import '../../../core/settings/app_settings.dart';
 import '../../../core/widgets/pocketlink_app_bar.dart';
 
 import '../playlist_import_service.dart';
@@ -418,25 +419,91 @@ class _ImportedPlaylistManagerScreenState extends State<ImportedPlaylistManagerS
             Text('${_playlists.length} PLAYLIST${_playlists.length == 1 ? '' : 'S'}',
               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: Colors.grey)),
             const SizedBox(height: 8),
-            for (final playlist in _playlists)
-              Card(
-                child: ListTile(
-                  leading: const CircleAvatar(child: Icon(Icons.queue_music_rounded)),
-                  title: Text(playlist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${playlist.tracks.length} tracks${playlist.provider == null ? '' : ' · ${playlist.provider}'}'),
-                  onTap: widget.onPlay == null ? null : () => widget.onPlay!(playlist),
-                  trailing: PopupMenuButton<String>(
-                    onSelected: (value) {
-                      if (value == 'play' && widget.onPlay != null) widget.onPlay!(playlist);
-                      if (value == 'delete') _delete(playlist);
+            if (AppSettings.instance.playlistLayoutStyle == 'grid')
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final columns = constraints.maxWidth >= 560 ? 3 : 2;
+                  return GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: _playlists.length,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: 1.12,
+                    ),
+                    itemBuilder: (context, index) {
+                      final playlist = _playlists[index];
+                      return Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: widget.onPlay == null ? null : () => widget.onPlay!(playlist),
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Expanded(
+                                      child: Icon(Icons.queue_music_rounded, size: 30),
+                                    ),
+                                    PopupMenuButton<String>(
+                                      onSelected: (value) {
+                                        if (value == 'play' && widget.onPlay != null) widget.onPlay!(playlist);
+                                        if (value == 'delete') _delete(playlist);
+                                      },
+                                      itemBuilder: (_) => [
+                                        if (widget.onPlay != null) const PopupMenuItem(value: 'play', child: Text('Play playlist')),
+                                        const PopupMenuItem(value: 'delete', child: Text('Remove playlist')),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                const Spacer(),
+                                Text(
+                                  playlist.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${playlist.tracks.length} tracks${playlist.provider == null ? '' : ' · ${playlist.provider}'}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
                     },
-                    itemBuilder: (_) => [
-                      if (widget.onPlay != null) const PopupMenuItem(value: 'play', child: Text('Play playlist')),
-                      const PopupMenuItem(value: 'delete', child: Text('Remove playlist')),
-                    ],
+                  );
+                },
+              )
+            else
+              for (final playlist in _playlists)
+                Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(child: Icon(Icons.queue_music_rounded)),
+                    title: Text(playlist.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text('${playlist.tracks.length} tracks${playlist.provider == null ? '' : ' · ${playlist.provider}'}'),
+                    onTap: widget.onPlay == null ? null : () => widget.onPlay!(playlist),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (value) {
+                        if (value == 'play' && widget.onPlay != null) widget.onPlay!(playlist);
+                        if (value == 'delete') _delete(playlist);
+                      },
+                      itemBuilder: (_) => [
+                        if (widget.onPlay != null) const PopupMenuItem(value: 'play', child: Text('Play playlist')),
+                        const PopupMenuItem(value: 'delete', child: Text('Remove playlist')),
+                      ],
+                    ),
                   ),
                 ),
-              ),
           ],
         ],
       ),
