@@ -93,9 +93,10 @@ class GlassSurface extends StatelessWidget {
             fit: StackFit.passthrough,
             children: [
               filtered,
-              IgnorePointer(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
                     borderRadius: effectiveRadius,
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
