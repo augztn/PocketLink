@@ -282,6 +282,20 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                             "sampleRateHz" to session.sampleRateHz,
                             "channelCount" to session.channelCount,
                             "encodingCode" to session.encodingCode,
+                            "outputSampleRateHz" to session.outputSampleRateHz,
+                            "outputChannelCount" to session.outputChannelCount,
+                            "outputEncodingCode" to session.outputEncodingCode,
+                            "outputEncodingLabel" to when {
+                                session.isDopCarrier -> "Packed 24-bit PCM (DoP carrier)"
+                                session.outputEncodingCode == 2 -> "16-bit PCM"
+                                session.outputEncodingCode == 3 && Build.VERSION.SDK_INT < 31 ->
+                                    "Float32 PCM (Android conversion)"
+                                session.outputEncodingCode == 3 -> "24-bit packed PCM"
+                                session.outputEncodingCode == 4 && Build.VERSION.SDK_INT < 31 ->
+                                    "Float32 PCM (Android conversion)"
+                                session.outputEncodingCode == 4 -> "32-bit PCM"
+                                else -> "Unknown PCM encoding"
+                            },
                             "isDopCarrier" to session.isDopCarrier,
                             "durationFrames" to session.durationFrames,
                             "hasKnownDuration" to session.hasKnownDuration
