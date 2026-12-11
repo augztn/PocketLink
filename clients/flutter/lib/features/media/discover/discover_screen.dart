@@ -126,7 +126,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   bool _loadingMore = false;
   Future<void>? _homeRequest;
   final ScrollController _scrollController = ScrollController();
-  static const int _spotlightInitialPage = 10000;
+  static const int _spotlightInitialPage = 10080;
   final PageController _spotlightPageController = PageController(
     viewportFraction: 1,
     initialPage: _spotlightInitialPage,
