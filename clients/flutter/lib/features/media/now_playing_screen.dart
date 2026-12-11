@@ -20,6 +20,7 @@ import '../../core/logging/app_logger.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/motion/pocketlink_motion.dart';
 import '../../core/widgets/smoked_glass_popover_menu.dart';
+import '../../core/widgets/glass_primitives.dart';
 import '../../core/widgets/pocketlink_skeleton.dart';
 import '../../core/network/server_api.dart';
 import '../files/file_manager_screen.dart';
@@ -1622,27 +1623,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   }) {
     final transitioning = widget.morphAnimation != null &&
         widget.morphAnimation!.value < 1.0;
-    final surface = DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16 * intensity),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.14 * intensity),
-        ),
-        borderRadius: radius,
-      ),
+    return GlassSurface(
+      tier: GlassTier.standard,
+      radius: radius,
+      intensity: intensity,
+      fillOpacity: 0.16,
+      enableBlur: !transitioning,
+      expandProgress: transitioning ? 0.5 : 1.0,
       child: child,
-    );
-    return ClipRRect(
-      borderRadius: radius,
-      child: transitioning
-          ? surface
-          : BackdropFilter(
-              filter: ui.ImageFilter.blur(
-                sigmaX: 16 * intensity,
-                sigmaY: 16 * intensity,
-              ),
-              child: surface,
-            ),
     );
   }
 
