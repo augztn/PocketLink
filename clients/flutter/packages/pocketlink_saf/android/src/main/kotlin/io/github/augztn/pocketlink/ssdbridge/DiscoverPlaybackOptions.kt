@@ -29,16 +29,12 @@ internal object DiscoverPlaybackOptions {
         return normalized?.takeIf { REGION_PATTERN.matches(it) } ?: "IN"
     }
 
+    /**
+     * Fixed fallback order. Legacy profile values remain accepted so existing
+     * settings backups and retry cache namespaces remain compatible.
+     */
     fun resolverOrder(profile: String?, lastSuccessfulResolver: String?): List<String> =
-        when (normalizeResolverProfile(profile)) {
-            NEWPIPE_FIRST -> listOf("NEWPIPE", "PLAYER_API", "INNERTUBEX")
-            PLAYER_API_FIRST -> listOf("PLAYER_API", "NEWPIPE", "INNERTUBEX")
-            else -> when (lastSuccessfulResolver) {
-                "PLAYER_API" -> listOf("PLAYER_API", "NEWPIPE", "INNERTUBEX")
-                "INNERTUBEX" -> listOf("INNERTUBEX", "NEWPIPE", "PLAYER_API")
-                else -> listOf("NEWPIPE", "PLAYER_API", "INNERTUBEX")
-            }
-        }
+        listOf("INNERTUBEX", "NEWPIPE", "PLAYER_API")
 
     fun <T> selectAudioFormat(
         formats: List<T>,
