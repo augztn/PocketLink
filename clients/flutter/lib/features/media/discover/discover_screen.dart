@@ -21,7 +21,6 @@ import 'imported_playlist_manager_screen.dart';
 import '../playlist_import_service.dart';
 import '../persistent_audio_player.dart';
 import 'discover_models.dart';
-import 'discover_page_motion.dart';
 import 'discover_service.dart';
 import 'discover_cache.dart';
 import 'discover_thumbnail_cache.dart';
