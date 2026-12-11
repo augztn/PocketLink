@@ -351,7 +351,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final index = _carouselIndex;
     final current = _track;
     final isMorphing = widget.morphAnimation != null &&
-        widget.morphAnimation!.value < 0.999;
+        widget.morphAnimation!.value < 1.0;
     final currentPalette = _trackPalette;
     final width = MediaQuery.sizeOf(context).width;
     return AnimatedBuilder(
@@ -1595,7 +1595,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     double intensity = 1,
   }) {
     final transitioning = widget.morphAnimation != null &&
-        widget.morphAnimation!.value < 0.999;
+        widget.morphAnimation!.value < 1.0;
     final surface = DecoratedBox(
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.16 * intensity),
