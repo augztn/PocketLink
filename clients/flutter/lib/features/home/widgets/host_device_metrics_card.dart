@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/network/server_api.dart';
+import '../../../core/widgets/glass_primitives.dart';
 
 /// Renders host hardware and mounted-volume telemetry on the Home dashboard.
 class HostDeviceMetricsCard extends StatelessWidget {
@@ -49,14 +50,13 @@ class HostDeviceMetricsCard extends StatelessWidget {
       IconData icon,
     ) {
       return Expanded(
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: colors.surfaceContainer,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.62)),
-          ),
-          child: Column(
+        child: GlassSurface(
+          tier: GlassTier.subtle,
+          enableBlur: false,
+          radius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(children: [
