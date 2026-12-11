@@ -48,12 +48,12 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 - Files: migrated sort sheet, name/delete/details dialogs, and the Documents empty-state surface.
 - Media browsing: migrated the filter sheet; removed live blur from the video play affordance over artwork, retaining a restrained translucent control fill.
 - Settings: migrated customisation islands and settings group surfaces.
-- Host: migrated Host readiness status card; remaining Host module cards use the shared app card theme where they use Material `Card`.
+- Host: migrated readiness, quick-actions, and AI model storage overview surfaces. Existing Material `Card` surfaces inherit shared app card geometry; custom telemetry/scan cards retain their caller-supplied status decoration to avoid changing semantic state colours.
 - Discover: image-forward artwork and hero surfaces remain intentionally unfiltered; content imagery must not receive glass overlays.
 
 ## Remaining verification and migration
 
-1. Audit remaining custom `Container` decorations and feature-specific sheets across Discover, Files, and Host; migrate only non-imagery surfaces.
+1. Audit remaining custom `Container` decorations and feature-specific sheets across Discover, Files, and Host; migrate only non-imagery surfaces and preserve semantic status colours.
 2. Audit remaining feature-specific motion and confirm no elastic, bounce, overshoot, or scale-pop transitions remain in app navigation and overlays.
 3. Run `flutter analyze` and the complete Flutter test suite through CI.
 4. Profile Android physical devices at 60 Hz and 120 Hz; do not infer frame pacing from widget tests.
