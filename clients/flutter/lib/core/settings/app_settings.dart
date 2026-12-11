@@ -65,6 +65,8 @@ class AppSettings extends ChangeNotifier {
   static const _homeTransfersKey = 'settings_home_transfers';
   static const _homeStorageOverviewKey = 'settings_home_storage_overview';
   static const _homeSectionOrderKey = 'settings_home_section_order';
+  static const _homeLayoutStyleKey = 'settings_home_layout_style';
+  static const _playlistLayoutStyleKey = 'settings_playlist_layout_style';
   static const _musicButtonShortcutsKey = AppSettingsMigrations.musicButtonShortcutsKey;
   static const _legacyFloatingShortcutsKey = AppSettingsMigrations.legacyFloatingShortcutsKey;
   static const _musicButtonSwipeEnabledKey = 'settings_music_button_swipe_enabled';
@@ -153,6 +155,8 @@ class AppSettings extends ChangeNotifier {
   bool _showActiveTransfers = true;
   bool _showStorageOverview = true;
   List<String> _homeSectionOrder = List.of(homeSectionDefaults);
+  String _homeLayoutStyle = 'standard';
+  String _playlistLayoutStyle = 'list';
   bool _useLiquidGlass = false;
   bool _progressiveBlurEnabled = true;
   bool _animationsEnabled = true;
@@ -229,6 +233,8 @@ class AppSettings extends ChangeNotifier {
   bool get showActiveTransfers => _showActiveTransfers;
   bool get showStorageOverview => _showStorageOverview;
   List<String> get homeSectionOrder => List.unmodifiable(_homeSectionOrder);
+  String get homeLayoutStyle => _homeLayoutStyle;
+  String get playlistLayoutStyle => _playlistLayoutStyle;
   bool get useLiquidGlass => _useLiquidGlass;
   bool get progressiveBlurEnabled => _progressiveBlurEnabled;
   bool get animationsEnabled => _animationsEnabled;
@@ -446,6 +452,14 @@ class AppSettings extends ChangeNotifier {
       _showGlobalSearch = preferences.getBool(_homeSearchKey) ?? true;
       _showActiveTransfers = preferences.getBool(_homeTransfersKey) ?? true;
       _showStorageOverview = preferences.getBool(_homeStorageOverviewKey) ?? true;
+      final storedHomeLayout = preferences.getString(_homeLayoutStyleKey);
+      _homeLayoutStyle = const {'standard', 'compact'}.contains(storedHomeLayout)
+          ? storedHomeLayout!
+          : 'standard';
+      final storedPlaylistLayout = preferences.getString(_playlistLayoutStyleKey);
+      _playlistLayoutStyle = const {'list', 'grid'}.contains(storedPlaylistLayout)
+          ? storedPlaylistLayout!
+          : 'list';
       final sectionValues = _decodeStoredStringList(
         preferences.getString(_homeSectionOrderKey),
       );
