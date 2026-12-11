@@ -200,6 +200,7 @@ class DiscoverService {
 
   Future<DiscoverResolvedStream> resolve(DiscoverTrack track) async {
     final settings = AppSettings.instance;
+    final resolveStopwatch = Stopwatch()..start();
     final raw = await _channel.invokeMapMethod<String, dynamic>(
       'discoverResolve',
       {
@@ -225,6 +226,10 @@ class DiscoverService {
         'quality_fallback_reason': stream.qualityFallbackReason,
         'region': settings.discoverRegion,
         'audio_only': stream.audioOnly,
+        'duration_ms': resolveStopwatch.elapsedMilliseconds,
+        'native_timings_ms': (raw['timingsMs'] as Map?)?.map(
+          (key, value) => MapEntry(key.toString(), value),
+        ) ?? const <String, dynamic>{},
       },
     ));
     return stream;
