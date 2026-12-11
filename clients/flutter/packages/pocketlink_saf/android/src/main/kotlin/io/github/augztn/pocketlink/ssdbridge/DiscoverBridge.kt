@@ -268,11 +268,15 @@ internal object DiscoverBridge {
                 require(ID_PATTERN.matches(id)) { "Invalid YouTube video ID." }
                 val selectedQuality = DiscoverPlaybackOptions.normalizeQuality(quality)
                 val selectedRegion = DiscoverPlaybackOptions.normalizeRegion(regionCode)
-                val cacheKey = ResolvedStreamCache.Key(id, selectedQuality, selectedRegion)
+                val selectedProfile = DiscoverPlaybackOptions.normalizeResolverProfile(resolverProfile)
+                val cacheKey = ResolvedStreamCache.Key(id, selectedQuality, selectedRegion, selectedProfile)
                 val resolveStartedAt = SystemClock.elapsedRealtime()
                 val cached = resolvedStreamCache.get(cacheKey)
                 if (cached != null) {
-                    val cacheTimings = mapOf("cache_hit" to 1L, "total_ms" to 0L)
+                    val cacheTimings = mapOf(
+                        "cache_hit" to 1L,
+                        "total_ms" to (SystemClock.elapsedRealtime() - resolveStartedAt)
+                    )
                     mainHandler.post { result.success(cached + mapOf("timingsMs" to cacheTimings)) }
                     return@submit
                 }
