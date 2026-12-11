@@ -70,29 +70,13 @@ class DiscoverPlaybackOptionsTest {
     }
 
     @Test
-    fun resolverProfilesHaveDistinctOrdersAndAutomaticLearnsLastSuccess() {
-        assertEquals(
-            listOf("NEWPIPE", "PLAYER_API", "INNERTUBEX"),
-            DiscoverPlaybackOptions.resolverOrder("automatic", null)
-        )
-        assertEquals(
-            listOf("PLAYER_API", "NEWPIPE", "INNERTUBEX"),
-            DiscoverPlaybackOptions.resolverOrder("automatic", "PLAYER_API")
-        )
-        assertEquals(
-            listOf("NEWPIPE", "PLAYER_API", "INNERTUBEX"),
-            DiscoverPlaybackOptions.resolverOrder("newpipe_first", "PLAYER_API")
-        )
-        assertEquals(
-            listOf("PLAYER_API", "NEWPIPE", "INNERTUBEX"),
-            DiscoverPlaybackOptions.resolverOrder("player_api_first", "NEWPIPE")
-        )
-        assertEquals(
-            listOf("INNERTUBEX", "NEWPIPE", "PLAYER_API"),
-            DiscoverPlaybackOptions.resolverOrder("automatic", "INNERTUBEX")
-        )
+    fun resolverOrderIsFixedRegardlessOfLegacyProfileOrPreviousSuccess() {
+        val expected = listOf("INNERTUBEX", "NEWPIPE", "PLAYER_API")
+        assertEquals(expected, DiscoverPlaybackOptions.resolverOrder("automatic", null))
+        assertEquals(expected, DiscoverPlaybackOptions.resolverOrder("newpipe_first", "PLAYER_API"))
+        assertEquals(expected, DiscoverPlaybackOptions.resolverOrder("player_api_first", "INNERTUBEX"))
+        assertEquals(expected, DiscoverPlaybackOptions.resolverOrder("unknown", "NEWPIPE"))
     }
-
     @Test
     fun normalizesRegionAndUnsupportedOptionsSafely() {
         assertEquals("IN", DiscoverPlaybackOptions.normalizeRegion(null))
