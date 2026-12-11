@@ -1091,7 +1091,7 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final appSettings = AppSettings.instance;
-
+    final compactHome = appSettings.homeLayoutStyle == 'compact';
 
     Widget sectionTitle(String title, {String? action, VoidCallback? onAction}) {
       return Row(
@@ -1099,6 +1099,7 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
           Expanded(
             child: Text(title, style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w800,
+              fontSize: compactHome ? 18 : 22,
               letterSpacing: -0.4,
             )),
           ),
@@ -1347,14 +1348,14 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
-            18,
+            compactHome ? 12 : 18,
             LayoutInsetsScope.of(context).topClearance,
-            18,
+            compactHome ? 12 : 18,
             LayoutInsetsScope.of(context).bottomClearance,
           ),
           children: [
             _buildServerTelemetry(),
-            const SizedBox(height: 18),
+            SizedBox(height: compactHome ? 10 : 18),
             for (final section in appSettings.homeSectionOrder)
               if (sectionBuilders.containsKey(section)) sectionBuilders[section]!(),
           ],
