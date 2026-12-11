@@ -31,12 +31,12 @@ internal object DiscoverPlaybackOptions {
 
     fun resolverOrder(profile: String?, lastSuccessfulResolver: String?): List<String> =
         when (normalizeResolverProfile(profile)) {
-            NEWPIPE_FIRST -> listOf("NEWPIPE", "PLAYER_API")
-            PLAYER_API_FIRST -> listOf("PLAYER_API", "NEWPIPE")
-            else -> if (lastSuccessfulResolver == "PLAYER_API") {
-                listOf("PLAYER_API", "NEWPIPE")
-            } else {
-                listOf("NEWPIPE", "PLAYER_API")
+            NEWPIPE_FIRST -> listOf("NEWPIPE", "PLAYER_API", "INNERTUBEX")
+            PLAYER_API_FIRST -> listOf("PLAYER_API", "NEWPIPE", "INNERTUBEX")
+            else -> when (lastSuccessfulResolver) {
+                "PLAYER_API" -> listOf("PLAYER_API", "NEWPIPE", "INNERTUBEX")
+                "INNERTUBEX" -> listOf("INNERTUBEX", "NEWPIPE", "PLAYER_API")
+                else -> listOf("NEWPIPE", "PLAYER_API", "INNERTUBEX")
             }
         }
 
