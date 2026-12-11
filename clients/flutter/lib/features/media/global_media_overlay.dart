@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/physics.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 
 import 'package:material_ui/material_ui.dart';
@@ -315,7 +314,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     }
   }
 
-  Future<void> _closeNowPlaying({double velocity = 0}) async {
+  Future<void> _closeNowPlaying() async {
     if (!_nowPlayingOpen) return;
     _morphSettleWatchdog?.cancel();
     final transitionGeneration = ++_morphTransitionGeneration;
@@ -391,7 +390,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     if (expand) {
       unawaited(_animateNowPlayingTo(1));
     } else {
-      unawaited(_closeNowPlaying(velocity: -velocity / extent));
+      unawaited(_closeNowPlaying());
     }
   }
 
@@ -437,7 +436,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     );
     _morphSettleWatchdog?.cancel();
     if (collapse) {
-      unawaited(_closeNowPlaying(velocity: -velocity / extent));
+      unawaited(_closeNowPlaying());
       return;
     }
     unawaited(_animateNowPlayingTo(1));
@@ -919,19 +918,19 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
             minHeight: media.size.height,
             maxHeight: media.size.height,
             child: NowPlayingScreen(
-            key: _screenKey,
-            api: api,
-            queue: player.queue,
-            initialIndex: player.currentIndex,
-            resumeExisting: true,
-            morphAnimation: animation,
-            useSharedArtwork: miniArtworkRect != null,
-            artworkTargetKey: PocketLinkNavigation.nowPlayingArtworkKey,
-            onArtworkChanged: onArtworkChanged,
-            onDismiss: onDismiss,
-            onDismissDragStart: onDragStart,
-            onDismissDragUpdate: onDragUpdate,
-            onDismissDragEnd: onDragEnd,
+              key: _screenKey,
+              api: api,
+              queue: player.queue,
+              initialIndex: player.currentIndex,
+              resumeExisting: true,
+              morphAnimation: animation,
+              useSharedArtwork: miniArtworkRect != null,
+              artworkTargetKey: PocketLinkNavigation.nowPlayingArtworkKey,
+              onArtworkChanged: onArtworkChanged,
+              onDismiss: onDismiss,
+              onDismissDragStart: onDragStart,
+              onDismissDragUpdate: onDragUpdate,
+              onDismissDragEnd: onDragEnd,
             ),
           ),
         ),
@@ -993,27 +992,23 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           // The artwork is the card's full-width visual surface at every
           // frame. The mini-player layer is composited above it and fades out
           // to reveal the same cover as the card expands.
+          final movingArtworkHeight = Rect.lerp(
+            Rect.fromLTWH(
+              morphRect.left,
+              morphRect.top,
+              morphRect.width,
+              originRect.height,
+            ),
+            heroArtworkRect,
+            curvedT,
+          )!.height;
           final movingArtworkRect = miniArtworkRect == null
               ? null
               : Rect.fromLTWH(
                   morphRect.left,
                   morphRect.top,
                   morphRect.width,
-                  Rect.lerp(
-                    Rect.fromLTWH(
-                      miniArtworkRect.left,
-                      miniArtworkRect.top,
-                      miniArtworkRect.width,
-                      morphRect.height,
-                    ),
-                    Rect.fromLTWH(
-                      0,
-                      0,
-                      media.size.width,
-                      expandedArtHeight,
-                    ),
-                    curvedT,
-                  )!.height,
+                  movingArtworkHeight,
                 );
           final movingArtworkRadius = morphRadius;
           final posterStyle =
