@@ -96,7 +96,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   static final Map<String, Future<void>> _sharedHomeRequests = {};
   final DiscoverService _service = DiscoverService();
   late final AnimationController _shimmerController;
-  late final AnimationController _spotlightWipeCurveController;
   List<DiscoverTrack> _tracks = const [];
   List<DiscoverTrack> _recentlyPlayed = const [];
   List<DiscoverTrack> _speedDial = const [];
@@ -128,14 +127,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   bool _loadingMore = false;
   Future<void>? _homeRequest;
   final ScrollController _scrollController = ScrollController();
-  static const int _spotlightInitialPage = 10000;
-  final PageController _spotlightPageController = PageController(
-    viewportFraction: 1,
-    initialPage: _spotlightInitialPage,
-  );
-  Timer? _spotlightAutoAdvanceTimer;
   final ValueNotifier<double> _heroScrollProgress = ValueNotifier(0);
-  int _spotlightPage = _spotlightInitialPage;
   late String _lastRegion;
   late bool _lastLocalLossless;
 
@@ -153,17 +145,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       vsync: this,
       duration: PocketLinkMotion.shimmerCycle,
     )..repeat();
-    _spotlightWipeCurveController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 220),
-    );
     _lastRegion = AppSettings.instance.discoverRegion;
     _lastLocalLossless = AppSettings.instance.discoverLocalLossless;
     _scrollController.addListener(_onDiscoverScroll);
     AppSettings.instance.addListener(_onSettingsChanged);
     PersistentAudioPlayer.instance.addListener(_onPersistentPlayerChanged);
     _loadHome();
-    _startSpotlightAutoAdvance();
     unawaited(_loadRecentlyPlayed());
     unawaited(_loadSpeedDial());
   }
@@ -196,10 +183,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _appResumed = resumed;
     if (!resumed) {
       _spotlightUserDragging = false;
-      _spotlightWipeCurveController.reverse();
       _syncShimmerMotion();
-      _spotlightAutoAdvanceTimer?.cancel();
-      _spotlightAutoAdvanceTimer = null;
       // MethodChannel resolution already in flight cannot be interrupted, but
       // its batch is invalidated so no further tracks are resolved or queued.
       _resolverGeneration++;
@@ -211,7 +195,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       );
     } else {
       _syncShimmerMotion();
-      _startSpotlightAutoAdvance();
     }
   }
 
@@ -483,11 +466,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     PersistentAudioPlayer.instance.removeListener(_onPersistentPlayerChanged);
     _scrollController.removeListener(_onDiscoverScroll);
     _scrollController.dispose();
-    _spotlightAutoAdvanceTimer?.cancel();
     _skeletonRevealTimer?.cancel();
     _heroScrollProgress.dispose();
-    _spotlightPageController.dispose();
-    _spotlightWipeCurveController.dispose();
     _shimmerController.dispose();
     super.dispose();
   }
@@ -1659,8 +1639,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     return const [];
   }
 
-  int get _spotlightPageCount => _spotlightSlides.length;
-
   void _openSpeedDialSheet() {
     final tracks = List<DiscoverTrack>.of(_speedDial);
     if (tracks.isEmpty) return;
@@ -1684,15 +1662,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       ),
     );
   }
-
-  bool _spotlightUserDragging = false;
-
-  void _startSpotlightAutoAdvance() {
-    _spotlightAutoAdvanceTimer?.cancel();
-    _spotlightAutoAdvanceTimer = null;
-  }
-
-  Widget _spotlightPageMotion(int index, Widget child) => child;
 
   Widget _spotlightHero() {
     final slides = _spotlightSlides;
