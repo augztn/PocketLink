@@ -42,7 +42,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   double _nowPlayingSourceRadius = 22.0;
   bool _nowPlayingUsesMiniAnchor = true;
   int _morphTransitionGeneration = 0;
-  Timer? _morphSettleWatchdog;
   final ValueNotifier<Uint8List?> _sharedArtwork = ValueNotifier(null);
   final GlobalKey<_NowPlayingMorphOverlayState> _nowPlayingMorphKey =
       GlobalKey<_NowPlayingMorphOverlayState>();
@@ -101,7 +100,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     WidgetsBinding.instance.removeObserver(this);
     _player.removeListener(_onPlayerChanged);
     NowPlayingOverlayController.unregister();
-    _morphSettleWatchdog?.cancel();
     _nowPlayingController.stop();
     _sharedArtwork.dispose();
     _nowPlayingController.dispose();
@@ -421,17 +419,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       return;
     }
     unawaited(_animateNowPlayingTo(1));
-    // Recover if an interrupted recognizer leaves the controller idle between
-    // endpoints. A genuine new pointer cancels this one-shot watchdog.
-    _morphSettleWatchdog?.cancel();
-    _morphSettleWatchdog = Timer(const Duration(milliseconds: 700), () {
-      if (!mounted || !_nowPlayingOpen || _closingNowPlaying ||
-          _nowPlayingController.isAnimating) return;
-      final progress = _nowPlayingController.value;
-      if (progress > 0.001 && progress < 0.999) {
-        unawaited(_animateNowPlayingTo(1));
-      }
-    });
   }
 
   @override
