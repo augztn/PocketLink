@@ -4,6 +4,13 @@
 **Scope:** Flutter client and native Android host  
 **Non-goal:** This document does not authorize a rewrite, mass file move, UI redesign, or replacement of working services.
 
+## Media transition and Discover rendering safeguards
+
+- The global Now Playing overlay keeps its player subtree mounted while music is active. Opening starts on the next animation frame without an extra post-frame wait; closing uses a 300 ms full-distance settle and scales the settle duration to the remaining drag distance (with a 90 ms minimum).
+- The morph clip interpolates the source corner radius to zero and owns an opaque full-screen hit-test layer while expanded, preventing downward dismiss gestures from reaching Discover underneath. The static mini-player is suppressed while the morph controller is above its collapsed threshold.
+- Discover hero media and foreground copy remain anchored during paging; only the PageView performs horizontal movement. The extra per-page translation/scale that exposed a black viewport seam has been removed. The current, previous and next hero artworks are warmed through the existing bounded thumbnail cache.
+- CI can validate widget logic and builds, but frame pacing, peak RSS and repeated physical touch interactions still require an Android device run. RSS is not a frame-timing metric.
+
 ## 1. System topology
 
 PocketLink is an Android-first Flutter application with a native Android implementation exposed through the local `pocketlink_saf` Flutter plugin.
