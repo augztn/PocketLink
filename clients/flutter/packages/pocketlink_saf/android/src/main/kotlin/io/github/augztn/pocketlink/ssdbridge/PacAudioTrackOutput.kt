@@ -51,8 +51,22 @@ internal class PacAudioTrackOutput(
     private val generation = AtomicLong(0)
 
     override val routedDeviceName: String?
-        get() = audioTrack?.routedDevice?.productName?.toString()
-            ?.trim()?.takeIf { it.isNotEmpty() }
+        get() {
+            val device = audioTrack?.routedDevice ?: return null
+            return device.productName.toString().trim().takeIf { it.isNotEmpty() }
+                ?: when (device.type) {
+                    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Phone speaker"
+                    AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "Wired headphones"
+                    AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired headset"
+                    AudioDeviceInfo.TYPE_USB_DEVICE,
+                    AudioDeviceInfo.TYPE_USB_HEADSET,
+                    AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB audio device"
+                    AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth audio"
+                    AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth headset"
+                    AudioDeviceInfo.TYPE_HDMI -> "HDMI audio"
+                    else -> "Android audio output"
+                }
+        }
 
     override val routedDeviceType: Int?
         get() = audioTrack?.routedDevice?.type
