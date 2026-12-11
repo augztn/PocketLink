@@ -5,6 +5,7 @@ import 'package:progressive_background_blur/progressive_background_blur.dart'
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pocketlink_client/core/settings/app_settings.dart';
+import 'package:pocketlink_client/core/theme/glass_theme.dart';
 import 'package:pocketlink_client/core/widgets/feathered_glass_header.dart';
 import 'package:pocketlink_client/core/widgets/liquid_glass_pill.dart';
 import 'package:pocketlink_client/core/widgets/pocketlink_app_bar.dart';
@@ -13,8 +14,11 @@ import 'package:pocketlink_client/core/widgets/progressive_blur.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    await AppSettings.instance.reloadPreferences();
+    await AppSettings.instance.setUseLiquidGlass(true);
+    await AppSettings.instance.setProgressiveBlurEnabled(true);
   });
 
   testWidgets('header uses one continuous shader backdrop blur', (tester) async {
@@ -242,6 +246,9 @@ void main() {
     var tapped = false;
     await tester.pumpWidget(
       MaterialApp(
+        theme: ThemeData(
+          extensions: const [GlassTheme(blurEnabled: true)],
+        ),
         home: Scaffold(
           body: Row(
             children: [
