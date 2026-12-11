@@ -36,10 +36,7 @@ class PocketLinkPageTransitionsBuilder extends PageTransitionsBuilder {
         begin: const Offset(0.035, 0),
         end: Offset.zero,
       ).animate(eased),
-      child: ScaleTransition(
-        scale: Tween<double>(begin: 0.985, end: 1).animate(eased),
-        child: child,
-      ),
+      child: child,
     );
   }
 }
