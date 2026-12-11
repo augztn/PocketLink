@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/widgets/glass_primitives.dart';
 import 'host_setup_section_title.dart';
 
 class HostStorageOverviewCard extends StatelessWidget {
@@ -50,14 +51,13 @@ class HostStorageOverviewCard extends StatelessWidget {
           subtitle: 'GGUF model files stored in PocketLink shared storage.',
         ),
         const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.35)),
-          ),
-          child: Column(
+        GlassSurface(
+          tier: GlassTier.standard,
+          enableBlur: false,
+          radius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -128,6 +128,7 @@ class HostStorageOverviewCard extends StatelessWidget {
                 ],
               ),
             ],
+            ),
           ),
         ),
       ],
