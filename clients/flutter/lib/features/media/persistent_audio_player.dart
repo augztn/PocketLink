@@ -577,6 +577,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   int _pacChannelCount = 0;
   int _pacEncodingCode = 0;
   bool _pacIsDop = false;
+  String _pacOutputEncodingLabel = '';
 
   List<MediaQueueItem> get queue => _queue;
   int get queueSession => _queueSession;
@@ -607,6 +608,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
     _pacChannelCount = 0;
     _pacEncodingCode = 0;
     _pacIsDop = false;
+    _pacOutputEncodingLabel = '';
     if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await _mediaChannel.invokeMethod<void>('pacStop');
@@ -659,9 +661,20 @@ class PersistentAudioPlayer extends ChangeNotifier {
       if (sessionId != _pacSessionId) return;
       _pacActive = true;
       _pacTrackKey = key;
-      _pacSampleRateHz = (info?['sampleRateHz'] as num?)?.toInt() ?? 0;
-      _pacChannelCount = (info?['channelCount'] as num?)?.toInt() ?? 0;
-      _pacEncodingCode = (info?['encodingCode'] as num?)?.toInt() ?? 0;
+      _pacSampleRateHz =
+          (info?['outputSampleRateHz'] as num?)?.toInt() ??
+              (info?['sampleRateHz'] as num?)?.toInt() ??
+              0;
+      _pacChannelCount =
+          (info?['outputChannelCount'] as num?)?.toInt() ??
+              (info?['channelCount'] as num?)?.toInt() ??
+              0;
+      _pacEncodingCode =
+          (info?['outputEncodingCode'] as num?)?.toInt() ??
+              (info?['encodingCode'] as num?)?.toInt() ??
+              0;
+      _pacOutputEncodingLabel =
+          info?['outputEncodingLabel'] as String? ?? '';
       _pacIsDop = info?['isDopCarrier'] == true;
       if (!player.state.playback.playing) {
         await _mediaChannel.invokeMethod<void>('pacPause');
@@ -847,6 +860,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
   int get pacSampleRateHz => _pacSampleRateHz;
   int get pacChannelCount => _pacChannelCount;
   int get pacEncodingCode => _pacEncodingCode;
+  String get pacOutputEncodingLabel => _pacOutputEncodingLabel;
   bool get isPacDopActive => _pacIsDop;
   bool get hasSleepTimer => _sleepTimer?.isActive ?? false;
 
