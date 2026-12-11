@@ -2544,7 +2544,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final api = widget.api;
     final isServerFile = !_track.isDiscover &&
         _track.streamUrl == null &&
-        _track.localPath == null &&
         api != null;
     _audioSourceMetadataFuture = isServerFile
         ? api.audioTrackMetadata(_track.path, volume: _track.volume)
@@ -2590,6 +2589,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 children: [
                   MediaInfoRow('Source codec', pending && codec == null
                       ? 'Reading…' : value(codec?.toUpperCase())),
+                  MediaInfoRow('Source MIME', value(metadata?.codecMime ?? metadata?.sourceMime)),
                   MediaInfoRow('Source bitrate', pending && metadata?.bitrateBps == null &&
                           sourceTrack?.demuxBitrate == null
                       ? 'Reading…' : bitrate),
