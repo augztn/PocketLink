@@ -2498,7 +2498,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   ? (_lyricsLoading ? 'Finding lyrics…' : 'Lyrics not available')
                   : lines[index < 0 ? 0 : index].text;
           final preview = rawPreview.trim().isEmpty
-              ? (_lyricsLoading ? 'Finding lyrics…' : 'Tap to view lyrics')
+              ? (_lyricsLoading ? 'Finding lyrics…' : 'Lyrics not available')
               : rawPreview.trim();
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
