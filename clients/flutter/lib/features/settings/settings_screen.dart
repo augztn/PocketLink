@@ -1154,11 +1154,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     Row(children: [
                       const Expanded(child: Text('Inactive line blur')),
-                      Text('${inactiveBlur.toStringAsFixed(1)}'),
+                      Text('${(_pendingLyricsInactiveBlur ?? _settings.lyricsInactiveBlur).toStringAsFixed(1)}'),
                     ]),
                     Slider(
                       min: 0, max: 4, divisions: 16,
-                      value: inactiveBlur.clamp(0.0, 4.0).toDouble(),
+                      value: (_pendingLyricsInactiveBlur ?? _settings.lyricsInactiveBlur).clamp(0.0, 4.0).toDouble(),
                       onChanged: (value) => setState(() => _pendingLyricsInactiveBlur = value),
                       onChangeEnd: (value) async {
                         setState(() => _pendingLyricsInactiveBlur = null);
