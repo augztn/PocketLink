@@ -39,6 +39,15 @@ void main() {
     expect(find.byType(BackdropFilter), findsNothing);
   });
 
+  testWidgets('preview accepts the full shared 0–50 strength range', (tester) async {
+    await tester.pumpWidget(buildPreview(
+      blurStrength: 50,
+      glassStrength: 50,
+    ));
+    expect(find.byType(BackdropFilter), findsNWidgets(2));
+    expect(find.text('Blur 50 · Glass 50'), findsOneWidget);
+  });
+
   testWidgets('zero blur strengths bypass both preview filters', (tester) async {
     await tester.pumpWidget(buildPreview(
       blurStrength: 0,
