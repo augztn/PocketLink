@@ -82,7 +82,7 @@ A source audit is not a performance measurement. Physical Android profiling is s
 
 - now_playing_artwork_mesh.dart prepares an artwork-derived ambient mesh for the default Now Playing style; it does not import BitChord code or dependencies.
 - Artwork is decoded to a bounded 120px source, averaged into a 6×6 colour grid, vertically oriented so the first row represents the cover's lower edge, then deterministically mirrored/shifted below that seam.
-- The grid is bilinearly resampled to a 32×32 RGBA texture and softened with three small box-blur passes before it is drawn. The expanded player stretches the first texture row above the artwork seam and the full mesh below it, avoiding a hard horizontal join.
+- The grid is bilinearly resampled to a 32×32 RGBA texture and softened with three small box-blur passes before it is drawn. The expanded player stretches the first texture row to the square cover's lower edge and draws the full mesh below it. The artwork is masked with a screen-width-aware fade through its lower third, so the cover dissolves into the mesh without a horizontal cutoff.
 - The prepared pixel texture is cached by track identity (24 entries); the live player paints a tiny image rather than running a full-screen blur every frame. Temporary ui.Image instances are disposed after replacement or screen teardown.
 - The default artwork mesh uses a restrained vertical scrim for text contrast. It is separate from GlassSurface; do not wrap the artwork mesh in another BackdropFilter.
 - The shared mini-player-to-full-player morph remains the sole owner of transition artwork. The mesh is shown by the expanded player only after the morph has settled.
@@ -242,13 +242,17 @@ mode. These values are a starting material profile, not a claim of pixel-identic
 rendering; tune them against a physical-device recording in both light and dark themes.
 
 
-## Expanded Now Playing frosted control panel
+## Expanded Now Playing ambient canvas
 
-The Artwork/Lyrics player styles place one elevated `GlassSurface` behind the lower
-transport, timeline, volume, utility, and output controls. It uses a 0.68 dark fill,
-the shared 25-sigma default backdrop blur, and the centralized rim/highlight treatment.
-The panel is clipped to rounded upper corners and square lower corners at the screen
-edge. Its fill and child controls enter with the existing foreground opacity interval.
-Backdrop blur is disabled while the global morph is in flight and restored only after
-the expanded player settles. The lower panel owns this blur region; its child controls
-must not add nested backdrop filters. Poster style remains separate.
+The default Artwork player uses one continuous, full-screen artwork-tinted ambient
+canvas. Album artwork is rendered edge-to-edge at its natural square aspect ratio,
+anchored to the top edge behind the status bar, then feathered through its lower third
+into the cached artwork-derived mesh. The mesh continues to the bottom edge; there is
+no opaque lower control card, border, or separate dark sheet.
+
+The timeline, transport, volume and utility controls float directly over this canvas.
+They do not mount a BackdropFilter or opaque fill. The single More action retains the
+centralized frosted-glass treatment. The source caption remains subtle, Android status
+bar icons remain white, and the output caption uses a human-readable device name
+(for example, “This phone” or a named USB/Bluetooth output) rather than the audio
+driver's internal “auto” label. Poster remains a separate player style.
