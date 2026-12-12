@@ -1816,26 +1816,52 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             Expanded(
               child: Center(
                 child: _utilityButton(
-                  icon: Icons.chat_bubble_outline_rounded,
+                  icon: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Icon(
+                          Icons.chat_bubble_outline_rounded,
+                          size: 23,
+                          color: Colors.white.withValues(
+                            alpha: lyricsActive ? 1 : 0.82,
+                          ),
+                        ),
+                        Positioned(
+                          top: 8,
+                          child: Text(
+                            '”',
+                            style: TextStyle(
+                              color: Colors.white.withValues(
+                                alpha: lyricsActive ? 1 : 0.88,
+                              ),
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   label: 'Lyrics',
-                  selected: lyricsActive,
                   onTap: () => unawaited(_showTrackLyrics()),
                 ),
               ),
             ),
             Expanded(
-              child: Center(
-                child: _utilityButton(
-                  icon: Icons.graphic_eq_rounded,
-                  label: 'Audio Output',
-                  onTap: _showAudioOutput,
-                ),
-              ),
+              child: Center(child: _audioOutputUtilityButton()),
             ),
             Expanded(
               child: Center(
                 child: _utilityButton(
-                  icon: Icons.queue_music_rounded,
+                  icon: Icon(
+                    Icons.format_list_bulleted_rounded,
+                    size: 23,
+                    color: Colors.white.withValues(alpha: 0.82),
+                  ),
                   label: 'Queue',
                   onTap: _showQueue,
                 ),
@@ -1845,33 +1871,65 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         ),
       );
 
+  IconData _audioOutputIcon(AudioOutputStatus? status) {
+    final route = status?.route?.toLowerCase() ?? '';
+    final device = (status?.deviceName ??
+            _player.state.output.audioDevice.name)
+        .toLowerCase();
+    if (status?.isUsbDac == true ||
+        route.contains('usb') ||
+        device.contains('usb')) {
+      return Icons.usb_rounded;
+    }
+    if (route.contains('bluetooth') || device.contains('bluetooth')) {
+      return Icons.bluetooth_audio_rounded;
+    }
+    if (route.contains('wired') ||
+        route.contains('headphone') ||
+        device.contains('headphone')) {
+      return Icons.headphones_rounded;
+    }
+    return Icons.surround_sound_rounded;
+  }
+
+  Widget _audioOutputUtilityButton() =>
+      FutureBuilder<AudioOutputStatus?>(
+        future: _audioOutputStatusFuture,
+        builder: (context, initial) => StreamBuilder<AudioOutputStatus>(
+          stream: AudioOutputStatus.changes,
+          initialData: initial.data,
+          builder: (context, snapshot) => _utilityButton(
+            icon: Icon(
+              _audioOutputIcon(snapshot.data),
+              size: 23,
+              color: Colors.white.withValues(alpha: 0.82),
+            ),
+            label: 'Audio Output',
+            onTap: _showAudioOutput,
+          ),
+        ),
+      );
+
   Widget _utilityButton({
-    required IconData icon,
+    required Widget icon,
     required String label,
     required VoidCallback onTap,
-    bool selected = false,
   }) => Tooltip(
         message: label,
         child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          foregroundColor: Colors.white70,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(
-            width: 44,
-            height: 44,
-            child: Center(
-              child: Icon(
-                icon,
-                size: 23,
-                color: Colors.white.withValues(alpha: selected ? 1 : 0.82),
-              ),
+          onPressed: onTap,
+          style: TextButton.styleFrom(
+            foregroundColor: Colors.white70,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
             ),
           ),
-        ]),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(child: icon),
+          ),
         ),
       );
 
@@ -2552,7 +2610,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     thumbShape: SliderComponentShape.noThumb,
                     overlayShape: SliderComponentShape.noOverlay,
                     activeTrackColor: Colors.white.withValues(alpha: 0.92),
-                    inactiveTrackColor: Colors.white.withValues(alpha: 0.26),
+                    inactiveTrackColor: Colors.white.withValues(alpha: 0.18),
                     thumbColor: Colors.white,
                   ),
                   child: Slider(
@@ -3560,15 +3618,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     (math.min(bounds.width, bounds.height * 0.68) / bounds.height)
                         .clamp(0.2, 0.78)
                         .toDouble();
-                final fadeStart = artworkFraction * 0.62;
-                final fadeMiddle = artworkFraction * 0.82;
+                final fadeStart = artworkFraction * 0.52;
+                final fadeMiddle = artworkFraction * 0.88;
                 return LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: const [
                     Colors.white,
                     Colors.white,
-                    Color(0xB3FFFFFF),
+                    Color(0xA6FFFFFF),
                     Colors.transparent,
                     Colors.transparent,
                   ],
