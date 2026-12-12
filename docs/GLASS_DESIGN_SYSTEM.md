@@ -100,3 +100,18 @@ consolidated into one global blur pipeline.
 4. Profile Android physical devices at 60 Hz and 120 Hz; do not infer frame pacing from widget tests.
 
 Credits: augztn (developer) and nightx24 (ideas and concept).
+
+
+## Now Playing shared morph layering
+
+During the global mini-player-to-Now-Playing transition, the global morph overlay
+owns the opaque moving artwork and ambient card surface. The embedded
+`NowPlayingScreen` must not repaint a second ambient artwork layer over that
+shared surface while the morph progress is below 1.0. Its own artwork may crossfade
+in near the end of the transition when the shared artwork is ready.
+
+The expanded player's foreground metadata and controls use the morph progress
+interval from 0.36 to 0.90; the artwork/background subtree is not wrapped in that
+foreground opacity. This keeps Discover content from bleeding through the cover
+during the transition while retaining the existing single animation controller,
+measured source rectangle, corner interpolation, and mini-player handoff.
