@@ -282,3 +282,12 @@ These are colour and icon refinements to the existing player; they do not add a
 blur filter, alter playback routing, or change the shared mini-player morph.
 
 Credits: augztn (developer) and nightx24 (ideas and concept).
+
+
+## Shared Now Playing morph palette and artwork handoff
+
+The global mini-player morph and settled Now Playing screen consume the same artwork-sampled palette. `NowPlayingScreen` publishes its extracted palette to `GlobalMediaOverlay`; both surfaces use `NowPlayingArtworkPalette.ambientColors` for an identical palette transform. The warm taupe fallback is used until sampling completes and when artwork is unavailable, rather than generating a separate metadata-hash accent that can become emerald.
+
+The morph shell owns the only moving artwork layer for intermediate frames. The in-screen artwork stays hidden until the final settled frame, when the moving image is removed and the measured full-width screen artwork is shown. This atomic handoff prevents offset double-exposure on open and close. The clip continues to interpolate from the measured mini-player thumbnail bounds to the full-width artwork target.
+
+Credits: augztn (development) and nightx24 (concept and ideas).

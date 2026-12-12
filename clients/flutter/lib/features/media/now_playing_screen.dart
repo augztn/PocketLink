@@ -55,6 +55,7 @@ class NowPlayingScreen extends StatefulWidget {
     this.useSharedArtwork = false,
     this.artworkTargetKey,
     this.onArtworkChanged,
+    this.onPaletteChanged,
     required this.onDismiss,
     required this.onDismissDragStart,
     required this.onDismissDragUpdate,
@@ -74,6 +75,7 @@ class NowPlayingScreen extends StatefulWidget {
   final bool useSharedArtwork;
   final GlobalKey? artworkTargetKey;
   final ValueChanged<Uint8List?>? onArtworkChanged;
+  final ValueChanged<List<Color>?>? onPaletteChanged;
 
   @override
   State<NowPlayingScreen> createState() => _NowPlayingScreenState();
@@ -339,12 +341,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     required bool lyricsMode,
     ui.Image? artworkMesh,
   }) {
-    final colors = [
-      palette[0],
-      Color.lerp(palette[0], palette[1], 0.46)!,
-      palette[1],
-      palette[2],
-    ];
+    final colors = NowPlayingArtworkPalette.ambientColors(palette);
     final screenSize = MediaQuery.sizeOf(context);
     final artworkSeam =
         (math.min(screenSize.width, screenSize.height * 0.68) /
@@ -609,6 +606,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     if (identityChanged) {
       _syncPosterLyricsAnimation();
       widget.onArtworkChanged?.call(null);
+      widget.onPaletteChanged?.call(null);
       unawaited(_loadTrackLyrics());
       await Future.wait([
         _refreshCacheStatus(),
@@ -648,6 +646,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           });
           _disposeArtworkMeshAfterFrame(staleMesh);
           widget.onArtworkChanged?.call(bytes);
+          widget.onPaletteChanged?.call(_artworkPalette);
           return;
         }
       } catch (_) {
@@ -667,6 +666,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         });
       }
       widget.onArtworkChanged?.call(null);
+      widget.onPaletteChanged?.call(null);
       return;
     }
 
@@ -679,6 +679,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         });
       }
       widget.onArtworkChanged?.call(null);
+      widget.onPaletteChanged?.call(null);
       return;
     }
 
@@ -695,6 +696,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         });
       }
       widget.onArtworkChanged?.call(null);
+      widget.onPaletteChanged?.call(null);
       return;
     }
     try {
@@ -738,6 +740,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           });
           _disposeArtworkMeshAfterFrame(staleMesh);
           widget.onArtworkChanged?.call(bytes);
+          widget.onPaletteChanged?.call(_artworkPalette);
           return;
         }
       }
@@ -751,6 +754,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         _artworkPalette = null;
       });
       widget.onArtworkChanged?.call(null);
+      widget.onPaletteChanged?.call(null);
     }
     } finally {
       if (mounted && request == _artworkRequest) {
@@ -3650,18 +3654,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             ),
             builder: (context, artwork) {
               final progress = widget.morphAnimation?.value ?? 1.0;
-              // Only hand off the in-screen artwork when the shared
-              // morph layer has the actual decoded image. If artwork is
-              // still loading or unavailable, keep this mounted fallback
-              // visible rather than fading to an empty/flat morph surface.
-              final hasDecodedSharedArtwork =
-                  widget.useSharedArtwork &&
-                  _artwork != null &&
-                  _artworkKey == _trackKey;
-              final opacity = hasDecodedSharedArtwork
-                  ? ((progress - 0.75) / 0.25)
-                      .clamp(0.0, 1.0)
-                      .toDouble()
+              // The morph shell owns the sole artwork layer until its final
+              // frame. Switch to the measured in-screen image atomically at
+              // completion; cross-fading both layers caused visible ghosting.
+              final opacity = widget.useSharedArtwork && progress < 0.999
+                  ? 0.0
                   : 1.0;
               return Opacity(opacity: opacity, child: artwork);
             },

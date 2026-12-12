@@ -30,6 +30,23 @@ void main() {
     expect(other, isNot(first));
   });
 
+  test('morph and settled player use the same ambient palette transform', () {
+    const palette = <Color>[
+      Color(0xFFB58B5A),
+      Color(0xFF80654A),
+      Color(0xFF3F3832),
+    ];
+    expect(
+      NowPlayingArtworkPalette.ambientColors(palette),
+      <Color>[
+        palette[0],
+        Color.lerp(palette[0], palette[1], 0.46)!,
+        palette[1],
+        palette[2],
+      ],
+    );
+  });
+
   test('extracts a three-color palette from artwork', () async {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);

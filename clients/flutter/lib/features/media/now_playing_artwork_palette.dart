@@ -7,6 +7,14 @@ import 'package:flutter/material.dart';
 
 /// Generates the ambient player colors from track metadata or album artwork.
 abstract final class NowPlayingArtworkPalette {
+  /// Shared palette transform for the morph shell and settled player.
+  static List<Color> ambientColors(List<Color> palette) => [
+        palette[0],
+        Color.lerp(palette[0], palette[1], 0.46)!,
+        palette[1],
+        palette[2],
+      ];
+
   static List<Color> fallback({
     required String title,
     required String folderName,

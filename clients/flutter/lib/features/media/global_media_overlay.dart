@@ -43,6 +43,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   bool _nowPlayingUsesMiniAnchor = true;
   int _morphTransitionGeneration = 0;
   final ValueNotifier<Uint8List?> _sharedArtwork = ValueNotifier(null);
+  final ValueNotifier<List<Color>?> _sharedArtworkPalette = ValueNotifier(null);
   final GlobalKey<_NowPlayingMorphOverlayState> _nowPlayingMorphKey =
       GlobalKey<_NowPlayingMorphOverlayState>();
   late final AnimationController _nowPlayingController;
@@ -102,6 +103,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     NowPlayingOverlayController.unregister();
     _nowPlayingController.stop();
     _sharedArtwork.dispose();
+    _sharedArtworkPalette.dispose();
     _nowPlayingController.dispose();
     super.dispose();
   }
@@ -116,6 +118,10 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   void _publishSharedArtwork(Uint8List? bytes) {
     if (mounted) _sharedArtwork.value = bytes;
+  }
+
+  void _publishSharedArtworkPalette(List<Color>? palette) {
+    if (mounted) _sharedArtworkPalette.value = palette;
   }
 
   void _onPlayerChanged() {
@@ -152,7 +158,10 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       _lastHasCurrentItem = hasCurrentItem;
       _lastQueueSession = queueSession;
     }
-    if (changed) _sharedArtwork.value = null;
+    if (changed) {
+      _sharedArtwork.value = null;
+      _sharedArtworkPalette.value = null;
+    }
   }
 
   bool _shouldShowMiniPlayer() {
@@ -710,6 +719,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                           animation: _nowPlayingController,
                           media: media,
                           onArtworkChanged: _publishSharedArtwork,
+                          onPaletteChanged: _publishSharedArtworkPalette,
                           player: player,
                           api: player.api,
                           onDismiss: () => _closeNowPlaying(),
@@ -721,6 +731,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                           sourceRect: _nowPlayingSourceRect,
                           sourceRadius: _nowPlayingSourceRadius,
                           sharedArtwork: _sharedArtwork,
+                          sharedArtworkPalette: _sharedArtworkPalette,
                           onDragStart: _onNowPlayingDragStart,
                           onDragUpdate: _updateNowPlayingDrag,
                           onDragEnd: _endNowPlayingDrag,
@@ -744,6 +755,7 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
     required this.animation,
     required this.media,
     required this.onArtworkChanged,
+    required this.onPaletteChanged,
     required this.player,
     required this.api,
     required this.onDismiss,
@@ -755,6 +767,7 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
     required this.sourceRect,
     required this.sourceRadius,
     required this.sharedArtwork,
+    required this.sharedArtworkPalette,
     required this.onDragStart,
     required this.onDragUpdate,
     required this.onDragEnd,
@@ -763,6 +776,7 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
   final Animation<double> animation;
   final MediaQueryData media;
   final ValueChanged<Uint8List?> onArtworkChanged;
+  final ValueChanged<List<Color>?> onPaletteChanged;
   final PersistentAudioPlayer player;
   final ServerApi? api;
   final VoidCallback onDismiss;
@@ -774,6 +788,7 @@ class _NowPlayingMorphOverlay extends StatefulWidget {
   final Rect? sourceRect;
   final double sourceRadius;
   final ValueListenable<Uint8List?> sharedArtwork;
+  final ValueListenable<List<Color>?> sharedArtworkPalette;
   final VoidCallback onDragStart;
   final ValueChanged<double> onDragUpdate;
   final ValueChanged<double> onDragEnd;
@@ -869,6 +884,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
     final animation = widget.animation;
     final media = widget.media;
     final onArtworkChanged = widget.onArtworkChanged;
+    final onPaletteChanged = widget.onPaletteChanged;
     final player = widget.player;
     final api = widget.api;
     final onDismiss = widget.onDismiss;
@@ -884,7 +900,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
     return MediaQuery(
       data: media,
       child: AnimatedBuilder(
-        animation: animation,
+        animation: Listenable.merge(<Listenable>[animation, sharedArtworkPalette]),
         child: RepaintBoundary(
           child: OverflowBox(
             minWidth: media.size.width,
@@ -900,9 +916,10 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
               initialIndex: player.queue.isNotEmpty ? player.currentIndex : 0,
               resumeExisting: true,
               morphAnimation: animation,
-              useSharedArtwork: miniArtworkRect != null,
+              useSharedArtwork: true,
               artworkTargetKey: PocketLinkNavigation.nowPlayingArtworkKey,
               onArtworkChanged: onArtworkChanged,
+              onPaletteChanged: onPaletteChanged,
               onDismiss: onDismiss,
               onDismissDragStart: onDragStart,
               onDismissDragUpdate: onDragUpdate,
@@ -934,23 +951,16 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           final folderName = track == null || !track.path.contains('/')
               ? 'Internal storage'
               : track.path.substring(0, track.path.lastIndexOf('/')).split('/').last;
-          final palette = track == null
-              ? const <Color>[
-                  Color(0xFF252832),
-                  Color(0xFF17181B),
-                  Color(0xFF101114),
-                ]
-              : NowPlayingArtworkPalette.fallback(
-                  title: track.title,
-                  folderName: folderName,
-                  path: track.path,
-                );
-          final ambientColors = <Color>[
-            Color.lerp(palette[0], const Color(0xFFB65D38), 0.22)!,
-            Color.lerp(palette[1], const Color(0xFF6D3427), 0.32)!,
-            Color.lerp(palette[2], palette[1], 0.24)!,
-            Color.lerp(palette[2], palette[1], 0.38)!,
-          ];
+          // Use the exact artwork-sampled palette published by NowPlayingScreen.
+          // A separate metadata-hash fallback could select emerald and flash
+          // before the sampled warm artwork palette arrived.
+          final palette = sharedArtworkPalette.value ??
+              const <Color>[
+                Color(0xFF66513F),
+                Color(0xFF55483D),
+                Color(0xFF3F3832),
+              ];
+          final ambientColors = NowPlayingArtworkPalette.ambientColors(palette);
           // Use the actual expanded artwork bounds as the destination. Forcing
           // the measured hero into a full-width rectangle changes its crop at
           // the end of the shared-image handoff.
@@ -1022,7 +1032,8 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                           child: Stack(
                             clipBehavior: Clip.none,
                             children: [
-                              Positioned.fromRect(
+                              if (curvedT < 0.999)
+                                Positioned.fromRect(
                                 rect: movingArtworkRect,
                                 child: IgnorePointer(
                                   child: ValueListenableBuilder<Uint8List?>(
