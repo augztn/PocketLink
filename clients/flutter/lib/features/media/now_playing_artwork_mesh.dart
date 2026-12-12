@@ -32,6 +32,9 @@ abstract final class NowPlayingArtworkMesh {
       final sums = List<int>.filled(_gridSize * _gridSize * 3, 0);
       final counts = List<int>.filled(_gridSize * _gridSize, 0);
       for (var y = 0; y < source.height; y++) {
+        // Scale source coordinates into the complete grid before flipping Y.
+        // Multiplying the remaining grid rows by the source height populated
+        // only a small fraction of the field and left the lower backdrop black.
         final sourceRow = (y * _gridSize ~/ source.height)
             .clamp(0, _gridSize - 1)
             .toInt();
