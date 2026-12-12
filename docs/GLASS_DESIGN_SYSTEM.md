@@ -77,6 +77,21 @@ A source audit is not a performance measurement. Physical Android profiling is s
 - Host: migrated readiness, quick-actions, and AI model storage overview surfaces. Existing Material `Card` surfaces inherit shared app card geometry; custom telemetry/scan cards retain their caller-supplied status decoration to avoid changing semantic state colours.
 - Discover: lyrics and track-action sheets use `GlassSheet`. Image-forward artwork, feed cards, hero covers, and Speed Dial artwork remain intentionally unfiltered; content imagery must not receive glass overlays.
 
+
+## Appearance blur preview
+
+The Blur & Glass preview uses high-contrast geometric shapes behind its sample player
+surface so changes to progressive blur and glass-surface blur are perceptible while
+adjusting the controls. The preview applies the selected sigma values directly within
+the existing 0–32 settings range and varies its rim highlight with glass strength.
+It is a visual preview, not a benchmark of device rendering performance or a
+downsampled backdrop-quality implementation.
+
+Progressive/header blur and shared glass-surface blur remain separate settings in
+the current implementation because they drive different rendering paths. The preview
+shows both effects independently; it does not imply that the settings have been
+consolidated into one global blur pipeline.
+
 ## Remaining verification and migration
 
 1. Audit remaining custom `Container` decorations and feature-specific sheets across Discover, Files, and Host; migrate only non-imagery surfaces and preserve semantic status colours.
