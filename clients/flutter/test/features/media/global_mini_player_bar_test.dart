@@ -72,7 +72,7 @@ void main() {
       find.byType(SmokedGlassSurface),
     );
     expect(glass.radius, BorderRadius.circular(22));
-    expect(glass.fillOpacity, 0.82);
+    expect(glass.fillOpacity, 0.68);
   });
 
   testWidgets('transition opacity fades the real mini-player without removing controls', (tester) async {
