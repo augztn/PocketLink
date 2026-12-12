@@ -894,6 +894,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
     final miniPlayerRight = widget.miniPlayerRight;
     final miniPlayerBottom = widget.miniPlayerBottom;
     final sharedArtwork = widget.sharedArtwork;
+    final sharedArtworkPalette = widget.sharedArtworkPalette;
     final onDragStart = widget.onDragStart;
     final onDragUpdate = widget.onDragUpdate;
     final onDragEnd = widget.onDragEnd;
