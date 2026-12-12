@@ -1,0 +1,42 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pocketlink_client/features/media/now_playing_artwork_mesh.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('prepares a small softened mesh texture from album artwork', () async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawRect(
+      const ui.Rect.fromLTWH(0, 0, 120, 120),
+      ui.Paint()
+        ..shader = const ui.Gradient.linear(
+          ui.Offset.zero,
+          ui.Offset(120, 120),
+          [ui.Color(0xFF1648D8), ui.Color(0xFFE34A38)],
+        ),
+    );
+    final picture = recorder.endRecording();
+    final artwork = await picture.toImage(120, 120);
+    final encoded = await artwork.toByteData(format: ui.ImageByteFormat.png);
+    artwork.dispose();
+    picture.dispose();
+
+    expect(encoded, isNotNull);
+    final pixels = await NowPlayingArtworkMesh.extractPixels(
+      encoded!.buffer.asUint8List(),
+      seed: 17,
+    );
+
+    expect(pixels, isNotNull);
+    expect(pixels, hasLength(NowPlayingArtworkMesh.textureSize *
+        NowPlayingArtworkMesh.textureSize * 4));
+
+    final mesh = await NowPlayingArtworkMesh.decode(pixels!);
+    expect(mesh.width, NowPlayingArtworkMesh.textureSize);
+    expect(mesh.height, NowPlayingArtworkMesh.textureSize);
+    mesh.dispose();
+  });
+}
