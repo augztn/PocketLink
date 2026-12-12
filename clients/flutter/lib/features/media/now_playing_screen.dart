@@ -1900,19 +1900,22 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         builder: (context, initial) => StreamBuilder<AudioOutputStatus>(
           stream: AudioOutputStatus.changes,
           initialData: initial.data,
-          builder: (context, snapshot) => _utilityButton(
-            icon: _audioOutputIcon(snapshot.data) case final icon?
-                ? Icon(
-                    icon,
-                    size: 23,
-                    color: Colors.white.withValues(alpha: 0.82),
-                  )
-                : _ConcentricOutputIcon(
-                    color: Colors.white.withValues(alpha: 0.82),
-                  ),
-            label: 'Audio Output',
-            onTap: _showAudioOutput,
-          ),
+          builder: (context, snapshot) {
+            final icon = _audioOutputIcon(snapshot.data);
+            return _utilityButton(
+              icon: icon == null
+                  ? _ConcentricOutputIcon(
+                      color: Colors.white.withValues(alpha: 0.82),
+                    )
+                  : Icon(
+                      icon,
+                      size: 23,
+                      color: Colors.white.withValues(alpha: 0.82),
+                    ),
+              label: 'Audio Output',
+              onTap: _showAudioOutput,
+            );
+          },
         ),
       );
 
@@ -4057,6 +4060,49 @@ class _ArtworkTitleMarqueeState extends State<_ArtworkTitleMarquee>
         },
       );
 }
+
+class _ConcentricOutputIcon extends StatelessWidget {
+  const _ConcentricOutputIcon({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: const Size(24, 24),
+        painter: _ConcentricOutputPainter(color),
+      );
+}
+
+class _ConcentricOutputPainter extends CustomPainter {
+  const _ConcentricOutputPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final stroke = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(center, 2.1, Paint()..color = color);
+    for (final radius in const [6.0, 10.0]) {
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        -math.pi * 0.72,
+        math.pi * 1.44,
+        false,
+        stroke,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ConcentricOutputPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
 class _LyricsSearchingPulse extends StatefulWidget {
   const _LyricsSearchingPulse();
 
