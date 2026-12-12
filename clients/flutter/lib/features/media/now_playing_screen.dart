@@ -43,7 +43,7 @@ import 'audio_output_negotiation.dart';
 import 'audio_playback_format.dart';
 import 'lyrics/lyrics_viewport.dart';
 import 'poster_cover_ring.dart';
-import 'mochy_cover_warp.dart';
+import 'now_playing_artwork_mesh.dart';
 
 class NowPlayingScreen extends StatefulWidget {
   const NowPlayingScreen({
@@ -89,6 +89,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   Uint8List? _artwork;
   String? _artworkKey;
   List<Color>? _artworkPalette;
+  ui.Image? _artworkMeshImage;
+  String? _artworkMeshKey;
+  static final Map<String, Uint8List> _artworkMeshPixelsCache =
+      <String, Uint8List>{};
   static final Map<String, List<Color>> _artworkPaletteCache =
       <String, List<Color>>{};
   int _artworkRequest = 0;
@@ -252,6 +256,26 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     return palette;
   }
 
+  Future<Uint8List?> _loadArtworkMeshPixels(Uint8List bytes, String trackKey) async {
+    final cached = _artworkMeshPixelsCache[trackKey];
+    if (cached != null) return cached;
+    final pixels = await NowPlayingArtworkMesh.extractPixels(
+      bytes,
+      seed: trackKey.hashCode,
+    );
+    if (pixels == null) return null;
+    _artworkMeshPixelsCache[trackKey] = pixels;
+    if (_artworkMeshPixelsCache.length > 24) {
+      _artworkMeshPixelsCache.remove(_artworkMeshPixelsCache.keys.first);
+    }
+    return pixels;
+  }
+
+  void _disposeArtworkMeshAfterFrame(ui.Image? image) {
+    if (image == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => image.dispose());
+  }
+
   List<MediaQueueItem> get _carouselQueue =>
       _persistent.queue.isNotEmpty ? _persistent.queue : widget.queue;
 
@@ -272,93 +296,28 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         path: item.path,
       );
 
-  Widget _warpAmbientArtwork(
-    Widget child, {
-    required bool enabled,
-    required bool lyricsMode,
-  }) {
-    if (!enabled) return child;
-    return MochyCoverWarp(
-      strength: lyricsMode ? 0.012 : 0.018,
-      enabled: PocketLinkMotion.enabled(context),
-      child: child,
-    );
-  }
-
   Widget _ambientTrackLayer({
-    required MediaQueueItem item,
     required List<Color> palette,
     required double opacity,
     required bool lyricsMode,
-    Uint8List? artworkBytes,
-    bool allowArtwork = true,
-    bool warpArtwork = false,
+    ui.Image? artworkMesh,
   }) {
     final colors = [
-      Color.lerp(palette[0], const Color(0xFFB65D38), 0.22)!,
-      Color.lerp(palette[1], const Color(0xFF6D3427), 0.32)!,
-      Color.lerp(palette[2], palette[1], 0.24)!,
-      Color.lerp(palette[2], palette[1], 0.38)!,
+      palette[0],
+      Color.lerp(palette[0], palette[1], 0.46)!,
+      palette[1],
+      palette[2],
     ];
-    final hasArtwork = allowArtwork &&
-        ((artworkBytes?.isNotEmpty ?? false) ||
-            (item.artworkUrl?.trim().isNotEmpty ?? false));
     return Positioned.fill(
       child: Opacity(
         opacity: opacity.clamp(0.0, 1.0).toDouble(),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 320),
-              curve: Curves.easeInOut,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: colors,
-                  stops: const [0, 0.34, 0.70, 1],
-                ),
-              ),
-            ),
-            if (hasArtwork)
-              RepaintBoundary(
-                child: _warpAmbientArtwork(
-                  ImageFiltered(
-                    imageFilter: ui.ImageFilter.blur(
-                      sigmaX: 14,
-                      sigmaY: 14,
-                      tileMode: TileMode.mirror,
-                    ),
-                    child: Opacity(
-                      opacity: 0.68,
-                      child: ColorFiltered(
-                        colorFilter: const ColorFilter.matrix([
-                          1.18, -0.09, -0.09, 0, 0,
-                          -0.09, 1.18, -0.09, 0, 0,
-                          -0.09, -0.09, 1.18, 0, 0,
-                          0, 0, 0, 1, 0,
-                        ]),
-                        child: TrackArtworkView(
-                          bytes: artworkBytes,
-                          artworkUrl: item.artworkUrl,
-                          fallbackColors: palette,
-                          cacheWidth: 640,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
-                  ),
-                  enabled: warpArtwork,
-                  lyricsMode: lyricsMode,
-                ),
-              ),
-            ColoredBox(
-              color: Colors.black.withValues(
-                alpha: lyricsMode ? 0.32 : 0.24,
-              ),
-            ),
-          ],
+        child: RepaintBoundary(
+          child: NowPlayingArtworkMeshBackdrop(
+            image: artworkMesh,
+            fallbackColors: colors,
+            seamFraction: 0.56,
+            lyricsMode: lyricsMode,
+          ),
         ),
       ),
     );
@@ -367,15 +326,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   Widget _ambientBackground({bool lyricsMode = false}) {
     final queue = _carouselQueue;
     final index = _carouselIndex;
-    final current = _track;
     final isMorphing = widget.morphAnimation != null &&
         widget.morphAnimation!.value < 1.0;
-    // During the shared pill-to-screen transition, the global morph overlay
-    // owns the opaque artwork and ambient card surface. Painting this second
-    // ambient layer above it would tint/cover the moving artwork and expose
-    // the Discover route when the whole screen subtree fades.
+    // The shared overlay owns the backdrop and moving artwork until the morph settles.
     if (isMorphing && !lyricsMode) return const SizedBox.expand();
-    final currentPalette = _trackPalette;
     final width = MediaQuery.sizeOf(context).width;
     return AnimatedBuilder(
       animation: _carouselSettleController,
@@ -389,26 +343,21 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           fit: StackFit.expand,
           children: [
             _ambientTrackLayer(
-              item: current,
-              palette: currentPalette,
+              palette: _trackPalette,
               opacity: 1,
               lyricsMode: lyricsMode,
-              artworkBytes: !isMorphing && _artworkKey == _trackKey
-                  ? _artwork
+              artworkMesh: !isMorphing && _artworkMeshKey == _trackKey
+                  ? _artworkMeshImage
                   : null,
-              allowArtwork: !isMorphing,
-              warpArtwork: !isMorphing,
             ),
             if (hasPrevious && towardPrevious > 0)
               _ambientTrackLayer(
-                item: queue[index - 1],
                 palette: _paletteForQueueItem(queue[index - 1]),
                 opacity: towardPrevious,
                 lyricsMode: lyricsMode,
               ),
             if (hasNext && towardNext > 0)
               _ambientTrackLayer(
-                item: queue[index + 1],
                 palette: _paletteForQueueItem(queue[index + 1]),
                 opacity: towardNext,
                 lyricsMode: lyricsMode,
@@ -591,6 +540,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           ? previousOffset + direction * MediaQuery.sizeOf(context).width
           : 0;
 
+    final staleMesh = identityChanged ? _artworkMeshImage : null;
     setState(() {
       _trackSwipeDistance = 0;
       _trackSwipeActive = false;
@@ -600,12 +550,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         _artwork = null;
         _artworkKey = null;
         _artworkPalette = null;
+        _artworkMeshImage = null;
+        _artworkMeshKey = null;
         _lyricsQueryKey = null;
         _activeLyrics = null;
         _lyricsProviderStates = const {};
         _lyricsLoading = false;
       }
     });
+    _disposeArtworkMeshAfterFrame(staleMesh);
     if (isAdjacentChange && _carouselSettleController.value != 0) {
       unawaited(_settleCarousel());
     }
@@ -633,12 +586,23 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         if (!mounted || request != _artworkRequest) return;
         if (bytes != null && bytes.isNotEmpty) {
           final palette = await _extractArtworkPalette(bytes, key);
-          if (!mounted || request != _artworkRequest) return;
+          final meshPixels = await _loadArtworkMeshPixels(bytes, key);
+          final meshImage = meshPixels == null
+              ? null
+              : await NowPlayingArtworkMesh.decode(meshPixels);
+          if (!mounted || request != _artworkRequest) {
+            meshImage?.dispose();
+            return;
+          }
+          final staleMesh = _artworkMeshImage;
           setState(() {
             _artwork = bytes;
             _artworkKey = key;
             _artworkPalette = palette;
+            _artworkMeshImage = meshImage;
+            _artworkMeshKey = key;
           });
+          _disposeArtworkMeshAfterFrame(staleMesh);
           widget.onArtworkChanged?.call(bytes);
           return;
         }
@@ -712,12 +676,23 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         if (!mounted || request != _artworkRequest) return;
         if (bytes.isNotEmpty) {
           final palette = await _extractArtworkPalette(bytes, key);
-          if (!mounted || request != _artworkRequest) return;
+          final meshPixels = await _loadArtworkMeshPixels(bytes, key);
+          final meshImage = meshPixels == null
+              ? null
+              : await NowPlayingArtworkMesh.decode(meshPixels);
+          if (!mounted || request != _artworkRequest) {
+            meshImage?.dispose();
+            return;
+          }
+          final staleMesh = _artworkMeshImage;
           setState(() {
             _artwork = bytes;
             _artworkKey = key;
             _artworkPalette = palette;
+            _artworkMeshImage = meshImage;
+            _artworkMeshKey = key;
           });
+          _disposeArtworkMeshAfterFrame(staleMesh);
           widget.onArtworkChanged?.call(bytes);
           return;
         }
@@ -3903,6 +3878,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     unawaited(_playlistSubscription.cancel());
     _lyricsController.dispose();
     _carouselSettleController.dispose();
+    _artworkMeshImage?.dispose();
     _posterLyricsFoundController.dispose();
     _posterRingExpansion.dispose();
     final heldRate = _posterHoldOriginalRate;
