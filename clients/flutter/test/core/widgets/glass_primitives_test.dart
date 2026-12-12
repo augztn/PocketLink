@@ -21,6 +21,36 @@ void main() {
     expect(middle.cornerRadiusScale, closeTo(1.0, 0.001));
   });
 
+  testWidgets('fresh-install glass defaults mount the backdrop filter', (tester) async {
+    final settings = AppSettings.instance;
+    expect(settings.useLiquidGlass, isTrue);
+    expect(settings.glassBlurStrength, 25);
+    expect(settings.glassElementBlurEnabled, isTrue);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          extensions: [
+            GlassTheme.fromSettings(
+              cornerRadiusScale: settings.glassCornerRadiusScale,
+              blurSigma: settings.glassBlurStrength,
+              blurEnabled: settings.useLiquidGlass,
+            ),
+          ],
+        ),
+        home: const Scaffold(
+          body: GlassSurface(
+            tier: GlassTier.standard,
+            child: Text('Default frosted surface'),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Default frosted surface'), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsOneWidget);
+  });
+
   testWidgets('glass surface remains usable without blur enabled', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
