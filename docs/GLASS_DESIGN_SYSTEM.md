@@ -57,7 +57,7 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 
 ## Rendering audit
 
-The shared `GlassSurface` is the single owner of the standard glass `BackdropFilter`. Its blur path is gated by the global blur preference, Element Blur, quality profile, theme blur enablement, positive intensity, and transition state. `GlassPill` explicitly disables backdrop blur. Keep nested sheets and controls blur-disabled when they sit over an already blurred surface.
+The shared `shouldUseGlassBlur` policy in `glass_primitives.dart` is used by `GlassSurface` and the smoked-glass popover. Both paths honor the global blur preference, Element Blur, quality profile, theme blur enablement, positive intensity, and (where applicable) transition state. The popover retains its specialized clipping and rim treatment but no longer bypasses the shared gates. `GlassPill` explicitly disables backdrop blur. Keep nested sheets and controls blur-disabled when they sit over an already blurred surface.
 
 Other filters found in the source scan are feature-specific rather than additional shared-glass implementations: inactive lyric-line blur, Now Playing ambient-artwork blur, and the settings preview's illustrative blur layers. Preserve their separate behavior; do not fold them into the global glass controls without a distinct design decision.
 
