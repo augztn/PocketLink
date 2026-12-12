@@ -154,6 +154,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     if (next == _configuredPlayerStyle) return;
     final wasLyrics = _configuredPlayerStyle == 'lyrics';
     _configuredPlayerStyle = next;
+    if (mounted) setState(() {});
     if (next == 'lyrics' && _lyricsController.value < 0.999) {
       unawaited(_lyricsController.forward());
     } else if (wasLyrics && next != 'lyrics' && _lyricsController.value > 0.001) {
