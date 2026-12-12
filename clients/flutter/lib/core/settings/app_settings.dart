@@ -47,6 +47,7 @@ class AppSettings extends ChangeNotifier {
   static const _accentColorKey = 'settings_accent_color';
   static const _blurStrengthKey = 'settings_blur_strength';
   static const _glassBlurStrengthKey = 'settings_glass_blur_strength';
+  static const _sharedBlurStrengthKey = 'settings_shared_blur_strength';
   static const _glassElementBlurEnabledKey = 'settings_glass_element_blur_enabled';
   static const _glassBlurQualityKey = 'settings_glass_blur_quality';
   static const _glassCornerRadiusScaleKey = 'settings_glass_corner_radius_scale';
@@ -324,7 +325,7 @@ class AppSettings extends ChangeNotifier {
     _visibleNavigationItems = Set.of(navigationDefaults);
     _pageTransitionsEnabled = true;
     _lyricsAnimationsEnabled = true;
-    _glassBlurStrength = 20.0;
+    _glassBlurStrength = 22.0;
     _glassElementBlurEnabled = true;
     _glassBlurQuality = 'high';
     _lyricsGlow = false;
@@ -347,18 +348,33 @@ class AppSettings extends ChangeNotifier {
           ? storedAccentColor!
           : accentColorValues.first;
       final storedBlurStrength = preferences.getDouble(_blurStrengthKey) ?? 24.0;
-      _blurStrength = storedBlurStrength.isFinite
+      final legacyBlurStrength = storedBlurStrength.isFinite
           ? storedBlurStrength.clamp(0.0, 32.0).toDouble()
           : 24.0;
+      final storedGlassBlurStrength = preferences.getDouble(_glassBlurStrengthKey) ?? 20.0;
+      final legacyGlassBlurStrength = storedGlassBlurStrength.isFinite
+          ? storedGlassBlurStrength.clamp(0.0, 32.0).toDouble()
+          : 20.0;
+      final storedSharedBlurStrength = preferences.getDouble(_sharedBlurStrengthKey);
+      final sharedBlurStrength = storedSharedBlurStrength != null &&
+              storedSharedBlurStrength.isFinite
+          ? storedSharedBlurStrength.clamp(0.0, 32.0).toDouble()
+          : (legacyBlurStrength + legacyGlassBlurStrength) / 2;
+      _blurStrength = sharedBlurStrength;
+      _glassBlurStrength = sharedBlurStrength;
+      if (storedSharedBlurStrength == null ||
+          !storedSharedBlurStrength.isFinite) {
+        await Future.wait([
+          preferences.setDouble(_sharedBlurStrengthKey, sharedBlurStrength),
+          preferences.setDouble(_blurStrengthKey, sharedBlurStrength),
+          preferences.setDouble(_glassBlurStrengthKey, sharedBlurStrength),
+        ]);
+      }
       _glassElementBlurEnabled = preferences.getBool(_glassElementBlurEnabledKey) ?? true;
       final storedGlassBlurQuality = preferences.getString(_glassBlurQualityKey);
       _glassBlurQuality = const {'low', 'high'}.contains(storedGlassBlurQuality)
           ? storedGlassBlurQuality!
           : 'high';
-      final storedGlassBlurStrength = preferences.getDouble(_glassBlurStrengthKey) ?? 20.0;
-      _glassBlurStrength = storedGlassBlurStrength.isFinite
-          ? storedGlassBlurStrength.clamp(0.0, 32.0).toDouble()
-          : 20.0;
       final storedGlassCornerScale = preferences.getDouble(_glassCornerRadiusScaleKey) ?? 1.0;
       _glassCornerRadiusScale = storedGlassCornerScale.isFinite
           ? storedGlassCornerScale.clamp(0.75, 1.25).toDouble()
