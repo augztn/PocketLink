@@ -2194,7 +2194,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final index = queue.isEmpty
         ? 0
         : requestedIndex.clamp(0, queue.length - 1).toInt();
-    final width = MediaQuery.sizeOf(context).width;
+    final screenSize = MediaQuery.sizeOf(context);
+    final width = screenSize.width;
+    final artworkExtent = math.min(width, screenSize.height * 0.68);
     final drag = _carouselDragOffset(width);
 
     Widget slot(MediaQueueItem item, {bool current = false}) {
@@ -2207,8 +2209,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             );
       return Align(
         alignment: Alignment.topCenter,
-        child: AspectRatio(
-          aspectRatio: 1,
+        child: SizedBox(
+          width: artworkExtent,
+          height: artworkExtent,
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -3521,7 +3524,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               blendMode: BlendMode.dstIn,
               shaderCallback: (bounds) {
                 final artworkFraction =
-                    (bounds.width / bounds.height).clamp(0.2, 0.78).toDouble();
+                    (math.min(bounds.width, bounds.height * 0.68) / bounds.height)
+                        .clamp(0.2, 0.78)
+                        .toDouble();
                 final fadeStart = artworkFraction * 0.62;
                 final fadeMiddle = artworkFraction * 0.82;
                 return LinearGradient(
