@@ -13,7 +13,10 @@ abstract final class NowPlayingArtworkMesh {
   static const int _gridSize = 6;
   static const int _sourceSize = 120;
 
-  static Future<Uint8List?> extractPixels(Uint8List encodedArtwork, {int seed = 0}) async {
+  static Future<Uint8List?> extractPixels(
+    Uint8List encodedArtwork, {
+    int seed = 0,
+  }) async {
     ui.Codec? codec;
     ui.Image? source;
     try {
@@ -32,7 +35,9 @@ abstract final class NowPlayingArtworkMesh {
         final row = ((_gridSize - 1 - y) * _gridSize ~/ source.height)
             .clamp(0, _gridSize - 1).toInt();
         for (var x = 0; x < source.width; x++) {
-          final column = (x * _gridSize ~/ source.width).clamp(0, _gridSize - 1).toInt();
+          final column = (x * _gridSize ~/ source.width)
+              .clamp(0, _gridSize - 1)
+              .toInt();
           final cell = row * _gridSize + column;
           final offset = (y * source.width + x) * 4;
           sums[cell * 3] += data.getUint8(offset);
@@ -111,9 +116,20 @@ abstract final class NowPlayingArtworkMesh {
         final c = (y1 * _gridSize + x0) * 4;
         final d = (y1 * _gridSize + x1) * 4;
         for (var channel = 0; channel < 4; channel++) {
-          final top = ui.lerpDouble(grid[a + channel].toDouble(), grid[b + channel].toDouble(), fx)!;
-          final bottom = ui.lerpDouble(grid[c + channel].toDouble(), grid[d + channel].toDouble(), fx)!;
-          output[target + channel] = ui.lerpDouble(top, bottom, fy)!.round().clamp(0, 255).toInt();
+          final top = ui.lerpDouble(
+            grid[a + channel].toDouble(),
+            grid[b + channel].toDouble(),
+            fx,
+          )!;
+          final bottom = ui.lerpDouble(
+            grid[c + channel].toDouble(),
+            grid[d + channel].toDouble(),
+            fx,
+          )!;
+          output[target + channel] = ui.lerpDouble(top, bottom, fy)!
+              .round()
+              .clamp(0, 255)
+              .toInt();
         }
       }
     }
