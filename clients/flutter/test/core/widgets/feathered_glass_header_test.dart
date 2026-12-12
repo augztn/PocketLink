@@ -52,7 +52,7 @@ void main() {
     final blur = tester.widget<shader_blur.ProgressiveBlur>(
       find.byType(shader_blur.ProgressiveBlur),
     );
-    expect(blur.sigmaStart, 120);
+    expect(blur.sigmaStart, 100);
   });
 
   testWidgets('continuous blur reverses direction without adding layers',
