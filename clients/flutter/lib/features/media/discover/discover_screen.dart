@@ -1020,7 +1020,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   Future<void> _play(DiscoverTrack track, {List<DiscoverTrack>? queueOverride}) async {
     // Warm the cover independently; artwork decoding must never delay opening.
     unawaited(DiscoverThumbnailCache.load(
-      DiscoverThumbnailCache.urlForSize(track.thumbnailUrl, 544),
+      DiscoverThumbnailCache.urlForSize(track.thumbnailUrl, 640),
     ).then((bytes) {
       if (mounted && bytes != null) {
         unawaited(precacheImage(
