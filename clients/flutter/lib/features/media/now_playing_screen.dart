@@ -2239,7 +2239,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         : requestedIndex.clamp(0, queue.length - 1).toInt();
     final screenSize = MediaQuery.sizeOf(context);
     final width = screenSize.width;
-    final artworkExtent = math.min(width, screenSize.height * 0.68);
+    final artworkExtent = math.min(width, screenSize.height * 0.68).toDouble();
     final drag = _carouselDragOffset(width);
 
     Widget slot(MediaQueueItem item, {bool current = false}) {
@@ -3544,7 +3544,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   Widget _pocketLinkPlayerLayout(double contentOpacity) {
     final screenSize = MediaQuery.sizeOf(context);
-    final heroHeight = math.min(screenSize.width, screenSize.height * 0.68);
+    final heroHeight = math.min(screenSize.width, screenSize.height * 0.68).toDouble();
     return Stack(
       fit: StackFit.expand,
       children: [
