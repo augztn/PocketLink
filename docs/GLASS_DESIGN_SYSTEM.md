@@ -321,9 +321,10 @@ Credits: augztn (developer) and nightx24 (ideas and concept).
 ## Progressive Now Playing artwork and ambient loading
 
 Now Playing publishes decoded cover bytes to the shared morph as soon as the thumbnail
-or folder cover is available. The ambient loader requests the same 640px thumbnail URL
-used by the Artwork player's visible cover and morph layer, so all three consumers share
-one cache entry and do not depend on separate size-variant downloads. Palette extraction
+or folder cover is available. Discover's playback prewarm, the ambient loader, the
+Artwork player's visible cover, and the morph layer all request the same 640px thumbnail
+URL, so these consumers share one cache entry instead of depending on separate
+size-variant downloads. Palette extraction
 and ambient-mesh generation then run independently: the sampled palette updates the
 continuous backdrop as soon as it is ready, while the softened mesh replaces the palette
 fallback when decoding completes. A mesh decode failure must not clear or hide an
