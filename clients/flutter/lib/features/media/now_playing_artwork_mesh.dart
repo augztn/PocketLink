@@ -9,9 +9,9 @@ import 'package:flutter/material.dart';
 /// Builds BitChord DEFAULT-style artwork colour mesh data off the live player
 /// paint path. The returned image is a tiny, pre-softened texture.
 abstract final class NowPlayingArtworkMesh {
-  static const int textureSize = 32;
-  static const int _gridSize = 6;
-  static const int _sourceSize = 120;
+  static const int textureSize = 64;
+  static const int _gridSize = 32;
+  static const int _sourceSize = 160;
 
   static Future<Uint8List?> extractPixels(
     Uint8List encodedArtwork, {
@@ -73,10 +73,10 @@ abstract final class NowPlayingArtworkMesh {
       }
 
       var pixels = _resample(arranged);
-      for (var pass = 0; pass < 3; pass++) {
+      for (var pass = 0; pass < 8; pass++) {
         pixels = _blurPass(_blurPass(pixels, horizontal: true), horizontal: false);
       }
-      return _liftShadowTones(pixels);
+      return pixels;
     } catch (_) {
       return null;
     } finally {
@@ -132,25 +132,6 @@ abstract final class NowPlayingArtworkMesh {
               .toInt();
         }
       }
-    }
-    return output;
-  }
-
-  // Dark artwork regions otherwise collapse into a black lower canvas. Lift
-  // only deep shadows toward a warm sampled-neutral tone; preserve mid/highlights.
-  static Uint8List _liftShadowTones(Uint8List input) {
-    final output = Uint8List.fromList(input);
-    const target = [104.0, 88.0, 70.0];
-    for (var offset = 0; offset < output.length; offset += 4) {
-      final red = output[offset].toDouble();
-      final green = output[offset + 1].toDouble();
-      final blue = output[offset + 2].toDouble();
-      final luminance = red * 0.2126 + green * 0.7152 + blue * 0.0722;
-      if (luminance >= 72) continue;
-      final lift = ((72 - luminance) / 72).clamp(0.0, 1.0) * 0.82;
-      output[offset] = ui.lerpDouble(red, target[0], lift)!.round();
-      output[offset + 1] = ui.lerpDouble(green, target[1], lift)!.round();
-      output[offset + 2] = ui.lerpDouble(blue, target[2], lift)!.round();
     }
     return output;
   }
