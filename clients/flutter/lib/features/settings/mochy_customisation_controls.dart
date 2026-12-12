@@ -224,9 +224,10 @@ class MochyMiniScreenBlurPreview extends StatelessWidget {
           Center(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: glass, sigmaY: glass),
-                child: Container(
+              child: glass > 0
+                  ? BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: glass, sigmaY: glass),
+                      child: Container(
                   margin: const EdgeInsets.all(12),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
@@ -251,9 +252,35 @@ class MochyMiniScreenBlurPreview extends StatelessWidget {
                       ),
                       Icon(Icons.play_arrow_rounded, color: Colors.white),
                     ],
-                  ),
-                ),
-              ),
+                      ),
+                    )
+                  : Container(
+                      margin: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.68),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.music_note_rounded, color: Colors.white, size: 30),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('PocketLink preview', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                                SizedBox(height: 3),
+                                Text('Now Playing', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.play_arrow_rounded, color: Colors.white),
+                        ],
+                      ),
+                    ),
             ),
           ),
           Positioned(
