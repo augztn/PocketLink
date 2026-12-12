@@ -12,7 +12,7 @@ void main() {
     canvas.drawRect(
       const ui.Rect.fromLTWH(0, 0, 120, 120),
       ui.Paint()
-        ..shader = const ui.Gradient.linear(
+        ..shader = ui.Gradient.linear(
           ui.Offset.zero,
           ui.Offset(120, 120),
           [ui.Color(0xFF1648D8), ui.Color(0xFFE34A38)],
@@ -26,13 +26,22 @@ void main() {
 
     expect(encoded, isNotNull);
     final pixels = await NowPlayingArtworkMesh.extractPixels(
-      encoded!.buffer.asUint8List(),
+      encoded!.buffer.asUint8List(
+        encoded.offsetInBytes,
+        encoded.lengthInBytes,
+      ),
       seed: 17,
     );
 
     expect(pixels, isNotNull);
-    expect(pixels, hasLength(NowPlayingArtworkMesh.textureSize *
-        NowPlayingArtworkMesh.textureSize * 4));
+    expect(
+      pixels,
+      hasLength(
+        NowPlayingArtworkMesh.textureSize *
+            NowPlayingArtworkMesh.textureSize *
+            4,
+      ),
+    );
 
     final mesh = await NowPlayingArtworkMesh.decode(pixels!);
     expect(mesh.width, NowPlayingArtworkMesh.textureSize);
