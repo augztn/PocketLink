@@ -999,7 +999,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 glassEnabled: _settings.useLiquidGlass,
               ),
               onReset: () async {
-                await _settings.setBlurStrength(22);
+                await _settings.setBlurStrength(25);
                 await _settings.setProgressiveBlurEnabled(true);
                 await _settings.setUseLiquidGlass(false);
                 await _settings.setGlassElementBlurEnabled(true);
@@ -1039,8 +1039,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               valueLabel: '${blur.round()}',
               value: blur,
               min: 0,
-              max: 32,
-              divisions: 32,
+              max: 50,
+              divisions: 50,
               startLabel: 'Off',
               endLabel: 'Strong',
               onChanged: (value) => setState(() => _pendingBlurStrength = value),
