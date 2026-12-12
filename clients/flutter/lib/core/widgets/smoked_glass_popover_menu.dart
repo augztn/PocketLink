@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 
 import '../settings/app_settings.dart';
+import 'glass_primitives.dart';
 
 class SmokedGlassPopoverMenuItem<T> {
   const SmokedGlassPopoverMenuItem({
@@ -404,7 +405,9 @@ class _OptionalGlassBackdropFilter extends StatelessWidget {
       animation: AppSettings.instance,
       builder: (context, _) {
         final settings = AppSettings.instance;
-        if (!settings.useLiquidGlass || settings.glassBlurStrength <= 0) return child;
+        if (!shouldUseGlassBlur(context, tier: GlassTier.elevated)) {
+          return child;
+        }
         return BackdropFilter(
           filter: ui.ImageFilter.blur(
             sigmaX: settings.glassBlurStrength,
