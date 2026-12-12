@@ -112,7 +112,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
               key: surfaceKey,
               radius: BorderRadius.circular(22),
               intensity: surfaceIntensity,
-              fillOpacity: 0.82,
+              fillOpacity: 0.68,
               enableBlur: enableSurfaceBlur,
               child: _MiniPlayerGestureSurface(
               onTap: onOpen,
