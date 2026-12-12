@@ -144,8 +144,12 @@ abstract final class NowPlayingArtworkMesh {
         for (var channel = 0; channel < 4; channel++) {
           var total = 0;
           for (var delta = -1; delta <= 1; delta++) {
-            final sx = horizontal ? (x + delta).clamp(0, textureSize - 1) : x;
-            final sy = horizontal ? y : (y + delta).clamp(0, textureSize - 1);
+            final sx = horizontal
+                ? (x + delta).clamp(0, textureSize - 1).toInt()
+                : x;
+            final sy = horizontal
+                ? y
+                : (y + delta).clamp(0, textureSize - 1).toInt();
             total += input[(sy * textureSize + sx) * 4 + channel];
           }
           output[target + channel] = (total / 3).round();
@@ -212,7 +216,9 @@ class _NowPlayingArtworkMeshPainter extends CustomPainter {
 
     final mesh = image;
     if (mesh != null && size.width > 0 && size.height > 0) {
-      final seamY = (size.height * seamFraction).clamp(0.0, size.height);
+      final seamY = (size.height * seamFraction)
+          .clamp(0.0, size.height)
+          .toDouble();
       final paint = Paint()..filterQuality = FilterQuality.medium;
       if (seamY > 0) {
         canvas.drawImageRect(
