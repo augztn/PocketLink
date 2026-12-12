@@ -930,8 +930,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           // source never exposes a blank or transparent frame.
           final miniPlayerSurfaceOpacity =
               (curvedT / 0.18).clamp(0.0, 1.0).toDouble();
-          final fullControlsOpacity =
-              ((curvedT - 0.36) / 0.54).clamp(0.0, 1.0).toDouble();
           final contentScale = 0.94 + 0.06 * curvedT;
           final track = player.presentationItem;
           final folderName = track == null || !track.path.contains('/')
