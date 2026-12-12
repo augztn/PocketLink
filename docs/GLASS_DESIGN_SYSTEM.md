@@ -55,6 +55,16 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 - Use ease-in-out transitions without scale pop, bounce, elastic curves, or overshoot.
 - 60/120 FPS is a profiling target, not a guarantee. Validate on physical Android devices at both refresh rates; Flutter widget tests cannot establish frame pacing.
 
+## Rendering audit
+
+The shared `GlassSurface` is the single owner of the standard glass `BackdropFilter`. Its blur path is gated by the global blur preference, Element Blur, quality profile, theme blur enablement, positive intensity, and transition state. `GlassPill` explicitly disables backdrop blur. Keep nested sheets and controls blur-disabled when they sit over an already blurred surface.
+
+Other filters found in the source scan are feature-specific rather than additional shared-glass implementations: inactive lyric-line blur, Now Playing ambient-artwork blur, and the settings preview's illustrative blur layers. Preserve their separate behavior; do not fold them into the global glass controls without a distinct design decision.
+
+The current Flutter glass path does not implement a shared/downsampled backdrop capture equivalent to BitChord's Compose pipeline. Do not claim that Low/High changes pixel resolution or that the current implementation shares one captured backdrop across surfaces. Any future grouping/downsampling change must first be checked against the repository's pinned Flutter SDK and validated for overlapping surfaces, clipping, scrolling, and platform fallback.
+
+A source audit is not a performance measurement. Physical Android profiling is still required with blur enabled/disabled, Low/High profiles, dense scrolling, Now Playing, and sheets over glass surfaces. Record frame timing and memory on representative 60 Hz and 120 Hz devices before making performance claims.
+
 ## Migration status
 
 - Foundation: implemented (`GlassTheme`, four tiers, shared primitives, compatibility facades, focused widget tests).
