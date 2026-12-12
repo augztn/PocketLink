@@ -3504,7 +3504,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   }
 
   Widget _pocketLinkPlayerLayout(double contentOpacity) {
-    final heroHeight = MediaQuery.sizeOf(context).height * 0.56;
+    final screenSize = MediaQuery.sizeOf(context);
+    final heroHeight = math.min(screenSize.width, screenSize.height * 0.68);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -3515,20 +3516,30 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 const AlwaysStoppedAnimation<double>(1),
             child: ShaderMask(
               blendMode: BlendMode.dstIn,
-              shaderCallback: (bounds) => const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.white,
-                  Colors.white,
-                  Color(0xCCFFFFFF),
-                  Color(0x55FFFFFF),
-                  Color(0x14FFFFFF),
-                  Colors.transparent,
-                  Colors.transparent,
-                ],
-                stops: [0.0, 0.34, 0.46, 0.56, 0.65, 0.74, 1.0],
-              ).createShader(bounds),
+              shaderCallback: (bounds) {
+                final artworkFraction =
+                    (bounds.width / bounds.height).clamp(0.2, 0.78).toDouble();
+                final fadeStart = artworkFraction * 0.62;
+                final fadeMiddle = artworkFraction * 0.82;
+                return LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: const [
+                    Colors.white,
+                    Colors.white,
+                    Color(0xB3FFFFFF),
+                    Colors.transparent,
+                    Colors.transparent,
+                  ],
+                  stops: [
+                    0,
+                    fadeStart,
+                    fadeMiddle,
+                    artworkFraction,
+                    1,
+                  ],
+                ).createShader(bounds);
+              },
               child: AnimatedBuilder(
                 animation: _carouselSettleController,
                 builder: (context, _) => _trackTransition(
@@ -3571,24 +3582,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           top: 0,
           left: 0,
           right: 0,
-          height: 190,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.black.withValues(alpha: .45), Colors.transparent],
-                ),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          top: MediaQuery.sizeOf(context).height * 0.42,
-          left: 0,
-          right: 0,
-          bottom: 0,
+          height: 154,
           child: IgnorePointer(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -3596,43 +3590,18 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
+                    Colors.black.withValues(alpha: 0.28),
+                    Colors.black.withValues(alpha: 0.08),
                     Colors.transparent,
-                    Colors.black.withValues(alpha: 0.42),
-                    Colors.black.withValues(alpha: 0.42),
                   ],
-                  stops: const [0, 0.46, 1],
+                  stops: const [0, 0.55, 1],
                 ),
               ),
             ),
           ),
         ),
         Positioned(
-          top: MediaQuery.paddingOf(context).top,
-          left: 0,
-          right: 0,
-          child: Opacity(
-            opacity: contentOpacity,
-            child: Center(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => unawaited(_showTrackLyrics()),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 5),
-                  child: Container(
-                    width: 40,
-                    height: 4.5,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          top: MediaQuery.paddingOf(context).top + 17,
+          top: MediaQuery.paddingOf(context).top + 12,
           left: 24,
           right: 24,
           child: IgnorePointer(
