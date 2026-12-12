@@ -1084,13 +1084,13 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                         child: IgnorePointer(
                           ignoring:
                               curvedT < 0.36,
-                          child: Opacity(
-                            opacity: fullControlsOpacity,
-                            child: Transform.scale(
-                              scale: contentScale,
-                              alignment: Alignment.topLeft,
-                              child: RepaintBoundary(child: screen!),
-                            ),
+                          // Keep the player artwork/background fully opaque.
+                          // NowPlayingScreen applies this progress only to its
+                          // foreground controls and metadata.
+                          child: Transform.scale(
+                            scale: contentScale,
+                            alignment: Alignment.topLeft,
+                            child: RepaintBoundary(child: screen!),
                           ),
                         ),
                       ),
