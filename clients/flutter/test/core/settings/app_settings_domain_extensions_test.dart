@@ -144,7 +144,7 @@ void main() {
     expect(settings.lyricsSoftLight, isTrue);
     expect(settings.lyricsInactiveBlur, 2.5);
 
-    await expectLater(settings.setGlassBlurStrength(33), throwsArgumentError);
+    await expectLater(settings.setGlassBlurStrength(51), throwsArgumentError);
     await expectLater(settings.setLyricsOptions(inactiveBlur: 4.1), throwsArgumentError);
   });
 
@@ -177,6 +177,19 @@ void main() {
 
     await expectLater(settings.setHomeLayoutStyle('wide'), throwsArgumentError);
     await expectLater(settings.setPlaylistLayoutStyle('tiles'), throwsArgumentError);
+  });
+
+  test('shared blur strength defaults to 25 and accepts the 0–50 range', () async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.instance.reloadPreferences();
+    final settings = AppSettings.instance;
+    expect(settings.blurStrength, 25);
+    expect(settings.glassBlurStrength, 25);
+
+    await settings.setBlurStrength(50);
+    expect(settings.blurStrength, 50);
+    expect(settings.glassBlurStrength, 50);
+    await expectLater(settings.setBlurStrength(51), throwsArgumentError);
   });
 
   test('legacy blur strengths migrate to one shared value', () async {
