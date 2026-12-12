@@ -486,7 +486,7 @@ class AppSettings extends ChangeNotifier {
           ? storedHomeLayout!
           : 'standard';
       final storedPlaylistLayout = preferences.getString(_playlistLayoutStyleKey);
-      _playlistLayoutStyle = const {'list', 'grid'}.contains(storedPlaylistLayout)
+      _playlistLayoutStyle = const {'list', 'grid', 'flow', 'minimal'}.contains(storedPlaylistLayout)
           ? storedPlaylistLayout!
           : 'list';
       final sectionValues = _decodeStoredStringList(
