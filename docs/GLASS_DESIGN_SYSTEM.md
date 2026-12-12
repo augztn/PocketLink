@@ -193,3 +193,25 @@ decelerates into the measured source bounds. Drag-driven progress remains linear
 The artwork remains clipped by the opaque morph card; the separate outer scrim and reparented
 Mini-Player handoff are unchanged. Flutter CI validates code and tests, but physical-device
 frame pacing and repeated open/close behavior still require Android profiling.
+
+
+## Now Playing shared-artwork handoff refinement
+
+The global morph uses the measured expanded artwork rectangle as its destination rather than
+reconstructing a full-width rectangle from only its height. This preserves the destination's
+actual inset and crop geometry. The Mini-Player origin remains its measured 42dp thumbnail;
+when launched from the dock's +1 button, the artwork starts from a centered 28dp square within
+the measured dock button. Both paths use one interpolated shared-artwork rectangle and
+interpolate the corner radius to square at the expanded destination.
+
+During the handoff, the reparented Mini-Player keeps its thumbnail layout space but hides its
+own artwork image. The global shared-artwork layer is the only visible cover, preventing two
+independently painted copies from competing at the same location. Mini-player content fades out
+before expanded metadata and controls begin fading in (0.48–0.94 progress), reducing the
+mid-transition overlap. The existing global controller, first-frame mount wait, measured pill
+geometry, and centralized glass policy remain unchanged.
+
+CI can validate source, analysis, and widget behavior; visual crop continuity, glass appearance,
+header occlusion, and frame pacing still require a physical-device recording.
+
+Credits: augztn (developer) and nightx24 (ideas and concept).
