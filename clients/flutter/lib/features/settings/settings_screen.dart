@@ -1901,6 +1901,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         items: const [
                           DropdownMenuItem(value: 'list', child: Text('List')),
                           DropdownMenuItem(value: 'grid', child: Text('Grid')),
+                          DropdownMenuItem(value: 'flow', child: Text('Flow')),
+                          DropdownMenuItem(value: 'minimal', child: Text('Minimal')),
                         ],
                         onChanged: (value) {
                           if (value != null) _settings.setPlaylistLayoutStyle(value);
