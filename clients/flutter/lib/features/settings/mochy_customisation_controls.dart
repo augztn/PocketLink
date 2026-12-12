@@ -200,15 +200,31 @@ class MochyMiniScreenBlurPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final blur = blurEnabled ? blurStrength.clamp(0.0, 32.0).toDouble() / 3.2 : 0.0;
-    final glass = glassEnabled ? glassStrength.clamp(0.0, 32.0).toDouble() / 4 : 0.0;
+    final progressiveSigma = blurEnabled
+        ? blurStrength.clamp(0.0, 32.0).toDouble()
+        : 0.0;
+    final glassSigma = glassEnabled
+        ? glassStrength.clamp(0.0, 32.0).toDouble()
+        : 0.0;
+    final rimStrength = (glassSigma / 32).clamp(0.0, 1.0);
     final playerSurface = Container(
       margin: const EdgeInsets.all(12),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: glass > 0 ? 0.34 : 0.68),
+        color: Colors.black.withValues(alpha: glassEnabled ? 0.38 : 0.78),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.12 + rimStrength * 0.22),
+          width: 0.8 + rimStrength * 0.5,
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Colors.white.withValues(alpha: 0.08 + rimStrength * 0.08),
+            Colors.white.withValues(alpha: 0.015),
+          ],
+        ),
       ),
       child: const Row(
         children: [
@@ -229,6 +245,7 @@ class MochyMiniScreenBlurPreview extends StatelessWidget {
         ],
       ),
     );
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: Stack(
@@ -243,17 +260,78 @@ class MochyMiniScreenBlurPreview extends StatelessWidget {
               ),
             ),
           ),
-          if (blur > 0)
-            BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-              child: const SizedBox.expand(),
+          // High-frequency shapes make the difference between clear and
+          // frosted material visible; a smooth gradient alone hides blur.
+          Positioned(
+            left: -18,
+            top: -28,
+            child: Container(
+              width: 112,
+              height: 112,
+              decoration: const BoxDecoration(
+                color: Color(0xFFFFD166),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Positioned(
+            right: -12,
+            top: 8,
+            child: Container(
+              width: 94,
+              height: 72,
+              decoration: BoxDecoration(
+                color: const Color(0xFF16D6C5),
+                borderRadius: BorderRadius.circular(22),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 34,
+            bottom: -24,
+            child: Transform.rotate(
+              angle: -0.24,
+              child: Container(
+                width: 128,
+                height: 84,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF476F),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 24,
+            bottom: 8,
+            child: Container(
+              width: 54,
+              height: 54,
+              decoration: const BoxDecoration(
+                color: Color(0xFF073B4C),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          if (progressiveSigma > 0)
+            Positioned.fill(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(
+                  sigmaX: progressiveSigma,
+                  sigmaY: progressiveSigma,
+                ),
+                child: const SizedBox.expand(),
+              ),
             ),
           Center(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: glass > 0
+              child: glassSigma > 0
                   ? BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: glass, sigmaY: glass),
+                      filter: ImageFilter.blur(
+                        sigmaX: glassSigma,
+                        sigmaY: glassSigma,
+                      ),
                       child: playerSurface,
                     )
                   : playerSurface,
@@ -263,8 +341,12 @@ class MochyMiniScreenBlurPreview extends StatelessWidget {
             right: 8,
             bottom: 6,
             child: Text(
-              'Blur ${blurStrength.round()} · Glass ${glassStrength.round()}',
-              style: const TextStyle(color: Colors.white, fontSize: 10, shadows: [Shadow(color: Colors.black87, blurRadius: 4)]),
+              'Blur ${progressiveSigma.round()} · Glass ${glassSigma.round()}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                shadows: [Shadow(color: Colors.black87, blurRadius: 4)],
+              ),
             ),
           ),
         ],
