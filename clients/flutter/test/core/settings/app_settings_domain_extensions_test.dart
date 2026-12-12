@@ -174,6 +174,14 @@ void main() {
     await expectLater(settings.setPlaylistLayoutStyle('tiles'), throwsArgumentError);
   });
 
+  test('unsupported stored playlist layout falls back to List', () async {
+    SharedPreferences.setMockInitialValues({
+      'settings_playlist_layout_style': 'unsupported',
+    });
+    await AppSettings.instance.reloadPreferences();
+    expect(AppSettings.instance.playlistLayoutStyle, 'list');
+  });
+
   test('shared blur strength defaults to 25 and accepts the 0–50 range', () async {
     SharedPreferences.setMockInitialValues({});
     await AppSettings.instance.reloadPreferences();
