@@ -366,10 +366,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   Widget _ambientBackground({bool lyricsMode = false}) {
     final queue = _carouselQueue;
     final index = _carouselIndex;
-    final isMorphing = widget.morphAnimation != null &&
-        widget.morphAnimation!.value < 1.0;
-    // The shared overlay owns the backdrop and moving artwork until the morph settles.
-    if (isMorphing && !lyricsMode) return const SizedBox.expand();
+    // Keep the same cached artwork mesh painted inside the morph and settled screen.
     final width = MediaQuery.sizeOf(context).width;
     return AnimatedBuilder(
       animation: _carouselSettleController,
