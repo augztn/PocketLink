@@ -3700,8 +3700,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 curve: Curves.easeOutCubic,
               ).transform(progress)
             : const Interval(
-                0.36,
-                0.90,
+                0.48,
+                0.94,
                 curve: Curves.easeOutCubic,
               ).transform(progress);
         final useDarkStatusIcons =
