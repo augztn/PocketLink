@@ -2345,7 +2345,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       height: 1.18,
       fontWeight: FontWeight.w700,
     );
-    const artistStyle = TextStyle(
+    final artistStyle = TextStyle(
       color: Colors.white.withValues(alpha: 0.72),
       fontSize: 16,
       height: 1.2,
