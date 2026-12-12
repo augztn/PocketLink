@@ -316,3 +316,22 @@ Physical-device recordings are still required to verify crop continuity, header
 occlusion, glass appearance, and frame pacing.
 
 Credits: augztn (developer) and nightx24 (ideas and concept).
+
+
+## Progressive Now Playing artwork and ambient loading
+
+Now Playing publishes decoded cover bytes to the shared morph as soon as the thumbnail
+or folder cover is available. Palette extraction and ambient-mesh generation then run
+independently: the sampled palette updates the continuous backdrop as soon as it is
+ready, while the softened mesh replaces the palette fallback when decoding completes.
+A mesh decode failure must not clear or hide an already-published cover.
+
+Keep the artwork, palette, and mesh updates guarded by the current track request so a
+late result from the previous queue item cannot overwrite the active track. This
+progressive handoff avoids holding the player on its dark fallback while waiting for
+the full ambient texture, without introducing another player surface or blur layer.
+
+Physical-device recordings must still verify that the lower ambient canvas remains
+artwork-derived during both the opening morph and settled playback.
+
+Credits: augztn (developer) and nightx24 (ideas and concept).
