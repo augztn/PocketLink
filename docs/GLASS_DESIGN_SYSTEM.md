@@ -87,10 +87,10 @@ the existing 0–32 settings range and varies its rim highlight with glass stren
 It is a visual preview, not a benchmark of device rendering performance or a
 downsampled backdrop-quality implementation.
 
-Progressive/header blur and shared glass-surface blur remain separate settings in
-the current implementation because they drive different rendering paths. The preview
-shows both effects independently; it does not imply that the settings have been
-consolidated into one global blur pipeline.
+Progressive/header blur and shared glass-surface blur now share one persisted strength
+control while retaining independent enablement switches. The preview still shows
+the two rendering paths independently; this does not imply a single backdrop capture
+or a shared GPU blur pass.
 
 ## Remaining verification and migration
 
@@ -155,3 +155,21 @@ keys. Reset restores the shared default of 22.
 This unifies blur amount, not blur coverage: Enable Blur Effects and Progressive
 Blur still independently determine which rendering paths are active. Low/High
 remains a coverage profile and is not a downsampled GPU-quality setting.
+
+
+## Imported playlist presentation styles
+
+Discover's imported playlist manager retains the existing List and Grid layouts and
+adds two optional presentations:
+
+- **Flow** uses a prominent collection header followed by rounded shared GlassSurface
+  playlist rows. It keeps play and remove actions available on every playlist.
+- **Minimal** uses a compact numbered list with dividers, reducing card chrome while
+  retaining the same playlist metadata and actions.
+
+The selected style is stored in `settings_playlist_layout_style`. Existing List/Grid
+values are unchanged and remain selectable; unsupported or missing values continue
+to fall back to List. These styles affect only the imported playlist manager, not
+Home or the main Discover feed. Flow uses the centralized glass primitives and
+therefore respects global blur, Element Blur, blur strength, and glass corner-radius
+settings. Minimal intentionally avoids per-row backdrop filters for a lighter layout.
