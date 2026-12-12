@@ -1035,6 +1035,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                                         fallbackColors: palette,
                                         cacheWidth: 640,
                                         fallbackIconSize: 92,
+                                        fallbackAlignment: const Alignment(0, -0.42),
                                         fit: BoxFit.cover,
                                         // The morph clip owns the card edge. An
                                         // internal alpha fade exposed the fallback
