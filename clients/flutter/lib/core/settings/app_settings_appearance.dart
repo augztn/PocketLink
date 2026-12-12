@@ -87,23 +87,22 @@ extension AppSettingsAppearance on AppSettings {
     if (!value.isFinite || value < 0 || value > 32) {
       throw ArgumentError.value(value, 'value', 'Must be between 0 and 32');
     }
-    if ((_blurStrength - value).abs() < 0.01) return;
-    _blurStrength = value;
-    _notifySettingsChanged();
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setDouble(AppSettings._blurStrengthKey, value);
-  }
-
-  Future<void> setGlassBlurStrength(double value) async {
-    if (!value.isFinite || value < 0 || value > 32) {
-      throw ArgumentError.value(value, 'value', 'Must be between 0 and 32');
+    if ((_blurStrength - value).abs() < 0.01 &&
+        (_glassBlurStrength - value).abs() < 0.01) {
+      return;
     }
-    if ((_glassBlurStrength - value).abs() < 0.01) return;
+    _blurStrength = value;
     _glassBlurStrength = value;
     _notifySettingsChanged();
     final preferences = await SharedPreferences.getInstance();
-    await preferences.setDouble(AppSettings._glassBlurStrengthKey, value);
+    await Future.wait([
+      preferences.setDouble(AppSettings._sharedBlurStrengthKey, value),
+      preferences.setDouble(AppSettings._blurStrengthKey, value),
+      preferences.setDouble(AppSettings._glassBlurStrengthKey, value),
+    ]);
   }
+
+  Future<void> setGlassBlurStrength(double value) => setBlurStrength(value);
 
   Future<void> setGlassElementBlurEnabled(bool value) async {
     if (_glassElementBlurEnabled == value) return;
