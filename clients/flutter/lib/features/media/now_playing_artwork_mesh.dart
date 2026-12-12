@@ -245,8 +245,8 @@ class _NowPlayingArtworkMeshPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.black.withValues(alpha: lyricsMode ? 0.12 : 0.06),
-            Colors.black.withValues(alpha: lyricsMode ? 0.38 : 0.30),
+            Colors.black.withValues(alpha: lyricsMode ? 0.12 : 0.035),
+            Colors.black.withValues(alpha: lyricsMode ? 0.38 : 0.18),
           ],
         ).createShader(bounds),
     );
