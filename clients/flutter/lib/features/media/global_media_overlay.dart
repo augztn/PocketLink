@@ -257,12 +257,14 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     _closingNowPlaying = false;
     _openingNowPlaying = true;
     try {
-      // The Now Playing subtree stays mounted offstage while music is
-      // active, so the transition can start on the next vsync without waiting
-      // for an extra layout frame after revealing it.
+      // Render one revealed frame at progress zero before the ticker advances.
+      // The subtree is pre-mounted, but changing Offstage still needs a frame;
+      // starting animateTo immediately would make its first visible frame > 0.
+      if (needsMountFrame) await WidgetsBinding.instance.endOfFrame;
       if (!mounted ||
           transitionGeneration != _morphTransitionGeneration ||
-          !_nowPlayingOpen) {
+          !_nowPlayingOpen ||
+          _closingNowPlaying) {
         return;
       }
       if (MediaQuery.of(context).disableAnimations) {
@@ -286,16 +288,16 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     }
     try {
       final distance = (target - _nowPlayingController.value).abs();
-      final fullDuration = target > _nowPlayingController.value ? 340 : 300;
+      const fullDuration = 340;
       final duration = Duration(
         milliseconds: (fullDuration * distance).round().clamp(90, fullDuration).toInt(),
       );
       await _nowPlayingController.animateTo(
         target,
         duration: duration,
-        curve: target > _nowPlayingController.value
-            ? Curves.easeOutCubic
-            : Curves.easeInOutCubic,
+        // Ease toward the destination on both directions so the last part of
+        // the close settles into the measured pill bounds instead of snapping.
+        curve: Curves.easeOutCubic,
       );
     } on TickerCanceled {
       // A newer pointer gesture or transition now owns the controller.
@@ -966,8 +968,32 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           // Now Playing opens from the dock (+1 mode), the card itself remains
           // the artwork origin because there is no mini-player thumbnail.
           final artworkOriginRect = miniArtworkRect ?? morphRect;
-          final movingArtworkRect =
+          final interpolatedArtworkRect =
               Rect.lerp(artworkOriginRect, heroArtworkRect, curvedT)!;
+          // The thumbnail-to-hero rect lerp makes the cover much narrower
+          // than the morphing pill at mid-progress (the pill starts nearly
+          // full-width while the thumbnail starts at 42dp). Expand its
+          // horizontal edges to the current card bounds during the same
+          // interval in which the mini-player surface fades away. Keep the
+          // measured thumbnail as the true initial origin and preserve the
+          // vertical artwork trajectory.
+          final artworkWidthProgress = miniArtworkRect == null
+              ? curvedT
+              : Curves.easeOutCubic.transform(
+                  (curvedT / 0.28).clamp(0.0, 1.0).toDouble(),
+                );
+          final movingArtworkRect = miniArtworkRect == null
+              ? interpolatedArtworkRect
+              : Rect.fromLTRB(
+                  miniArtworkRect.left +
+                      (morphRect.left - miniArtworkRect.left) *
+                          artworkWidthProgress,
+                  interpolatedArtworkRect.top,
+                  miniArtworkRect.right +
+                      (morphRect.right - miniArtworkRect.right) *
+                          artworkWidthProgress,
+                  interpolatedArtworkRect.bottom,
+                );
           final artworkOriginRadius = miniArtworkRect == null
               ? widget.sourceRadius
               : 12.0;
