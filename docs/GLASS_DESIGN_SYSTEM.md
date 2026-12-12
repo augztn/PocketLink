@@ -142,7 +142,7 @@ stored independently for restoration when the switch is re-enabled.
 
 Appearance exposes one Blur strength slider for both progressive headers and shared
 glass surfaces. Both rendering paths now consume the same persisted sigma value
-(0–32). The former header and glass preference keys remain synchronized for
+(0–50). The former header and glass preference keys remain synchronized for
 backward compatibility, while `settings_shared_blur_strength` is the canonical
 value.
 
