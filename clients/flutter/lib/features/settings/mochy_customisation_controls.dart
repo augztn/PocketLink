@@ -202,6 +202,33 @@ class MochyMiniScreenBlurPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final blur = blurEnabled ? blurStrength.clamp(0.0, 32.0).toDouble() / 3.2 : 0.0;
     final glass = glassEnabled ? glassStrength.clamp(0.0, 32.0).toDouble() / 4 : 0.0;
+    final playerSurface = Container(
+      margin: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: glass > 0 ? 0.34 : 0.68),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.music_note_rounded, color: Colors.white, size: 30),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('PocketLink preview', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                SizedBox(height: 3),
+                Text('Now Playing', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ],
+            ),
+          ),
+          Icon(Icons.play_arrow_rounded, color: Colors.white),
+        ],
+      ),
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: Stack(
@@ -227,60 +254,9 @@ class MochyMiniScreenBlurPreview extends StatelessWidget {
               child: glass > 0
                   ? BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: glass, sigmaY: glass),
-                      child: Container(
-                  margin: const EdgeInsets.all(12),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: glassEnabled ? 0.34 : 0.68),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(Icons.music_note_rounded, color: Colors.white, size: 30),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('PocketLink preview', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                            SizedBox(height: 3),
-                            Text('Now Playing', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.play_arrow_rounded, color: Colors.white),
-                    ],
-                      ),
+                      child: playerSurface,
                     )
-                  : Container(
-                      margin: const EdgeInsets.all(12),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.68),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.music_note_rounded, color: Colors.white, size: 30),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('PocketLink preview', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                                SizedBox(height: 3),
-                                Text('Now Playing', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                              ],
-                            ),
-                          ),
-                          Icon(Icons.play_arrow_rounded, color: Colors.white),
-                        ],
-                      ),
-                    ),
+                  : playerSurface,
             ),
           ),
           Positioned(
