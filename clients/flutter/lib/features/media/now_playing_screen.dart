@@ -3622,47 +3622,48 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           ),
         ),
         Positioned(
-            top: MediaQuery.paddingOf(context).top,
-            left: 0,
-            right: 0,
+          top: MediaQuery.paddingOf(context).top,
+          left: 0,
+          right: 0,
+          child: Opacity(
+            opacity: contentOpacity,
             child: Center(
-              child: Opacity(
-                // The overlay paints the same handle outside its morph clip.
-                // Keep this tap target active, but avoid drawing it twice.
-                opacity: 1,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => unawaited(_showTrackLyrics()),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 5),
-                    child: Container(
-                      width: 40,
-                      height: 4.5,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.55),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => unawaited(_showTrackLyrics()),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 5),
+                  child: Container(
+                    width: 40,
+                    height: 4.5,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(999),
                     ),
                   ),
                 ),
               ),
             ),
           ),
+        ),
         Positioned(
           top: MediaQuery.paddingOf(context).top + 17,
           left: 24,
           right: 24,
           child: IgnorePointer(
-            child: Center(
-              child: Text(
-                'Playing from ${_track.sourceLabel}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.90),
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                  shadows: const [Shadow(color: Colors.black38, blurRadius: 6)],
+            child: Opacity(
+              opacity: contentOpacity,
+              child: Center(
+                child: Text(
+                  'Playing from ${_track.sourceLabel}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.90),
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    shadows: const [Shadow(color: Colors.black38, blurRadius: 6)],
+                  ),
                 ),
               ),
             ),
