@@ -51,6 +51,7 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 - Avoid stacked live BackdropFilters. A nested glass surface should set `enableBlur: false` when an ancestor already blurs the same region.
 - Keep image/video content outside glass fills and filters.
 - Respect platform reduced-motion settings and PocketLink's existing animation enablement.
+- The global Now Playing container morphs from the measured Mini-Player pill or the dock's +1 button. When opened from the Mini-Player, the cover artwork independently interpolates from its measured thumbnail bounds and 12dp thumbnail radius to the edge-to-edge hero artwork; dock-origin opens use the morph card as the artwork origin. Keep the shared artwork rect in overlay coordinates and do not reintroduce whole-screen opacity during the transition.
 - Use ease-in-out transitions without scale pop, bounce, elastic curves, or overshoot.
 - 60/120 FPS is a profiling target, not a guarantee. Validate on physical Android devices at both refresh rates; Flutter widget tests cannot establish frame pacing.
 
