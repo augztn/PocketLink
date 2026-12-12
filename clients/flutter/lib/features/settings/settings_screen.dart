@@ -1014,16 +1014,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _compactVisualSwitch(
                     'Element Blur',
                     _settings.glassElementBlurEnabled,
-                    (enabled) async {
-                      await _settings.setGlassElementBlurEnabled(enabled);
-                      await _settings.setLyricsOptions(
-                        inactiveBlur: enabled
-                            ? (_settings.lyricsInactiveBlur > 0
-                                ? _settings.lyricsInactiveBlur
-                                : 1.7)
-                            : 0,
-                      );
-                    },
+                    _settings.setGlassElementBlurEnabled,
                   ),
                   _compactVisualSwitch('Progressive Blur', _settings.progressiveBlurEnabled, _settings.setProgressiveBlurEnabled),
                   Align(
