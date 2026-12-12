@@ -106,7 +106,7 @@ class FloatingNavigationDock extends StatelessWidget {
             radius: BorderRadius.circular(32),
             refractive: true,
             intensity: 1.0 - dockT,
-            fillOpacity: 0.82,
+            fillOpacity: 0.68,
             child: Padding(
               key: const ValueKey('navigation-dock-tabs-capsule'),
               padding: const EdgeInsets.all(5),
@@ -139,7 +139,7 @@ class FloatingNavigationDock extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: Theme.of(context).brightness ==
                                             Brightness.dark
-                                        ? Colors.white.withValues(alpha: 0.15)
+                                        ? Colors.white.withValues(alpha: 0.10)
                                         : Colors.black.withValues(alpha: 0.08),
                                     borderRadius: BorderRadius.circular(25),
                                   ),
@@ -388,7 +388,7 @@ class _MusicDockButtonState extends State<_MusicDockButton> {
             radius: BorderRadius.circular(32),
             refractive: true,
             intensity: widget.glassIntensity,
-            fillOpacity: 0.82,
+            fillOpacity: 0.68,
             child: Material(
               color: Colors.transparent,
               shape: const CircleBorder(),
