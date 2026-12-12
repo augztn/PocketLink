@@ -103,12 +103,12 @@ abstract final class NowPlayingArtworkMesh {
     for (var y = 0; y < textureSize; y++) {
       final gy = y * (_gridSize - 1) / (textureSize - 1);
       final y0 = gy.floor();
-      final y1 = math.min(y0 + 1, _gridSize - 1);
+      final y1 = math.min(y0 + 1, _gridSize - 1).toInt();
       final fy = gy - y0;
       for (var x = 0; x < textureSize; x++) {
         final gx = x * (_gridSize - 1) / (textureSize - 1);
         final x0 = gx.floor();
-        final x1 = math.min(x0 + 1, _gridSize - 1);
+        final x1 = math.min(x0 + 1, _gridSize - 1).toInt();
         final fx = gx - x0;
         final target = (y * textureSize + x) * 4;
         final a = (y0 * _gridSize + x0) * 4;
