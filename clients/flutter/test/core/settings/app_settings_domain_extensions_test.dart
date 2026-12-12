@@ -155,13 +155,24 @@ void main() {
 
     await settings.setHomeLayoutStyle('compact');
     await settings.setPlaylistLayoutStyle('grid');
+    await settings.setPlaylistLayoutStyle('flow');
 
     final preferences = await SharedPreferences.getInstance();
     expect(preferences.getString('settings_home_layout_style'), 'compact');
-    expect(preferences.getString('settings_playlist_layout_style'), 'grid');
+    expect(preferences.getString('settings_playlist_layout_style'), 'flow');
 
     await settings.reloadPreferences();
     expect(settings.homeLayoutStyle, 'compact');
+    expect(settings.playlistLayoutStyle, 'flow');
+
+    await settings.setPlaylistLayoutStyle('minimal');
+    await settings.reloadPreferences();
+    expect(settings.playlistLayoutStyle, 'minimal');
+    await settings.setPlaylistLayoutStyle('list');
+    await settings.reloadPreferences();
+    expect(settings.playlistLayoutStyle, 'list');
+    await settings.setPlaylistLayoutStyle('grid');
+    await settings.reloadPreferences();
     expect(settings.playlistLayoutStyle, 'grid');
 
     await expectLater(settings.setHomeLayoutStyle('wide'), throwsArgumentError);
