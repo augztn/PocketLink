@@ -310,6 +310,56 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     return pixels;
   }
 
+  Future<void> _publishArtworkProgressively(
+    Uint8List bytes,
+    String trackKey,
+    int request,
+  ) async {
+    if (!mounted || request != _artworkRequest) return;
+
+    // Publish the cover before the more expensive palette/mesh processing.
+    // This keeps the morph from showing its dark fallback while the ambient
+    // texture is still being prepared.
+    final cachedPalette = _artworkPaletteCache[trackKey];
+    setState(() {
+      _artwork = bytes;
+      _artworkKey = trackKey;
+      _artworkPalette = cachedPalette;
+      _artworkMeshImage = null;
+      _artworkMeshKey = null;
+    });
+    widget.onArtworkChanged?.call(bytes);
+    widget.onPaletteChanged?.call(cachedPalette);
+
+    // Palette and mesh extraction are independent; let them run concurrently
+    // so the colour field can appear without waiting for the blurred texture.
+    final paletteFuture = _extractArtworkPalette(bytes, trackKey);
+    final meshPixelsFuture = _loadArtworkMeshPixels(bytes, trackKey);
+    final palette = await paletteFuture;
+    if (!mounted || request != _artworkRequest) return;
+    if (palette != null && palette != _artworkPalette) {
+      setState(() => _artworkPalette = palette);
+      widget.onPaletteChanged?.call(palette);
+    }
+
+    final meshPixels = await meshPixelsFuture;
+    if (!mounted || request != _artworkRequest) return;
+    final meshImage = meshPixels == null
+        ? null
+        : await NowPlayingArtworkMesh.decode(meshPixels);
+    if (!mounted || request != _artworkRequest) {
+      meshImage?.dispose();
+      return;
+    }
+
+    final staleMesh = _artworkMeshImage;
+    setState(() {
+      _artworkMeshImage = meshImage;
+      _artworkMeshKey = trackKey;
+    });
+    _disposeArtworkMeshAfterFrame(staleMesh);
+  }
+
   void _disposeArtworkMeshAfterFrame(ui.Image? image) {
     if (image == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) => image.dispose());
@@ -622,26 +672,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         );
         if (!mounted || request != _artworkRequest) return;
         if (bytes != null && bytes.isNotEmpty) {
-          final palette = await _extractArtworkPalette(bytes, key);
-          final meshPixels = await _loadArtworkMeshPixels(bytes, key);
-          final meshImage = meshPixels == null
-              ? null
-              : await NowPlayingArtworkMesh.decode(meshPixels);
-          if (!mounted || request != _artworkRequest) {
-            meshImage?.dispose();
-            return;
-          }
-          final staleMesh = _artworkMeshImage;
-          setState(() {
-            _artwork = bytes;
-            _artworkKey = key;
-            _artworkPalette = palette;
-            _artworkMeshImage = meshImage;
-            _artworkMeshKey = key;
-          });
-          _disposeArtworkMeshAfterFrame(staleMesh);
-          widget.onArtworkChanged?.call(bytes);
-          widget.onPaletteChanged?.call(_artworkPalette);
+          await _publishArtworkProgressively(bytes, key, request);
           return;
         }
       } catch (_) {
@@ -716,26 +747,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             : await api.downloadStorageFile(_track.volume!, path);
         if (!mounted || request != _artworkRequest) return;
         if (bytes.isNotEmpty) {
-          final palette = await _extractArtworkPalette(bytes, key);
-          final meshPixels = await _loadArtworkMeshPixels(bytes, key);
-          final meshImage = meshPixels == null
-              ? null
-              : await NowPlayingArtworkMesh.decode(meshPixels);
-          if (!mounted || request != _artworkRequest) {
-            meshImage?.dispose();
-            return;
-          }
-          final staleMesh = _artworkMeshImage;
-          setState(() {
-            _artwork = bytes;
-            _artworkKey = key;
-            _artworkPalette = palette;
-            _artworkMeshImage = meshImage;
-            _artworkMeshKey = key;
-          });
-          _disposeArtworkMeshAfterFrame(staleMesh);
-          widget.onArtworkChanged?.call(bytes);
-          widget.onPaletteChanged?.call(_artworkPalette);
+          await _publishArtworkProgressively(bytes, key, request);
           return;
         }
       }
