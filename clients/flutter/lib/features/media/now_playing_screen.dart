@@ -194,16 +194,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   bool get _isFavorite => _favorites.contains(_favoriteId);
 
   String get _outputDeviceLabel {
-    if (_persistent.isPacActive) {
-      return 'PAC · ${_pacOutputFormatLabel()}';
+    final device = _player.state.output.audioDevice.name.trim();
+    final normalized = device.toLowerCase();
+    if (device.isEmpty || normalized == 'auto' || normalized == 'default' || normalized == 'automatic') {
+      return 'This phone';
     }
-    final output = _player.state.output;
-    final driver = output.currentAo.trim();
-    final device = output.audioDevice.name.trim();
-    return [
-      driver.isEmpty ? 'Android output' : driver,
-      if (device.isNotEmpty) device,
-    ].join(' · ');
+    if (normalized.contains('usb')) return 'USB Audio · $device';
+    if (normalized.contains('bluetooth')) return 'Bluetooth · $device';
+    return device;
   }
 
   String get _fileName {
