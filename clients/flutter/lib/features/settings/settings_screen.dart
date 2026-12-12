@@ -999,8 +999,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 glassEnabled: _settings.useLiquidGlass,
               ),
               onReset: () async {
-                await _settings.setBlurStrength(24);
-                await _settings.setGlassBlurStrength(20);
+                await _settings.setBlurStrength(22);
                 await _settings.setProgressiveBlurEnabled(true);
                 await _settings.setUseLiquidGlass(false);
                 await _settings.setGlassElementBlurEnabled(true);
