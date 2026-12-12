@@ -84,8 +84,8 @@ extension AppSettingsAppearance on AppSettings {
   }
 
   Future<void> setBlurStrength(double value) async {
-    if (!value.isFinite || value < 0 || value > 32) {
-      throw ArgumentError.value(value, 'value', 'Must be between 0 and 32');
+    if (!value.isFinite || value < 0 || value > 50) {
+      throw ArgumentError.value(value, 'value', 'Must be between 0 and 50');
     }
     if ((_blurStrength - value).abs() < 0.01 &&
         (_glassBlurStrength - value).abs() < 0.01) {
