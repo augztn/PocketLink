@@ -397,7 +397,8 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       return;
     }
     final height = MediaQuery.sizeOf(context).height;
-    _nowPlayingController.value =        PocketLinkNavigation.updateMorphProgress(
+    _nowPlayingController.value =
+        PocketLinkNavigation.updateMorphProgress(
       current: _nowPlayingController.value,
       dragDelta: delta,
       extent: _morphTravelExtent(fallback: height),
@@ -796,6 +797,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
     widget.animation.addListener(_onMorphAnimationChanged);
     _scheduleArtworkTargetMeasurement();
   }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -970,7 +972,9 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           final artworkOriginRect = miniArtworkRect ?? morphRect;
           final movingArtworkRect =
               Rect.lerp(artworkOriginRect, heroArtworkRect, curvedT)!;
-          final artworkOriginRadius = miniArtworkRect == null ? widget.sourceRadius : 12.0;
+          final artworkOriginRadius = miniArtworkRect == null
+              ? widget.sourceRadius
+              : 12.0;
           final movingArtworkRadius =
               artworkOriginRadius * (1.0 - curvedT);
           return Stack(
