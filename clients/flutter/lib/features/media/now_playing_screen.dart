@@ -672,6 +672,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     try {
     if (_track.localPath == null && (_track.artworkUrl?.isNotEmpty ?? false)) {
       try {
+        // Match Discover's playback prewarm and TrackArtworkView so all
+        // player surfaces resolve the same cached thumbnail bytes.
         final bytes = await DiscoverThumbnailCache.load(
           DiscoverThumbnailCache.urlForSize(_track.artworkUrl!, 640),
         );
