@@ -914,7 +914,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final blur = _pendingBlurStrength ?? _settings.blurStrength;
     final glassBlur = _pendingGlassBlurStrength ?? _settings.glassBlurStrength;
     final speed = _pendingAnimationSpeed ?? _settings.animationSpeed;
-    final inactiveBlur = _pendingLyricsInactiveBlur ?? _settings.lyricsInactiveBlur;
 
     final sections = <Widget>[
        _visualSettingsSection(
@@ -1012,21 +1011,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _compactVisualSwitch('Enable Blur Effects', _settings.useLiquidGlass, _settings.setUseLiquidGlass),
-                  _compactVisualSwitch('Element Blur', _settings.glassElementBlurEnabled, _settings.setGlassElementBlurEnabled),
+                  _compactVisualSwitch(
+                    'Element Blur',
+                    _settings.glassElementBlurEnabled,
+                    (enabled) async {
+                      await _settings.setGlassElementBlurEnabled(enabled);
+                      await _settings.setLyricsOptions(
+                        inactiveBlur: enabled
+                            ? (_settings.lyricsInactiveBlur > 0
+                                ? _settings.lyricsInactiveBlur
+                                : 1.7)
+                            : 0,
+                      );
+                    },
+                  ),
                   _compactVisualSwitch('Progressive Blur', _settings.progressiveBlurEnabled, _settings.setProgressiveBlurEnabled),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Blur quality'),
-                    subtitle: const Text('Low reduces blur coverage on subtle surfaces; High enables every eligible glass tier.'),
-                    trailing: DropdownButton<String>(
-                      value: _settings.glassBlurQuality,
-                      underline: const SizedBox.shrink(),
-                      items: const [
-                        DropdownMenuItem(value: 'low', child: Text('Low')),
-                        DropdownMenuItem(value: 'high', child: Text('High')),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'low', label: Text('Low')),
+                        ButtonSegment(value: 'high', label: Text('High')),
                       ],
-                      onChanged: (value) {
-                        if (value != null) _settings.setGlassBlurQuality(value);
+                      selected: {_settings.glassBlurQuality},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (values) {
+                        if (values.isNotEmpty) {
+                          _settings.setGlassBlurQuality(values.first);
+                        }
                       },
                     ),
                   ),
@@ -1066,23 +1078,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
           ],
-        ),
-      ),
-      _visualSettingsSection(
-        'Lyrics element blur',
-        'lyrics inactive line blur focus soft dot',
-        mochy_controls.MochyCustomisationIsland(
-          title: 'Lyrics element blur',
-          subtitle: 'Softens inactive lyrics lines',
-          height: 132,
-          preview: MochyElementBlurDot(strength: inactiveBlur),
-          controls: _compactVisualSwitch(
-            'Blur inactive lyrics',
-            _settings.lyricsInactiveBlur > 0,
-            (enabled) => _settings.setLyricsOptions(
-              inactiveBlur: enabled ? (_settings.lyricsInactiveBlur > 0 ? _settings.lyricsInactiveBlur : 1.7) : 0,
-            ),
-          ),
         ),
       ),
       _visualSettingsSection(
