@@ -12,7 +12,7 @@ abstract final class NowPlayingArtworkMesh {
   static const int _gridSize = 6;
   static const int _sourceSize = 120;
 
-  static Future<ui.Image?> create(Uint8List encodedArtwork, {int seed = 0}) async {
+  static Future<Uint8List?> extractPixels(Uint8List encodedArtwork, {int seed = 0}) async {
     ui.Codec? codec;
     ui.Image? source;
     try {
@@ -70,22 +70,26 @@ abstract final class NowPlayingArtworkMesh {
       for (var pass = 0; pass < 3; pass++) {
         pixels = _blurPass(_blurPass(pixels, horizontal: true), horizontal: false);
       }
-      final completer = Completer<ui.Image>();
-      ui.decodeImageFromPixels(
-        pixels,
-        textureSize,
-        textureSize,
-        ui.PixelFormat.rgba8888,
-        completer.complete,
-        rowBytes: textureSize * 4,
-      );
-      return await completer.future;
+      return pixels;
     } catch (_) {
       return null;
     } finally {
       source?.dispose();
       codec?.dispose();
     }
+  }
+
+  static Future<ui.Image> decode(Uint8List pixels) {
+    final completer = Completer<ui.Image>();
+    ui.decodeImageFromPixels(
+      pixels,
+      textureSize,
+      textureSize,
+      ui.PixelFormat.rgba8888,
+      completer.complete,
+      rowBytes: textureSize * 4,
+    );
+    return completer.future;
   }
 
   static Uint8List _resample(List<int> grid) {
