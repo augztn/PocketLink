@@ -1349,12 +1349,12 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
           padding: EdgeInsets.fromLTRB(
             18,
             LayoutInsetsScope.of(context).topClearance,
-            compactHome ? 12 : 18,
+            18,
             LayoutInsetsScope.of(context).bottomClearance,
           ),
           children: [
             _buildServerTelemetry(),
-            SizedBox(height: compactHome ? 10 : 18),
+            const SizedBox(height: 18),
             for (final section in appSettings.homeSectionOrder)
               if (sectionBuilders.containsKey(section)) sectionBuilders[section]!(),
           ],
