@@ -386,9 +386,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               palette: _trackPalette,
               opacity: 1,
               lyricsMode: lyricsMode,
-              artworkMesh: !isMorphing && _artworkMeshKey == _trackKey
-                  ? _artworkMeshImage
-                  : null,
+              artworkMesh: _artworkMeshKey == _trackKey ? _artworkMeshImage : null,
             ),
             if (hasPrevious && towardPrevious > 0)
               _ambientTrackLayer(
@@ -1834,14 +1832,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                           ),
                         ),
                         Positioned(
-                          top: 8,
+                          top: 10,
                           child: Text(
                             '”',
                             style: TextStyle(
                               color: Colors.white.withValues(
                                 alpha: lyricsActive ? 1 : 0.88,
                               ),
-                              fontSize: 17,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
                               height: 1,
                             ),
@@ -1875,7 +1873,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         ),
       );
 
-  IconData _audioOutputIcon(AudioOutputStatus? status) {
+  IconData? _audioOutputIcon(AudioOutputStatus? status) {
     final route = status?.route?.toLowerCase() ?? '';
     final device = (status?.deviceName ??
             _player.state.output.audioDevice.name)
@@ -1893,7 +1891,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         device.contains('headphone')) {
       return Icons.headphones_rounded;
     }
-    return Icons.surround_sound_rounded;
+    return null;
   }
 
   Widget _audioOutputUtilityButton() =>
@@ -1903,11 +1901,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           stream: AudioOutputStatus.changes,
           initialData: initial.data,
           builder: (context, snapshot) => _utilityButton(
-            icon: Icon(
-              _audioOutputIcon(snapshot.data),
-              size: 23,
-              color: Colors.white.withValues(alpha: 0.82),
-            ),
+            icon: _audioOutputIcon(snapshot.data) case final icon?
+                ? Icon(
+                    icon,
+                    size: 23,
+                    color: Colors.white.withValues(alpha: 0.82),
+                  )
+                : _ConcentricOutputIcon(
+                    color: Colors.white.withValues(alpha: 0.82),
+                  ),
             label: 'Audio Output',
             onTap: _showAudioOutput,
           ),
