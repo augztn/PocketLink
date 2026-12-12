@@ -31,6 +31,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
     this.surfaceIntensity = 1.0,
     this.opacity = 1.0,
     this.enableSurfaceBlur = true,
+    this.artworkOpacity = 1.0,
     this.artworkBytes,
     this.artworkKey,
     this.titleKey,
@@ -61,6 +62,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
   final double surfaceIntensity;
   final double opacity;
   final bool enableSurfaceBlur;
+  final double artworkOpacity;
   final Uint8List? artworkBytes;
   final Key? artworkKey;
   final Key? titleKey;
@@ -142,12 +144,15 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              child: TrackArtworkView(
-                                bytes: artworkBytes,
-                                artworkUrl: item.artworkUrl,
-                                fallbackColors: artworkPalette,
-                                fallbackIconSize: 19,
-                                borderRadius: BorderRadius.circular(14),
+                              child: Opacity(
+                                opacity: artworkOpacity.clamp(0.0, 1.0).toDouble(),
+                                child: TrackArtworkView(
+                                  bytes: artworkBytes,
+                                  artworkUrl: item.artworkUrl,
+                                  fallbackColors: artworkPalette,
+                                  fallbackIconSize: 19,
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
                               ),
                             ),
                             const SizedBox(width: 8),
