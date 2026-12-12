@@ -34,7 +34,7 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 
 - Home presentation is independently selectable as Standard or Compact. Compact changes dashboard density and horizontal gutters; it preserves the user's existing section visibility and custom order.
 - Imported playlist presentation is independently selectable as List or Grid. The selected layout changes the actual playlist manager, not only its preview. Playlist records remain server-backed and the layout preference remains local to the app.
-- Now Playing retains its existing independent PocketLink, Poster, and Lyrics styles.
+- Now Playing retains its existing independent PocketLink, Poster, and Lyrics styles. Style changes are applied live while the player is open; Lyrics style opens the existing synced-lyrics presentation, while PocketLink and Poster select their respective player layouts.
 - These presentation choices do not alter the shared glass material, global blur enablement, progressive header blur, or blur intensity.
 
 ## Blur controls and rendering profiles
