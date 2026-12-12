@@ -1770,7 +1770,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             Expanded(
               child: Center(
                 child: _utilityButton(
-                  icon: Icons.lyrics_rounded,
+                  icon: Icons.chat_bubble_outline_rounded,
                   label: 'Lyrics',
                   selected: lyricsActive,
                   onTap: () => unawaited(_showTrackLyrics()),
@@ -1780,7 +1780,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             Expanded(
               child: Center(
                 child: _utilityButton(
-                  icon: Icons.cast_rounded,
+                  icon: Icons.graphic_eq_rounded,
                   label: 'Audio Output',
                   onTap: _showAudioOutput,
                 ),
@@ -1814,15 +1814,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: selected ? Colors.white : Colors.transparent,
-              borderRadius: BorderRadius.circular(10),
+          SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: Icon(
+                icon,
+                size: 23,
+                color: Colors.white.withValues(alpha: selected ? 1 : 0.82),
+              ),
             ),
-            alignment: Alignment.center,
-            child: Icon(icon, size: 22, color: selected ? Colors.black : Colors.white),
           ),
         ]),
         ),
@@ -2201,25 +2202,31 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               folderName: item.path.contains('/') ? item.path.split('/').elementAt(item.path.split('/').length - 2) : 'Music',
               path: item.path,
             );
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          TrackArtworkView(
-            bytes: current && _artworkKey == _trackKey ? _artwork : null,
-            artworkUrl: item.artworkUrl,
-            fallbackColors: palette,
-            fallbackIconSize: 92,
-            cacheWidth: 640,
-            fallbackAlignment: const Alignment(0, -0.42),
-            fit: BoxFit.cover,
-          ),
-          if (current && _artworkLoading)
-            Positioned.fill(
-              child: PocketLinkSkeleton(
-                child: ColoredBox(color: Colors.white.withValues(alpha: 0.12)),
+      return Align(
+        alignment: Alignment.topCenter,
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              TrackArtworkView(
+                bytes: current && _artworkKey == _trackKey ? _artwork : null,
+                artworkUrl: item.artworkUrl,
+                fallbackColors: palette,
+                fallbackIconSize: 92,
+                cacheWidth: 640,
+                fallbackAlignment: const Alignment(0, -0.42),
+                fit: BoxFit.cover,
               ),
-            ),
-        ],
+              if (current && _artworkLoading)
+                Positioned.fill(
+                  child: PocketLinkSkeleton(
+                    child: ColoredBox(color: Colors.white.withValues(alpha: 0.12)),
+                  ),
+                ),
+            ],
+          ),
+        ),
       );
     }
 
@@ -2418,14 +2425,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               ),
             ),
           ),
-          const SizedBox(width: 10),
-          _roundAction(
-            icon: _isFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-            tooltip: _isFavorite ? 'Remove favorite' : 'Favorite',
-            foreground: _isFavorite ? const Color(0xFFFFD66B) : Colors.white,
-            onTap: () => unawaited(_toggleFavorite()), contentOpacity: contentOpacity,
-          ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 14),
           _moreMenuButton(contentOpacity: contentOpacity),
         ],
       ),
@@ -2476,10 +2476,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       ),
                     ),
                   ),
-                  if (preview.isNotEmpty) ...[
-                    const SizedBox(width: 6),
-                    const Icon(Icons.chevron_right_rounded, color: Colors.white54, size: 16),
-                  ],
+
                 ]),
               ),
             ),
