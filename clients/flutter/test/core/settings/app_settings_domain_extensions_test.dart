@@ -87,19 +87,28 @@ void main() {
     );
   });
 
-  test('Liquid Glass defaults off and preference persists', () async {
+  test('Liquid Glass defaults on and explicit preference persists', () async {
     final settings = AppSettings.instance;
-    expect(settings.useLiquidGlass, isFalse);
-
-    await settings.setUseLiquidGlass(true);
-
-    final preferences = await SharedPreferences.getInstance();
     expect(settings.useLiquidGlass, isTrue);
-    expect(preferences.getBool('settings_use_liquid_glass'), isTrue);
 
     await settings.setUseLiquidGlass(false);
+
+    final preferences = await SharedPreferences.getInstance();
     expect(settings.useLiquidGlass, isFalse);
     expect(preferences.getBool('settings_use_liquid_glass'), isFalse);
+
+    await settings.setUseLiquidGlass(true);
+    expect(settings.useLiquidGlass, isTrue);
+    expect(preferences.getBool('settings_use_liquid_glass'), isTrue);
+  });
+
+
+  test('explicitly disabled Liquid Glass remains disabled after reload', () async {
+    SharedPreferences.setMockInitialValues({
+      'settings_use_liquid_glass': false,
+    });
+    await AppSettings.instance.reloadPreferences();
+    expect(AppSettings.instance.useLiquidGlass, isFalse);
   });
 
   test('customisation motion, blur and lyrics effects persist and validate', () async {
