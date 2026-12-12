@@ -292,3 +292,27 @@ The global mini-player morph and settled Now Playing screen consume the same art
 The morph shell owns the only moving artwork layer for intermediate frames. The in-screen artwork stays hidden until the final settled frame, when the moving image is removed and the measured full-width screen artwork is shown. This atomic handoff prevents offset double-exposure on open and close. The clip continues to interpolate from the measured mini-player thumbnail bounds to the full-width artwork target.
 
 Credits: augztn (development) and nightx24 (concept and ideas).
+
+
+## Now Playing morph geometry and artwork crop correction
+
+The expanded player subtree remains at its final viewport scale throughout the shared
+container morph. Do not add a second scale animation to the full-screen player while
+the outer sheet and shared artwork are already interpolating; the target rectangle is
+measured directly in overlay coordinates.
+
+The default Artwork player's shared-artwork target key is attached to the actual
+square cover bounds, centered horizontally when the available viewport is wider than
+the cover. It must not measure the full-width hero slot as if that slot were the image.
+The moving shared artwork and the settled cover also use the same fallback alignment
+(Alignment(0, -0.42)) so a missing/late decoded byte buffer does not change the crop
+at the handoff. Preserve identical BoxFit, cache sizing, and source bytes across both
+render paths.
+
+This correction removes an unnecessary full-screen scale compensation and aligns the
+measured destination with the actual cover. It does not replace the global overlay,
+shared animation controller, artwork handoff, navigation, or player lifecycle.
+Physical-device recordings are still required to verify crop continuity, header
+occlusion, glass appearance, and frame pacing.
+
+Credits: augztn (developer) and nightx24 (ideas and concept).
