@@ -7,6 +7,29 @@ import '../theme/glass_theme.dart';
 
 enum GlassTier { subtle, standard, elevated, active }
 
+/// Shared policy for every live smoked-glass backdrop.
+/// Keep feature-specific image/lyrics blur separate from this surface policy.
+bool shouldUseGlassBlur(
+  BuildContext context, {
+  GlassTier tier = GlassTier.standard,
+  bool enableBlur = true,
+  double expandProgress = 1.0,
+}) {
+  final settings = AppSettings.instance;
+  final glass = GlassTheme.of(context);
+  final qualityAllowsTier =
+      settings.glassBlurQuality == 'high' || tier != GlassTier.subtle;
+  return enableBlur &&
+      settings.useLiquidGlass &&
+      settings.glassElementBlurEnabled &&
+      qualityAllowsTier &&
+      glass.blurEnabled &&
+      settings.glassBlurStrength > 0 &&
+      glass.blurSigma > 0 &&
+      expandProgress.isFinite &&
+      !(expandProgress > 0 && expandProgress < 1);
+}
+
 /// The shared smoked-glass surface. Blur is opt-in per surface and is always
 /// removed when disabled or set to zero in Appearance settings.
 class GlassSurface extends StatelessWidget {
@@ -60,17 +83,12 @@ class GlassSurface extends StatelessWidget {
           GlassTier.elevated => glass.elevatedFill,
           GlassTier.active => glass.activeFill,
         };
-        final qualityAllowsTier =
-            settings.glassBlurQuality == 'high' || tier != GlassTier.subtle;
-        final useBlur = enableBlur &&
-            settings.useLiquidGlass &&
-            settings.glassElementBlurEnabled &&
-            qualityAllowsTier &&
-            glass.blurEnabled &&
-            settings.glassBlurStrength > 0 &&
-            glass.blurSigma > 0 &&
-            expandProgress.isFinite &&
-            !(expandProgress > 0 && expandProgress < 1);
+        final useBlur = shouldUseGlassBlur(
+          context,
+          tier: tier,
+          enableBlur: enableBlur,
+          expandProgress: expandProgress,
+        );
         final effectiveAlpha = (fillOpacity ?? fill.a) * intensity.clamp(0.0, 1.0);
         final content = DecoratedBox(
           decoration: BoxDecoration(
