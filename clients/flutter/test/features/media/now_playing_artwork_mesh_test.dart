@@ -30,7 +30,7 @@ void main() {
         encoded.offsetInBytes,
         encoded.lengthInBytes,
       ),
-      seed: 17,
+      seed: 0,
     );
 
     expect(pixels, isNotNull);
