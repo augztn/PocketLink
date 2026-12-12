@@ -485,6 +485,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                       surfaceIntensity: 1.0,
                       opacity: 1.0,
                       enableSurfaceBlur: false,
+                      artworkOpacity: 0,
                       onOpen: _openNowPlaying,
                       onDismiss: player.dismissMiniPlayer,
                       onExpandDragStart: _onMiniPlayerDragStart,
@@ -950,53 +951,30 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
             Color.lerp(palette[2], palette[1], 0.24)!,
             Color.lerp(palette[2], palette[1], 0.38)!,
           ];
-          final expandedArtHeight = (_heroArtworkRect?.height ??
-                  media.size.height * 0.56)
-              .clamp(1.0, media.size.height)
-              .toDouble();
-          // Stretch directly toward the edge-to-edge hero bounds. Do not use
-          // the centered square artwork-card measurement as the morph target.
-          final heroArtworkRect = Rect.fromLTWH(
-            0,
-            0,
-            media.size.width,
-            expandedArtHeight,
-          );
-          // Continue the shared-element transition from the actual mini-player
-          // thumbnail when it is the source. The measured rect is in overlay
-          // coordinates, matching the full-screen hero target below. When
-          // Now Playing opens from the dock (+1 mode), the card itself remains
-          // the artwork origin because there is no mini-player thumbnail.
-          final artworkOriginRect = miniArtworkRect ?? morphRect;
-          final interpolatedArtworkRect =
+          // Use the actual expanded artwork bounds as the destination. Forcing
+          // the measured hero into a full-width rectangle changes its crop at
+          // the end of the shared-image handoff.
+          final heroArtworkRect = _heroArtworkRect ??
+              Rect.fromLTWH(
+                0,
+                0,
+                media.size.width,
+                media.size.height * 0.56,
+              );
+          // The mini-player thumbnail is the measured origin. The +1 dock
+          // launch has no thumbnail, so begin with a small centered square
+          // inside the measured dock button instead of stretching the whole
+          // dock surface into artwork.
+          final artworkOriginRect = miniArtworkRect ??
+              Rect.fromCenter(
+                center: originRect.center,
+                width: 28,
+                height: 28,
+              );
+          final movingArtworkRect =
               Rect.lerp(artworkOriginRect, heroArtworkRect, curvedT)!;
-          // The thumbnail-to-hero rect lerp makes the cover much narrower
-          // than the morphing pill at mid-progress (the pill starts nearly
-          // full-width while the thumbnail starts at 42dp). Expand its
-          // horizontal edges to the current card bounds during the same
-          // interval in which the mini-player surface fades away. Keep the
-          // measured thumbnail as the true initial origin and preserve the
-          // vertical artwork trajectory.
-          final artworkWidthProgress = miniArtworkRect == null
-              ? curvedT
-              : Curves.easeOutCubic.transform(
-                  (curvedT / 0.28).clamp(0.0, 1.0).toDouble(),
-                );
-          final movingArtworkRect = miniArtworkRect == null
-              ? interpolatedArtworkRect
-              : Rect.fromLTRB(
-                  miniArtworkRect.left +
-                      (morphRect.left - miniArtworkRect.left) *
-                          artworkWidthProgress,
-                  interpolatedArtworkRect.top,
-                  miniArtworkRect.right +
-                      (morphRect.right - miniArtworkRect.right) *
-                          artworkWidthProgress,
-                  interpolatedArtworkRect.bottom,
-                );
-          final artworkOriginRadius = miniArtworkRect == null
-              ? widget.sourceRadius
-              : 12.0;
+          final artworkOriginRadius =
+              miniArtworkRect == null ? 14.0 : 12.0;
           final movingArtworkRadius =
               artworkOriginRadius * (1.0 - curvedT);
           return Stack(
@@ -1138,6 +1116,7 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
     required this.surfaceIntensity,
     required this.opacity,
     this.enableSurfaceBlur = true,
+    this.artworkOpacity = 1.0,
     required this.onOpen,
     required this.onDismiss,
     required this.onExpandDragStart,
@@ -1154,6 +1133,7 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
   final double surfaceIntensity;
   final double opacity;
   final bool enableSurfaceBlur;
+  final double artworkOpacity;
   final VoidCallback onOpen;
   final VoidCallback onDismiss;
   final VoidCallback onExpandDragStart;
@@ -1199,6 +1179,7 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
               compact: compact,
               surfaceIntensity: surfaceIntensity,
               enableSurfaceBlur: enableSurfaceBlur,
+              artworkOpacity: artworkOpacity,
               artworkBytes: artwork,
               artworkKey: PocketLinkNavigation.miniArtworkKey,
               titleKey: PocketLinkNavigation.miniPlayerTitleKey,
