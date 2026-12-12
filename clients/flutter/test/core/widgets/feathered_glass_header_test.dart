@@ -36,7 +36,7 @@ void main() {
     final blur = tester.widget<shader_blur.ProgressiveBlur>(
       find.byType(shader_blur.ProgressiveBlur),
     );
-    expect(blur.sigmaStart, 72);
+    expect(blur.sigmaStart, 75);
     expect(blur.sigmaEnd, 0);
   });
 
@@ -136,13 +136,13 @@ void main() {
     final blurFinder = find.byType(ProgressiveBlur);
     expect(blurFinder, findsOneWidget);
     final blur = tester.widget<ProgressiveBlur>(blurFinder);
-    expect(blur.maxSigma, 24);
+    expect(blur.maxSigma, 25);
     expect(blur.endSigma, 0);
 
     final shader = tester.widget<shader_blur.ProgressiveBlur>(
       find.byType(shader_blur.ProgressiveBlur),
     );
-    expect(shader.sigmaStart, 72);
+    expect(shader.sigmaStart, 75);
     expect(shader.sigmaEnd, 0);
     // The AppBar clips the decorative header to the status bar + toolbar;
     // the 112dp tail remains a layout measurement only, not a painted shelf.
