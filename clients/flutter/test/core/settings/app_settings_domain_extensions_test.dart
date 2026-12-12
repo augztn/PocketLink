@@ -119,6 +119,7 @@ void main() {
     expect(settings.pageTransitionsEnabled, isFalse);
     expect(settings.lyricsAnimationsEnabled, isFalse);
     expect(settings.glassBlurStrength, 12);
+    expect(settings.blurStrength, 12);
     expect(settings.lyricsGlow, isTrue);
     expect(settings.lyricsBloom, isTrue);
     expect(settings.lyricsSoftLight, isTrue);
@@ -126,6 +127,8 @@ void main() {
     expect(preferences.getBool('settings_page_transitions_enabled'), isFalse);
     expect(preferences.getBool('settings_lyrics_animations_enabled'), isFalse);
     expect(preferences.getDouble('settings_glass_blur_strength'), 12);
+    expect(preferences.getDouble('settings_blur_strength'), 12);
+    expect(preferences.getDouble('settings_shared_blur_strength'), 12);
     expect(preferences.getBool('settings_lyrics_glow'), isTrue);
     expect(preferences.getBool('settings_lyrics_bloom'), isTrue);
     expect(preferences.getBool('settings_lyrics_soft_light'), isTrue);
@@ -135,6 +138,7 @@ void main() {
     expect(settings.pageTransitionsEnabled, isFalse);
     expect(settings.lyricsAnimationsEnabled, isFalse);
     expect(settings.glassBlurStrength, 12);
+    expect(settings.blurStrength, 12);
     expect(settings.lyricsGlow, isTrue);
     expect(settings.lyricsBloom, isTrue);
     expect(settings.lyricsSoftLight, isTrue);
@@ -162,6 +166,23 @@ void main() {
 
     await expectLater(settings.setHomeLayoutStyle('wide'), throwsArgumentError);
     await expectLater(settings.setPlaylistLayoutStyle('tiles'), throwsArgumentError);
+  });
+
+  test('legacy blur strengths migrate to one shared value', () async {
+    SharedPreferences.setMockInitialValues({
+      'settings_blur_strength': 28.0,
+      'settings_glass_blur_strength': 16.0,
+    });
+    await AppSettings.instance.reloadPreferences();
+
+    final settings = AppSettings.instance;
+    expect(settings.blurStrength, 22);
+    expect(settings.glassBlurStrength, 22);
+
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getDouble('settings_shared_blur_strength'), 22);
+    expect(preferences.getDouble('settings_blur_strength'), 22);
+    expect(preferences.getDouble('settings_glass_blur_strength'), 22);
   });
 
   test('glass element blur and quality profile persist and validate', () async {
