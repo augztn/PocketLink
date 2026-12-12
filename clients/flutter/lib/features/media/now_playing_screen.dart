@@ -344,9 +344,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
     final meshPixels = await meshPixelsFuture;
     if (!mounted || request != _artworkRequest) return;
-    final meshImage = meshPixels == null
-        ? null
-        : await NowPlayingArtworkMesh.decode(meshPixels);
+    ui.Image? meshImage;
+    if (meshPixels != null) {
+      try {
+        meshImage = await NowPlayingArtworkMesh.decode(meshPixels);
+      } catch (_) {
+        // A failed ambient texture must not discard the already-published cover.
+      }
+    }
     if (!mounted || request != _artworkRequest) {
       meshImage?.dispose();
       return;
