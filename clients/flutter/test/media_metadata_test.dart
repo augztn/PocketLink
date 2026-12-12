@@ -9,6 +9,7 @@ void main() {
         'Rito Riba & Siddhant kaushal',
       );
       expect(cleanMediaArtist('Artist • 2.4K views'), 'Artist');
+      expect(cleanMediaArtist('Artist • 2024'), 'Artist • 2024');
       expect(cleanMediaArtist('Artist'), 'Artist');
     });
 
