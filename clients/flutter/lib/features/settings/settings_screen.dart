@@ -58,7 +58,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _importingSettings = false;
   double? _pendingAnimationSpeed;
   double? _pendingBlurStrength;
-  double? _pendingGlassBlurStrength;
   double? _pendingLyricsInactiveBlur;
   double? _pendingThumbnailCornerRadius;
   double? _pendingGlassCornerRadiusScale;
@@ -912,7 +911,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final radius = _pendingThumbnailCornerRadius ?? _settings.thumbnailCornerRadius;
     final glassRadiusScale = _pendingGlassCornerRadiusScale ?? _settings.glassCornerRadiusScale;
     final blur = _pendingBlurStrength ?? _settings.blurStrength;
-    final glassBlur = _pendingGlassBlurStrength ?? _settings.glassBlurStrength;
+    final glassBlur = blur;
     final speed = _pendingAnimationSpeed ?? _settings.animationSpeed;
 
     final sections = <Widget>[
@@ -1037,7 +1036,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
             _visualSliderGroup(
-              title: 'Header blur strength',
+              title: 'Blur strength',
               valueLabel: '${blur.round()}',
               value: blur,
               min: 0,
@@ -1045,27 +1044,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               divisions: 32,
               startLabel: 'Off',
               endLabel: 'Strong',
-              enabled: _settings.progressiveBlurEnabled,
               onChanged: (value) => setState(() => _pendingBlurStrength = value),
               onChangeEnd: (value) async {
                 setState(() => _pendingBlurStrength = null);
                 await _settings.setBlurStrength(value);
-              },
-            ),
-            _visualSliderGroup(
-              title: 'Glass surface blur',
-              valueLabel: '${glassBlur.round()}',
-              value: glassBlur,
-              min: 0,
-              max: 32,
-              divisions: 32,
-              startLabel: 'Clear',
-              endLabel: 'Frosted',
-              enabled: _settings.useLiquidGlass,
-              onChanged: (value) => setState(() => _pendingGlassBlurStrength = value),
-              onChangeEnd: (value) async {
-                setState(() => _pendingGlassBlurStrength = null);
-                await _settings.setGlassBlurStrength(value);
               },
             ),
           ],
