@@ -89,7 +89,7 @@ extension AppSettingsNavigation on AppSettings {
   }
 
   Future<void> setPlaylistLayoutStyle(String value) async {
-    if (!const {'list', 'grid'}.contains(value)) {
+    if (!const {'list', 'grid', 'flow', 'minimal'}.contains(value)) {
       throw ArgumentError.value(value, 'value', 'Unsupported playlist layout style');
     }
     if (_playlistLayoutStyle == value) return;
