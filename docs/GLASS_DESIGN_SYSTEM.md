@@ -173,3 +173,23 @@ to fall back to List. These styles affect only the imported playlist manager, no
 Home or the main Discover feed. Flow uses the centralized glass primitives and
 therefore respects global blur, Element Blur, blur strength, and glass corner-radius
 settings. Minimal intentionally avoids per-row backdrop filters for a lighter layout.
+
+## Now Playing morph pacing and artwork width
+
+The global morph remains a single-controller, measured-geometry transition. When opening from
+the Mini-Player, the shared cover begins at the measured 42dp thumbnail bounds. Its horizontal
+edges expand toward the current morph-card bounds over the same 0.28 progress interval in which
+the reparented Mini-Player surface fades out; its vertical trajectory continues toward the
+measured full-width hero target. This avoids a narrow left-side cover and exposed ambient strip
+while preserving the real thumbnail origin. Dock-origin transitions continue to interpolate
+directly from the morph card.
+
+Programmatic opening renders the newly revealed overlay once at progress zero before starting
+the controller. This preserves the first visible pill frame instead of advancing the animation
+before the Offstage state has been presented. Open and close use a 340ms ease-out trajectory
+(full-distance; partial transitions scale duration with remaining distance) so the final close
+decelerates into the measured source bounds. Drag-driven progress remains linear and finger-led.
+
+The artwork remains clipped by the opaque morph card; the separate outer scrim and reparented
+Mini-Player handoff are unchanged. Flutter CI validates code and tests, but physical-device
+frame pacing and repeated open/close behavior still require Android profiling.
