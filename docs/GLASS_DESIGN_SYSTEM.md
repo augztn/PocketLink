@@ -83,7 +83,7 @@ A source audit is not a performance measurement. Physical Android profiling is s
 The Blur & Glass preview uses high-contrast geometric shapes behind its sample player
 surface so changes to progressive blur and glass-surface blur are perceptible while
 adjusting the controls. The preview applies the selected sigma values directly within
-the existing 0–32 settings range and varies its rim highlight with glass strength.
+the shared 0–50 settings range and varies its rim highlight with glass strength.
 It is a visual preview, not a benchmark of device rendering performance or a
 downsampled backdrop-quality implementation.
 
@@ -150,7 +150,7 @@ On first load after this change, existing header and glass values are validated,
 averaged, and migrated to the shared value; this avoids silently privileging one
 of two previously independent controls. The initial defaults therefore migrate
 from 24 and 20 to 22. Subsequent changes write the canonical value and both legacy
-keys. Reset restores the shared default of 22.
+keys. Reset restores the new-install shared default of 25. Existing legacy values of 24 and 20 migrate to 22; that migration value is preserved for those existing installations.
 
 This unifies blur amount, not blur coverage: Enable Blur Effects and Progressive
 Blur still independently determine which rendering paths are active. Low/High
