@@ -3050,44 +3050,39 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   /// One persistent lower chrome instance shared by Artwork and Lyrics modes.
   /// The frosted panel is the only blur surface behind the lower controls;
   /// individual transport and utility controls remain unfiltered.
-  Widget _playerChrome({
-    required double contentOpacity,
-    required bool isMorphing,
-  }) {
+  Widget _playerChrome({required double contentOpacity}) {
     if (contentOpacity <= 0.001) return const SizedBox.shrink();
-    return GlassSurface(
-      tier: GlassTier.elevated,
-      radius: const BorderRadius.vertical(top: Radius.circular(28)),
-      fillOpacity: 0.68 * contentOpacity,
-      enableBlur: !isMorphing,
-      expandProgress: isMorphing ? 0.5 : 1.0,
-      child: Opacity(
-        opacity: contentOpacity.clamp(0.0, 1.0).toDouble(),
-        child: Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 12),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: _timeline(),
+    return Opacity(
+      opacity: contentOpacity.clamp(0.0, 1.0).toDouble(),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: _timeline(),
+          ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            child: _transport(),
+          ),
+          const SizedBox(height: 12),
+          _volumeControl(),
+          const SizedBox(height: 12),
+          _bottomUtilities(lyricsActive: _lyricsController.value > 0.5),
+          const SizedBox(height: 4),
+          Text(
+            _outputDeviceLabel,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.68),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 0.1,
             ),
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: _transport(),
-            ),
-            const SizedBox(height: 24),
-            _volumeControl(),
-            const SizedBox(height: 20),
-            _bottomUtilities(lyricsActive: _lyricsController.value > 0.5),
-            const SizedBox(height: 14),
-            Text(
-              _outputDeviceLabel,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white54, fontSize: 11),
-            ),
-          ]),
-        ),
+          ),
+        ]),
       ),
     );
   }
