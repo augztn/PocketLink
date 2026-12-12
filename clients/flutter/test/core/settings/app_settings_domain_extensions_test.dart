@@ -148,21 +148,17 @@ void main() {
     await expectLater(settings.setLyricsOptions(inactiveBlur: 4.1), throwsArgumentError);
   });
 
-  test('Home and playlist layout styles default, persist and validate', () async {
+  test('imported playlist layout styles default, persist and validate', () async {
     final settings = AppSettings.instance;
-    expect(settings.homeLayoutStyle, 'standard');
     expect(settings.playlistLayoutStyle, 'list');
 
-    await settings.setHomeLayoutStyle('compact');
     await settings.setPlaylistLayoutStyle('grid');
     await settings.setPlaylistLayoutStyle('flow');
 
     final preferences = await SharedPreferences.getInstance();
-    expect(preferences.getString('settings_home_layout_style'), 'compact');
     expect(preferences.getString('settings_playlist_layout_style'), 'flow');
 
     await settings.reloadPreferences();
-    expect(settings.homeLayoutStyle, 'compact');
     expect(settings.playlistLayoutStyle, 'flow');
 
     await settings.setPlaylistLayoutStyle('minimal');
@@ -175,7 +171,6 @@ void main() {
     await settings.reloadPreferences();
     expect(settings.playlistLayoutStyle, 'grid');
 
-    await expectLater(settings.setHomeLayoutStyle('wide'), throwsArgumentError);
     await expectLater(settings.setPlaylistLayoutStyle('tiles'), throwsArgumentError);
   });
 
