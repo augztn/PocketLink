@@ -81,7 +81,7 @@ class NowPlayingScreen extends StatefulWidget {
 
 class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProviderStateMixin {
   static const _secureStorage = FlutterSecureStorage();
-  static const double _playerChromeHeight = 292;
+  static const double _playerChromeHeight = 332;
 
   late final PersistentAudioPlayer _persistent;
   late final mpv.PlayerApi _player;
@@ -3661,8 +3661,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 0.94,
                 curve: Curves.easeOutCubic,
               ).transform(progress);
-        final useDarkStatusIcons =
-            progress > 0.85 && _trackPalette.first.computeLuminance() > 0.5;
+        const useDarkStatusIcons = false;
         // The morph animation object remains attached for the route's entire
         // lifetime. Only use the clipped morph artwork while the controller is
         // actually between its collapsed and fully expanded states.
@@ -3808,10 +3807,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                           opacity: contentOpacity,
                           child: _posterPlayerChrome(),
                         )
-                      : _playerChrome(
-                          contentOpacity: contentOpacity,
-                          isMorphing: progress < 0.999,
-                        ),
+                      : _playerChrome(contentOpacity: contentOpacity),
                 ),
               ),
               if (_audioOutputPanelOpen) _audioOutputPanel(),
