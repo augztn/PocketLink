@@ -3693,6 +3693,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       animation: Listenable.merge(listenables),
       builder: (context, _) {
         final progress = animation?.value ?? 1.0;
+        // Keep a short neutral handoff after the mini controls disappear;
+        // expanded metadata and transport controls enter only once the sheet
+        // is large enough to avoid a second row of controls in the pill.
         final contentOpacity = animation == null
             ? const Interval(
                 0.22,
