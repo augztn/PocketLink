@@ -29,9 +29,9 @@ abstract final class NowPlayingArtworkMesh {
       final counts = List<int>.filled(_gridSize * _gridSize, 0);
       for (var y = 0; y < source.height; y++) {
         final row = ((_gridSize - 1 - y) * _gridSize ~/ source.height)
-            .clamp(0, _gridSize - 1);
+            .clamp(0, _gridSize - 1).toInt();
         for (var x = 0; x < source.width; x++) {
-          final column = (x * _gridSize ~/ source.width).clamp(0, _gridSize - 1);
+          final column = (x * _gridSize ~/ source.width).clamp(0, _gridSize - 1).toInt();
           final cell = row * _gridSize + column;
           final offset = (y * source.width + x) * 4;
           sums[cell * 3] += data.getUint8(offset);
@@ -45,8 +45,8 @@ abstract final class NowPlayingArtworkMesh {
         final cell = index ~/ 4;
         final channel = index % 4;
         if (channel == 3) return 255;
-        final count = counts[cell].clamp(1, 1 << 30);
-        return ((sums[cell * 3 + channel] ~/ count) + 4).clamp(0, 255);
+        final count = counts[cell].clamp(1, 1 << 30).toInt();
+        return ((sums[cell * 3 + channel] ~/ count) + 4).clamp(0, 255).toInt();
       });
 
       // Preserve neighbouring colour relationships while moving the reflected
@@ -108,7 +108,7 @@ abstract final class NowPlayingArtworkMesh {
         for (var channel = 0; channel < 4; channel++) {
           final top = ui.lerpDouble(grid[a + channel].toDouble(), grid[b + channel].toDouble(), fx)!;
           final bottom = ui.lerpDouble(grid[c + channel].toDouble(), grid[d + channel].toDouble(), fx)!;
-          output[target + channel] = ui.lerpDouble(top, bottom, fy)!.round().clamp(0, 255);
+          output[target + channel] = ui.lerpDouble(top, bottom, fy)!.round().clamp(0, 255).toInt();
         }
       }
     }
