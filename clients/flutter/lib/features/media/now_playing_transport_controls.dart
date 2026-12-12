@@ -86,7 +86,8 @@ class NowPlayingTransportControls extends StatelessWidget {
                         icon: isPlaying
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
-                        size: 45,
+                        size: 74,
+                        touchSize: 92,
                         enabled: !loading,
                         onTap: onPlayPause,
                       ),
