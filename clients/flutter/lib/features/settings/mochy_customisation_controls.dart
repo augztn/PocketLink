@@ -201,12 +201,12 @@ class MochyMiniScreenBlurPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final progressiveSigma = blurEnabled
-        ? blurStrength.clamp(0.0, 32.0).toDouble()
+        ? blurStrength.clamp(0.0, 50.0).toDouble()
         : 0.0;
     final glassSigma = glassEnabled
-        ? glassStrength.clamp(0.0, 32.0).toDouble()
+        ? glassStrength.clamp(0.0, 50.0).toDouble()
         : 0.0;
-    final rimStrength = (glassSigma / 32).clamp(0.0, 1.0);
+    final rimStrength = (glassSigma / 50).clamp(0.0, 1.0);
     final playerSurface = Container(
       margin: const EdgeInsets.all(12),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
