@@ -117,3 +117,16 @@ also bypassed while the container morph is active, preventing a second fade/scal
 from compositing the artwork against the underlying route. This keeps Discover content from bleeding through the cover
 during the transition while retaining the existing single animation controller,
 measured source rectangle, corner interpolation, and mini-player handoff.
+
+
+## Element Blur preference
+
+The Appearance `Element Blur` switch is the shared enable/disable gate for eligible
+glass elements and inactive lyric-line blur. Turning it off bypasses inactive lyric
+`ImageFiltered.blur` without deleting the saved lyric blur strength; turning it back
+on restores the configured lyric strength. This preserves the user's previous lyric
+blur preference while making the general control effective.
+
+The Blur quality selector is presented as a Low/High segmented control. These modes
+continue to represent blur-surface coverage profiles, not downsampled backdrop
+resolution or a guaranteed GPU performance tier.
