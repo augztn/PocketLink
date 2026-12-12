@@ -32,8 +32,10 @@ abstract final class NowPlayingArtworkMesh {
       final sums = List<int>.filled(_gridSize * _gridSize * 3, 0);
       final counts = List<int>.filled(_gridSize * _gridSize, 0);
       for (var y = 0; y < source.height; y++) {
-        final row = ((_gridSize - 1 - y) * _gridSize ~/ source.height)
-            .clamp(0, _gridSize - 1).toInt();
+        final sourceRow = (y * _gridSize ~/ source.height)
+            .clamp(0, _gridSize - 1)
+            .toInt();
+        final row = _gridSize - 1 - sourceRow;
         for (var x = 0; x < source.width; x++) {
           final column = (x * _gridSize ~/ source.width)
               .clamp(0, _gridSize - 1)
