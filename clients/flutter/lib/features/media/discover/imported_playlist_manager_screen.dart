@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/network/server_api.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/widgets/pocketlink_app_bar.dart';
+import '../../../core/widgets/glass_primitives.dart';
 
 import '../playlist_import_service.dart';
 
@@ -419,7 +420,108 @@ class _ImportedPlaylistManagerScreenState extends State<ImportedPlaylistManagerS
             Text('${_playlists.length} PLAYLIST${_playlists.length == 1 ? '' : 'S'}',
               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: Colors.grey)),
             const SizedBox(height: 8),
-            if (AppSettings.instance.playlistLayoutStyle == 'grid')
+            if (AppSettings.instance.playlistLayoutStyle == 'flow')
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GlassSurface(
+                    tier: GlassTier.elevated,
+                    radius: BorderRadius.circular(24),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('YOUR COLLECTION',
+                            style: TextStyle(fontSize: 10, letterSpacing: 1.5,
+                              fontWeight: FontWeight.w800, color: Colors.white70)),
+                          const SizedBox(height: 8),
+                          Text('Playlists in flow',
+                            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          Text('${_playlists.length} collections · pick up where you left off',
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Colors.white70)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  for (var index = 0; index < _playlists.length; index++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: GlassSurface(
+                        tier: index == 0 ? GlassTier.elevated : GlassTier.standard,
+                        radius: BorderRadius.circular(20),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                          leading: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(15),
+                            ),
+                            child: const Icon(Icons.queue_music_rounded, size: 25),
+                          ),
+                          title: Text(_playlists[index].name,
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                          subtitle: Text('${_playlists[index].tracks.length} tracks${_playlists[index].provider == null ? '' : ' · ${_playlists[index].provider}'}'),
+                          onTap: widget.onPlay == null ? null : () => widget.onPlay!(_playlists[index]),
+                          trailing: PopupMenuButton<String>(
+                            onSelected: (value) {
+                              if (value == 'play' && widget.onPlay != null) widget.onPlay!(_playlists[index]);
+                              if (value == 'delete') _delete(_playlists[index]);
+                            },
+                            itemBuilder: (_) => [
+                              if (widget.onPlay != null) const PopupMenuItem(value: 'play', child: Text('Play playlist')),
+                              const PopupMenuItem(value: 'delete', child: Text('Remove playlist')),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              )
+            else if (AppSettings.instance.playlistLayoutStyle == 'minimal')
+              Column(
+                children: [
+                  for (var index = 0; index < _playlists.length; index++)
+                    Column(
+                      children: [
+                        ListTile(
+                          dense: true,
+                          visualDensity: const VisualDensity(vertical: -2),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                          leading: Text('${(index + 1).toString().padLeft(2, '0')}',
+                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.primary,
+                              fontWeight: FontWeight.w800)),
+                          title: Text(_playlists[index].name,
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text('${_playlists[index].tracks.length} tracks${_playlists[index].provider == null ? '' : ' · ${_playlists[index].provider}'}'),
+                          onTap: widget.onPlay == null ? null : () => widget.onPlay!(_playlists[index]),
+                          trailing: PopupMenuButton<String>(
+                            onSelected: (value) {
+                              if (value == 'play' && widget.onPlay != null) widget.onPlay!(_playlists[index]);
+                              if (value == 'delete') _delete(_playlists[index]);
+                            },
+                            itemBuilder: (_) => [
+                              if (widget.onPlay != null) const PopupMenuItem(value: 'play', child: Text('Play playlist')),
+                              const PopupMenuItem(value: 'delete', child: Text('Remove playlist')),
+                            ],
+                          ),
+                        ),
+                        if (index != _playlists.length - 1)
+                          const Divider(height: 1, indent: 42),
+                      ],
+                    ),
+                ],
+              )
+            else if (AppSettings.instance.playlistLayoutStyle == 'grid')
               LayoutBuilder(
                 builder: (context, constraints) {
                   final columns = constraints.maxWidth >= 560 ? 3 : 2;
