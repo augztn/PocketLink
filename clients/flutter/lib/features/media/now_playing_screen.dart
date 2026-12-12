@@ -306,6 +306,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       palette[1],
       palette[2],
     ];
+    final screenSize = MediaQuery.sizeOf(context);
+    final artworkSeam =
+        (screenSize.width / screenSize.height).clamp(0.25, 0.78).toDouble();
     return Positioned.fill(
       child: Opacity(
         opacity: opacity.clamp(0.0, 1.0).toDouble(),
@@ -313,7 +316,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           child: NowPlayingArtworkMeshBackdrop(
             image: artworkMesh,
             fallbackColors: colors,
-            seamFraction: 0.56,
+            seamFraction: artworkSeam,
             lyricsMode: lyricsMode,
           ),
         ),
