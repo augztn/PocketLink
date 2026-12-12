@@ -34,6 +34,18 @@ void main() {
     );
 
     expect(pixels, isNotNull);
+    final middleRow = NowPlayingArtworkMesh.textureSize ~/ 2;
+    final leftOffset = (middleRow * NowPlayingArtworkMesh.textureSize + 2) * 4;
+    final rightOffset =
+        (middleRow * NowPlayingArtworkMesh.textureSize +
+            NowPlayingArtworkMesh.textureSize - 3) *
+        4;
+    final spatialColorDistance = List<int>.generate(3, (channel) {
+      return (pixels![leftOffset + channel] -
+              pixels[rightOffset + channel])
+          .abs();
+    }).reduce((a, b) => a + b);
+    expect(spatialColorDistance, greaterThan(40));
     expect(
       pixels,
       hasLength(
