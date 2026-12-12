@@ -3050,9 +3050,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   /// Poster seeks on the cover rim; its four controls sit beside the lyrics.
   Widget _posterPlayerChrome() => const SizedBox.shrink();
 
-  /// One persistent lower chrome instance shared by Artwork and Lyrics modes.
-  /// The frosted panel is the only blur surface behind the lower controls;
-  /// individual transport and utility controls remain unfiltered.
+  /// One persistent, transparent control stack shared by Artwork and Lyrics
+  /// modes. The controls float over the artwork-derived ambient canvas; only
+  /// the More action uses the centralized frosted-glass treatment.
   Widget _playerChrome({required double contentOpacity}) {
     if (contentOpacity <= 0.001) return const SizedBox.shrink();
     return Opacity(
