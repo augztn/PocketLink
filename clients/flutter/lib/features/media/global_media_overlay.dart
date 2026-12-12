@@ -948,9 +948,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
           )!;
           final contentScale = 0.94 + 0.06 * curvedT;
           final track = player.presentationItem;
-          final folderName = track == null || !track.path.contains('/')
-              ? 'Internal storage'
-              : track.path.substring(0, track.path.lastIndexOf('/')).split('/').last;
           // Use the exact artwork-sampled palette published by NowPlayingScreen.
           // A separate metadata-hash fallback could select emerald and flash
           // before the sampled warm artwork palette arrived.
@@ -1034,29 +1031,29 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                             children: [
                               if (curvedT < 0.999)
                                 Positioned.fromRect(
-                                rect: movingArtworkRect,
-                                child: IgnorePointer(
-                                  child: ValueListenableBuilder<Uint8List?>(
-                                    valueListenable: sharedArtwork,
-                                    builder: (context, bytes, _) =>
-                                        TrackArtworkView(
-                                      bytes: bytes,
-                                      artworkUrl: track?.artworkUrl,
-                                      fallbackColors: palette,
-                                      cacheWidth: 640,
-                                      fallbackIconSize: 92,
-                                      fit: BoxFit.cover,
-                                      // The morph clip owns the card edge. An
-                                      // internal alpha fade exposed the fallback
-                                      // palette as a horizontal/vertical seam.
-                                      fadeBottom: false,
-                                      borderRadius: BorderRadius.circular(
-                                        movingArtworkRadius,
+                                  rect: movingArtworkRect,
+                                  child: IgnorePointer(
+                                    child: ValueListenableBuilder<Uint8List?>(
+                                      valueListenable: sharedArtwork,
+                                      builder: (context, bytes, _) =>
+                                          TrackArtworkView(
+                                        bytes: bytes,
+                                        artworkUrl: track?.artworkUrl,
+                                        fallbackColors: palette,
+                                        cacheWidth: 640,
+                                        fallbackIconSize: 92,
+                                        fit: BoxFit.cover,
+                                        // The morph clip owns the card edge. An
+                                        // internal alpha fade exposed the fallback
+                                        // palette as a horizontal/vertical seam.
+                                        fadeBottom: false,
+                                        borderRadius: BorderRadius.circular(
+                                          movingArtworkRadius,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
                             ],
                           ),
                         ),
