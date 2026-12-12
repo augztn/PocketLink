@@ -77,17 +77,6 @@ extension AppSettingsNavigation on AppSettings {
     await write;
   }
 
-  Future<void> setHomeLayoutStyle(String value) async {
-    if (!const {'standard', 'compact'}.contains(value)) {
-      throw ArgumentError.value(value, 'value', 'Unsupported Home layout style');
-    }
-    if (_homeLayoutStyle == value) return;
-    _homeLayoutStyle = value;
-    _notifySettingsChanged();
-    final preferences = await SharedPreferences.getInstance();
-    await preferences.setString(AppSettings._homeLayoutStyleKey, value);
-  }
-
   Future<void> setPlaylistLayoutStyle(String value) async {
     if (!const {'list', 'grid', 'flow', 'minimal'}.contains(value)) {
       throw ArgumentError.value(value, 'value', 'Unsupported playlist layout style');
