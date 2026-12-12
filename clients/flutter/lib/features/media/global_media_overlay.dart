@@ -926,10 +926,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
             BorderRadius.zero,
             curvedT,
           )!;
-          // The card surface takes over as the static pill fades, so the
-          // source never exposes a blank or transparent frame.
-          final miniPlayerSurfaceOpacity =
-              (curvedT / 0.18).clamp(0.0, 1.0).toDouble();
           final contentScale = 0.94 + 0.06 * curvedT;
           final track = player.presentationItem;
           final folderName = track == null || !track.path.contains('/')
@@ -1003,16 +999,13 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                     clipBehavior: Clip.none,
                     children: [
                       Positioned.fill(
-                        child: Opacity(
-                          opacity: miniPlayerSurfaceOpacity,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: ambientColors,
-                                stops: const [0.0, 0.34, 0.70, 1.0],
-                              ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: ambientColors,
+                              stops: const [0.0, 0.34, 0.70, 1.0],
                             ),
                           ),
                         ),
