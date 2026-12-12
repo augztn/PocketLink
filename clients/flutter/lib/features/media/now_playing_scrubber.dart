@@ -434,12 +434,14 @@ class PlaybackLoadingIndicator extends StatelessWidget {
   const PlaybackLoadingIndicator({
     required this.loading,
     required this.size,
+    this.indicatorSize = 38,
     required this.child,
     super.key,
   });
 
   final bool loading;
   final double size;
+  final double indicatorSize;
   final Widget child;
 
   @override
@@ -451,10 +453,10 @@ class PlaybackLoadingIndicator extends StatelessWidget {
           children: [
             if (loading)
               SizedBox(
-                width: size - 3,
-                height: size - 3,
+                width: indicatorSize,
+                height: indicatorSize,
                 child: const CircularProgressIndicator(
-                  strokeWidth: 1.5,
+                  strokeWidth: 3,
                   color: Colors.white70,
                 ),
               ),

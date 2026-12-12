@@ -65,19 +65,21 @@ class NowPlayingTransportControls extends StatelessWidget {
                     // transport visibly busy during that startup interval.
                     (isPlaying && currentPosition <= Duration.zero);
                 return Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     _TransportGlyph(
                       key: previousKey,
                       tooltip: 'Previous track',
                       icon: Icons.fast_rewind_rounded,
-                      size: 40,
+                      size: 44,
+                      touchSize: 78,
                       enabled: hasMultipleTracks(),
                       onTap: onPrevious,
                     ),
                     PlaybackLoadingIndicator(
                       loading: loading,
-                      size: 78,
+                      size: 92,
+                      indicatorSize: 38,
                       child: _TransportGlyph(
                         key: playKey,
                         tooltip: isPlaying ? 'Pause' : 'Play',
@@ -93,7 +95,8 @@ class NowPlayingTransportControls extends StatelessWidget {
                       key: nextKey,
                       tooltip: 'Next track',
                       icon: Icons.fast_forward_rounded,
-                      size: 42,
+                      size: 44,
+                      touchSize: 78,
                       enabled: hasMultipleTracks(),
                       onTap: onNext,
                     ),
@@ -112,6 +115,7 @@ class _TransportGlyph extends StatefulWidget {
     required this.tooltip,
     required this.icon,
     required this.size,
+    this.touchSize = 78,
     required this.enabled,
     required this.onTap,
   });
@@ -119,6 +123,7 @@ class _TransportGlyph extends StatefulWidget {
   final String tooltip;
   final IconData icon;
   final double size;
+  final double touchSize;
   final bool enabled;
   final VoidCallback onTap;
 
@@ -139,8 +144,8 @@ class _TransportGlyphState extends State<_TransportGlyph> {
           onTapUp: widget.enabled ? (_) => setState(() => _pressed = false) : null,
           onTapCancel: () => setState(() => _pressed = false),
           child: SizedBox(
-            width: 78,
-            height: 78,
+            width: widget.touchSize,
+            height: widget.touchSize,
             child: Center(
               child: AnimatedScale(
                 scale: _pressed ? 0.88 : 1,
