@@ -167,8 +167,8 @@ class AppSettings extends ChangeNotifier {
   bool _lyricsAnimationsEnabled = true;
   double _animationSpeed = 1.0;
   int _accentColorValue = 0xFF536DFE;
-  double _blurStrength = 24.0;
-  double _glassBlurStrength = 20.0;
+  double _blurStrength = 25.0;
+  double _glassBlurStrength = 25.0;
   bool _glassElementBlurEnabled = true;
   String _glassBlurQuality = 'high';
   double _glassCornerRadiusScale = 1.0;
@@ -325,7 +325,8 @@ class AppSettings extends ChangeNotifier {
     _visibleNavigationItems = Set.of(navigationDefaults);
     _pageTransitionsEnabled = true;
     _lyricsAnimationsEnabled = true;
-    _glassBlurStrength = 22.0;
+    _blurStrength = 25.0;
+    _glassBlurStrength = 25.0;
     _glassElementBlurEnabled = true;
     _glassBlurQuality = 'high';
     _lyricsGlow = false;
@@ -356,10 +357,14 @@ class AppSettings extends ChangeNotifier {
           ? storedGlassBlurStrength.clamp(0.0, 32.0).toDouble()
           : 20.0;
       final storedSharedBlurStrength = preferences.getDouble(_sharedBlurStrengthKey);
+      final hasLegacyBlurPreference = preferences.containsKey(_blurStrengthKey) ||
+          preferences.containsKey(_glassBlurStrengthKey);
       final sharedBlurStrength = storedSharedBlurStrength != null &&
               storedSharedBlurStrength.isFinite
-          ? storedSharedBlurStrength.clamp(0.0, 32.0).toDouble()
-          : (legacyBlurStrength + legacyGlassBlurStrength) / 2;
+          ? storedSharedBlurStrength.clamp(0.0, 50.0).toDouble()
+          : hasLegacyBlurPreference
+              ? (legacyBlurStrength + legacyGlassBlurStrength) / 2
+              : 25.0;
       _blurStrength = sharedBlurStrength;
       _glassBlurStrength = sharedBlurStrength;
       if (storedSharedBlurStrength == null ||
