@@ -40,6 +40,21 @@ void main() {
     expect(blur.sigmaEnd, 0);
   });
 
+  testWidgets('header blur follows the shared 0–50 strength setting',
+      (tester) async {
+    await AppSettings.instance.setBlurStrength(40);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: FeatheredGlassHeaderBackground()),
+      ),
+    );
+
+    final blur = tester.widget<shader_blur.ProgressiveBlur>(
+      find.byType(shader_blur.ProgressiveBlur),
+    );
+    expect(blur.sigmaStart, 120);
+  });
+
   testWidgets('continuous blur reverses direction without adding layers',
       (tester) async {
     await tester.pumpWidget(
