@@ -130,3 +130,9 @@ blur preference while making the general control effective.
 The Blur quality selector is presented as a Low/High segmented control. These modes
 continue to represent blur-surface coverage profiles, not downsampled backdrop
 resolution or a guaranteed GPU performance tier.
+
+
+Appearance presents blur quality as a Low/High segmented selector. The duplicate
+standalone Lyrics element-blur card has been removed; inactive lyric blur is now
+governed by the shared Element Blur switch while its configured strength remains
+stored independently for restoration when the switch is re-enabled.
