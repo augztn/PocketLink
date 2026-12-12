@@ -849,17 +849,10 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
         PocketLinkNavigation.nowPlayingArtworkKey,
       );
       if (rect != null) {
-        // The player subtree is subtly scaled during the morph. Convert its
-        // measured target back into final full-screen coordinates so the
-        // shared artwork target does not drift with the presentation scale.
-        final progress = widget.animation.value.clamp(0.0, 1.0).toDouble();
-        final scale = 0.94 + 0.06 * progress;
-        final finalRect = Rect.fromLTRB(
-          rect.left / scale,
-          rect.top / scale,
-          rect.right / scale,
-          rect.bottom / scale,
-        );
+        // The expanded player stays at its final viewport geometry during
+        // the morph. Measuring the target directly avoids a second, animated
+        // scale transform and keeps the shared artwork trajectory stable.
+        final finalRect = rect;
         if (finalRect != _heroArtworkRect) {
           setState(() => _heroArtworkRect = finalRect);
         }
@@ -947,7 +940,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
             BorderRadius.zero,
             curvedT,
           )!;
-          final contentScale = 0.94 + 0.06 * curvedT;
           final track = player.presentationItem;
           // Use the exact artwork-sampled palette published by NowPlayingScreen.
           // A separate metadata-hash fallback could select emerald and flash
@@ -1095,11 +1087,7 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                           // Keep the player artwork/background fully opaque.
                           // NowPlayingScreen applies this progress only to its
                           // foreground controls and metadata.
-                          child: Transform.scale(
-                            scale: contentScale,
-                            alignment: Alignment.topLeft,
-                            child: RepaintBoundary(child: screen!),
-                          ),
+                          child: RepaintBoundary(child: screen!),
                         ),
                       ),
                     ],
