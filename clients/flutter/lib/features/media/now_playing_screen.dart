@@ -370,6 +370,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final current = _track;
     final isMorphing = widget.morphAnimation != null &&
         widget.morphAnimation!.value < 1.0;
+    // During the shared pill-to-screen transition, the global morph overlay
+    // owns the opaque artwork and ambient card surface. Painting this second
+    // ambient layer above it would tint/cover the moving artwork and expose
+    // the Discover route when the whole screen subtree fades.
+    if (isMorphing && !lyricsMode) return const SizedBox.expand();
     final currentPalette = _trackPalette;
     final width = MediaQuery.sizeOf(context).width;
     return AnimatedBuilder(
@@ -3688,7 +3693,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 0.62,
                 curve: Curves.easeOutCubic,
               ).transform(progress)
-            : 1.0;
+            : const Interval(
+                0.36,
+                0.90,
+                curve: Curves.easeOutCubic,
+              ).transform(progress);
         final useDarkStatusIcons =
             progress > 0.85 && _trackPalette.first.computeLuminance() > 0.5;
         // The morph animation object remains attached for the route's entire
