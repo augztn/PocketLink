@@ -5,7 +5,11 @@ String cleanMediaArtist(String? value, {String fallback = ''}) {
   return artist
       .replaceAll(
         RegExp(
-          r'\s*[•·]\s*[0-9][0-9.,]*\s*[KMB]?(?:\s+views?)?(?:\.{3}|…)?\s*
+          r'\s*[•·]\s*[0-9][0-9.,]*(?:\s*[KMB](?:\s+views?)?|\s+views?)(?:\.{3}|…)?\s*$',
+          caseSensitive: false,
+        ),
+        '',
+      )
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 }
