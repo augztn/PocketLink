@@ -2346,8 +2346,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       fontWeight: FontWeight.w700,
     );
     const artistStyle = TextStyle(
-      color: Colors.white70,
-      fontSize: 18,
+      color: Colors.white.withValues(alpha: 0.72),
+      fontSize: 16,
       height: 1.2,
       fontWeight: FontWeight.w400,
     );
@@ -2495,7 +2495,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           final rawPreview = inInstrumentalGap
               ? 'Instrumental'
               : lines.isEmpty
-                  ? (_lyricsLoading ? 'Finding lyrics…' : 'Tap to view lyrics')
+                  ? (_lyricsLoading ? 'Finding lyrics…' : 'Lyrics not available')
                   : lines[index < 0 ? 0 : index].text;
           final preview = rawPreview.trim().isEmpty
               ? (_lyricsLoading ? 'Finding lyrics…' : 'Tap to view lyrics')
