@@ -158,7 +158,7 @@ class AppSettings extends ChangeNotifier {
   bool _showStorageOverview = true;
   List<String> _homeSectionOrder = List.of(homeSectionDefaults);
   String _playlistLayoutStyle = 'list';
-  bool _useLiquidGlass = false;
+  bool _useLiquidGlass = true;
   bool _progressiveBlurEnabled = true;
   bool _animationsEnabled = true;
   bool _pageTransitionsEnabled = true;
@@ -332,7 +332,7 @@ class AppSettings extends ChangeNotifier {
     _lyricsInactiveBlur = 1.7;
     try {
       final preferences = await SharedPreferences.getInstance();
-      _useLiquidGlass = preferences.getBool(_liquidGlassKey) ?? false;
+      _useLiquidGlass = preferences.getBool(_liquidGlassKey) ?? true;
       _progressiveBlurEnabled = preferences.getBool(_progressiveBlurKey) ?? true;
       _animationsEnabled = preferences.getBool(_animationsEnabledKey) ?? true;
       _pageTransitionsEnabled = preferences.getBool(_pageTransitionsEnabledKey) ?? true;
