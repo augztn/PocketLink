@@ -673,7 +673,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     if (_track.localPath == null && (_track.artworkUrl?.isNotEmpty ?? false)) {
       try {
         final bytes = await DiscoverThumbnailCache.load(
-          DiscoverThumbnailCache.urlForSize(_track.artworkUrl!, 544),
+          DiscoverThumbnailCache.urlForSize(_track.artworkUrl!, 640),
         );
         if (!mounted || request != _artworkRequest) return;
         if (bytes != null && bytes.isNotEmpty) {
