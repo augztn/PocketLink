@@ -76,7 +76,7 @@ abstract final class NowPlayingArtworkMesh {
       for (var pass = 0; pass < 3; pass++) {
         pixels = _blurPass(_blurPass(pixels, horizontal: true), horizontal: false);
       }
-      return pixels;
+      return _liftShadowTones(pixels);
     } catch (_) {
       return null;
     } finally {
@@ -132,6 +132,25 @@ abstract final class NowPlayingArtworkMesh {
               .toInt();
         }
       }
+    }
+    return output;
+  }
+
+  // Dark artwork regions otherwise collapse into a black lower canvas. Lift
+  // only deep shadows toward a warm sampled-neutral tone; preserve mid/highlights.
+  static Uint8List _liftShadowTones(Uint8List input) {
+    final output = Uint8List.fromList(input);
+    const target = [104.0, 88.0, 70.0];
+    for (var offset = 0; offset < output.length; offset += 4) {
+      final red = output[offset].toDouble();
+      final green = output[offset + 1].toDouble();
+      final blue = output[offset + 2].toDouble();
+      final luminance = red * 0.2126 + green * 0.7152 + blue * 0.0722;
+      if (luminance >= 72) continue;
+      final lift = ((72 - luminance) / 72).clamp(0.0, 1.0) * 0.82;
+      output[offset] = ui.lerpDouble(red, target[0], lift)!.round();
+      output[offset + 1] = ui.lerpDouble(green, target[1], lift)!.round();
+      output[offset + 2] = ui.lerpDouble(blue, target[2], lift)!.round();
     }
     return output;
   }
@@ -245,8 +264,8 @@ class _NowPlayingArtworkMeshPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Colors.black.withValues(alpha: lyricsMode ? 0.12 : 0.035),
-            Colors.black.withValues(alpha: lyricsMode ? 0.38 : 0.18),
+            Colors.black.withValues(alpha: lyricsMode ? 0.10 : 0.015),
+            Colors.black.withValues(alpha: lyricsMode ? 0.24 : 0.065),
           ],
         ).createShader(bounds),
     );
