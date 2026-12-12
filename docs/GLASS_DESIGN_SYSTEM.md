@@ -112,6 +112,8 @@ in near the end of the transition when the shared artwork is ready.
 
 The expanded player's foreground metadata and controls use the morph progress
 interval from 0.36 to 0.90; the artwork/background subtree is not wrapped in that
-foreground opacity. This keeps Discover content from bleeding through the cover
+foreground opacity. The player's independent style-change entrance animation is
+also bypassed while the container morph is active, preventing a second fade/scale
+from compositing the artwork against the underlying route. This keeps Discover content from bleeding through the cover
 during the transition while retaining the existing single animation controller,
 measured source rectangle, corner interpolation, and mini-player handoff.
