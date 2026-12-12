@@ -2499,15 +2499,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 22),
             child: Row(children: [
-              const Icon(Icons.volume_down_rounded, color: Colors.white54, size: 19),
+              const Icon(Icons.volume_down_rounded, color: Colors.white54, size: 20),
+              const SizedBox(width: 10),
               Expanded(
                 child: SliderTheme(
                   data: SliderTheme.of(context).copyWith(
-                    trackHeight: 4,
+                    trackHeight: 6,
                     thumbShape: SliderComponentShape.noThumb,
                     overlayShape: SliderComponentShape.noOverlay,
-                    activeTrackColor: Colors.white.withValues(alpha: 0.85),
-                    inactiveTrackColor: Colors.white.withValues(alpha: 0.20),
+                    activeTrackColor: Colors.white.withValues(alpha: 0.92),
+                    inactiveTrackColor: Colors.white.withValues(alpha: 0.26),
                     thumbColor: Colors.white,
                   ),
                   child: Slider(
@@ -2516,7 +2517,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   ),
                 ),
               ),
-              const Icon(Icons.volume_up_rounded, color: Colors.white54, size: 19),
+              const SizedBox(width: 10),
+              const Icon(Icons.volume_up_rounded, color: Colors.white54, size: 20),
             ]),
           );
         },
