@@ -80,10 +80,11 @@ A source audit is not a performance measurement. Physical Android profiling is s
 
 ## BitChord DEFAULT-inspired Now Playing backdrop
 
-- now_playing_artwork_mesh.dart prepares an artwork-derived ambient mesh for the default Now Playing style; it does not import BitChord code or dependencies.
-- Artwork is decoded to a bounded 120px source, averaged into a 6×6 colour grid, vertically oriented so the first row represents the cover's lower edge, then deterministically mirrored/shifted below that seam.
-- The grid is bilinearly resampled to a 32×32 RGBA texture and softened with three small box-blur passes before it is drawn. The expanded player stretches the first texture row to the square cover's lower edge and draws the full mesh below it. The artwork is masked with a screen-width-aware fade through its lower third, so the cover dissolves into the mesh without a horizontal cutoff.
-- The prepared pixel texture is cached by track identity (24 entries); the live player paints a tiny image rather than running a full-screen blur every frame. Temporary ui.Image instances are disposed after replacement or screen teardown.
+- now_playing_artwork_mesh.dart prepares a spatially sampled ambient continuation from the active artwork for the default Now Playing style; it does not import BitChord code or dependencies.
+- Artwork is decoded to a bounded 160px source and retained as a 32×32 spatial colour field (rather than collapsed to a 6×6 average grid). The field is vertically oriented so its first row represents the cover's lower edge, then deterministically mirrored/shifted below that seam.
+- The field is bilinearly resampled to a 64×64 RGBA texture and softened with eight small separable box-blur passes. This preserves broad local colour pockets and luminance differences—such as crimson beside gold—while producing a luminous blurred continuation instead of a flat muddy average. Deep shadows retain their sampled hue; a fixed warm-brown shadow lift is intentionally not applied.
+- The expanded player stretches the first texture row to the square cover's lower edge and draws the full spatial texture below it. The artwork is masked with a screen-width-aware fade through its lower third, so the cover dissolves into the mesh without a horizontal cutoff.
+- The prepared pixel texture is cached by track identity (24 entries); the live player paints a cached 64×64 image rather than running a full-screen blur every frame. The same cached artwork mesh remains active during the morph and settled states. Temporary ui.Image instances are disposed after replacement or screen teardown.
 - The default artwork mesh uses a restrained vertical scrim for text contrast. It is separate from GlassSurface; do not wrap the artwork mesh in another BackdropFilter.
 - The shared mini-player-to-full-player morph remains the sole owner of transition artwork. The mesh is shown by the expanded player only after the morph has settled.
 
@@ -260,21 +261,21 @@ driver's internal “auto” label. Poster remains a separate player style.
 
 ## Now Playing ambient luminance and utility refinement
 
-The cached artwork mesh lifts only deep shadow pixels toward a warm neutral tone before
-the texture is decoded for display. Mid-tones and highlights remain artwork-derived;
-the goal is to prevent dark cover regions from collapsing into a pitch-black lower
-canvas. The mesh's default vertical scrim is reduced so the ambient colour remains
-visible behind the timeline, transport, volume control, utility dock, and output
-caption. When artwork is unavailable, the fallback palette uses warm bronze/taupe
+The cached artwork mesh retains the sampled shadow hue rather than lifting deep
+shadows toward a fixed warm neutral. Its higher spatial resolution and stronger
+softening preserve local highlights and shadow pockets while the mesh's restrained
+vertical scrim maintains legibility behind the timeline, transport, volume control,
+utility dock, and output caption. When artwork is unavailable, the fallback palette uses warm bronze/taupe
 tones rather than near-black fills.
 
 The cover dissolve now begins earlier and feathers farther through the artwork's
 lower edge. Scrubber and volume inactive tracks use lower-opacity white so the mesh
 remains visible through the unfilled portions.
 
-The utility dock uses a quoted speech-bubble glyph for Lyrics, a route-aware output
-glyph (USB, Bluetooth, wired headphones, or built-in speaker), and a three-line
-bulleted Queue glyph. Artist metadata strips trailing catalogue view-count suffixes,
+The utility dock uses an inset quote mark within the Lyrics speech bubble, a
+route-aware output glyph (USB, Bluetooth, wired headphones, or built-in speaker),
+and a three-line bulleted Queue glyph. The built-in output fallback uses a custom
+concentric-wave mark rather than the boxy surround-speaker glyph. Artist metadata strips trailing catalogue view-count suffixes,
 including abbreviated counts without a literal "views" label. Focused metadata tests
 cover both abbreviated and explicit view-count forms.
 
