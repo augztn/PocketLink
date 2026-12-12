@@ -136,3 +136,22 @@ Appearance presents blur quality as a Low/High segmented selector. The duplicate
 standalone Lyrics element-blur card has been removed; inactive lyric blur is now
 governed by the shared Element Blur switch while its configured strength remains
 stored independently for restoration when the switch is re-enabled.
+
+
+## Unified blur strength and legacy preference migration
+
+Appearance exposes one Blur strength slider for both progressive headers and shared
+glass surfaces. Both rendering paths now consume the same persisted sigma value
+(0–32). The former header and glass preference keys remain synchronized for
+backward compatibility, while `settings_shared_blur_strength` is the canonical
+value.
+
+On first load after this change, existing header and glass values are validated,
+averaged, and migrated to the shared value; this avoids silently privileging one
+of two previously independent controls. The initial defaults therefore migrate
+from 24 and 20 to 22. Subsequent changes write the canonical value and both legacy
+keys. Reset restores the shared default of 22.
+
+This unifies blur amount, not blur coverage: Enable Blur Effects and Progressive
+Blur still independently determine which rendering paths are active. Low/High
+remains a coverage profile and is not a downsampled GPU-quality setting.
