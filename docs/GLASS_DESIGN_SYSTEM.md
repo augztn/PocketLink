@@ -25,7 +25,7 @@ The shared theme owns fill, rim, top-edge highlight, radius scale, and blur inte
 ## Appearance settings
 
 - Enable Blur Effects: existing `useLiquidGlass` preference.
-- Blur Intensity: existing `glassBlurStrength` preference (0–32).
+- Blur Intensity: unified `settings_shared_blur_strength` preference (0–50, default 25); legacy header and glass strength keys are synchronized for compatibility.
 - Corner Radius Scale: new `glassCornerRadiusScale` preference (0.75–1.25; default 1.0).
 
 Thumbnail corner radius remains independent and keeps its existing preference key. Existing settings are preserved; the new scale is stored separately.
@@ -33,7 +33,7 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 ## Mochy-inspired presentation controls
 
 - Home presentation is independently selectable as Standard or Compact. Compact changes dashboard density and horizontal gutters; it preserves the user's existing section visibility and custom order.
-- Imported playlist presentation is independently selectable as List or Grid. The selected layout changes the actual playlist manager, not only its preview. Playlist records remain server-backed and the layout preference remains local to the app.
+- Imported playlist presentation is selectable as List, Grid, Flow, or Minimal. The selected layout changes the actual imported playlist manager, not only its preview. Playlist records remain server-backed and the layout preference remains local to the app. No new Home or main Discover presentation variants are introduced by this work.
 - Now Playing retains its existing independent PocketLink, Poster, and Lyrics styles. Style changes are applied live while the player is open; Lyrics style opens the existing synced-lyrics presentation, while PocketLink and Poster select their respective player layouts.
 - These presentation choices do not alter the shared glass material, global blur enablement, progressive header blur, or blur intensity.
 
@@ -42,7 +42,7 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 - Enable Blur Effects controls the existing global glass/header blur preference.
 - Element Blur is a separate gate for shared glass surfaces; turning it off preserves their translucent fills and rim treatment without mounting their BackdropFilters.
 - Progressive Blur remains the independent feathered-header effect.
-- Blur Intensity controls the existing glass-surface sigma value (0–32).
+- Blur Intensity controls the shared glass/header blur strength (0–50, default 25). The preview uses the same range. The current Flutter renderer passes this value as the blur sigma; this is a strength control, not a downsampled-resolution selector.
 - Blur Quality is implemented as a coverage profile, not a downsampled pixel-quality control: Low skips BackdropFilter on subtle-tier surfaces; High allows blur on all eligible tiers. Flutter's current BackdropFilter path does not expose BitChord's custom downsampled backdrop capture resolution, so the UI does not claim to change render resolution.
 - Lyrics inactive-line blur remains a separate lyrics-specific effect and is labelled accordingly.
 
@@ -59,7 +59,7 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 
 The shared `shouldUseGlassBlur` policy in `glass_primitives.dart` is used by `GlassSurface` and the smoked-glass popover. Both paths honor the global blur preference, Element Blur, quality profile, theme blur enablement, positive intensity, and (where applicable) transition state. The popover retains its specialized clipping and rim treatment but no longer bypasses the shared gates. `GlassPill` explicitly disables backdrop blur. Keep nested sheets and controls blur-disabled when they sit over an already blurred surface.
 
-Other filters found in the source scan are feature-specific rather than additional shared-glass implementations: inactive lyric-line blur, Now Playing ambient-artwork blur, and the settings preview's illustrative blur layers. The mini-player preview mounts its inner glass BackdropFilter only when preview glass strength is positive; disabled/zero strength uses the opaque fallback. Preserve their separate behavior; do not fold them into the global glass controls without a distinct design decision.
+Other filters found in the source scan are feature-specific rather than additional shared-glass implementations: inactive lyric-line blur, Now Playing ambient-artwork blur, and the settings preview's illustrative blur layers. The mini-player preview mounts its inner glass BackdropFilter only when preview glass strength is positive; disabled/zero strength uses the opaque fallback. Both preview layers accept the shared 0–50 control range. Preserve their separate behavior; do not fold them into the global glass controls without a distinct design decision.
 
 The current Flutter glass path does not implement a shared/downsampled backdrop capture equivalent to BitChord's Compose pipeline. Do not claim that Low/High changes pixel resolution or that the current implementation shares one captured backdrop across surfaces. Any future grouping/downsampling change must first be checked against the repository's pinned Flutter SDK and validated for overlapping surfaces, clipping, scrolling, and platform fallback.
 
