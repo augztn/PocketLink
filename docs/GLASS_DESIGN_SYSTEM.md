@@ -32,10 +32,9 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 
 ## Mochy-inspired presentation controls
 
-- Home presentation is independently selectable as Standard or Compact. Compact changes dashboard density and horizontal gutters; it preserves the user's existing section visibility and custom order.
 - Imported playlist presentation is selectable as List, Grid, Flow, or Minimal. The selected layout changes the actual imported playlist manager, not only its preview. Playlist records remain server-backed and the layout preference remains local to the app. No new Home or main Discover presentation variants are introduced by this work.
 - Now Playing retains its existing independent PocketLink, Poster, and Lyrics styles. Style changes are applied live while the player is open; Lyrics style opens the existing synced-lyrics presentation, while PocketLink and Poster select their respective player layouts.
-- These presentation choices do not alter the shared glass material, global blur enablement, progressive header blur, or blur intensity.
+- Home and the main Discover feed retain their existing layouts; no Home or Discover presentation-style selector is added. These playlist and Now Playing choices do not alter the shared glass material, global blur enablement, progressive header blur, or blur intensity.
 
 ## Blur controls and rendering profiles
 
@@ -73,7 +72,7 @@ A source audit is not a performance measurement. Physical Android profiling is s
 - Navigation motion: removed scale-pop from the dock and music shortcut menu; mini-player transport icons now fade without scaling. Page transitions and popovers use restrained fade/slide motion.
 - Files: migrated sort sheet, name/delete/details dialogs, and the Documents empty-state surface.
 - Media browsing: migrated the filter sheet; removed live blur from the video play affordance over artwork, retaining a restrained translucent control fill.
-- Settings: migrated customisation islands and settings group surfaces. Added persisted Standard/Compact Home and List/Grid imported-playlist presentation modes; existing Now Playing styles remain independent.
+- Settings: migrated customisation islands and settings group surfaces. Added persisted List/Grid/Flow/Minimal imported-playlist presentation modes; existing Now Playing styles remain independent. Home and main Discover layouts remain unchanged.
 - Host: migrated readiness, quick-actions, and AI model storage overview surfaces. Existing Material `Card` surfaces inherit shared app card geometry; custom telemetry/scan cards retain their caller-supplied status decoration to avoid changing semantic state colours.
 - Discover: lyrics and track-action sheets use `GlassSheet`. Image-forward artwork, feed cards, hero covers, and Speed Dial artwork remain intentionally unfiltered; content imagery must not receive glass overlays.
 
