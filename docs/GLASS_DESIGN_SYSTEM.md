@@ -229,3 +229,15 @@ The Mini-Player and navigation capsules use a 0.68 dark fill alpha with the shar
 backdrop and subtle rim. The selected navigation-tab lens uses a 0.10 white overlay in dark
 mode. These values are a starting material profile, not a claim of pixel-identical Mochy
 rendering; tune them against a physical-device recording in both light and dark themes.
+
+
+## Expanded Now Playing frosted control panel
+
+The Artwork/Lyrics player styles place one elevated `GlassSurface` behind the lower
+transport, timeline, volume, utility, and output controls. It uses a 0.68 dark fill,
+the shared 25-sigma default backdrop blur, and the centralized rim/highlight treatment.
+The panel is clipped to rounded upper corners and square lower corners at the screen
+edge. Its fill and child controls enter with the existing foreground opacity interval.
+Backdrop blur is disabled while the global morph is in flight and restored only after
+the expanded player settles. The lower panel owns this blur region; its child controls
+must not add nested backdrop filters. Poster style remains separate.
