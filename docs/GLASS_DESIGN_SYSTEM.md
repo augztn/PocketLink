@@ -215,3 +215,17 @@ CI can validate source, analysis, and widget behavior; visual crop continuity, g
 header occlusion, and frame pacing still require a physical-device recording.
 
 Credits: augztn (developer) and nightx24 (ideas and concept).
+
+
+## Default smoked-glass presentation
+
+Liquid Glass is enabled by default on fresh installs so the mini-player, navigation dock,
+and other eligible floating surfaces render their configured backdrop blur without requiring
+a user to discover and enable the Appearance switch first. An explicitly stored off preference
+is preserved across upgrades and reloads. Reset Appearance restores the out-of-box glass-on
+state. The shared blur strength remains 25 (sigma) by default and Element Blur remains enabled.
+
+The Mini-Player and navigation capsules use a 0.68 dark fill alpha with the shared blurred
+backdrop and subtle rim. The selected navigation-tab lens uses a 0.10 white overlay in dark
+mode. These values are a starting material profile, not a claim of pixel-identical Mochy
+rendering; tune them against a physical-device recording in both light and dark themes.
