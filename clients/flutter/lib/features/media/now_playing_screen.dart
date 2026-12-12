@@ -3667,15 +3667,15 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           ),
         ),
         Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: heroHeight,
-            child: SizedBox(
-              key: widget.artworkTargetKey,
-              child: const SizedBox.expand(),
-            ),
+          top: 0,
+          left: (screenSize.width - heroHeight) / 2,
+          width: heroHeight,
+          height: heroHeight,
+          child: SizedBox(
+            key: widget.artworkTargetKey,
+            child: const SizedBox.expand(),
           ),
+        ),
         Positioned(
           top: 0,
           left: 0,
