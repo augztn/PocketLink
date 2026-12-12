@@ -59,7 +59,7 @@ Thumbnail corner radius remains independent and keeps its existing preference ke
 
 The shared `shouldUseGlassBlur` policy in `glass_primitives.dart` is used by `GlassSurface` and the smoked-glass popover. Both paths honor the global blur preference, Element Blur, quality profile, theme blur enablement, positive intensity, and (where applicable) transition state. The popover retains its specialized clipping and rim treatment but no longer bypasses the shared gates. `GlassPill` explicitly disables backdrop blur. Keep nested sheets and controls blur-disabled when they sit over an already blurred surface.
 
-Other filters found in the source scan are feature-specific rather than additional shared-glass implementations: inactive lyric-line blur, Now Playing ambient-artwork blur, and the settings preview's illustrative blur layers. The mini-player preview mounts its inner glass BackdropFilter only when preview glass strength is positive; disabled/zero strength uses the opaque fallback. Both preview layers accept the shared 0–50 control range. Preserve their separate behavior; do not fold them into the global glass controls without a distinct design decision.
+Other filters found in the source scan are feature-specific rather than additional shared-glass implementations: inactive lyric-line blur and the settings preview's illustrative blur layers. Now Playing's default ambient artwork no longer uses a live full-screen image blur; it uses the cached artwork-derived mesh described below. The mini-player preview mounts its inner glass BackdropFilter only when preview glass strength is positive; disabled/zero strength uses the opaque fallback. Both preview layers accept the shared 0–50 control range. Preserve their separate behavior; do not fold them into the global glass controls without a distinct design decision.
 
 The current Flutter glass path does not implement a shared/downsampled backdrop capture equivalent to BitChord's Compose pipeline. Do not claim that Low/High changes pixel resolution or that the current implementation shares one captured backdrop across surfaces. Any future grouping/downsampling change must first be checked against the repository's pinned Flutter SDK and validated for overlapping surfaces, clipping, scrolling, and platform fallback.
 
@@ -77,6 +77,17 @@ A source audit is not a performance measurement. Physical Android profiling is s
 - Host: migrated readiness, quick-actions, and AI model storage overview surfaces. Existing Material `Card` surfaces inherit shared app card geometry; custom telemetry/scan cards retain their caller-supplied status decoration to avoid changing semantic state colours.
 - Discover: lyrics and track-action sheets use `GlassSheet`. Image-forward artwork, feed cards, hero covers, and Speed Dial artwork remain intentionally unfiltered; content imagery must not receive glass overlays.
 
+
+## BitChord DEFAULT-inspired Now Playing backdrop
+
+- now_playing_artwork_mesh.dart prepares an artwork-derived ambient mesh for the default Now Playing style; it does not import BitChord code or dependencies.
+- Artwork is decoded to a bounded 120px source, averaged into a 6×6 colour grid, vertically oriented so the first row represents the cover's lower edge, then deterministically mirrored/shifted below that seam.
+- The grid is bilinearly resampled to a 32×32 RGBA texture and softened with three small box-blur passes before it is drawn. The expanded player stretches the first texture row above the artwork seam and the full mesh below it, avoiding a hard horizontal join.
+- The prepared pixel texture is cached by track identity (24 entries); the live player paints a tiny image rather than running a full-screen blur every frame. Temporary ui.Image instances are disposed after replacement or screen teardown.
+- The default artwork mesh uses a restrained vertical scrim for text contrast. It is separate from GlassSurface; do not wrap the artwork mesh in another BackdropFilter.
+- The shared mini-player-to-full-player morph remains the sole owner of transition artwork. The mesh is shown by the expanded player only after the morph has settled.
+
+This is a Flutter adaptation of BitChord's DEFAULT visual technique, not a claim of pixel-identical output. Validate seam placement, colour continuity, memory use, and frame pacing on physical Android devices.
 
 ## Appearance blur preview
 
