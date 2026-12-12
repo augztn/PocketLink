@@ -34,6 +34,22 @@ void main() {
     );
 
     expect(pixels, isNotNull);
+    // Every output row must contain sampled artwork colour. A regression in
+    // source-to-grid scaling previously populated only 7 of the 32 rows,
+    // leaving the lower texture black even after blur.
+    final rowBrightness = List<double>.generate(
+      NowPlayingArtworkMesh.textureSize,
+      (row) {
+        var total = 0;
+        for (var x = 0; x < NowPlayingArtworkMesh.textureSize; x++) {
+          final offset = (row * NowPlayingArtworkMesh.textureSize + x) * 4;
+          total += pixels![offset] + pixels[offset + 1] + pixels[offset + 2];
+        }
+        return total / (NowPlayingArtworkMesh.textureSize * 3);
+      },
+    );
+    expect(rowBrightness.reduce((a, b) => a < b ? a : b), greaterThan(120));
+
     final middleRow = NowPlayingArtworkMesh.textureSize ~/ 2;
     final leftOffset = (middleRow * NowPlayingArtworkMesh.textureSize + 2) * 4;
     final rightOffset =
