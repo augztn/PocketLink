@@ -4,13 +4,15 @@ import 'package:pocketlink_client/features/media/media_metadata.dart';
 void main() {
   group('resolveMediaArtist', () {
     test('strips bare catalogue view-count suffixes from artists', () {
-    expect(cleanMediaArtist('Rito Riba & Siddhant kaushal • 222M...'),
-        'Rito Riba & Siddhant kaushal');
-    expect(cleanMediaArtist('Artist • 2.4K views'), 'Artist');
-    expect(cleanMediaArtist('Artist'), 'Artist');
-  });
+      expect(
+        cleanMediaArtist('Rito Riba & Siddhant kaushal • 222M...'),
+        'Rito Riba & Siddhant kaushal',
+      );
+      expect(cleanMediaArtist('Artist • 2.4K views'), 'Artist');
+      expect(cleanMediaArtist('Artist'), 'Artist');
+    });
 
-  test('uses embedded artist metadata when it is meaningful', () {
+    test('uses embedded artist metadata when it is meaningful', () {
       expect(
         resolveMediaArtist(
           artist: 'Vishnu',
