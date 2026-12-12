@@ -1,9 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:pocketlink_client/core/settings/app_settings.dart';
 import 'package:pocketlink_client/core/theme/glass_theme.dart';
 import 'package:pocketlink_client/core/widgets/glass_primitives.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.instance.reloadPreferences();
+  });
+
   test('GlassTheme interpolates geometry and surface colours', () {
     const start = GlassTheme(cornerRadiusScale: 0.8);
     const end = GlassTheme(cornerRadiusScale: 1.2);
@@ -37,6 +46,51 @@ void main() {
 
     expect(find.text('Surface content'), findsOneWidget);
     expect(find.byType(BackdropFilter), findsNothing);
+  });
+
+  testWidgets('shared blur policy applies quality and Element Blur gates', (tester) async {
+    final settings = AppSettings.instance;
+    await settings.setUseLiquidGlass(true);
+    await settings.setGlassElementBlurEnabled(true);
+    await settings.setGlassBlurQuality('low');
+    await settings.setGlassBlurStrength(20);
+
+    var subtleAllowed = true;
+    var elevatedAllowed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          extensions: [
+            GlassTheme.fromSettings(
+              cornerRadiusScale: 1,
+              blurSigma: 20,
+              blurEnabled: true,
+            ),
+          ],
+        ),
+        home: AnimatedBuilder(
+          animation: settings,
+          builder: (context, _) {
+            subtleAllowed = shouldUseGlassBlur(
+              context,
+              tier: GlassTier.subtle,
+            );
+            elevatedAllowed = shouldUseGlassBlur(
+              context,
+              tier: GlassTier.elevated,
+            );
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+
+    expect(subtleAllowed, isFalse);
+    expect(elevatedAllowed, isTrue);
+
+    await settings.setGlassElementBlurEnabled(false);
+    await tester.pump();
+    expect(elevatedAllowed, isFalse);
   });
 
   testWidgets('glass primitives expose sheet, dialog, pill and header content', (tester) async {
