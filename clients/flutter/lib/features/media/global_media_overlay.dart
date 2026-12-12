@@ -397,8 +397,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       return;
     }
     final height = MediaQuery.sizeOf(context).height;
-    _nowPlayingController.value =
-        PocketLinkNavigation.updateMorphProgress(
+    _nowPlayingController.value =        PocketLinkNavigation.updateMorphProgress(
       current: _nowPlayingController.value,
       dragDelta: delta,
       extent: _morphTravelExtent(fallback: height),
@@ -797,7 +796,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
     widget.animation.addListener(_onMorphAnimationChanged);
     _scheduleArtworkTargetMeasurement();
   }
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -964,15 +962,17 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
             media.size.width,
             expandedArtHeight,
           );
-          // The artwork fills the entire morphing card at every frame.
-          // Interpolating from the thumbnail's measured square bounds caused
-          // the cover to occupy only part of the expanding pill, exposing an
-          // ambient-gradient strip until the final frame. Use the card's
-          // interpolated bounds as the artwork origin instead.
+          // Continue the shared-element transition from the actual mini-player
+          // thumbnail when it is the source. The measured rect is in overlay
+          // coordinates, matching the full-screen hero target below. When
+          // Now Playing opens from the dock (+1 mode), the card itself remains
+          // the artwork origin because there is no mini-player thumbnail.
+          final artworkOriginRect = miniArtworkRect ?? morphRect;
           final movingArtworkRect =
-              Rect.lerp(morphRect, heroArtworkRect, curvedT)!;
+              Rect.lerp(artworkOriginRect, heroArtworkRect, curvedT)!;
+          final artworkOriginRadius = miniArtworkRect == null ? widget.sourceRadius : 12.0;
           final movingArtworkRadius =
-              widget.sourceRadius * (1.0 - curvedT);
+              artworkOriginRadius * (1.0 - curvedT);
           return Stack(
             fit: StackFit.expand,
             children: [
