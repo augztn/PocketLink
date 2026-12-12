@@ -256,3 +256,29 @@ centralized frosted-glass treatment. The source caption remains subtle, Android 
 bar icons remain white, and the output caption uses a human-readable device name
 (for example, “This phone” or a named USB/Bluetooth output) rather than the audio
 driver's internal “auto” label. Poster remains a separate player style.
+
+
+## Now Playing ambient luminance and utility refinement
+
+The cached artwork mesh lifts only deep shadow pixels toward a warm neutral tone before
+the texture is decoded for display. Mid-tones and highlights remain artwork-derived;
+the goal is to prevent dark cover regions from collapsing into a pitch-black lower
+canvas. The mesh's default vertical scrim is reduced so the ambient colour remains
+visible behind the timeline, transport, volume control, utility dock, and output
+caption. When artwork is unavailable, the fallback palette uses warm bronze/taupe
+tones rather than near-black fills.
+
+The cover dissolve now begins earlier and feathers farther through the artwork's
+lower edge. Scrubber and volume inactive tracks use lower-opacity white so the mesh
+remains visible through the unfilled portions.
+
+The utility dock uses a quoted speech-bubble glyph for Lyrics, a route-aware output
+glyph (USB, Bluetooth, wired headphones, or built-in speaker), and a three-line
+bulleted Queue glyph. Artist metadata strips trailing catalogue view-count suffixes,
+including abbreviated counts without a literal "views" label. Focused metadata tests
+cover both abbreviated and explicit view-count forms.
+
+These are colour and icon refinements to the existing player; they do not add a
+blur filter, alter playback routing, or change the shared mini-player morph.
+
+Credits: augztn (developer) and nightx24 (ideas and concept).
