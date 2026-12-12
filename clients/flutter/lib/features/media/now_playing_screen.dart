@@ -308,7 +308,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     ];
     final screenSize = MediaQuery.sizeOf(context);
     final artworkSeam =
-        (screenSize.width / screenSize.height).clamp(0.25, 0.78).toDouble();
+        (math.min(screenSize.width, screenSize.height * 0.68) /
+                screenSize.height)
+            .clamp(0.25, 0.78)
+            .toDouble();
     return Positioned.fill(
       child: Opacity(
         opacity: opacity.clamp(0.0, 1.0).toDouble(),
