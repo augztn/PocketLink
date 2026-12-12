@@ -204,6 +204,45 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     return device;
   }
 
+  String _friendlyOutputLabel(AudioOutputStatus? status) {
+    if (status?.connected == true) {
+      final name = status!.deviceName?.trim();
+      final route = status.route?.toLowerCase() ?? '';
+      final hasName = name != null && name.isNotEmpty;
+      if (status.isUsbDac) return hasName ? 'USB Audio · $name' : 'USB Audio';
+      if (route.contains('bluetooth')) {
+        return hasName ? 'Bluetooth · $name' : 'Bluetooth audio';
+      }
+      if (route.contains('wired') || route.contains('headphone')) {
+        return hasName ? name : 'Headphones';
+      }
+      if (route.contains('speaker') || route.contains('built-in')) {
+        return 'This phone';
+      }
+      if (hasName) return name;
+    }
+    return _outputDeviceLabel;
+  }
+
+  Widget _outputDeviceCaption() => FutureBuilder<AudioOutputStatus?>(
+        future: _audioOutputStatusFuture,
+        builder: (context, initial) => StreamBuilder<AudioOutputStatus>(
+          stream: AudioOutputStatus.changes,
+          initialData: initial.data,
+          builder: (context, snapshot) => Text(
+            _friendlyOutputLabel(snapshot.data),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.68),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              letterSpacing: 0.1,
+            ),
+          ),
+        ),
+      );
+
   String get _fileName {
     final pathName = _track.path.split('/').last;
     final raw = _track.title.trim().isNotEmpty ? _track.title : pathName;
@@ -396,6 +435,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     unawaited(_loadLyricsPreference());
     _persistent = PersistentAudioPlayer.instance;
     _player = _persistent.player;
+    _audioOutputStatusFuture = AudioOutputStatus.read();
     _observedTrackIdentity = _trackIdentity;
     _observedQueueIndex = _carouselIndex;
     _observedQueueSession = _persistent.queueSession;
@@ -3080,17 +3120,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           const SizedBox(height: 12),
           _bottomUtilities(lyricsActive: _lyricsController.value > 0.5),
           const SizedBox(height: 4),
-          Text(
-            _outputDeviceLabel,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.68),
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 0.1,
-            ),
-          ),
+          _outputDeviceCaption(),
         ]),
       ),
     );
