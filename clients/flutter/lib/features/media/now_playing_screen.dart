@@ -273,9 +273,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   List<Color> get _trackPalette => _artworkPalette ??
       const <Color>[
-        Color(0xFF252832),
-        Color(0xFF17181B),
-        Color(0xFF101114),
+        Color(0xFF66513F),
+        Color(0xFF55483D),
+        Color(0xFF3F3832),
       ];
 
   Future<List<Color>?> _extractArtworkPalette(
