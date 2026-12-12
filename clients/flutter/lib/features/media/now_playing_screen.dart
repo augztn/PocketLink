@@ -3104,19 +3104,24 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   Widget _playerLayout(double contentOpacity) {
     final style = AppSettings.instance.nowPlayingPlayerStyle;
+    final isMorphing = widget.morphAnimation != null &&
+        widget.morphAnimation!.value < 0.999;
     final child = style == 'poster'
         ? _posterPlayerLayout(contentOpacity)
         : _pocketLinkPlayerLayout(contentOpacity);
     return TweenAnimationBuilder<double>(
       key: ValueKey(style),
       tween: Tween<double>(begin: 0, end: 1),
-      duration: MediaQuery.of(context).disableAnimations
+      // The global container transform already animates the player into view.
+      // Do not fade/scale its artwork a second time during that transition.
+      duration: MediaQuery.of(context).disableAnimations || isMorphing
           ? Duration.zero
           : const Duration(milliseconds: 520),
       curve: Curves.easeOutCubic,
       child: child,
       builder: (context, value, child) {
-        final progress = MediaQuery.of(context).disableAnimations ? 1.0 : value;
+        final progress =
+            MediaQuery.of(context).disableAnimations || isMorphing ? 1.0 : value;
         return Opacity(
           opacity: progress,
           child: Transform.scale(
