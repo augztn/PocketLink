@@ -799,7 +799,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Reset appearance settings?'),
         content: const Text(
-          'Restore System theme and accent colour, reset glass and header blur, artwork rounding, lyrics effects and PocketLink animations. Disable Liquid Glass and restore Progressive Blur. Other settings will not change.',
+          'Restore System theme and accent colour, reset glass and header blur, artwork rounding, lyrics effects and PocketLink animations. Enable Liquid Glass and restore Progressive Blur. Other settings will not change.',
         ),
         actions: [
           TextButton(
@@ -820,7 +820,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     await _settings.setGlassBlurStrength(20.0);
     await _settings.setThumbnailCornerRadius(10.0);
     await _settings.setGlassCornerRadiusScale(1.0);
-    await _settings.setUseLiquidGlass(false);
+    await _settings.setUseLiquidGlass(true);
     await _settings.setProgressiveBlurEnabled(true);
     await _settings.setAnimationsEnabled(true);
     await _settings.setAnimationSpeed(1.0);
