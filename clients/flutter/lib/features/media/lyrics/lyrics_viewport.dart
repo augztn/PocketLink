@@ -234,8 +234,16 @@ class _LyricsViewportState extends State<LyricsViewport> {
                   onTap: doc.synced ? () => widget.onSeek(Duration(milliseconds: line.timeMs)) : null,
                   child: ImageFiltered(
                     imageFilter: ImageFilter.blur(
-                      sigmaX: active || _manualScrollActive ? 0 : settings.lyricsInactiveBlur,
-                      sigmaY: active || _manualScrollActive ? 0 : settings.lyricsInactiveBlur,
+                      sigmaX: active ||
+                              _manualScrollActive ||
+                              !settings.glassElementBlurEnabled
+                          ? 0
+                          : settings.lyricsInactiveBlur,
+                      sigmaY: active ||
+                              _manualScrollActive ||
+                              !settings.glassElementBlurEnabled
+                          ? 0
+                          : settings.lyricsInactiveBlur,
                     ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),
