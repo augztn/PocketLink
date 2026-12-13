@@ -18,6 +18,7 @@ import android.provider.DocumentsContract
 import androidx.mediarouter.media.MediaRouter
 import androidx.mediarouter.media.MediaRouteSelector
 import com.google.android.gms.cast.framework.CastContext
+import com.google.android.gms.cast.framework.CastStateListener
 import java.io.File
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
@@ -44,6 +45,8 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     private var castRouter: MediaRouter? = null
     private var castSelector: MediaRouteSelector? = null
     private var castCallback: MediaRouter.Callback? = null
+    private var castContext: CastContext? = null
+    private var castStateListener: CastStateListener? = null
     private var pacSession: PacPlaybackSession? = null
     private var pacSessionId: Long = 0L
     private var volumeReceiverRegistered = false
@@ -81,8 +84,8 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         )
         channel = MethodChannel(binding.binaryMessenger, "pocketlink/saf")
         mediaChannel = MethodChannel(binding.binaryMessenger, "pocketlink/media")
-        audioOutputMonitor = UsbAudioOutputMonitor(context) { status ->
-            mediaChannel.invokeMethod("audioOutputChanged", status)
+        audioOutputMonitor = UsbAudioOutputMonitor(context) {
+            mediaChannel.invokeMethod("audioOutputChanged", audioOutputSnapshot())
         }.also { it.start() }
         channel.setMethodCallHandler(this)
         mediaChannel.setMethodCallHandler(this)
@@ -374,7 +377,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 context.stopService(Intent(context, MediaPlaybackService::class.java))
                 result.success(true)
             }
-            "getAudioOutputStatus" -> result.success(audioOutputMonitor?.snapshot() ?: mapOf("connected" to false, "androidApi" to Build.VERSION.SDK_INT))
+            "getAudioOutputStatus" -> result.success(audioOutputSnapshot())
             "startCastDiscovery" -> startCastDiscovery(result)
             "getCastDevices" -> result.success(castDevices())
             "selectCastDevice" -> selectCastDevice(call.argument<String>("id"), result)
@@ -1219,9 +1222,17 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
 
     private fun startCastDiscovery(result: MethodChannel.Result) {
         try {
-            val castContext = CastContext.getSharedInstance(context)
+            val activeCastContext = CastContext.getSharedInstance(context)
+            castContext = activeCastContext
+            if (castStateListener == null) {
+                val listener = CastStateListener {
+                    mediaChannel.invokeMethod("audioOutputChanged", audioOutputSnapshot())
+                }
+                castStateListener = listener
+                activeCastContext.addCastStateListener(listener)
+            }
             val router = MediaRouter.getInstance(context)
-            val selector = castContext.mergedSelector
+            val selector = activeCastContext.mergedSelector
             val callback = castCallback ?: object : MediaRouter.Callback() {
                 override fun onRouteAdded(router: MediaRouter, route: MediaRouter.RouteInfo) = Unit
                 override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) = Unit
@@ -1242,6 +1253,55 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 null
             )
         }
+    }
+
+    private fun audioOutputSnapshot(): Map<String, Any?> {
+        val snapshot = audioOutputMonitor?.snapshot()?.toMutableMap()
+            ?: mutableMapOf("connected" to false, "androidApi" to Build.VERSION.SDK_INT)
+        val session = castContext?.sessionManager?.currentCastSession
+        if (session?.isConnected == true) {
+            val name = session.castDevice?.friendlyName?.takeIf { it.isNotBlank() } ?: "Cast device"
+            val devices = (snapshot["outputDevices"] as? List<*>)
+                .orEmpty()
+                .mapNotNull { it as? Map<*, *> }
+                .map { device ->
+                    device.entries.associate { it.key.toString() to it.value }.toMutableMap<String, Any?>().apply {
+                        this["active"] = false
+                        this["routeConfirmed"] = false
+                    }
+                }
+                .toMutableList()
+            devices.add(
+                mapOf(
+                    "id" to -2,
+                    "name" to name,
+                    "route" to "Cast",
+                    "type" to -2,
+                    "isUsb" to false,
+                    "active" to true,
+                    "routeConfirmed" to true
+                )
+            )
+            snapshot["outputDevices"] = devices
+            snapshot["connected"] = true
+            snapshot["deviceName"] = name
+            snapshot["deviceType"] = null
+            snapshot["deviceId"] = null
+            snapshot["route"] = "Cast"
+            snapshot["expectedDeviceName"] = name
+            snapshot["expectedDeviceId"] = null
+            snapshot["expectedRoute"] = "Cast"
+            snapshot["expectedIsUsbDac"] = false
+            snapshot["isUsbDac"] = false
+            snapshot["sampleRatesHz"] = emptyList<Int>()
+            snapshot["encodings"] = emptyList<String>()
+            snapshot["bitDepths"] = emptyList<Int>()
+            snapshot["channelCounts"] = emptyList<Int>()
+            snapshot["bitPerfectProfiles"] = null
+            snapshot["preferredMixerProfile"] = null
+            snapshot["systemMixerRateHz"] = null
+        }
+        return snapshot
     }
 
     private fun castDevices(): List<Map<String, Any?>> {
@@ -1315,6 +1375,11 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         runCatching { stopPacSession() }
         stopCastDiscovery()
         castCallback = null
+        castStateListener?.let { listener ->
+            runCatching { castContext?.removeCastStateListener(listener) }
+        }
+        castStateListener = null
+        castContext = null
         audioOutputMonitor?.close()
         audioOutputMonitor = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
