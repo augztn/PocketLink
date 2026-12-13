@@ -37,7 +37,7 @@ internal object DiscoverPlaybackOptions {
         when (normalizeResolverProfile(profile)) {
             NEWPIPE_FIRST -> listOf("NEWPIPE", "INNERTUBEX", "PLAYER_API")
             PLAYER_API_FIRST -> listOf("PLAYER_API", "INNERTUBEX", "NEWPIPE")
-            else -> listOf("NEWPIPE", "INNERTUBEX", "PLAYER_API")
+            else -> listOf("INNERTUBEX", "NEWPIPE", "PLAYER_API")
         }
 
     fun <T> selectAudioFormat(
