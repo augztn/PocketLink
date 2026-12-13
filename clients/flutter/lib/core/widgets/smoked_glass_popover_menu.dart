@@ -25,7 +25,7 @@ class SmokedGlassPopoverMenuItem<T> {
   final Widget? trailing;
 }
 
-/// Centered dropdown used by screen title selectors.
+/// Consistent left-anchored dropdown used by screen title selectors.
 class TitleDropdownPopover<T> extends StatelessWidget {
   const TitleDropdownPopover({
     required this.items,
@@ -57,13 +57,14 @@ class TitleDropdownPopover<T> extends StatelessWidget {
   );
 }
 
-/// Root-navigator popover with a centered glass presentation and reversible bloom.
+/// Root-navigator popover with a measured anchor and reversible glass bloom.
 class SmokedGlassPopoverMenu<T> extends StatelessWidget {
   const SmokedGlassPopoverMenu({
     required this.items,
     required this.onSelected,
     required this.child,
     this.tooltip,
+    this.gap = 8,
     this.onOpenChanged,
     this.itemHeight = 44,
     this.menuVerticalPadding = 6,
@@ -77,6 +78,7 @@ class SmokedGlassPopoverMenu<T> extends StatelessWidget {
   final ValueChanged<T> onSelected;
   final Widget child;
   final String? tooltip;
+  final double gap;
   final ValueChanged<bool>? onOpenChanged;
   final double itemHeight;
   final double menuVerticalPadding;
@@ -85,6 +87,10 @@ class SmokedGlassPopoverMenu<T> extends StatelessWidget {
   final bool titleMenu;
 
   Future<void> _open(BuildContext context) async {
+    final renderObject = context.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return;
+
+    final anchor = renderObject.localToGlobal(Offset.zero) & renderObject.size;
     // Some transient/overlay hosts can build this trigger outside a
     // Navigator. Treat that as an unavailable menu instead of throwing from
     // Navigator.of's non-null assertion.
@@ -96,6 +102,8 @@ class SmokedGlassPopoverMenu<T> extends StatelessWidget {
     try {
       result = await navigator.push<T>(
         _SmokedGlassPopoverRoute<T>(
+          anchor: anchor,
+          gap: gap,
           items: items,
           itemHeight: itemHeight,
           menuVerticalPadding: menuVerticalPadding,
@@ -129,6 +137,8 @@ class SmokedGlassPopoverMenu<T> extends StatelessWidget {
 
 class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
   _SmokedGlassPopoverRoute({
+    required this.anchor,
+    required this.gap,
     required this.items,
     required this.itemHeight,
     required this.menuVerticalPadding,
@@ -137,6 +147,8 @@ class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
     required this.titleMenu,
   });
 
+  final Rect anchor;
+  final double gap;
   final List<SmokedGlassPopoverMenuItem<T>> items;
   final double itemHeight;
   final double menuVerticalPadding;
@@ -166,15 +178,36 @@ class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
   ) {
     final media = MediaQuery.of(context);
-    final menuWidth = mathMin(232, media.size.width - 32);
+    final menuMaxWidth = mathMin(232, media.size.width - 32);
+    final right = titleMenu
+        ? 16.0
+        : (media.size.width - anchor.right).clamp(16.0, media.size.width - menuMaxWidth - 16).toDouble();
+    final menuWidth = menuMaxWidth;
+    final minTop = media.padding.top + 8;
+    final maxTop = mathMax(
+      minTop,
+      media.size.height - media.padding.bottom - 54,
+    );
     final maxMenuHeight = mathMin(
       media.size.height * 0.55,
-      media.size.height - media.padding.top - media.padding.bottom - 48,
+      media.size.height - minTop - media.padding.bottom - 8,
     );
     final desiredMenuHeight = items.length * itemHeight +
         items.where((item) => item.dividerBefore).length * 9 +
         menuVerticalPadding * 2;
+    final availableAbove = anchor.top - gap - minTop;
+    // Player action menus open upward from the lower metadata row. Title
+    // selectors intentionally remain below their anchor.
+    final openAbove = !titleMenu && availableAbove >= 120;
     final menuHeight = mathMin(desiredMenuHeight, maxMenuHeight);
+    final top = (openAbove
+            ? anchor.top - gap - mathMin(menuHeight, availableAbove)
+            : anchor.bottom + (titleMenu ? 6 : gap))
+        .clamp(minTop, maxTop)
+        .toDouble();
+    final constrainedMenuHeight = openAbove
+        ? mathMin(maxMenuHeight, availableAbove)
+        : mathMin(maxMenuHeight, media.size.height - top - media.padding.bottom - 8);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final curved = CurvedAnimation(
       parent: animation,
@@ -188,19 +221,22 @@ class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
       type: MaterialType.transparency,
       child: Stack(
         children: [
-          Center(
+          Positioned(
+            top: top,
+            left: titleMenu ? 16 : null,
+            right: titleMenu ? null : right,
             child: FadeTransition(
               opacity: curved,
               child: SlideTransition(
                 position: Tween<Offset>(
-                  begin: const Offset(0, 0.025),
+                  begin: Offset(0, openAbove ? 0.018 : -0.018),
                   end: Offset.zero,
                 ).animate(curved),
                 child: ConstrainedBox(
                     constraints: BoxConstraints(
                       minWidth: menuWidth,
                       maxWidth: menuWidth,
-                      maxHeight: menuHeight,
+                      maxHeight: constrainedMenuHeight,
                     ),
                     child: ClipRRect(
                 borderRadius: BorderRadius.circular(22),
