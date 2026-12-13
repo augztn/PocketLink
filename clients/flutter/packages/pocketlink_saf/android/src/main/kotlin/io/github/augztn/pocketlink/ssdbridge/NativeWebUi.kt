@@ -121,6 +121,47 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
  #dynamicView:not([hidden]){animation:none}
 }
+
+/* Phase 2 — media, documents and file browsing surfaces. */
+.media-grid{gap:15px;align-items:stretch}
+.media-card{display:flex;flex-direction:column;min-width:0;border-radius:14px;background:linear-gradient(155deg,var(--surface2),var(--surface));box-shadow:0 5px 18px #0000000a}
+.media-thumb{aspect-ratio:1/1;background:var(--surface2)}
+.media-card-body{display:flex;flex:1;flex-direction:column;gap:2px;padding:13px}
+.media-card-body strong{font-size:13px;line-height:1.45}
+.media-card-body small{line-height:1.45;min-height:1.45em}
+.media-card .feature-toolbar{gap:6px;margin:10px 0 0}
+.media-card .feature-toolbar .btn{min-height:36px;padding:7px 9px;flex:1}
+.media-card:hover{border-color:color-mix(in srgb,var(--accent) 48%,var(--line));box-shadow:0 10px 26px #00000020}
+.media-thumb.preview-full{aspect-ratio:auto;max-height:68vh;object-fit:contain;background:#08090c}
+.document-results,.search-results{display:grid;gap:10px;margin-top:14px}
+.document-results .job-card,.search-results .job-card{padding:15px 16px;border-radius:13px}
+.document-results .job-head,.search-results .job-head{align-items:center}
+.document-results .job-head strong,.search-results .job-head strong{font-size:13px;line-height:1.45}
+.document-results .job-meta,.search-results .job-meta{overflow-wrap:anywhere;line-height:1.5}
+.document-results .job-actions .btn,.search-results .job-actions .btn{min-height:38px}
+.file-row{transition:background var(--duration-fast) var(--ease-standard),border-color var(--duration-fast) var(--ease-standard)}
+.file-row:hover,.file-row:focus-within{background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
+.file-main[role=button]:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:9px}
+.file-icon{border:1px solid color-mix(in srgb,var(--line) 75%,transparent)}
+.file-name strong{line-height:1.45}
+.file-actions .small-btn{min-width:36px;min-height:36px}
+.empty-inline{line-height:1.55}
+@media(hover:hover){
+ .media-card:hover{transform:translateY(-2px)}
+ .file-row:hover .file-icon{border-color:color-mix(in srgb,var(--accent) 38%,var(--line))}
+}
+@media(max-width:600px){
+ .media-grid{gap:10px}
+ .media-card-body{padding:10px}
+ .media-card .feature-toolbar{gap:5px}
+ .media-card .feature-toolbar .btn{padding:7px 6px;font-size:11px}
+ .document-results .job-card,.search-results .job-card{padding:13px}
+ .file-row{min-height:64px}
+ .file-actions .small-btn{min-width:38px;min-height:38px}
+}
+@media(prefers-reduced-motion:reduce){
+ .media-card,.file-row{transition:none}
+}
 </style>
 </head>
 <body>
