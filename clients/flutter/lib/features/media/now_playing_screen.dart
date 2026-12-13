@@ -1515,15 +1515,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _closeQueuePanel,
-          child: Align(
-            alignment: Alignment.bottomCenter,
+          child: Center(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {},
               child: SafeArea(
-                top: false,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
+                    maxWidth: math.min(MediaQuery.sizeOf(context).width - 32, 520),
                     maxHeight: MediaQuery.sizeOf(context).height * 0.65,
                   ),
                   child: GlassSheet(
@@ -3201,15 +3200,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _closeAudioOutputPanel,
-          child: Align(
-            alignment: Alignment.bottomCenter,
+          child: Center(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () {},
               child: SafeArea(
-                top: false,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
+                    maxWidth: math.min(MediaQuery.sizeOf(context).width - 32, 520),
                     maxHeight: MediaQuery.sizeOf(context).height * 0.82,
                   ),
                   child: GlassSheet(
