@@ -1296,6 +1296,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 callback,
                 MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY
             )
+            mediaChannel.invokeMethod("audioOutputChanged", audioOutputSnapshot())
             result.success(true)
         } catch (error: Exception) {
             result.error(
