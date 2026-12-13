@@ -387,6 +387,7 @@ class AudioOutputDevice {
     required this.type,
     required this.isUsb,
     required this.active,
+    required this.routeConfirmed,
   });
 
   final int id;
@@ -395,6 +396,7 @@ class AudioOutputDevice {
   final int type;
   final bool isUsb;
   final bool active;
+  final bool routeConfirmed;
 
   factory AudioOutputDevice.fromMap(Map<String, dynamic> map) => AudioOutputDevice(
         id: (map['id'] as num?)?.toInt() ?? -1,
@@ -405,5 +407,6 @@ class AudioOutputDevice {
         type: (map['type'] as num?)?.toInt() ?? -1,
         isUsb: map['isUsb'] == true,
         active: map['active'] == true,
+        routeConfirmed: map['routeConfirmed'] == true,
       );
 }
