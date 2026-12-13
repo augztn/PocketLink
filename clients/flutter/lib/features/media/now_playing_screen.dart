@@ -128,6 +128,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   bool _audioOutputPanelOpen = false;
   bool _audioPipelineOpen = false;
   bool _castPickerOpen = false;
+  bool _castPickerOpening = false;
   bool _castDiscoveryActive = false;
   List<CastOutputDevice> _castDevices = const <CastOutputDevice>[];
   String? _castConnectingId;
@@ -2867,13 +2868,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   }
 
   Future<void> _showCastPicker() async {
-    if (!mounted || _castPickerOpen) return;
+    if (!mounted || _castPickerOpen || _castPickerOpening) return;
+    _castPickerOpening = true;
     final started = await AudioOutputStatus.startCastDiscovery();
     if (!mounted) {
+      _castPickerOpening = false;
       if (started) await AudioOutputStatus.stopCastDiscovery();
       return;
     }
     if (!started) {
+      _castPickerOpening = false;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -2886,10 +2890,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
     final devices = await AudioOutputStatus.readCastDevices();
     if (!mounted) {
+      _castPickerOpening = false;
       await AudioOutputStatus.stopCastDiscovery();
       return;
     }
     setState(() {
+      _castPickerOpening = false;
       _castDiscoveryActive = true;
       _castPickerOpen = true;
       _castDevices = devices;
