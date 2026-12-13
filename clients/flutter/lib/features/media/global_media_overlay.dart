@@ -40,14 +40,12 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   Rect? _miniArtworkOriginRect;
   Rect? _nowPlayingSourceRect;
   double _nowPlayingSourceRadius = 22.0;
-  bool _nowPlayingUsesMiniAnchor = true;
   int _morphTransitionGeneration = 0;
   final ValueNotifier<Uint8List?> _sharedArtwork = ValueNotifier(null);
   final ValueNotifier<List<Color>?> _sharedArtworkPalette = ValueNotifier(null);
   final GlobalKey<_NowPlayingMorphOverlayState> _nowPlayingMorphKey =
       GlobalKey<_NowPlayingMorphOverlayState>();
   late final AnimationController _nowPlayingController;
-  MediaQueueItem? _lastTrack;
   late bool _lastPlayerActive;
   late bool _lastPlayerIsMusic;
   late bool _lastHasCurrentItem;
@@ -59,7 +57,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _lastTrack = _player.presentationItem;
     _lastPlayerActive = _player.isActive;
     _lastPlayerIsMusic = _player.isMusic;
     _lastHasCurrentItem = _player.currentItem != null;
@@ -127,7 +124,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   void _onPlayerChanged() {
     final current = _player.currentItem;
     final presentation = _player.presentationItem;
-    _lastTrack = presentation;
 
     final playerActive = _player.isActive;
     final playerIsMusic = _player.isMusic;
@@ -188,7 +184,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     // Only choose the pill when its keyed render box is actually mounted.
     // Otherwise the dock button is the real visible origin.
     final useMini = requestedMini && miniSourceRect != null;
-    _nowPlayingUsesMiniAnchor = useMini;
     var sourceRect = useMini
         ? miniSourceRect
         : PocketLinkNavigation.resolveMediaRect(
