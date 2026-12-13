@@ -74,6 +74,41 @@ void main() {
     expect(find.text('Host PocketLink'), findsNothing);
   });
 
+  testWidgets('dismissing the app-bar popover does not pop standalone Host', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const LocalStorageSetupScreen(),
+                ),
+              ),
+              child: const Text('Open Host'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open Host'));
+    await tester.pumpAndSettle();
+    expect(find.text('Host PocketLink'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pumpAndSettle();
+    expect(find.text('Return to Login'), findsOneWidget);
+
+    // Dismiss the transparent-barrier popup outside its top-right menu.
+    await tester.tapAt(const Offset(12, 180));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Host PocketLink'), findsOneWidget);
+    expect(find.text('Open Host'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('embedded Host returns to Client Home through its callback', (tester) async {
     var returnedHome = false;
     await tester.pumpWidget(
