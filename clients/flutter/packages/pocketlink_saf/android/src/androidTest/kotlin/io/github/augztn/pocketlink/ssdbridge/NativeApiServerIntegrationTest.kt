@@ -65,7 +65,7 @@ class NativeApiServerIntegrationTest {
             assertTrue("Browser UI must retain phone and tablet breakpoints", browserPage.second.contains("@media(max-width:850px)") && browserPage.second.contains("@media(max-width:600px)"))
             assertTrue("Photo thumbnails must lazy-load", browserPage.second.contains("img.loading='lazy'"))
             assertTrue("Media actions must keep practical touch targets", browserPage.second.contains(".media-card .feature-toolbar .btn{min-height:40px}"))
-            assertTrue("Mini-player controls must keep practical touch targets", browserPage.second.contains(".player-controls .icon-btn{width:40px,min-width:40px,height:40px}"))
+            assertTrue("Mini-player controls must keep practical touch targets", browserPage.second.contains(".player-controls .icon-btn{width:40px;min-width:40px;height:40px}"))
             assertTrue("Narrow layouts must constrain Now Playing width", browserPage.second.contains(".now-playing-overlay{width:100%;max-width:100vw}"))
             assertTrue("Browser must expose a dedicated video player", browserPage.second.contains("id=\"videoPlayerModal\""))
             assertTrue("Browser must expose a Transfer Manager", browserPage.second.contains("function renderTransfers()"))
