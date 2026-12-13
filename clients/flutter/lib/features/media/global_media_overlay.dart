@@ -158,10 +158,10 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       _lastHasCurrentItem = hasCurrentItem;
       _lastQueueSession = queueSession;
     }
-    if (changed) {
-      _sharedArtwork.value = null;
-      _sharedArtworkPalette.value = null;
-    }
+    // Keep the last published cover and sampled palette alive while the
+    // incoming track resolves its artwork. NowPlayingScreen publishes the
+    // replacement atomically; clearing here creates an empty morph frame.
+
   }
 
   bool _shouldShowMiniPlayer() {
@@ -1065,9 +1065,9 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
                                 right: miniPlayerRight,
                                 bottom: miniPlayerBottom,
                                 child: IgnorePointer(
-                                  ignoring: curvedT > 0.28,
+                                  ignoring: curvedT > 0.48,
                                   child: Opacity(
-                                    opacity: (1.0 - curvedT / 0.28)
+                                    opacity: (1.0 - curvedT / 0.48)
                                         .clamp(0.0, 1.0)
                                         .toDouble(),
                                     child: miniPlayerLayer,
