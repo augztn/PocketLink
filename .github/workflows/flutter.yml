@@ -822,15 +822,17 @@ jobs:
             ~/go/pkg/mod
             ~/.cache/go-build
           key: ${{ runner.os }}-go-cloudflared-2026.11.2-go1.27.4
-      - name: Cache prebuilt cloudflared Android ARM64 runtime
+      - name: Cache prebuilt cloudflared Android runtimes
         id: cloudflared-runtime-cache
         uses: actions/cache@v6.1.0
         with:
           path: |
             clients/flutter/packages/pocketlink_saf/android/src/main/jniLibs/arm64-v8a/libcloudflared.so
+            clients/flutter/packages/pocketlink_saf/android/src/main/jniLibs/x86_64/libcloudflared.so
+            clients/flutter/packages/pocketlink_saf/android/src/main/jniLibs/x86/libcloudflared.so
             clients/flutter/packages/pocketlink_saf/android/src/main/assets/cloudflared/LICENSE
-          key: ${{ runner.os }}-cloudflared-2026.11.2-go1.27.4-ndk27.3.13750724-arm64-v1
-      - name: Build official cloudflared Quick Tunnel runtime for Android ARM64
+          key: ${{ runner.os }}-cloudflared-2026.11.2-go1.27.4-ndk27.3.13750724-arm64-x86-x86_64-v2
+      - name: Build official cloudflared Quick Tunnel runtimes for Android
         if: steps.cloudflared-runtime-cache.outputs.cache-hit != 'true'
         working-directory: ${{ github.workspace }}
         run: |
@@ -838,31 +840,45 @@ jobs:
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
           NDK="$SDK_ROOT/ndk/27.3.13750724"
           TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          test -x "$TOOLCHAIN/aarch64-linux-android30-clang"
           git clone --depth 1 --branch 2026.11.2 https://github.com/cloudflare/cloudflared.git "$RUNNER_TEMP/cloudflared"
-          OUTPUT="clients/flutter/packages/pocketlink_saf/android/src/main/jniLibs/arm64-v8a"
-          mkdir -p "$OUTPUT" clients/flutter/packages/pocketlink_saf/android/src/main/assets/cloudflared
+          mkdir -p clients/flutter/packages/pocketlink_saf/android/src/main/assets/cloudflared
           cp "$RUNNER_TEMP/cloudflared/LICENSE" clients/flutter/packages/pocketlink_saf/android/src/main/assets/cloudflared/LICENSE
-          (
-            cd "$RUNNER_TEMP/cloudflared"
-            GOOS=android GOARCH=arm64 CGO_ENABLED=1 \
-              CC="$TOOLCHAIN/aarch64-linux-android30-clang" \
-              CXX="$TOOLCHAIN/aarch64-linux-android30-clang++" \
+          cd "$RUNNER_TEMP/cloudflared"
+          while IFS='|' read -r ABI GOARCH TRIPLE ELF_CLASS ELF_MACHINE; do
+            OUTPUT="$GITHUB_WORKSPACE/clients/flutter/packages/pocketlink_saf/android/src/main/jniLibs/$ABI"
+            COMPILER="$TOOLCHAIN/${TRIPLE}-linux-android30-clang"
+            mkdir -p "$OUTPUT"
+            test -x "$COMPILER"
+            echo "Building cloudflared for $ABI ($GOARCH)"
+            GOOS=android GOARCH="$GOARCH" CGO_ENABLED=1 \
+              CC="$COMPILER" CXX="${COMPILER}++" \
               go build -trimpath -buildvcs=false -ldflags="-s -w" \
-              -o "$GITHUB_WORKSPACE/$OUTPUT/libcloudflared.so" ./cmd/cloudflared
-          )
-          chmod 755 "$OUTPUT/libcloudflared.so"
-          file "$OUTPUT/libcloudflared.so"
-          readelf -h "$OUTPUT/libcloudflared.so" | grep -E 'Class:.*ELF64|Machine:.*AArch64'
-      - name: Verify cached or freshly built cloudflared runtime
+              -o "$OUTPUT/libcloudflared.so" ./cmd/cloudflared
+            chmod 755 "$OUTPUT/libcloudflared.so"
+            file "$OUTPUT/libcloudflared.so"
+            readelf -h "$OUTPUT/libcloudflared.so" | grep -E "Class:.*$ELF_CLASS|Machine:.*$ELF_MACHINE"
+          done <<'ABI_MATRIX'
+          arm64-v8a|arm64|aarch64|ELF64|AArch64
+          x86_64|amd64|x86_64|ELF64|X86-64
+          x86|386|i686|ELF32|Intel 80386
+          ABI_MATRIX
+      - name: Verify cached or freshly built cloudflared runtimes
         run: |
           set -euo pipefail
-          LIB="packages/pocketlink_saf/android/src/main/jniLibs/arm64-v8a/libcloudflared.so"
+          ROOT="packages/pocketlink_saf/android/src/main/jniLibs"
           LICENSE="packages/pocketlink_saf/android/src/main/assets/cloudflared/LICENSE"
-          test -s "$LIB"
           test -s "$LICENSE"
-          file "$LIB"
-          readelf -h "$LIB" | grep -E 'Class:.*ELF64|Machine:.*AArch64'
+          while IFS='|' read -r ABI ELF_CLASS ELF_MACHINE; do
+            LIB="$ROOT/$ABI/libcloudflared.so"
+            test -s "$LIB"
+            test -x "$LIB"
+            file "$LIB"
+            readelf -h "$LIB" | grep -E "Class:.*$ELF_CLASS|Machine:.*$ELF_MACHINE"
+          done <<'ABI_MATRIX'
+          arm64-v8a|ELF64|AArch64
+          x86_64|ELF64|X86-64
+          x86|ELF32|Intel 80386
+          ABI_MATRIX
       - name: Package cloudflared as an executable Android native library
         run: |
           python3 - <<'PY'
