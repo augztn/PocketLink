@@ -91,7 +91,8 @@ abstract final class NowPlayingArtworkPalette {
         }
       }
 
-      final candidates = <({Color color, double saturation, double hue, double score})>[];
+      final candidates = <
+          ({Color color, double saturation, double hue, double score})>[];
       for (var bucket = 0; bucket < hueBucketCount; bucket++) {
         final count = counts[bucket];
         if (count == 0) continue;
