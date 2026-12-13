@@ -47,6 +47,9 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     private var pendingAiOperation: String? = null
     private var pendingAiFileName: String? = null
     private var pendingAiResult: MethodChannel.Result? = null
+    private var pendingDiagnosticSaveResult: MethodChannel.Result? = null
+    private var pendingDiagnosticSaveContent: String? = null
+    private var pendingDiagnosticSaveFilename: String? = null
     private var originalVideoBrightness: Float? = null
     private var audioOutputMonitor: UsbAudioOutputMonitor? = null
     private var castRouter: MediaRouter? = null
@@ -549,6 +552,41 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.error("AI_EXPORT_PICKER_FAILED", error.message ?: "Could not open the export destination picker.", null)
                 }
             }
+            "saveDiagnosticFile" -> {
+                val current = activity
+                val filename = call.argument<String>("filename").orEmpty()
+                val content = call.argument<String>("content")
+                if (current == null || pendingDiagnosticSaveResult != null ||
+                    pendingAiResult != null || filename.isBlank() ||
+                    !filename.matches(Regex("[A-Za-z0-9._-]{1,120}")) ||
+                    content == null || content.toByteArray(Charsets.UTF_8).size > 2 * 1024 * 1024) {
+                    result.error(
+                        "DIAGNOSTIC_SAVE_UNAVAILABLE",
+                        "A valid diagnostic report and available Android document picker are required.",
+                        null
+                    )
+                    return
+                }
+                pendingDiagnosticSaveFilename = filename
+                pendingDiagnosticSaveContent = content
+                pendingDiagnosticSaveResult = result
+                try {
+                    val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TITLE, filename)
+                        addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    }
+                    current.startActivityForResult(intent, REQUEST_DIAGNOSTIC_EXPORT)
+                } catch (error: Exception) {
+                    clearPendingDiagnosticSave()
+                    result.error(
+                        "DIAGNOSTIC_SAVE_PICKER_FAILED",
+                        error.message ?: "Could not open the storage destination picker.",
+                        null
+                    )
+                }
+            }
             "status" -> result.success(status())
             "readNativeDiagnostics" -> result.success(NativeDiagnostics.read())
             "nativeDiagnosticsSize" -> result.success(NativeDiagnostics.read().toByteArray(Charsets.UTF_8).size)
@@ -1013,6 +1051,10 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             pendingAiResult?.success(null)
             clearPendingAi()
         }
+        if (pendingDiagnosticSaveResult != null) {
+            pendingDiagnosticSaveResult?.success(null)
+            clearPendingDiagnosticSave()
+        }
         if (pendingVolumeId != null) {
             pendingVolumeId = null
             channel.invokeMethod("selectionCancelled", null)
@@ -1043,6 +1085,35 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == REQUEST_DIAGNOSTIC_EXPORT) {
+            val callback = pendingDiagnosticSaveResult
+            val content = pendingDiagnosticSaveContent
+            val filename = pendingDiagnosticSaveFilename
+            clearPendingDiagnosticSave()
+            if (callback == null) return true
+            if (resultCode != Activity.RESULT_OK || data?.data == null) {
+                callback.success(null)
+                return true
+            }
+            try {
+                val bytes = requireNotNull(content).toByteArray(Charsets.UTF_8)
+                context.contentResolver.openOutputStream(data.data!!, "w")?.use { output ->
+                    output.write(bytes)
+                    output.flush()
+                } ?: error("Could not write to the selected storage destination.")
+                callback.success(mapOf(
+                    "name" to requireNotNull(filename),
+                    "sizeBytes" to bytes.size
+                ))
+            } catch (error: Exception) {
+                callback.error(
+                    "DIAGNOSTIC_SAVE_FAILED",
+                    error.message ?: "Could not save the diagnostic report.",
+                    null
+                )
+            }
+            return true
+        }
         if (requestCode == REQUEST_AI_IMPORT || requestCode == REQUEST_AI_EXPORT) {
             val operation = pendingAiOperation
             val callback = pendingAiResult
@@ -1165,6 +1236,12 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         pendingAiOperation = null
         pendingAiFileName = null
         pendingAiResult = null
+    }
+
+    private fun clearPendingDiagnosticSave() {
+        pendingDiagnosticSaveResult = null
+        pendingDiagnosticSaveContent = null
+        pendingDiagnosticSaveFilename = null
     }
 
     private fun openPacDecoder(source: String, dop: Boolean = false): PacPlaybackDecoder {
@@ -1451,6 +1528,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         private const val REQUEST_CAST_LOCAL_NETWORK_PERMISSION = 8417
         private const val REQUEST_AI_IMPORT = 8765
         private const val REQUEST_AI_EXPORT = 8766
+        private const val REQUEST_DIAGNOSTIC_EXPORT = 8767
         const val KEY_AUTO_START_ON_BOOT = "auto_start_on_boot"
     }
 }
