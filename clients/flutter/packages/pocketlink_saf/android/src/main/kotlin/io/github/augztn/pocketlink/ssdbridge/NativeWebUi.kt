@@ -162,6 +162,27 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(prefers-reduced-motion:reduce){
  .media-card,.file-row{transition:none}
 }
+
+/* Phase 3 — persistent player and Now Playing interaction polish. */
+.player-dock{transition:background var(--duration-ui) var(--ease-standard),border-color var(--duration-ui) var(--ease-standard),box-shadow var(--duration-ui) var(--ease-standard)}
+.player-main{border-radius:11px;min-height:48px;transition:background var(--duration-fast) var(--ease-standard)}
+.player-main:hover{background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.player-art,.now-playing-art{transition:opacity var(--duration-ui) var(--ease-standard),transform var(--duration-ui) var(--ease-standard),border-radius var(--duration-ui) var(--ease-standard)}
+.now-playing-main{padding-bottom:4px}
+.now-playing-art{width:min(58vw,360px);border:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.now-playing-controls .icon-btn,.now-playing-controls .primary-play{transition:transform var(--duration-fast) var(--ease-standard),background var(--duration-fast) var(--ease-standard),border-color var(--duration-fast) var(--ease-standard)}
+.now-playing-controls .icon-btn:hover,.now-playing-controls .primary-play:hover{transform:translateY(-2px)}
+.player-queue{display:grid;gap:9px}
+.player-queue .job-card{padding:7px 10px;min-height:58px;transition:background var(--duration-fast) var(--ease-standard),border-color var(--duration-fast) var(--ease-standard)}
+.player-queue .job-card.is-current{border-color:color-mix(in srgb,var(--accent) 62%,var(--line));background:color-mix(in srgb,var(--accent) 9%,var(--surface))}
+.player-queue .queue-track-button{display:block;width:100%;min-height:42px;padding:8px 10px;border-radius:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font-size:13px}
+.player-queue .queue-track-button:hover{background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.player-queue .queue-track-button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#showQueue[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+@media(hover:hover){.player-dock:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));box-shadow:0 15px 42px #0008}}
+@media(max-width:600px){.player-queue{margin-top:20px}.player-queue .job-card{min-height:56px}.now-playing-controls{gap:12px}}
+@media(prefers-reduced-motion:reduce){.player-dock,.player-main,.player-art,.now-playing-art,.now-playing-controls .icon-btn,.now-playing-controls .primary-play,.player-queue .job-card{transition:none}.now-playing-controls .icon-btn:hover,.now-playing-controls .primary-play:hover{transform:none}}
+
 </style>
 </head>
 <body>
@@ -241,7 +262,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
   </div>
   <div class="player-progress"><span id="playerProgressFill"></span></div>
 </div>
-<div id="nowPlayingOverlay" class="now-playing-overlay" hidden>
+<div id="nowPlayingOverlay" class="now-playing-overlay" role="dialog" aria-modal="true" aria-label="Now Playing" hidden>
   <div class="now-playing-top">
     <button id="closeNowPlaying" class="btn quiet" type="button">← Back</button>
     <strong>NOW PLAYING</strong>
@@ -480,8 +501,9 @@ function renderPlayerQueue(){
   root.hidden=false;
   root.appendChild(sectionTitle('Up next'));
   playerQueue.forEach(function(track,index){
-    var row=node('article','card job-card'),button=node('button','',((index===playerIndex?'▶ ':'')+(track.title||track.name||'Unknown track')+' · '+(track.artist||'PocketLink')));
+    var row=node('article','card job-card'+(index===playerIndex?' is-current':'')),button=node('button','queue-track-button',(track.title||track.name||'Unknown track')+' · '+(track.artist||'PocketLink'));
     button.type='button';
+    if(index===playerIndex){button.setAttribute('aria-current','true');button.setAttribute('aria-label','Currently playing: '+(track.title||track.name||'Unknown track'))}
     button.onclick=function(){playerIndex=index;playCurrentPlayerTrack()};
     row.appendChild(button);
     root.appendChild(row);
@@ -586,6 +608,7 @@ function openNowPlaying(){
   if(!playerTrack)return;
   $('nowPlayingOverlay').hidden=false;
   $('playerQueueList').hidden=true;
+  $('showQueue').setAttribute('aria-expanded','false');
   updatePlayerUi();
 }
 function closeNowPlaying(){$('nowPlayingOverlay').hidden=true}
@@ -1288,7 +1311,7 @@ $('nowPlayingPrev').onclick=previousPlayerTrack;
 $('nowPlayingNext').onclick=nextPlayerTrack;
 $('nowPlayingToggle').onclick=togglePlayerPlayback;
 $('closeNowPlaying').onclick=closeNowPlaying;
-$('showQueue').onclick=function(){$('playerQueueList').hidden=!$('playerQueueList').hidden};
+$('showQueue').onclick=function(){var opening=$('playerQueueList').hidden;$('playerQueueList').hidden=!opening;this.setAttribute('aria-expanded',opening?'true':'false')};
 $('nowPlayingSeek').onpointerdown=function(){playerSeeking=true};
 $('nowPlayingSeek').onpointerup=function(){playerSeeking=false};
 $('nowPlayingSeek').onpointercancel=function(){playerSeeking=false};
