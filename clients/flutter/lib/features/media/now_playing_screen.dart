@@ -2974,8 +2974,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                               ),
                               trailing: const Icon(Icons.open_in_new_rounded, color: Colors.white54, size: 18),
                               onTap: () {
+                                final navigator =
+                                    PocketLinkNavigation.navigatorKey.currentState;
+                                if (navigator == null) return;
                                 _closeAudioOutputPanel();
-                                Navigator.of(context).push(
+                                navigator.push<void>(
                                   MaterialPageRoute<void>(
                                     builder: (_) => const AudioOutputSettingsScreen(),
                                   ),
@@ -3045,9 +3048,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   Future<void> _showAudioPipeline() async {
     if (!mounted) return;
+    final navigator = PocketLinkNavigation.navigatorKey.currentState;
+    final overlayContext = navigator?.overlay?.context;
+    if (navigator == null || overlayContext == null) return;
     _loadAudioOutputSnapshot();
     await showDialog<void>(
-      context: context,
+      context: overlayContext,
+      useRootNavigator: true,
       barrierColor: Colors.black.withValues(alpha: 0.58),
       builder: (dialogContext) => GlassDialog(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
