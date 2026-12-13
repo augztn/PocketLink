@@ -6,7 +6,7 @@ PocketLink's Cloudflare Edge Bridge exposes the native Android host through an H
 
 - **Tailscale is the default connection method.** Its existing private-network setup and behaviour remain unchanged.
 - **Cloudflare Permanent Connect is optional.** It uses the deployed PocketLink Worker and Durable Object relay described below.
-- **Cloudflare Quick Connect is optional.** It runs the official Android ARM64 `cloudflared` executable to create a temporary, account-free Quick Tunnel. PocketLink publishes the returned `trycloudflare.com` hostname only after a public `/health` request reaches this device and confirms the native API identity. A fabricated hostname is never accepted.
+- **Cloudflare Quick Connect is optional.** It runs the official `cloudflared` executable built for the installed Android ABI (`arm64-v8a`, `x86_64`, or `x86`) to create a temporary, account-free Quick Tunnel. PocketLink publishes the returned `trycloudflare.com` hostname only after a public `/health` request reaches this device and confirms the native API identity. A fabricated hostname is never accepted.
 
 Starting, stopping or configuring either Cloudflare mode must not stop, reset or reconfigure Tailscale. All methods use the same PocketLink server authentication; the native server password remains required for client access.
 
@@ -18,9 +18,9 @@ Deploy the PocketLink Worker and Durable Object once, configure `TUNNEL_SECRET`,
 
 ### Quick Connect
 
-Quick Connect uses the official `cloudflared tunnel --url http://127.0.0.1:8000` connector, built from the upstream Cloudflare source for Android ARM64 and packaged in the Android app. It requires no Cloudflare account or domain. PocketLink reads the URL emitted by the process and does not display it until an HTTPS request to that public URL returns the expected native `/health` identity. Stopping the host service stops the process; restarting creates a new hostname. The existing native server username and password still protect browser login and API/file routes.
+Quick Connect uses the official `cloudflared tunnel --url http://127.0.0.1:8000` connector, built from the upstream Cloudflare source for Android ARM64, x86_64, and x86, then packaged in the matching Android ABI directories. It requires no Cloudflare account or domain. PocketLink reads the URL emitted by the process and does not display it until an HTTPS request to that public URL returns the expected native `/health` identity. Stopping the host service stops the process; restarting creates a new hostname. The existing native server username and password still protect browser login and API/file routes.
 
-The bundled `cloudflared` runtime is built from Cloudflare release `2026.11.2` under Apache-2.0. The upstream licence text is included in the Android package assets and the third-party inventory. Quick Connect currently requires Android ARM64; other ABIs can use Permanent Connect or Tailscale.
+The bundled `cloudflared` runtime is built from Cloudflare release `2026.11.2` under Apache-2.0. The upstream licence text is included in the Android package assets and the third-party inventory. Quick Connect supports Android ARM64, x86_64, and x86 builds; `armeabi-v7a` and other ABIs remain unsupported and can use Permanent Connect or Tailscale.
 
 ## Architecture
 
@@ -92,7 +92,7 @@ The relay uses a SQLite-backed Durable Object, which is available on Cloudflare 
 - Each Worker deployment currently supports one active PocketLink host connection. Deploy a separate Worker for each host device; a second host connecting to the same Worker replaces the first host session.
 - The relay does not provide user identity, file storage, or a separate authorization layer. It forwards requests to the existing PocketLink API.
 - A Worker deployment is required only for Permanent Connect. The app does not create Cloudflare resources automatically because that would require a Cloudflare account API token and explicit account authorization.
-- Quick Connect is supported on Android ARM64 builds that include the bundled connector. Cloudflare Quick Tunnels are intended for testing and development, have no uptime guarantee, change hostname on restart, cap at 200 in-flight requests, and do not support Server-Sent Events.
+- Quick Connect is supported on Android `arm64-v8a`, `x86_64`, and `x86` builds that include the matching bundled connector. `armeabi-v7a` and other ABIs are not currently packaged. Cloudflare Quick Tunnels are intended for testing and development, have no uptime guarantee, change hostname on restart, cap at 200 in-flight requests, and do not support Server-Sent Events.
 
 ## Troubleshooting
 
