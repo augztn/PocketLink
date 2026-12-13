@@ -181,9 +181,15 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     final miniSourceRect = requestedMini
         ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniPlayerKey)
         : null;
-    // Only choose the pill when its keyed render box is actually mounted.
-    // Otherwise the dock button is the real visible origin.
-    final useMini = requestedMini && miniSourceRect != null;
+    final miniArtworkRect = requestedMini
+        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniArtworkKey)
+        : null;
+    // A mini-player launch is valid only when both the pill and its thumbnail
+    // have measured geometry. Otherwise use the visible dock button as the
+    // launch source rather than pairing a pill with a centered artwork guess.
+    final useMini = requestedMini &&
+        miniSourceRect != null &&
+        miniArtworkRect != null;
     var sourceRect = useMini
         ? miniSourceRect
         : PocketLinkNavigation.resolveMediaRect(
@@ -221,9 +227,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
     _nowPlayingSourceRadius =
         useMini ? 22.0 : sourceRect.shortestSide / 2;
 
-    _miniArtworkOriginRect = useMini
-        ? PocketLinkNavigation.resolveMediaRect(PocketLinkNavigation.miniArtworkKey)
-        : null;
+    _miniArtworkOriginRect = useMini ? miniArtworkRect : null;
   }
 
   void _prepareNowPlaying({bool fromMiniPlayer = false}) {
@@ -809,7 +813,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
       'playerQueueLength': widget.player.queue.length,
       'queueSession': widget.player.queueSession,
     }));
-    widget.animation.addListener(_onMorphAnimationChanged);
     _scheduleArtworkTargetMeasurement();
   }
 
@@ -822,20 +825,11 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
   @override
   void didUpdateWidget(covariant _NowPlayingMorphOverlay oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.animation != widget.animation) {
-      oldWidget.animation.removeListener(_onMorphAnimationChanged);
-      widget.animation.addListener(_onMorphAnimationChanged);
-      _scheduleArtworkTargetMeasurement();
-    }
     if (oldWidget.media.size != widget.media.size ||
         oldWidget.sourceRect != widget.sourceRect ||
         oldWidget.sourceRadius != widget.sourceRadius) {
       _scheduleArtworkTargetMeasurement();
     }
-  }
-
-  void _onMorphAnimationChanged() {
-    _scheduleArtworkTargetMeasurement();
   }
 
   void _scheduleArtworkTargetMeasurement() {
@@ -865,7 +859,6 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
       'queueSession': widget.player.queueSession,
     }));
     _measurementGeneration++;
-    widget.animation.removeListener(_onMorphAnimationChanged);
     super.dispose();
   }
 
