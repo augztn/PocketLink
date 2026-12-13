@@ -315,10 +315,10 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
   Future<void> _closeNowPlaying() async {
     if (!_nowPlayingOpen || _closingNowPlaying) return;
     final transitionGeneration = ++_morphTransitionGeneration;
-    _captureNowPlayingOrigin(preferMiniPlayer: _nowPlayingUsesMiniAnchor);
-    // Publish the freshly measured source bounds before the reverse morph
-    // starts; the same rect is then interpolated all the way to the origin.
-    if (mounted) setState(() {});
+    // Keep the origin geometry captured before opening. The mini-player
+    // thumbnail is intentionally absent while reparented into the morph layer,
+    // so remeasuring here would lose its left-aligned artwork bounds and make
+    // the closing transition fall back to a centered square.
     _openingNowPlaying = false;
     _closingNowPlaying = true;
     try {
@@ -397,7 +397,8 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
       _closingNowPlaying = false;
       _nowPlayingController.stop();
     }
-    _captureNowPlayingOrigin(preferMiniPlayer: _nowPlayingUsesMiniAnchor);
+    // The opening snapshot remains authoritative for the full morph
+    // lifecycle. The reparented mini-player has no thumbnail to measure here.
   }
 
   void _updateNowPlayingDrag(double delta) {
