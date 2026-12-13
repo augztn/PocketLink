@@ -373,9 +373,15 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           _detailRow(context, 'Media route', routeLabel, icon: Icons.route_outlined),
           _detailRow(
             context,
-            'Playback driver',
-            _driver == 'aaudio' ? 'AAudio · low latency' : 'Android AudioTrack',
+            'Configured driver',
+            _driver == 'aaudio' ? 'AAudio' : 'Android AudioTrack',
             icon: Icons.graphic_eq_rounded,
+          ),
+          _detailRow(
+            context,
+            'Active renderer',
+            _engine?.driver ?? '—',
+            icon: Icons.multitrack_audio_rounded,
           ),
           _detailRow(
             context,
