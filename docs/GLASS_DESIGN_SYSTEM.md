@@ -209,6 +209,16 @@ Mini-Player handoff are unchanged. Flutter CI validates code and tests, but phys
 frame pacing and repeated open/close behavior still require Android profiling.
 
 
+## Now Playing track-change palette continuity
+
+The expanded artwork carousel uses the same transition palette policy as the ambient
+background: retain the currently displayed artwork palette until the incoming track
+has a cached artwork-derived palette. Do not use the title/path metadata-hash fallback
+for an uncached carousel slot during Next, Previous, or swipe transitions; its hue can
+produce a high-saturation emerald flash across the large artwork surface. The shared
+palette policy is covered by a focused unit test. Device playback validation remains
+necessary to confirm the full-screen result and frame timing.
+
 ## Now Playing shared-artwork handoff refinement
 
 The global morph uses the measured expanded artwork rectangle as its destination rather than
