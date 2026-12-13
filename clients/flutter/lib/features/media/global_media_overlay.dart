@@ -445,6 +445,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
         PocketLinkNavigation.discoverSearchVisible,
         PocketLinkNavigation.dashboardSelectedTab,
         PocketLinkNavigation.dashboardDockSuppressed,
+        PocketLinkNavigation.miniPlayerSuppressed,
         PocketLinkNavigation.dashboardMusicShortcutsExpanded,
       ]),
       builder: (context, _) => ValueListenableBuilder<List<Route<dynamic>>>(
