@@ -1527,6 +1527,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     maxHeight: MediaQuery.sizeOf(context).height * 0.65,
                   ),
                   child: GlassSheet(
+                    centered: true,
                     enableBlur: true,
                     fillOpacity: 0.48,
                     padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
@@ -3212,6 +3213,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     maxHeight: MediaQuery.sizeOf(context).height * 0.82,
                   ),
                   child: GlassSheet(
+                    centered: true,
                     enableBlur: true,
                     fillOpacity: 0.48,
                     padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
