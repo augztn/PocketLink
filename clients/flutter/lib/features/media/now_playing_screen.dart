@@ -2799,7 +2799,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     : Icons.speaker_rounded;
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
-      child: GlassSurface(
+      child: GlassSurface(enableBlur: false,
         tier: device.active ? GlassTier.active : GlassTier.standard,
         fillOpacity: device.active ? 0.34 : 0.22,
         radius: BorderRadius.circular(20),
@@ -2907,7 +2907,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                           ),
                           Padding(
                             padding: const EdgeInsets.only(bottom: 9),
-                            child: GlassSurface(
+                            child: GlassSurface(enableBlur: false,
                               tier: GlassTier.standard,
                               fillOpacity: 0.22,
                               radius: BorderRadius.circular(20),
@@ -2928,7 +2928,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                           ),
                           Padding(
                             padding: const EdgeInsets.only(bottom: 9),
-                            child: GlassSurface(
+                            child: GlassSurface(enableBlur: false,
                               tier: GlassTier.standard,
                               fillOpacity: 0.22,
                               radius: BorderRadius.circular(20),
@@ -2938,7 +2938,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                               ),
                             ),
                           ),
-                          GlassSurface(
+                          GlassSurface(enableBlur: false,
                             tier: GlassTier.standard,
                             fillOpacity: 0.22,
                             radius: BorderRadius.circular(20),
@@ -2959,7 +2959,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                             ),
                           ),
                           const SizedBox(height: 9),
-                          GlassSurface(
+                          GlassSurface(enableBlur: false,
                             tier: GlassTier.subtle,
                             fillOpacity: 0.16,
                             radius: BorderRadius.circular(18),
@@ -3012,7 +3012,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     List<Widget> rows,
   ) => Padding(
         padding: const EdgeInsets.only(bottom: 11),
-        child: GlassSurface(
+        child: GlassSurface(enableBlur: false,
           tier: GlassTier.standard,
           fillOpacity: 0.24,
           radius: BorderRadius.circular(20),
