@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pocketlink_client/core/navigation/pocketlink_navigation.dart';
 import 'package:pocketlink_client/core/widgets/glass_primitives.dart';
 import 'package:pocketlink_client/core/widgets/smoked_glass_popover_menu.dart';
 
@@ -135,6 +136,45 @@ void main() {
     final rect = tester.getRect(menuCard);
     expect(rect.left, 16);
     expect(rect.width, 232);
+  });
+
+  testWidgets('popover opens from app-level overlay outside Navigator subtree', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: PocketLinkNavigation.navigatorKey,
+        home: const Scaffold(body: Text('Underlying screen')),
+        builder: (context, child) => Stack(
+          fit: StackFit.expand,
+          children: [
+            child ?? const SizedBox.shrink(),
+            Positioned(
+              top: 24,
+              right: 24,
+              child: Material(
+                color: Colors.transparent,
+                child: SmokedGlassPopoverMenu<String>(
+                  tooltip: 'Overlay more actions',
+                  items: const [
+                    SmokedGlassPopoverMenuItem(
+                      value: 'queue',
+                      label: 'Queue',
+                      icon: Icons.queue_music_rounded,
+                    ),
+                  ],
+                  onSelected: (_) {},
+                  child: const Icon(Icons.more_horiz_rounded),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    await tester.tap(find.byTooltip('Overlay more actions'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Queue'), findsOneWidget);
   });
 
   testWidgets('system back dismisses only the popover route', (tester) async {
