@@ -832,6 +832,8 @@ class _NowPlayingMorphOverlayState extends State<_NowPlayingMorphOverlay> {
     }
   }
 
+  // The expanded target is stationary during the morph; measure only after
+  // layout changes, not on every animation tick.
   void _scheduleArtworkTargetMeasurement() {
     final generation = ++_measurementGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
