@@ -2812,7 +2812,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
           ),
           subtitle: Text(
-            device.active ? 'Playing here' : device.route + ' · Choose in Android',
+            device.active
+                ? device.routeConfirmed ? 'Playing here' : 'Likely active · Android route not confirmed'
+                : device.route + ' · Choose in Android',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 12),
@@ -2895,6 +2897,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                     type: -1,
                                     isUsb: status?.expectedIsUsbDac ?? false,
                                     active: true,
+                                    routeConfirmed: false,
                                   ));
                                 }
                                 return Column(
