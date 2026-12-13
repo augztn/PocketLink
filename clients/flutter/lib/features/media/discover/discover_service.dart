@@ -178,6 +178,66 @@ class DiscoverService {
     return _parseTracks(raw);
   }
 
+  /// Filters one provider radio batch against the active queue. This keeps
+  /// repeated recordings out and limits artist dominance without imposing a
+  /// fixed lifetime queue size.
+  static List<DiscoverTrack> filterRadioBatch(
+    List<DiscoverTrack> candidates, {
+    required Iterable<DiscoverTrack> existing,
+    String seedArtist = '',
+    int limit = 30,
+    int maxPerArtist = 2,
+    int maxSeedArtist = 4,
+  }) {
+    String normalize(String value) => value
+        .toLowerCase()
+        .replaceAll(RegExp(r'\\([^)]*\\)|\\[[^]]*\\]'), ' ')
+        .replaceAll(RegExp(r'[^\\p{L}\\p{N}]+', unicode: true), ' ')
+        .trim()
+        .replaceAll(RegExp(r'\\s+'), ' ');
+
+    final seenIds = <String>{};
+    final seenRecordings = <String>{};
+    for (final track in existing) {
+      if (track.videoId.isNotEmpty) seenIds.add(track.videoId);
+      final title = normalize(track.title);
+      final artist = normalize(track.artist);
+      if (title.isNotEmpty && artist.isNotEmpty) {
+        seenRecordings.add('$title|$artist');
+      }
+    }
+
+    final normalizedSeedArtist = normalize(seedArtist);
+    final artistCounts = <String, int>{};
+    final result = <DiscoverTrack>[];
+    for (final candidate in candidates) {
+      if (result.length >= limit.clamp(0, 50)) break;
+      if (candidate.videoId.isEmpty || candidate.title.trim().isEmpty) continue;
+      if (seenIds.contains(candidate.videoId)) continue;
+      final title = normalize(candidate.title);
+      final artist = normalize(candidate.artist);
+      if (title.isEmpty) continue;
+      final recordingKey = artist.isEmpty ? '' : '$title|$artist';
+      if (recordingKey.isNotEmpty && seenRecordings.contains(recordingKey)) {
+        continue;
+      }
+      if (artist.isNotEmpty) {
+        final count = artistCounts[artist] ?? 0;
+        if (count >= maxPerArtist) continue;
+        if (normalizedSeedArtist.isNotEmpty &&
+            artist == normalizedSeedArtist &&
+            count >= maxSeedArtist) {
+          continue;
+        }
+        artistCounts[artist] = count + 1;
+      }
+      seenIds.add(candidate.videoId);
+      if (recordingKey.isNotEmpty) seenRecordings.add(recordingKey);
+      result.add(candidate);
+    }
+    return List.unmodifiable(result);
+  }
+
   static List<int> progressiveQueueOrder(int trackCount, int selectedIndex) {
     if (trackCount <= 0 || selectedIndex < 0 || selectedIndex >= trackCount) {
       return const [];
