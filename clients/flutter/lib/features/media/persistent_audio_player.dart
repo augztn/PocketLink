@@ -1124,16 +1124,17 @@ class PersistentAudioPlayer extends ChangeNotifier {
       final retryHeaders = <String, String>{
         for (final entry in resolvedHeaders) entry.key: entry.value,
       };
-      final hasUserAgent = retryHeaders.keys.any(
-        (key) => key.toLowerCase() == 'user-agent',
+      final userAgentKey = retryHeaders.keys.cast<String?>().firstWhere(
+        (key) => key?.toLowerCase() == 'user-agent',
+        orElse: () => null,
       );
       final hasAccept = retryHeaders.keys.any(
         (key) => key.toLowerCase() == 'accept',
       );
-      final userAgent = resolved['userAgent']?.toString() ?? '';
-      if (!hasUserAgent && userAgent.isNotEmpty) {
-        retryHeaders['User-Agent'] = userAgent;
-      }
+      final userAgent = userAgentKey == null
+          ? resolved['userAgent']?.toString()
+          : retryHeaders.remove(userAgentKey);
+      retryHeaders['User-Agent'] = sanitizeDiscoverUserAgent(userAgent);
       if (!hasAccept) retryHeaders['Accept'] = '*/*';
 
       final retryItem = MediaQueueItem(
