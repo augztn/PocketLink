@@ -38,6 +38,8 @@ class AudioOutputStatus {
     required this.systemMixerRateHz,
     required this.androidApi,
     this.outputDevices = const <AudioOutputDevice>[],
+    this.castConnected = false,
+    this.castDeviceName,
   });
 
   static const MethodChannel _channel = MethodChannel('pocketlink/media');
@@ -88,6 +90,8 @@ class AudioOutputStatus {
   final int? systemMixerRateHz;
   final int? androidApi;
   final List<AudioOutputDevice> outputDevices;
+  final bool castConnected;
+  final String? castDeviceName;
 
   static Future<bool> startCastDiscovery() async {
     try {
@@ -223,6 +227,8 @@ class AudioOutputStatus {
       preferredMixerProfile: parseProfile(map['preferredMixerProfile']),
       systemMixerRateHz: (map['systemMixerRateHz'] as num?)?.toInt(),
       androidApi: (map['androidApi'] as num?)?.toInt(),
+      castConnected: map['castConnected'] == true,
+      castDeviceName: (map['castDeviceName'] as String?)?.trim(),
       outputDevices: map['outputDevices'] is List
           ? (map['outputDevices'] as List)
               .whereType<Map>()
