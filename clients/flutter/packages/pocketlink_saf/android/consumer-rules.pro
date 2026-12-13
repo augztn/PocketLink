@@ -12,3 +12,6 @@
 # JNI resolves the token callback by its method name at runtime.
 -keep interface io.github.augztn.pocketlink.ssdbridge.NativeLlamaRuntime$TokenCallback { *; }
 -keep class io.github.augztn.pocketlink.ssdbridge.NativeLlamaRuntime { *; }
+
+# CastContext loads this provider by its manifest metadata class name.
+-keep class io.github.augztn.pocketlink.ssdbridge.PocketLinkCastOptionsProvider { *; }
