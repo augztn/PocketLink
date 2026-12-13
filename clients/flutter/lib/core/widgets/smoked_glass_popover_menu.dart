@@ -1,8 +1,5 @@
-import 'dart:ui' as ui;
-
 import 'package:material_ui/material_ui.dart';
 
-import '../settings/app_settings.dart';
 import 'glass_primitives.dart';
 
 class SmokedGlassPopoverMenuItem<T> {
@@ -245,10 +242,7 @@ class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
                     children: [
                       DecoratedBox(
                         decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFF141518).withValues(alpha: 0.68)
-                              : Colors.white.withValues(alpha: 0.82),
-                          borderRadius: BorderRadius.circular(22),
+                          
                           boxShadow: const [
                             BoxShadow(
                               color: Colors.black26,
@@ -344,30 +338,6 @@ class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
                           ),
                         ),
                       ),
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(painter: _PopoverRimPainter()),
-                        ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        left: 1,
-                        right: 1,
-                        child: IgnorePointer(
-                          child: Container(
-                            height: 1,
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  Colors.white.withValues(alpha: 0.01),
-                                  Colors.white.withValues(alpha: 0.035),
-                                  Colors.white.withValues(alpha: 0.01),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
@@ -400,51 +370,11 @@ class _OptionalGlassBackdropFilter extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: AppSettings.instance,
-      builder: (context, _) {
-        final settings = AppSettings.instance;
-        if (!shouldUseGlassBlur(context, tier: GlassTier.elevated)) {
-          return child;
-        }
-        return BackdropFilter(
-          filter: ui.ImageFilter.blur(
-            sigmaX: settings.glassBlurStrength,
-            sigmaY: settings.glassBlurStrength,
-            tileMode: ui.TileMode.clamp,
-          ),
-          child: child,
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => GlassSurface(
+    tier: GlassTier.elevated,
+    radius: BorderRadius.circular(22),
+    child: child,
+  );
 }
 
-class _PopoverRimPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(
-      rect.deflate(0.45),
-      const Radius.circular(22),
-    );
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.85
-      ..shader = const LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [
-          Color(0x23FFFFFF),
-          Color(0x12FFFFFF),
-          Color(0x0AFFFFFF),
-        ],
-        stops: [0, 0.55, 1],
-      ).createShader(rect);
-    canvas.drawRRect(rrect, paint);
-  }
 
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
