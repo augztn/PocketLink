@@ -211,6 +211,13 @@ frame pacing and repeated open/close behavior still require Android profiling.
 
 ## Now Playing track-change palette continuity
 
+When an incoming track has no resolvable cover, the artwork loader may clear the
+cover image but must not publish a null palette. Null palette publication resets
+the global morph shell to its generic fallback and breaks continuity even though
+the outgoing artwork-derived palette was intentionally retained. Keep the last
+valid palette until another valid artwork palette is extracted and published.
+
+
 The expanded artwork carousel uses the same transition palette policy as the ambient
 background: retain the currently displayed artwork palette until the incoming track
 has a cached artwork-derived palette. Do not use the title/path metadata-hash fallback
