@@ -79,6 +79,7 @@ jobs:
             changed="$(git diff --name-only "$BEFORE_SHA" "$HEAD_SHA")"
           fi
 
+          # Changes to this workflow intentionally run every validation lane, including APK packaging.
           if [[ "$changed" == "__all__" || "$changed" == *"$WORKFLOW_PATH"* ]]; then
             echo "flutter=true" >> "$GITHUB_OUTPUT"
             echo "pac=true" >> "$GITHUB_OUTPUT"
