@@ -325,13 +325,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     setState(() {
       _artwork = bytes;
       _artworkKey = trackKey;
-      _artworkPalette = cachedPalette;
-      _artworkMeshImage = null;
-      _artworkMeshKey = null;
+      // Retain the outgoing palette/mesh until the incoming artwork result is
+      // ready. This prevents a temporary metadata/default colour from flashing
+      // between two real artwork-derived ambient fields.
+      _artworkPalette = cachedPalette ?? _artworkPalette;
     });
-    _disposeArtworkMeshAfterFrame(staleMesh);
     widget.onArtworkChanged?.call(bytes);
-    widget.onPaletteChanged?.call(cachedPalette);
+    if (cachedPalette != null) widget.onPaletteChanged?.call(cachedPalette);
 
     // Palette publication and mesh decoding are independent. Publish each
     // as soon as it is ready instead of making the texture wait for palette
@@ -388,14 +388,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     return queue.isEmpty ? 0 : requested.clamp(0, queue.length - 1).toInt();
   }
 
-  List<Color> _paletteForQueueItem(MediaQueueItem item) =>
-      NowPlayingArtworkPalette.fallback(
-        title: item.title,
-        folderName: item.path.contains('/')
-            ? item.path.substring(0, item.path.lastIndexOf('/')).split('/').last
-            : 'Music',
-        path: item.path,
-      );
+  List<Color> _paletteForQueueItem(MediaQueueItem item) {
+    final key = '${widget.api?.baseUrl ?? 'discover'}|${item.stableTrackId}';
+    // Use a known artwork palette for transition previews. If the adjacent
+    // cover has not been sampled yet, continue the current ambient colours
+    // instead of flashing a saturated metadata-hash colour.
+    return _artworkPaletteCache[key] ?? _trackPalette;
+  }
 
   Widget _ambientTrackLayer({
     required List<Color> palette,
@@ -647,9 +646,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       if (identityChanged) {
         _artwork = null;
         _artworkKey = null;
-        _artworkPalette = null;
-        _artworkMeshImage = null;
-        _artworkMeshKey = null;
+        // Keep the outgoing ambient palette and mesh visible while the new
+        // track's artwork is loading. They are replaced by its sampled data.
         _lyricsQueryKey = null;
         _activeLyrics = null;
         _lyricsProviderStates = const {};
@@ -663,7 +661,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     if (identityChanged) {
       _syncPosterLyricsAnimation();
       widget.onArtworkChanged?.call(null);
-      widget.onPaletteChanged?.call(null);
       unawaited(_loadTrackLyrics());
       await Future.wait([
         _refreshCacheStatus(),
