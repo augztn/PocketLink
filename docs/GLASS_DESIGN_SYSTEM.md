@@ -444,3 +444,27 @@ Appearance preferences as sheets, dialogs, and other shared glass surfaces.
 Popover-specific geometry, shadows, menu item spacing, and trigger-relative
 placement remain component behavior; they do not define a separate glass material.
 
+## Appearance settings contract
+
+Live shared surfaces must read the existing Appearance preferences through
+`GlassTheme` and `GlassSurface`; feature widgets must not introduce their own
+blur constants or bypass these gates.
+
+| Existing preference | Shared-surface effect |
+| --- | --- |
+| `useLiquidGlass` | Enables or disables the glass material and its blur. |
+| `glassElementBlurEnabled` | Enables or disables backdrop blur on eligible glass elements. |
+| `glassBlurQuality` | Applies the quality-tier gate to subtle surfaces. |
+| `glassBlurStrength` | Supplies the shared backdrop blur sigma. |
+| `glassCornerRadiusScale` | Scales shared surface radii, including explicitly supplied component radii. |
+| `progressiveBlurEnabled` and `blurStrength` | Control the shared progressive edge/header blur, separately from surface blur. |
+
+Surface fill, rim, and top highlight remain centralized design tokens in
+`GlassTheme`; individual surfaces may select a tier or an explicit opacity
+when their content requires a different visual weight. Do not add duplicate
+Appearance controls for these values as part of a component migration.
+
+Content effects are not glass surfaces. For example, inactive-lyrics defocus,
+artwork ambient blur, and transition blur remain feature-specific image effects;
+they should not be replaced with a backdrop blur or coupled to glass opacity.
+
