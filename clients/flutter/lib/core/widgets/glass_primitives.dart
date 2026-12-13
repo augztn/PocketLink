@@ -150,6 +150,7 @@ class GlassSheet extends StatelessWidget {
     this.padding = const EdgeInsets.all(20),
     this.enableBlur = true,
     this.fillOpacity,
+    this.centered = false,
     super.key,
   });
 
@@ -157,13 +158,16 @@ class GlassSheet extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final bool enableBlur;
   final double? fillOpacity;
+  final bool centered;
 
   @override
   Widget build(BuildContext context) => GlassSurface(
     tier: GlassTier.elevated,
     enableBlur: enableBlur,
     fillOpacity: fillOpacity,
-    radius: const BorderRadius.vertical(top: Radius.circular(28)),
+    radius: centered
+        ? BorderRadius.circular(28)
+        : const BorderRadius.vertical(top: Radius.circular(28)),
     child: Padding(padding: padding, child: child),
   );
 }
