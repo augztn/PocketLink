@@ -434,3 +434,13 @@ The Now Playing morph measures the expanded artwork target after the overlay mou
 A mini-player-origin transition requires valid measured bounds for both the mini-player pill and its artwork thumbnail. If either is unavailable, the launch must use the visible dock-button origin rather than combining pill geometry with a guessed, centered thumbnail. Keep the captured source geometry unchanged through opening, dragging, and closing.
 
 The artwork geometry test in `clients/flutter/test/core/navigation/pocketlink_navigation_test.dart` verifies that the thumbnail bounds resolve in the media-overlay coordinate space.
+
+## Shared popover material
+
+App-bar, file, media, and title-selector popovers now render their material through
+`GlassSurface` at the elevated tier. Their fill, rim, top highlight, corner scale,
+blur strength, and blur enablement therefore come from the same `GlassTheme` and
+Appearance preferences as sheets, dialogs, and other shared glass surfaces.
+Popover-specific geometry, shadows, menu item spacing, and trigger-relative
+placement remain component behavior; they do not define a separate glass material.
+
