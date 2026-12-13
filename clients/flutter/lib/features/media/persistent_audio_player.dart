@@ -694,7 +694,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         fields: {
           'duration_ms': startupWatch.elapsedMilliseconds,
           'output_detection_ms': outputDetectionMs,
-          'native_start_ms': nativeStartMs,
+          'pac_start_round_trip_ms': nativeStartMs,
           'dop_requested': preferDop,
           'dop_active': _pacIsDop,
           'queue_index': _currentIndex,
@@ -713,7 +713,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
           fields: {
             'duration_ms': startupWatch.elapsedMilliseconds,
             'output_detection_ms': outputDetectionMs,
-            'native_start_ms': nativeStartMs,
+            'pac_start_round_trip_ms': nativeStartMs,
             'failure_type': error.runtimeType.toString(),
             'queue_index': _currentIndex,
           },
