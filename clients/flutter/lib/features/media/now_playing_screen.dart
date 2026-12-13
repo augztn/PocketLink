@@ -934,7 +934,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           final pending =
               metadataSnapshot.connectionState == ConnectionState.waiting;
           String value(String? item) =>
-              item == null || item.trim().isEmpty ? 'Unavailable' : item;
+              item == null || item.trim().isEmpty ? '—' : item;
           String durationLabel(int? milliseconds) {
             if (milliseconds == null || milliseconds <= 0) {
               return 'Unavailable';
@@ -2617,19 +2617,23 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           final volume = (snapshot.data ?? _persistent.systemMediaVolume)
               .clamp(0.0, 100.0)
               .toDouble();
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 22),
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(999),
+            ),
             child: Row(children: [
-              const Icon(Icons.volume_down_rounded, color: Colors.white54, size: 20),
-              const SizedBox(width: 10),
+              const Icon(Icons.volume_down_rounded, color: Colors.white, size: 20),
+              const SizedBox(width: 12),
               Expanded(
                 child: SliderTheme(
                   data: SliderTheme.of(context).copyWith(
-                    trackHeight: 6,
-                    thumbShape: SliderComponentShape.noThumb,
+                    trackHeight: 7,
+                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
                     overlayShape: SliderComponentShape.noOverlay,
-                    activeTrackColor: Colors.white.withValues(alpha: 0.92),
-                    inactiveTrackColor: Colors.white.withValues(alpha: 0.18),
+                    activeTrackColor: Colors.white.withValues(alpha: 0.96),
+                    inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
                     thumbColor: Colors.white,
                   ),
                   child: Slider(
@@ -2643,8 +2647,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              const Icon(Icons.volume_up_rounded, color: Colors.white54, size: 20),
             ]),
           );
         },
@@ -2717,13 +2719,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   MediaInfoRow('Source MIME', value(metadata?.codecMime ?? metadata?.sourceMime)),
                   MediaInfoRow('Bit Depth', pending && bitDepth == null
                       ? 'Reading…'
-                      : bitDepth == null ? 'Not reported by source' : bitDepth.toString() + '-bit'),
+                      : bitDepth == null ? '—' : bitDepth.toString() + '-bit'),
                   MediaInfoRow('Sample Rate', rateLabel(sampleRate)),
                   MediaInfoRow('Bitrate', pending && metadata?.bitrateBps == null &&
                           sourceTrack?.demuxBitrate == null
                       ? 'Reading…' : bitrate),
                   MediaInfoRow('PCM Data Rate', pcmDataRateBps == null
-                      ? 'Not reported' : _formatBitrate(pcmDataRateBps.toDouble()) + ' PCM equivalent'),
+                      ? '—' : _formatBitrate(pcmDataRateBps.toDouble()) + ' PCM equivalent'),
                   MediaInfoRow('Channels', channels == null
                       ? 'Unavailable' : channels.toString()),
                   MediaInfoRow('Container', value(extension?.toUpperCase())),
@@ -2797,7 +2799,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       padding: const EdgeInsets.only(bottom: 9),
       child: GlassSurface(enableBlur: false,
         tier: device.active ? GlassTier.active : GlassTier.standard,
-        fillOpacity: device.active ? 0.34 : 0.22,
+        fillOpacity: device.active ? 0.22 : 0.14,
         radius: BorderRadius.circular(20),
         child: ListTile(
           leading: Icon(icon, color: Colors.white.withValues(alpha: 0.88)),
@@ -2816,12 +2818,186 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 12),
           ),
           trailing: device.active
-              ? const Icon(Icons.check_circle_rounded, color: Color(0xFFB8C4FF))
+              ? const Icon(Icons.check_rounded, color: Colors.white)
               : const Icon(Icons.chevron_right_rounded, color: Colors.white54),
           onTap: _openSystemOutputPicker,
         ),
       ),
     );
+  }
+
+  Future<void> _showCastPicker() async {
+    if (!mounted) return;
+    final navigator = PocketLinkNavigation.navigatorKey.currentState;
+    final overlayContext = navigator?.overlay?.context;
+    if (navigator == null || overlayContext == null) return;
+
+    final started = await AudioOutputStatus.startCastDiscovery();
+    if (!mounted) return;
+    if (!started) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Google Cast discovery is unavailable on this device.')),
+      );
+      return;
+    }
+
+    var devices = await AudioOutputStatus.readCastDevices();
+    String? connectingId;
+    String? message;
+    Timer? pollTimer;
+    var pollingStarted = false;
+    final scanStartedAt = DateTime.now();
+
+    Future<void> refreshDevices(
+      StateSetter update,
+      BuildContext dialogContext,
+    ) async {
+      final next = await AudioOutputStatus.readCastDevices();
+      if (!dialogContext.mounted) return;
+      update(() => devices = next);
+      if (connectingId != null &&
+          next.any((device) => device.id == connectingId && device.selected)) {
+        navigator.pop();
+      }
+    }
+
+    try {
+      await showDialog<void>(
+        context: overlayContext,
+        useRootNavigator: true,
+        barrierDismissible: true,
+        barrierColor: Colors.black.withValues(alpha: 0.58),
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) {
+            if (!pollingStarted) {
+              pollingStarted = true;
+              pollTimer = Timer.periodic(
+                const Duration(seconds: 2),
+                (_) => unawaited(refreshDevices(setDialogState, dialogContext)),
+              );
+              unawaited(refreshDevices(setDialogState, dialogContext));
+            }
+            final noDevicesYet = devices.isEmpty;
+            final scanTimedOut = DateTime.now().difference(scanStartedAt).inSeconds >= 10;
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+              child: GlassSurface(
+                tier: GlassTier.elevated,
+                fillOpacity: 0.48,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Cast',
+                        style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Play on a Chromecast or Google Cast speaker',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
+                      ),
+                      const SizedBox(height: 22),
+                      if (noDevicesYet) ...[
+                        const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          scanTimedOut ? 'No devices found yet' : 'Looking for devices…',
+                          style: const TextStyle(color: Colors.white, fontSize: 13),
+                        ),
+                        if (scanTimedOut)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              'Keep this screen open while nearby devices are discovered.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.white.withValues(alpha: 0.56), fontSize: 11),
+                            ),
+                          ),
+                      ] else
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 260),
+                          child: ListView(
+                            shrinkWrap: true,
+                            children: [
+                              for (final device in devices)
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: const Icon(Icons.cast_rounded, color: Colors.white),
+                                  title: Text(
+                                    device.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                                  ),
+                                  subtitle: device.description.isEmpty
+                                      ? null
+                                      : Text(
+                                          device.description,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(color: Colors.white.withValues(alpha: 0.58), fontSize: 11),
+                                        ),
+                                  trailing: connectingId == device.id
+                                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                                      : device.selected
+                                          ? const Icon(Icons.check_rounded, color: Colors.white)
+                                          : const Icon(Icons.chevron_right_rounded, color: Colors.white70),
+                                  onTap: connectingId != null || device.selected
+                                      ? null
+                                      : () async {
+                                          setDialogState(() {
+                                            connectingId = device.id;
+                                            message = 'Connecting to ${device.name}…';
+                                          });
+                                          final selected = await AudioOutputStatus.selectCastDevice(device.id);
+                                          if (!dialogContext.mounted) return;
+                                          if (!selected) {
+                                            setDialogState(() {
+                                              connectingId = null;
+                                              message = 'Could not connect to this device.';
+                                            });
+                                          } else {
+                                            await refreshDevices(setDialogState, dialogContext);
+                                          }
+                                        },
+                                ),
+                            ],
+                          ),
+                        ),
+                      if (message != null) ...[
+                        const SizedBox(height: 8),
+                        Text(message!, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11)),
+                      ],
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        child: TextButton(
+                          onPressed: () => navigator.pop(),
+                          child: const Text('Done', style: TextStyle(color: Colors.white)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    } finally {
+      pollTimer?.cancel();
+      await AudioOutputStatus.stopCastDiscovery();
+    }
   }
 
   Widget _audioOutputPanel() {
@@ -2849,6 +3025,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   ),
                   child: GlassSheet(
                     enableBlur: true,
+                    fillOpacity: 0.48,
                     padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
                     child: SingleChildScrollView(
                       child: Column(
@@ -2921,7 +3098,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                   style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 12),
                                 ),
                                 trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
-                                onTap: _openSystemOutputPicker,
+                                onTap: _showCastPicker,
                               ),
                             ),
                           ),
@@ -2929,7 +3106,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                             padding: const EdgeInsets.only(bottom: 9),
                             child: GlassSurface(enableBlur: false,
                               tier: GlassTier.standard,
-                              fillOpacity: 0.22,
+                              fillOpacity: 0.14,
                               radius: BorderRadius.circular(20),
                               child: Padding(
                                 padding: const EdgeInsets.fromLTRB(12, 13, 12, 8),
@@ -2939,7 +3116,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                           ),
                           GlassSurface(enableBlur: false,
                             tier: GlassTier.standard,
-                            fillOpacity: 0.22,
+                            fillOpacity: 0.14,
                             radius: BorderRadius.circular(20),
                             child: ListTile(
                               leading: const Icon(Icons.graphic_eq_rounded, color: Colors.white),
@@ -2957,44 +3134,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                               onTap: _showAudioPipeline,
                             ),
                           ),
-                          const SizedBox(height: 9),
-                          GlassSurface(enableBlur: false,
-                            tier: GlassTier.subtle,
-                            fillOpacity: 0.16,
-                            radius: BorderRadius.circular(18),
-                            child: ListTile(
-                              leading: const Icon(Icons.tune_rounded, color: Colors.white70),
-                              title: const Text(
-                                'Advanced audio settings',
-                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                              ),
-                              subtitle: Text(
-                                'Audio Lab · output mode, USB profiles, engine and diagnostics',
-                                style: TextStyle(color: Colors.white.withValues(alpha: 0.58), fontSize: 11),
-                              ),
-                              trailing: const Icon(Icons.open_in_new_rounded, color: Colors.white54, size: 18),
-                              onTap: () {
-                                final navigator =
-                                    PocketLinkNavigation.navigatorKey.currentState;
-                                if (navigator == null) return;
-                                _closeAudioOutputPanel();
-                                navigator.push<void>(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => const AudioOutputSettingsScreen(),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            'Device selection is handled by Android. Available Cast routes depend on Google Cast and system media-routing support.',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.48),
-                              fontSize: 10.5,
-                              height: 1.35,
-                            ),
-                          ),
+
                         ],
                       ),
                     ),
@@ -3011,37 +3151,63 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   Widget _audioPipelineSection(
     String title,
     IconData icon,
-    List<Widget> rows,
-  ) => Padding(
-        padding: const EdgeInsets.only(bottom: 11),
-        child: GlassSurface(enableBlur: false,
-          tier: GlassTier.standard,
-          fillOpacity: 0.24,
-          radius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(15, 14, 15, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+    List<Widget> rows, {
+    bool isLast = false,
+  }) =>
+      Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                width: 38,
+                child: Column(
                   children: [
-                    Icon(icon, color: const Color(0xFFB8C4FF), size: 19),
-                    const SizedBox(width: 9),
-                    Text(
-                      title.toUpperCase(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.0,
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.12),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
                       ),
+                      child: Icon(icon, color: Colors.white, size: 17),
                     ),
+                    if (!isLast)
+                      Expanded(
+                        child: Container(
+                          width: 1.5,
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          color: Colors.white.withValues(alpha: 0.24),
+                        ),
+                      ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                ...rows,
-              ],
-            ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 5, bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title.toUpperCase(),
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.84),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      ...rows,
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -3057,6 +3223,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       useRootNavigator: true,
       barrierColor: Colors.black.withValues(alpha: 0.58),
       builder: (dialogContext) => GlassDialog(
+        fillOpacity: 0.48,
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -3104,9 +3271,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                     : snapshot.data!.sampleRateHz.toString() + ' Hz',
                           ),
                         ),
-                        const MediaInfoRow('Type', 'Not exposed by the active renderer'),
-                        const MediaInfoRow('Cutoff', 'Not exposed by the active renderer'),
-                        const MediaInfoRow('Quality', 'Not exposed by the active renderer'),
+                        const MediaInfoRow('Type', '—'),
+                        const MediaInfoRow('Cutoff', '—'),
+                        const MediaInfoRow('Quality', '—'),
                       ]),
                       _audioPipelineSection('DSP', Icons.tune_rounded, [
                         MediaInfoRow(
@@ -3124,16 +3291,16 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                 : snapshot.data?.sampleRateHz == null ? 'Not reported' : snapshot.data!.sampleRateHz.toString() + ' Hz',
                           ),
                         ),
-                        MediaInfoRow('Gain', (_player.state.settings.volume * 100).round().toString() + '% player gain'),
-                        const MediaInfoRow('Measured', 'Not exposed by the active renderer'),
-                        const MediaInfoRow('EQ Preset', 'Not reported'),
-                        const MediaInfoRow('Stereo Expand', 'Not reported'),
-                        const MediaInfoRow('Buffers', 'Renderer buffer telemetry unavailable'),
+                        MediaInfoRow('Gain', '${_player.state.settings.volume.round().clamp(0, 100)}%'),
+                        const MediaInfoRow('Measured', '—'),
+                        const MediaInfoRow('EQ Preset', '—'),
+                        const MediaInfoRow('Stereo Expand', '—'),
+                        const MediaInfoRow('Buffers', '—'),
                         MediaInfoRow(
                           'Output API',
-                          _persistent.isPacActive ? 'Android AudioTrack' : 'MPV · ' + AppSettings.instance.audioOutputDriver,
+                          _persistent.isPacActive ? 'PAC · Android AudioTrack' : snapshot.data?.driver == null ? 'MPV · —' : 'MPV · ${snapshot.data!.driver}',
                         ),
-                        const MediaInfoRow('Bit-exact', 'Not verified · Android mixer and DAC delivery are not proven here'),
+                        const MediaInfoRow('Bit-exact', 'Unverified'),
                       ]),
                       _audioPipelineSection('Output Device', Icons.speaker_group_rounded, [
                         FutureBuilder<AudioOutputStatus?>(
@@ -3154,9 +3321,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                   'Transport',
                                   output?.expectedRoute ?? output?.route ?? 'Android-managed',
                                 ),
-                                const MediaInfoRow('Direct', 'No · native direct USB transport is not implemented'),
-                                MediaInfoRow('AudioTrack', _persistent.isPacActive ? 'Active' : 'Not used by the active renderer'),
-                                const MediaInfoRow('Fallback', 'MPV fallback remains available if PAC fails'),
+                                const MediaInfoRow('Direct', 'No'),
+                                MediaInfoRow('AudioTrack', _persistent.isPacActive || snapshot.data?.driver == 'audiotrack' ? 'Active' : snapshot.data?.driver == null ? '—' : 'No'),
+                                const MediaInfoRow('Fallback', 'MPV'),
                                 MediaInfoRow(
                                   'USB Device Capability',
                                   output?.usbDacAvailable == true
@@ -3167,7 +3334,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                             );
                           },
                         ),
-                      ]),
+                      ], isLast: true),
                     ],
                   ),
                 ),
@@ -3176,7 +3343,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  onPressed: () => navigator.pop(),
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white.withValues(alpha: 0.16),
                     foregroundColor: Colors.white,
