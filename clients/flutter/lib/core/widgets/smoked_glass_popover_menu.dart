@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'glass_primitives.dart';
+import '../theme/glass_theme.dart';
 
 class SmokedGlassPopoverMenuItem<T> {
   const SmokedGlassPopoverMenuItem({
@@ -235,23 +236,23 @@ class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
                       maxWidth: menuWidth,
                       maxHeight: constrainedMenuHeight,
                     ),
-                    child: ClipRRect(
-                borderRadius: BorderRadius.circular(22),
-                child: _OptionalGlassBackdropFilter(
-                  child: Stack(
-                    children: [
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Colors.black26,
-                              blurRadius: 24,
-                              offset: Offset(0, 10),
-                            ),
-                          ],
-                        ),
-                        child: Material(
+                    child: Builder(
+                      builder: (surfaceContext) {
+                        final radius = 22 *
+                            GlassTheme.of(surfaceContext).cornerRadiusScale;
+                        return DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(radius),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Colors.black26,
+                                blurRadius: 24,
+                                offset: Offset(0, 10),
+                              ),
+                            ],
+                          ),
+                          child: _OptionalGlassBackdropFilter(
+                            child: Material(
                           color: Colors.transparent,
                           child: SingleChildScrollView(
                             primary: false,
@@ -336,12 +337,10 @@ class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
                               ],
                             ),
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
