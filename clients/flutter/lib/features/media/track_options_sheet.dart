@@ -32,11 +32,12 @@ class TrackOptionsSheet {
       pageBuilder: (dialogContext, animation, secondaryAnimation) {
         final size = MediaQuery.sizeOf(dialogContext);
         return SafeArea(
-          child: Center(
+          child: Align(
+            alignment: Alignment.centerRight,
             child: Container(
-              width: (size.width * 0.88).clamp(0.0, 420.0).toDouble(),
-              height: (size.height - 48).clamp(0.0, 680.0).toDouble(),
-              margin: const EdgeInsets.all(12),
+              width: size.width * 0.72,
+              height: size.height - 24,
+              margin: const EdgeInsets.only(top: 12, bottom: 12, right: 12),
               decoration: BoxDecoration(
                 color: const Color(0xFF1C1C1E),
                 borderRadius: BorderRadius.circular(28),
@@ -144,8 +145,11 @@ class TrackOptionsSheet {
       },
       transitionBuilder: (context, animation, secondaryAnimation, child) {
         final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
-        return ScaleTransition(
-          scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(curved),
           child: FadeTransition(opacity: curved, child: child),
         );
       },
