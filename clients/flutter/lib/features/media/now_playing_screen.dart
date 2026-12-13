@@ -2727,7 +2727,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   MediaInfoRow('PCM Data Rate', pcmDataRateBps == null
                       ? '—' : _formatBitrate(pcmDataRateBps.toDouble()) + ' PCM equivalent'),
                   MediaInfoRow('Channels', channels == null
-                      ? 'Unavailable' : channels.toString()),
+                      ? '—' : channels.toString()),
                   MediaInfoRow('Container', value(extension?.toUpperCase())),
                 ],
               );
@@ -2833,7 +2833,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     if (navigator == null || overlayContext == null) return;
 
     final started = await AudioOutputStatus.startCastDiscovery();
-    if (!mounted) return;
+    if (!mounted) {
+      await AudioOutputStatus.stopCastDiscovery();
+      return;
+    }
     if (!started) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Google Cast discovery is unavailable on this device.')),
@@ -3246,7 +3249,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                           'Decoder Name',
                           _persistent.isPacActive
                               ? 'PocketLink Audio Core · native decoder'
-                              : 'MPV · active decoder details unavailable',
+                              : 'MPV',
                         ),
                       ]),
                       _audioPipelineSection('Resampler', Icons.multiline_chart_rounded, [
@@ -3272,7 +3275,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                           'PCM Format',
                           _persistent.isPacActive
                               ? _pacOutputFormatLabel()
-                              : 'MPV output format is reported below',
+                              : 'MPV',
                         ),
                         FutureBuilder<AudioEngineOutputStatus>(
                           future: _audioEngineOutputFuture,
