@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'now_playing_scrubber.dart';
+
 /// Stream-driven transport controls for the expanded Now Playing screen.
 class NowPlayingTransportControls extends StatelessWidget {
   const NowPlayingTransportControls({
@@ -46,16 +48,21 @@ class NowPlayingTransportControls extends StatelessWidget {
                 enabled: hasMultipleTracks(),
                 onTap: onPrevious,
               ),
-              _TransportGlyph(
-                key: playKey,
-                tooltip: isPlaying ? 'Pause' : 'Play',
-                icon: isPlaying
-                    ? Icons.pause_rounded
-                    : Icons.play_arrow_rounded,
-                size: 74,
-                touchSize: 92,
-                enabled: !loading,
-                onTap: onPlayPause,
+              PlaybackLoadingIndicator(
+                loading: loading,
+                size: 92,
+                indicatorSize: 38,
+                child: _TransportGlyph(
+                  key: playKey,
+                  tooltip: isPlaying ? 'Pause' : 'Play',
+                  icon: isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                  size: 74,
+                  touchSize: 92,
+                  enabled: !loading,
+                  onTap: onPlayPause,
+                ),
               ),
               _TransportGlyph(
                 key: nextKey,
