@@ -305,3 +305,14 @@ The host download queue compares the staged file length with the expected HTTP r
 ### HTTP partial-response validation
 
 The host download queue accepts HTTP 206 responses only when the server supplies a syntactically valid `Content-Range` whose start matches the requested resume offset, whose end is within the declared total, and whose range length matches the response body length when known. Invalid partial responses fail the job and are not finalized. This also prevents a malformed 206 response at byte zero from being mistaken for a complete download. Instrumentation coverage verifies rejection when `Content-Range` is missing.
+
+
+## Discover playback queue and recommendations
+
+Discover playback uses a rolling queue rather than resolving every stream at once. The selected track starts immediately; nearby tracks are resolved first, and the queue coordinator keeps up to three upcoming tracks prepared. When playback consumes that buffer, it resolves more tracks from the loaded Discover feed. Once those tracks are exhausted, it requests related tracks from the current recommendation chain and continues appending unique results. This bounds simultaneous stream resolution and memory use while allowing long, continuously replenished sessions.
+
+The rolling queue is controlled by **Settings → Music → Auto-queue remaining results**. Turning it off stops automatic additions. Imported playlists remain limited to their imported tracks and do not silently switch into radio recommendations.
+
+The **Listening Picks** shelf combines related-track results seeded by the selected/recent track and up to three additional recent listening-history entries. Results are interleaved and deduplicated so one seed does not dominate the shelf. This is a local-history-based approximation using the available YouTube Music related-track endpoint; it is not Spotify's proprietary recommendation model and cannot guarantee Spotify-identical suggestions. Recommendations can stop when the upstream service returns no unseen tracks or the network is unavailable.
+
+Implementation: `clients/flutter/lib/features/media/discover/discover_screen.dart`, `discover_service.dart`, and `discover_recently_played_store.dart`. Queue events are logged as `discover.queue_track_appended`, `discover.queue_recommendations_loaded`, and `discover.queue_recommendations_exhausted` without logging search terms or private listening metadata.
