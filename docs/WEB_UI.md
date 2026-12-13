@@ -271,3 +271,16 @@ The embedded browser UI uses the existing PocketLink theme tokens and native sam
 - For future UI work, validate narrow phone, tablet and desktop widths, keyboard focus, reduced motion, loading/error/empty states, and browser zoom. The native-host browser UI has no separate frontend build pipeline; validate the embedded JavaScript and the Android serving/integration tests.
 
 The design references supplied for PocketLink are inspiration only. Do not copy their branding, assets, code or architecture. Apply suitable dashboard information hierarchy and media-player interaction patterns within PocketLink's existing native-host web architecture.
+
+## 11. Media, document and file-browser presentation
+
+The media and file views share a responsive card/list treatment while retaining their existing data and actions.
+
+- Photos use square, lazy-loaded thumbnails; the existing host stream URL remains the source. Preview expansion is constrained to the viewport.
+- Music and video cards retain their existing Play/Preview, Download and Favorite actions. Keep action labels and `aria-pressed` state synchronized with real favorite state.
+- Documents and global search use compact result cards with readable filenames, wrapping paths, and distinct action rows. Keep preview availability limited to the existing supported file types.
+- File rows provide restrained hover/focus feedback. Folder rows remain keyboard-operable; action targets should remain at least 36–44 CSS px where layout permits.
+- On narrow screens, hide redundant file size/date columns rather than forcing horizontal scrolling. Keep names ellipsized in the row and expose full context through the existing navigation/preview flows.
+- Keep media pagination, lazy loading, direct stream/download URLs, favorites persistence and error handling unchanged. Do not fetch or invent artwork from third-party services.
+
+These are presentation conventions only. Any future changes to indexing, file operations, media playback, preview support or API behavior require a separate implementation and documentation update.
