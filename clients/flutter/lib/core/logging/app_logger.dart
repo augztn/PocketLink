@@ -511,6 +511,28 @@ class AppLogger {
     return file;
   }
 
+  /// Opens Android's system document picker and writes a sanitized diagnostic export.
+  /// Returns the selected document name, or null when the user cancels.
+  static Future<String?> saveDiagnosticFile() async {
+    if (!Platform.isAndroid) {
+      throw UnsupportedError('Saving diagnostic logs through the system picker is currently available on Android.');
+    }
+    final file = await createDiagnosticFile();
+    try {
+      final content = await file.readAsString();
+      final response = await _nativeDiagnosticsChannel.invokeMapMethod<Object?, Object?>(
+        'saveDiagnosticFile',
+        {
+          'filename': file.uri.pathSegments.last,
+          'content': content,
+        },
+      );
+      return response?['name'] as String?;
+    } finally {
+      if (await file.exists()) await file.delete();
+    }
+  }
+
   static Future<int> logSize() async {
     await _writeQueue;
     final file = _logFile;
