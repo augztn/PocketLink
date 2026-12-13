@@ -191,10 +191,10 @@ class DiscoverService {
   }) {
     String normalize(String value) => value
         .toLowerCase()
-        .replaceAll(RegExp(r'\\([^)]*\\)|\\[[^]]*\\]'), ' ')
-        .replaceAll(RegExp(r'[^\\p{L}\\p{N}]+', unicode: true), ' ')
+        .replaceAll(RegExp(r'\([^)]*\)|\[[^]]*\]'), ' ')
+        .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
         .trim()
-        .replaceAll(RegExp(r'\\s+'), ' ');
+        .replaceAll(RegExp(r'\s+'), ' ');
 
     final seenIds = <String>{};
     final seenRecordings = <String>{};
@@ -223,12 +223,9 @@ class DiscoverService {
       }
       if (artist.isNotEmpty) {
         final count = artistCounts[artist] ?? 0;
-        if (count >= maxPerArtist) continue;
-        if (normalizedSeedArtist.isNotEmpty &&
-            artist == normalizedSeedArtist &&
-            count >= maxSeedArtist) {
-          continue;
-        }
+        final isSeedArtist = normalizedSeedArtist.isNotEmpty &&
+            artist == normalizedSeedArtist;
+        if (count >= (isSeedArtist ? maxSeedArtist : maxPerArtist)) continue;
         artistCounts[artist] = count + 1;
       }
       seenIds.add(candidate.videoId);
