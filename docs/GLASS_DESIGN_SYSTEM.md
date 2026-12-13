@@ -2,7 +2,7 @@
 
 ## Direction
 
-PocketLink uses a restrained, dark smoked-glass visual language. Motion is calm and functional: no elastic bounce, overshoot, wobble, exaggerated scaling, or playful “Mochi-style” transitions. Modal glass surfaces use a shared centered composition with consistent safe-area margins and bounded width/height. This includes Audio Output, Queue, track options, Cast, Audio Pipeline, title dropdowns, and every shared SmokedGlassPopoverMenu trigger (including app-bar three-dot menus). These menus no longer open beside or below their trigger. Keep inline glass controls/cards in their semantic layout; centralization applies to modal/popover surfaces, not ordinary content.
+PocketLink uses a restrained, dark smoked-glass visual language. Motion is calm and functional: no elastic bounce, overshoot, wobble, exaggerated scaling, or playful “Mochi-style” transitions. Popovers use a short fade with a small directional slide; sheets and dialogs should use the same measured easing and should not spring beyond their final geometry.
 
 ## Shared implementation
 
@@ -10,13 +10,6 @@ PocketLink uses a restrained, dark smoked-glass visual language. Motion is calm 
 - `clients/flutter/lib/core/widgets/glass_primitives.dart` provides `GlassSurface`, `GlassSheet`, `GlassDialog`, `GlassPill`, and `GlassHeader`.
 - `liquid_glass_pill.dart` retains the legacy `LiquidGlassSurface`, `SmokedGlassSurface`, and `LiquidGlassPill` APIs as compatibility facades over `GlassSurface`.
 - `feathered_glass_header.dart` and `smoked_glass_popover_menu.dart` consume the shared Appearance blur controls.
-
-## Centered modal and menu geometry
-
-- `SmokedGlassPopoverMenu` and `TitleDropdownPopover` render a single centered menu card. App-bar three-dot menus, media action menus, and title selectors share this placement; do not reintroduce anchor-relative top/right positioning.
-- Glass modal panels use a centered container, 16dp minimum horizontal breathing room, and a bounded width (normally 520dp maximum). Height is constrained to the safe viewport and content scrolls inside the glass surface.
-- Nested sub-modals remain above their parent overlay. Back/outside tap closes only the topmost surface and must not pop the underlying page or collapse Now Playing.
-- Inline glass pills, cards, transport controls, and dock shortcuts remain attached to their controls; they are not modal surfaces and should not be moved to screen center.
 
 ## Surface tiers
 
