@@ -380,17 +380,21 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     Intent(Settings.Panel.ACTION_VOLUME),
                     Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
                 )
-                val picker = candidates.firstOrNull { it.resolveActivity(current.packageManager) != null }
-                if (picker == null) {
-                    result.error("MEDIA_OUTPUT_PICKER_UNAVAILABLE", "This Android build does not expose a media-output or Bluetooth settings screen.", null)
-                    return
+                var lastFailure: Exception? = null
+                for (candidate in candidates) {
+                    try {
+                        current.startActivity(candidate)
+                        result.success(true)
+                        return
+                    } catch (failure: Exception) {
+                        lastFailure = failure
+                    }
                 }
-                try {
-                    current.startActivity(picker)
-                    result.success(true)
-                } catch (failure: Exception) {
-                    result.error("MEDIA_OUTPUT_PICKER_FAILED", failure.message ?: "Android could not open its media output settings.", null)
-                }
+                result.error(
+                    "MEDIA_OUTPUT_PICKER_UNAVAILABLE",
+                    lastFailure?.message ?: "This Android build does not expose media output settings.",
+                    null
+                )
             }
             "getPacOutputStatus" -> {
                 val session = pacSession
