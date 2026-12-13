@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pocketlink_client/core/settings/app_settings.dart';
 import 'package:pocketlink_client/core/theme/glass_theme.dart';
 import 'package:pocketlink_client/core/widgets/glass_primitives.dart';
+import 'package:pocketlink_client/core/widgets/liquid_glass_pill.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,6 +50,33 @@ void main() {
 
     expect(find.text('Default frosted surface'), findsOneWidget);
     expect(find.byType(BackdropFilter), findsOneWidget);
+  });
+
+  testWidgets('legacy glass entry points delegate to the shared surface', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              LiquidGlassSurface(
+                radius: BorderRadius.all(Radius.circular(18)),
+                child: Text('Liquid surface'),
+              ),
+              SmokedGlassSurface(
+                radius: BorderRadius.all(Radius.circular(18)),
+                child: Text('Smoked surface'),
+              ),
+              LiquidGlassPill(
+                radius: BorderRadius.all(Radius.circular(999)),
+                child: Text('Legacy pill'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byType(GlassSurface), findsNWidgets(3));
   });
 
   testWidgets('glass surface applies the global corner radius scale', (tester) async {
