@@ -3631,7 +3631,25 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     return Stack(
       fit: StackFit.expand,
       children: [
-        Positioned.fill(child: _ambientBackground()),
+        Positioned.fill(
+          child: AnimatedBuilder(
+            animation: widget.morphAnimation ??
+                const AlwaysStoppedAnimation<double>(1),
+            builder: (context, _) {
+              final progress = widget.morphAnimation?.value ?? 1.0;
+              // GlobalMediaOverlay owns the transition surface. Do not paint
+              // the settled screen's ambient mesh beneath its moving card;
+              // that creates two competing artwork-derived backdrops.
+              final opacity = widget.useSharedArtwork && progress < 0.999
+                  ? 0.0
+                  : 1.0;
+              return Opacity(
+                opacity: opacity,
+                child: _ambientBackground(),
+              );
+            },
+          ),
+        ),
         Positioned.fill(
           child: AnimatedBuilder(
             animation: widget.morphAnimation ??
