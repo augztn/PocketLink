@@ -2633,8 +2633,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     thumbColor: Colors.white,
                   ),
                   child: Slider(
-                    min: 0, max: 100, value: volume,
-                    onChanged: (value) => unawaited(_persistent.setSystemMediaVolume(value)),
+                    min: 0,
+                    max: 100,
+                    value: volume,
+                    semanticFormatterCallback: (value) =>
+                        'Media volume ${value.round()} percent',
+                    onChanged: (value) =>
+                        unawaited(_persistent.setSystemMediaVolume(value)),
                   ),
                 ),
               ),
