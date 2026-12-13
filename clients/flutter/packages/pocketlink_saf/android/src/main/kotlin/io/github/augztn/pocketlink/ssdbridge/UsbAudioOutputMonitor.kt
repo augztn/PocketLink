@@ -204,7 +204,6 @@ internal class UsbAudioOutputMonitor(
         in BLUETOOTH_TYPES -> "Bluetooth audio"
         AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC -> "HDMI audio"
         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Phone speaker"
-        AudioDeviceInfo.TYPE_REMOTE_SUBMIX -> "Cast"
         AudioDeviceInfo.TYPE_REMOTE_SUBMIX -> "Cast output"
         else -> "Audio output"
     }
@@ -215,6 +214,7 @@ internal class UsbAudioOutputMonitor(
         in DIGITAL_TYPES -> "Digital"
         in BLUETOOTH_TYPES -> "Bluetooth"
         AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Phone speaker"
+        AudioDeviceInfo.TYPE_REMOTE_SUBMIX -> "Cast"
         else -> "Other"
     }
 
