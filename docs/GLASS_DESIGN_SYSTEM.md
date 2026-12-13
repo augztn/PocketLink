@@ -65,6 +65,13 @@ The current Flutter glass path does not implement a shared/downsampled backdrop 
 
 A source audit is not a performance measurement. Physical Android profiling is still required with blur enabled/disabled, Low/High profiles, dense scrolling, Now Playing, and sheets over glass surfaces. Record frame timing and memory on representative 60 Hz and 120 Hz devices before making performance claims.
 
+## Now Playing artwork palette continuity
+
+- Ambient palette extraction ranks hue families by sampled pixel coverage, with saturation as a secondary weight. It must not choose a tiny, highly saturated accent as the full-screen backdrop colour.
+- Preserve genuine dominant colours, including green artwork; do not apply blanket hue exclusions.
+- During track changes, retain the outgoing palette and mesh until valid incoming artwork-derived data is ready. A missing cover must not publish a null palette to the global morph surface.
+- Palette extraction and mesh decoding are asynchronous and must remain guarded by the active artwork request generation so stale work cannot overwrite the current track.
+
 ## Migration status
 
 - Foundation: implemented (`GlassTheme`, four tiers, shared primitives, compatibility facades, focused widget tests).
