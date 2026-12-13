@@ -351,3 +351,21 @@ Physical-device recordings must still verify that the lower ambient canvas remai
 artwork-derived during both the opening morph and settled playback.
 
 Credits: augztn (developer) and nightx24 (ideas and concept).
+
+
+## Continuous artwork ownership during Now Playing morph
+
+The global morph overlay retains the last published decoded artwork and sampled
+palette across track identity changes. Do not clear the shared artwork notifiers
+from the global player listener: the outgoing image remains the visible morph
+content until NowPlayingScreen publishes decoded bytes for the incoming track.
+If the incoming track has no artwork, its completed artwork-resolution path may
+publish the null/fallback state after that has been established.
+
+The reparented Mini-Player content fades out across the first 0.48 of morph
+progress, overlapping the expanded screen's foreground entrance. Its thumbnail
+image remains hidden because the single measured moving-artwork layer owns the
+cover throughout intermediate frames. The global morph clip and one 340ms
+controller remain the only transition surfaces. Physical-device recordings are
+still required to verify frame-perfect open/close handoff and absence of a
+one-frame gap.
