@@ -257,3 +257,17 @@ Suggested task prompt:
 ## 9. Known implementation status
 
 This document describes the current browser implementation, not a promise of feature parity with every native screen. The browser Explore grid, Discover home/search/moods/radio flow, persistent local music player, Now Playing queue, dedicated video player, and Local AI streaming chat are implemented against authenticated native APIs. The limitations section is deliberate: controls should be added only when the server exposes a supported operation and the browser can handle it safely.
+
+## 10. Web UI visual system and interaction conventions
+
+The embedded browser UI uses the existing PocketLink theme tokens and native same-origin implementation. Recent visual polish adds shared easing/duration tokens, restrained surface and card hover feedback, a short view-entry transition, clearer active navigation indication, and a mobile navigation scrim. These are presentation-only changes: they do not add API capabilities or change file/media behavior.
+
+- Keep the existing dark/light theme variables as the source of truth; new components should use semantic variables such as `--surface`, `--surface2`, `--line`, `--text`, `--muted` and `--accent`.
+- Keep transitions short and purposeful. Prefer opacity and transform over animating layout dimensions.
+- Respect `prefers-reduced-motion: reduce`; decorative transitions must not be required to understand state or complete an action.
+- Mobile navigation must expose its expanded state, provide a dismissible scrim, close after navigation, and close on Escape.
+- Preserve the existing Overview, Explore and library destinations. Do not duplicate the library shortcuts in Explore and primary navigation without a clear information-architecture reason.
+- Use existing real data and APIs for metrics, status, and loading feedback. Never substitute fabricated status, progress, storage values, or placeholder actions.
+- For future UI work, validate narrow phone, tablet and desktop widths, keyboard focus, reduced motion, loading/error/empty states, and browser zoom. The native-host browser UI has no separate frontend build pipeline; validate the embedded JavaScript and the Android serving/integration tests.
+
+The design references supplied for PocketLink are inspiration only. Do not copy their branding, assets, code or architecture. Apply suitable dashboard information hierarchy and media-player interaction patterns within PocketLink's existing native-host web architecture.
