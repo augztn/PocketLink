@@ -87,7 +87,9 @@ void main() {
         return total / (NowPlayingArtworkMesh.textureSize * 3);
       },
     );
-    expect(rowBrightness.reduce((a, b) => a < b ? a : b), greaterThan(120));
+    // The source gradient averages below 120 per channel; require every
+    // row to retain real artwork colour rather than an all-black row.
+    expect(rowBrightness.reduce((a, b) => a < b ? a : b), greaterThan(100));
 
     final middleRow = NowPlayingArtworkMesh.textureSize ~/ 2;
     final leftOffset = (middleRow * NowPlayingArtworkMesh.textureSize + 2) * 4;

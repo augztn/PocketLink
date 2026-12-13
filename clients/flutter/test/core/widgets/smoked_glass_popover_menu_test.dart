@@ -171,7 +171,7 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byTooltip('Overlay more actions'));
+    await tester.tap(find.bySemanticsLabel('Overlay more actions'));
     await tester.pumpAndSettle();
 
     expect(find.text('Queue'), findsOneWidget);

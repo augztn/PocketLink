@@ -131,8 +131,12 @@ class SmokedGlassPopoverMenu<T> extends StatelessWidget {
           onTap: () => _open(anchorContext),
           child: child,
         );
-        return tooltip == null
-            ? trigger
+        if (tooltip == null) return trigger;
+        // App-level overlays can live outside the Navigator's Overlay lookup
+        // boundary. Keep the trigger accessible there without building a
+        // Tooltip that cannot resolve an Overlay ancestor.
+        return Overlay.maybeOf(anchorContext) == null
+            ? Semantics(label: tooltip, button: true, child: trigger)
             : Tooltip(message: tooltip!, child: trigger);
       },
     );
