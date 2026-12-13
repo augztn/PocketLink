@@ -1261,16 +1261,20 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         val session = castContext?.sessionManager?.currentCastSession
         if (session?.isConnected == true) {
             val name = session.castDevice?.friendlyName?.takeIf { it.isNotBlank() } ?: "Cast device"
-            val devices = (snapshot["outputDevices"] as? List<*>)
-                .orEmpty()
-                .mapNotNull { it as? Map<*, *> }
-                .map { device ->
-                    device.entries.associate { it.key.toString() to it.value }.toMutableMap<String, Any?>().apply {
-                        this["active"] = false
-                        this["routeConfirmed"] = false
+            val devices: MutableList<Map<String, Any?>> =
+                (snapshot["outputDevices"] as? List<*>)
+                    .orEmpty()
+                    .mapNotNull { it as? Map<*, *> }
+                    .map { device ->
+                        device.entries.associate { it.key.toString() to it.value }
+                            .toMutableMap<String, Any?>()
+                            .apply {
+                                this["active"] = false
+                                this["routeConfirmed"] = false
+                            }
+                            .toMap()
                     }
-                }
-                .toMutableList()
+                    .toMutableList()
             devices.add(
                 mapOf(
                     "id" to -2,
