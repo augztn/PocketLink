@@ -39,6 +39,7 @@ import '../downloads/download_manager_service.dart';
 import 'lyrics/lyrics_repository.dart';
 import 'media_metadata.dart';
 import 'audio_output_status.dart';
+import '../settings/audio_output_settings_screen.dart';
 import 'audio_output_negotiation.dart';
 import 'audio_playback_format.dart';
 import 'lyrics/lyrics_viewport.dart';
@@ -2760,15 +2761,65 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     return parts.join(' · ');
   }
 
+  Future<void> _openSystemOutputPicker() async {
+    final opened = await AudioOutputStatus.openSystemMediaOutputPicker();
+    if (!mounted || opened) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Android media output selection is unavailable on this device.'),
+      ),
+    );
+  }
+
+  Widget _outputDeviceTile(AudioOutputDevice device) {
+    final route = device.route.toLowerCase();
+    final icon = route.contains('bluetooth')
+        ? Icons.bluetooth_audio_rounded
+        : device.isUsb || route.contains('usb')
+            ? Icons.usb_rounded
+            : route.contains('wired')
+                ? Icons.headphones_rounded
+                : route.contains('cast')
+                    ? Icons.cast_rounded
+                    : Icons.speaker_rounded;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: GlassSurface(
+        tier: device.active ? GlassTier.active : GlassTier.standard,
+        fillOpacity: device.active ? 0.34 : 0.22,
+        radius: BorderRadius.circular(20),
+        child: ListTile(
+          leading: Icon(icon, color: Colors.white.withValues(alpha: 0.88)),
+          title: Text(
+            device.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            device.active ? 'Playing here' : device.route + ' · Choose in Android',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 12),
+          ),
+          trailing: device.active
+              ? const Icon(Icons.check_circle_rounded, color: Color(0xFFB8C4FF))
+              : const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+          onTap: _openSystemOutputPicker,
+        ),
+      ),
+    );
+  }
+
   Widget _audioOutputPanel() {
-    final item = _persistent.currentItem ?? _track;
     final outputFuture = _audioOutputStatusFuture;
-    final engineFuture = _audioEngineOutputFuture;
     final pacActive = _persistent.isPacActive;
-    final pacOutputFuture = _pacOutputStatusFuture;
+    final pipelineLabel = pacActive
+        ? _pacOutputFormatLabel()
+        : 'MPV · Android-managed output';
     return Positioned.fill(
       child: Material(
-        color: Colors.black.withValues(alpha: 0.62),
+        color: Colors.black.withValues(alpha: 0.38),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _closeAudioOutputPanel,
@@ -2781,202 +2832,155 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 top: false,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.76,
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.82,
                   ),
-                  child: Container(
-                    width: double.infinity,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF171717),
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
-                      border: Border(
-                        top: BorderSide(color: Color(0x22FFFFFF)),
-                      ),
-                    ),
+                  child: GlassSheet(
+                    enableBlur: true,
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              const Expanded(
-                                child: Text(
-                                  'Audio output',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                          Center(
+                            child: Container(
+                              width: 38,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.34),
+                                borderRadius: BorderRadius.circular(99),
                               ),
-                              IconButton(
-                                tooltip: 'Refresh output status',
-                                onPressed: _refreshAudioOutput,
-                                icon: const Icon(
-                                  Icons.refresh_rounded,
-                                  color: Colors.white70,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Close audio output',
-                                onPressed: _closeAudioOutputPanel,
-                                icon: const Icon(
-                                  Icons.close_rounded,
-                                  color: Colors.white70,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 17),
                           const Text(
-                            'NOW PLAYING',
+                            'Audio output',
                             style: TextStyle(
-                              color: Colors.white54,
-                              fontSize: 10,
+                              color: Colors.white,
+                              fontSize: 19,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: 1.2,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          FutureBuilder<AudioOutputStatus?>(
+                            future: outputFuture,
+                            builder: (context, initial) =>
+                                StreamBuilder<AudioOutputStatus>(
+                              stream: AudioOutputStatus.changes,
+                              initialData: initial.data,
+                              builder: (context, snapshot) {
+                                final status = snapshot.data;
+                                final devices = status?.outputDevices ?? const <AudioOutputDevice>[];
+                                if (devices.isEmpty) {
+                                  return _outputDeviceTile(AudioOutputDevice(
+                                    id: status?.expectedDeviceId ?? -1,
+                                    name: _friendlyOutputLabel(status),
+                                    route: status?.expectedRoute ?? 'Phone speaker',
+                                    type: -1,
+                                    isUsb: status?.expectedIsUsbDac ?? false,
+                                    active: true,
+                                  ));
+                                }
+                                return Column(
+                                  children: [
+                                    for (final device in devices) _outputDeviceTile(device),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 9),
+                            child: GlassSurface(
+                              tier: GlassTier.standard,
+                              fillOpacity: 0.22,
+                              radius: BorderRadius.circular(20),
+                              child: ListTile(
+                                leading: const Icon(Icons.cast_rounded, color: Colors.white),
+                                title: const Text(
+                                  'Cast',
+                                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                                ),
+                                subtitle: Text(
+                                  'Chromecast and Google Cast speakers',
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 12),
+                                ),
+                                trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+                                onTap: _openSystemOutputPicker,
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 9),
+                            child: GlassSurface(
+                              tier: GlassTier.standard,
+                              fillOpacity: 0.22,
+                              radius: BorderRadius.circular(20),
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 13, 16, 8),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.volume_up_rounded, color: Colors.white70),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: _volumeControl()),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          GlassSurface(
+                            tier: GlassTier.standard,
+                            fillOpacity: 0.22,
+                            radius: BorderRadius.circular(20),
+                            child: ListTile(
+                              leading: const Icon(Icons.graphic_eq_rounded, color: Colors.white),
+                              title: const Text(
+                                'Audio Pipeline',
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                pipelineLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 12),
+                              ),
+                              trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+                              onTap: _showAudioPipeline,
+                            ),
+                          ),
+                          const SizedBox(height: 9),
+                          GlassSurface(
+                            tier: GlassTier.subtle,
+                            fillOpacity: 0.16,
+                            radius: BorderRadius.circular(18),
+                            child: ListTile(
+                              leading: const Icon(Icons.tune_rounded, color: Colors.white70),
+                              title: const Text(
+                                'Advanced audio settings',
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                'Audio Lab · output mode, USB profiles, engine and diagnostics',
+                                style: TextStyle(color: Colors.white.withValues(alpha: 0.58), fontSize: 11),
+                              ),
+                              trailing: const Icon(Icons.open_in_new_rounded, color: Colors.white54, size: 18),
+                              onTap: () {
+                                _closeAudioOutputPanel();
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const AudioOutputSettingsScreen(),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                           const SizedBox(height: 5),
                           Text(
-                            item.title.trim().isEmpty ? 'Unknown track' : item.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          if (item.artist?.trim().isNotEmpty ?? false)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 3),
-                              child: Text(
-                                item.artist!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white60,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                          MediaInfoRow(
-                            'Playback',
-                            _persistent.isPlaying ? 'Playing' : 'Paused',
-                          ),
-                          const Divider(color: Colors.white12, height: 20),
-                          const Text(
-                            'ORIGINAL TRACK',
+                            'Device selection is handled by Android. Available Cast routes depend on Google Cast and system media-routing support.',
                             style: TextStyle(
-                              color: Colors.white54,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          _audioSourceFormatRows(),
-                          const Divider(color: Colors.white12, height: 20),
-                          MediaInfoRow(
-                            'Renderer',
-                            pacActive ? 'PocketLink Audio Core (PAC)' : 'MPV audio output',
-                          ),
-                          if (pacActive)
-                            MediaInfoRow('Active PCM', _pacOutputFormatLabel())
-                          else
-                            FutureBuilder<AudioEngineOutputStatus>(
-                              future: engineFuture,
-                              builder: (context, snapshot) {
-                                final engine = snapshot.data;
-                                if (snapshot.connectionState == ConnectionState.waiting) {
-                                  return const MediaInfoRow('Active PCM', 'Reading…');
-                                }
-                                if (engine == null) {
-                                  return const MediaInfoRow('Active PCM', 'Unavailable');
-                                }
-                                return Column(
-                                  children: [
-                                    MediaInfoRow('Active PCM', engine.formatLabel),
-                                    MediaInfoRow(
-                                      'MPV output device',
-                                      engine.device ?? 'Not reported',
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          if (pacActive && pacOutputFuture != null)
-                            FutureBuilder<Map<String, dynamic>?>(
-                              future: pacOutputFuture,
-                              builder: (context, snapshot) {
-                                final route = snapshot.data;
-                                if (snapshot.connectionState == ConnectionState.waiting) {
-                                  return const MediaInfoRow('AudioTrack route', 'Reading…');
-                                }
-                                if (route == null) {
-                                  return const MediaInfoRow('AudioTrack route', 'Not reported');
-                                }
-                                final name = route['outputDeviceName'] as String?;
-                                final type = (route['outputDeviceType'] as num?)?.toInt();
-                                return MediaInfoRow(
-                                  'AudioTrack route',
-                                  name?.trim().isNotEmpty == true
-                                      ? name!
-                                      : type == null
-                                          ? 'Not reported by Android'
-                                          : 'Android output type $type',
-                                );
-                              },
-                            ),
-                          if (!pacActive && outputFuture != null)
-                            FutureBuilder<AudioOutputStatus?>(
-                              future: outputFuture,
-                              builder: (context, snapshot) {
-                                final output = snapshot.data;
-                                if (snapshot.connectionState == ConnectionState.waiting) {
-                                  return const MediaInfoRow('Detected output', 'Detecting…');
-                                }
-                                if (output == null) {
-                                  return const MediaInfoRow('Detected output', 'Unavailable');
-                                }
-                                return Column(
-                                  children: [
-                                    MediaInfoRow(
-                                      'Detected output',
-                                      output.deviceName ??
-                                          output.route ??
-                                          'Android-managed output',
-                                    ),
-                                    if (output.expectedDeviceName != null &&
-                                        output.expectedDeviceName != output.deviceName)
-                                      MediaInfoRow(
-                                        'Expected device',
-                                        output.expectedDeviceName!,
-                                      ),
-                                    MediaInfoRow(
-                                      'Advertised formats',
-                                      output.encodings.isEmpty
-                                          ? 'Not reported'
-                                          : output.encodings.join(', '),
-                                    ),
-                                    MediaInfoRow(
-                                      'Supported rates',
-                                      output.sampleRateLabel,
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            'For MPV, Android’s detected output is a system route report, not per-stream confirmation. PAC reads the route from its active AudioTrack. Device capabilities do not prove the physical DAC format. Use Android’s media output selector to change Bluetooth or cast routes.',
-                            style: TextStyle(
-                              color: Colors.white54,
-                              fontSize: 11,
+                              color: Colors.white.withValues(alpha: 0.48),
+                              fontSize: 10.5,
                               height: 1.35,
                             ),
                           ),
@@ -2987,6 +2991,187 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _audioPipelineSection(
+    String title,
+    IconData icon,
+    List<Widget> rows,
+  ) => Padding(
+        padding: const EdgeInsets.only(bottom: 11),
+        child: GlassSurface(
+          tier: GlassTier.standard,
+          fillOpacity: 0.24,
+          radius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(15, 14, 15, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, color: const Color(0xFFB8C4FF), size: 19),
+                    const SizedBox(width: 9),
+                    Text(
+                      title.toUpperCase(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ...rows,
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Future<void> _showAudioPipeline() async {
+    if (!mounted) return;
+    _loadAudioOutputSnapshot();
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.58),
+      builder: (dialogContext) => GlassDialog(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.82,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Audio Pipeline',
+                style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Live signal path, decoder to output',
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 12),
+              ),
+              const SizedBox(height: 14),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      _audioPipelineSection('Track Info', Icons.music_note_rounded, [
+                        _audioSourceFormatRows(),
+                      ]),
+                      _audioPipelineSection('Decoder', Icons.memory_rounded, [
+                        MediaInfoRow(
+                          'Decoder Name',
+                          _persistent.isPacActive
+                              ? 'PocketLink Audio Core · native decoder'
+                              : 'MPV · active decoder details unavailable',
+                        ),
+                      ]),
+                      _audioPipelineSection('Resampler', Icons.multiline_chart_rounded, [
+                        FutureBuilder<AudioEngineOutputStatus>(
+                          future: _audioEngineOutputFuture,
+                          builder: (context, snapshot) => MediaInfoRow(
+                            'I/O Rate',
+                            _persistent.isPacActive
+                                ? (_persistent.pacSampleRateHz > 0
+                                    ? _persistent.pacSampleRateHz.toString() + ' Hz'
+                                    : 'Not reported')
+                                : snapshot.data?.sampleRateHz == null
+                                    ? 'Not reported'
+                                    : snapshot.data!.sampleRateHz.toString() + ' Hz',
+                          ),
+                        ),
+                        const MediaInfoRow('Type', 'Not exposed by the active renderer'),
+                        const MediaInfoRow('Cutoff', 'Not exposed by the active renderer'),
+                        const MediaInfoRow('Quality', 'Not exposed by the active renderer'),
+                      ]),
+                      _audioPipelineSection('DSP', Icons.tune_rounded, [
+                        MediaInfoRow(
+                          'PCM Format',
+                          _persistent.isPacActive
+                              ? _pacOutputFormatLabel()
+                              : 'MPV output format is reported below',
+                        ),
+                        FutureBuilder<AudioEngineOutputStatus>(
+                          future: _audioEngineOutputFuture,
+                          builder: (context, snapshot) => MediaInfoRow(
+                            'Sample Rate',
+                            _persistent.isPacActive
+                                ? (_persistent.pacSampleRateHz > 0 ? _persistent.pacSampleRateHz.toString() + ' Hz' : 'Not reported')
+                                : snapshot.data?.sampleRateHz == null ? 'Not reported' : snapshot.data!.sampleRateHz.toString() + ' Hz',
+                          ),
+                        ),
+                        MediaInfoRow('Gain', (_player.state.settings.volume * 100).round().toString() + '% player gain'),
+                        const MediaInfoRow('Measured', 'Not exposed by the active renderer'),
+                        const MediaInfoRow('EQ Preset', 'Not reported'),
+                        const MediaInfoRow('Stereo Expand', 'Not reported'),
+                        const MediaInfoRow('Buffers', 'Renderer buffer telemetry unavailable'),
+                        MediaInfoRow(
+                          'Output API',
+                          _persistent.isPacActive ? 'Android AudioTrack' : 'MPV · ' + AppSettings.instance.audioOutputDriver,
+                        ),
+                        const MediaInfoRow('Bit-exact', 'Not verified · Android mixer and DAC delivery are not proven here'),
+                      ]),
+                      _audioPipelineSection('Output Device', Icons.speaker_group_rounded, [
+                        FutureBuilder<AudioOutputStatus?>(
+                          future: _audioOutputStatusFuture,
+                          builder: (context, snapshot) {
+                            final output = snapshot.data;
+                            return Column(
+                              children: [
+                                MediaInfoRow(
+                                  'Device Name',
+                                  output?.expectedDeviceName ?? output?.deviceName ?? 'Not reported',
+                                ),
+                                MediaInfoRow(
+                                  'Route',
+                                  output?.expectedRoute ?? output?.route ?? 'Not reported',
+                                ),
+                                MediaInfoRow(
+                                  'Transport',
+                                  output?.expectedRoute ?? output?.route ?? 'Android-managed',
+                                ),
+                                const MediaInfoRow('Direct', 'No · native direct USB transport is not implemented'),
+                                MediaInfoRow('AudioTrack', _persistent.isPacActive ? 'Active' : 'Not used by the active renderer'),
+                                const MediaInfoRow('Fallback', 'MPV fallback remains available if PAC fails'),
+                                MediaInfoRow(
+                                  'USB Device Capability',
+                                  output?.usbDacAvailable == true
+                                      ? (output?.usbDacCandidateName ?? 'USB audio device') + ' detected; capability data is not route proof'
+                                      : 'No USB DAC currently enumerated',
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ]),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white.withValues(alpha: 0.16),
+                    foregroundColor: Colors.white,
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                  child: const Text('Done'),
+                ),
+              ),
+            ],
           ),
         ),
       ),
