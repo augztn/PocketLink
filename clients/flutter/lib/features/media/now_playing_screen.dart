@@ -129,7 +129,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   bool _audioOutputPanelOpen = false;
   Future<AudioOutputStatus?>? _audioOutputStatusFuture;
   Future<AudioEngineOutputStatus>? _audioEngineOutputFuture;
-  Future<Map<String, dynamic>?>? _pacOutputStatusFuture;
   Future<AudioTrackMetadata?>? _audioSourceMetadataFuture;
 
   void _handleDismissDragStart() {
@@ -2650,9 +2649,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     _audioOutputStatusFuture = AudioOutputStatus.read();
     _audioEngineOutputFuture =
         AudioEngineOutputStatus.readFromMpvPlayer(_player);
-    _pacOutputStatusFuture = _persistent.isPacActive
-        ? _persistent.readPacOutputStatus()
-        : null;
     final api = widget.api;
     final isServerFile = !_track.isDiscover &&
         _track.streamUrl == null &&
@@ -2741,11 +2737,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     });
   }
 
-  // Re-read route and renderer state without dismissing the player overlay.
-  void _refreshAudioOutput() {
-    if (!mounted || !_audioOutputPanelOpen) return;
-    setState(_loadAudioOutputSnapshot);
-  }
 
   void _closeAudioOutputPanel() {
     if (!mounted || !_audioOutputPanelOpen) return;
