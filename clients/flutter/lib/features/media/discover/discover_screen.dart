@@ -1090,7 +1090,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       }
     }
     final selectedIndex = results.indexWhere((item) => item.videoId == track.videoId);
-    final queueTracks = selectedIndex < 0 ? <DiscoverTrack>[track] : results;
+    final queueTracks = selectedIndex < 0 ? <DiscoverTrack>[track, ...results] : results;
     final startIndex = selectedIndex < 0 ? 0 : selectedIndex;
     final player = PersistentAudioPlayer.instance;
     // Publish lightweight presentation metadata immediately while keeping
@@ -1112,7 +1112,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _discoverQueueCursor = (startIndex + 2).clamp(0, queueTracks.length).toInt();
     _discoverQueueSession = session;
     _discoverQueueCanRadio = queueOverride == null;
-    _discoverQueueFilling = false;
+    _discoverQueueFilling = true;
     // Open immediately for both warm and cold starts. The global overlay
     // renders the pending metadata while the resolver works; no unresolved
     // URL is passed to the playback engine.
@@ -1168,6 +1168,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           'failure_type': error.runtimeType.toString(),
         },
       );
+      _discoverQueueFilling = false;
       if (session == player.queueSession && player.currentItem == null) {
         // A failed cold-start has no underlying player surface to reveal.
         // Finish the reverse morph before removing its pending presentation.
@@ -1334,6 +1335,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         !_appResumed ||
         !AppSettings.instance.discoverAutoQueue ||
         _discoverQueueFilling ||
+        _startingPlayback ||
         session == 0 ||
         session != player.queueSession ||
         _discoverQueueSession != player.queueSession ||
