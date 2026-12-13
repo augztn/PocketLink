@@ -106,7 +106,8 @@ internal class UsbAudioOutputMonitor(
                 "route" to routeLabel(device.type),
                 "type" to device.type,
                 "isUsb" to (device.type in USB_TYPES),
-                "active" to (expectedRoute?.id == device.id || (expectedRoute == null && capabilityDevice?.id == device.id))
+                "active" to (expectedRoute?.id == device.id || (expectedRoute == null && capabilityDevice?.id == device.id)),
+                "routeConfirmed" to (expectedRoute?.id == device.id)
             )
         }
         return mapOf(
