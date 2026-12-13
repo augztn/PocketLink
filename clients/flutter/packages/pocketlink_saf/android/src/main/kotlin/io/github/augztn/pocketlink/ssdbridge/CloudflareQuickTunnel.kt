@@ -13,7 +13,7 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 
 /**
- * Runs the official cloudflared Quick Tunnel connector as an Android ARM64 executable.
+ * Runs the official cloudflared Quick Tunnel connector for the app's installed Android ABI.
  * The public URL is withheld until it reaches this device's native API health endpoint.
  */
 internal class CloudflareQuickTunnel(context: Context) {
@@ -54,13 +54,16 @@ internal class CloudflareQuickTunnel(context: Context) {
         if (!BridgeService.apiRunning) {
             return Result.failure(IllegalStateException("Set the Native server password (at least 12 characters) and start the PocketLink host service before Quick Connect."))
         }
-        if (Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) {
-            return failStart("Quick Connect currently requires a 64-bit ARM Android device.")
-        }
+        val installedAbi = CloudflareQuickTunnelRuntime.selectAbi(
+            appContext.applicationInfo.primaryCpuAbi,
+            Build.SUPPORTED_ABIS
+        ) ?: return failStart(
+            "Quick Connect is not packaged for this Android ABI. Detected app ABI: ${appContext.applicationInfo.primaryCpuAbi ?: "unknown"}; supported ABIs: arm64-v8a, x86_64, x86."
+        )
         val executable = File(appContext.applicationInfo.nativeLibraryDir, "libcloudflared.so")
         if (!executable.isFile || !executable.canExecute()) {
             return failStart(
-                "The Android Quick Connect runtime is missing. Install the current PocketLink ARM64 build with the bundled cloudflared runtime."
+                "The Quick Connect runtime for $installedAbi is missing or not executable. Update PocketLink to a build that includes its cloudflared runtime."
             )
         }
 
@@ -327,6 +330,17 @@ internal class CloudflareQuickTunnel(context: Context) {
         private const val MAX_HEALTH_ATTEMPTS = 30
         private const val HEALTH_RETRY_SECONDS = 2L
         private const val HEALTH_MONITOR_SECONDS = 30L
+    }
+}
+
+internal object CloudflareQuickTunnelRuntime {
+    private val SUPPORTED_ABIS = setOf("arm64-v8a", "x86_64", "x86")
+
+    fun selectAbi(primaryCpuAbi: String?, supportedAbis: Array<String>): String? {
+        if (!primaryCpuAbi.isNullOrBlank()) {
+            return primaryCpuAbi.takeIf { it in SUPPORTED_ABIS }
+        }
+        return supportedAbis.firstOrNull { it in SUPPORTED_ABIS }
     }
 }
 
