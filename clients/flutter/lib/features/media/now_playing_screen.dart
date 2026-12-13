@@ -482,6 +482,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _lyricsController = AnimationController(vsync: this, duration: const Duration(milliseconds: 350), reverseDuration: const Duration(milliseconds: 350));
     PocketLinkNavigation.onNowPlayingBackRequested = _handleBackRequest;
     _carouselSettleController = AnimationController.unbounded(vsync: this, value: 0);
@@ -4328,6 +4329,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(AppLogger.info('Now Playing screen disposed', fields: {
       'instanceId': identityHashCode(this),
       'queueLength': _persistent.queue.length,
