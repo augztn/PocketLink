@@ -25,7 +25,7 @@ class SmokedGlassPopoverMenuItem<T> {
   final Widget? trailing;
 }
 
-/// Consistent left-anchored dropdown used by screen title selectors.
+/// Centered dropdown used by screen title selectors.
 class TitleDropdownPopover<T> extends StatelessWidget {
   const TitleDropdownPopover({
     required this.items,
@@ -57,7 +57,7 @@ class TitleDropdownPopover<T> extends StatelessWidget {
   );
 }
 
-/// Root-navigator popover with a measured anchor and reversible glass bloom.
+/// Root-navigator popover with a centered glass presentation and reversible bloom.
 class SmokedGlassPopoverMenu<T> extends StatelessWidget {
   const SmokedGlassPopoverMenu({
     required this.items,
