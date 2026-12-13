@@ -53,7 +53,15 @@ abstract final class NowPlayingArtworkPalette {
       final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
       if (data == null) return null;
 
-      final candidates = <({Color color, double saturation, double hue})>[];
+      // Rank hue families by how much of the artwork they occupy, not by
+      // the saturation of one isolated pixel. A tiny neon accent must not
+      // become the full-screen ambient backdrop for an otherwise warm cover.
+      const hueBucketCount = 24;
+      final counts = List<int>.filled(hueBucketCount, 0);
+      final redSums = List<int>.filled(hueBucketCount, 0);
+      final greenSums = List<int>.filled(hueBucketCount, 0);
+      final blueSums = List<int>.filled(hueBucketCount, 0);
+      final saturationSums = List<double>.filled(hueBucketCount, 0);
       for (var y = 1; y < image.height; y += 3) {
         for (var x = 1; x < image.width; x += 3) {
           final offset = (y * image.width + x) * 4;
@@ -66,16 +74,42 @@ abstract final class NowPlayingArtworkPalette {
             data.getUint8(offset + 2),
           );
           final hsl = HSLColor.fromColor(color);
-          if (hsl.lightness < 0.12 || hsl.lightness > 0.88) continue;
-          candidates.add((
-            color: color,
-            saturation: hsl.saturation,
-            hue: hsl.hue,
-          ));
+          if (hsl.lightness < 0.12 ||
+              hsl.lightness > 0.88 ||
+              hsl.saturation < 0.18) {
+            continue;
+          }
+          final bucket = (hsl.hue / 360 * hueBucketCount)
+              .floor()
+              .clamp(0, hueBucketCount - 1)
+              .toInt();
+          counts[bucket]++;
+          redSums[bucket] += color.red;
+          greenSums[bucket] += color.green;
+          blueSums[bucket] += color.blue;
+          saturationSums[bucket] += hsl.saturation;
         }
       }
+
+      final candidates = <({Color color, double saturation, double hue, double score})>[];
+      for (var bucket = 0; bucket < hueBucketCount; bucket++) {
+        final count = counts[bucket];
+        if (count == 0) continue;
+        final saturation = saturationSums[bucket] / count;
+        candidates.add((
+          color: Color.fromARGB(
+            255,
+            redSums[bucket] ~/ count,
+            greenSums[bucket] ~/ count,
+            blueSums[bucket] ~/ count,
+          ),
+          saturation: saturation,
+          hue: (bucket + 0.5) * 360 / hueBucketCount,
+          score: count * (0.75 + saturation * 0.25),
+        ));
+      }
       if (candidates.isEmpty) return null;
-      candidates.sort((a, b) => b.saturation.compareTo(a.saturation));
+      candidates.sort((a, b) => b.score.compareTo(a.score));
       final primary = candidates.first;
       if (primary.saturation < 0.22) return null;
       final secondary = candidates.firstWhere(
@@ -93,6 +127,7 @@ abstract final class NowPlayingArtworkPalette {
           ).toColor(),
           saturation: 0.68,
           hue: (primary.hue + 76) % 360,
+          score: 0,
         ),
       );
       final darkColor = HSLColor.fromColor(primary.color)
