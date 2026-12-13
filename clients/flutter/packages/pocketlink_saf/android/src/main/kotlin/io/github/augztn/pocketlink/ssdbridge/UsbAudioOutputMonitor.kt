@@ -98,15 +98,17 @@ internal class UsbAudioOutputMonitor(
             selectedUsbDevice?.let { bitPerfectProfiles(manager, it) } ?: emptyList()
         } else null
         val encodings = capabilityDevice?.encodings?.toList().orEmpty()
-        val outputDevices = outputs.distinctBy { it.id }.map { device ->
+        val outputDevices = outputs
+            .filter { isUserSelectableOutput(it.type) }
+            .distinctBy { "${routeLabel(it.type)}:${displayDeviceName(it).lowercase()}" }
+            .map { device ->
             mapOf(
                 "id" to device.id,
-                "name" to (device.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-                    ?: deviceTypeLabel(device.type)),
+                "name" to displayDeviceName(device),
                 "route" to routeLabel(device.type),
                 "type" to device.type,
                 "isUsb" to (device.type in USB_TYPES),
-                "active" to (expectedRoute?.id == device.id || (expectedRoute == null && capabilityDevice?.id == device.id)),
+                "active" to (expectedRoute?.id == device.id),
                 "routeConfirmed" to (expectedRoute?.id == device.id)
             )
         }
@@ -195,6 +197,21 @@ internal class UsbAudioOutputMonitor(
             "maxPowerMa" to maxPower
         )
     }
+
+    private fun displayDeviceName(device: AudioDeviceInfo): String =
+        if (device.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
+            "Phone speaker"
+        } else {
+            device.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                ?: deviceTypeLabel(device.type)
+        }
+
+    private fun isUserSelectableOutput(type: Int): Boolean =
+        type in USB_TYPES ||
+            type in WIRED_TYPES ||
+            type in DIGITAL_TYPES ||
+            type in BLUETOOTH_TYPES ||
+            type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
 
     private fun publish() {
         if (started) onChanged(snapshot())
