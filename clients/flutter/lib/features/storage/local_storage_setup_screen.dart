@@ -2226,7 +2226,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       // containing Connection or Home route is allowed to close.
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) _handleHostBack();
+        // A root-navigator PopupRoute (for example the app-bar glass menu)
+        // can be dismissed while this Host page remains underneath it.
+        // PopScope must not interpret that overlay dismissal as a Host Back.
+        if (!didPop && ModalRoute.of(context)?.isCurrent == true) {
+          _handleHostBack();
+        }
       },
       child: PocketLinkScaffold(
       hasFloatingNavBar: true,
