@@ -411,3 +411,19 @@ The surface and artwork switches are transition-only options passed by
 GlobalMediaOverlay; their defaults preserve ordinary mini-player rendering.
 
 Credits: augztn (developer) and nightx24 (ideas and concept).
+
+## Symmetric Now Playing close geometry
+
+The Mini-Player pill and its 42dp artwork thumbnail bounds are captured before the
+opening morph and retained for the entire transition lifecycle. Do not remeasure
+the thumbnail after opening or when a close drag begins: the reparented morph
+Mini-Player intentionally omits its thumbnail widget, so a new measurement can
+return null and incorrectly substitute a centered artwork origin. Closing must
+reverse the same measured artwork interpolation used by opening, preserving the
+left-aligned thumbnail destination without a final-frame lateral snap.
+
+This geometry rule applies to both button-driven close and drag-to-dismiss. It
+does not add another animation controller or alter the existing morph duration,
+curve, artwork ownership, or full-screen target measurement. Physical-device
+recordings remain necessary to verify the visual trajectory.
+
