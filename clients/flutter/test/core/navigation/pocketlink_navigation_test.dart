@@ -22,6 +22,17 @@ void main() {
                   key: PocketLinkNavigation.miniPlayerAnchorKey,
                   width: 300,
                   height: 60,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 10),
+                      child: SizedBox(
+                        key: PocketLinkNavigation.miniArtworkKey,
+                        width: 42,
+                        height: 42,
+                      ),
+                    ),
+                  ),
                 ),
               ),
               Positioned(
@@ -44,6 +55,10 @@ void main() {
       PocketLinkNavigation.miniPlayerAnchorKey,
     );
     expect(miniRect, const Rect.fromLTWH(12, 34, 300, 60));
+    final miniArtworkRect = PocketLinkNavigation.resolveMediaRect(
+      PocketLinkNavigation.miniArtworkKey,
+    );
+    expect(miniArtworkRect, const Rect.fromLTWH(22, 43, 42, 42));
     final dockRect = PocketLinkNavigation.resolveMediaRect(
       PocketLinkNavigation.nowPlayingDockButtonKey,
     );
