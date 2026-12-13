@@ -1283,7 +1283,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 activeCastContext.addCastStateListener(listener)
             }
             val router = MediaRouter.getInstance(context)
-            val selector = activeCastContext.mergedSelector
+            val selector = requireNotNull(activeCastContext.mergedSelector) { "Google Cast has no active media route selector." }
             val callback = castCallback ?: object : MediaRouter.Callback() {
                 override fun onRouteAdded(router: MediaRouter, route: MediaRouter.RouteInfo) = Unit
                 override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) = Unit
@@ -1308,8 +1308,14 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     }
 
     private fun audioOutputSnapshot(): Map<String, Any?> {
-        val snapshot = audioOutputMonitor?.snapshot()?.toMutableMap()
-            ?: mutableMapOf("connected" to false, "androidApi" to Build.VERSION.SDK_INT)
+        val snapshot = mutableMapOf<String, Any?>()
+        val currentSnapshot = audioOutputMonitor?.snapshot()
+        if (currentSnapshot == null) {
+            snapshot["connected"] = false
+            snapshot["androidApi"] = Build.VERSION.SDK_INT
+        } else {
+            currentSnapshot.forEach { (key, value) -> snapshot[key] = value }
+        }
         val session = castContext?.sessionManager?.currentCastSession
         snapshot["castConnected"] = session?.isConnected == true
         snapshot["castDeviceName"] = if (session?.isConnected == true) {
