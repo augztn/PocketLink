@@ -54,7 +54,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     if (mounted) setState(() => _loading = true);
     try {
       final results = await Future.wait<Object?>([
-        AudioOutputStatus.read(),
+        AudioOutputStatus.refresh(),
         AudioEngineOutputStatus.readFromMpvPlayer(
           PersistentAudioPlayer.instance.player,
         ),
