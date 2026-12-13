@@ -389,10 +389,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   List<Color> _paletteForQueueItem(MediaQueueItem item) {
     final key = '${widget.api?.baseUrl ?? 'discover'}|${item.stableTrackId}';
-    // Use a known artwork palette for transition previews. If the adjacent
-    // cover has not been sampled yet, continue the current ambient colours
-    // instead of flashing a saturated metadata-hash colour.
-    return _artworkPaletteCache[key] ?? _trackPalette;
+    return NowPlayingArtworkPalette.forTransition(
+      current: _trackPalette,
+      cached: _artworkPaletteCache[key],
+    );
   }
 
   Widget _ambientTrackLayer({
@@ -2331,13 +2331,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final drag = _carouselDragOffset(width);
 
     Widget slot(MediaQueueItem item, {bool current = false}) {
-      final palette = current && _artworkKey == _trackKey && _artworkPalette != null
-          ? _artworkPalette!
-          : NowPlayingArtworkPalette.fallback(
-              title: item.title,
-              folderName: item.path.contains('/') ? item.path.split('/').elementAt(item.path.split('/').length - 2) : 'Music',
-              path: item.path,
-            );
+      // Keep the outgoing artwork palette on uncached tracks while their
+      // covers load. A metadata-hash fallback can be vivid emerald and flash
+      // across the large artwork surface during Next/Previous/swipe.
+      final palette = _paletteForQueueItem(item);
       return Align(
         alignment: Alignment.topCenter,
         child: SizedBox(
