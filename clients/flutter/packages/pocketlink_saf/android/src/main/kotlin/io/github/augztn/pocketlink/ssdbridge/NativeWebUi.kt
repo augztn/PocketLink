@@ -87,7 +87,7 @@ internal object NativeWebUi {
 
 body.has-player .content{padding-bottom:125px}
 @media(max-width:850px){.player-dock{left:12px;right:12px;bottom:12px}}
-@media(max-width:600px){.player-dock{gap:8px;padding:8px 9px}.player-art{width:40px;height:40px}.player-controls{gap:3px}.player-controls .icon-btn{width:31px;min-width:31px;height:31px}.player-controls #playerOpenNow{display:none}.explore-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.explore-card{min-height:128px;padding:13px}.now-playing-overlay{padding:14px 14px 32px}.now-playing-art{width:min(72vw,320px)}}
+@media(max-width:600px){.player-dock{gap:8px;padding:8px 9px}.player-art{width:40px;height:40px}.player-controls{gap:3px}.player-controls .icon-btn{width:40px;min-width:40px;height:40px}.player-controls #playerOpenNow{display:none}.explore-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.explore-card{min-height:128px;padding:13px}.now-playing-overlay{padding:14px 14px 32px}.now-playing-art{width:min(72vw,320px)}}
 
 /* PocketLink Web UI polish — shared motion, surfaces and responsive navigation. */
 :root{--ease-standard:cubic-bezier(.2,.75,.25,1);--duration-fast:140ms;--duration-ui:220ms;--focus-ring:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)}
@@ -182,6 +182,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(hover:hover){.player-dock:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));box-shadow:0 15px 42px #0008}}
 @media(max-width:600px){.player-queue{margin-top:20px}.player-queue .job-card{min-height:56px}.now-playing-controls{gap:12px}}
 @media(prefers-reduced-motion:reduce){.player-dock,.player-main,.player-art,.now-playing-art,.now-playing-controls .icon-btn,.now-playing-controls .primary-play,.player-queue .job-card{transition:none}.now-playing-controls .icon-btn:hover,.now-playing-controls .primary-play:hover{transform:none}}
+
+
+/* Phase 4 — responsive touch targets and layout resilience. */
+.media-card .feature-toolbar .btn{min-height:40px}
+.player-controls .icon-btn{width:40px;min-width:40px;height:40px}
+.player-controls .icon-btn,.media-card .feature-toolbar .btn{touch-action:manipulation}
+.file-actions .small-btn{min-width:40px;min-height:40px}
+.now-playing-overlay{width:100%;max-width:100vw}
+.now-playing-top,.now-playing-main,.player-queue{min-width:0}
+.now-playing-main h1,.now-playing-main>p{overflow-wrap:anywhere}
+@media(max-width:380px){.player-dock{gap:6px;padding:7px}.player-controls{gap:2px}.player-controls .icon-btn{width:38px;min-width:38px;height:38px}.player-info strong,.player-info small{max-width:100%;overflow:hidden;text-overflow:ellipsis}.now-playing-controls{gap:8px}}
 
 </style>
 </head>
