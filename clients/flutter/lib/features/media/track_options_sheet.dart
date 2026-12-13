@@ -34,8 +34,8 @@ class TrackOptionsSheet {
         return SafeArea(
           child: Center(
             child: Container(
-              width: (size.width * 0.88).clamp(0.0, 420.0),
-              height: (size.height - 48).clamp(0.0, 680.0),
+              width: (size.width * 0.88).clamp(0.0, 420.0).toDouble(),
+              height: (size.height - 48).clamp(0.0, 680.0).toDouble(),
               margin: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: const Color(0xFF1C1C1E),
