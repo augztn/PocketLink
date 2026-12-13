@@ -435,6 +435,10 @@ A mini-player-origin transition requires valid measured bounds for both the mini
 
 The artwork geometry test in `clients/flutter/test/core/navigation/pocketlink_navigation_test.dart` verifies that the thumbnail bounds resolve in the media-overlay coordinate space.
 
+## Panel dismissal gestures
+
+The Now Playing Queue and Audio Output glass panels support swipe-down dismissal from their grabber area. A downward drag of at least 56 logical pixels, or a downward release velocity of at least 650 logical pixels per second, closes the active panel. Scrolling the panel contents remains available and is not used as the dismissal gesture.
+
 ## Shared popover material
 
 App-bar, file, media, and title-selector popovers now render their material through
