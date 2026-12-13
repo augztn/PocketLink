@@ -427,3 +427,10 @@ does not add another animation controller or alter the existing morph duration,
 curve, artwork ownership, or full-screen target measurement. Physical-device
 recordings remain necessary to verify the visual trajectory.
 
+## Morph geometry measurement lifecycle
+
+The Now Playing morph measures the expanded artwork target after the overlay mounts and when its layout dependencies or source geometry change. It must not schedule a new render-tree measurement on every animation tick: the expanded artwork target remains fixed while the card interpolates, so per-frame measurement adds work without changing the destination.
+
+A mini-player-origin transition requires valid measured bounds for both the mini-player pill and its artwork thumbnail. If either is unavailable, the launch must use the visible dock-button origin rather than combining pill geometry with a guessed, centered thumbnail. Keep the captured source geometry unchanged through opening, dragging, and closing.
+
+The artwork geometry test in `clients/flutter/test/core/navigation/pocketlink_navigation_test.dart` verifies that the thumbnail bounds resolve in the media-overlay coordinate space.
