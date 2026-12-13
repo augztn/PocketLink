@@ -1112,7 +1112,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _discoverQueueCursor = (startIndex + 2).clamp(0, queueTracks.length).toInt();
     _discoverQueueSession = session;
     _discoverQueueCanRadio = queueOverride == null;
-    _discoverQueueFilling = true;
+    _discoverQueueFilling = false;
     // Open immediately for both warm and cold starts. The global overlay
     // renders the pending metadata while the resolver works; no unresolved
     // URL is passed to the playback engine.
@@ -1168,7 +1168,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           'failure_type': error.runtimeType.toString(),
         },
       );
-      _discoverQueueFilling = false;
+      if (session == _discoverQueueSession) _discoverQueueFilling = false;
       if (session == player.queueSession && player.currentItem == null) {
         // A failed cold-start has no underlying player surface to reveal.
         // Finish the reverse morph before removing its pending presentation.
