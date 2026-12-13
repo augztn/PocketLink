@@ -68,6 +68,7 @@ A source audit is not a performance measurement. Physical Android profiling is s
 ## Now Playing artwork palette continuity
 
 - Ambient palette extraction ranks hue families by sampled pixel coverage, with saturation as a secondary weight. It must not choose a tiny, highly saturated accent as the full-screen backdrop colour.
+- The softened ambient mesh must preserve the artwork's overall colour balance; isolated vivid accents must not dominate the screen-wide field. Keep a regression test for both palette extraction and mesh output.
 - Preserve genuine dominant colours, including green artwork; do not apply blanket hue exclusions.
 - During track changes, retain the outgoing palette and mesh until valid incoming artwork-derived data is ready. A missing cover must not publish a null palette to the global morph surface.
 - Palette extraction and mesh decoding are asynchronous and must remain guarded by the active artwork request generation so stale work cannot overwrite the current track.
