@@ -199,7 +199,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final device = _player.state.output.audioDevice.name.trim();
     final normalized = device.toLowerCase();
     if (device.isEmpty || normalized == 'auto' || normalized == 'default' || normalized == 'automatic') {
-      return 'This phone';
+      return 'Phone speaker';
     }
     if (normalized.contains('usb')) return 'USB Audio · $device';
     if (normalized.contains('bluetooth')) return 'Bluetooth · $device';
@@ -219,7 +219,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         return hasName ? name : 'Headphones';
       }
       if (route.contains('speaker') || route.contains('built-in')) {
-        return 'This phone';
+        return 'Phone speaker';
       }
       if (hasName) return name;
     }
@@ -1889,6 +1889,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     final device = (status?.deviceName ??
             _player.state.output.audioDevice.name)
         .toLowerCase();
+    if (route.contains('cast') || device.contains('cast')) {
+      return Icons.cast_rounded;
+    }
     if (status?.isUsbDac == true ||
         route.contains('usb') ||
         device.contains('usb')) {
