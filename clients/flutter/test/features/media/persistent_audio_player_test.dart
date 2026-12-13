@@ -5,11 +5,11 @@ import 'package:pocketlink_client/features/media/persistent_audio_player.dart';
 void main() {
   test('Discover retry User-Agent is safe for mpv HTTP headers', () {
     expect(
-      sanitizeDiscoverUserAgent('Mozilla/5.0 (Android)\\r\\nInjected: yes,extra'),
+      sanitizeDiscoverUserAgent('Mozilla/5.0 (Android)\r\nInjected: yes,extra'),
       'Mozilla/5.0 (Android) Injected: yes extra',
     );
     expect(
-      sanitizeDiscoverUserAgent('\\r\\n,'),
+      sanitizeDiscoverUserAgent('\r\n,'),
       startsWith('Mozilla/5.0 (Linux; Android'),
     );
   });
