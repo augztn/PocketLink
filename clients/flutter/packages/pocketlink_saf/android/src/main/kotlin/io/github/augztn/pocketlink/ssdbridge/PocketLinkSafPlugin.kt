@@ -1234,7 +1234,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 callback,
                 MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY
             )
-            result.success(castDevices())
+            result.success(true)
         } catch (error: Exception) {
             result.error(
                 "CAST_UNAVAILABLE",
