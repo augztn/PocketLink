@@ -1810,13 +1810,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   Widget _transport() => NowPlayingTransportControls(
         playing: _player.stream.playWhenReady,
-        buffering: _player.stream.buffering,
-        duration: _player.stream.duration,
-        position: _player.stream.position,
         initialPlaying: _player.state.playback.playWhenReady,
-        initialBuffering: _player.state.network.buffering,
-        initialDuration: _player.state.playback.duration,
-        initialPosition: _player.state.playback.position,
         selectionLoading: () => _persistent.isSelectionLoading,
         hasMultipleTracks: () => _persistent.queue.length > 1,
         onPrevious: () => unawaited(_requestTrackSkip(-1)),
