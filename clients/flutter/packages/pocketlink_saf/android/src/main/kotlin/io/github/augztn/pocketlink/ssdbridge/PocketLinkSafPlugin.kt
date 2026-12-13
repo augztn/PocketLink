@@ -1311,51 +1311,11 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         val snapshot = audioOutputMonitor?.snapshot()?.toMutableMap()
             ?: mutableMapOf("connected" to false, "androidApi" to Build.VERSION.SDK_INT)
         val session = castContext?.sessionManager?.currentCastSession
-        if (session?.isConnected == true) {
-            val name = session.castDevice?.friendlyName?.takeIf { it.isNotBlank() } ?: "Cast device"
-            val devices: MutableList<Map<String, Any?>> =
-                (snapshot["outputDevices"] as? List<*>)
-                    .orEmpty()
-                    .mapNotNull { it as? Map<*, *> }
-                    .map { device ->
-                        device.entries.associate { it.key.toString() to it.value }
-                            .toMutableMap<String, Any?>()
-                            .apply {
-                                this["active"] = false
-                                this["routeConfirmed"] = false
-                            }
-                            .toMap()
-                    }
-                    .toMutableList()
-            devices.add(
-                mapOf(
-                    "id" to -2,
-                    "name" to name,
-                    "route" to "Cast",
-                    "type" to -2,
-                    "isUsb" to false,
-                    "active" to true,
-                    "routeConfirmed" to true
-                )
-            )
-            snapshot["outputDevices"] = devices
-            snapshot["connected"] = true
-            snapshot["deviceName"] = name
-            snapshot["deviceType"] = null
-            snapshot["deviceId"] = null
-            snapshot["route"] = "Cast"
-            snapshot["expectedDeviceName"] = name
-            snapshot["expectedDeviceId"] = null
-            snapshot["expectedRoute"] = "Cast"
-            snapshot["expectedIsUsbDac"] = false
-            snapshot["isUsbDac"] = false
-            snapshot["sampleRatesHz"] = emptyList<Int>()
-            snapshot["encodings"] = emptyList<String>()
-            snapshot["bitDepths"] = emptyList<Int>()
-            snapshot["channelCounts"] = emptyList<Int>()
-            snapshot["bitPerfectProfiles"] = null
-            snapshot["preferredMixerProfile"] = null
-            snapshot["systemMixerRateHz"] = null
+        snapshot["castConnected"] = session?.isConnected == true
+        snapshot["castDeviceName"] = if (session?.isConnected == true) {
+            session.castDevice?.friendlyName?.takeIf { it.isNotBlank() } ?: "Cast device"
+        } else {
+            null
         }
         return snapshot
     }
