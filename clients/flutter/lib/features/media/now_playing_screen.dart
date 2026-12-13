@@ -2635,8 +2635,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           final volume = (snapshot.data ?? _persistent.systemMediaVolume)
               .clamp(0.0, 100.0)
               .toDouble();
-          return Row(
-            children: [
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Row(
+              children: [
               const Icon(
                 Icons.volume_down_rounded,
                 color: Colors.white,
@@ -2669,7 +2671,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 color: Colors.white,
                 size: 19,
               ),
-            ],
+              ],
+            ),
           );
         },
       );
