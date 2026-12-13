@@ -82,7 +82,7 @@ class NowPlayingScreen extends StatefulWidget {
   State<NowPlayingScreen> createState() => _NowPlayingScreenState();
 }
 
-class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProviderStateMixin {
+class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
   static const _secureStorage = FlutterSecureStorage();
   static const double _playerChromeHeight = 332;
 
@@ -152,6 +152,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
     widget.onDismiss();
     return true;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(AudioOutputStatus.refresh());
+    }
   }
 
   void _onAppSettingsChanged() {
@@ -488,7 +495,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     unawaited(_loadLyricsPreference());
     _persistent = PersistentAudioPlayer.instance;
     _player = _persistent.player;
-    _audioOutputStatusFuture = AudioOutputStatus.read();
+    _audioOutputStatusFuture = AudioOutputStatus.refresh();
     _observedTrackIdentity = _trackIdentity;
     _observedQueueIndex = _carouselIndex;
     _observedQueueSession = _persistent.queueSession;
