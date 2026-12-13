@@ -178,6 +178,7 @@ Useful UI patterns include:
 - Loading, empty, permission-denied and retry states.
 - Transfer progress and cancellation.
 - Media playback that uses the original stream contract.
+- Buffering must not replace or disable the play/pause control. Show a loading indicator only during an explicit track-selection operation; keep the current play/pause state visible while the stream buffers or duration metadata is unavailable.
 - Search backed by the host index, with a fallback only when its behavior is clear.
 
 PocketLink references:
