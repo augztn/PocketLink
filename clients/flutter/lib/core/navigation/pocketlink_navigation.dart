@@ -137,6 +137,7 @@ abstract final class PocketLinkNavigation {
   static final discoverSearchVisible = ValueNotifier<bool>(false);
   static final dashboardSelectedTab = ValueNotifier<int>(0);
   static final dashboardDockSuppressed = ValueNotifier<bool>(false);
+  static final miniPlayerSuppressed = ValueNotifier<bool>(false);
   static final dashboardMusicShortcutsExpanded = ValueNotifier<bool>(false);
 
   static ValueChanged<int>? onDashboardTabSelected;
