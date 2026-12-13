@@ -391,7 +391,9 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           _detailRow(
             context,
             'Engine format',
-            engine?.formatLabel ?? '—',
+            PersistentAudioPlayer.instance.isPacActive
+                ? _pacFormatLabel(PersistentAudioPlayer.instance)
+                : engine?.formatLabel ?? '—',
             icon: Icons.equalizer_rounded,
           ),
           _detailRow(
