@@ -2848,7 +2848,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     }
     if (!started) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Google Cast discovery is unavailable on this device.')),
+        const SnackBar(content: Text('Google Cast discovery is unavailable. Check local network access and Google Play services.')),
       );
       return;
     }
