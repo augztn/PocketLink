@@ -1251,7 +1251,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     }
 
     private fun startCastDiscovery(result: MethodChannel.Result) {
-        if (Build.VERSION.SDK_INT >= 37 &&
+        if (Build.VERSION.SDK_INT >= 37 && context.applicationInfo.targetSdkVersion >= 37 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
                 PackageManager.PERMISSION_GRANTED
         ) {
