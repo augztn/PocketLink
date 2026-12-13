@@ -35,7 +35,6 @@ on:
       - "THIRD_PARTY_NOTICES.md"
       - ".github/scripts/**"
       - ".github/workflows/flutter.yml"
-  workflow_dispatch:
   schedule:
     - cron: '30 2 * * 0'
 
