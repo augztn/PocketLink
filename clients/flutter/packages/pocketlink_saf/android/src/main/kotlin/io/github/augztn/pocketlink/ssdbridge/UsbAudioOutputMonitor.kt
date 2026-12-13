@@ -98,7 +98,19 @@ internal class UsbAudioOutputMonitor(
             selectedUsbDevice?.let { bitPerfectProfiles(manager, it) } ?: emptyList()
         } else null
         val encodings = capabilityDevice?.encodings?.toList().orEmpty()
+        val outputDevices = outputs.distinctBy { it.id }.map { device ->
+            mapOf(
+                "id" to device.id,
+                "name" to (device.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: deviceTypeLabel(device.type)),
+                "route" to routeLabel(device.type),
+                "type" to device.type,
+                "isUsb" to (device.type in USB_TYPES),
+                "active" to (expectedRoute?.id == device.id)
+            )
+        }
         return mapOf(
+            "outputDevices" to outputDevices,
             "connected" to (capabilityDevice != null),
             "deviceName" to (capabilityDevice?.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: if (capabilityDevice == null) null else deviceTypeLabel(capabilityDevice.type)),
             "deviceType" to capabilityDevice?.type,
