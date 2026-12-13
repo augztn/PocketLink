@@ -15,6 +15,7 @@ void main() {
   Future<void> pumpMiniPlayer(
     WidgetTester tester, {
     bool isPlaying = true,
+    bool isLoading = false,
     bool canSkip = true,
     bool visible = true,
     double opacity = 1.0,
@@ -46,6 +47,7 @@ void main() {
               artworkKey: artworkKey,
               reduceMotion: true,
               isPlaying: isPlaying,
+              isLoading: isLoading,
               canSkipPrevious: canSkip,
               canSkipNext: canSkip,
               onOpen: onOpen ?? () {},
@@ -71,6 +73,7 @@ void main() {
     expect(find.text('NOW PLAYING · SWIPE TO SKIP'), findsNothing);
     expect(find.byTooltip('Pause'), findsOneWidget);
     expect(find.byTooltip('Next track'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
 
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.byType(ShaderMask), findsOneWidget);
@@ -79,6 +82,13 @@ void main() {
     );
     expect(glass.radius, BorderRadius.circular(22));
     expect(glass.fillOpacity, 0.68);
+  });
+
+  testWidgets('shows loading only while a track selection is pending', (tester) async {
+    await pumpMiniPlayer(tester, isLoading: true);
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byTooltip('Pause'), findsOneWidget);
   });
 
   testWidgets('morph controls render directly on the shared surface without a nested capsule or artwork gap', (tester) async {
