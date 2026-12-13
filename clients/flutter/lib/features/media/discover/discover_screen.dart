@@ -104,6 +104,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   String _listeningPicksSeed = '';
   int _listeningPicksGeneration = 0;
   int _recentlyPlayedGeneration = 0;
+  List<DiscoverTrack> _discoverQueueTracks = const [];
+  final Set<String> _discoverQueueSeenIds = <String>{};
+  int _discoverQueueCursor = 0;
+  int _discoverQueueSession = 0;
+  bool _discoverQueueCanRadio = false;
+  bool _discoverQueueFilling = false;
   List<_DiscoverShelf> _homeShelves = const [];
   List<DiscoverTrack> _spotlightFallbackTracks = const [];
   int _spotlightHydrationGeneration = 0;
@@ -171,6 +177,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   void _onPersistentPlayerChanged() {
     if (mounted) setState(() {});
+    unawaited(_maybeExtendDiscoverQueue());
   }
 
   void _onNowPlayingProgressChanged() {
@@ -428,12 +435,40 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     if (_listeningPicksSeed == seed.videoId) return;
     final generation = ++_listeningPicksGeneration;
     _listeningPicksSeed = seed.videoId;
+    final seeds = <DiscoverTrack>[];
+    final seenSeeds = <String>{};
+    for (final candidate in [seed, ..._recentlyPlayed.take(4)]) {
+      if (candidate.videoId.isNotEmpty && seenSeeds.add(candidate.videoId)) {
+        seeds.add(candidate);
+      }
+      if (seeds.length == 4) break;
+    }
     try {
-      final picks = await _service.radio(seed, limit: 12);
+      final batches = await Future.wait(
+        seeds.map((candidate) => _service.radio(candidate, limit: 20)),
+      );
       if (!mounted || generation != _listeningPicksGeneration) return;
-      setState(() => _listeningPicks = picks
-          .where((track) => track.videoId != seed.videoId)
-          .toList(growable: false));
+      final excluded = {...seenSeeds};
+      final positions = List<int>.filled(batches.length, 0);
+      final picks = <DiscoverTrack>[];
+      final seen = <String>{};
+      // Interleave related tracks from several listening seeds instead of
+      // letting one song dominate the entire recommendation shelf.
+      var added = true;
+      while (picks.length < 40 && added) {
+        added = false;
+        for (var batch = 0; batch < batches.length && picks.length < 40; batch++) {
+          while (positions[batch] < batches[batch].length) {
+            final candidate = batches[batch][positions[batch]++];
+            if (excluded.contains(candidate.videoId) ||
+                !seen.add(candidate.videoId)) continue;
+            picks.add(candidate);
+            added = true;
+            break;
+          }
+        }
+      }
+      setState(() => _listeningPicks = List.unmodifiable(picks));
     } catch (_) {
       if (mounted && generation == _listeningPicksGeneration) {
         setState(() => _listeningPicks = const []);
@@ -1042,16 +1077,17 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         'queue_override': queueOverride != null,
       },
     );
-    var sourceTracks = queueOverride ?? _tracks;
-    if (queueOverride == null) {
-      for (final shelf in _homeShelves) {
-        if (shelf.tracks.any((item) => item.videoId == track.videoId)) {
-          sourceTracks = shelf.tracks;
-          break;
-        }
+    final sourceTracks = queueOverride ??
+        (_homeShelves.isNotEmpty
+            ? _homeShelves.expand((shelf) => shelf.tracks).toList(growable: false)
+            : _tracks);
+    final results = <DiscoverTrack>[];
+    final seenTrackIds = <String>{};
+    for (final candidate in sourceTracks) {
+      if (candidate.videoId.isNotEmpty && seenTrackIds.add(candidate.videoId)) {
+        results.add(candidate);
       }
     }
-    final results = List<DiscoverTrack>.of(sourceTracks);
     final selectedIndex = results.indexWhere((item) => item.videoId == track.videoId);
     final queueTracks = selectedIndex < 0 ? <DiscoverTrack>[track] : results;
     final startIndex = selectedIndex < 0 ? 0 : selectedIndex;
@@ -1068,6 +1104,14 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       isDiscover: true,
     );
     final session = player.beginQueueSelection(pendingItem: pendingItem);
+    _discoverQueueTracks = List<DiscoverTrack>.of(queueTracks);
+    _discoverQueueSeenIds
+      ..clear()
+      ..addAll(queueTracks.map((item) => item.videoId));
+    _discoverQueueCursor = (startIndex + 2).clamp(0, queueTracks.length).toInt();
+    _discoverQueueSession = session;
+    _discoverQueueCanRadio = queueOverride == null;
+    _discoverQueueFilling = false;
     // Open immediately for both warm and cold starts. The global overlay
     // renders the pending metadata while the resolver works; no unresolved
     // URL is passed to the playback engine.
@@ -1263,17 +1307,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     }
     if (!_canContinueQueueResolution(resolverGeneration, session, player)) return;
 
-    // Keep at most two upcoming remote streams resolved ahead of playback.
-    // The first next track is in the immediate batch above; only resolve the
-    // second next track here instead of walking the entire recommendation list.
-    if (AppSettings.instance.discoverAutoQueue &&
-        selectedIndex + 2 < tracks.length) {
-      final nextItem = await resolveAt(selectedIndex + 2);
-      if (nextItem != null &&
-          _canContinueQueueResolution(resolverGeneration, session, player)) {
-        await player.enqueue(nextItem, expectedSession: session);
-      }
-    }
+    if (!_canContinueQueueResolution(resolverGeneration, session, player)) return;
+    _discoverQueueCursor = (selectedIndex + 2).clamp(0, tracks.length).toInt();
+    await _maybeExtendDiscoverQueue();
 
     // Optional lossless matching must not compete with Discover's initial
     // feed or first stream resolution. Warm the local index only after the
@@ -1282,6 +1318,80 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         AppSettings.instance.discoverLocalLossless &&
         _localLibrary.isEmpty) {
       unawaited(_loadLocalLibrary());
+    }
+  }
+
+  Future<void> _maybeExtendDiscoverQueue() async {
+    final player = PersistentAudioPlayer.instance;
+    final session = _discoverQueueSession;
+    if (!mounted ||
+        !_appResumed ||
+        !AppSettings.instance.discoverAutoQueue ||
+        _discoverQueueFilling ||
+        session == 0 ||
+        session != player.queueSession ||
+        _discoverQueueSession != player.queueSession ||
+        !player.isActive ||
+        !player.isMusic ||
+        player.currentItem?.isDiscover != true ||
+        player.queue.length - player.currentIndex - 1 > 2) {
+      return;
+    }
+
+    _discoverQueueFilling = true;
+    try {
+      while (mounted &&
+          _appResumed &&
+          session == player.queueSession &&
+          player.queue.length - player.currentIndex - 1 <= 2) {
+        if (_discoverQueueCursor >= _discoverQueueTracks.length) {
+          if (!_discoverQueueCanRadio || _discoverQueueTracks.isEmpty) return;
+          final seed = _discoverQueueTracks.last;
+          try {
+            final related = await _service.radio(seed, limit: 30);
+            if (!mounted || session != player.queueSession) return;
+            final fresh = related.where((candidate) =>
+                candidate.videoId.isNotEmpty &&
+                _discoverQueueSeenIds.add(candidate.videoId)).toList(growable: false);
+            if (fresh.isEmpty) {
+              _discoverQueueCanRadio = false;
+              AppLogger.event('discover.queue_recommendations_exhausted',
+                category: 'media', component: 'discover_screen',
+                fields: {'queue_length': player.queue.length});
+              return;
+            }
+            _discoverQueueTracks = [..._discoverQueueTracks, ...fresh];
+            AppLogger.event('discover.queue_recommendations_loaded',
+              category: 'media', component: 'discover_screen',
+              fields: {'added_track_count': fresh.length,
+                'available_track_count': _discoverQueueTracks.length});
+          } catch (error) {
+            AppLogger.warning('Discover queue recommendations failed',
+              category: 'media', component: 'discover_screen',
+              fields: {'failure_type': error.runtimeType.toString()});
+            return;
+          }
+        }
+
+        final track = _discoverQueueTracks[_discoverQueueCursor++];
+        if (!_discoverQueueSeenIds.add(track.videoId)) continue;
+        try {
+          final item = await _queueItem(track);
+          if (!mounted || session != player.queueSession) return;
+          await player.enqueue(item, expectedSession: session);
+          AppLogger.event('discover.queue_track_appended',
+            category: 'media', component: 'discover_screen',
+            fields: {'queue_length': player.queue.length,
+              'queue_index': player.currentIndex,
+              'remaining_tracks': _discoverQueueTracks.length - _discoverQueueCursor});
+        } catch (error) {
+          AppLogger.warning('Discover queue track resolution failed',
+            category: 'media', component: 'discover_screen',
+            fields: {'failure_type': error.runtimeType.toString()});
+        }
+      }
+    } finally {
+      _discoverQueueFilling = false;
     }
   }
 
