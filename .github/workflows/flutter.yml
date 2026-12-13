@@ -2,6 +2,13 @@ name: Flutter CI
 run-name: PocketLink CI • ${{ github.event_name }} • ${{ github.ref_name }}
 
 on:
+  workflow_dispatch:
+    inputs:
+      refresh_dependencies:
+        description: 'Resolve and commit latest compatible Flutter dependencies'
+        required: false
+        default: false
+        type: boolean
   push:
     branches:
       - main
@@ -141,7 +148,7 @@ jobs:
   refresh-pub-dependencies:
     name: Refresh and validate Flutter dependencies
     needs: changes
-    if: needs.changes.outputs.flutter == 'true' && github.ref == 'refs/heads/testing-ground' && github.event_name == 'workflow_dispatch'
+    if: needs.changes.outputs.flutter == 'true' && github.ref == 'refs/heads/testing-ground' && github.event_name == 'workflow_dispatch' && inputs.refresh_dependencies == true
     runs-on: ubuntu-26.04
     timeout-minutes: 35
     permissions:
