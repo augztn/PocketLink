@@ -1374,7 +1374,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         }
 
         final track = _discoverQueueTracks[_discoverQueueCursor++];
-        if (!_discoverQueueSeenIds.add(track.videoId)) continue;
         try {
           final item = await _queueItem(track);
           if (!mounted || session != player.queueSession) return;
