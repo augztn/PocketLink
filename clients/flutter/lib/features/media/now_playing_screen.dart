@@ -3105,9 +3105,22 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                   'Cast',
                                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                                 ),
-                                subtitle: Text(
-                                  'Chromecast and Google Cast speakers',
-                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 12),
+                                subtitle: FutureBuilder<AudioOutputStatus?>(
+                                  future: outputFuture,
+                                  builder: (context, initial) => StreamBuilder<AudioOutputStatus>(
+                                    stream: AudioOutputStatus.changes,
+                                    initialData: initial.data,
+                                    builder: (context, snapshot) {
+                                      final status = snapshot.data;
+                                      final subtitle = status?.castConnected == true
+                                          ? 'Connected to ${status?.castDeviceName ?? 'Cast device'} · track stays on this phone'
+                                          : 'Chromecast and Google Cast speakers';
+                                      return Text(
+                                        subtitle,
+                                        style: TextStyle(color: Colors.white.withValues(alpha: 0.62), fontSize: 12),
+                                      );
+                                    },
+                                  ),
                                 ),
                                 trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
                                 onTap: _showCastPicker,
