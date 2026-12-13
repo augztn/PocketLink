@@ -30,8 +30,8 @@ internal object DiscoverPlaybackOptions {
     }
 
     /**
-     * Keep the automatic path on the resolver that completed sooner in the
-     * latest diagnostic sample. Explicit profiles always honor their choice.
+     * Prefer the measured fast path in automatic mode. Explicit profiles
+     * always honor their configured order.
      */
     fun resolverOrder(profile: String?, lastSuccessfulResolver: String?): List<String> =
         when (normalizeResolverProfile(profile)) {
