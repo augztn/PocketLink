@@ -321,7 +321,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     // This keeps the morph from showing its dark fallback while the ambient
     // texture is still being prepared.
     final cachedPalette = _artworkPaletteCache[trackKey];
-    final staleMesh = _artworkMeshImage;
     setState(() {
       _artwork = bytes;
       _artworkKey = trackKey;
@@ -444,7 +443,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               palette: _trackPalette,
               opacity: 1,
               lyricsMode: lyricsMode,
-              artworkMesh: _artworkMeshKey == _trackKey ? _artworkMeshImage : null,
+              // Keep the previous decoded texture visible until the new
+              // track's mesh has finished decoding and atomically replaces it.
+              artworkMesh: _artworkMeshImage,
             ),
             if (hasPrevious && towardPrevious > 0)
               _ambientTrackLayer(
@@ -637,7 +638,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           ? previousOffset + direction * MediaQuery.sizeOf(context).width
           : 0;
 
-    final staleMesh = identityChanged ? _artworkMeshImage : null;
     setState(() {
       _trackSwipeDistance = 0;
       _trackSwipeActive = false;
@@ -654,7 +654,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         _lyricsLoading = false;
       }
     });
-    _disposeArtworkMeshAfterFrame(staleMesh);
     if (isAdjacentChange && _carouselSettleController.value != 0) {
       unawaited(_settleCarousel());
     }
