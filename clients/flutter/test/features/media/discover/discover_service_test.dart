@@ -297,6 +297,75 @@ void main() {
     });
   });
 
+  group('DiscoverService radio batch filtering', () {
+    test('removes duplicate IDs and repeated title/artist recordings', () {
+      const existing = [
+        DiscoverTrack(videoId: 'existing12345', title: 'Dreams', artist: 'Fleetwood Mac'),
+      ];
+      const candidates = [
+        DiscoverTrack(videoId: 'existing12345', title: 'Different title', artist: 'Other'),
+        DiscoverTrack(videoId: 'newtrack1234', title: '  DREAMS  ', artist: 'Fleetwood Mac'),
+        DiscoverTrack(videoId: 'freshtrack123', title: 'Go Your Own Way', artist: 'Fleetwood Mac'),
+      ];
+
+      final result = DiscoverService.filterRadioBatch(
+        candidates,
+        existing: existing,
+      );
+
+      expect(result.map((track) => track.videoId), ['freshtrack123']);
+    });
+
+    test('limits artist repetition and tracks from the seed artist', () {
+      const candidates = [
+        DiscoverTrack(videoId: 'seedartist001', title: 'Seed 1', artist: 'Seed Artist'),
+        DiscoverTrack(videoId: 'seedartist002', title: 'Seed 2', artist: 'Seed Artist'),
+        DiscoverTrack(videoId: 'seedartist003', title: 'Seed 3', artist: 'Seed Artist'),
+        DiscoverTrack(videoId: 'seedartist004', title: 'Seed 4', artist: 'Seed Artist'),
+        DiscoverTrack(videoId: 'seedartist005', title: 'Seed 5', artist: 'Seed Artist'),
+        DiscoverTrack(videoId: 'otherartist001', title: 'Other 1', artist: 'Other Artist'),
+        DiscoverTrack(videoId: 'otherartist002', title: 'Other 2', artist: 'Other Artist'),
+        DiscoverTrack(videoId: 'otherartist003', title: 'Other 3', artist: 'Other Artist'),
+      ];
+
+      final result = DiscoverService.filterRadioBatch(
+        candidates,
+        existing: const [],
+        seedArtist: 'Seed Artist',
+      );
+
+      expect(result.where((track) => track.artist == 'Seed Artist'), hasLength(4));
+      expect(result.where((track) => track.artist == 'Other Artist'), hasLength(2));
+      expect(result.map((track) => track.videoId), [
+        'seedartist001',
+        'seedartist002',
+        'seedartist003',
+        'seedartist004',
+        'otherartist001',
+        'otherartist002',
+      ]);
+    });
+
+    test('respects the requested batch size', () {
+      final candidates = List.generate(
+        8,
+        (index) => DiscoverTrack(
+          videoId: 'trackid$index',
+          title: 'Track $index',
+          artist: 'Artist $index',
+        ),
+      );
+
+      final result = DiscoverService.filterRadioBatch(
+        candidates,
+        existing: const [],
+        limit: 3,
+      );
+
+      expect(result, hasLength(3));
+    });
+  });
+
   group('DiscoverService progressive queue ordering', () {
     test('resolves immediate neighbours before remaining tracks', () {
       expect(
