@@ -1522,6 +1522,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               child: SafeArea(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
+                    minWidth: math.min(MediaQuery.sizeOf(context).width - 32, 520),
                     maxWidth: math.min(MediaQuery.sizeOf(context).width - 32, 520),
                     maxHeight: MediaQuery.sizeOf(context).height * 0.65,
                   ),
