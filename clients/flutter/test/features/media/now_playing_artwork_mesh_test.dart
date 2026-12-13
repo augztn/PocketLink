@@ -6,6 +6,44 @@ import 'package:pocketlink_client/features/media/now_playing_artwork_mesh.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('small vivid accent does not dominate the full ambient mesh', () async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawRect(
+      const ui.Rect.fromLTWH(0, 0, 120, 120),
+      ui.Paint()..color = const ui.Color(0xFF8A2635),
+    );
+    canvas.drawRect(
+      const ui.Rect.fromLTWH(0, 0, 20, 20),
+      ui.Paint()..color = const ui.Color(0xFF00FF55),
+    );
+    final picture = recorder.endRecording();
+    final artwork = await picture.toImage(120, 120);
+    final encoded = await artwork.toByteData(format: ui.ImageByteFormat.png);
+    artwork.dispose();
+    picture.dispose();
+
+    final pixels = await NowPlayingArtworkMesh.extractPixels(
+      encoded!.buffer.asUint8List(
+        encoded.offsetInBytes,
+        encoded.lengthInBytes,
+      ),
+      seed: 0,
+    );
+
+    expect(pixels, isNotNull);
+    var red = 0;
+    var green = 0;
+    var blue = 0;
+    for (var offset = 0; offset < pixels!.length; offset += 4) {
+      red += pixels[offset];
+      green += pixels[offset + 1];
+      blue += pixels[offset + 2];
+    }
+    expect(red, greaterThan(green));
+    expect(red, greaterThan(blue));
+  });
+
   test('prepares a small softened mesh texture from album artwork', () async {
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
