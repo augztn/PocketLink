@@ -32,13 +32,14 @@ void main() {
     );
 
     expect(pixels, isNotNull);
+    final output = pixels!;
     var red = 0;
     var green = 0;
     var blue = 0;
-    for (var offset = 0; offset < pixels!.length; offset += 4) {
-      red += pixels[offset];
-      green += pixels[offset + 1];
-      blue += pixels[offset + 2];
+    for (var offset = 0; offset < output.length; offset += 4) {
+      red += output[offset];
+      green += output[offset + 1];
+      blue += output[offset + 2];
     }
     expect(red, greaterThan(green));
     expect(red, greaterThan(blue));
