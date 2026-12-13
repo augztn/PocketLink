@@ -2639,38 +2639,38 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Row(
               children: [
-              const Icon(
-                Icons.volume_down_rounded,
-                color: Colors.white,
-                size: 19,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3,
-                    thumbShape: SliderComponentShape.noThumb,
-                    overlayShape: SliderComponentShape.noOverlay,
-                    activeTrackColor: Colors.white.withValues(alpha: 0.96),
-                    inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
-                  ),
-                  child: Slider(
-                    min: 0,
-                    max: 100,
-                    value: volume,
-                    semanticFormatterCallback: (value) =>
-                        'Media volume ${value.round()} percent',
-                    onChanged: (value) =>
-                        unawaited(_persistent.setSystemMediaVolume(value)),
+                const Icon(
+                  Icons.volume_down_rounded,
+                  color: Colors.white,
+                  size: 19,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 3,
+                      thumbShape: SliderComponentShape.noThumb,
+                      overlayShape: SliderComponentShape.noOverlay,
+                      activeTrackColor: Colors.white.withValues(alpha: 0.96),
+                      inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
+                    ),
+                    child: Slider(
+                      min: 0,
+                      max: 100,
+                      value: volume,
+                      semanticFormatterCallback: (value) =>
+                          'Media volume ${value.round()} percent',
+                      onChanged: (value) =>
+                          unawaited(_persistent.setSystemMediaVolume(value)),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              const Icon(
-                Icons.volume_up_rounded,
-                color: Colors.white,
-                size: 19,
-              ),
+                const SizedBox(width: 12),
+                const Icon(
+                  Icons.volume_up_rounded,
+                  color: Colors.white,
+                  size: 19,
+                ),
               ],
             ),
           );
