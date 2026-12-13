@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
@@ -53,6 +55,30 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Could not export diagnostic logs.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+      await _refresh();
+    }
+  }
+
+  Future<void> _saveToStorage() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await AppLogger.info('Diagnostic log save to storage requested');
+      final savedName = await AppLogger.saveDiagnosticFile();
+      if (savedName != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Saved diagnostic log: $savedName')),
+        );
+      }
+    } catch (error, stack) {
+      await AppLogger.error('Diagnostic log save to storage failed', error: error, stackTrace: stack);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not save diagnostic logs to storage.')),
         );
       }
     } finally {
@@ -131,6 +157,14 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                         : const Icon(Icons.ios_share_rounded),
                     label: Text(_busy ? 'Preparing logs…' : 'Generate & share log file'),
                   ),
+                  if (Platform.isAndroid) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _saveToStorage,
+                      icon: const Icon(Icons.save_alt_rounded),
+                      label: const Text('Save to device storage'),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: _refresh,
