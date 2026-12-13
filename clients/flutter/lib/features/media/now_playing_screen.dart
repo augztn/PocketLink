@@ -2921,14 +2921,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                               fillOpacity: 0.22,
                               radius: BorderRadius.circular(20),
                               child: Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 13, 16, 8),
-                                child: Row(
-                                  children: [
-                                    const Icon(Icons.volume_up_rounded, color: Colors.white70),
-                                    const SizedBox(width: 12),
-                                    Expanded(child: _volumeControl()),
-                                  ],
-                                ),
+                                padding: const EdgeInsets.fromLTRB(12, 13, 12, 8),
+                                child: _volumeControl(),
                               ),
                             ),
                           ),
