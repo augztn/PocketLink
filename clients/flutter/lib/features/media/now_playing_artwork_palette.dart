@@ -7,6 +7,14 @@ import 'package:flutter/material.dart';
 
 /// Generates the ambient player colors from track metadata or album artwork.
 abstract final class NowPlayingArtworkPalette {
+  /// Retains outgoing artwork colours until the incoming track has a
+  /// cached artwork palette. Metadata-hash colours are not transition-safe.
+  static List<Color> forTransition({
+    required List<Color> current,
+    List<Color>? cached,
+  }) =>
+      cached ?? current;
+
   /// Shared palette transform for the morph shell and settled player.
   static List<Color> ambientColors(List<Color> palette) => [
         palette[0],
