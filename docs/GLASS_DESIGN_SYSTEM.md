@@ -119,8 +119,10 @@ Credits: augztn (developer) and nightx24 (ideas and concept).
 During the global mini-player-to-Now-Playing transition, the global morph overlay
 owns the opaque moving artwork and ambient card surface. The embedded
 `NowPlayingScreen` must not repaint a second ambient artwork layer over that
-shared surface while the morph progress is below 1.0. Its own artwork may crossfade
-in near the end of the transition when the shared artwork is ready.
+shared surface while the morph progress is below 0.999. Its own ambient mesh and
+cover remain hidden until the settled handoff; the mesh then appears with the
+screen artwork. Its own artwork may crossfade in near the end of the transition
+when the shared artwork is ready.
 
 The expanded player's foreground metadata and controls use the morph progress
 interval from 0.36 to 0.90; the artwork/background subtree is not wrapped in that
