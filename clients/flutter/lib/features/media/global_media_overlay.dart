@@ -123,8 +123,6 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   void _onPlayerChanged() {
     final current = _player.currentItem;
-    final presentation = _player.presentationItem;
-
     final playerActive = _player.isActive;
     final playerIsMusic = _player.isMusic;
     final hasCurrentItem = current != null;
