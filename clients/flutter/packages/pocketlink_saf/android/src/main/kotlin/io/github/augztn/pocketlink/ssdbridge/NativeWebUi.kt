@@ -88,6 +88,39 @@ internal object NativeWebUi {
 body.has-player .content{padding-bottom:125px}
 @media(max-width:850px){.player-dock{left:12px;right:12px;bottom:12px}}
 @media(max-width:600px){.player-dock{gap:8px;padding:8px 9px}.player-art{width:40px;height:40px}.player-controls{gap:3px}.player-controls .icon-btn{width:31px;min-width:31px;height:31px}.player-controls #playerOpenNow{display:none}.explore-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.explore-card{min-height:128px;padding:13px}.now-playing-overlay{padding:14px 14px 32px}.now-playing-art{width:min(72vw,320px)}}
+
+/* PocketLink Web UI polish — shared motion, surfaces and responsive navigation. */
+:root{--ease-standard:cubic-bezier(.2,.75,.25,1);--duration-fast:140ms;--duration-ui:220ms;--focus-ring:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent)}
+body{background:radial-gradient(ellipse at 78% -18%,color-mix(in srgb,var(--accent) 9%,transparent),transparent 42%),var(--bg)}
+.sidebar{background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(20px)}
+.nav-item{position:relative;min-height:42px;transition:background var(--duration-fast) var(--ease-standard),color var(--duration-fast) var(--ease-standard),transform var(--duration-fast) var(--ease-standard)}
+.nav-item.active:before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:0 4px 4px 0;background:var(--accent)}
+.nav-item:hover{transform:translateX(2px)}
+.topbar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(18px)}
+.card,.explore-card,.metric-card,.host-panel{transition:border-color var(--duration-ui) var(--ease-standard),background var(--duration-ui) var(--ease-standard),box-shadow var(--duration-ui) var(--ease-standard),transform var(--duration-ui) var(--ease-standard)}
+.metric-card{position:relative;overflow:hidden}
+.metric-card:after{content:"";position:absolute;inset:auto -22px -34px auto;width:94px;height:94px;border-radius:50%;background:color-mix(in srgb,var(--accent) 8%,transparent);pointer-events:none}
+.explore-card{position:relative;overflow:hidden;min-height:154px}
+.explore-card:after{content:"";position:absolute;right:-32px;bottom:-42px;width:110px;height:110px;border-radius:50%;background:color-mix(in srgb,var(--accent) 7%,transparent);pointer-events:none;transition:transform var(--duration-ui) var(--ease-standard)}
+.explore-card:hover{transform:translateY(-3px);box-shadow:0 12px 28px #0002}
+.explore-card:hover:after{transform:scale(1.25)}
+.btn,.icon-btn,.small-btn{transition:background var(--duration-fast) var(--ease-standard),border-color var(--duration-fast) var(--ease-standard),color var(--duration-fast) var(--ease-standard),transform var(--duration-fast) var(--ease-standard)}
+.btn:active,.icon-btn:active,.small-btn:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px;box-shadow:var(--focus-ring)}
+#dynamicView:not([hidden]){animation:view-enter var(--duration-ui) var(--ease-standard) both}
+@keyframes view-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.sidebar-scrim{display:none}
+@media(max-width:850px){
+ .sidebar{z-index:51;transition:transform var(--duration-ui) var(--ease-standard);box-shadow:0 18px 52px #0008}
+ .sidebar-scrim.open{display:block;position:fixed;inset:0;z-index:50;background:#0008;backdrop-filter:blur(2px)}
+ .sidebar.open{transform:translateX(0)}
+ .nav-item{min-height:46px}
+}
+@media(max-width:600px){.explore-card{min-height:136px}.metric-card:after{width:72px;height:72px}}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+ #dynamicView:not([hidden]){animation:none}
+}
 </style>
 </head>
 <body>
@@ -123,9 +156,10 @@ body.has-player .content{padding-bottom:125px}
 </div>
 <div class="side-bottom"><div><span class="dot" style="display:inline-block;margin-right:7px"></span><strong>Server connected</strong></div><div style="margin-top:5px">Authenticated browser session</div></div>
 </aside>
+<div id="sidebarScrim" class="sidebar-scrim" aria-hidden="true"></div>
 <div class="main">
 <header class="topbar">
-<div class="top-left"><button class="icon-btn mobile-menu" id="menuButton" aria-label="Open navigation">☰</button><div class="top-title">File manager</div><div class="connection"><span class="dot"></span>Connected</div></div>
+<div class="top-left"><button class="icon-btn mobile-menu" id="menuButton" aria-label="Open navigation" aria-controls="sidebar" aria-expanded="false">☰</button><div class="top-title">File manager</div><div class="connection"><span class="dot"></span>Connected</div></div>
 <div class="top-actions"><button class="icon-btn" id="themeButton" title="Toggle theme" aria-label="Toggle theme">◐</button><button class="btn quiet" id="logoutButton">Sign out</button></div>
 </header>
 <main class="content">
@@ -599,7 +633,7 @@ function switchView(view){
     renderHostStatus();
   }
   browserEvent('view_'+view);
-  if(window.innerWidth<=850)$('sidebar').classList.remove('open');
+  closeSidebar();
 }
 function renderOverview(){var root=$('dynamicView'),grid=node('div','workspace-grid');root.appendChild(grid);grid.appendChild(metric('Host','Loading…','Device status'));grid.appendChild(metric('Storage','Loading…','Available space'));grid.appendChild(metric('Battery','Loading…','Host battery'));grid.appendChild(metric('Indexed files','Loading…','Search index'));var panels=node('div','workspace-grid');root.appendChild(panels);var a=node('section','card host-panel');a.appendChild(node('h2','','Quick access'));var links=[['Explore','explore'],['Browse files','files'],['Photos','photos'],['Music','music'],['Discover','discover'],['Videos','videos'],['Search','search'],['URL downloads','downloads']];var toolbar=node('div','feature-toolbar');links.forEach(function(x){var b=node('button','btn',x[0]);b.type='button';b.onclick=function(){switchView(x[1])};toolbar.appendChild(b)});a.appendChild(toolbar);a.appendChild(node('p','muted-copy','Use the navigation to explore files, media, search and host-side URL downloads.'));panels.appendChild(a);var b=node('section','card host-panel');b.appendChild(node('h2','','Storage locations'));var status=node('div','muted-copy','Loading storage volumes…');b.appendChild(status);panels.appendChild(b);Promise.all([api('/api/system/telemetry').then(function(r){return r.json()}),api('/api/storage/volumes').then(function(r){return r.json()}),api('/api/index/status').then(function(r){return r.json()})]).then(function(values){var t=values[0],v=values[1].items||[],ix=values[2];grid.textContent='';var device=t.device||{},st=t.storage||{},bat=t.battery||{};grid.appendChild(metric('Host',device.model||'Android device',device.android_version?'Android '+device.android_version:'Device details unavailable'));grid.appendChild(metric('Internal storage',st.usage_percent==null?'Unavailable':Math.round(st.usage_percent)+'% used',st.available_bytes==null?'Capacity unavailable':formatSize(st.available_bytes)+' free'));grid.appendChild(metric('Battery',bat.percent==null?'Unavailable':bat.percent+'%',bat.status||''));grid.appendChild(metric('Indexed files',String(ix.file_count||ix.files_count||0),ix.state||'Index status'));status.textContent='';var internal=node('div','kv');internal.appendChild(node('strong','','Phone storage'));internal.appendChild(node('span','','Internal'));status.appendChild(internal);v.forEach(function(vol){var row=node('div','kv');row.appendChild(node('strong','',vol.name));row.appendChild(node('span','',!vol.available?'Unavailable':vol.writable?'Writable':'Read only'));status.appendChild(row)})}).catch(function(e){showError(e);status.textContent=e.message})}
 function mediaEndpoint(category,offset){return '/api/index/media?category='+q(category)+'&limit=40&offset='+(offset||0)}
@@ -1191,7 +1225,18 @@ $('fileInput').onchange=function(){uploadFiles(this.files);this.value=''};
 
 $('refreshButton').onclick=refresh;
 $('themeButton').onclick=function(){applyWebTheme(document.documentElement.dataset.theme==='light'?'dark':'light')};
-$('menuButton').onclick=function(){$('sidebar').classList.toggle('open')};
+function closeSidebar(){
+  $('sidebar').classList.remove('open');
+  $('sidebarScrim').classList.remove('open');
+  $('menuButton').setAttribute('aria-expanded','false');
+}
+$('menuButton').onclick=function(){
+  var opening=!$('sidebar').classList.contains('open');
+  $('sidebar').classList.toggle('open',opening);
+  $('sidebarScrim').classList.toggle('open',opening);
+  $('menuButton').setAttribute('aria-expanded',opening?'true':'false');
+};
+$('sidebarScrim').onclick=closeSidebar;
 $('closePreview').onclick=closePreview;
 $('playerPrev').onclick=previousPlayerTrack;
 $('playerNext').onclick=nextPlayerTrack;
@@ -1222,7 +1267,7 @@ $('videoPlayerModal').onclick=function(event){if(event.target===$('videoPlayerMo
 $('videoSpeed').onchange=function(){$('videoElement').playbackRate=Number(this.value)||1};
 
 $('previewModal').onclick=function(e){if(e.target===$('previewModal'))closePreview()};
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){closePreview();closeVideoPlayer();closeNowPlaying()}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closePreview();closeVideoPlayer();closeNowPlaying();closeSidebar()}});
 try{var theme=localStorage.getItem('pocketlink-web-theme');if(theme==='light')document.documentElement.dataset.theme='light'}catch(e){}
 loadWebPreferences();
 // Restore the authenticated same-origin HttpOnly session after refresh/reopen.
