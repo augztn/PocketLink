@@ -30,6 +30,31 @@ void main() {
     expect(other, isNot(first));
   });
 
+  test('uncached transition keeps outgoing artwork palette', () {
+    const outgoing = <Color>[
+      Color(0xFF8A2635),
+      Color(0xFFB56B42),
+      Color(0xFF28151A),
+    ];
+    const incoming = <Color>[
+      Color(0xFF2D8A68),
+      Color(0xFF75B99A),
+      Color(0xFF10291F),
+    ];
+
+    expect(
+      NowPlayingArtworkPalette.forTransition(current: outgoing),
+      outgoing,
+    );
+    expect(
+      NowPlayingArtworkPalette.forTransition(
+        current: outgoing,
+        cached: incoming,
+      ),
+      incoming,
+    );
+  });
+
   test('morph and settled player use the same ambient palette transform', () {
     const palette = <Color>[
       Color(0xFFB58B5A),
