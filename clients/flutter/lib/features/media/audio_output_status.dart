@@ -37,6 +37,7 @@ class AudioOutputStatus {
     required this.preferredMixerProfile,
     required this.systemMixerRateHz,
     required this.androidApi,
+    this.outputDevices = const <AudioOutputDevice>[],
   });
 
   static const MethodChannel _channel = MethodChannel('pocketlink/media');
@@ -86,6 +87,17 @@ class AudioOutputStatus {
   final AudioOutputFormat? preferredMixerProfile;
   final int? systemMixerRateHz;
   final int? androidApi;
+  final List<AudioOutputDevice> outputDevices;
+
+  static Future<bool> openSystemMediaOutputPicker() async {
+    try {
+      return await _channel.invokeMethod<bool>('openSystemMediaOutputPicker') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
 
   static Future<AudioOutputStatus?> read() async {
     try {
@@ -154,6 +166,12 @@ class AudioOutputStatus {
       preferredMixerProfile: parseProfile(map['preferredMixerProfile']),
       systemMixerRateHz: (map['systemMixerRateHz'] as num?)?.toInt(),
       androidApi: (map['androidApi'] as num?)?.toInt(),
+      outputDevices: map['outputDevices'] is List
+          ? (map['outputDevices'] as List)
+              .whereType<Map>()
+              .map((item) => AudioOutputDevice.fromMap(Map<String, dynamic>.from(item)))
+              .toList(growable: false)
+          : const <AudioOutputDevice>[],
     );
   }
 
@@ -355,5 +373,37 @@ class AudioOutputModeResult {
         reason: map['reason'] is String
             ? map['reason'] as String
             : 'Audio output request completed.',
+      );
+}
+
+
+/// An Android-reported audio sink. The active flag is based on Android's
+/// media-route prediction and is not proof of the physical DAC signal path.
+class AudioOutputDevice {
+  const AudioOutputDevice({
+    required this.id,
+    required this.name,
+    required this.route,
+    required this.type,
+    required this.isUsb,
+    required this.active,
+  });
+
+  final int id;
+  final String name;
+  final String route;
+  final int type;
+  final bool isUsb;
+  final bool active;
+
+  factory AudioOutputDevice.fromMap(Map<String, dynamic> map) => AudioOutputDevice(
+        id: (map['id'] as num?)?.toInt() ?? -1,
+        name: (map['name'] as String?)?.trim().isNotEmpty == true
+            ? (map['name'] as String).trim()
+            : 'Audio output',
+        route: map['route'] as String? ?? 'Other',
+        type: (map['type'] as num?)?.toInt() ?? -1,
+        isUsb: map['isUsb'] == true,
+        active: map['active'] == true,
       );
 }
