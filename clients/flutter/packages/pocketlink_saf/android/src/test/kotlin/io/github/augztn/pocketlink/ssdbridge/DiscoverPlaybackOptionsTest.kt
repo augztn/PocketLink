@@ -70,12 +70,23 @@ class DiscoverPlaybackOptionsTest {
     }
 
     @Test
-    fun resolverOrderIsFixedRegardlessOfLegacyProfileOrPreviousSuccess() {
-        val expected = listOf("INNERTUBEX", "NEWPIPE", "PLAYER_API")
-        assertEquals(expected, DiscoverPlaybackOptions.resolverOrder("automatic", null))
-        assertEquals(expected, DiscoverPlaybackOptions.resolverOrder("newpipe_first", "PLAYER_API"))
-        assertEquals(expected, DiscoverPlaybackOptions.resolverOrder("player_api_first", "INNERTUBEX"))
-        assertEquals(expected, DiscoverPlaybackOptions.resolverOrder("unknown", "NEWPIPE"))
+    fun resolverOrderHonorsExplicitProfilesAndUsesNewPipeForAutomatic() {
+        assertEquals(
+            listOf("NEWPIPE", "INNERTUBEX", "PLAYER_API"),
+            DiscoverPlaybackOptions.resolverOrder("automatic", null)
+        )
+        assertEquals(
+            listOf("NEWPIPE", "INNERTUBEX", "PLAYER_API"),
+            DiscoverPlaybackOptions.resolverOrder("newpipe_first", "PLAYER_API")
+        )
+        assertEquals(
+            listOf("PLAYER_API", "INNERTUBEX", "NEWPIPE"),
+            DiscoverPlaybackOptions.resolverOrder("player_api_first", "INNERTUBEX")
+        )
+        assertEquals(
+            listOf("NEWPIPE", "INNERTUBEX", "PLAYER_API"),
+            DiscoverPlaybackOptions.resolverOrder("unknown", "NEWPIPE")
+        )
     }
 
     @Test
