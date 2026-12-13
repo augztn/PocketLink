@@ -284,3 +284,16 @@ The media and file views share a responsive card/list treatment while retaining 
 - Keep media pagination, lazy loading, direct stream/download URLs, favorites persistence and error handling unchanged. Do not fetch or invent artwork from third-party services.
 
 These are presentation conventions only. Any future changes to indexing, file operations, media playback, preview support or API behavior require a separate implementation and documentation update.
+
+## 12. Browser player and queue presentation
+
+The persistent browser mini-player and dedicated Now Playing view share a restrained interaction treatment. The mini-player remains available while navigating browser views; opening or closing Now Playing does not stop playback or mutate the queue.
+
+- Keep the existing same-origin media source resolution, audio element lifecycle, seek behavior, autoplay-next preference, and previous/next semantics unchanged.
+- The queue identifies the current track with both a visual state and `aria-current`; each track remains a keyboard-operable button. The Queue toggle exposes its expanded state through `aria-expanded`.
+- Keep Now Playing exposed as a modal dialog to assistive technology. Do not add a new navigation destination or change the persistent player placement.
+- Artwork remains sourced only from the existing track metadata. Use restrained opacity/transform transitions and preserve the existing fallback when artwork is absent or fails to load.
+- Respect `prefers-reduced-motion: reduce` for player, artwork and queue transitions.
+- Browser playback remains browser-native and codec-dependent. These presentation changes do not expose or emulate PAC Engine, bit-perfect output, USB DAC routing, or native audio controls.
+
+The player polish is presentation and accessibility work only; it does not add playback APIs or change queue behavior.
