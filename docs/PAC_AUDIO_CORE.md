@@ -32,6 +32,8 @@ Codec support means the source implementation exists; it does not imply every co
 
 - The app-scoped PersistentAudioPlayer selects PAC for Android music queues whose items all resolve to local paths and when the configured output is Android's system output at normal playback speed.
 - Flutter routes play, pause, seek, stop, track changes and media-session controls through the PAC adapter.
+- Android serializes PAC start, pause, resume, seek and stop commands on a dedicated single-thread control executor. Decoder opening, AudioTrack preparation and renderer shutdown therefore do not block the platform method-call thread, while command order remains deterministic across track replacement. Method-channel results are returned on Android's main executor.
+- PAC startup emits `pac.startup.completed` or `PAC startup failed` diagnostics with total duration, optional output-profile detection duration, native startup duration, DoP request/activation state and queue index. These timings distinguish output-profile inspection from decoder/AudioTrack startup without logging media paths or other source identifiers.
 - MPV remains the queue/position shadow and automatic fallback. A PAC failure restores MPV output at the current position.
 
 ### Now Playing output switcher and pipeline inspector
