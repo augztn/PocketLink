@@ -1299,7 +1299,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     final immediate = order.take(immediateCount).toList(growable: false);
     final immediateItems = await Future.wait(immediate.map(resolveAt));
     if (!_canContinueQueueResolution(resolverGeneration, session, player)) {
-      _discoverQueueFilling = false;
+      if (session == _discoverQueueSession) _discoverQueueFilling = false;
       return;
     }
     for (var offset = 0; offset < immediate.length; offset++) {
@@ -1315,11 +1315,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       );
     }
     if (!_canContinueQueueResolution(resolverGeneration, session, player)) {
-      _discoverQueueFilling = false;
+      if (session == _discoverQueueSession) _discoverQueueFilling = false;
       return;
     }
     _discoverQueueCursor = (selectedIndex + 2).clamp(0, tracks.length).toInt();
-    _discoverQueueFilling = false;
+    if (session == _discoverQueueSession) _discoverQueueFilling = false;
     await _maybeExtendDiscoverQueue();
 
     // Optional lossless matching must not compete with Discover's initial
@@ -1402,7 +1402,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         }
       }
     } finally {
-      _discoverQueueFilling = false;
+      if (session == _discoverQueueSession) _discoverQueueFilling = false;
     }
   }
 
