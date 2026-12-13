@@ -150,6 +150,19 @@ void main() {
       expect(status.outputDevices.last.routeConfirmed, isFalse);
     });
 
+    test('keeps a Cast session separate from the active Android audio route', () {
+      final status = AudioOutputStatus.fromMap({
+        'route': 'Phone speaker',
+        'expectedRoute': 'Phone speaker',
+        'castConnected': true,
+        'castDeviceName': 'Living Room',
+      });
+      expect(status.castConnected, isTrue);
+      expect(status.castDeviceName, 'Living Room');
+      expect(status.route, 'Phone speaker');
+      expect(status.expectedRoute, 'Phone speaker');
+    });
+
     test('keeps a connected USB DAC separate from the selected media route', () {
       final status = AudioOutputStatus.fromMap({
         'connected': true,
