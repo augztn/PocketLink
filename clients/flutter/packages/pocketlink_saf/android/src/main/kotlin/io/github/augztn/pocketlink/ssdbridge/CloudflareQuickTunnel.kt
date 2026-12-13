@@ -58,7 +58,7 @@ internal class CloudflareQuickTunnel(context: Context) {
             appContext.applicationInfo.primaryCpuAbi,
             Build.SUPPORTED_ABIS
         ) ?: return failStart(
-            "Quick Connect is not packaged for this Android ABI. Detected app ABI: ${appContext.applicationInfo.primaryCpuAbi ?: "unknown"}; supported ABIs: arm64-v8a, x86_64, x86."
+            "Quick Connect is not packaged for this Android ABI. Detected app ABI: ${appContext.applicationInfo.primaryCpuAbi ?: "unknown"}; supported ABIs: arm64-v8a, x86_64."
         )
         val executable = File(appContext.applicationInfo.nativeLibraryDir, "libcloudflared.so")
         if (!executable.isFile || !executable.canExecute()) {
@@ -334,7 +334,7 @@ internal class CloudflareQuickTunnel(context: Context) {
 }
 
 internal object CloudflareQuickTunnelRuntime {
-    private val SUPPORTED_ABIS = setOf("arm64-v8a", "x86_64", "x86")
+    private val SUPPORTED_ABIS = setOf("arm64-v8a", "x86_64")
 
     fun selectAbi(primaryCpuAbi: String?, supportedAbis: Array<String>): String? {
         if (!primaryCpuAbi.isNullOrBlank()) {
