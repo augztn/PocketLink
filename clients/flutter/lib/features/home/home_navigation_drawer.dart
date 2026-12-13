@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../../core/widgets/shared/status_pill.dart';
 
 import '../../core/settings/app_settings.dart';
@@ -165,65 +166,67 @@ class PocketLinkHomeDrawer extends StatelessWidget {
                 ),
               ),
             ),
-                  _sectionLabel(context, 'QUICK LIBRARIES'),
-                  const SizedBox(height: 9),
-                  Column(
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _DrawerLibraryTile(
-                              label: 'Music',
-                              icon: Icons.music_note_rounded,
-                              tint: const Color(0xFF9B7CFF),
-                              onTap: () => _closeThen(context, () => onOpenLibrary('music')),
+                  if (!kIsWeb) ...[
+                    _sectionLabel(context, 'QUICK LIBRARIES'),
+                    const SizedBox(height: 9),
+                    Column(
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _DrawerLibraryTile(
+                                label: 'Music',
+                                icon: Icons.music_note_rounded,
+                                tint: const Color(0xFF9B7CFF),
+                                onTap: () => _closeThen(context, () => onOpenLibrary('music')),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: _DrawerLibraryTile(
-                              label: 'Videos',
-                              icon: Icons.movie_rounded,
-                              tint: const Color(0xFF2FAFC1),
-                              onTap: () => _closeThen(context, () => onOpenLibrary('videos')),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: _DrawerLibraryTile(
+                                label: 'Videos',
+                                icon: Icons.movie_rounded,
+                                tint: const Color(0xFF2FAFC1),
+                                onTap: () => _closeThen(context, () => onOpenLibrary('videos')),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 9),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _DrawerLibraryTile(
-                              label: 'Photos',
-                              icon: Icons.photo_library_rounded,
-                              tint: const Color(0xFFEA8B62),
-                              onTap: () => _closeThen(context, () => onOpenLibrary('photos')),
+                          ],
+                        ),
+                        const SizedBox(height: 9),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _DrawerLibraryTile(
+                                label: 'Photos',
+                                icon: Icons.photo_library_rounded,
+                                tint: const Color(0xFFEA8B62),
+                                onTap: () => _closeThen(context, () => onOpenLibrary('photos')),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
-                            child: _DrawerLibraryTile(
-                              label: 'Documents',
-                              icon: Icons.description_rounded,
-                              tint: const Color(0xFF5D8FEF),
-                              onTap: () => _closeThen(context, () => onOpenLibrary('documents')),
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: _DrawerLibraryTile(
+                                label: 'Documents',
+                                icon: Icons.description_rounded,
+                                tint: const Color(0xFF5D8FEF),
+                                onTap: () => _closeThen(context, () => onOpenLibrary('documents')),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  _sectionLabel(context, 'STORAGE & HOST'),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    minTileHeight: 42,
-                    minVerticalPadding: 0,
-                    leading: _drawerIcon(context, Icons.folder_open_rounded),
-                    title: const Text('Files'),
-                    onTap: () => _closeThen(context, onOpenFiles),
-                  ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    _sectionLabel(context, 'STORAGE & HOST'),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      minTileHeight: 42,
+                      minVerticalPadding: 0,
+                      leading: _drawerIcon(context, Icons.folder_open_rounded),
+                      title: const Text('Files'),
+                      onTap: () => _closeThen(context, onOpenFiles),
+                    ),
+                  ],
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: _drawerIcon(context, Icons.add_to_drive_rounded),
