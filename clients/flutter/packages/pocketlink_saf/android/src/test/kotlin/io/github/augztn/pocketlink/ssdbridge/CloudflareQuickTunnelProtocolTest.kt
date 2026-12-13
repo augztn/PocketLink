@@ -62,10 +62,6 @@ class CloudflareQuickTunnelProtocolTest {
             CloudflareQuickTunnelRuntime.selectAbi("x86_64", arrayOf("x86_64", "x86"))
         )
         assertEquals(
-            "x86",
-            CloudflareQuickTunnelRuntime.selectAbi("x86", arrayOf("x86"))
-        )
-        assertEquals(
             null,
             CloudflareQuickTunnelRuntime.selectAbi("armeabi-v7a", arrayOf("armeabi-v7a", "x86_64"))
         )
@@ -79,7 +75,7 @@ class CloudflareQuickTunnelProtocolTest {
         )
         assertEquals(
             null,
-            CloudflareQuickTunnelRuntime.selectAbi(null, arrayOf("armeabi-v7a", "riscv64"))
+            CloudflareQuickTunnelRuntime.selectAbi(null, arrayOf("armeabi-v7a", "x86", "riscv64"))
         )
     }
 
