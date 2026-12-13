@@ -2696,23 +2696,35 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       : '$rate Hz';
               final pending = metadataSnapshot.connectionState ==
                   ConnectionState.waiting;
+              final bitDepth = metadata?.bitDepth;
+              final pcmDataRateBps = sampleRate != null && sampleRate > 0 &&
+                      channels != null && channels > 0 &&
+                      bitDepth != null && bitDepth > 0
+                  ? sampleRate * channels * bitDepth
+                  : null;
+              final source = _track.isDiscover
+                  ? 'Discover stream'
+                  : _track.localPath != null
+                      ? 'Local file'
+                      : 'PocketLink server';
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  MediaInfoRow('Source codec', pending && codec == null
+                  MediaInfoRow('Source', source),
+                  MediaInfoRow('Format', pending && codec == null
                       ? 'Reading…' : value(codec?.toUpperCase())),
                   MediaInfoRow('Source MIME', value(metadata?.codecMime ?? metadata?.sourceMime)),
-                  MediaInfoRow('Source bitrate', pending && metadata?.bitrateBps == null &&
+                  MediaInfoRow('Bit Depth', pending && bitDepth == null
+                      ? 'Reading…'
+                      : bitDepth == null ? 'Not reported by source' : bitDepth.toString() + '-bit'),
+                  MediaInfoRow('Sample Rate', rateLabel(sampleRate)),
+                  MediaInfoRow('Bitrate', pending && metadata?.bitrateBps == null &&
                           sourceTrack?.demuxBitrate == null
                       ? 'Reading…' : bitrate),
-                  MediaInfoRow('Original bit depth', pending && metadata?.bitDepth == null
-                      ? 'Reading…'
-                      : metadata?.bitDepth == null
-                          ? 'Not reported by source'
-                          : '${metadata!.bitDepth}-bit'),
-                  MediaInfoRow('Source sample rate', rateLabel(sampleRate)),
-                  MediaInfoRow('Source channels', channels == null
-                      ? 'Unavailable' : '$channels'),
+                  MediaInfoRow('PCM Data Rate', pcmDataRateBps == null
+                      ? 'Not reported' : _formatBitrate(pcmDataRateBps.toDouble()) + ' PCM equivalent'),
+                  MediaInfoRow('Channels', channels == null
+                      ? 'Unavailable' : channels.toString()),
                   MediaInfoRow('Container', value(extension?.toUpperCase())),
                 ],
               );
