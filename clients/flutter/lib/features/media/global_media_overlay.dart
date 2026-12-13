@@ -1156,9 +1156,7 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
               opacity: opacity,
               reduceMotion: reduceMotion,
               isPlaying: playingSnapshot.data ?? false,
-              isLoading: player.isSelectionLoading ||
-                  player.player.state.network.buffering ||
-                  (durationSnapshot.data ?? Duration.zero) <= Duration.zero,
+              isLoading: player.isSelectionLoading,
               canSkipPrevious: player.queue.length > 1,
               canSkipNext: player.queue.length > 1,
               onOpen: onOpen,
