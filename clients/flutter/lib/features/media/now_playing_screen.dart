@@ -659,7 +659,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     }
     if (identityChanged) {
       _syncPosterLyricsAnimation();
-      widget.onArtworkChanged?.call(null);
+      // Keep the outgoing shared cover mounted until _loadArtwork publishes
+      // the incoming track's decoded bytes. A null publication here creates
+      // an empty morph card during every track change.
       unawaited(_loadTrackLyrics());
       await Future.wait([
         _refreshCacheStatus(),
