@@ -297,3 +297,17 @@ The persistent browser mini-player and dedicated Now Playing view share a restra
 - Browser playback remains browser-native and codec-dependent. These presentation changes do not expose or emulate PAC Engine, bit-perfect output, USB DAC routing, or native audio controls.
 
 The player polish is presentation and accessibility work only; it does not add playback APIs or change queue behavior.
+
+## 13. Responsive and accessibility validation
+
+The embedded browser UI uses the existing 850 px tablet/navigation breakpoint and 600 px compact-phone breakpoint. Keep these responsive behaviors intact unless a separately scoped layout change is requested.
+
+- Keep media-card actions and standard player controls at practical 40 px minimum targets; navigation controls retain their larger existing hit areas. At exceptionally narrow widths, preserve the compact layout without causing page-level horizontal overflow.
+- Photo thumbnails are created with native lazy loading and retain their reserved square aspect ratio to limit layout shift.
+- Preserve visible keyboard focus on buttons, fields, file rows and queue entries. Interactive controls must not depend on hover.
+- Keep long filenames, paths, titles and artist labels constrained or safely wrapped; do not allow them to widen the page.
+- The Discover shelves intentionally scroll horizontally within their own container. This is not page-level horizontal overflow.
+- Maintain the global reduced-motion override and component-specific reduced-motion rules.
+- Recheck loading, empty, error, pagination, favorite, playback and queue states after visual changes. Keep real API-backed feedback; do not add placeholder data or progress.
+
+CI validates embedded JavaScript syntax, Android integration assertions, Flutter analysis/builds and selected test suites. Those checks do not replace manual browser verification at phone, tablet and desktop widths, keyboard-only navigation, browser zoom, or assistive-technology testing.
