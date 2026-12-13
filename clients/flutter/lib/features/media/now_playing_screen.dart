@@ -92,7 +92,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   String? _artworkKey;
   List<Color>? _artworkPalette;
   ui.Image? _artworkMeshImage;
-  String? _artworkMeshKey;
   static final Map<String, Uint8List> _artworkMeshPixelsCache =
       <String, Uint8List>{};
   static final Map<String, List<Color>> _artworkPaletteCache =
@@ -363,7 +362,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       final replacedMesh = _artworkMeshImage;
       setState(() {
         _artworkMeshImage = meshImage;
-        _artworkMeshKey = trackKey;
       });
       _disposeArtworkMeshAfterFrame(replacedMesh);
     }();
