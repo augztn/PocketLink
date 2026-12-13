@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/settings/app_settings.dart';
+import '../../core/navigation/pocketlink_navigation.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import '../media/audio_output_status.dart';
 import '../media/persistent_audio_player.dart';
@@ -32,6 +33,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   @override
   void initState() {
     super.initState();
+    PocketLinkNavigation.miniPlayerSuppressed.value = true;
     _songRate = AppSettings.instance.audioPlaybackRate;
     PersistentAudioPlayer.instance.addListener(_onPlayerChanged);
     _audioOutputSubscription = AudioOutputStatus.changes.listen((status) {
@@ -202,6 +204,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   @override
   void dispose() {
     PersistentAudioPlayer.instance.removeListener(_onPlayerChanged);
+    PocketLinkNavigation.miniPlayerSuppressed.value = false;
     unawaited(_audioOutputSubscription?.cancel());
     super.dispose();
   }
