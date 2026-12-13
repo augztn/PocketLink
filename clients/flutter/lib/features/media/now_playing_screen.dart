@@ -700,24 +700,23 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         setState(() {
           _artwork = null;
           _artworkKey = key;
-          _artworkPalette = null;
+          // Keep the outgoing artwork palette until valid incoming artwork
+          // colours are available. A null publication resets the shared
+          // morph surface to its generic fallback during track changes.
         });
       }
       widget.onArtworkChanged?.call(null);
-      widget.onPaletteChanged?.call(null);
       return;
     }
 
     if (_track.localPath != null || _folder.isEmpty) {
-      if (mounted) {
+      if (mounted && request == _artworkRequest) {
         setState(() {
           _artwork = null;
           _artworkKey = key;
-          _artworkPalette = null;
         });
       }
       widget.onArtworkChanged?.call(null);
-      widget.onPaletteChanged?.call(null);
       return;
     }
 
@@ -730,11 +729,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         setState(() {
           _artwork = null;
           _artworkKey = key;
-          _artworkPalette = null;
         });
       }
       widget.onArtworkChanged?.call(null);
-      widget.onPaletteChanged?.call(null);
       return;
     }
     try {
@@ -770,10 +767,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       setState(() {
         _artwork = null;
         _artworkKey = key;
-        _artworkPalette = null;
       });
+      // No cover was found. Keep the last valid artwork-derived palette
+      // rather than publishing null and flashing the shared morph fallback.
       widget.onArtworkChanged?.call(null);
-      widget.onPaletteChanged?.call(null);
     }
     } finally {
       if (mounted && request == _artworkRequest) {
