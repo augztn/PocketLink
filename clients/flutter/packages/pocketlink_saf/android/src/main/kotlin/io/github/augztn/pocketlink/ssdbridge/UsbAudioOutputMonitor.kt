@@ -108,20 +108,18 @@ internal class UsbAudioOutputMonitor(
                 "route" to routeLabel(device.type),
                 "type" to device.type,
                 "isUsb" to (device.type in USB_TYPES),
-                "active" to (expectedRoute?.id == device.id),
+                "active" to (expectedRoute?.id == device.id || (expectedRoute == null && capabilityDevice?.id == device.id)),
                 "routeConfirmed" to (expectedRoute?.id == device.id)
             )
         }
         return mapOf(
             "outputDevices" to outputDevices,
             "connected" to (capabilityDevice != null),
-            "deviceName" to (capabilityDevice?.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: if (capabilityDevice == null) null else deviceTypeLabel(capabilityDevice.type)),
+            "deviceName" to capabilityDevice?.let(::displayDeviceName),
             "deviceType" to capabilityDevice?.type,
             "deviceId" to capabilityDevice?.id,
             "route" to capabilityDevice?.let { routeLabel(it.type) },
-            "expectedDeviceName" to expectedRoute?.let { device ->
-                device.productName.toString().trim().takeIf { it.isNotEmpty() } ?: deviceTypeLabel(device.type)
-            },
+            "expectedDeviceName" to expectedRoute?.let(::displayDeviceName),
             "expectedDeviceId" to expectedRoute?.id,
             "expectedRoute" to expectedRoute?.let { routeLabel(it.type) },
             "expectedIsUsbDac" to (expectedRoute != null && expectedRoute.type in USB_TYPES),
