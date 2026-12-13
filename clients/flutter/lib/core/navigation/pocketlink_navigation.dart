@@ -11,6 +11,7 @@ abstract final class PocketLinkRouteNames {
   static const hostSetup = '/pocketlink-host-setup';
   static const connection = '/pocketlink-connection';
   static const discoverPlaylists = '/pocketlink-discover-playlists';
+  static const audioOutputSettings = '/pocketlink-audio-output-settings';
 
   static String settingsCategory(String id) => '$settings/$id';
 }
