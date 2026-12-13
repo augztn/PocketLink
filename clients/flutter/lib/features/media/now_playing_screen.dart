@@ -39,7 +39,6 @@ import '../downloads/download_manager_service.dart';
 import 'lyrics/lyrics_repository.dart';
 import 'media_metadata.dart';
 import 'audio_output_status.dart';
-import '../settings/audio_output_settings_screen.dart';
 import 'audio_output_negotiation.dart';
 import 'audio_playback_format.dart';
 import 'lyrics/lyrics_viewport.dart';
