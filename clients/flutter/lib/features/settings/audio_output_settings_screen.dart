@@ -383,13 +383,15 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           _detailRow(
             context,
             'Active renderer',
-            _engine?.driver ?? '—',
+            PersistentAudioPlayer.instance.isPacActive
+                ? 'PocketLink Audio Core'
+                : _engine?.driver ?? '—',
             icon: Icons.multitrack_audio_rounded,
           ),
           _detailRow(
             context,
             'Engine format',
-            engine?.formatLabel ?? 'Not available',
+            engine?.formatLabel ?? '—',
             icon: Icons.equalizer_rounded,
           ),
           _detailRow(
