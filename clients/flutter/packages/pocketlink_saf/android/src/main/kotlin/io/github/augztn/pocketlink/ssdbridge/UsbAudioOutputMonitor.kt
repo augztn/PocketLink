@@ -199,7 +199,7 @@ internal class UsbAudioOutputMonitor(
 
     private fun displayDeviceName(device: AudioDeviceInfo): String =
         if (device.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
-            "Phone speaker"
+            "This phone"
         } else {
             device.productName?.toString()?.trim()?.takeIf { it.isNotEmpty() }
                 ?: deviceTypeLabel(device.type)
