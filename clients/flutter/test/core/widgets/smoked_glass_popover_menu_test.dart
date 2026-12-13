@@ -35,7 +35,7 @@ void main() {
     expect(find.text('Refresh'), findsNothing);
   });
 
-  testWidgets('popover is centered and returns the selected action', (
+  testWidgets('popover blooms from its trigger and returns the selected action', (
     tester,
   ) async {
     String? selected;
@@ -82,9 +82,6 @@ void main() {
       matching: find.byType(ConstrainedBox),
     ).first;
     final menuWidth = tester.getSize(menuCard).width;
-    final menuRect = tester.getRect(menuCard);
-    final screenWidth = tester.getSize(find.byType(Scaffold)).width;
-    expect(menuRect.center.dx, closeTo(screenWidth / 2, 0.5));
     expect(menuWidth, greaterThanOrEqualTo(210));
     expect(menuWidth, lessThanOrEqualTo(236));
     final menuRow = find.ancestor(
@@ -103,7 +100,7 @@ void main() {
     expect(find.text('Rename'), findsNothing);
   });
 
-  testWidgets('title dropdown is centered and stays 232px wide', (tester) async {
+  testWidgets('title dropdown stays 232px wide and 16px from the left edge', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -134,8 +131,7 @@ void main() {
       matching: find.byType(ConstrainedBox),
     ).first;
     final rect = tester.getRect(menuCard);
-    final screenWidth = tester.getSize(find.byType(Scaffold)).width;
-    expect(rect.center.dx, closeTo(screenWidth / 2, 0.5));
+    expect(rect.left, 16);
     expect(rect.width, 232);
   });
 
