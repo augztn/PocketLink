@@ -142,7 +142,7 @@ void main() {
       });
 
       expect(status.outputDevices, hasLength(2));
-      expect(status.outputDevices.first.name, 'Phone speaker');
+      expect(status.outputDevices.first.name, 'This phone');
       expect(status.outputDevices.first.active, isTrue);
       expect(status.outputDevices.first.routeConfirmed, isTrue);
       expect(status.outputDevices.last.isUsb, isTrue);
