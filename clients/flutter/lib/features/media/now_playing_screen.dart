@@ -2635,24 +2635,22 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
           final volume = (snapshot.data ?? _persistent.systemMediaVolume)
               .clamp(0.0, 100.0)
               .toDouble();
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(children: [
-              const Icon(Icons.volume_down_rounded, color: Colors.white, size: 20),
+          return Row(
+            children: [
+              const Icon(
+                Icons.volume_down_rounded,
+                color: Colors.white,
+                size: 19,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: SliderTheme(
                   data: SliderTheme.of(context).copyWith(
-                    trackHeight: 7,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+                    trackHeight: 3,
+                    thumbShape: SliderComponentShape.noThumb,
                     overlayShape: SliderComponentShape.noOverlay,
                     activeTrackColor: Colors.white.withValues(alpha: 0.96),
-                    inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
-                    thumbColor: Colors.white,
+                    inactiveTrackColor: Colors.white.withValues(alpha: 0.24),
                   ),
                   child: Slider(
                     min: 0,
@@ -2665,7 +2663,13 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                   ),
                 ),
               ),
-            ]),
+              const SizedBox(width: 12),
+              const Icon(
+                Icons.volume_up_rounded,
+                color: Colors.white,
+                size: 19,
+              ),
+            ],
           );
         },
       );
