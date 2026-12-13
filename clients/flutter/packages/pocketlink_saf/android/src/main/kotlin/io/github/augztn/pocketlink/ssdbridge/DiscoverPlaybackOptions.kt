@@ -31,7 +31,8 @@ internal object DiscoverPlaybackOptions {
 
     /**
      * Prefer the measured fast path in automatic mode. Explicit profiles
-     * always honor their configured order.
+     * always honor their configured order. Automatic mode avoids NewPipe's
+     * process-wide lock until the faster resolver paths have been attempted.
      */
     fun resolverOrder(profile: String?, lastSuccessfulResolver: String?): List<String> =
         when (normalizeResolverProfile(profile)) {
