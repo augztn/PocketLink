@@ -3319,7 +3319,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                 : snapshot.data?.sampleRateHz == null ? 'Not reported' : snapshot.data!.sampleRateHz.toString() + ' Hz',
                           ),
                         ),
-                        MediaInfoRow('Gain', '${_player.state.settings.volume.round().clamp(0, 100)}%'),
+                        MediaInfoRow('Player volume', '${_player.state.settings.volume.round().clamp(0, 100)}%'),
                         const MediaInfoRow('Measured', '—'),
                         const MediaInfoRow('EQ Preset', '—'),
                         const MediaInfoRow('Stereo Expand', '—'),
