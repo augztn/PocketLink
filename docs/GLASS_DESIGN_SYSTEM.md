@@ -340,6 +340,13 @@ progressive handoff avoids holding the player on its fallback gradient while wai
 for unrelated artwork processing, without introducing another player surface or blur
 layer.
 
+During track changes, keep the outgoing artwork palette and decoded mesh visible
+until the incoming artwork has produced its replacement data. Adjacent-track swipe
+previews use a cached sampled palette when available; otherwise they reuse the current
+ambient palette. Do not use the saturated title/path hash fallback for transition
+previews, because it can produce a conspicuous green or other unrelated colour flash.
+Tracks with no artwork may still use the established neutral fallback.
+
 Physical-device recordings must still verify that the lower ambient canvas remains
 artwork-derived during both the opening morph and settled playback.
 
