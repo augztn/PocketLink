@@ -1153,7 +1153,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         startIndex,
         session,
         _resolverGeneration,
-      ).catchError((Object _) {}));
+      ).catchError((Object _) {
+        _discoverQueueFilling = false;
+      }));
     } catch (error) {
       playbackStopwatch.stop();
       AppLogger.warning(
