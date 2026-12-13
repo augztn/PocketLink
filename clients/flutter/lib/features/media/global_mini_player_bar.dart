@@ -142,7 +142,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                           children: [
                             const SizedBox(width: 10),
                             if (showArtwork) ...[
-                            Container(
+                              Container(
                                 key: artworkKey,
                                 width: 42,
                                 height: 42,
@@ -161,8 +161,8 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                            ],
+                                const SizedBox(width: 8),
+                              ],
                             Expanded(
                               child: AnimatedSwitcher(
                                 duration: const Duration(milliseconds: 260),

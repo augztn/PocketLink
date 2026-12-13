@@ -66,13 +66,13 @@ class SmokedGlassSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!enabled) return child;
     return LiquidGlassSurface(
-    child: child,
-    radius: radius,
-    refractive: refractive,
-    intensity: intensity,
-    fillOpacity: fillOpacity,
-    enableBlur: enableBlur,
-    expandProgress: expandProgress,
+      child: child,
+      radius: radius,
+      refractive: refractive,
+      intensity: intensity,
+      fillOpacity: fillOpacity,
+      enableBlur: enableBlur,
+      expandProgress: expandProgress,
     );
   }
 }

@@ -90,7 +90,10 @@ void main() {
       artworkKey: artworkKey,
     );
 
-    expect(find.byType(SmokedGlassSurface), findsNothing);
+    final morphSurface = tester.widget<SmokedGlassSurface>(
+      find.byType(SmokedGlassSurface),
+    );
+    expect(morphSurface.enabled, isFalse);
     expect(find.byKey(artworkKey), findsNothing);
     expect(find.text('A long song title.mp3'), findsOneWidget);
     expect(find.text('Anirudh Ravichander'), findsOneWidget);
