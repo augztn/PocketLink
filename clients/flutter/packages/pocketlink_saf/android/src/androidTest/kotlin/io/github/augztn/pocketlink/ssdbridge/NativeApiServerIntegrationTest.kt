@@ -66,6 +66,12 @@ class NativeApiServerIntegrationTest {
             assertTrue("Browser Discover must use the authenticated native API", browserPage.second.contains("/api/discover/home?limit=30&region="))
             assertTrue("Browser Discover audio must use the same-origin authenticated stream proxy", browserPage.second.contains("/api/discover/stream?video_id="))
             assertTrue("Browser must implement Discover rendering", browserPage.second.contains("function renderDiscover()"))
+
+            assertTrue("Media cards must retain responsive grid layout", browserPage.second.contains(".media-grid{gap:15px;align-items:stretch}"))
+            assertTrue("Photo thumbnails must reserve square space", browserPage.second.contains(".media-thumb{aspect-ratio:1/1;background:var(--surface2)}"))
+            assertTrue("Document results must use a dedicated responsive result grid", browserPage.second.contains(".document-results,.search-results{display:grid;gap:10px;margin-top:14px}"))
+            assertTrue("File rows must expose visible focus feedback", browserPage.second.contains(".file-row:hover,.file-row:focus-within"))
+
             assertTrue("Explore must expose Local AI when the Host runtime supports it", browserPage.second.contains("function renderLocalAi()"))
             assertTrue("Local AI must use the authenticated OpenAI-compatible endpoint", browserPage.second.contains("/v1/chat/completions"))
             assertTrue("Explore must expose host-side downloads", browserPage.second.contains("Download manager"))
