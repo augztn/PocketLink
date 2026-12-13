@@ -327,15 +327,18 @@ or folder cover is available. Discover's playback prewarm, the ambient loader, t
 Artwork player's visible cover, and the morph layer all request the same 640px thumbnail
 URL, so these consumers share one cache entry instead of depending on separate
 size-variant downloads. Palette extraction
-and ambient-mesh generation then run independently: the sampled palette updates the
-continuous backdrop as soon as it is ready, while the softened mesh replaces the palette
-fallback when decoding completes. A mesh decode failure must not clear or hide an
+and ambient-mesh generation then run independently. Each result is published as soon
+as its own processing completes: a slow palette extraction must not block the softened
+mesh from replacing the fallback gradient. Replacing or clearing a decoded mesh image
+defers disposal until after the current frame, so the painter cannot retain a disposed
+image during the handoff. A mesh decode failure must not clear or hide an
 already-published cover.
 
 Keep the artwork, palette, and mesh updates guarded by the current track request so a
 late result from the previous queue item cannot overwrite the active track. This
-progressive handoff avoids holding the player on its dark fallback while waiting for
-the full ambient texture, without introducing another player surface or blur layer.
+progressive handoff avoids holding the player on its fallback gradient while waiting
+for unrelated artwork processing, without introducing another player surface or blur
+layer.
 
 Physical-device recordings must still verify that the lower ambient canvas remains
 artwork-derived during both the opening morph and settled playback.
