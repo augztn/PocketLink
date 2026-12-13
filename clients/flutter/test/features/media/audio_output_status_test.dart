@@ -21,6 +21,21 @@ void main() {
     });
   });
 
+  group('CastOutputDevice', () {
+    test('parses discovered Cast routes and selection state', () {
+      final device = CastOutputDevice.fromMap({
+        'id': 'cast-route-1',
+        'name': 'Living Room speaker',
+        'description': 'Google Cast speaker',
+        'selected': true,
+      });
+      expect(device.id, 'cast-route-1');
+      expect(device.name, 'Living Room speaker');
+      expect(device.description, 'Google Cast speaker');
+      expect(device.selected, isTrue);
+    });
+  });
+
   group('AudioOutputStatus', () {
     test('parses USB DAC capabilities and bit-perfect mixer profiles', () {
       final status = AudioOutputStatus.fromMap({
