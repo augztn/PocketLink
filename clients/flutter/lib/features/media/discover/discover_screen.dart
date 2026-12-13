@@ -235,6 +235,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     } else {
       _syncShimmerMotion();
       _startSpotlightAutoAdvance();
+      unawaited(_maybeExtendDiscoverQueue());
     }
   }
 
@@ -1284,6 +1285,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     }
 
     if (!_canContinueQueueResolution(resolverGeneration, session, player)) return;
+    _discoverQueueFilling = true;
 
     // Resolve the immediate neighbours concurrently, then fill the rest
     // in a deterministic order without blocking initial playback.
@@ -1305,10 +1307,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         expectedSession: session,
       );
     }
-    if (!_canContinueQueueResolution(resolverGeneration, session, player)) return;
-
-    if (!_canContinueQueueResolution(resolverGeneration, session, player)) return;
+    if (!_canContinueQueueResolution(resolverGeneration, session, player)) {
+      _discoverQueueFilling = false;
+      return;
+    }
     _discoverQueueCursor = (selectedIndex + 2).clamp(0, tracks.length).toInt();
+    _discoverQueueFilling = false;
     await _maybeExtendDiscoverQueue();
 
     // Optional lossless matching must not compete with Discover's initial
