@@ -2691,9 +2691,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               final extension = metadata?.fileExtension ??
                   (_track.path.contains('.') ? _track.path.split('.').last : null);
               String value(String? raw) =>
-                  raw == null || raw.trim().isEmpty ? 'Unavailable' : raw;
+                  raw == null || raw.trim().isEmpty ? '—' : raw;
               String rateLabel(int? rate) => rate == null || rate <= 0
-                  ? 'Unavailable'
+                  ? '—'
                   : rate >= 1000
                       ? '${(rate / 1000).toStringAsFixed(rate % 1000 == 0 ? 0 : 1)} kHz'
                       : '$rate Hz';
@@ -3008,7 +3008,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         : 'MPV · Android-managed output';
     return Positioned.fill(
       child: Material(
-        color: Colors.black.withValues(alpha: 0.38),
+        color: Colors.black.withValues(alpha: 0.18),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: _closeAudioOutputPanel,
@@ -3103,16 +3103,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                             ),
                           ),
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 9),
-                            child: GlassSurface(enableBlur: false,
-                              tier: GlassTier.standard,
-                              fillOpacity: 0.14,
-                              radius: BorderRadius.circular(20),
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(12, 13, 12, 8),
-                                child: _volumeControl(),
-                              ),
-                            ),
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: _volumeControl(),
                           ),
                           GlassSurface(enableBlur: false,
                             tier: GlassTier.standard,
@@ -3296,9 +3288,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                         const MediaInfoRow('EQ Preset', '—'),
                         const MediaInfoRow('Stereo Expand', '—'),
                         const MediaInfoRow('Buffers', '—'),
-                        MediaInfoRow(
-                          'Output API',
-                          _persistent.isPacActive ? 'PAC · Android AudioTrack' : snapshot.data?.driver == null ? 'MPV · —' : 'MPV · ${snapshot.data!.driver}',
+                        FutureBuilder<AudioEngineOutputStatus>(
+                          future: _audioEngineOutputFuture,
+                          builder: (context, snapshot) => MediaInfoRow(
+                            'Output API',
+                            _persistent.isPacActive
+                                ? 'PAC · Android AudioTrack'
+                                : 'MPV · ${snapshot.data?.driver ?? '—'}',
+                          ),
                         ),
                         const MediaInfoRow('Bit-exact', 'Unverified'),
                       ]),
@@ -3322,13 +3319,22 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                                   output?.expectedRoute ?? output?.route ?? 'Android-managed',
                                 ),
                                 const MediaInfoRow('Direct', 'No'),
-                                MediaInfoRow('AudioTrack', _persistent.isPacActive || snapshot.data?.driver == 'audiotrack' ? 'Active' : snapshot.data?.driver == null ? '—' : 'No'),
+                                FutureBuilder<AudioEngineOutputStatus>(
+                                  future: _audioEngineOutputFuture,
+                                  builder: (context, engineSnapshot) => MediaInfoRow(
+                                    'AudioTrack',
+                                    _persistent.isPacActive ||
+                                            engineSnapshot.data?.driver == 'audiotrack'
+                                        ? 'Active'
+                                        : '—',
+                                  ),
+                                ),
                                 const MediaInfoRow('Fallback', 'MPV'),
                                 MediaInfoRow(
                                   'USB Device Capability',
                                   output?.usbDacAvailable == true
-                                      ? (output?.usbDacCandidateName ?? 'USB audio device') + ' detected; capability data is not route proof'
-                                      : 'No USB DAC currently enumerated',
+                                      ? (output?.usbDacCandidateName ?? 'USB audio device')
+                                      : 'No USB DAC',
                                 ),
                               ],
                             );
