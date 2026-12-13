@@ -22,6 +22,9 @@ import androidx.mediarouter.media.MediaRouteSelector
 import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.CastStateListener
 import java.io.File
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import androidx.core.content.ContextCompat
 import androidx.core.app.ActivityCompat
 import androidx.documentfile.provider.DocumentFile
@@ -52,8 +55,9 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     private var castContext: CastContext? = null
     private var castStateListener: CastStateListener? = null
     private var pendingCastDiscoveryResult: MethodChannel.Result? = null
-    private var pacSession: PacPlaybackSession? = null
-    private var pacSessionId: Long = 0L
+    @Volatile private var pacSession: PacPlaybackSession? = null
+    @Volatile private var pacSessionId: Long = 0L
+    @Volatile private var pacCommandExecutor: ExecutorService? = null
     private var volumeReceiverRegistered = false
     private val audioManager by lazy {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -80,6 +84,9 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
+        pacCommandExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "PAC-Control").apply { isDaemon = true }
+        }
         NativeDiagnostics.initialize(context)
         NativeDiagnostics.record(
             level = "INFO",
@@ -256,85 +263,14 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 originalVideoBrightness = null
                 result.success(true)
             }
-            "pacStart" -> {
-                val source = call.argument<String>("source")?.takeIf { it.isNotBlank() }
-                val sessionId = call.argument<Number>("sessionId")?.toLong()
-                if (source == null || sessionId == null || sessionId <= 0L) {
-                    result.error("INVALID_PAC_SOURCE", "A PAC source and positive session ID are required.", null)
-                    return
-                }
-                try {
-                    stopPacSession()
-                    pacSessionId = sessionId
-                    val session = PacPlaybackSession(
-                        output = PacAudioTrackOutput(context),
-                        onCompleted = { publishPacEvent("pacCompleted", sessionId) },
-                        onFailure = { failure ->
-                            publishPacEvent(
-                                "pacFailed",
-                                sessionId,
-                                failure.message ?: "PAC playback failed."
-                            )
-                        }
-                    )
-                    pacSession = session
-                    val preferDop = call.argument<Boolean>("preferDop") == true
-                    if (preferDop) {
-                        try {
-                            session.start { openPacDecoder(source, dop = true) }
-                        } catch (_: Throwable) {
-                            // A non-matching USB profile or unsupported DSD container
-                            // falls back to PAC's ordinary DSD-to-PCM path.
-                            session.start { openPacDecoder(source, dop = false) }
-                        }
-                    } else {
-                        session.start { openPacDecoder(source, dop = false) }
-                    }
-                    result.success(
-                        mapOf(
-                            "sessionId" to sessionId,
-                            "sampleRateHz" to session.sampleRateHz,
-                            "channelCount" to session.channelCount,
-                            "encodingCode" to session.encodingCode,
-                            "outputSampleRateHz" to session.outputSampleRateHz,
-                            "outputChannelCount" to session.outputChannelCount,
-                            "outputEncodingCode" to session.outputEncodingCode,
-                            "outputEncodingLabel" to when {
-                                session.isDopCarrier -> "Packed 24-bit PCM (DoP carrier)"
-                                session.outputEncodingCode == 2 -> "16-bit PCM"
-                                session.outputEncodingCode == 3 && Build.VERSION.SDK_INT < 31 ->
-                                    "Float32 PCM (Android conversion)"
-                                session.outputEncodingCode == 3 -> "24-bit packed PCM"
-                                session.outputEncodingCode == 4 && Build.VERSION.SDK_INT < 31 ->
-                                    "Float32 PCM (Android conversion)"
-                                session.outputEncodingCode == 4 -> "32-bit PCM"
-                                else -> "Unknown PCM encoding"
-                            },
-                            "isDopCarrier" to session.isDopCarrier,
-                            "durationFrames" to session.durationFrames,
-                            "hasKnownDuration" to session.hasKnownDuration
-                        )
-                    )
-                } catch (failure: Throwable) {
-                    runCatching { stopPacSession() }
-                    result.error("PAC_START_FAILED", failure.message ?: "PAC could not start playback.", null)
-                }
+            "pacStart" -> handlePacStart(call, result)
+            "pacPause" -> dispatchPacCommand(result, "PAC_PAUSE_FAILED", "PAC could not pause.") {
+                pacSession?.pause()
+                true
             }
-            "pacPause" -> {
-                try {
-                    pacSession?.pause()
-                    result.success(true)
-                } catch (failure: Throwable) {
-                    result.error("PAC_PAUSE_FAILED", failure.message ?: "PAC could not pause.", null)
-                }
-            }
-            "pacResume" -> {
-                try {
-                    pacSession?.resume()
-                    result.success(true)
-                } catch (failure: Throwable) {
-                    result.error("PAC_RESUME_FAILED", failure.message ?: "PAC could not resume.", null)
-                }
+            "pacResume" -> dispatchPacCommand(result, "PAC_RESUME_FAILED", "PAC could not resume.") {
+                pacSession?.resume()
+                true
             }
             "pacSeek" -> {
                 val positionMs = call.argument<Number>("positionMs")?.toLong()
@@ -342,21 +278,15 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.error("INVALID_PAC_SEEK", "A non-negative PAC seek position is required.", null)
                     return
                 }
-                try {
+                dispatchPacCommand(result, "PAC_SEEK_FAILED", "PAC could not seek.") {
                     checkNotNull(pacSession) { "PAC playback is not active." }
                         .seekToMilliseconds(positionMs)
-                    result.success(true)
-                } catch (failure: Throwable) {
-                    result.error("PAC_SEEK_FAILED", failure.message ?: "PAC could not seek.", null)
+                    true
                 }
             }
-            "pacStop" -> {
-                try {
-                    stopPacSession()
-                    result.success(true)
-                } catch (failure: Throwable) {
-                    result.error("PAC_STOP_FAILED", failure.message ?: "PAC could not stop.", null)
-                }
+            "pacStop" -> dispatchPacCommand(result, "PAC_STOP_FAILED", "PAC could not stop.") {
+                stopPacSession()
+                true
             }
             "mediaStart", "mediaUpdate" -> {
                 val intent = Intent(context, MediaPlaybackService::class.java).apply {
@@ -1370,6 +1300,94 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         castSelector = null
     }
 
+    private fun handlePacStart(call: MethodCall, result: MethodChannel.Result) {
+        val source = call.argument<String>("source")?.takeIf { it.isNotBlank() }
+        val sessionId = call.argument<Number>("sessionId")?.toLong()
+        if (source == null || sessionId == null || sessionId <= 0L) {
+            result.error("INVALID_PAC_SOURCE", "A PAC source and positive session ID are required.", null)
+            return
+        }
+        val preferDop = call.argument<Boolean>("preferDop") == true
+        dispatchPacCommand(result, "PAC_START_FAILED", "PAC could not start playback.") {
+            stopPacSession()
+            pacSessionId = sessionId
+            val session = PacPlaybackSession(
+                output = PacAudioTrackOutput(context),
+                onCompleted = { publishPacEvent("pacCompleted", sessionId) },
+                onFailure = { failure ->
+                    publishPacEvent("pacFailed", sessionId, failure.message ?: "PAC playback failed.")
+                }
+            )
+            pacSession = session
+            if (preferDop) {
+                try {
+                    session.start { openPacDecoder(source, dop = true) }
+                } catch (_: Throwable) {
+                    // Unsupported DoP profiles fall back to PAC DSD-to-PCM.
+                    session.start { openPacDecoder(source, dop = false) }
+                }
+            } else {
+                session.start { openPacDecoder(source, dop = false) }
+            }
+            mapOf(
+                "sessionId" to sessionId,
+                "sampleRateHz" to session.sampleRateHz,
+                "channelCount" to session.channelCount,
+                "encodingCode" to session.encodingCode,
+                "outputSampleRateHz" to session.outputSampleRateHz,
+                "outputChannelCount" to session.outputChannelCount,
+                "outputEncodingCode" to session.outputEncodingCode,
+                "outputEncodingLabel" to when {
+                    session.isDopCarrier -> "Packed 24-bit PCM (DoP carrier)"
+                    session.outputEncodingCode == 2 -> "16-bit PCM"
+                    session.outputEncodingCode == 3 && Build.VERSION.SDK_INT < 31 ->
+                        "Float32 PCM (Android conversion)"
+                    session.outputEncodingCode == 3 -> "24-bit packed PCM"
+                    session.outputEncodingCode == 4 && Build.VERSION.SDK_INT < 31 ->
+                        "Float32 PCM (Android conversion)"
+                    session.outputEncodingCode == 4 -> "32-bit PCM"
+                    else -> "Unknown PCM encoding"
+                },
+                "isDopCarrier" to session.isDopCarrier,
+                "durationFrames" to session.durationFrames,
+                "hasKnownDuration" to session.hasKnownDuration
+            )
+        }
+    }
+
+    /**
+     * Serializes PAC lifecycle commands away from the platform thread.
+     * Decoder opening, AudioTrack setup and renderer shutdown can block; using
+     * one executor also preserves start/stop/seek ordering across track changes.
+     */
+    private fun dispatchPacCommand(
+        result: MethodChannel.Result,
+        errorCode: String,
+        fallbackMessage: String,
+        operation: () -> Any?
+    ) {
+        val executor = pacCommandExecutor
+        if (executor == null) {
+            result.error(errorCode, "PAC audio control is unavailable.", null)
+            return
+        }
+        try {
+            executor.execute {
+                val outcome = runCatching(operation)
+                context.mainExecutor.execute {
+                    outcome.fold(
+                        onSuccess = result::success,
+                        onFailure = { failure ->
+                            result.error(errorCode, failure.message ?: fallbackMessage, null)
+                        }
+                    )
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            result.error(errorCode, "PAC audio control is shutting down.", null)
+        }
+    }
+
     private fun stopPacSession() {
         val previous = pacSession
         pacSession = null
@@ -1394,7 +1412,15 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             message = "Native plugin detached from Flutter engine"
         )
         MediaPlaybackBridge.commandHandler = null
-        runCatching { stopPacSession() }
+        pacCommandExecutor?.let { executor ->
+            try {
+                executor.execute { runCatching { stopPacSession() } }
+                executor.shutdown()
+            } catch (_: RejectedExecutionException) {
+                runCatching { stopPacSession() }
+            }
+        } ?: runCatching { stopPacSession() }
+        pacCommandExecutor = null
         stopCastDiscovery()
         castCallback = null
         castStateListener?.let { listener ->
