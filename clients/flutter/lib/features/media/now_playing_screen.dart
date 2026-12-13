@@ -127,6 +127,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   String _configuredPlayerStyle = AppSettings.instance.nowPlayingPlayerStyle;
   bool _audioOutputPanelOpen = false;
   bool _queuePanelOpen = false;
+  double _panelDismissDragDistance = 0;
   bool _audioPipelineOpen = false;
   bool _castPickerOpen = false;
   bool _castPickerOpening = false;
@@ -1501,6 +1502,23 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     setState(() => _queuePanelOpen = true);
   }
 
+  void _startPanelDismissDrag() {
+    _panelDismissDragDistance = 0;
+  }
+
+  void _updatePanelDismissDrag(DragUpdateDetails details) {
+    if (details.delta.dy > 0) {
+      _panelDismissDragDistance += details.delta.dy;
+    }
+  }
+
+  void _endPanelDismissDrag(DragEndDetails details, VoidCallback dismiss) {
+    final shouldDismiss = _panelDismissDragDistance >= 56 ||
+        details.velocity.pixelsPerSecond.dy >= 650;
+    _panelDismissDragDistance = 0;
+    if (shouldDismiss) dismiss();
+  }
+
   void _closeQueuePanel() {
     if (!mounted || !_queuePanelOpen) return;
     setState(() => _queuePanelOpen = false);
@@ -1533,13 +1551,24 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Center(
-                          child: Container(
-                            width: 38,
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.34),
-                              borderRadius: BorderRadius.circular(99),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onVerticalDragStart: (_) => _startPanelDismissDrag(),
+                          onVerticalDragUpdate: _updatePanelDismissDrag,
+                          onVerticalDragEnd: (details) =>
+                              _endPanelDismissDrag(details, _closeQueuePanel),
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 36,
+                            child: Center(
+                              child: Container(
+                                width: 38,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.34),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -3221,13 +3250,24 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Center(
-                            child: Container(
-                              width: 38,
-                              height: 4,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.34),
-                                borderRadius: BorderRadius.circular(99),
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onVerticalDragStart: (_) => _startPanelDismissDrag(),
+                            onVerticalDragUpdate: _updatePanelDismissDrag,
+                            onVerticalDragEnd: (details) =>
+                                _endPanelDismissDrag(details, _closeAudioOutputPanel),
+                            child: SizedBox(
+                              width: double.infinity,
+                              height: 36,
+                              child: Center(
+                                child: Container(
+                                  width: 38,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.34),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
