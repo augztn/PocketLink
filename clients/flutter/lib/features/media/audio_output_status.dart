@@ -89,6 +89,57 @@ class AudioOutputStatus {
   final int? androidApi;
   final List<AudioOutputDevice> outputDevices;
 
+  static Future<bool> startCastDiscovery() async {
+    try {
+      return await _channel.invokeMethod<bool>('startCastDiscovery') ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  static Future<List<CastOutputDevice>> readCastDevices() async {
+    try {
+      final raw = await _channel.invokeListMethod<Object?>('getCastDevices');
+      return raw
+              ?.whereType<Map>()
+              .map((item) => CastOutputDevice.fromMap(
+                    Map<String, dynamic>.from(item),
+                  ))
+              .toList(growable: false) ??
+          const <CastOutputDevice>[];
+    } on PlatformException {
+      return const <CastOutputDevice>[];
+    } on MissingPluginException {
+      return const <CastOutputDevice>[];
+    }
+  }
+
+  static Future<bool> selectCastDevice(String id) async {
+    try {
+      return await _channel.invokeMethod<bool>(
+            'selectCastDevice',
+            {'id': id},
+          ) ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  static Future<void> stopCastDiscovery() async {
+    try {
+      await _channel.invokeMethod<bool>('stopCastDiscovery');
+    } on PlatformException {
+      // Discovery is optional; closing the picker must remain safe.
+    } on MissingPluginException {
+      // Cast support is Android-only.
+    }
+  }
+
   static Future<bool> openSystemMediaOutputPicker() async {
     try {
       return await _channel.invokeMethod<bool>('openSystemMediaOutputPicker') ?? false;
@@ -376,6 +427,29 @@ class AudioOutputModeResult {
       );
 }
 
+
+/// A Google Cast route discovered by Android's Cast framework.
+class CastOutputDevice {
+  const CastOutputDevice({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.selected,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final bool selected;
+
+  factory CastOutputDevice.fromMap(Map<String, dynamic> map) =>
+      CastOutputDevice(
+        id: map['id'] as String? ?? '',
+        name: map['name'] as String? ?? 'Cast device',
+        description: map['description'] as String? ?? '',
+        selected: map['selected'] == true,
+      );
+}
 
 /// An Android-reported audio sink. The active flag is based on Android's
 /// media-route prediction and is not proof of the physical DAC signal path.
