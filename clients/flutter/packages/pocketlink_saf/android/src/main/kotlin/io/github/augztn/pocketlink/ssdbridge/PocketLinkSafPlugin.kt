@@ -369,6 +369,19 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 result.success(true)
             }
             "getAudioOutputStatus" -> result.success(audioOutputMonitor?.snapshot() ?: mapOf("connected" to false, "androidApi" to Build.VERSION.SDK_INT))
+            "openSystemMediaOutputPicker" -> {
+                val current = activity
+                if (current == null) {
+                    result.error("NO_ACTIVITY", "The Android media output picker is unavailable without an active screen.", null)
+                    return
+                }
+                try {
+                    current.startActivity(Intent(Settings.Panel.ACTION_MEDIA_OUTPUT))
+                    result.success(true)
+                } catch (failure: Exception) {
+                    result.error("MEDIA_OUTPUT_PICKER_FAILED", failure.message ?: "Android could not open its media output picker.", null)
+                }
+            }
             "getPacOutputStatus" -> {
                 val session = pacSession
                 result.success(
