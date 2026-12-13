@@ -203,7 +203,9 @@ internal class UsbAudioOutputMonitor(
         AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired headphones"
         in BLUETOOTH_TYPES -> "Bluetooth audio"
         AudioDeviceInfo.TYPE_HDMI, AudioDeviceInfo.TYPE_HDMI_ARC -> "HDMI audio"
-        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Built-in speaker"
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Phone speaker"
+        AudioDeviceInfo.TYPE_REMOTE_SUBMIX -> "Cast"
+        AudioDeviceInfo.TYPE_REMOTE_SUBMIX -> "Cast output"
         else -> "Audio output"
     }
 
