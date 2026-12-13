@@ -105,7 +105,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   int _listeningPicksGeneration = 0;
   int _recentlyPlayedGeneration = 0;
   List<DiscoverTrack> _discoverQueueTracks = const [];
-  final Set<String> _discoverQueueSeenIds = <String>{};
   int _discoverQueueCursor = 0;
   int _discoverQueueSession = 0;
   bool _discoverQueueCanRadio = false;
@@ -1106,9 +1105,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     );
     final session = player.beginQueueSelection(pendingItem: pendingItem);
     _discoverQueueTracks = List<DiscoverTrack>.of(queueTracks);
-    _discoverQueueSeenIds
-      ..clear()
-      ..addAll(queueTracks.map((item) => item.videoId));
     _discoverQueueCursor = (startIndex + 2).clamp(0, queueTracks.length).toInt();
     _discoverQueueSession = session;
     _discoverQueueCanRadio = queueOverride == null;
@@ -1367,9 +1363,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               existing: _discoverQueueTracks,
               seedArtist: seed.artist,
               limit: 30,
-            );
-            _discoverQueueSeenIds.addAll(
-              fresh.map((candidate) => candidate.videoId),
             );
             if (fresh.isEmpty) {
               _discoverQueueCanRadio = false;
