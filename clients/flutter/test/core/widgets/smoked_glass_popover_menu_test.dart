@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pocketlink_client/core/widgets/glass_primitives.dart';
 import 'package:pocketlink_client/core/widgets/smoked_glass_popover_menu.dart';
 
 void main() {
@@ -77,6 +78,7 @@ void main() {
 
     expect(find.text('Rename'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
+    expect(find.byType(GlassSurface), findsOneWidget);
     final menuCard = find.ancestor(
       of: find.text('Rename'),
       matching: find.byType(ConstrainedBox),
