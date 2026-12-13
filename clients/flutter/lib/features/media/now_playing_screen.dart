@@ -321,6 +321,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     // This keeps the morph from showing its dark fallback while the ambient
     // texture is still being prepared.
     final cachedPalette = _artworkPaletteCache[trackKey];
+    final staleMesh = _artworkMeshImage;
     setState(() {
       _artwork = bytes;
       _artworkKey = trackKey;
@@ -328,41 +329,47 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       _artworkMeshImage = null;
       _artworkMeshKey = null;
     });
+    _disposeArtworkMeshAfterFrame(staleMesh);
     widget.onArtworkChanged?.call(bytes);
     widget.onPaletteChanged?.call(cachedPalette);
 
-    // Palette and mesh extraction are independent; let them run concurrently
-    // so the colour field can appear without waiting for the blurred texture.
-    final paletteFuture = _extractArtworkPalette(bytes, trackKey);
-    final meshPixelsFuture = _loadArtworkMeshPixels(bytes, trackKey);
-    final palette = await paletteFuture;
-    if (!mounted || request != _artworkRequest) return;
-    if (palette != null && palette != _artworkPalette) {
-      setState(() => _artworkPalette = palette);
-      widget.onPaletteChanged?.call(palette);
-    }
-
-    final meshPixels = await meshPixelsFuture;
-    if (!mounted || request != _artworkRequest) return;
-    ui.Image? meshImage;
-    if (meshPixels != null) {
-      try {
-        meshImage = await NowPlayingArtworkMesh.decode(meshPixels);
-      } catch (_) {
-        // A failed ambient texture must not discard the already-published cover.
+    // Palette publication and mesh decoding are independent. Publish each
+    // as soon as it is ready instead of making the texture wait for palette
+    // extraction to finish.
+    final paletteFuture = () async {
+      final palette = await _extractArtworkPalette(bytes, trackKey);
+      if (!mounted || request != _artworkRequest) return;
+      if (palette != null && palette != _artworkPalette) {
+        setState(() => _artworkPalette = palette);
+        widget.onPaletteChanged?.call(palette);
       }
-    }
-    if (!mounted || request != _artworkRequest) {
-      meshImage?.dispose();
-      return;
-    }
+    }();
 
-    final staleMesh = _artworkMeshImage;
-    setState(() {
-      _artworkMeshImage = meshImage;
-      _artworkMeshKey = trackKey;
-    });
-    _disposeArtworkMeshAfterFrame(staleMesh);
+    final meshFuture = () async {
+      final meshPixels = await _loadArtworkMeshPixels(bytes, trackKey);
+      if (!mounted || request != _artworkRequest) return;
+      ui.Image? meshImage;
+      if (meshPixels != null) {
+        try {
+          meshImage = await NowPlayingArtworkMesh.decode(meshPixels);
+        } catch (_) {
+          // A failed ambient texture must not discard the already-published cover.
+        }
+      }
+      if (!mounted || request != _artworkRequest) {
+        meshImage?.dispose();
+        return;
+      }
+
+      final replacedMesh = _artworkMeshImage;
+      setState(() {
+        _artworkMeshImage = meshImage;
+        _artworkMeshKey = trackKey;
+      });
+      _disposeArtworkMeshAfterFrame(replacedMesh);
+    }();
+
+    await Future.wait([paletteFuture, meshFuture]);
   }
 
   void _disposeArtworkMeshAfterFrame(ui.Image? image) {
