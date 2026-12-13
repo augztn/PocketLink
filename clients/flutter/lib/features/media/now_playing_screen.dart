@@ -212,6 +212,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   }
 
   String _friendlyOutputLabel(AudioOutputStatus? status) {
+    if (status?.castConnected == true) {
+      final name = status?.castDeviceName;
+      return name == null || name.isEmpty ? 'Cast connected' : 'Cast connected · $name';
+    }
     if (status?.connected == true) {
       final name = status!.deviceName?.trim();
       final route = status.route?.toLowerCase() ?? '';
@@ -225,7 +229,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         return hasName ? name : 'Headphones';
       }
       if (route.contains('speaker') || route.contains('built-in')) {
-        return 'Phone speaker';
+        return 'This phone';
       }
       if (hasName) return name;
     }
@@ -2795,7 +2799,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   Widget _outputDeviceTile(AudioOutputDevice device) {
     final route = device.route.toLowerCase();
-    final icon = route.contains('bluetooth')
+    final icon = device.name == 'This phone'
+        ? Icons.smartphone_rounded
+        : route.contains('bluetooth')
         ? Icons.bluetooth_audio_rounded
         : device.isUsb || route.contains('usb')
             ? Icons.usb_rounded
