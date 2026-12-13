@@ -1257,6 +1257,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         path: local.path,
         volume: local.volume == 'internal' ? null : local.volume,
         size: local.size,
+        isDiscover: true,
         artist: track.artist,
         artworkUrl: track.thumbnailUrl,
         lyricsVideoId: track.videoId,
@@ -1297,7 +1298,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         (selectedIndex + 1 < tracks.length ? 1 : 0);
     final immediate = order.take(immediateCount).toList(growable: false);
     final immediateItems = await Future.wait(immediate.map(resolveAt));
-    if (!_canContinueQueueResolution(resolverGeneration, session, player)) return;
+    if (!_canContinueQueueResolution(resolverGeneration, session, player)) {
+      _discoverQueueFilling = false;
+      return;
+    }
     for (var offset = 0; offset < immediate.length; offset++) {
       final item = immediateItems[offset];
       if (item == null ||
@@ -1357,7 +1361,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           final seed = _discoverQueueTracks.last;
           try {
             final related = await _service.radio(seed, limit: 30);
-            if (!mounted || session != player.queueSession) return;
+            if (!mounted || !_appResumed || session != player.queueSession) return;
             final fresh = related.where((candidate) =>
                 candidate.videoId.isNotEmpty &&
                 _discoverQueueSeenIds.add(candidate.videoId)).toList(growable: false);
@@ -1384,7 +1388,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         final track = _discoverQueueTracks[_discoverQueueCursor++];
         try {
           final item = await _queueItem(track);
-          if (!mounted || session != player.queueSession) return;
+          if (!mounted || !_appResumed || session != player.queueSession) return;
           await player.enqueue(item, expectedSession: session);
           AppLogger.event('discover.queue_track_appended',
             category: 'media', component: 'discover_screen',
