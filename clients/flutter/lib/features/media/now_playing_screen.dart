@@ -210,6 +210,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       final name = status!.deviceName?.trim();
       final route = status.route?.toLowerCase() ?? '';
       final hasName = name != null && name.isNotEmpty;
+      if (route.contains('cast')) return hasName ? 'Cast · $name' : 'Cast';
       if (status.isUsbDac) return hasName ? 'USB Audio · $name' : 'USB Audio';
       if (route.contains('bluetooth')) {
         return hasName ? 'Bluetooth · $name' : 'Bluetooth audio';
