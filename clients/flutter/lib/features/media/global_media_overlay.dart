@@ -456,14 +456,11 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
           final miniPlayerAvailable = _shouldShowMiniPlayer() &&
               !drawerOpen &&
               !PocketLinkNavigation.quickShortcutsOpen.value;
-          final audioOutputSettingsOnTop =
-              observer.currentPageRoute?.settings.name ==
-                  PocketLinkRouteNames.audioOutputSettings;
           final shouldRenderMiniPlayer = miniPlayerAvailable &&
               (observer.hasDashboardInStack || standaloneDiscover) &&
               !observer.hasImmersiveRouteInStack &&
               !observer.isModalRouteOnTop &&
-              !audioOutputSettingsOnTop;
+              !PocketLinkNavigation.miniPlayerSuppressed.value;
           final showPersistentDock =
               observer.shouldShowPersistentChrome &&
               !PocketLinkNavigation.dashboardDockSuppressed.value;
