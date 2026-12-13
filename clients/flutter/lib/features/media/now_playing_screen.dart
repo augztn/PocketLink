@@ -1904,6 +1904,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     if (route.contains('cast') || device.contains('cast')) {
       return Icons.cast_rounded;
     }
+    if (route.contains('speaker') ||
+        route.contains('built-in') ||
+        device.contains('this phone')) {
+      return Icons.smartphone_rounded;
+    }
     if (status?.isUsbDac == true ||
         route.contains('usb') ||
         device.contains('usb')) {
