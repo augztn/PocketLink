@@ -1,6 +1,8 @@
 package io.github.augztn.pocketlink.ssdbridge
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -21,6 +23,7 @@ import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.CastStateListener
 import java.io.File
 import androidx.core.content.ContextCompat
+import androidx.core.app.ActivityCompat
 import androidx.documentfile.provider.DocumentFile
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -30,7 +33,8 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 
 class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandler,
-    PluginRegistry.ActivityResultListener {
+    PluginRegistry.ActivityResultListener,
+    PluginRegistry.RequestPermissionsResultListener {
     private lateinit var channel: MethodChannel
     private lateinit var mediaChannel: MethodChannel
     private lateinit var context: Context
@@ -47,6 +51,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     private var castCallback: MediaRouter.Callback? = null
     private var castContext: CastContext? = null
     private var castStateListener: CastStateListener? = null
+    private var pendingCastDiscoveryResult: MethodChannel.Result? = null
     private var pacSession: PacPlaybackSession? = null
     private var pacSessionId: Long = 0L
     private var volumeReceiverRegistered = false
@@ -1063,6 +1068,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         activity = binding.activity
         this.binding = binding
         binding.addActivityResultListener(this)
+        binding.addRequestPermissionsResultListener(this)
     }
 
     override fun onDetachedFromActivityForConfigChanges() = detachActivity()
@@ -1070,6 +1076,9 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     override fun onDetachedFromActivity() = detachActivity()
     private fun detachActivity() {
         binding?.removeActivityResultListener(this)
+        binding?.removeRequestPermissionsResultListener(this)
+        pendingCastDiscoveryResult?.error("CAST_PERMISSION_CANCELLED", "Cast discovery was cancelled because the permission request ended.", null)
+        pendingCastDiscoveryResult = null
         if (pendingAiResult != null) {
             pendingAiResult?.success(null)
             clearPendingAi()
@@ -1080,6 +1089,27 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         }
         binding = null
         activity = null
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ): Boolean {
+        if (requestCode != REQUEST_CAST_LOCAL_NETWORK_PERMISSION) return false
+        val callback = pendingCastDiscoveryResult
+        pendingCastDiscoveryResult = null
+        if (callback == null) return true
+        if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+            startCastDiscovery(callback)
+        } else {
+            callback.error(
+                "CAST_PERMISSION_DENIED",
+                "Allow local network access to discover nearby Google Cast devices.",
+                null
+            )
+        }
+        return true
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
@@ -1221,6 +1251,27 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     }
 
     private fun startCastDiscovery(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT >= 37 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) !=
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            val current = activity
+            if (current == null) {
+                result.error("NO_ACTIVITY", "Cast discovery needs an active app screen.", null)
+                return
+            }
+            if (pendingCastDiscoveryResult != null) {
+                result.error("CAST_PERMISSION_PENDING", "A Cast permission request is already in progress.", null)
+                return
+            }
+            pendingCastDiscoveryResult = result
+            ActivityCompat.requestPermissions(
+                current,
+                arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK),
+                REQUEST_CAST_LOCAL_NETWORK_PERMISSION
+            )
+            return
+        }
         try {
             val activeCastContext = CastContext.getSharedInstance(context)
             castContext = activeCastContext
@@ -1404,6 +1455,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
 
     companion object {
         private const val REQUEST_TREE = 8764
+        private const val REQUEST_CAST_LOCAL_NETWORK_PERMISSION = 8417
         private const val REQUEST_AI_IMPORT = 8765
         private const val REQUEST_AI_EXPORT = 8766
         const val KEY_AUTO_START_ON_BOOT = "auto_start_on_boot"
