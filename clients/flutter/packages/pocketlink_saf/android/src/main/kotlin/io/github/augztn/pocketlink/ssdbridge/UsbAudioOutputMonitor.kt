@@ -101,6 +101,7 @@ internal class UsbAudioOutputMonitor(
         val outputDevices = outputs
             .filter { isUserSelectableOutput(it.type) }
             .distinctBy { "${routeLabel(it.type)}:${displayDeviceName(it).lowercase()}" }
+            .sortedBy { if (it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) 0 else 1 }
             .map { device ->
             mapOf(
                 "id" to device.id,
