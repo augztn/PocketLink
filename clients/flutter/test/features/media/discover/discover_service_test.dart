@@ -11,7 +11,7 @@ void main() {
 
   const channel = MethodChannel('pocketlink/saf');
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  test('resolve forwards quality and region while using the fixed resolver chain', () async {
+  test('resolve forwards quality, resolver profile, and region to Android', () async {
     SharedPreferences.setMockInitialValues({});
     await AppSettings.instance.reloadPreferences();
     await AppSettings.instance.setDiscoverPlaybackOptions(
@@ -24,7 +24,7 @@ void main() {
       expect(call.arguments, {
         'videoId': 'abcdefghijk',
         'quality': 'data_saver',
-        'resolverProfile': 'automatic',
+        'resolverProfile': 'player_api_first',
         'region': 'JP',
       });
       return {
