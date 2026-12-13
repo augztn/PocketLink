@@ -70,9 +70,9 @@ class DiscoverPlaybackOptionsTest {
     }
 
     @Test
-    fun resolverOrderHonorsExplicitProfilesAndUsesNewPipeForAutomatic() {
+    fun resolverOrderUsesMeasuredFastPathForAutomaticAndHonorsExplicitProfiles() {
         assertEquals(
-            listOf("NEWPIPE", "INNERTUBEX", "PLAYER_API"),
+            listOf("INNERTUBEX", "NEWPIPE", "PLAYER_API"),
             DiscoverPlaybackOptions.resolverOrder("automatic", null)
         )
         assertEquals(
@@ -84,7 +84,7 @@ class DiscoverPlaybackOptionsTest {
             DiscoverPlaybackOptions.resolverOrder("player_api_first", "INNERTUBEX")
         )
         assertEquals(
-            listOf("NEWPIPE", "INNERTUBEX", "PLAYER_API"),
+            listOf("INNERTUBEX", "NEWPIPE", "PLAYER_API"),
             DiscoverPlaybackOptions.resolverOrder("unknown", "NEWPIPE")
         )
     }
