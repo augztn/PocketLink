@@ -34,6 +34,13 @@ Codec support means the source implementation exists; it does not imply every co
 - Flutter routes play, pause, seek, stop, track changes and media-session controls through the PAC adapter.
 - MPV remains the queue/position shadow and automatic fallback. A PAC failure restores MPV output at the current position.
 
+### Now Playing output switcher and pipeline inspector
+
+- The Now Playing output sheet uses the shared GlassTheme/GlassSurface material and lists Android-reported output sinks with the active media-route prediction. Device hot-plug and route updates arrive through the existing AudioDeviceCallback stream.
+- Device rows and the Cast row open Android's native media-output panel. Android remains the authority for Bluetooth and Cast route transfer; the app does not claim to force a route or report a route as active until Android reports it.
+- The sheet includes the live system media-volume control, an Audio Pipeline drill-down, and a link to the full Audio Lab settings screen. Audio Lab retains output-driver selection, Android USB mixer profiles, USB descriptor details, playback rate, engine diagnostics and refresh controls.
+- The Audio Pipeline inspector groups track/source metadata, decoder, resampler, DSP and output-device telemetry. Fields not exposed by the active renderer are explicitly shown as unavailable rather than inferred. Bit-exact delivery and physical DAC output are never claimed from capability metadata alone.
+- Google Cast availability depends on Android's system media-routing implementation and installed Cast services. The Cast row opens the system picker; it is not a bundled Google Cast SDK receiver/session implementation.
 ### Now Playing output diagnostics
 
 - The Now Playing morph interpolates the cover from the measured mini-player thumbnail rectangle to the full-width hero rectangle; the title marquee and horizontal track-swipe pager remain idle until the player is fully expanded. Discover hero artwork now fades to exact black at its bottom edge, and hero pages are not scaled during horizontal paging (which previously exposed the dark PageView viewport as a vertical seam).
