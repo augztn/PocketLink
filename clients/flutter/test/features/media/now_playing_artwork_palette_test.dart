@@ -93,6 +93,55 @@ void main() {
     expect(palette!.first, const Color(0xFFFF0000));
   });
 
+  test('dominant artwork colour wins over a small saturated accent', () async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, 48, 48),
+      Paint()..color = const Color(0xFF8A2635),
+    );
+    // This vivid green patch is intentionally much smaller than the cover.
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, 8, 8),
+      Paint()..color = const Color(0xFF00FF55),
+    );
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(48, 48);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    picture.dispose();
+
+    final palette = await NowPlayingArtworkPalette.extract(
+      data!.buffer.asUint8List(),
+    );
+
+    expect(palette, hasLength(3));
+    expect(palette!.first.red, greaterThan(palette.first.green));
+    expect(palette.first.red, greaterThan(palette.first.blue));
+  });
+
+  test('genuinely green-dominant artwork retains a green palette', () async {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.drawRect(
+      const Rect.fromLTWH(0, 0, 48, 48),
+      Paint()..color = const Color(0xFF168A55),
+    );
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(48, 48);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    picture.dispose();
+
+    final palette = await NowPlayingArtworkPalette.extract(
+      data!.buffer.asUint8List(),
+    );
+
+    expect(palette, hasLength(3));
+    expect(palette!.first.green, greaterThan(palette.first.red));
+    expect(palette.first.green, greaterThan(palette.first.blue));
+  });
+
   test('invalid artwork returns no palette', () async {
     expect(
       await NowPlayingArtworkPalette.extract(Uint8List.fromList([1, 2, 3])),
