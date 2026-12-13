@@ -15,6 +15,9 @@ import android.os.storage.StorageManager
 import android.os.storage.StorageVolume
 import android.provider.Settings
 import android.provider.DocumentsContract
+import androidx.mediarouter.media.MediaRouter
+import androidx.mediarouter.media.MediaRouteSelector
+import com.google.android.gms.cast.framework.CastContext
 import java.io.File
 import androidx.core.content.ContextCompat
 import androidx.documentfile.provider.DocumentFile
@@ -38,6 +41,9 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     private var pendingAiResult: MethodChannel.Result? = null
     private var originalVideoBrightness: Float? = null
     private var audioOutputMonitor: UsbAudioOutputMonitor? = null
+    private var castRouter: MediaRouter? = null
+    private var castSelector: MediaRouteSelector? = null
+    private var castCallback: MediaRouter.Callback? = null
     private var pacSession: PacPlaybackSession? = null
     private var pacSessionId: Long = 0L
     private var volumeReceiverRegistered = false
@@ -369,32 +375,31 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 result.success(true)
             }
             "getAudioOutputStatus" -> result.success(audioOutputMonitor?.snapshot() ?: mapOf("connected" to false, "androidApi" to Build.VERSION.SDK_INT))
+            "startCastDiscovery" -> startCastDiscovery(result)
+            "getCastDevices" -> result.success(castDevices())
+            "selectCastDevice" -> selectCastDevice(call.argument<String>("id"), result)
+            "stopCastDiscovery" -> {
+                stopCastDiscovery()
+                result.success(true)
+            }
             "openSystemMediaOutputPicker" -> {
                 val current = activity
                 if (current == null) {
                     result.error("NO_ACTIVITY", "The Android media output picker is unavailable without an active screen.", null)
                     return
                 }
-                val candidates = listOf(
-                    Intent("com.android.systemui.action.LAUNCH_SYSTEM_MEDIA_OUTPUT_DIALOG"),
-                    Intent(Settings.Panel.ACTION_VOLUME),
-                    Intent(Settings.ACTION_BLUETOOTH_SETTINGS)
-                )
-                var lastFailure: Exception? = null
-                for (candidate in candidates) {
-                    try {
-                        current.startActivity(candidate)
-                        result.success(true)
-                        return
-                    } catch (failure: Exception) {
-                        lastFailure = failure
-                    }
+                try {
+                    current.startActivity(
+                        Intent("com.android.systemui.action.LAUNCH_SYSTEM_MEDIA_OUTPUT_DIALOG")
+                    )
+                    result.success(true)
+                } catch (failure: Exception) {
+                    result.error(
+                        "MEDIA_OUTPUT_PICKER_UNAVAILABLE",
+                        failure.message ?: "This Android build does not expose the media output switcher.",
+                        null
+                    )
                 }
-                result.error(
-                    "MEDIA_OUTPUT_PICKER_UNAVAILABLE",
-                    lastFailure?.message ?: "This Android build does not expose media output settings.",
-                    null
-                )
             }
             "getPacOutputStatus" -> {
                 val session = pacSession
@@ -1212,6 +1217,77 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         }
     }
 
+    private fun startCastDiscovery(result: MethodChannel.Result) {
+        try {
+            val castContext = CastContext.getSharedInstance(context)
+            val router = MediaRouter.getInstance(context)
+            val selector = castContext.mergedSelector
+            val callback = castCallback ?: object : MediaRouter.Callback() {
+                override fun onRouteAdded(router: MediaRouter, route: MediaRouter.RouteInfo) = Unit
+                override fun onRouteChanged(router: MediaRouter, route: MediaRouter.RouteInfo) = Unit
+                override fun onRouteRemoved(router: MediaRouter, route: MediaRouter.RouteInfo) = Unit
+            }.also { castCallback = it }
+            castRouter = router
+            castSelector = selector
+            router.addCallback(
+                selector,
+                callback,
+                MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY
+            )
+            result.success(castDevices())
+        } catch (error: Exception) {
+            result.error(
+                "CAST_UNAVAILABLE",
+                error.message ?: "Google Cast discovery is unavailable on this device.",
+                null
+            )
+        }
+    }
+
+    private fun castDevices(): List<Map<String, Any?>> {
+        val router = castRouter ?: return emptyList()
+        val selector = castSelector ?: return emptyList()
+        return router.routes
+            .filter { it.isEnabled && it.matchesSelector(selector) }
+            .distinctBy { it.id }
+            .map { route ->
+                mapOf(
+                    "id" to route.id,
+                    "name" to route.name.toString(),
+                    "description" to (route.description?.toString() ?: ""),
+                    "selected" to route.isSelected
+                )
+            }
+    }
+
+    private fun selectCastDevice(id: String?, result: MethodChannel.Result) {
+        val router = castRouter
+        val selector = castSelector
+        if (id.isNullOrBlank() || router == null || selector == null) {
+            result.error("CAST_DEVICE_UNAVAILABLE", "The selected Cast device is no longer available.", null)
+            return
+        }
+        val route = router.routes.firstOrNull {
+            it.id == id && it.isEnabled && it.matchesSelector(selector)
+        }
+        if (route == null) {
+            result.error("CAST_DEVICE_UNAVAILABLE", "The selected Cast device is no longer available.", null)
+            return
+        }
+        route.select()
+        result.success(true)
+    }
+
+    private fun stopCastDiscovery() {
+        val router = castRouter
+        val callback = castCallback
+        if (router != null && callback != null) {
+            runCatching { router.removeCallback(callback) }
+        }
+        castRouter = null
+        castSelector = null
+    }
+
     private fun stopPacSession() {
         val previous = pacSession
         pacSession = null
@@ -1237,6 +1313,8 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         )
         MediaPlaybackBridge.commandHandler = null
         runCatching { stopPacSession() }
+        stopCastDiscovery()
+        castCallback = null
         audioOutputMonitor?.close()
         audioOutputMonitor = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
