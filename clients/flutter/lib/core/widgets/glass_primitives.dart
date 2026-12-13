@@ -149,17 +149,20 @@ class GlassSheet extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(20),
     this.enableBlur = true,
+    this.fillOpacity,
     super.key,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final bool enableBlur;
+  final double? fillOpacity;
 
   @override
   Widget build(BuildContext context) => GlassSurface(
     tier: GlassTier.elevated,
     enableBlur: enableBlur,
+    fillOpacity: fillOpacity,
     radius: const BorderRadius.vertical(top: Radius.circular(28)),
     child: Padding(padding: padding, child: child),
   );
@@ -170,11 +173,13 @@ class GlassDialog extends StatelessWidget {
   const GlassDialog({
     required this.child,
     this.padding = const EdgeInsets.all(20),
+    this.fillOpacity,
     super.key,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
+  final double? fillOpacity;
 
   @override
   Widget build(BuildContext context) => Dialog(
@@ -184,6 +189,7 @@ class GlassDialog extends StatelessWidget {
     insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
     child: GlassSurface(
       tier: GlassTier.elevated,
+      fillOpacity: fillOpacity,
       child: Padding(padding: padding, child: child),
     ),
   );
