@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'glass_primitives.dart';
+import '../navigation/pocketlink_navigation.dart';
 import '../theme/glass_theme.dart';
 
 class SmokedGlassPopoverMenuItem<T> {
@@ -92,7 +93,12 @@ class SmokedGlassPopoverMenu<T> extends StatelessWidget {
     // Some transient/overlay hosts can build this trigger outside a
     // Navigator. Treat that as an unavailable menu instead of throwing from
     // Navigator.of's non-null assertion.
-    final navigator = Navigator.maybeOf(context, rootNavigator: true);
+    // GlobalMediaOverlay renders Now Playing as a sibling of the app's
+    // Navigator, so that screen has no Navigator ancestor in its context.
+    // Prefer the nearest root Navigator for normal routes, then fall back to
+    // the app's registered root key for app-level overlay content.
+    final navigator = Navigator.maybeOf(context, rootNavigator: true) ??
+        PocketLinkNavigation.navigatorKey.currentState;
     if (navigator == null || !navigator.mounted) return;
 
     onOpenChanged?.call(true);
