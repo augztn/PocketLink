@@ -394,3 +394,20 @@ cover throughout intermediate frames. The global morph clip and one 340ms
 controller remain the only transition surfaces. Physical-device recordings are
 still required to verify frame-perfect open/close handoff and absence of a
 one-frame gap.
+
+
+## Unified mini-player content during the Now Playing morph
+
+The mini-player is reparented into the global morph clip while Now Playing expands.
+During that interval, render only its title and transport controls: disable the
+mini-player's own SmokedGlassSurface and omit its thumbnail widget and its layout
+slot. The shared morph card remains the only visible surface and the moving artwork
+layer remains the sole owner of the cover image. Fade the mini-player content out
+with the existing morph-progress opacity; do not add a second card, blur layer, or
+independent animation controller.
+
+The docked mini-player keeps its normal smoked-glass surface and 42dp artwork.
+The surface and artwork switches are transition-only options passed by
+GlobalMediaOverlay; their defaults preserve ordinary mini-player rendering.
+
+Credits: augztn (developer) and nightx24 (ideas and concept).

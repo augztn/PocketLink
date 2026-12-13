@@ -18,6 +18,9 @@ void main() {
     bool canSkip = true,
     bool visible = true,
     double opacity = 1.0,
+    bool surfaceEnabled = true,
+    bool showArtwork = true,
+    Key? artworkKey,
     Key? surfaceKey,
     VoidCallback? onOpen,
     VoidCallback? onDismiss,
@@ -38,6 +41,9 @@ void main() {
               opacity: opacity,
               surfaceIntensity: visible ? 1.0 : 0.0,
               surfaceKey: surfaceKey,
+              surfaceEnabled: surfaceEnabled,
+              showArtwork: showArtwork,
+              artworkKey: artworkKey,
               reduceMotion: true,
               isPlaying: isPlaying,
               canSkipPrevious: canSkip,
@@ -73,6 +79,23 @@ void main() {
     );
     expect(glass.radius, BorderRadius.circular(22));
     expect(glass.fillOpacity, 0.68);
+  });
+
+  testWidgets('morph controls render directly on the shared surface without a nested capsule or artwork gap', (tester) async {
+    const artworkKey = ValueKey('mini-player-artwork');
+    await pumpMiniPlayer(
+      tester,
+      surfaceEnabled: false,
+      showArtwork: false,
+      artworkKey: artworkKey,
+    );
+
+    expect(find.byType(SmokedGlassSurface), findsNothing);
+    expect(find.byKey(artworkKey), findsNothing);
+    expect(find.text('A long song title.mp3'), findsOneWidget);
+    expect(find.text('Anirudh Ravichander'), findsOneWidget);
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(find.byTooltip('Next track'), findsOneWidget);
   });
 
   testWidgets('transition opacity fades the real mini-player without removing controls', (tester) async {

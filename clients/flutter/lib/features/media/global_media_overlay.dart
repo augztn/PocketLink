@@ -493,6 +493,8 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
                       surfaceIntensity: 1.0,
                       opacity: 1.0,
                       enableSurfaceBlur: false,
+                      surfaceEnabled: false,
+                      showArtwork: false,
                       artworkOpacity: 0,
                       onOpen: _openNowPlaying,
                       onDismiss: player.dismissMiniPlayer,
@@ -1113,6 +1115,8 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
     required this.surfaceIntensity,
     required this.opacity,
     this.enableSurfaceBlur = true,
+    this.surfaceEnabled = true,
+    this.showArtwork = true,
     this.artworkOpacity = 1.0,
     required this.onOpen,
     required this.onDismiss,
@@ -1130,6 +1134,8 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
   final double surfaceIntensity;
   final double opacity;
   final bool enableSurfaceBlur;
+  final bool surfaceEnabled;
+  final bool showArtwork;
   final double artworkOpacity;
   final VoidCallback onOpen;
   final VoidCallback onDismiss;
@@ -1176,6 +1182,8 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
               compact: compact,
               surfaceIntensity: surfaceIntensity,
               enableSurfaceBlur: enableSurfaceBlur,
+              surfaceEnabled: surfaceEnabled,
+              showArtwork: showArtwork,
               artworkOpacity: artworkOpacity,
               artworkBytes: artwork,
               artworkKey: PocketLinkNavigation.miniArtworkKey,

@@ -31,6 +31,8 @@ class GlobalMiniPlayerBar extends StatelessWidget {
     this.surfaceIntensity = 1.0,
     this.opacity = 1.0,
     this.enableSurfaceBlur = true,
+    this.surfaceEnabled = true,
+    this.showArtwork = true,
     this.artworkOpacity = 1.0,
     this.artworkBytes,
     this.artworkKey,
@@ -62,6 +64,8 @@ class GlobalMiniPlayerBar extends StatelessWidget {
   final double surfaceIntensity;
   final double opacity;
   final bool enableSurfaceBlur;
+  final bool surfaceEnabled;
+  final bool showArtwork;
   final double artworkOpacity;
   final Uint8List? artworkBytes;
   final Key? artworkKey;
@@ -114,6 +118,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
               intensity: surfaceIntensity,
               fillOpacity: 0.68,
               enableBlur: enableSurfaceBlur,
+              enabled: surfaceEnabled,
               child: _MiniPlayerGestureSurface(
               onTap: onOpen,
               onDismiss: onDismiss,
@@ -136,26 +141,28 @@ class GlobalMiniPlayerBar extends StatelessWidget {
                         child: Row(
                           children: [
                             const SizedBox(width: 10),
+                            if (showArtwork) ...[
                             Container(
-                              key: artworkKey,
-                              width: 42,
-                              height: 42,
-                              clipBehavior: Clip.antiAlias,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Opacity(
-                                opacity: artworkOpacity.clamp(0.0, 1.0).toDouble(),
-                                child: TrackArtworkView(
-                                  bytes: artworkBytes,
-                                  artworkUrl: item.artworkUrl,
-                                  fallbackColors: artworkPalette,
-                                  fallbackIconSize: 19,
-                                  borderRadius: BorderRadius.circular(14),
+                                key: artworkKey,
+                                width: 42,
+                                height: 42,
+                                clipBehavior: Clip.antiAlias,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Opacity(
+                                  opacity: artworkOpacity.clamp(0.0, 1.0).toDouble(),
+                                  child: TrackArtworkView(
+                                    bytes: artworkBytes,
+                                    artworkUrl: item.artworkUrl,
+                                    fallbackColors: artworkPalette,
+                                    fallbackIconSize: 19,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
+                              const SizedBox(width: 8),
+                            ],
                             Expanded(
                               child: AnimatedSwitcher(
                                 duration: const Duration(milliseconds: 260),

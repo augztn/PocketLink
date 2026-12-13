@@ -49,6 +49,7 @@ class SmokedGlassSurface extends StatelessWidget {
     this.fillOpacity = 0.66,
     this.enableBlur = true,
     this.expandProgress = 1.0,
+    this.enabled = true,
     super.key,
   });
 
@@ -59,9 +60,12 @@ class SmokedGlassSurface extends StatelessWidget {
   final double fillOpacity;
   final bool enableBlur;
   final double expandProgress;
+  final bool enabled;
 
   @override
-  Widget build(BuildContext context) => LiquidGlassSurface(
+  Widget build(BuildContext context) {
+    if (!enabled) return child;
+    return LiquidGlassSurface(
     child: child,
     radius: radius,
     refractive: refractive,
@@ -69,7 +73,8 @@ class SmokedGlassSurface extends StatelessWidget {
     fillOpacity: fillOpacity,
     enableBlur: enableBlur,
     expandProgress: expandProgress,
-  );
+    );
+  }
 }
 
 /// Backwards-compatible name retained for existing call sites.
