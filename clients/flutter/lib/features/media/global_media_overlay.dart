@@ -1147,10 +1147,7 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
       builder: (context, artwork, _) => StreamBuilder<bool>(
         stream: player.player.stream.playWhenReady,
         initialData: player.player.state.playback.playWhenReady,
-        builder: (context, playingSnapshot) => StreamBuilder<Duration>(
-          stream: player.player.stream.duration,
-            initialData: player.player.state.playback.duration,
-            builder: (context, durationSnapshot) => GlobalMiniPlayerBar(
+        builder: (context, playingSnapshot) => GlobalMiniPlayerBar(
               item: item,
               visible: visible,
               opacity: opacity,
@@ -1182,7 +1179,6 @@ class _GlobalMiniPlayerBar extends StatelessWidget {
               onExpandDragUpdate: onExpandDragUpdate,
               onExpandDragEnd: onExpandDragEnd,
             ),
-          ),
       ),
     );
   }
