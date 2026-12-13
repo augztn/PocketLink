@@ -1892,6 +1892,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       );
 
   IconData? _audioOutputIcon(AudioOutputStatus? status) {
+    if (status?.castConnected == true) return Icons.cast_rounded;
     final route = status?.route?.toLowerCase() ?? '';
     final device = (status?.deviceName ??
             _player.state.output.audioDevice.name)
@@ -2909,7 +2910,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Play on a Chromecast or Google Cast speaker',
+                        'Connect to a Chromecast or Google Cast speaker',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
                       ),
