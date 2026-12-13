@@ -638,13 +638,19 @@ class PersistentAudioPlayer extends ChangeNotifier {
     _pacStartingTrackKey = key;
     _pacActive = false;
     _pacIsDop = false;
+    final startupWatch = Stopwatch()..start();
+    var outputDetectionMs = 0;
+    var nativeStartMs = 0;
     try {
       var preferDop = false;
       final sourceIdentity = source.toLowerCase() + ' ' + item!.path.toLowerCase();
       if (sourceIdentity.contains('.dsf') ||
           sourceIdentity.contains('.dff') ||
           sourceIdentity.contains('.wv')) {
+        final outputWatch = Stopwatch()..start();
         final output = await AudioOutputStatus.read();
+        outputWatch.stop();
+        outputDetectionMs = outputWatch.elapsedMilliseconds;
         final profile = output?.preferredMixerProfile;
         preferDop = output?.androidApi != null &&
             output!.androidApi! >= 34 &&
@@ -655,10 +661,13 @@ class PersistentAudioPlayer extends ChangeNotifier {
             const {1, 2}.contains(profile?.channelCount);
       }
       if (sessionId != _pacSessionId) return;
+      final nativeWatch = Stopwatch()..start();
       final info = await _mediaChannel.invokeMapMethod<String, dynamic>(
         'pacStart',
         {'source': source, 'sessionId': sessionId, 'preferDop': preferDop},
       );
+      nativeWatch.stop();
+      nativeStartMs = nativeWatch.elapsedMilliseconds;
       if (sessionId != _pacSessionId) return;
       _pacActive = true;
       _pacTrackKey = key;
@@ -677,11 +686,38 @@ class PersistentAudioPlayer extends ChangeNotifier {
       _pacOutputEncodingLabel =
           info?['outputEncodingLabel'] as String? ?? '';
       _pacIsDop = info?['isDopCarrier'] == true;
+      startupWatch.stop();
+      AppLogger.event(
+        'pac.startup.completed',
+        category: 'media',
+        component: 'pac_engine',
+        fields: {
+          'duration_ms': startupWatch.elapsedMilliseconds,
+          'output_detection_ms': outputDetectionMs,
+          'native_start_ms': nativeStartMs,
+          'dop_requested': preferDop,
+          'dop_active': _pacIsDop,
+          'queue_index': _currentIndex,
+        },
+      );
       if (!player.state.playback.playing) {
         await _mediaChannel.invokeMethod<void>('pacPause');
       }
     } catch (error) {
+      startupWatch.stop();
       if (sessionId == _pacSessionId) {
+        AppLogger.warning(
+          'PAC startup failed',
+          category: 'media',
+          component: 'pac_engine',
+          fields: {
+            'duration_ms': startupWatch.elapsedMilliseconds,
+            'output_detection_ms': outputDetectionMs,
+            'native_start_ms': nativeStartMs,
+            'failure_type': error.runtimeType.toString(),
+            'queue_index': _currentIndex,
+          },
+        );
         await _fallbackPacToMpv(cause: error.toString());
       }
     } finally {
