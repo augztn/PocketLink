@@ -30,11 +30,15 @@ internal object DiscoverPlaybackOptions {
     }
 
     /**
-     * Fixed fallback order. Legacy profile values remain accepted so existing
-     * settings backups and retry cache namespaces remain compatible.
+     * Keep the automatic path on the resolver that completed sooner in the
+     * latest diagnostic sample. Explicit profiles always honor their choice.
      */
     fun resolverOrder(profile: String?, lastSuccessfulResolver: String?): List<String> =
-        listOf("INNERTUBEX", "NEWPIPE", "PLAYER_API")
+        when (normalizeResolverProfile(profile)) {
+            NEWPIPE_FIRST -> listOf("NEWPIPE", "INNERTUBEX", "PLAYER_API")
+            PLAYER_API_FIRST -> listOf("PLAYER_API", "INNERTUBEX", "NEWPIPE")
+            else -> listOf("NEWPIPE", "INNERTUBEX", "PLAYER_API")
+        }
 
     fun <T> selectAudioFormat(
         formats: List<T>,
