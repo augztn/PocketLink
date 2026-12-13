@@ -1362,9 +1362,15 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           try {
             final related = await _service.radio(seed, limit: 30);
             if (!mounted || !_appResumed || session != player.queueSession) return;
-            final fresh = related.where((candidate) =>
-                candidate.videoId.isNotEmpty &&
-                _discoverQueueSeenIds.add(candidate.videoId)).toList(growable: false);
+            final fresh = DiscoverService.filterRadioBatch(
+              related,
+              existing: _discoverQueueTracks,
+              seedArtist: seed.artist,
+              limit: 30,
+            );
+            _discoverQueueSeenIds.addAll(
+              fresh.map((candidate) => candidate.videoId),
+            );
             if (fresh.isEmpty) {
               _discoverQueueCanRadio = false;
               AppLogger.event('discover.queue_recommendations_exhausted',
