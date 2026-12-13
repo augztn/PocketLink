@@ -121,16 +121,18 @@ void main() {
     test('parses connected outputs and active route state', () {
       final status = AudioOutputStatus.fromMap({
         'outputDevices': [
-          {'id': 2, 'name': 'Phone speaker', 'route': 'Phone speaker', 'type': 2, 'active': true},
-          {'id': 8, 'name': 'USB DAC', 'route': 'USB', 'type': 11, 'isUsb': true, 'active': false},
+          {'id': 2, 'name': 'Phone speaker', 'route': 'Phone speaker', 'type': 2, 'active': true, 'routeConfirmed': true},
+          {'id': 8, 'name': 'USB DAC', 'route': 'USB', 'type': 11, 'isUsb': true, 'active': false, 'routeConfirmed': false},
         ],
       });
 
       expect(status.outputDevices, hasLength(2));
       expect(status.outputDevices.first.name, 'Phone speaker');
       expect(status.outputDevices.first.active, isTrue);
+      expect(status.outputDevices.first.routeConfirmed, isTrue);
       expect(status.outputDevices.last.isUsb, isTrue);
       expect(status.outputDevices.last.active, isFalse);
+      expect(status.outputDevices.last.routeConfirmed, isFalse);
     });
 
     test('keeps a connected USB DAC separate from the selected media route', () {
