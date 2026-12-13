@@ -503,7 +503,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     return
                 }
                 val current = activity
-                if (current == null || pendingAiResult != null) {
+                if (current == null || pendingAiResult != null || pendingDiagnosticSaveResult != null) {
                     result.error("AI_PICKER_UNAVAILABLE", "The Android file picker is unavailable.", null)
                     return
                 }
@@ -532,7 +532,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 }
                 val current = activity
                 val filename = call.argument<String>("filename").orEmpty()
-                if (current == null || pendingAiResult != null || filename.isBlank()) {
+                if (current == null || pendingAiResult != null || pendingDiagnosticSaveResult != null || filename.isBlank()) {
                     result.error("AI_EXPORT_UNAVAILABLE", "A model and available Android file picker are required.", null)
                     return
                 }
