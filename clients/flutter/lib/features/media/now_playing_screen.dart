@@ -126,6 +126,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   final GlobalKey _lyricsViewportKey = GlobalKey();
   String _configuredPlayerStyle = AppSettings.instance.nowPlayingPlayerStyle;
   bool _audioOutputPanelOpen = false;
+  bool _queuePanelOpen = false;
   bool _audioPipelineOpen = false;
   bool _castPickerOpen = false;
   bool _castPickerOpening = false;
@@ -154,6 +155,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
     if (!expanded) return false;
     if (_castPickerOpen || _audioPipelineOpen) {
       _closeAudioSubModal();
+      return true;
+    }
+    if (_queuePanelOpen) {
+      _closeQueuePanel();
       return true;
     }
 
@@ -1492,47 +1497,105 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   }
 
   Future<void> _showQueue() async {
-    final navigatorContext = _rootNavigatorContext;
-    if (navigatorContext == null) return;
-    await showModalBottomSheet<void>(
-      context: navigatorContext,
-      useRootNavigator: true,
-      backgroundColor: const Color(0xFF1C1C1E),
-      isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(context).height * 0.65,
-          child: ListView(
-            children: [
-              const ListTile(
-                title: Text('Up next', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-              ),
-              for (var index = 0; index < _persistent.queue.length; index++)
-                ListTile(
-                  leading: Icon(
-                    index == _persistent.currentIndex
-                        ? Icons.equalizer_rounded
-                        : Icons.music_note_rounded,
-                    color: index == _persistent.currentIndex ? Colors.white : Colors.white54,
+    if (!mounted || _queuePanelOpen) return;
+    setState(() => _queuePanelOpen = true);
+  }
+
+  void _closeQueuePanel() {
+    if (!mounted || !_queuePanelOpen) return;
+    setState(() => _queuePanelOpen = false);
+  }
+
+  Widget _queuePanel() {
+    if (!_queuePanelOpen) return const SizedBox.shrink();
+    final queue = _persistent.queue;
+    return Positioned.fill(
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.42),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _closeQueuePanel,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {},
+              child: SafeArea(
+                top: false,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.65,
                   ),
-                  title: Text(
-                    _persistent.queue[index].title.replaceAll('_', ' '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white),
+                  child: GlassSheet(
+                    enableBlur: true,
+                    fillOpacity: 0.48,
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 38,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.34),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Up next',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 18,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Flexible(
+                          child: ListView.builder(
+                            shrinkWrap: true,
+                            itemCount: queue.length,
+                            itemBuilder: (context, index) {
+                              final item = queue[index];
+                              final current = index == _persistent.currentIndex;
+                              return ListTile(
+                                leading: Icon(
+                                  current
+                                      ? Icons.equalizer_rounded
+                                      : Icons.music_note_rounded,
+                                  color: current ? Colors.white : Colors.white54,
+                                ),
+                                title: Text(
+                                  item.title.replaceAll('_', ' '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white),
+                                ),
+                                subtitle: Text(
+                                  item.path,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white38),
+                                ),
+                                onTap: () {
+                                  _closeQueuePanel();
+                                  _player.jump(index);
+                                },
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  subtitle: Text(
-                    _persistent.queue[index].path,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white38),
-                  ),
-                  onTap: () {
-                    Navigator.pop(context);
-                    _player.jump(index);
-                  },
                 ),
-            ],
+              ),
+            ),
           ),
         ),
       ),
@@ -4458,6 +4521,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 ),
               ),
               if (_audioOutputPanelOpen) _audioOutputPanel(),
+              if (_queuePanelOpen) _queuePanel(),
               if (_castPickerOpen) _castPickerOverlay(),
               if (_audioPipelineOpen) _audioPipelineOverlay(),
             ],
