@@ -51,6 +51,60 @@ void main() {
     expect(find.byType(BackdropFilter), findsOneWidget);
   });
 
+  testWidgets('glass surface applies the global corner radius scale', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          extensions: const [
+            GlassTheme(cornerRadiusScale: 1.2, blurEnabled: false),
+          ],
+        ),
+        home: const Scaffold(
+          body: GlassSurface(
+            radius: BorderRadius.all(Radius.circular(20)),
+            child: Text('Scaled surface'),
+          ),
+        ),
+      ),
+    );
+
+    final clip = tester.widget<ClipRRect>(find.byType(ClipRRect).first);
+    expect(clip.borderRadius, BorderRadius.circular(24));
+  });
+
+  testWidgets('glass blur setting updates mounted shared surfaces', (tester) async {
+    final settings = AppSettings.instance;
+    await settings.setUseLiquidGlass(true);
+    await settings.setGlassElementBlurEnabled(true);
+    await settings.setGlassBlurStrength(18);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          extensions: [
+            GlassTheme.fromSettings(
+              cornerRadiusScale: settings.glassCornerRadiusScale,
+              blurSigma: settings.glassBlurStrength,
+              blurEnabled: true,
+            ),
+          ],
+        ),
+        home: const Scaffold(
+          body: GlassSurface(child: Text('Live settings surface')),
+        ),
+      ),
+    );
+    expect(find.byType(BackdropFilter), findsOneWidget);
+
+    await settings.setUseLiquidGlass(false);
+    await tester.pump();
+    expect(find.byType(BackdropFilter), findsNothing);
+
+    await settings.setUseLiquidGlass(true);
+    await tester.pump();
+    expect(find.byType(BackdropFilter), findsOneWidget);
+  });
+
   testWidgets('glass surface remains usable without blur enabled', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
