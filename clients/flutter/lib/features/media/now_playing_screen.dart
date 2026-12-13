@@ -126,6 +126,14 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   final GlobalKey _lyricsViewportKey = GlobalKey();
   String _configuredPlayerStyle = AppSettings.instance.nowPlayingPlayerStyle;
   bool _audioOutputPanelOpen = false;
+  bool _audioPipelineOpen = false;
+  bool _castPickerOpen = false;
+  bool _castDiscoveryActive = false;
+  List<CastOutputDevice> _castDevices = const <CastOutputDevice>[];
+  String? _castConnectingId;
+  String? _castMessage;
+  Timer? _castPollTimer;
+  DateTime? _castScanStartedAt;
   Future<AudioOutputStatus?>? _audioOutputStatusFuture;
   Future<AudioEngineOutputStatus>? _audioEngineOutputFuture;
   Future<AudioTrackMetadata?>? _audioSourceMetadataFuture;
@@ -143,6 +151,11 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   bool _handleBackRequest() {
     final expanded = (widget.morphAnimation?.value ?? 0) > 0.001;
     if (!expanded) return false;
+    if (_castPickerOpen || _audioPipelineOpen) {
+      _closeAudioSubModal();
+      return true;
+    }
+
 
     if (_lyricsController.value > 0.001) {
       unawaited(_lyricsController.reverse());
@@ -2854,180 +2867,257 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
   }
 
   Future<void> _showCastPicker() async {
-    if (!mounted) return;
-    final navigator = PocketLinkNavigation.navigatorKey.currentState;
-    final overlayContext = navigator?.overlay?.context;
-    if (navigator == null || overlayContext == null) return;
-
+    if (!mounted || _castPickerOpen) return;
     final started = await AudioOutputStatus.startCastDiscovery();
     if (!mounted) {
-      await AudioOutputStatus.stopCastDiscovery();
+      if (started) await AudioOutputStatus.stopCastDiscovery();
       return;
     }
     if (!started) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Google Cast discovery is unavailable. Check local network access and Google Play services.')),
+        const SnackBar(
+          content: Text(
+            'Google Cast discovery is unavailable. Check local network access and Google Play services.',
+          ),
+        ),
       );
       return;
     }
 
-    var devices = await AudioOutputStatus.readCastDevices();
-    String? connectingId;
-    String? message;
-    Timer? pollTimer;
-    var pollingStarted = false;
-    final scanStartedAt = DateTime.now();
-
-    Future<void> refreshDevices(
-      StateSetter update,
-      BuildContext dialogContext,
-    ) async {
-      final next = await AudioOutputStatus.readCastDevices();
-      if (!dialogContext.mounted) return;
-      update(() => devices = next);
-      if (connectingId != null &&
-          next.any((device) => device.id == connectingId && device.selected)) {
-        navigator.pop();
-      }
+    final devices = await AudioOutputStatus.readCastDevices();
+    if (!mounted) {
+      await AudioOutputStatus.stopCastDiscovery();
+      return;
     }
+    setState(() {
+      _castDiscoveryActive = true;
+      _castPickerOpen = true;
+      _castDevices = devices;
+      _castConnectingId = null;
+      _castMessage = null;
+      _castScanStartedAt = DateTime.now();
+    });
+    _castPollTimer?.cancel();
+    _castPollTimer = Timer.periodic(
+      const Duration(seconds: 2),
+      (_) => unawaited(_refreshCastDevices()),
+    );
+  }
 
-    try {
-      await showDialog<void>(
-        context: overlayContext,
-        useRootNavigator: true,
-        barrierDismissible: true,
-        barrierColor: Colors.black.withValues(alpha: 0.58),
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) {
-            if (!pollingStarted) {
-              pollingStarted = true;
-              pollTimer = Timer.periodic(
-                const Duration(seconds: 2),
-                (_) => unawaited(refreshDevices(setDialogState, dialogContext)),
-              );
-              unawaited(refreshDevices(setDialogState, dialogContext));
-            }
-            final noDevicesYet = devices.isEmpty;
-            final scanTimedOut = DateTime.now().difference(scanStartedAt).inSeconds >= 10;
-            return Dialog(
-              backgroundColor: Colors.transparent,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-              child: GlassSurface(
-                tier: GlassTier.elevated,
-                fillOpacity: 0.48,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'Cast',
-                        style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Connect to a Chromecast or Google Cast speaker',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
-                      ),
-                      const SizedBox(height: 22),
-                      if (noDevicesYet) ...[
-                        const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+  Future<void> _refreshCastDevices() async {
+    if (!_castPickerOpen) return;
+    final devices = await AudioOutputStatus.readCastDevices();
+    if (!mounted || !_castPickerOpen) return;
+    final selected = _castConnectingId != null &&
+        devices.any((device) =>
+            device.id == _castConnectingId && device.selected);
+    setState(() => _castDevices = devices);
+    if (selected) _closeAudioSubModal();
+  }
+
+  Future<void> _selectCastDevice(CastOutputDevice device) async {
+    if (_castConnectingId != null || device.selected) return;
+    setState(() {
+      _castConnectingId = device.id;
+      _castMessage = 'Connecting to ${device.name}…';
+    });
+    final selected = await AudioOutputStatus.selectCastDevice(device.id);
+    if (!mounted || !_castPickerOpen) return;
+    if (!selected) {
+      setState(() {
+        _castConnectingId = null;
+        _castMessage = 'Could not connect to this device.';
+      });
+      return;
+    }
+    await _refreshCastDevices();
+  }
+
+  void _closeAudioSubModal() {
+    if (!_castPickerOpen && !_audioPipelineOpen) return;
+    _castPollTimer?.cancel();
+    _castPollTimer = null;
+    final stopDiscovery = _castDiscoveryActive;
+    setState(() {
+      _castPickerOpen = false;
+      _audioPipelineOpen = false;
+      _castDiscoveryActive = false;
+      _castConnectingId = null;
+      _castMessage = null;
+    });
+    if (stopDiscovery) unawaited(AudioOutputStatus.stopCastDiscovery());
+  }
+
+  Widget _castPickerOverlay() {
+    if (!_castPickerOpen) return const SizedBox.shrink();
+    final scanTimedOut = _castScanStartedAt != null &&
+        DateTime.now().difference(_castScanStartedAt!).inSeconds >= 10;
+    return Positioned.fill(
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.58),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _closeAudioSubModal,
+          child: Center(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {},
+              child: Dialog(
+                backgroundColor: Colors.transparent,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+                insetPadding: const EdgeInsets.symmetric(
+                  horizontal: 28,
+                  vertical: 24,
+                ),
+                child: GlassSurface(
+                  tier: GlassTier.elevated,
+                  fillOpacity: 0.48,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Cast',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 6),
                         Text(
-                          scanTimedOut ? 'No devices found yet' : 'Looking for devices…',
-                          style: const TextStyle(color: Colors.white, fontSize: 13),
+                          'Connect to a Chromecast or Google Cast speaker',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.7),
+                            fontSize: 12,
+                          ),
                         ),
-                        if (scanTimedOut)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              'Keep this screen open while nearby devices are discovered.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.white.withValues(alpha: 0.56), fontSize: 11),
+                        const SizedBox(height: 22),
+                        if (_castDevices.isEmpty) ...[
+                          const SizedBox(
+                            width: 24,
+                            height: 24,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Colors.white,
                             ),
                           ),
-                      ] else
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 260),
-                          child: ListView(
-                            shrinkWrap: true,
-                            children: [
-                              for (final device in devices)
-                                ListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  leading: const Icon(Icons.cast_rounded, color: Colors.white),
-                                  title: Text(
-                                    device.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                                  ),
-                                  subtitle: device.description.isEmpty
-                                      ? null
-                                      : Text(
-                                          device.description,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(color: Colors.white.withValues(alpha: 0.58), fontSize: 11),
-                                        ),
-                                  trailing: connectingId == device.id
-                                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                                      : device.selected
-                                          ? const Icon(Icons.check_rounded, color: Colors.white)
-                                          : const Icon(Icons.chevron_right_rounded, color: Colors.white70),
-                                  onTap: connectingId != null || device.selected
-                                      ? null
-                                      : () async {
-                                          setDialogState(() {
-                                            connectingId = device.id;
-                                            message = 'Connecting to ${device.name}…';
-                                          });
-                                          final selected = await AudioOutputStatus.selectCastDevice(device.id);
-                                          if (!dialogContext.mounted) return;
-                                          if (!selected) {
-                                            setDialogState(() {
-                                              connectingId = null;
-                                              message = 'Could not connect to this device.';
-                                            });
-                                          } else {
-                                            await refreshDevices(setDialogState, dialogContext);
-                                          }
-                                        },
+                          const SizedBox(height: 12),
+                          Text(
+                            scanTimedOut
+                                ? 'No devices found yet'
+                                : 'Looking for devices…',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                            ),
+                          ),
+                          if (scanTimedOut)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                'Keep this screen open while nearby devices are discovered.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.56),
+                                  fontSize: 11,
                                 ),
-                            ],
+                              ),
+                            ),
+                        ] else
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 260),
+                            child: ListView(
+                              shrinkWrap: true,
+                              children: [
+                                for (final device in _castDevices)
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: const Icon(
+                                      Icons.cast_rounded,
+                                      color: Colors.white,
+                                    ),
+                                    title: Text(
+                                      device.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    subtitle: device.description.isEmpty
+                                        ? null
+                                        : Text(
+                                            device.description,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: Colors.white.withValues(alpha: 0.58),
+                                              fontSize: 11,
+                                            ),
+                                          ),
+                                    trailing: _castConnectingId == device.id
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : device.selected
+                                            ? const Icon(
+                                                Icons.check_rounded,
+                                                color: Colors.white,
+                                              )
+                                            : const Icon(
+                                                Icons.chevron_right_rounded,
+                                                color: Colors.white70,
+                                              ),
+                                    onTap: _castConnectingId != null ||
+                                            device.selected
+                                        ? null
+                                        : () => unawaited(
+                                              _selectCastDevice(device),
+                                            ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        if (_castMessage != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            _castMessage!,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.7),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+                        SizedBox(
+                          width: double.infinity,
+                          child: TextButton(
+                            onPressed: _closeAudioSubModal,
+                            child: const Text(
+                              'Done',
+                              style: TextStyle(color: Colors.white),
+                            ),
                           ),
                         ),
-                      if (message != null) ...[
-                        const SizedBox(height: 8),
-                        Text(message!, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 11)),
                       ],
-                      const SizedBox(height: 18),
-                      SizedBox(
-                        width: double.infinity,
-                        child: TextButton(
-                          onPressed: () => navigator.pop(),
-                          child: const Text('Done', style: TextStyle(color: Colors.white)),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            );
-          },
+            ),
+          ),
         ),
-      );
-    } finally {
-      pollTimer?.cancel();
-      await AudioOutputStatus.stopCastDiscovery();
-    }
+      ),
+    );
   }
 
   Widget _audioOutputPanel() {
@@ -3247,22 +3337,30 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
         ),
       );
 
-  Future<void> _showAudioPipeline() async {
-    if (!mounted) return;
-    final navigator = PocketLinkNavigation.navigatorKey.currentState;
-    final overlayContext = navigator?.overlay?.context;
-    if (navigator == null || overlayContext == null) return;
+  void _showAudioPipeline() {
+    if (!mounted || _audioPipelineOpen) return;
     _loadAudioOutputSnapshot();
-    await showDialog<void>(
-      context: overlayContext,
-      useRootNavigator: true,
-      barrierColor: Colors.black.withValues(alpha: 0.58),
-      builder: (dialogContext) => GlassDialog(
+    setState(() => _audioPipelineOpen = true);
+  }
+
+  Widget _audioPipelineOverlay() {
+    if (!_audioPipelineOpen) return const SizedBox.shrink();
+    return Positioned.fill(
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.58),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _closeAudioSubModal,
+          child: Center(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {},
+              child: GlassDialog(
         fillOpacity: 0.48,
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(dialogContext).height * 0.82,
+            maxHeight: MediaQuery.sizeOf(context).height * 0.82,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -3392,7 +3490,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: () => navigator.pop(),
+                  onPressed: _closeAudioSubModal,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white.withValues(alpha: 0.16),
                     foregroundColor: Colors.white,
@@ -3403,6 +3501,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+            ),
           ),
         ),
       ),
@@ -4350,6 +4452,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
                 ),
               ),
               if (_audioOutputPanelOpen) _audioOutputPanel(),
+              if (_castPickerOpen) _castPickerOverlay(),
+              if (_audioPipelineOpen) _audioPipelineOverlay(),
             ],
           ),
           ),
@@ -4360,6 +4464,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
 
   @override
   void dispose() {
+    _castPollTimer?.cancel();
+    if (_castDiscoveryActive) unawaited(AudioOutputStatus.stopCastDiscovery());
     WidgetsBinding.instance.removeObserver(this);
     unawaited(AppLogger.info('Now Playing screen disposed', fields: {
       'instanceId': identityHashCode(this),
