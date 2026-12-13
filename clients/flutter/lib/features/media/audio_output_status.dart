@@ -150,6 +150,12 @@ class AudioOutputStatus {
     }
   }
 
+  static Future<AudioOutputStatus?> refresh() async {
+    final status = await read();
+    if (status != null) _changes.add(status);
+    return status;
+  }
+
   static Future<AudioOutputStatus?> read() async {
     try {
       final raw = await _channel.invokeMapMethod<String, dynamic>(
