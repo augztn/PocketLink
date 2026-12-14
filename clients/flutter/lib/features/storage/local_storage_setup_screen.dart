@@ -461,11 +461,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           _serverUsernameController.text = serverUsername;
           _serverUsernameLoaded = true;
         }
-        if (!_serverUsernameController.selection.isValid || !_serverUsernameController.selection.isCollapsed) {
-          _serverUsernameController.text = serverUsername;
-        } else if (!_serverUsernameController.selection.isValid) {
-          _serverUsernameController.text = serverUsername;
-        }
         _error = status?['error']?.toString();
       });
     } on MissingPluginException {
