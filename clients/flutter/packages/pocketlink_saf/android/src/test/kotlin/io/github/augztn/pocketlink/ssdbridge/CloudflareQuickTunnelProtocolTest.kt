@@ -68,7 +68,7 @@ class CloudflareQuickTunnelProtocolTest {
     }
 
     @Test
-    fun fallsBackToFirstSupportedDeviceAbiOnlyWhenPackageAbiIsUnknown() {
+    fun selectsFirstSupportedDeviceAbiAndRejectsUnsupportedDevices() {
         assertEquals(
             "x86_64",
             CloudflareQuickTunnelRuntime.selectAbi(arrayOf("x86_64", "x86"))
