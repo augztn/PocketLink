@@ -23,7 +23,7 @@ void main() {
             onLongPress: () {},
             onOpenNowPlaying: () => openedNowPlaying++,
             onPlayNext: () async {},
-            onQueue: () async => queued++,
+            onQueue: () async { queued++; },
             onDownload: () async {},
             onToggleFavorite: () async {},
             onDelete: () async {},
