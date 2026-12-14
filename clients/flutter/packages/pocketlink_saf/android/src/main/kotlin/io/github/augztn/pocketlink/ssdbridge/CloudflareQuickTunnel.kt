@@ -54,12 +54,10 @@ internal class CloudflareQuickTunnel(context: Context) {
         if (!BridgeService.apiRunning) {
             return Result.failure(IllegalStateException("Set the Native server password (at least 12 characters) and start the PocketLink host service before Quick Connect."))
         }
-        val installedAbi = CloudflareQuickTunnelRuntime.selectAbi(
-            appContext.applicationInfo.primaryCpuAbi,
-            Build.SUPPORTED_ABIS
-        ) ?: return failStart(
-            "Quick Connect is not packaged for this Android ABI. Detected app ABI: ${appContext.applicationInfo.primaryCpuAbi ?: "unknown"}; supported ABIs: arm64-v8a, x86_64."
-        )
+        val installedAbi = CloudflareQuickTunnelRuntime.selectAbi(Build.SUPPORTED_ABIS)
+            ?: return failStart(
+                "Quick Connect is not packaged for this Android ABI. Detected device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}; supported ABIs: arm64-v8a, x86_64."
+            )
         val executable = File(appContext.applicationInfo.nativeLibraryDir, "libcloudflared.so")
         if (!executable.isFile || !executable.canExecute()) {
             return failStart(
@@ -336,12 +334,8 @@ internal class CloudflareQuickTunnel(context: Context) {
 internal object CloudflareQuickTunnelRuntime {
     private val SUPPORTED_ABIS = setOf("arm64-v8a", "x86_64")
 
-    fun selectAbi(primaryCpuAbi: String?, supportedAbis: Array<String>): String? {
-        if (!primaryCpuAbi.isNullOrBlank()) {
-            return primaryCpuAbi.takeIf { it in SUPPORTED_ABIS }
-        }
-        return supportedAbis.firstOrNull { it in SUPPORTED_ABIS }
-    }
+    fun selectAbi(supportedAbis: Array<String>): String? =
+        supportedAbis.firstOrNull { it in SUPPORTED_ABIS }
 }
 
 internal object CloudflareQuickTunnelProtocol {
