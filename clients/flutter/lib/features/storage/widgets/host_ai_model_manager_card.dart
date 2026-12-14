@@ -93,6 +93,33 @@ bool isVerifiedHostAiModelInstalled(
     model['name']?.toString().trim().toLowerCase() == filename.trim().toLowerCase(),
   );
 
+String formatHostAiModelSize(dynamic value) {
+  final bytes = value is num
+      ? value.toDouble()
+      : double.tryParse(value?.toString() ?? '') ?? 0;
+  if (bytes < 1000) return '${bytes.round()} B';
+  if (bytes < 1000000) return '${(bytes / 1000).toStringAsFixed(1)} KB';
+  if (bytes < 1000000000) {
+    final mb = bytes / 1000000;
+    return '${mb.toStringAsFixed(mb >= 100 ? 0 : 1)} MB';
+  }
+  return '${(bytes / 1000000000).toStringAsFixed(2)} GB';
+}
+
+Map<String, List<Map<String, dynamic>>> groupHostAiModelFiles(
+  Iterable<Map<String, dynamic>> models,
+) {
+  final groups = <String, List<Map<String, dynamic>>>{};
+  for (final model in models) {
+    final filename = model['name']?.toString().trim() ?? '';
+    if (filename.isEmpty) continue;
+    final stem = filename.replaceFirst(RegExp(r'\.gguf$', caseSensitive: false), '');
+    final family = stem.replaceFirst(RegExp(r' \(\d+\)$'), '');
+    groups.putIfAbsent(family, () => <Map<String, dynamic>>[]).add(model);
+  }
+  return groups;
+}
+
 class HostAiModelManagerCard extends StatelessWidget {
   const HostAiModelManagerCard({
     required this.models,
