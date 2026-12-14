@@ -49,6 +49,8 @@ class NativeApiServerIntegrationTest {
             assertTrue("Browser login page must identify PocketLink", browserPage.second.contains("Sign in to PocketLink"))
             assertTrue("Authenticated shell must stay hidden when logout returns to login",
                 browserPage.second.contains(".shell[hidden]{display:none}"))
+            assertTrue("Authenticated app shell must start hidden before browser authentication",
+                browserPage.second.contains("<div id=\"appView\" class=\"shell\" hidden>"))
             assertEquals("Browser logout must be wired exactly once", 1,
                 Regex("""\$\('logoutButton'\)\.onclick=""").findAll(browserPage.second).count())
             assertTrue("Browser logout must revoke only the browser session and return to login",
