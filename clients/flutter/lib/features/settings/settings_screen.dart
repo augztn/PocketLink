@@ -20,6 +20,7 @@ import 'mochy_customisation_previews.dart';
 import 'mochy_customisation_controls.dart' as mochy_controls;
 import 'navigation_customization_screen.dart';
 import 'now_playing_settings_screen.dart';
+import 'app_icon_settings_screen.dart';
 import 'audio_output_settings_screen.dart';
 import 'music_shortcut_customization_screen.dart';
 import 'video_player_settings_screen.dart';
@@ -915,6 +916,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final speed = _pendingAnimationSpeed ?? _settings.animationSpeed;
 
     final sections = <Widget>[
+      if (Platform.isAndroid)
+        _visualSettingsSection(
+          'App Icon',
+          'launcher icon app shortcut home screen app drawer customize PocketLink logo',
+          Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF141416),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: ListTile(
+              leading: const SettingsIcon(Icons.app_shortcut_rounded),
+              title: const Text('Customize App Icon'),
+              subtitle: const Text('Choose the PocketLink icon shown on your home screen and app drawer'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AppIconSettingsScreen(),
+                ),
+              ),
+            ),
+          ),
+        ),
        _visualSettingsSection(
         'Cover rounding',
         'artwork album cover radius corner square rounded thumbnail',
