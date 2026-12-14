@@ -71,6 +71,13 @@ internal object NativeWebUi {
 .explore-card strong{display:block;font-size:14px}.explore-card small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
 .discover-shelf{margin:24px 0}.discover-shelf-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.discover-shelf-head .section-title{margin:0}.discover-play-all{flex:none;min-height:32px;padding:0 11px;border:1px solid var(--line);border-radius:18px;background:var(--surface2);color:var(--text);font-size:11px;font-weight:650}.discover-play-all:hover{border-color:var(--accent);color:var(--accent)}
 .discover-shelf .media-grid{display:flex;gap:13px;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;padding:2px 2px 12px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.discover-track-card{flex:0 0 clamp(158px,19vw,205px);overflow:hidden;scroll-snap-align:start;transition:transform .18s,border-color .18s}.discover-track-card:hover{transform:translateY(-2px);border-color:var(--accent)}.discover-track-art{width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:var(--surface2)}
+.discover-artwork{position:relative;display:grid;place-items:center;aspect-ratio:1/1;overflow:hidden;background:radial-gradient(circle at 78% 18%,color-mix(in srgb,var(--accent) 34%,transparent),transparent 48%),linear-gradient(145deg,var(--surface2),var(--surface));isolation:isolate}
+.discover-artwork:before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,color-mix(in srgb,var(--text) 7%,transparent) 48%,transparent 66%);transform:translateX(-100%);animation:artwork-shimmer 1.5s ease-in-out infinite;z-index:1;pointer-events:none}
+.discover-artwork.is-loaded:before,.discover-artwork.is-fallback:before{display:none}
+.discover-artwork-fallback{position:absolute;inset:0;display:grid;place-items:center;color:color-mix(in srgb,var(--accent) 78%,var(--text));font-size:clamp(30px,5vw,48px);font-weight:700;opacity:.85}
+.discover-artwork .discover-track-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2}
+.discover-artwork.is-loaded .discover-artwork-fallback{opacity:0}
+@keyframes artwork-shimmer{to{transform:translateX(100%)}}
 .discover-track-card .media-card-body{padding:11px}.discover-track-card .media-card-body strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}
 @media(max-width:600px){.discover-shelf .media-grid{gap:10px}.discover-track-card{flex-basis:154px}}
 .player-dock{position:fixed;z-index:45;left:250px;right:18px;bottom:14px;display:flex;align-items:center;gap:14px;padding:10px 13px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 38px #0007;backdrop-filter:blur(18px)}
@@ -1135,6 +1142,17 @@ async function sendLocalAiMessage(content,ui){
 function discoverTrackFrom(item){
   return {kind:'discover',videoId:item.videoId,title:item.title||'Unknown track',artist:item.artist||item.subtitle||'Discover',durationText:item.durationText||'',thumbnailUrl:item.thumbnailUrl||''};
 }
+function createDiscoverArtwork(item){
+  var frame=node('div','discover-artwork'),fallback=node('span','discover-artwork-fallback','♫'),image=node('img','discover-track-art');
+  fallback.setAttribute('aria-hidden','true');
+  image.loading='lazy';image.decoding='async';image.alt=(item.title||'Discover')+' artwork';
+  image.onload=function(){frame.classList.add('is-loaded')};
+  image.onerror=function(){image.hidden=true;frame.classList.add('is-fallback')};
+  frame.appendChild(fallback);frame.appendChild(image);
+  if(item.thumbnailUrl)image.src=item.thumbnailUrl;
+  else{image.hidden=true;frame.classList.add('is-fallback')}
+  return frame;
+}
 function renderDiscoverTrackCards(title,tracks){
   var root=$('discoverContent'),section=node('section','discover-shelf'),head=node('div','discover-shelf-head');
   head.appendChild(sectionTitle(title));
@@ -1143,9 +1161,8 @@ function renderDiscoverTrackCards(title,tracks){
   if(!tracks.length){section.appendChild(emptyBox('No tracks found.'));root.appendChild(section);return}
   var grid=node('div','media-grid');
   tracks.forEach(function(track,index){
-    var card=node('article','card media-card discover-track-card'),image=node('img','discover-track-art'),body=node('div','media-card-body');
-    image.loading='lazy';image.alt=track.title||'Discover artwork';image.src=track.thumbnailUrl||'';image.onerror=function(){image.remove()};
-    card.appendChild(image);
+    var card=node('article','card media-card discover-track-card'),body=node('div','media-card-body');
+    card.appendChild(createDiscoverArtwork(track));
     body.appendChild(node('strong','',track.title||'Unknown track'));
     body.appendChild(node('small','',(track.artist||'Discover')+(track.durationText?' · '+track.durationText:'')));
     var play=node('button','btn primary','Play');
@@ -1182,9 +1199,8 @@ function renderDiscoverHomeFeed(feed,append){
     var grid=node('div','media-grid');
     items.forEach(function(item){
       var playable=!!item.videoId,track=playable?discoverTrackFrom(item):null;
-      var card=node('article','card media-card discover-track-card'),image=node('img','discover-track-art'),body=node('div','media-card-body');
-      image.loading='lazy';image.alt=item.title||'Discover artwork';image.src=item.thumbnailUrl||'';image.onerror=function(){image.remove()};
-      card.appendChild(image);
+      var card=node('article','card media-card discover-track-card'),body=node('div','media-card-body');
+      card.appendChild(createDiscoverArtwork(item));
       body.appendChild(node('strong','',item.title||'Untitled'));
       body.appendChild(node('small','',item.subtitle||item.artist||'Discover'));
       if(playable||item.browseId){
