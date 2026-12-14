@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'glass_primitives.dart';
@@ -90,32 +92,65 @@ class SmokedGlassPopoverMenu<T> extends StatelessWidget {
     if (renderObject is! RenderBox || !renderObject.hasSize) return;
 
     final anchor = renderObject.localToGlobal(Offset.zero) & renderObject.size;
-    // Some transient/overlay hosts can build this trigger outside a
-    // Navigator. Treat that as an unavailable menu instead of throwing from
-    // Navigator.of's non-null assertion.
-    // GlobalMediaOverlay renders Now Playing as a sibling of the app's
-    // Navigator, so that screen has no Navigator ancestor in its context.
-    // Prefer the nearest root Navigator for normal routes, then fall back to
-    // the app's registered root key for app-level overlay content.
-    final navigator = Navigator.maybeOf(context, rootNavigator: true) ??
-        PocketLinkNavigation.navigatorKey.currentState;
-    if (navigator == null || !navigator.mounted) return;
+    final route = _SmokedGlassPopoverRoute<T>(
+      anchor: anchor,
+      gap: gap,
+      items: items,
+      itemHeight: itemHeight,
+      menuVerticalPadding: menuVerticalPadding,
+      itemHorizontalPadding: itemHorizontalPadding,
+      trailingWidth: trailingWidth,
+      titleMenu: titleMenu,
+    );
+    final navigator = Navigator.maybeOf(context, rootNavigator: true);
 
     onOpenChanged?.call(true);
     T? result;
     try {
-      result = await navigator.push<T>(
-        _SmokedGlassPopoverRoute<T>(
-          anchor: anchor,
-          gap: gap,
-          items: items,
-          itemHeight: itemHeight,
-          menuVerticalPadding: menuVerticalPadding,
-          itemHorizontalPadding: itemHorizontalPadding,
-          trailingWidth: trailingWidth,
-          titleMenu: titleMenu,
-        ),
-      );
+      if (navigator != null && navigator.mounted) {
+        result = await navigator.push<T>(route);
+      } else {
+        // GlobalMediaOverlay is painted above the app Navigator. Insert this
+        // popup into its enclosing persistent Overlay so it paints above the
+        // expanded player instead of underneath that sibling layer.
+        final overlay = Overlay.maybeOf(context);
+        if (overlay == null || !overlay.mounted) return;
+        final completer = Completer<T?>();
+        late final OverlayEntry entry;
+        void finish(T? value) {
+          if (!completer.isCompleted) completer.complete(value);
+        }
+
+        route.onSelected = finish;
+        entry = OverlayEntry(
+          builder: (overlayContext) => Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => finish(null),
+                  child: const SizedBox.expand(),
+                ),
+              ),
+              Builder(
+                builder: (pageContext) => route.buildPage(
+                  pageContext,
+                  kAlwaysCompleteAnimation,
+                  kAlwaysDismissedAnimation,
+                ),
+              ),
+            ],
+          ),
+        );
+        overlay.insert(entry);
+        try {
+          result = await completer.future;
+        } finally {
+          entry.remove();
+          entry.dispose();
+        }
+      }
     } finally {
       onOpenChanged?.call(false);
     }
@@ -153,7 +188,10 @@ class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
     required this.itemHorizontalPadding,
     required this.trailingWidth,
     required this.titleMenu,
+    this.onSelected,
   });
+
+  ValueChanged<T?>? onSelected;
 
   final Rect anchor;
   final double gap;
@@ -289,7 +327,14 @@ class _SmokedGlassPopoverRoute<T> extends PopupRoute<T> {
                                       color: Colors.transparent,
                                       child: InkWell(
                                         onTap: item.enabled
-                                            ? () => Navigator.of(context).pop<T>(item.value)
+                                            ? () {
+                                                final select = onSelected;
+                                                if (select != null) {
+                                                  select(item.value);
+                                                } else {
+                                                  Navigator.of(context).pop<T>(item.value);
+                                                }
+                                              }
                                             : null,
                                         borderRadius: BorderRadius.circular(12),
                                         child: Padding(
