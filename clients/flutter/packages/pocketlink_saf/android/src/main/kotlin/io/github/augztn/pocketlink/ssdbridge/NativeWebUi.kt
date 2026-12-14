@@ -79,6 +79,52 @@ internal object NativeWebUi {
 .discover-artwork.is-loaded .discover-artwork-fallback{opacity:0}
 @keyframes artwork-shimmer{to{transform:translateX(100%)}}
 .discover-track-card .media-card-body{padding:11px}.discover-track-card .media-card-body strong{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}
+/* Discover and player refinement: stronger hierarchy, tactile surfaces, and responsive controls. */
+.discover-shelf{padding:2px 0}
+.discover-shelf-head{padding-inline:2px}
+.discover-shelf-head .section-title{font-size:clamp(16px,2vw,19px);letter-spacing:-.25px}
+.discover-shelf .media-grid{scroll-padding-inline:2px}
+.discover-track-card{background:var(--glass-surface);border-color:var(--glass-border);border-radius:15px;box-shadow:0 5px 18px #0002}
+.discover-track-card .discover-artwork{border-bottom:1px solid var(--glass-border)}
+.discover-artwork:after{content:"";position:absolute;inset:48% 0 0;background:linear-gradient(transparent,#0003);z-index:2;pointer-events:none;opacity:.55;transition:opacity 180ms var(--ease-standard)}
+.discover-track-card:hover .discover-artwork:after{opacity:.9}
+.discover-track-card .media-card-body{display:grid;gap:7px;padding:12px}
+.discover-track-card .media-card-body small{min-height:1.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.discover-track-card .media-card-body .btn{width:100%;min-height:36px}
+.discover-track-card:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+#discoverSearchInput{min-width:min(100%,260px);flex:1;max-width:480px}
+#discoverContent{min-width:0}
+#discoverStatus{margin:8px 2px}
+#discoverLoadMore{margin:10px 2px}
+.media-card{transition:transform 180ms var(--ease-standard),border-color 180ms var(--ease-standard),box-shadow 180ms var(--ease-standard)}
+.media-card:focus-within{border-color:var(--accent);box-shadow:var(--focus-ring)}
+.player-dock{background:var(--glass-surface);border-color:var(--glass-border);border-radius:20px;box-shadow:var(--shadow-floating);backdrop-filter:blur(var(--glass-blur));-webkit-backdrop-filter:blur(var(--glass-blur))}
+.player-main{border-radius:12px;min-height:46px}
+.player-main:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.player-art{border-radius:11px;box-shadow:0 3px 12px #0004}
+.player-controls .icon-btn{border-radius:50%;background:color-mix(in srgb,var(--surface2) 78%,transparent)}
+.player-controls .icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+.player-progress{height:3px}
+.now-playing-overlay{background:radial-gradient(ellipse at 50% 12%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 48%),var(--bg)}
+.now-playing-art{border:1px solid var(--glass-border);box-shadow:0 22px 70px #0009,0 0 0 8px color-mix(in srgb,var(--surface) 70%,transparent)}
+.now-playing-controls .primary-play{box-shadow:0 8px 24px color-mix(in srgb,var(--accent) 28%,transparent);transition:transform 160ms var(--ease-standard),box-shadow 160ms var(--ease-standard)}
+.now-playing-controls .primary-play:hover{transform:scale(1.045);box-shadow:0 12px 30px color-mix(in srgb,var(--accent) 36%,transparent)}
+.player-queue .job-card{background:var(--glass-surface);border-color:var(--glass-border);transition:border-color 150ms var(--ease-standard),background 150ms var(--ease-standard)}
+.player-queue .job-card.is-current{border-color:var(--accent);background:var(--accent-soft)}
+.player-lyrics{padding:16px;border:1px solid var(--glass-border);border-radius:16px;background:var(--glass-surface)}
+@media(max-width:600px){
+ .discover-shelf-head{align-items:center}
+ .discover-track-card{flex-basis:min(43vw,168px)}
+ .discover-track-card .media-card-body{padding:10px}
+ .discover-track-card .media-card-body .btn{min-height:40px}
+ #discoverSearchInput{flex-basis:100%;max-width:none}
+ .now-playing-art{width:min(76vw,320px);border-radius:18px}
+ .now-playing-controls{gap:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ .discover-artwork:after,.media-card,.player-controls .icon-btn,.now-playing-controls .primary-play,.player-queue .job-card{transition:none}
+ .now-playing-controls .primary-play:hover{transform:none}
+}
 @media(max-width:600px){.discover-shelf .media-grid{gap:10px}.discover-track-card{flex-basis:154px}}
 .player-dock{position:fixed;z-index:45;left:250px;right:18px;bottom:14px;display:flex;align-items:center;gap:14px;padding:10px 13px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 38px #0007;backdrop-filter:blur(18px)}
 .player-dock[hidden]{display:none}.player-main{display:flex;align-items:center;gap:11px;min-width:0;flex:1;border:0;background:transparent;text-align:left;padding:0}
