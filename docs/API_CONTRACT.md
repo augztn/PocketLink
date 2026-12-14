@@ -11,7 +11,7 @@ This document describes the native Android implementation in `clients/flutter/pa
   - IPv6: `fd7a:115c:a1e0::/48`
 - Other LAN/public peers receive HTTP 403. Use a TLS-terminating reverse proxy for non-Tailscale network access; do not expose port 8000 directly.
 - Every route, including `/health`, is subject to the peer policy.
-- `GET /health`, `GET /`, and `GET /login` are reachable without HTTP Basic authentication so the service probe and browser sign-in page can load. API routes accept HTTP Basic authentication (username `admin`) or a valid short-lived browser session cookie. The native server verifies passwords against a salted PBKDF2-HMAC-SHA256 verifier. Flutter stores credentials using platform secure storage.
+- `GET /health`, `GET /`, and `GET /login` are reachable without HTTP Basic authentication so the service probe and browser sign-in page can load. `GET /api/auth/config` is also public and returns only the configured login username so the browser can prefill its form. API routes accept HTTP Basic authentication using the configured Host username (default `admin`) or a valid short-lived browser session cookie. The native server verifies passwords against a salted PBKDF2-HMAC-SHA256 verifier. Flutter stores credentials using platform secure storage.
 - Error responses use JSON: `{"detail":"..."}`. Invalid Discover `video_id` values return HTTP 400. Unexpected server-side failures return a generic HTTP 500 detail; diagnostic records retain only the exception type or controlled failure code, not the exception message.
 
 ## Path and volume rules
@@ -22,11 +22,15 @@ This document describes the native Android implementation in `clients/flutter/pa
 - Hidden path segments, dot segments, separators inside names, and control characters are rejected for mutations and SAF path traversal.
 - The app must not assume a USB volume is available merely because it was previously mounted; inspect the returned `available` value.
 
+## Host username
+
+The Host username is configurable in Modules → Server Setup → Security & Authentication. The default is `admin` for existing installations. Valid usernames are 3–32 characters containing only ASCII letters, digits, dots, underscores or hyphens. The username is stored in the app's private preferences; the password remains a salted PBKDF2-HMAC-SHA256 verifier. Changing the username does not change the password. The Android Client's connection profile accepts the chosen username, and the browser login form reads it from `GET /api/auth/config`. Existing saved Client profiles may need their username updated after a change. MCP paired-client bearer tokens are independent of this login username.
+
 ## Endpoints
 
 | Method | Path | Inputs | Purpose |
 | --- | --- | --- | --- |
-| GET | `/health` | — | Service health; peer policy applies, no Basic auth |
+| GET | `/health` | — | Service health; peer policy applies, no Basic auth |\n| GET | `/api/auth/config` | — | Return configured username for browser login prefill; no password or secret is exposed |
 | GET | `/api/files/` | Query: `path` | List internal directory |
 | GET | `/api/files/download` | Query: `path` | Download original internal file |
 | GET | `/api/files/stream` | Query: `path` | Stream original internal file inline |
