@@ -8,6 +8,14 @@ import org.junit.Test
 
 class NativeApiAuthenticationTest {
     @Test
+    fun acceptsOnlyTheConfiguredUsername() {
+        val authentication = authentication("PocketLink_User") { String(it) == "password" }
+
+        assertTrue(authentication.isAuthorized(header("PocketLink_User:password")))
+        assertFalse(authentication.isAuthorized(header("admin:password")))
+    }
+
+    @Test
     fun acceptsValidBasicCredentials() {
         var verifiedPassword: String? = null
         val authentication = authentication("admin") { password ->
