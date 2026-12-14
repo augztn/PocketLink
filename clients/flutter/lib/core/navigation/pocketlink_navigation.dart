@@ -49,7 +49,7 @@ class PocketLinkNavigationObserver extends NavigatorObserver {
       });
 
   bool get shouldShowPersistentChrome =>
-      hasDashboardInStack &&
+      isDashboardVisible &&
       !hasImmersiveRouteInStack &&
       !isModalRouteOnTop;
 
