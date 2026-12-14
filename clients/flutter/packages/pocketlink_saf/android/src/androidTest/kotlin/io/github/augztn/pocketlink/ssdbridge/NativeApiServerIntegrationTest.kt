@@ -92,6 +92,12 @@ class NativeApiServerIntegrationTest {
 
             assertTrue("Explore must expose Local AI when the Host runtime supports it", browserPage.second.contains("function renderLocalAi()"))
             assertTrue("Local AI must use the authenticated OpenAI-compatible endpoint", browserPage.second.contains("/v1/chat/completions"))
+            assertTrue("Browser Local AI must expose Host model management", browserPage.second.contains("function renderAiModelManager(root)"))
+            assertTrue("Browser Local AI must list Host GGUF inventory", browserPage.second.contains("/api/ai/models"))
+            assertTrue("Browser Local AI must support remote Host model loading", browserPage.second.contains("/api/ai/runtime/load"))
+            assertTrue("Browser Local AI must support remote Host model unloading", browserPage.second.contains("/api/ai/runtime/unload"))
+            assertTrue("Browser Local AI must support Host-side GGUF downloads", browserPage.second.contains("/api/ai/models/download"))
+            assertTrue("Browser Local AI must support GGUF imports", browserPage.second.contains("/api/ai/models/import"))
             assertTrue("Explore must expose host-side downloads", browserPage.second.contains("Download manager"))
             assertTrue("Explore must expose storage locations", browserPage.second.contains("Drives & storage"))
 
