@@ -1300,15 +1300,6 @@ tooltip: 'Choose video view',
         _toggleTrackSelection(media);
       },
       onToggleFavorite: () => _toggleFavorite(media),
-      onOpenNowPlaying: () async {
-        final current = player.currentItem;
-        if (player.isMusic && current?.path == media.path &&
-            current?.volume == media.volume) {
-          NowPlayingOverlayController.open();
-        } else {
-          await _openMedia(media, queueItems);
-        }
-      },
       onPlayNext: () => _queueTrack(media, playNext: true),
       onQueue: () => _queueTrack(media, playNext: false),
       onDownload: () => _downloadMedia(
