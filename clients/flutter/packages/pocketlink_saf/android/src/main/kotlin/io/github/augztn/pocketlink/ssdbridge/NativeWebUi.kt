@@ -83,7 +83,7 @@ internal object NativeWebUi {
 .discover-shelf{padding:2px 0}
 .discover-shelf-head{padding-inline:2px}
 .discover-shelf-head .section-title{font-size:clamp(16px,2vw,19px);letter-spacing:-.25px}
-.discover-shelf .media-grid{scroll-padding-inline:2px}
+.discover-shelf .media-grid{scroll-padding-inline:2px;scroll-behavior:smooth}.discover-shelf .media-grid:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:12px}
 .discover-track-card{background:var(--glass-surface);border-color:var(--glass-border);border-radius:15px;box-shadow:0 5px 18px #0002}
 .discover-track-card .discover-artwork{border-bottom:1px solid var(--glass-border)}
 .discover-artwork:after{content:"";position:absolute;inset:48% 0 0;background:linear-gradient(transparent,#0003);z-index:2;pointer-events:none;opacity:.55;transition:opacity 180ms var(--ease-standard)}
@@ -1206,6 +1206,9 @@ function renderDiscoverTrackCards(title,tracks){
   section.appendChild(head);
   if(!tracks.length){section.appendChild(emptyBox('No tracks found.'));root.appendChild(section);return}
   var grid=node('div','media-grid');
+  grid.setAttribute('role','region');
+  grid.setAttribute('aria-label',(title||'Discover')+' tracks');
+  grid.setAttribute('tabindex','0');
   tracks.forEach(function(track,index){
     var card=node('article','card media-card discover-track-card'),body=node('div','media-card-body');
     card.appendChild(createDiscoverArtwork(track));
