@@ -583,6 +583,13 @@ class ServerApi {
     return response.data ?? const <String, dynamic>{};
   }
 
+  Future<void> deleteHostAiModel(String filename) async {
+    await _dio.delete<void>(
+      '/api/ai/models',
+      queryParameters: {'filename': filename},
+    );
+  }
+
   Future<Map<String, dynamic>> getHostAiRuntime() async {
     final response = await _dio.get<Map<String, dynamic>>('/api/ai/runtime');
     return response.data ?? const <String, dynamic>{};
