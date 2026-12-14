@@ -125,6 +125,10 @@ The production registry currently exposes read-only tools for:
 
 The current registry does not expose shell execution, arbitrary filesystem access, file mutation, model downloads, model switching, playback control, or service restart tools. Do not assume a tool exists because a client advertises it.
 
+## Host login username
+
+The native Host API uses a configurable Basic-auth username and the Host password. The default remains `admin` for existing installations. Change it in Host → Modules → Server Setup → Security & Authentication. Usernames are 3–32 characters and may contain letters, numbers, dots, underscores and hyphens. The Android Client connection profile accepts the configured username; the browser login page loads the current Host username automatically. Changing the username does not change the password or revoke paired MCP bearer tokens. Existing browser sessions may continue until they expire or are logged out; reconnect Android Client profiles using the new username.
+
 ## Security model
 
 - Each paired client has an independent 256-bit random bearer token. Only its SHA-256 verifier is stored.
