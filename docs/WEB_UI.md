@@ -146,6 +146,7 @@ Important source files:
 ### Authentication lifecycle
 
 1. The sign-in form accepts the username and password.
+   - The password field includes an accessible eye toggle. It reveals the password only in the current page, updates its accessible label/state, and returns to masked mode when sign-in succeeds or the login screen is restored.
 2. The browser builds an HTTP Basic authorization value in page memory.
 3. It validates the credentials using `GET /api/auth/check`.
 4. Subsequent API calls attach the authorization header.
