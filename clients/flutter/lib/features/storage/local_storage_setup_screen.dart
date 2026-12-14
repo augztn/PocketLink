@@ -1440,7 +1440,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     if (PocketLinkNavigation.onHostBackRequested == _handleHostBackStep) {
       PocketLinkNavigation.onHostBackRequested = null;
     }
-    WidgetsBinding.instance.removeObserver(this);    _serverPasswordController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _serverUsernameController.dispose();
+    _serverPasswordController.dispose();
     _cloudflareUrlController.dispose();
     _cloudflareStatusTimer?.cancel();
     _cloudflareStatusTimer = null;
