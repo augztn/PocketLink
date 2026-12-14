@@ -32,7 +32,8 @@ class NativeApiAuthenticationTest {
         var configuredUsername = "admin"
         val authentication = NativeApiAuthentication(
             { configuredUsername },
-            { String(it) == "correct-horse" }
+            { String(it) == "correct-horse" },
+            { encoded -> Base64.getDecoder().decode(encoded) }
         )
 
         assertTrue(authentication.isAuthorized(header("admin:correct-horse")))
