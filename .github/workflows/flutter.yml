@@ -946,6 +946,8 @@ jobs:
                       patched.append(str(gradle))
           print("Aligned all Android plugin compile SDKs to API 37; updated: " + (", ".join(patched) if patched else "no overrides needed"))
           PY
+      - name: Configure selectable PocketLink launcher icons
+        run: python3 tool/configure_android_launcher_icons.py
       - name: Run native Android unit tests
         run: cd android && ./gradlew :pocketlink_saf:testDebugUnitTest
       - name: Build Android APK (retry only transient NDK setup failures)
