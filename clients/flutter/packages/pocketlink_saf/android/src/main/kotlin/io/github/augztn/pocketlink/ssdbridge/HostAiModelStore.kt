@@ -92,6 +92,16 @@ internal class HostAiModelStore(sharedStorageRoot: File) {
         }
     }
 
+    fun deleteModel(fileName: String): Boolean {
+        val safeName = validateModelFileName(fileName)
+        val folder = ensureDirectory()
+        val file = File(folder, safeName).canonicalFile
+        require(file.parentFile == folder) { "Model path is outside PocketLink/AI Models" }
+        require(file.isFile) { "GGUF model file was not found" }
+        if (!file.delete()) throw IOException("Could not delete the selected GGUF model")
+        return true
+    }
+
     fun resolveModel(fileName: String): File {
         validateModelFileName(fileName)
         val folder = ensureDirectory()
