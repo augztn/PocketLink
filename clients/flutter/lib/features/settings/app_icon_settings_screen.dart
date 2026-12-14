@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -60,7 +62,11 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
         _applying = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('App icon updated. Your launcher may take a moment to refresh.')),
+        SnackBar(
+          content: Text(Platform.isAndroid
+              ? 'App icon updated. Your launcher may take a moment to refresh.'
+              : 'App icon updated. Reopen or refresh your desktop app menu if needed.'),
+        ),
       );
     } on PlatformException catch (error) {
       if (!mounted) return;
@@ -97,7 +103,9 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Changes the icon shown by your desktop launcher. Your selection is saved on this device.',
+                  Platform.isAndroid
+                      ? 'Changes the icon shown on your Android home screen and app drawer.'
+                      : 'Changes the icon shown by your Linux desktop launcher.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
