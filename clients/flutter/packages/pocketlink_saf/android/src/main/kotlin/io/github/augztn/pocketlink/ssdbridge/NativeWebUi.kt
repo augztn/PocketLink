@@ -1016,6 +1016,7 @@ function renderAiModelManager(root){
         var card=node('article','ai-model-card'),progress=node('div','progress-track'),fill=node('span');card.appendChild(node('strong','',job.file_name));card.appendChild(node('div','ai-model-meta',(job.status||'unknown')+' · '+formatSize(job.downloaded_bytes||0)+(job.total_bytes?' / '+formatSize(job.total_bytes):'')));fill.style.width=job.total_bytes?Math.min(100,(job.downloaded_bytes||0)*100/job.total_bytes)+'%':(job.status==='completed'?'100%':'0%');progress.appendChild(fill);card.appendChild(progress);jobs.appendChild(card);
       });
       if(!jobs.children.length)jobs.appendChild(emptyBox('No Host GGUF downloads.'));
+      var existingUnload=actions.querySelector('[data-unload]');if(existingUnload)existingUnload.remove();
       if(runtime.loaded){
         var unload=node('button','btn quiet','Unload current model');unload.type='button';unload.setAttribute('data-unload','true');unload.onclick=function(){unload.disabled=true;api('/api/ai/runtime/unload',{method:'POST'}).then(function(){status.textContent='Host model unloaded.';return load()}).catch(fail).finally(function(){unload.disabled=false})};actions.appendChild(unload);
       }else{var existing=actions.querySelector('[data-unload]');if(existing)existing.remove()}
