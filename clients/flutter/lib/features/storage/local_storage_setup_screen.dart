@@ -52,10 +52,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   final PageController _sectionPageController = PageController();
   Map<String, dynamic> _status = const {};
   String? _token;
-  final _serverPasswordController = TextEditingController();\n  final _serverUsernameController = TextEditingController(text: 'admin');
+  final _serverPasswordController = TextEditingController();
+  final _serverUsernameController = TextEditingController(text: 'admin');
   final _cloudflareUrlController = TextEditingController();
   final _cloudflareSecretController = TextEditingController();
-  bool _serverPasswordConfigured = false;\n  bool _serverUsernameLoaded = false;
+  bool _serverPasswordConfigured = false;
+  bool _serverUsernameLoaded = false;
   bool _autoStartOnBoot = false;
   bool _obscureServerPassword = true;
   bool _obscureBridgeToken = true;
@@ -458,7 +460,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         if (!_serverUsernameLoaded) {
           _serverUsernameController.text = serverUsername;
           _serverUsernameLoaded = true;
-        }\n        if (!_serverUsernameController.selection.isValid || !_serverUsernameController.selection.isCollapsed) {\n          _serverUsernameController.text = serverUsername;\n        } else if (!_serverUsernameController.selection.isValid) {\n          _serverUsernameController.text = serverUsername;\n        }
+        }
+        if (!_serverUsernameController.selection.isValid || !_serverUsernameController.selection.isCollapsed) {
+          _serverUsernameController.text = serverUsername;
+        } else if (!_serverUsernameController.selection.isValid) {
+          _serverUsernameController.text = serverUsername;
+        }
         _error = status?['error']?.toString();
       });
     } on MissingPluginException {
