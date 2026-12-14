@@ -55,15 +55,15 @@ class CloudflareQuickTunnelProtocolTest {
     fun selectsOnlyAnAbiWithABundledQuickTunnelRuntime() {
         assertEquals(
             "arm64-v8a",
-            CloudflareQuickTunnelRuntime.selectAbi("arm64-v8a", arrayOf("arm64-v8a", "x86_64"))
+            CloudflareQuickTunnelRuntime.selectAbi(arrayOf("arm64-v8a", "x86_64"))
         )
         assertEquals(
             "x86_64",
-            CloudflareQuickTunnelRuntime.selectAbi("x86_64", arrayOf("x86_64", "x86"))
+            CloudflareQuickTunnelRuntime.selectAbi(arrayOf("x86_64", "x86"))
         )
         assertEquals(
             null,
-            CloudflareQuickTunnelRuntime.selectAbi("armeabi-v7a", arrayOf("armeabi-v7a", "x86_64"))
+            CloudflareQuickTunnelRuntime.selectAbi(arrayOf("armeabi-v7a"))
         )
     }
 
@@ -71,11 +71,11 @@ class CloudflareQuickTunnelProtocolTest {
     fun fallsBackToFirstSupportedDeviceAbiOnlyWhenPackageAbiIsUnknown() {
         assertEquals(
             "x86_64",
-            CloudflareQuickTunnelRuntime.selectAbi(null, arrayOf("x86_64", "x86"))
+            CloudflareQuickTunnelRuntime.selectAbi(arrayOf("x86_64", "x86"))
         )
         assertEquals(
             null,
-            CloudflareQuickTunnelRuntime.selectAbi(null, arrayOf("armeabi-v7a", "x86", "riscv64"))
+            CloudflareQuickTunnelRuntime.selectAbi(arrayOf("armeabi-v7a", "x86", "riscv64"))
         )
     }
 
