@@ -158,7 +158,10 @@ class _NowPlayingScreenState extends State<NowPlayingScreen> with TickerProvider
       _closeAudioSubModal();
       return true;
     }
-    if (_audioOutputPanelOpen) {
+    if (PocketLinkNavigation.shouldCloseAudioOutputPanelOnBack(
+      nowPlayingExpanded: expanded,
+      audioOutputPanelOpen: _audioOutputPanelOpen,
+    )) {
       _closeAudioOutputPanel();
       return true;
     }
