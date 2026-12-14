@@ -40,6 +40,19 @@ The intended workflow is:
 
 The Files view retains the native storage contract: internal paths are relative to Android shared storage; external paths use the exact volume IDs returned by `/api/storage/volumes`. A volume can be unavailable or read-only. The browser disables write actions when the selected external volume is not writable.
 
+### Navigation and visual system
+
+The sidebar keeps every browser destination available and groups them by task:
+
+- **Workspace:** Overview and Explore.
+- **Libraries:** Files, Photos, Music, Videos and Documents.
+- **Tools:** Discover, Search, Local AI, Transfers, URL downloads, Host status and Web settings.
+
+The mobile hamburger opens the same navigation in a slide-in drawer with a backdrop. Selecting a destination closes the drawer and moves keyboard focus to the page heading. Escape closes the drawer and restores focus to the menu button; Tab and Shift+Tab remain within the open drawer. The navigation remains scrollable on smaller screens so the complete destination list is reachable. No existing browser view or operation is removed by this organization.
+
+The browser visual system uses shared dark/light theme tokens for surfaces, borders, accent colors, glass translucency, blur, shadows, radii and motion timing. The dark palette uses a black base, charcoal surfaces and PocketLink blue accent. Shared glass treatment is applied to the sidebar, sticky top bar and floating player/dialog surfaces rather than creating separate one-off styles. Motion respects `prefers-reduced-motion`; theme preferences remain browser-local.
+
+
 ### Features intentionally not represented as available
 
 The browser is not yet a complete replacement for every Flutter screen. In particular:
