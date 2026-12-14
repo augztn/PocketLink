@@ -331,7 +331,7 @@ The player polish is presentation and accessibility work only; it does not add p
 The Discover shelves, indexed media cards, persistent player dock and Now Playing overlay share the same restrained glass treatment.
 
 - Discover cards use the existing artwork URL and fallback behavior. Their surface, title, metadata and Play/Open controls have clearer hierarchy, keyboard focus feedback and responsive sizing.
-- The Discover search field expands to the available width on compact screens; shelves remain horizontally scrollable within their own containers.
+- The Discover search field expands to the available width on compact screens; shelves remain horizontally scrollable within their own containers. Each track shelf is also a named, keyboard-focusable region with a visible focus ring, so keyboard users can scroll the horizontal list without changing playback behavior.
 - The persistent player dock uses the shared glass surface, border, blur and floating shadow tokens. Its controls retain their existing actions and accessible labels.
 - Now Playing uses a subtle accent atmosphere, bounded artwork presentation, and clearer current-queue and lyrics surfaces. No playback state, queue, stream resolution, or audio lifecycle behavior changes.
 - Hover and press feedback is presentation-only. The reduced-motion stylesheet disables the new transitions and suppresses hover scaling.
