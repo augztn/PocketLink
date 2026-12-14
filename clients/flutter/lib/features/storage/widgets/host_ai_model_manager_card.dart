@@ -85,6 +85,14 @@ class HostAiModelCatalogEntry {
   ];
 }
 
+bool isVerifiedHostAiModelInstalled(
+  Iterable<Map<String, dynamic>> models,
+  String filename,
+) => models.any((model) =>
+    model['valid_gguf'] == true &&
+    model['name']?.toString().trim().toLowerCase() == filename.trim().toLowerCase(),
+  );
+
 class HostAiModelManagerCard extends StatelessWidget {
   const HostAiModelManagerCard({
     required this.models,
@@ -387,10 +395,7 @@ class HostAiModelManagerCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           ...HostAiModelCatalogEntry.available.map((entry) {
-            final installed = models.any(
-              (model) => model['name']?.toString() == entry.filename &&
-                  model['valid_gguf'] == true,
-            );
+            final installed = isVerifiedHostAiModelInstalled(models, entry.filename);
             final matchingDownloads = downloadJobs.where((job) =>
               job['file_name']?.toString().toLowerCase() == entry.filename.toLowerCase() &&
               !['completed', 'cancelled'].contains(job['status']?.toString().toLowerCase()),
@@ -484,7 +489,7 @@ class HostAiModelManagerCard extends StatelessWidget {
                         key: ValueKey<String>('download-ai-model-${entry.filename}'),
                         onPressed: busy || installed || (download != null && downloadStatus != 'failed') ? null : () => onDownloadCatalog(entry),
                         icon: Icon(installed ? Icons.check_circle_outline : downloadStatus == 'failed' ? Icons.refresh_rounded : download != null ? Icons.downloading_rounded : Icons.download_rounded),
-                        label: Text(installed ? 'Downloaded' : downloadStatus == 'failed' ? 'Retry download' : download != null ? 'Download in progress' : 'Download model'),
+                        label: Text(installed ? 'Available on Host' : downloadStatus == 'failed' ? 'Retry download' : download != null ? 'Download in progress' : 'Download model'),
                       ),
                     ),
                   ],
