@@ -40,7 +40,7 @@ Selecting a destination opens its dedicated detail view. Advanced configuration 
 Server Setup contains the guided setup categories:
 
 - **Storage & Permissions:** storage readiness and a shortcut to Modules → Files & Storage → Storage Manager. Permission controls live in Storage Manager.
-- **Security & Authentication:** native server password setup and update.
+- **Security & Authentication:** configurable native server username plus password setup and update. Existing installations retain the default username `admin` until changed.
 - **Server Control:** start/stop controls for the aggregate Android Host foreground service.
 - **Startup:** persisted device-boot auto-start preference.
 - **Network & Remote Access:** shortcut to Modules → Remote Access.
