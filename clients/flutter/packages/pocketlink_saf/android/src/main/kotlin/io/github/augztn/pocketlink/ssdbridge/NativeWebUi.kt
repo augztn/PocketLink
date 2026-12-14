@@ -1512,10 +1512,9 @@ function renderHostStatus(){var root=$('dynamicView');root.textContent='';var gr
 
 document.querySelectorAll('[data-view]').forEach(function(button){button.addEventListener('click',function(){switchView(button.dataset.view)})});
 var originalShowApp=showApp;showApp=function(){ $('password').value='';loginView.style.display='none';appView.hidden=false;switchView('home') };
-var originalLogout=$('logoutButton').onclick;$('logoutButton').onclick=function(){credential=null;currentPath='';currentVolume='internal';releaseMediaUrls();if(downloadRefreshTimer)clearInterval(downloadRefreshTimer);showLogin('')};
 
 $('loginForm').addEventListener('submit',function(e){e.preventDefault();var user=$('username').value,password=$('password').value;var button=$('loginButton');button.disabled=true;$('loginError').textContent='';credential=btoa(unescape(encodeURIComponent(user+':'+password)));password='';api('/api/auth/check').then(showApp).catch(function(err){credential=null;if(err.message==='Unauthorized')$('loginError').textContent='Incorrect username or password.';else $('loginError').textContent=err.message}).finally(function(){button.disabled=false})});
-$('logoutButton').onclick=function(){fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'}).catch(function(){}).finally(function(){credential=null;currentPath='';currentVolume='internal';showLogin('')})};
+$('logoutButton').onclick=function(){var button=this;button.disabled=true;fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store'}).catch(function(){}).finally(function(){credential=null;currentPath='';currentVolume='internal';showLogin('');button.disabled=false})};
 $('storageSelect').onchange=function(){currentVolume=this.value;currentPath='';renderStorageMeta();loadFiles().catch(showError)};
 $('searchInput').oninput=renderFiles;
 $('upButton').onclick=function(){if(!currentPath)return;var i=currentPath.lastIndexOf('/');currentPath=i<0?'':currentPath.slice(0,i);loadFiles()};
