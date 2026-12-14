@@ -103,6 +103,46 @@ void main() {
     expect(find.text('Rename'), findsNothing);
   });
 
+  testWidgets('player action popover opens above a lower-screen trigger', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 24, bottom: 24),
+              child: SmokedGlassPopoverMenu<String>(
+                tooltip: 'More playback options',
+                items: const [
+                  SmokedGlassPopoverMenuItem(
+                    value: 'queue',
+                    label: 'Queue',
+                    icon: Icons.queue_music_rounded,
+                  ),
+                ],
+                onSelected: (_) {},
+                child: const Icon(Icons.more_horiz_rounded),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final trigger = tester.getRect(find.byTooltip('More playback options'));
+    await tester.tap(find.byTooltip('More playback options'));
+    await tester.pumpAndSettle();
+
+    final menu = tester.getRect(
+      find.ancestor(
+        of: find.text('Queue'),
+        matching: find.byType(ConstrainedBox),
+      ).first,
+    );
+    expect(menu.bottom, lessThanOrEqualTo(trigger.top - 7));
+    expect(find.text('Queue'), findsOneWidget);
+  });
+
   testWidgets('title dropdown stays 232px wide and 16px from the left edge', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
