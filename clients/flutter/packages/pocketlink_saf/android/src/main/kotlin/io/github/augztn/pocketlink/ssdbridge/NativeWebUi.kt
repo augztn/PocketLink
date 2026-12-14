@@ -121,8 +121,21 @@ body{background:radial-gradient(ellipse at 78% -18%,color-mix(in srgb,var(--acce
 .btn,.icon-btn,.small-btn{transition:background var(--duration-fast) var(--ease-standard),border-color var(--duration-fast) var(--ease-standard),color var(--duration-fast) var(--ease-standard),transform var(--duration-fast) var(--ease-standard)}
 .btn:active,.icon-btn:active,.small-btn:active{transform:scale(.97)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px;box-shadow:var(--focus-ring)}
-#dynamicView:not([hidden]){animation:view-enter var(--duration-ui) var(--ease-standard) both}
+.view-enter:not([hidden]){animation:view-enter var(--duration-ui) var(--ease-standard) both}
+.view-enter .dashboard-hero,.view-enter .dashboard-metrics>.metric-card,.view-enter .dashboard-layout>.card,.view-enter .explore-grid>.explore-card,.view-enter .media-grid>.media-card{animation:surface-enter 320ms var(--ease-standard) both}
+.view-enter .dashboard-metrics>.metric-card:nth-child(2),.view-enter .dashboard-layout>.card:nth-child(2),.view-enter .explore-grid>.explore-card:nth-child(2),.view-enter .media-grid>.media-card:nth-child(2){animation-delay:35ms}
+.view-enter .dashboard-metrics>.metric-card:nth-child(3),.view-enter .explore-grid>.explore-card:nth-child(3),.view-enter .media-grid>.media-card:nth-child(3){animation-delay:70ms}
+.view-enter .dashboard-metrics>.metric-card:nth-child(4),.view-enter .explore-grid>.explore-card:nth-child(4),.view-enter .media-grid>.media-card:nth-child(4){animation-delay:105ms}
 @keyframes view-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes surface-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.modal-backdrop.open .preview{animation:modal-enter 180ms var(--ease-standard) both}
+@keyframes modal-enter{from{opacity:0;transform:translateY(8px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.now-playing-overlay:not([hidden]){animation:overlay-enter 240ms var(--ease-standard) both}
+@keyframes overlay-enter{from{opacity:0}to{opacity:1}}
+.player-dock:not([hidden]){animation:dock-enter 260ms var(--ease-standard) both}
+@keyframes dock-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.sidebar-scrim.open{animation:scrim-enter 180ms ease-out both}
+@keyframes scrim-enter{from{opacity:0}to{opacity:1}}
 .sidebar-scrim{display:none}
 @media(max-width:850px){
  .sidebar{z-index:51;transition:transform var(--duration-ui) var(--ease-standard);box-shadow:0 18px 52px #0008}
@@ -133,7 +146,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 @media(max-width:600px){.explore-card{min-height:136px}.metric-card:after{width:72px;height:72px}}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
- #dynamicView:not([hidden]){animation:none}
+ .view-enter:not([hidden]),.view-enter .dashboard-hero,.view-enter .dashboard-metrics>.metric-card,.view-enter .dashboard-layout>.card,.view-enter .explore-grid>.explore-card,.view-enter .media-grid>.media-card,.modal-backdrop.open .preview,.now-playing-overlay:not([hidden]),.player-dock:not([hidden]),.sidebar-scrim.open{animation:none}
 }
 
 /* Phase 2 — media, documents and file browsing surfaces. */
@@ -695,6 +708,8 @@ playerAudio.addEventListener('error',function(){
   updatePlayerUi();
 });
 function switchView(view){
+  var viewRoot=$('dynamicView');
+  viewRoot.classList.remove('view-enter');
   releaseMediaUrls();
   currentView=view;
   pageRequest++;
@@ -748,6 +763,8 @@ function switchView(view){
     setPageHeading('Host status','Read-only device, storage and index information.',false);
     renderHostStatus();
   }
+  void viewRoot.offsetWidth;
+  viewRoot.classList.add('view-enter');
   browserEvent('view_'+view);
   var navigationWasOpen=$('sidebar').classList.contains('open')&&isMobileNavigation();
   closeSidebar(false);
