@@ -62,6 +62,11 @@ class NativeApiServerIntegrationTest {
             assertTrue("Queue must expose its expanded state", browserPage.second.contains("this.setAttribute('aria-expanded',opening?'true':'false')"))
             assertTrue("Current queue item must expose aria-current", browserPage.second.contains("button.setAttribute('aria-current','true')"))
             assertTrue("Player polish must respect reduced motion", browserPage.second.contains("@media(prefers-reduced-motion:reduce){.player-dock,.player-main"))
+            assertTrue("Browser navigation must respect reduced motion", browserPage.second.contains("@media(prefers-reduced-motion:reduce){.nav-item,.sidebar,.topbar{transition:none}}"))
+            assertTrue("Browser UI must retain the shared PocketLink glass design tokens", browserPage.second.contains("--glass-surface:") && browserPage.second.contains("--glass-blur:") && browserPage.second.contains("--shadow-floating:"))
+            assertTrue("Mobile navigation must expose its accessible menu state", browserPage.second.contains("aria-expanded=\"false\"") && browserPage.second.contains("aria-controls=\"sidebar\""))
+            assertTrue("Mobile navigation must restore focus to the page heading after selection", browserPage.second.contains("$('pageHeadingTitle').focus({preventScroll:true})"))
+            assertTrue("Mobile navigation must trap keyboard focus while open", browserPage.second.contains("e.key==='Tab'&&isMobileNavigation()"))
             assertTrue("Browser UI must retain phone and tablet breakpoints", browserPage.second.contains("@media(max-width:850px)") && browserPage.second.contains("@media(max-width:600px)"))
             assertTrue("Photo thumbnails must lazy-load", browserPage.second.contains("img.loading='lazy'"))
             assertTrue("Media actions must keep practical touch targets", browserPage.second.contains(".media-card .feature-toolbar .btn{min-height:40px}"))
@@ -96,7 +101,11 @@ class NativeApiServerIntegrationTest {
                 "data-view=\"documents\"",
                 "data-view=\"search\"",
                 "data-view=\"downloads\"",
+                "data-view=\"discover\"",
+                "data-view=\"ai\"",
+                "data-view=\"transfers\"",
                 "data-view=\"host\""
+                "data-view=\"settings\"",
             ).forEach { view -> assertTrue("Browser navigation is missing $view", browserPage.second.contains(view)) }
             assertEquals("Auth probe must reject missing credentials", 401, request(port, "/api/auth/check").first)
 
