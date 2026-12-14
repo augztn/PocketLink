@@ -1,6 +1,8 @@
 #include "include/pocketlink_saf/pocketlink_saf_plugin.h"
 
 #include <cstdlib>
+#include <cstring>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -139,9 +141,9 @@ void HandleMethodCall(FlMethodChannel* channel, FlMethodCall* method_call,
                       gpointer user_data) {
   const gchar* method = fl_method_call_get_name(method_call);
   if (strcmp(method, "setLauncherIcon") != 0) {
-    g_autoptr(FlMethodNotImplementedResponse) response =
-        fl_method_not_implemented_response_new();
-    fl_method_call_respond(FL_METHOD_CALL(method_call), FL_METHOD_RESPONSE(response), nullptr);
+    g_autoptr(FlMethodResponse) response =
+        FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+    fl_method_call_respond(method_call, response, nullptr);
     return;
   }
 
@@ -172,7 +174,7 @@ struct _PocketLinkSafPlugin {
   GObject parent_instance;
 };
 
-G_DEFINE_TYPE(PocketLinkSafPlugin, pocketlink_saf_plugin, g_object_get_type())
+G_DEFINE_TYPE(PocketLinkSafPlugin, pocketlink_saf_plugin, G_TYPE_OBJECT)
 
 static void pocketlink_saf_plugin_dispose(GObject* object) {
   G_OBJECT_CLASS(pocketlink_saf_plugin_parent_class)->dispose(object);
