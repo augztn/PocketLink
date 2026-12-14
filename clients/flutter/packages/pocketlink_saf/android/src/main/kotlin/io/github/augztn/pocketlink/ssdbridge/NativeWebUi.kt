@@ -55,6 +55,12 @@ internal object NativeWebUi {
 .dashboard-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0}.dashboard-metrics .metric-card{background:var(--glass-surface);border-color:var(--glass-border);backdrop-filter:blur(var(--glass-blur));min-width:0}.dashboard-metrics .metric-card strong{font-size:clamp(17px,2vw,22px);overflow-wrap:anywhere}.dashboard-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(260px,.75fr);gap:13px;margin:14px 0}.dashboard-panel{padding:17px;background:var(--glass-surface);border-color:var(--glass-border);backdrop-filter:blur(var(--glass-blur));min-width:0}.dashboard-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.dashboard-panel-head h2{font-size:14px;margin:0}.dashboard-panel-head small{color:var(--muted);font-size:11px}.dashboard-storage-list{display:grid;gap:13px}.dashboard-storage-item{min-width:0}.dashboard-storage-top{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px}.dashboard-storage-top strong{overflow-wrap:anywhere}.dashboard-storage-top span{color:var(--muted);white-space:nowrap}.dashboard-storage-meta{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:10px;margin-top:5px}.dashboard-bar{height:6px;margin-top:7px;background:var(--line);border-radius:20px;overflow:hidden}.dashboard-bar span{display:block;height:100%;background:var(--accent);border-radius:inherit;transition:width var(--duration-ui) var(--ease-standard)}.dashboard-bar.unknown span{width:0!important}.dashboard-quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dashboard-quick{min-height:58px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 11px;border:1px solid var(--line);border-radius:11px;background:var(--surface2);text-align:left;font-size:12px;font-weight:600}.dashboard-quick:after{content:"↗";color:var(--muted)}.dashboard-quick:hover{border-color:var(--accent);color:var(--accent)}.dashboard-status-list{display:grid;gap:0}.dashboard-status-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:12px}.dashboard-status-row:last-child{border:0}.dashboard-status-row span{color:var(--muted)}.dashboard-state{display:inline-flex;align-items:center;gap:6px;color:var(--ok);font-size:11px;font-weight:650}.dashboard-state:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.dashboard-state.neutral{color:var(--muted)}.dashboard-note{color:var(--muted);font-size:11px;line-height:1.55;margin:12px 0 0}
 @media(max-width:850px){.dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-layout{grid-template-columns:1fr}}
 @media(max-width:420px){.dashboard-hero{padding:18px}.dashboard-quick-grid{grid-template-columns:1fr 1fr}.dashboard-panel{padding:14px}}
+.ai-manager{margin:14px 0;padding:17px;background:var(--glass-surface);border:1px solid var(--glass-border);backdrop-filter:blur(var(--glass-blur))}
+.ai-manager-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.ai-manager-head h2{font-size:15px;margin:0}.ai-manager-actions,.ai-model-actions{display:flex;gap:7px;flex-wrap:wrap}
+.ai-runtime-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin:12px 0}.ai-runtime-stat{padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--surface2)}.ai-runtime-stat small{display:block;color:var(--muted);font-size:10px}.ai-runtime-stat strong{display:block;margin-top:3px;font-size:12px;overflow-wrap:anywhere}
+.ai-manager-form{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.ai-manager-form input,.ai-manager-form select{min-width:0;flex:1;min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.ai-model-list{display:grid;gap:9px;margin-top:12px}.ai-model-card{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}.ai-model-card strong{overflow-wrap:anywhere}.ai-model-meta{font-size:11px;color:var(--muted);margin:4px 0 9px}.ai-manager-status{min-height:18px;margin:8px 0;color:var(--muted);font-size:11px}.ai-manager-status.error{color:var(--bad)}
+@media(max-width:600px){.ai-manager{padding:13px}.ai-manager-form{display:grid;grid-template-columns:1fr}.ai-manager-form input,.ai-manager-form select{width:100%}}
 .metric-card{padding:17px}.metric-card small{display:block;color:var(--muted);font-size:11px}.metric-card strong{display:block;font-size:23px;letter-spacing:-.4px;margin:5px 0}.metric-card span{font-size:11px;color:var(--muted)}.section-title{font-size:15px;font-weight:650;margin:22px 0 10px}.feature-toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:14px 0}.feature-toolbar input{min-height:38px;border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:0 11px;min-width:180px;flex:1}.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:13px}.media-card{overflow:hidden}.media-thumb{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--surface2);display:block}.media-card-body{padding:12px}.media-card-body strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.media-card-body small{display:block;color:var(--muted);font-size:11px;margin:4px 0 9px}.media-card audio,.media-card video{width:100%;margin-top:8px}.job-list{display:grid;gap:10px}.job-card{padding:14px}.job-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.job-head strong{font-size:13px;overflow-wrap:anywhere}.job-meta{color:var(--muted);font-size:11px;margin:5px 0}.job-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.progress-track{height:6px;background:var(--line);border-radius:8px;overflow:hidden}.progress-track span{display:block;height:100%;background:var(--accent)}.host-panel{padding:16px}.host-panel h2{font-size:15px;margin:0 0 12px}.kv{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12px}.kv:last-child{border:0}.kv span{color:var(--muted)}.muted-copy{color:var(--muted);font-size:12px}.pill{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:20px;padding:3px 8px;font-size:10px;color:var(--muted)}.empty-inline{padding:34px 16px;text-align:center;color:var(--muted);background:var(--surface);border:1px dashed var(--line);border-radius:12px}.content[aria-busy="true"]{cursor:progress}
 @media(max-width:600px){.workspace-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.metric-card{padding:13px}.metric-card strong{font-size:19px}.media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
@@ -955,6 +961,69 @@ function renderExplore(){
   });
   root.appendChild(grid);
 }
+function renderAiModelManager(root){
+  var panel=node('section','card ai-manager'),head=node('div','ai-manager-head'),title=node('h2','','Host model management'),actions=node('div','ai-manager-actions'),refresh=node('button','btn quiet','Refresh');
+  refresh.type='button';refresh.onclick=load;
+  head.appendChild(title);actions.appendChild(refresh);head.appendChild(actions);panel.appendChild(head);
+  var status=node('div','ai-manager-status','Loading Host runtime…'),stats=node('div','ai-runtime-grid'),settings=node('div','ai-manager-form'),context=node('select'),threads=node('select'),save=node('button','btn quiet','Save runtime settings');
+  status.id='aiManagerStatus';stats.id='aiRuntimeStats';
+  [512,1024,2048,4096].forEach(function(value){var option=node('option','',String(value));option.value=String(value);context.appendChild(option)});
+  context.setAttribute('aria-label','Context size');
+  threads.setAttribute('aria-label','CPU threads');
+  save.type='button';save.onclick=function(){
+    api('/api/ai/runtime/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({context_size:Number(context.value),threads:Number(threads.value)})})
+      .then(function(){status.textContent='Runtime settings saved. They apply the next time a model is loaded.';status.className='ai-manager-status'})
+      .catch(fail);
+  };
+  settings.appendChild(context);settings.appendChild(threads);settings.appendChild(save);panel.appendChild(settings);
+  var downloadForm=node('form','ai-manager-form'),url=node('input'),filename=node('input'),download=node('button','btn primary','Download to Host');
+  url.type='url';url.placeholder='https://…/model.gguf';url.required=true;url.setAttribute('aria-label','HTTPS GGUF download URL');
+  filename.type='text';filename.placeholder='model.gguf';filename.required=true;filename.setAttribute('aria-label','Model filename');
+  download.type='submit';downloadForm.appendChild(url);downloadForm.appendChild(filename);downloadForm.appendChild(download);
+  downloadForm.onsubmit=function(event){event.preventDefault();download.disabled=true;api('/api/ai/models/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:url.value.trim(),filename:filename.value.trim()})}).then(function(){url.value='';status.textContent='Host download queued.';return load()}).catch(fail).finally(function(){download.disabled=false})};
+  panel.appendChild(node('p','muted-copy','Downloads are performed by the Host and saved in PocketLink/AI Models. Only HTTPS GGUF URLs are accepted.'));
+  panel.appendChild(downloadForm);
+  var importForm=node('div','ai-manager-form'),fileInput=node('input'),importButton=node('button','btn quiet','Import GGUF to Host');
+  fileInput.type='file';fileInput.accept='.gguf,application/octet-stream';fileInput.setAttribute('aria-label','Choose a GGUF model file');
+  importButton.type='button';importButton.onclick=function(){
+    if(!fileInput.files||!fileInput.files[0]){status.textContent='Choose a GGUF file first.';return}
+    var data=new FormData();data.append('file',fileInput.files[0],fileInput.files[0].name);importButton.disabled=true;
+    api('/api/ai/models/import',{method:'POST',body:data}).then(function(){fileInput.value='';status.textContent='GGUF imported to Host.';return load()}).catch(fail).finally(function(){importButton.disabled=false});
+  };
+  importForm.appendChild(fileInput);importForm.appendChild(importButton);panel.appendChild(importForm);
+  var models=node('div','ai-model-list'),jobs=node('div','ai-model-list');panel.appendChild(sectionTitle('Models stored on Host'));models.id='aiHostModels';panel.appendChild(models);panel.appendChild(sectionTitle('Host model downloads'));jobs.id='aiHostModelJobs';panel.appendChild(jobs);root.appendChild(panel);
+  function fail(error){status.textContent=error.message||'Host model operation failed.';status.className='ai-manager-status error'}
+  function stat(label,value){var item=node('div','ai-runtime-stat');item.appendChild(node('small','',label));item.appendChild(node('strong','',value==null||value===''?'Unavailable':String(value)));stats.appendChild(item)}
+  function load(){
+    status.textContent='Refreshing Host model inventory…';status.className='ai-manager-status';
+    return Promise.all([api('/api/ai/models').then(function(r){return r.json()}),api('/api/ai/runtime').then(function(r){return r.json()}),api('/api/downloads').then(function(r){return r.json()})]).then(function(values){
+      var inventory=values[0]||{},runtime=values[1]||{},jobsData=values[2]||{};
+      stats.textContent='';stat('Runtime',runtime.state||'unknown');stat('Loaded model',runtime.loaded?runtime.model:'No model loaded');stat('Available RAM',typeof runtime.available_memory_bytes==='number'?formatSize(runtime.available_memory_bytes):null);stat('Runtime',runtime.available?'Available':'Unavailable');
+      var config=runtime.settings||{};context.value=String(config.context_size||1024);threads.textContent='';
+      var max=Math.max(1,Number(config.max_threads)||1);for(var t=1;t<=max;t++){var option=node('option','',String(t));option.value=String(t);threads.appendChild(option)}threads.value=String(config.threads||Math.min(2,max));
+      models.textContent='';var items=inventory.items||[];
+      items.forEach(function(model){
+        var card=node('article','ai-model-card'),name=node('strong','',model.name||'Unknown model'),meta=node('div','ai-model-meta',formatSize(model.size_bytes||0)+' · '+(model.valid_gguf?'GGUF verified':'Invalid GGUF')),row=node('div','ai-model-actions');
+        card.appendChild(name);card.appendChild(meta);
+        var loadButton=node('button','btn primary',runtime.loaded&&runtime.model===model.name?'Loaded':'Load');loadButton.type='button';loadButton.disabled=!model.valid_gguf||!runtime.available||runtime.state==='loading'||runtime.state==='unloading'||(runtime.loaded&&runtime.model===model.name);
+        loadButton.onclick=function(){loadButton.disabled=true;status.textContent='Loading '+model.name+' on Host…';api('/api/ai/runtime/load',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({filename:model.name,context_size:Number(context.value),threads:Number(threads.value)})}).then(function(){status.textContent='Model loaded on Host.';return load()}).catch(fail).finally(function(){loadButton.disabled=false})};
+        row.appendChild(loadButton);
+        var exportButton=node('button','btn quiet','Export');exportButton.type='button';exportButton.onclick=function(){api('/api/ai/models/download?filename='+q(model.name)).then(function(r){return r.blob()}).then(function(blob){var objectUrl=URL.createObjectURL(blob),link=node('a');link.href=objectUrl;link.download=model.name;link.click();setTimeout(function(){URL.revokeObjectURL(objectUrl)},1000)}).catch(fail)};
+        row.appendChild(exportButton);card.appendChild(row);models.appendChild(card);
+      });
+      if(!items.length)models.appendChild(emptyBox('No GGUF models found on the Host. Download or import one above.'));
+      jobs.textContent='';(jobsData.items||[]).filter(function(job){return (job.file_name||'').toLowerCase().endsWith('.gguf')}).forEach(function(job){
+        var card=node('article','ai-model-card'),progress=node('div','progress-track'),fill=node('span');card.appendChild(node('strong','',job.file_name));card.appendChild(node('div','ai-model-meta',(job.status||'unknown')+' · '+formatSize(job.downloaded_bytes||0)+(job.total_bytes?' / '+formatSize(job.total_bytes):'')));fill.style.width=job.total_bytes?Math.min(100,(job.downloaded_bytes||0)*100/job.total_bytes)+'%':(job.status==='completed'?'100%':'0%');progress.appendChild(fill);card.appendChild(progress);jobs.appendChild(card);
+      });
+      if(!jobs.children.length)jobs.appendChild(emptyBox('No Host GGUF downloads.'));
+      if(runtime.loaded){
+        var unload=node('button','btn quiet','Unload current model');unload.type='button';unload.onclick=function(){unload.disabled=true;api('/api/ai/runtime/unload',{method:'POST'}).then(function(){status.textContent='Host model unloaded.';return load()}).catch(fail).finally(function(){unload.disabled=false})};actions.appendChild(unload);
+      }else{var existing=actions.querySelector('[data-unload]');if(existing)existing.remove()}
+      status.textContent=runtime.last_error||((runtime.loaded?'Loaded · '+runtime.model:(runtime.available?'Runtime ready · no model loaded':'Host runtime unavailable')));status.className='ai-manager-status'+(runtime.last_error?' error':'');
+    }).catch(fail);
+  }
+  load();
+}
 function renderLocalAiMessage(message){
   var root=$('localAiMessages'),row=node('article','card job-card'),body=node('div','');
   body.appendChild(node('strong','',message.role==='assistant'?'PocketLink AI':'You'));
@@ -975,6 +1044,7 @@ function renderLocalAi(){
   form.appendChild(input);form.appendChild(send);form.appendChild(stop);
   root.textContent='';
   root.appendChild(node('p','muted-copy','Prompts are sent to the local model loaded by PocketLink Host. Chat history stays in this browser tab and is not uploaded to an external AI provider.'));
+  renderAiModelManager(root);
   root.appendChild(status);root.appendChild(messages);root.appendChild(form);
   localAiMessages.forEach(renderLocalAiMessage);
   status.textContent='Checking the Host AI runtime…';
