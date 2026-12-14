@@ -714,8 +714,11 @@ internal class NativeApiServer(
                     return bad(error.message ?: "A valid GGUF filename is required")
                 }
                 val runtime = HostAiRuntimeManager.snapshot(context)
-                if (runtime["loaded"] == true && runtime["model"]?.toString() == filename) {
-                    return jsonError(Response.Status.CONFLICT, "Unload this model before deleting it.")
+                val runtimeState = runtime["state"]?.toString()
+                if (runtimeState == "loading" ||
+                    (runtime["loaded"] == true && runtime["model"]?.toString() == filename)
+                ) {
+                    return jsonError(Response.Status.CONFLICT, "Wait for the runtime to finish or unload this model before deleting it.")
                 }
                 return try {
                     aiModelStore.deleteModel(filename)
