@@ -93,4 +93,28 @@ class HostAiModelStoreTest {
         assertTrue(store.directory.listFiles()!!.none { it.name.endsWith(".part") })
     }
 
+
+    @Test
+    fun deletesOnlyTheRequestedModelFile() {
+        val directory = store.ensureDirectory()
+        val duplicate = File(directory, "model (1).gguf")
+        val original = File(directory, "model.gguf")
+        duplicate.writeText("invalid but removable")
+        original.writeText("keep")
+
+        assertTrue(store.deleteModel("model (1).gguf"))
+        assertFalse(duplicate.exists())
+        assertTrue(original.exists())
+    }
+
+    @Test
+    fun rejectsTraversalAndMissingModelDeletion() {
+        assertThrows(IllegalArgumentException::class.java) {
+            store.deleteModel("../outside.gguf")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            store.deleteModel("missing.gguf")
+        }
+    }
+
 }
