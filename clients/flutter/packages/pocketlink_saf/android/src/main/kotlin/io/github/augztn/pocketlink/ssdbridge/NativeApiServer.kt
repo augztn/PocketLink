@@ -707,6 +707,25 @@ internal class NativeApiServer(
             if (session.uri == "/api/ai/models" && session.method == Method.GET) {
                 return json(aiModelStore.list()).apply { addHeader("Cache-Control", "no-store") }
             }
+            if (session.uri == "/api/ai/models" && session.method == Method.DELETE) {
+                val filename = try {
+                    aiModelStore.validateModelFileName(query["filename"].orEmpty())
+                } catch (error: IllegalArgumentException) {
+                    return bad(error.message ?: "A valid GGUF filename is required")
+                }
+                val runtime = HostAiRuntimeManager.snapshot(context)
+                if (runtime["loaded"] == true && runtime["model"]?.toString() == filename) {
+                    return jsonError(Response.Status.CONFLICT, "Unload this model before deleting it.")
+                }
+                return try {
+                    aiModelStore.deleteModel(filename)
+                    json(JSONObject().put("ok", true).put("deleted", filename))
+                } catch (error: IllegalArgumentException) {
+                    bad(error.message ?: "Invalid GGUF model")
+                } catch (error: Exception) {
+                    jsonError(Response.Status.CONFLICT, error.message ?: "Could not delete the GGUF model")
+                }
+            }
             if (session.uri == "/api/ai/models/import" && session.method == Method.POST) {
                 val upload = requestBodyParser.multipartFile(session)
                     ?: return bad("A multipart GGUF file upload is required")
