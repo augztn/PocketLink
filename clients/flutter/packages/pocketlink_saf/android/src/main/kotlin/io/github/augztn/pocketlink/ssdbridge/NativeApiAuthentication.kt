@@ -7,7 +7,7 @@ import android.util.Base64
  * verification to the salted credential store.
  */
 internal class NativeApiAuthentication(
-    private val username: String,
+    private val username: () -> String,
     private val verifyPassword: (CharArray) -> Boolean,
     private val decodeBase64: (String) -> ByteArray = { Base64.decode(it, Base64.DEFAULT) }
 ) {
@@ -29,7 +29,7 @@ internal class NativeApiAuthentication(
         }
 
         val separator = decoded.indexOf(':')
-        if (separator <= 0 || decoded.substring(0, separator) != username) return false
+        if (separator <= 0 || decoded.substring(0, separator) != username()) return false
         return verifyPassword(decoded.substring(separator + 1).toCharArray())
     }
 }
