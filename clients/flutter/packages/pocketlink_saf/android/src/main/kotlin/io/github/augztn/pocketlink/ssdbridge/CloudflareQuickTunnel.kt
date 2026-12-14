@@ -204,7 +204,8 @@ internal class CloudflareQuickTunnel(context: Context) {
             HealthCheckResult(
                 healthy = false,
                 failureReason = failureReason,
-                errorType = error.javaClass.simpleName
+                errorType = error.javaClass.simpleName,
+                errorMessage = error.message?.take(MAX_ERROR_MESSAGE_LENGTH)
             )
         }
 
@@ -253,7 +254,10 @@ internal class CloudflareQuickTunnel(context: Context) {
                     "content_type" to result.contentType,
                     "response_body_length" to result.bodyLength,
                     "error_type" to result.errorType,
-                    "error_message" to result.errorMessage
+                    "error_message" to result.errorMessage,
+                    "verification_elapsed_ms" to candidateDetectedAtElapsedMs?.let {
+                        SystemClock.elapsedRealtime() - it
+                    }
                 )
             )
             if (attempt >= MAX_HEALTH_ATTEMPTS) {
@@ -326,6 +330,7 @@ internal class CloudflareQuickTunnel(context: Context) {
         private const val STATE_CONNECTED = "CONNECTED"
         private const val STATE_ERROR = "ERROR"
         private const val MAX_HEALTH_ATTEMPTS = 30
+        private const val MAX_ERROR_MESSAGE_LENGTH = 240
         private const val HEALTH_RETRY_SECONDS = 2L
         private const val HEALTH_MONITOR_SECONDS = 30L
     }
