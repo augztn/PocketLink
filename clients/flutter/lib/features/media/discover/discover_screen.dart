@@ -2439,6 +2439,17 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     );
   }
 
+  void _openTrackInNowPlaying(DiscoverTrack track) {
+    final player = PersistentAudioPlayer.instance;
+    if (player.isActive && player.isMusic &&
+        player.currentItem?.isDiscover == true &&
+        player.currentItem?.path == track.videoId) {
+      NowPlayingOverlayController.open();
+      return;
+    }
+    unawaited(_play(track));
+  }
+
   Widget _showTrackMenu(DiscoverTrack track) {
     final local = AppSettings.instance.discoverLocalLossless
         ? DiscoverService.findLocalLosslessMatch(track, _localLibrary) : null;
@@ -2446,11 +2457,13 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       onSelected: (value) {
         if (value == 'speed_dial') _toggleSpeedDial(track);
         if (value == 'play') _play(track);
+        if (value == 'now_playing') _openTrackInNowPlaying(track);
         if (value == 'radio') _loadRadio(track);
         if (value == 'lyrics') _showLyrics(track, local: local);
       },
       itemBuilder: (_) => [
         const PopupMenuItem(value: 'play', child: Text('Play')),
+        const PopupMenuItem(value: 'now_playing', child: Text('Open in Now Playing')),
         PopupMenuItem(
           value: 'speed_dial',
           child: Text(_isSpeedDialPinned(track)
@@ -2772,11 +2785,13 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         onSelected: (v) {
           if (v == 'speed_dial') _toggleSpeedDial(track);
           if (v == 'play') _play(track);
+          if (v == 'now_playing') _openTrackInNowPlaying(track);
           if (v == 'radio') _loadRadio(track);
           if (v == 'lyrics') _showLyrics(track, local: local);
         },
         itemBuilder: (_) => [
           const PopupMenuItem(value: 'play', child: Text('Play')),
+          const PopupMenuItem(value: 'now_playing', child: Text('Open in Now Playing')),
           PopupMenuItem(
             value: 'speed_dial',
             child: Text(_isSpeedDialPinned(track)
