@@ -92,3 +92,12 @@ The recently researched `usbdac-core` project exposes PCM, DoP and native DSD ov
 3. Describe DoP only as an Android-managed USB BIT_PERFECT mixer route when the exact configured profile is accepted; do not call it a custom direct-USB backend or claim physical DAC verification.
 4. Keep native DSD unavailable. It requires a separately implemented and physically validated transport; DoP support does not imply native DSD support.
 5. Run Rust tests, Flutter analysis/tests, Android APK/ABI builds and physical-device tests. A green CI build is not a substitute for DAC hardware validation.
+
+
+## Track actions and Now Playing navigation
+
+Music-library track actions include **Open in Now Playing** alongside Play next, Add to queue, Download, Delete, and Favorite. Opening the currently active local track reveals the existing global player overlay without creating a second playback session. Selecting a different local track opens it through the existing persistent queue and then reveals that same overlay.
+
+Discover track actions include **Open in Now Playing** alongside Play, Speed Dial, Radio, and Lyrics. If the selected Discover track is already active or still resolving, the action reveals the existing overlay; otherwise it starts that track through the existing Discover playback resolver. The Play action remains unchanged.
+
+Android Back is handled by the global media overlay and the active Now Playing screen. A modal menu/dialog gets first dismissal through its own route. Within Now Playing, Back closes the cast/audio-pipeline subpanel, then Audio Output, then Queue, then Lyrics; a subsequent Back collapses Now Playing to the underlying screen. Collapsing the overlay does not stop audio or discard the queue.
