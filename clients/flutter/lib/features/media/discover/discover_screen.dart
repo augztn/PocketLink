@@ -2441,9 +2441,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   void _openTrackInNowPlaying(DiscoverTrack track) {
     final player = PersistentAudioPlayer.instance;
-    if (player.isActive && player.isMusic &&
-        player.currentItem?.isDiscover == true &&
-        player.currentItem?.path == track.videoId) {
+    final current = player.presentationItem;
+    if ((player.isActive || player.isSelectionLoading) &&
+        current?.isDiscover == true && current?.path == track.videoId) {
       NowPlayingOverlayController.open();
       return;
     }
