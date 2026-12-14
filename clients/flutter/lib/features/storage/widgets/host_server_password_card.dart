@@ -4,7 +4,7 @@ import '../../../core/widgets/shared/status_pill.dart';
 
 class HostServerPasswordCard extends StatelessWidget {
   const HostServerPasswordCard({
-    required this.controller,
+    required this.controller,\n    required this.usernameController,\n    required this.onSaveUsername,
     required this.configured,
     required this.busy,
     required this.obscurePassword,
@@ -13,7 +13,7 @@ class HostServerPasswordCard extends StatelessWidget {
     super.key,
   });
 
-  final TextEditingController controller;
+  final TextEditingController controller;\n  final TextEditingController usernameController;\n  final VoidCallback onSaveUsername;
   final bool configured;
   final bool busy;
   final bool obscurePassword;
@@ -41,7 +41,7 @@ class HostServerPasswordCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Native server password',
+                  'Server login credentials',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -54,7 +54,7 @@ class HostServerPasswordCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             configured
-                ? 'A salted password verifier is saved on this device.'
+                ? 'Username and salted password verifier are saved on this device.'
                 : 'Choose a password with at least 12 characters.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
