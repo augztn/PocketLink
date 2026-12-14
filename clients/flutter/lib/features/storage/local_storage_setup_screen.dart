@@ -55,7 +55,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   final _serverPasswordController = TextEditingController();\n  final _serverUsernameController = TextEditingController(text: 'admin');
   final _cloudflareUrlController = TextEditingController();
   final _cloudflareSecretController = TextEditingController();
-  bool _serverPasswordConfigured = false;
+  bool _serverPasswordConfigured = false;\n  bool _serverUsernameLoaded = false;
   bool _autoStartOnBoot = false;
   bool _obscureServerPassword = true;
   bool _obscureBridgeToken = true;
