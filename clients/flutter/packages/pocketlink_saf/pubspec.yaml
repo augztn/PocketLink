@@ -17,3 +17,5 @@ flutter:
       android:
         package: io.github.augztn.pocketlink.ssdbridge
         pluginClass: PocketLinkSafPlugin
+      linux:
+        pluginClass: PocketLinkSafPlugin
