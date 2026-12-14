@@ -1067,7 +1067,19 @@ function renderAiModelManager(root){
     api('/api/ai/models/import',{method:'POST',body:data}).then(function(){fileInput.value='';status.textContent='GGUF imported to Host.';return load()}).catch(fail).finally(function(){importButton.disabled=false});
   };
   importForm.appendChild(fileInput);importForm.appendChild(importButton);panel.appendChild(importForm);
-  var models=node('div','ai-model-list'),jobs=node('div','ai-model-list');panel.appendChild(sectionTitle('Models stored on Host'));models.id='aiHostModels';panel.appendChild(models);panel.appendChild(sectionTitle('Host model downloads'));jobs.id='aiHostModelJobs';panel.appendChild(jobs);root.appendChild(panel);
+  var models=node('div','ai-model-list'),catalog=node('div','ai-model-list'),jobs=node('div','ai-model-list');
+  panel.appendChild(sectionTitle('Models stored on Host'));models.id='aiHostModels';panel.appendChild(models);
+  panel.appendChild(sectionTitle('Available models'));panel.appendChild(node('p','muted-copy','Curated GGUF models. Downloads run on the Host and are stored in PocketLink/AI Models.'));
+  catalog.id='aiHostModelCatalog';panel.appendChild(catalog);
+  panel.appendChild(sectionTitle('Host model downloads'));jobs.id='aiHostModelJobs';panel.appendChild(jobs);root.appendChild(panel);
+  var curatedModels=[
+    {name:'SmolLM2 360M Instruct',filename:'SmolLM2-360M-Instruct-Q4_K_M.gguf',url:'https://huggingface.co/bartowski/SmolLM2-360M-Instruct-GGUF/resolve/ddde4293f6050e8b81cca2ea2438c2fe444a0d5b/SmolLM2-360M-Instruct-Q4_K_M.gguf',size:'271 MB',category:'STANDARD',ram:'2 GB+ device RAM · runtime check required',description:'Compact standard instruction model for basic offline tasks.'},
+    {name:'Qwen2.5 0.5B Instruct',filename:'Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',url:'https://huggingface.co/bartowski/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/Qwen2.5-0.5B-Instruct-Q4_K_M.gguf',size:'398 MB',category:'STANDARD',ram:'2 GB+ device RAM · runtime check required',description:'Small general-purpose model with multilingual support.'},
+    {name:'SmolLM2 1.7B Uncensored',filename:'SmolLM2-1.7B-Instruct-Uncensored.Q4_K_M.gguf',url:'https://huggingface.co/mradermacher/SmolLM2-1.7B-Instruct-Uncensored-GGUF/resolve/main/SmolLM2-1.7B-Instruct-Uncensored.Q4_K_M.gguf',size:'1.11 GB',category:'UNCENSORED',ram:'4 GB+ recommended · runtime check required',description:'Compact uncensored fine-tune for general offline chat.'},
+    {name:'Qwen2.5 1.5B Instruct',filename:'Qwen2.5-1.5B-Instruct-Q4_K_M.gguf',url:'https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf',size:'986 MB',category:'STANDARD',ram:'4 GB+ recommended · runtime check required',description:'Balanced standard model with stronger multilingual chat.'},
+    {name:'Gemma 2 2B Abliterated',filename:'gemma-2-2b-it-abliterated-Q4_K_M.gguf',url:'https://huggingface.co/bartowski/gemma-2-2b-it-abliterated-GGUF/resolve/main/gemma-2-2b-it-abliterated-Q4_K_M.gguf',size:'1.71 GB',category:'UNCENSORED',ram:'4 GB+ recommended · runtime check required',description:'Abliterated 2B model from the Uncensored AI Android list.'},
+    {name:'Phi-3.5 Mini 3.8B',filename:'Phi-3.5-mini-instruct-Q4_K_M.gguf',url:'https://huggingface.co/bartowski/Phi-3.5-mini-instruct-GGUF/resolve/main/Phi-3.5-mini-instruct-Q4_K_M.gguf',size:'2.2 GB',category:'STANDARD',ram:'Minimum 4 GB device RAM · runtime check required',description:'Standard model focused on reasoning, analysis and coding.'}
+  ];
   function fail(error){status.textContent=error.message||'Host model operation failed.';status.className='ai-manager-status error'}
   function stat(label,value){var item=node('div','ai-runtime-stat');item.appendChild(node('small','',label));item.appendChild(node('strong','',value==null||value===''?'Unavailable':String(value)));stats.appendChild(item)}
   function load(){
@@ -1078,6 +1090,29 @@ function renderAiModelManager(root){
       var config=runtime.settings||{};context.value=String(config.context_size||1024);threads.textContent='';
       var max=Math.max(1,Number(config.max_threads)||1);for(var t=1;t<=max;t++){var option=node('option','',String(t));option.value=String(t);threads.appendChild(option)}threads.value=String(config.threads||Math.min(2,max));
       models.textContent='';var items=inventory.items||[];
+      catalog.textContent='';
+      curatedModels.forEach(function(entry){
+        var installed=items.some(function(model){return String(model.name||'').toLowerCase()===entry.filename.toLowerCase()&&model.valid_gguf===true});
+        var matching=(jobsData.items||[]).filter(function(job){return String(job.file_name||'').toLowerCase()===entry.filename.toLowerCase()});
+        var active=matching.find(function(job){return ['queued','downloading','paused'].indexOf(String(job.status||'').toLowerCase())>=0});
+        var failed=matching.find(function(job){return String(job.status||'').toLowerCase()==='failed'});
+        var card=node('article','ai-model-card'),name=node('strong','',entry.name),meta=node('div','ai-model-meta',entry.size+' · '+entry.category),description=node('p','muted-copy',entry.description),ram=node('div','ai-model-meta',entry.ram),button=node('button','btn primary',installed?'Downloaded':active?'Download '+String(active.status||'').toLowerCase():failed?'Retry download':'Download to Host');
+        card.appendChild(name);card.appendChild(meta);card.appendChild(description);card.appendChild(ram);
+        if(active){
+          var bytes=Number(active.downloaded_bytes)||0,total=Number(active.total_bytes)||0,track=node('div','progress-track'),fill=node('span');
+          fill.style.width=total>0?Math.min(100,bytes*100/total)+'%':'0%';track.appendChild(fill);card.appendChild(track);
+          card.appendChild(node('div','ai-model-meta',total>0?Math.round(bytes*100/total)+'% · '+formatSize(bytes)+' / '+formatSize(total):String(active.status||'Queued')+' · '+formatSize(bytes)));
+        }else if(failed){card.appendChild(node('div','ai-model-meta error','Last download failed. Retry to queue it again.'))}
+        button.type='button';button.disabled=installed||!!active;
+        button.onclick=function(){
+          button.disabled=true;button.textContent='Queueing on Host…';
+          api('/api/ai/models/download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:entry.url,filename:entry.filename})})
+            .then(function(){status.textContent='Host download queued for '+entry.name+'.';return load()})
+            .catch(fail)
+            .finally(function(){button.disabled=false});
+        };
+        card.appendChild(button);catalog.appendChild(card);
+      });
       items.forEach(function(model){
         var card=node('article','ai-model-card'),name=node('strong','',model.name||'Unknown model'),meta=node('div','ai-model-meta',formatSize(model.size_bytes||0)+' · '+(model.valid_gguf?'GGUF verified':'Invalid GGUF')),row=node('div','ai-model-actions');
         card.appendChild(name);card.appendChild(meta);
