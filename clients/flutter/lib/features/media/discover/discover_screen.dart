@@ -1630,9 +1630,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.play_arrow_rounded),
-              title: const Text('Play'),
-              onTap: () => Navigator.pop(sheetContext, 'play'),
+              leading: const Icon(Icons.play_circle_outline_rounded),
+              title: const Text('Open in Now Playing'),
+              onTap: () => Navigator.pop(sheetContext, 'now_playing'),
             ),
             ListTile(
               leading: const Icon(Icons.speed_rounded),
@@ -1659,8 +1659,15 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     );
     if (!mounted || action == null) return;
     switch (action) {
-      case 'play':
-        await _play(track, queueOverride: queueOverride);
+      case 'now_playing':
+        final player = PersistentAudioPlayer.instance;
+        final current = player.currentItem;
+        if (current?.isDiscover == true &&
+            current?.lyricsVideoId == track.videoId) {
+          NowPlayingOverlayController.open();
+        } else {
+          await _play(track, queueOverride: queueOverride);
+        }
         break;
       case 'speed_dial':
         await _toggleSpeedDial(track);
