@@ -180,7 +180,11 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
           : RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                // The dashboard's floating navigation dock remains above pushed
+                // routes, so keep the final model cards scrollable clear of it.
+                padding: EdgeInsets.fromLTRB(
+                  16, 16, 16, 112 + MediaQuery.paddingOf(context).bottom,
+                ),
                 children: [
                   Card(child: Padding(
                     padding: const EdgeInsets.all(16),
@@ -252,8 +256,10 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
                     style: theme.textTheme.titleMedium),
                   const SizedBox(height: 6),
                   ...HostAiModelCatalogEntry.available.map((entry) {
-                    final installed = _models.any((model) =>
-                        model['name']?.toString().toLowerCase() == entry.filename.toLowerCase());
+                    final installed = isVerifiedHostAiModelInstalled(_models, entry.filename);
+                    final modelFilePresent = _models.any((model) =>
+                        model['name']?.toString().trim().toLowerCase() == entry.filename.toLowerCase());
+                    final unverifiedPresent = modelFilePresent && !installed;
                     final activeJob = _downloads.any((job) =>
                         job.fileName.toLowerCase() == entry.filename.toLowerCase() &&
                         !['completed', 'cancelled', 'failed'].contains(job.status.toLowerCase()));
@@ -263,13 +269,13 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
                         subtitle: Text('${entry.size} · ${entry.recommendation}\n${entry.description}'),
                         isThreeLine: true,
                         trailing: IconButton(
-                          tooltip: installed ? 'Already on Host' : 'Download directly to Host',
-                          onPressed: _busy || installed || activeJob
+                          tooltip: installed ? 'Verified file already exists on Host' : unverifiedPresent ? 'File exists on Host but is not a valid GGUF' : 'Download directly to Host',
+                          onPressed: _busy || installed || unverifiedPresent || activeJob
                               ? null
                               : () => _run(() async {
                                   await widget.api.enqueueHostAiModelDownload(entry.url, entry.filename);
                                 }),
-                          icon: Icon(installed ? Icons.check_circle : activeJob
+                          icon: Icon(installed ? Icons.check_circle : unverifiedPresent ? Icons.error_outline : activeJob
                               ? Icons.downloading : Icons.download),
                         ),
                       ),
