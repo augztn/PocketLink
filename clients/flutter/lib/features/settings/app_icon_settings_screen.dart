@@ -97,7 +97,7 @@ class _AppIconSettingsScreenState extends State<AppIconSettingsScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Changes the icon shown on your Android home screen and app drawer. Your selection is saved on this device.',
+                  'Changes the icon shown by your desktop launcher. Your selection is saved on this device.',
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
