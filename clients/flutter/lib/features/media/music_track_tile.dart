@@ -17,7 +17,6 @@ class MusicTrackTile extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     required this.onPlayNext,
-    required this.onOpenNowPlaying,
     required this.onQueue,
     required this.onDownload,
     required this.onToggleFavorite,
@@ -36,7 +35,6 @@ class MusicTrackTile extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final Future<void> Function() onPlayNext;
-  final Future<void> Function() onOpenNowPlaying;
   final Future<void> Function() onQueue;
   final Future<void> Function() onDownload;
   final Future<void> Function() onToggleFavorite;
@@ -110,11 +108,6 @@ class MusicTrackTile extends StatelessWidget {
                   tooltip: 'Track actions',
                   items: [
                     const SmokedGlassPopoverMenuItem(
-                      value: 'now_playing',
-                      label: 'Open in Now Playing',
-                      icon: Icons.play_circle_outline_rounded,
-                    ),
-                    const SmokedGlassPopoverMenuItem(
                       value: 'next',
                       label: 'Play next',
                       icon: Icons.skip_next_rounded,
@@ -148,7 +141,6 @@ class MusicTrackTile extends StatelessWidget {
                   ],
                   onSelected: (action) async {
                     if (action == 'favorite') await onToggleFavorite();
-                    if (action == 'now_playing') await onOpenNowPlaying();
                     if (action == 'next') await onPlayNext();
                     if (action == 'queue') await onQueue();
                     if (action == 'download') await onDownload();
