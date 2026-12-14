@@ -447,7 +447,7 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
                                         label: const Text('Export'),
                                       ),
                                       TextButton.icon(
-                                        onPressed: _busy || isLoaded || _runtime['state'] == 'loading' ? null : () => _deleteModel(name),
+                                        onPressed: _busy || isLoaded || _runtime['state'] == 'loading' || _runtime['state'] == 'unloading' ? null : () => _deleteModel(name),
                                         icon: const Icon(Icons.delete_outline_rounded, size: 18),
                                         label: const Text('Delete'),
                                         style: TextButton.styleFrom(foregroundColor: colors.error),
