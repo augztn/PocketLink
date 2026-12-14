@@ -84,6 +84,7 @@ class NativeApiServerIntegrationTest {
             assertTrue("Mobile navigation must trap keyboard focus while open", browserPage.second.contains("e.key==='Tab'&&isMobileNavigation()"))
             assertTrue("Browser UI must retain phone and tablet breakpoints", browserPage.second.contains("@media(max-width:850px)") && browserPage.second.contains("@media(max-width:600px)"))
             assertTrue("Photo thumbnails must lazy-load", browserPage.second.contains("img.loading='lazy'"))
+            assertTrue("Photo thumbnail and preview failures must retain a labeled fallback instead of leaving blank cards", browserPage.second.contains("function photoPreviewFallback(name)") && browserPage.second.contains("img.onerror=function(){img.replaceWith(photoPreviewFallback(item.name))}") && browserPage.second.contains("image.onerror=function(){image.replaceWith(photoPreviewFallback(item.name))}"))
             assertTrue("Media actions must keep practical touch targets", browserPage.second.contains(".media-card .feature-toolbar .btn{min-height:40px}"))
             assertTrue("Mini-player controls must keep practical touch targets", browserPage.second.contains(".player-controls .icon-btn{width:40px;min-width:40px;height:40px}"))
             assertTrue("Narrow layouts must constrain Now Playing width", browserPage.second.contains(".now-playing-overlay{width:100%;max-width:100vw}"))
