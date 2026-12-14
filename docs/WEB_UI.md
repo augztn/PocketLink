@@ -285,6 +285,17 @@ The embedded browser UI uses the existing PocketLink theme tokens and native sam
 
 The design references supplied for PocketLink are inspiration only. Do not copy their branding, assets, code or architecture. Apply suitable dashboard information hierarchy and media-player interaction patterns within PocketLink's existing native-host web architecture.
 
+### Overview dashboard
+
+The Overview is a read-only operational snapshot assembled from the authenticated native APIs. It presents the host identity and Android version, internal storage usage and free capacity, battery state, indexed-file count, removable storage availability/writability, memory usage, media-index state and last successful scan when those values are reported.
+
+- Host telemetry comes from `GET /api/system/telemetry`; storage locations come from `GET /api/storage/volumes`; index information comes from `GET /api/index/status`.
+- Storage meters use the API-reported `usage_percent`. Missing percentages render as unavailable rather than as an assumed empty drive. Percentages are clamped for presentation only; the API values are not modified.
+- Quick-access actions navigate to existing browser views. Full device diagnostics remain in Host status.
+- Refresh reloads the overview from the same APIs. No new server capability, persistent state, or background polling is introduced.
+- Keep API failures visible and do not substitute sample values, estimated capacity, fabricated uptime, or synthetic service health. If a field is absent, show an unavailable/not-reported state.
+- The dashboard is responsive: metrics collapse to two columns on compact screens and the storage/status panels stack on narrower layouts. Keep the same reduced-motion and semantic theme-token conventions as the rest of the browser UI.
+
 ## 11. Media, document and file-browser presentation
 
 The media and file views share a responsive card/list treatment while retaining their existing data and actions.
