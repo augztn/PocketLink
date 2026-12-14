@@ -30,7 +30,10 @@ class NativeApiAuthenticationTest {
     @Test
     fun basicAuthenticationUsesTheCurrentConfiguredUsername() {
         var configuredUsername = "admin"
-        val authentication = NativeApiAuthentication({ configuredUsername }) { String(it) == "correct-horse" }
+        val authentication = NativeApiAuthentication(
+            { configuredUsername },
+            { String(it) == "correct-horse" }
+        )
 
         assertTrue(authentication.isAuthorized(header("admin:correct-horse")))
         configuredUsername = "custom.user"
