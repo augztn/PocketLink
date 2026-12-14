@@ -142,7 +142,7 @@ void HandleMethodCall(FlMethodChannel* channel, FlMethodCall* method_call,
   const gchar* method = fl_method_call_get_name(method_call);
   if (strcmp(method, "setLauncherIcon") != 0) {
     g_autoptr(FlMethodResponse) response =
-        FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+        fl_method_not_implemented_response_new();
     fl_method_call_respond(method_call, response, nullptr);
     return;
   }
@@ -152,17 +152,17 @@ void HandleMethodCall(FlMethodChannel* channel, FlMethodCall* method_call,
   FlValue* icon_value = args == nullptr ? nullptr : fl_value_lookup_string(args, "iconId");
   if (icon_value == nullptr || fl_value_get_type(icon_value) != FL_VALUE_TYPE_STRING) {
     g_autoptr(FlValue) details = fl_value_new_string("A valid iconId is required.");
-    response = FL_METHOD_ERROR_RESPONSE(fl_method_error_response_new(
-        "INVALID_APP_ICON", "A valid PocketLink icon ID is required.", details));
+    response = fl_method_error_response_new(
+        "INVALID_APP_ICON", "A valid PocketLink icon ID is required.", details);
   } else {
     std::string error;
     const std::string icon_id = fl_value_get_string(icon_value);
     if (ApplyLinuxIcon(icon_id, &error)) {
-      response = FL_METHOD_SUCCESS_RESPONSE(fl_method_success_response_new(fl_value_new_bool(TRUE)));
+      response = fl_method_success_response_new(fl_value_new_bool(TRUE));
     } else {
       g_autoptr(FlValue) details = fl_value_new_string(error.c_str());
-      response = FL_METHOD_ERROR_RESPONSE(fl_method_error_response_new(
-          "APP_ICON_UPDATE_FAILED", error.c_str(), details));
+      response = fl_method_error_response_new(
+          "APP_ICON_UPDATE_FAILED", error.c_str(), details);
     }
   }
   fl_method_call_respond(method_call, response, nullptr);
