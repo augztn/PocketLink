@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'glass_primitives.dart';
-import '../navigation/pocketlink_navigation.dart';
 import '../theme/glass_theme.dart';
 
 class SmokedGlassPopoverMenuItem<T> {
