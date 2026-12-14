@@ -47,6 +47,10 @@ class NativeApiServerIntegrationTest {
             val browserPage = request(port, "/")
             assertEquals("Browser login page must be reachable without credentials", 200, browserPage.first)
             assertTrue("Browser login page must identify PocketLink", browserPage.second.contains("Sign in to PocketLink"))
+            assertTrue("Browser login must include an accessible password visibility toggle",
+                browserPage.second.contains("id=\"togglePasswordVisibility\"") &&
+                    browserPage.second.contains("aria-label=\"Show password\"") &&
+                    browserPage.second.contains("passwordInput.type=visible?'text':'password'"))
             assertTrue("Authenticated shell must stay hidden when logout returns to login",
                 browserPage.second.contains(".shell[hidden]{display:none}"))
             assertTrue("Authenticated app shell must start hidden before browser authentication",
