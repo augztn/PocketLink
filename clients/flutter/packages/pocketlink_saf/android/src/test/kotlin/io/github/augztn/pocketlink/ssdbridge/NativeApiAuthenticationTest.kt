@@ -20,6 +20,17 @@ class NativeApiAuthenticationTest {
     }
 
     @Test
+    fun basicAuthenticationUsesTheCurrentConfiguredUsername() {
+        var configuredUsername = "admin"
+        val authentication = NativeApiAuthentication({ configuredUsername }) { String(it) == "correct-horse" }
+
+        assertTrue(authentication.isAuthorized(header("admin:correct-horse")))
+        configuredUsername = "custom.user"
+        assertTrue(authentication.isAuthorized(header("custom.user:correct-horse")))
+        assertFalse(authentication.isAuthorized(header("admin:correct-horse")))
+    }
+
+    @Test
     fun acceptsHostPasswordAsBearerToken() {
         var verifiedPassword: String? = null
         val authentication = authentication("admin") { password ->
