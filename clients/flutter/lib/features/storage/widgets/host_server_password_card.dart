@@ -4,7 +4,9 @@ import '../../../core/widgets/shared/status_pill.dart';
 
 class HostServerPasswordCard extends StatelessWidget {
   const HostServerPasswordCard({
-    required this.controller,\n    required this.usernameController,\n    required this.onSaveUsername,
+    required this.controller,
+    required this.usernameController,
+    required this.onSaveUsername,
     required this.configured,
     required this.busy,
     required this.obscurePassword,
@@ -13,7 +15,9 @@ class HostServerPasswordCard extends StatelessWidget {
     super.key,
   });
 
-  final TextEditingController controller;\n  final TextEditingController usernameController;\n  final VoidCallback onSaveUsername;
+  final TextEditingController controller;
+  final TextEditingController usernameController;
+  final VoidCallback onSaveUsername;
   final bool configured;
   final bool busy;
   final bool obscurePassword;
@@ -59,6 +63,34 @@ class HostServerPasswordCard extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
               height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: usernameController,
+            enabled: !busy,
+            autocorrect: false,
+            textCapitalization: TextCapitalization.none,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => onSaveUsername(),
+            decoration: InputDecoration(
+              labelText: 'Server username',
+              helperText: '3–32 characters: letters, numbers, dot, underscore or hyphen.',
+              prefixIcon: const Icon(Icons.person_outline_rounded),
+              filled: true,
+              fillColor: colors.surface,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: busy ? null : onSaveUsername,
+              icon: const Icon(Icons.person_outline_rounded, size: 18),
+              label: const Text('Save username'),
             ),
           ),
           const SizedBox(height: 14),
