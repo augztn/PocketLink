@@ -202,6 +202,24 @@ class _LocalAiChatScreenState extends State<LocalAiChatScreen> {
           ? entries.whereType<Map>().map((item) => item['id']?.toString() ?? '')
               .where((id) => id.isNotEmpty).toList()
           : <String>[];
+      if (models.isEmpty && _usesHost) {
+        final inventory = await widget.hostApi!.listHostAiModels();
+        final stored = (inventory['items'] as List<dynamic>? ?? const [])
+            .whereType<Map>()
+            .where((item) => item['valid_gguf'] == true)
+            .length;
+        if (!mounted) return;
+        setState(() {
+          _models = const [];
+          _status = stored == 0
+              ? 'No GGUF models are stored on the Host yet. Open Manage Host models to browse and download one.'
+              : '$stored model(s) stored on Host · load a model in Manage Host models to start chatting.';
+          _error = null;
+        });
+        AppLogger.event('local_ai.host_inventory_discovered', category: 'ai',
+            component: 'local_ai_chat', fields: {'stored_model_count': stored});
+        return;
+      }
       if (models.isEmpty) {
         throw const FormatException('No models were returned by the provider.');
       }
