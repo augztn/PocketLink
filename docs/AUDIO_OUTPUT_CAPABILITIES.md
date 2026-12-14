@@ -60,6 +60,10 @@ The default mixer preference can be restored from Track Details. Device removal,
 - If AAudio does not become the active mpv output driver when a track opens, PocketLink switches back to Android AudioTrack. The selected driver and the active current-ao driver are reported separately.
 - AAudio does not imply a bit-perfect path. On Android, AAudio's supported sample formats vary by OS version; the mpv output parameters remain the authoritative report of the engine's PCM output.
 
+## Now Playing Back behavior
+
+The Now Playing More playback options menu is a root-navigator popup, so Android Back dismisses that menu first. Back then closes any open in-player surface in priority order: cast/audio pipeline picker, Audio output panel, queue panel, and lyrics. A subsequent Back collapses Now Playing to the mini-player without stopping the active playback session.
+
 ## Not implemented
 
 - Native Direct USB transport using USB host permissions, UAC interface/alternate-setting negotiation, isochronous packet scheduling and DAC clock handling.
