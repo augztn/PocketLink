@@ -27,8 +27,8 @@ internal object NativeWebUi {
 <meta name="color-scheme" content="dark light">
 <title>PocketLink</title>
 <style>
-:root{color-scheme:dark;--bg:#101114;--surface:#181a20;--surface2:#1e2027;--line:#30333d;--text:#f0f1f5;--muted:#a0a8b8;--accent:#a6a2ff;--accent-soft:#29283f;--ok:#4ade80;--bad:#f87171;--radius:15px;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-:root[data-theme="light"]{color-scheme:light;--bg:#f5f6f8;--surface:#fff;--surface2:#f0f1f4;--line:#e1e4e9;--text:#191b20;--muted:#626b7b;--accent:#4f46e5;--accent-soft:#eeedff;--ok:#137035;--bad:#c62828}
+:root{color-scheme:dark;--bg:#000;--surface:#15161b;--surface2:#1e1f24;--line:#2d303a;--text:#f3f4fa;--muted:#a3a8b8;--accent:#536dfe;--accent-soft:#1b2144;--ok:#4ade80;--bad:#f87171;--radius:16px;--radius-control:11px;--glass-surface:color-mix(in srgb,var(--surface) 86%,transparent);--glass-border:color-mix(in srgb,var(--line) 82%,transparent);--glass-blur:22px;--shadow-floating:0 18px 54px #0009;--ease-standard:cubic-bezier(.2,.75,.25,1);--duration-fast:140ms;--duration-ui:220ms;--focus-ring:0 0 0 3px color-mix(in srgb,var(--accent) 28%,transparent);font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+:root[data-theme="light"]{color-scheme:light;--bg:#f5f6f8;--surface:#fff;--surface2:#f0f1f4;--line:#e1e4e9;--text:#191b20;--muted:#626b7b;--accent:#4f46e5;--accent-soft:#eeedff;--glass-surface:color-mix(in srgb,#fff 88%,transparent);--glass-border:color-mix(in srgb,var(--line) 82%,transparent);--shadow-floating:0 18px 54px #18203322;--ok:#137035;--bad:#c62828}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);min-height:100vh}button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}a{color:inherit;text-decoration:none}
 .shell{min-height:100vh;display:grid;grid-template-columns:232px minmax(0,1fr)}.sidebar{position:sticky;top:0;height:100vh;padding:20px 13px;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:18px}
 .brand{display:flex;align-items:center;gap:10px;padding:3px 8px 14px;font-size:17px;font-weight:700;letter-spacing:-.3px}.logo{width:32px;height:32px;border-radius:11px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-size:13px;font-weight:800}.brand small{display:block;font-size:11px;font-weight:450;color:var(--muted);letter-spacing:0}
@@ -194,6 +194,26 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .now-playing-main h1,.now-playing-main>p{overflow-wrap:anywhere}
 @media(max-width:380px){.player-dock{gap:6px;padding:7px}.player-controls{gap:2px}.player-controls .icon-btn{width:38px;min-width:38px;height:38px}.player-info strong,.player-info small{max-width:100%;overflow:hidden;text-overflow:ellipsis}.now-playing-controls{gap:8px}}
 
+/* PocketLink design system and navigation — shared glass surfaces, consistent tokens. */
+.nav-section{display:grid;gap:7px}
+.nav-group{gap:3px}
+.nav-label{padding-top:3px}
+.sidebar{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;background:var(--glass-surface);border-color:var(--glass-border);box-shadow:inset -1px 0 0 color-mix(in srgb,var(--glass-border) 55%,transparent)}
+.sidebar .brand{flex:none}
+.sidebar .side-bottom{position:sticky;bottom:0;background:var(--glass-surface);backdrop-filter:blur(var(--glass-blur));padding-top:14px}
+.topbar{background:var(--glass-surface);border-color:var(--glass-border);box-shadow:0 1px 0 color-mix(in srgb,var(--glass-border) 60%,transparent)}
+.card,.explore-card,.metric-card,.host-panel{border-color:color-mix(in srgb,var(--line) 82%,transparent)}
+.player-dock,.preview,.now-playing-overlay{backdrop-filter:blur(var(--glass-blur)) saturate(135%);border-color:var(--glass-border)}
+.nav-item{border:1px solid transparent}
+.nav-item:hover{border-color:color-mix(in srgb,var(--accent) 18%,transparent)}
+.nav-item.active{border-color:color-mix(in srgb,var(--accent) 24%,transparent)}
+body.navigation-open{overflow:hidden}
+@media(max-width:850px){
+ .sidebar{background:var(--glass-surface);backdrop-filter:blur(var(--glass-blur)) saturate(140%);box-shadow:var(--shadow-floating);padding-bottom:max(20px,env(safe-area-inset-bottom))}
+ .sidebar .side-bottom{position:sticky}
+}
+@media(prefers-reduced-motion:reduce){.nav-item,.sidebar,.topbar{transition:none}}
+
 </style>
 </head>
 <body>
@@ -212,21 +232,28 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 </section>
 </div>
 <div id="appView" class="shell" hidden>
-<aside id="sidebar" class="sidebar">
+<aside id="sidebar" class="sidebar" aria-label="PocketLink navigation">
 <div class="brand"><div class="logo">PL</div><div>PocketLink<small>Personal file server</small></div></div>
-<div class="nav-label">Workspace</div>
-<div class="nav-group">
+<div class="nav-section"><div class="nav-label">Workspace</div><nav class="nav-group" aria-label="Workspace">
 <button class="nav-item active" type="button" data-view="home"><span class="nav-icon">⌂</span>Overview</button>
 <button class="nav-item" type="button" data-view="explore"><span class="nav-icon">✦</span>Explore</button>
+</nav></div>
+<div class="nav-section"><div class="nav-label">Libraries</div><nav class="nav-group" aria-label="Libraries">
 <button class="nav-item" type="button" data-view="files"><span class="nav-icon">▦</span>Files</button>
 <button class="nav-item" type="button" data-view="photos"><span class="nav-icon">▧</span>Photos</button>
 <button class="nav-item" type="button" data-view="music"><span class="nav-icon">♫</span>Music</button>
 <button class="nav-item" type="button" data-view="videos"><span class="nav-icon">▶</span>Videos</button>
 <button class="nav-item" type="button" data-view="documents"><span class="nav-icon">▤</span>Documents</button>
+</nav></div>
+<div class="nav-section"><div class="nav-label">Tools</div><nav class="nav-group" aria-label="Tools">
+<button class="nav-item" type="button" data-view="discover"><span class="nav-icon">✧</span>Discover</button>
 <button class="nav-item" type="button" data-view="search"><span class="nav-icon">⌕</span>Search</button>
+<button class="nav-item" type="button" data-view="ai"><span class="nav-icon">◇</span>Local AI</button>
+<button class="nav-item" type="button" data-view="transfers"><span class="nav-icon">⇅</span>Transfers</button>
 <button class="nav-item" type="button" data-view="downloads"><span class="nav-icon">↓</span>URL downloads</button>
 <button class="nav-item" type="button" data-view="host"><span class="nav-icon">◉</span>Host status</button>
-</div>
+<button class="nav-item" type="button" data-view="settings"><span class="nav-icon">⚙</span>Web settings</button>
+</nav></div>
 <div class="side-bottom"><div><span class="dot" style="display:inline-block;margin-right:7px"></span><strong>Server connected</strong></div><div style="margin-top:5px">Authenticated browser session</div></div>
 </aside>
 <div id="sidebarScrim" class="sidebar-scrim" aria-hidden="true"></div>
@@ -236,7 +263,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <div class="top-actions"><button class="icon-btn" id="themeButton" title="Toggle theme" aria-label="Toggle theme">◐</button><button class="btn quiet" id="logoutButton">Sign out</button></div>
 </header>
 <main class="content">
-<div class="page-heading"><div><h1 id="pageHeadingTitle">Overview</h1><p id="pageHeadingSubtitle">A live view of your PocketLink host and storage.</p></div><button class="btn primary" id="uploadButton" hidden>＋ Upload files</button></div>
+<div class="page-heading"><div><h1 id="pageHeadingTitle" tabindex="-1">Overview</h1><p id="pageHeadingSubtitle">A live view of your PocketLink host and storage.</p></div><button class="btn primary" id="uploadButton" hidden>＋ Upload files</button></div>
 <section id="dynamicView" hidden aria-live="polite"></section>
 <div class="storage-row">
 <select id="storageSelect" class="storage-select" aria-label="Storage location"><option value="internal">Phone storage</option></select>
@@ -708,7 +735,9 @@ function switchView(view){
     renderHostStatus();
   }
   browserEvent('view_'+view);
-  closeSidebar();
+  var navigationWasOpen=$('sidebar').classList.contains('open')&&isMobileNavigation();
+  closeSidebar(false);
+  if(navigationWasOpen)$('pageHeadingTitle').focus({preventScroll:true});
 }
 function renderOverview(){var root=$('dynamicView'),grid=node('div','workspace-grid');root.appendChild(grid);grid.appendChild(metric('Host','Loading…','Device status'));grid.appendChild(metric('Storage','Loading…','Available space'));grid.appendChild(metric('Battery','Loading…','Host battery'));grid.appendChild(metric('Indexed files','Loading…','Search index'));var panels=node('div','workspace-grid');root.appendChild(panels);var a=node('section','card host-panel');a.appendChild(node('h2','','Quick access'));var links=[['Explore','explore'],['Browse files','files'],['Photos','photos'],['Music','music'],['Discover','discover'],['Videos','videos'],['Search','search'],['URL downloads','downloads']];var toolbar=node('div','feature-toolbar');links.forEach(function(x){var b=node('button','btn',x[0]);b.type='button';b.onclick=function(){switchView(x[1])};toolbar.appendChild(b)});a.appendChild(toolbar);a.appendChild(node('p','muted-copy','Use the navigation to explore files, media, search and host-side URL downloads.'));panels.appendChild(a);var b=node('section','card host-panel');b.appendChild(node('h2','','Storage locations'));var status=node('div','muted-copy','Loading storage volumes…');b.appendChild(status);panels.appendChild(b);Promise.all([api('/api/system/telemetry').then(function(r){return r.json()}),api('/api/storage/volumes').then(function(r){return r.json()}),api('/api/index/status').then(function(r){return r.json()})]).then(function(values){var t=values[0],v=values[1].items||[],ix=values[2];grid.textContent='';var device=t.device||{},st=t.storage||{},bat=t.battery||{};grid.appendChild(metric('Host',device.model||'Android device',device.android_version?'Android '+device.android_version:'Device details unavailable'));grid.appendChild(metric('Internal storage',st.usage_percent==null?'Unavailable':Math.round(st.usage_percent)+'% used',st.available_bytes==null?'Capacity unavailable':formatSize(st.available_bytes)+' free'));grid.appendChild(metric('Battery',bat.percent==null?'Unavailable':bat.percent+'%',bat.status||''));grid.appendChild(metric('Indexed files',String(ix.file_count||ix.files_count||0),ix.state||'Index status'));status.textContent='';var internal=node('div','kv');internal.appendChild(node('strong','','Phone storage'));internal.appendChild(node('span','','Internal'));status.appendChild(internal);v.forEach(function(vol){var row=node('div','kv');row.appendChild(node('strong','',vol.name));row.appendChild(node('span','',!vol.available?'Unavailable':vol.writable?'Writable':'Read only'));status.appendChild(row)})}).catch(function(e){showError(e);status.textContent=e.message})}
 function mediaEndpoint(category,offset){return '/api/index/media?category='+q(category)+'&limit=40&offset='+(offset||0)}
@@ -1300,18 +1329,27 @@ $('fileInput').onchange=function(){uploadFiles(this.files);this.value=''};
 
 $('refreshButton').onclick=refresh;
 $('themeButton').onclick=function(){applyWebTheme(document.documentElement.dataset.theme==='light'?'dark':'light')};
-function closeSidebar(){
+function isMobileNavigation(){return window.matchMedia('(max-width: 850px)').matches}
+function closeSidebar(restoreFocus){
+  var wasOpen=$('sidebar').classList.contains('open');
   $('sidebar').classList.remove('open');
   $('sidebarScrim').classList.remove('open');
   $('menuButton').setAttribute('aria-expanded','false');
+  document.body.classList.remove('navigation-open');
+  if(restoreFocus&&wasOpen&&isMobileNavigation())$('menuButton').focus();
 }
 $('menuButton').onclick=function(){
   var opening=!$('sidebar').classList.contains('open');
   $('sidebar').classList.toggle('open',opening);
   $('sidebarScrim').classList.toggle('open',opening);
   $('menuButton').setAttribute('aria-expanded',opening?'true':'false');
+  document.body.classList.toggle('navigation-open',opening);
+  if(opening&&isMobileNavigation()){
+    var first=$('sidebar').querySelector('.nav-item:not([disabled])');
+    if(first)first.focus();
+  }
 };
-$('sidebarScrim').onclick=closeSidebar;
+$('sidebarScrim').onclick=function(){closeSidebar(true)};
 $('closePreview').onclick=closePreview;
 $('playerPrev').onclick=previousPlayerTrack;
 $('playerNext').onclick=nextPlayerTrack;
@@ -1342,7 +1380,18 @@ $('videoPlayerModal').onclick=function(event){if(event.target===$('videoPlayerMo
 $('videoSpeed').onchange=function(){$('videoElement').playbackRate=Number(this.value)||1};
 
 $('previewModal').onclick=function(e){if(e.target===$('previewModal'))closePreview()};
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){closePreview();closeVideoPlayer();closeNowPlaying();closeSidebar()}});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){
+    closePreview();closeVideoPlayer();closeNowPlaying();closeSidebar(true);
+  }
+  if(e.key==='Tab'&&isMobileNavigation()&&$('sidebar').classList.contains('open')){
+    var focusable=$('sidebar').querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])');
+    if(!focusable.length)return;
+    var first=focusable[0],last=focusable[focusable.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+  }
+});
 try{var theme=localStorage.getItem('pocketlink-web-theme');if(theme==='light')document.documentElement.dataset.theme='light'}catch(e){}
 loadWebPreferences();
 // Restore the authenticated same-origin HttpOnly session after refresh/reopen.
