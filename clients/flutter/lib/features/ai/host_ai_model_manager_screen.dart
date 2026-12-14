@@ -413,7 +413,7 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
                                     spacing: 4,
                                     children: [
                                       TextButton.icon(
-                                        onPressed: _busy || !valid || _runtime['available'] != true || isLoaded
+                                        onPressed: _busy || !valid || _runtime['available'] != true || loaded || isLoaded
                                             ? null : () => _loadModel(name),
                                         icon: const Icon(Icons.play_arrow_rounded, size: 18),
                                         label: const Text('Load'),
