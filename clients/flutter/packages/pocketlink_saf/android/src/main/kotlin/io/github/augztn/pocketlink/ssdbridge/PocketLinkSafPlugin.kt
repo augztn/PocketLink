@@ -779,6 +779,22 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             }
             "token" -> result.success(ensureToken())
             "serverPasswordConfigured" -> result.success(ServerCredentials(context).isConfigured())
+            "serverUsername" -> result.success(ServerCredentials(context).username())
+            "setServerUsername" -> {
+                val username = call.argument<String>("username")
+                if (username.isNullOrBlank()) {
+                    result.error("INVALID_USERNAME", "A server username is required.", null)
+                    return
+                }
+                try {
+                    ServerCredentials(context).setUsername(username)
+                    result.success(true)
+                } catch (error: IllegalArgumentException) {
+                    result.error("INVALID_USERNAME", error.message, null)
+                } catch (error: Exception) {
+                    result.error("USERNAME_SAVE_FAILED", error.message ?: "Could not save server username.", null)
+                }
+            }
             "setServerPassword" -> {
                 val password = call.argument<String>("password")
                 if (password.isNullOrEmpty()) {
