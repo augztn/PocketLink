@@ -919,6 +919,7 @@ function loadNext(){
       var card=node('article','card media-card'),body=node('div','media-card-body'),name=node('strong','',item.title||item.name),meta=node('small','',(item.artist?item.artist+' · ':'')+formatSize(item.size)+(item.volume&&item.volume!=='internal'?' · USB/SSD':'')),favoriteId=mediaFavoriteId(item);
       card.dataset.favoriteId=favoriteId;
       card.hidden=favoritesOnly&&!favoriteSet.has(favoriteId);
+      if(view==='music')card.appendChild(createDiscoverArtwork({title:item.title||item.name,thumbnailUrl:item.thumbnailUrl||''}));
       body.appendChild(name);
       body.appendChild(meta);
       var actions=node('div','feature-toolbar'),open=node('button','btn primary',view==='photos'?'Preview':'Play');
