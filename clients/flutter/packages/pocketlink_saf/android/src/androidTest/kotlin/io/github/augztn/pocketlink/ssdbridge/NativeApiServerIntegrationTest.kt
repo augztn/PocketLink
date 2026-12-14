@@ -47,6 +47,8 @@ class NativeApiServerIntegrationTest {
             val browserPage = request(port, "/")
             assertEquals("Browser login page must be reachable without credentials", 200, browserPage.first)
             assertTrue("Browser login page must identify PocketLink", browserPage.second.contains("Sign in to PocketLink"))
+            assertTrue("Authenticated shell must stay hidden when logout returns to login",
+                browserPage.second.contains(".shell[hidden]{display:none}"))
             assertEquals("Browser logout must be wired exactly once", 1,
                 Regex("""\$\('logoutButton'\)\.onclick=""").findAll(browserPage.second).count())
             assertTrue("Browser logout must revoke only the browser session and return to login",
