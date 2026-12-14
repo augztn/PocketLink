@@ -16,7 +16,7 @@ Browse files, work with USB/SSD storage, and play your original media over a pri
 - **Private remote access:** connect through Tailscale between devices you control.
 - **Cloudflare remote access:** use the optional outbound Edge Bridge for HTTPS browser access without router port forwarding or an Android tunnel binary.
 - **Native Android integration:** use Android storage access and a foreground service for the in-app host.
-- **Custom launcher icons:** choose from eight PocketLink icon designs on Android; Horizontal Link is the default. See the [App Icon Customization guide](docs/APP_ICON_CUSTOMIZATION.md).
+- **Custom launcher icons:** choose from eight PocketLink icon designs on Android and Linux; Horizontal Link is the default. See the [App Icon Customization guide](docs/APP_ICON_CUSTOMIZATION.md).
 
 PocketLink is designed around a simple rule: features and settings should represent real behaviour. Unsupported options and pretend capabilities do not belong in the app.
 
