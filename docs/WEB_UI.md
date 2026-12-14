@@ -326,6 +326,17 @@ The persistent browser mini-player and dedicated Now Playing view share a restra
 
 The player polish is presentation and accessibility work only; it does not add playback APIs or change queue behavior.
 
+### Discover and player surface refinement
+
+The Discover shelves, indexed media cards, persistent player dock and Now Playing overlay share the same restrained glass treatment.
+
+- Discover cards use the existing artwork URL and fallback behavior. Their surface, title, metadata and Play/Open controls have clearer hierarchy, keyboard focus feedback and responsive sizing.
+- The Discover search field expands to the available width on compact screens; shelves remain horizontally scrollable within their own containers.
+- The persistent player dock uses the shared glass surface, border, blur and floating shadow tokens. Its controls retain their existing actions and accessible labels.
+- Now Playing uses a subtle accent atmosphere, bounded artwork presentation, and clearer current-queue and lyrics surfaces. No playback state, queue, stream resolution, or audio lifecycle behavior changes.
+- Hover and press feedback is presentation-only. The reduced-motion stylesheet disables the new transitions and suppresses hover scaling.
+- These refinements are inspired by the supplied dashboard and music-player references, but retain PocketLink's own visual identity and embedded native-host architecture.
+
 ## 13. Responsive and accessibility validation
 
 The embedded browser UI uses the existing 850 px tablet/navigation breakpoint and 600 px compact-phone breakpoint. Keep these responsive behaviors intact unless a separately scoped layout change is requested.
