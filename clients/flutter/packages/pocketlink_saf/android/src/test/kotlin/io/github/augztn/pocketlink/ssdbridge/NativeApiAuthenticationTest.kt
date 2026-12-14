@@ -80,7 +80,7 @@ class NativeApiAuthenticationTest {
     private fun authentication(
         username: String,
         verifyPassword: (CharArray) -> Boolean
-    ) = NativeApiAuthentication(username, verifyPassword) { encoded ->
+    ) = NativeApiAuthentication({ username }, verifyPassword) { encoded ->
         Base64.getDecoder().decode(encoded)
     }
 
