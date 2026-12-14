@@ -2028,7 +2028,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           child: PageStorage(
             bucket: PageStorageBucket(),
             child: HostServerPasswordCard(
-              controller: _serverPasswordController, configured: _serverPasswordConfigured,
+              controller: _serverPasswordController,
+              usernameController: _serverUsernameController,
+              onSaveUsername: _saveServerUsername,
+              configured: _serverPasswordConfigured,
               busy: _busy, obscurePassword: _obscureServerPassword,
               onToggleVisibility: () => setState(() => _obscureServerPassword = !_obscureServerPassword),
               onSave: _saveServerPassword,
