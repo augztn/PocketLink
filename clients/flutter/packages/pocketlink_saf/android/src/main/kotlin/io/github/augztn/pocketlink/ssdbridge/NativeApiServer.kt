@@ -715,7 +715,7 @@ internal class NativeApiServer(
                 }
                 val runtime = HostAiRuntimeManager.snapshot(context)
                 val runtimeState = runtime["state"]?.toString()
-                if (runtimeState == "loading" ||
+                if (runtimeState in setOf("loading", "unloading") ||
                     (runtime["loaded"] == true && runtime["model"]?.toString() == filename)
                 ) {
                     return jsonError(Response.Status.CONFLICT, "Wait for the runtime to finish or unload this model before deleting it.")
