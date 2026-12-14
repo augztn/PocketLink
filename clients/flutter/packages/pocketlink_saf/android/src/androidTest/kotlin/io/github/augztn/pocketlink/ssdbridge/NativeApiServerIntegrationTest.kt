@@ -68,6 +68,7 @@ class NativeApiServerIntegrationTest {
             assertTrue("Overview must render live host telemetry and storage volume data", browserPage.second.contains("function renderOverview()") && browserPage.second.contains("/api/system/telemetry") && browserPage.second.contains("/api/storage/volumes") && browserPage.second.contains("/api/index/status"))
             assertTrue("Overview quick access must navigate to existing views", browserPage.second.contains("dashboard-quick") && browserPage.second.contains("switchView(x[1])"))
             assertTrue("Overview storage meters must handle unavailable percentages safely", browserPage.second.contains("dashboard-bar unknown") && browserPage.second.contains("Math.min(100,Number(volume.usage_percent))"))
+            assertTrue("Host status rerenders must replace prior dashboard content before a scan refresh", browserPage.second.contains("function renderHostStatus(){var root=$('dynamicView');root.textContent='';"))
             assertTrue("Mobile navigation must expose its accessible menu state", browserPage.second.contains("aria-expanded=\"false\"") && browserPage.second.contains("aria-controls=\"sidebar\""))
             assertTrue("Mobile navigation must restore focus to the page heading after selection", browserPage.second.contains("$('pageHeadingTitle').focus({preventScroll:true})"))
             assertTrue("Mobile navigation must trap keyboard focus while open", browserPage.second.contains("e.key==='Tab'&&isMobileNavigation()"))
