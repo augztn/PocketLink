@@ -745,7 +745,7 @@ void main() {
     expect(find.text('Storage & Permissions'), findsOneWidget);
     await tester.tap(find.text('Security & Authentication'));
     await tester.pumpAndSettle();
-    expect(find.text('Native server password'), findsOneWidget);
+    expect(find.text('Server login credentials'), findsOneWidget);
 
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
