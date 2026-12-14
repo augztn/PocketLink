@@ -47,6 +47,11 @@ class NativeApiServerIntegrationTest {
             val browserPage = request(port, "/")
             assertEquals("Browser login page must be reachable without credentials", 200, browserPage.first)
             assertTrue("Browser login page must identify PocketLink", browserPage.second.contains("Sign in to PocketLink"))
+            assertEquals("Browser logout must be wired exactly once", 1,
+                Regex("""\$\('logoutButton'\)\.onclick=""").findAll(browserPage.second).count())
+            assertTrue("Browser logout must revoke only the browser session and return to login",
+                browserPage.second.contains("fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',cache:'no-store'})") &&
+                    browserPage.second.contains("showLogin('');button.disabled=false"))
             assertTrue("Browser media views must expose pagination", browserPage.second.contains("Load more"))
             assertTrue("Browser media pagination must use API offsets", browserPage.second.contains("limit=40&offset="))
             assertTrue("Browser search pagination must use API offsets", browserPage.second.contains("limit='+pageSize+'&offset='+offset"))
