@@ -35,7 +35,7 @@ internal class NativeApiServer(
 ) : NanoHTTPD(bindHost, listenPort) {
     private val prefs = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
     private val requestBodyParser = NativeApiRequestBodyParser()
-    private val apiAuthentication = NativeApiAuthentication(USERNAME, credentials::verify)
+    private val apiAuthentication = NativeApiAuthentication(credentials::username, credentials::verify)
     private val browserSessions = NativeBrowserSessions()
     private val fileMetadata = NativeApiFileMetadata()
     private val externalStorage = ExternalStorageAccess(context, prefs, fileMetadata::isValidName)
@@ -661,6 +661,10 @@ internal class NativeApiServer(
                 "Cleartext access is limited to localhost and Tailscale peers"
             )
         }
+        if (session.uri == "/api/auth/config" && session.method == Method.GET) {
+            return json(JSONObject().put("username", credentials.username()))
+                .apply { addHeader("Cache-Control", "no-store") }
+        }
         if (session.uri == "/health" && session.method == Method.GET) {
             return json(JSONObject().put("status", "ok").put("service", "pocketlink-native"))
         }
@@ -1166,7 +1170,6 @@ internal class NativeApiServer(
 
     companion object {
         const val PORT = 8000
-        const val USERNAME = "admin"
         const val MCP_ENABLED_KEY = "mcp_enabled"
         private const val STREAM_BUFFER_SIZE = 64 * 1024
         private const val MAX_AI_REQUEST_BYTES = 256L * 1024L
