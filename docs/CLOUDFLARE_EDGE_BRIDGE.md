@@ -102,6 +102,7 @@ The relay uses a SQLite-backed Durable Object, which is available on Cloudflare 
 | Host reports 401 | Worker and Android tunnel secrets differ | Update both sides with the same secret |
 | Host reports 404 | Worker code not deployed or wrong URL | Deploy from `cloudflare/worker` and verify the URL |
 | Host remains CONNECTING | Network blocks WSS, Worker deployment is unavailable, or service not ready | Check internet access, Worker deployment and host service state |
+| Quick Connect takes a long time after showing a `trycloudflare.com` URL | The public hostname may not yet resolve through Android's active DNS resolver, or the health endpoint is temporarily unreachable | Keep the tunnel running while retries complete; inspect `reason`, `error_type`, `error_message`, and `verification_elapsed_ms` in PocketLink diagnostics. A successful public health check is required before the URL is marked CONNECTED. |
 | Upload returns 413 | Request body exceeds 4 MiB | Use Tailscale/local access for large uploads until chunked upload relay is implemented |
 | Browser shows login but files fail | Server password invalid or storage permission unavailable | Re-enter the PocketLink server password and check host storage status |
 
