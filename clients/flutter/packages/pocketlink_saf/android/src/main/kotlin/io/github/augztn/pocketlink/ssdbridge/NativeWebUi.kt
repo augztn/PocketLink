@@ -1017,7 +1017,7 @@ function renderAiModelManager(root){
       });
       if(!jobs.children.length)jobs.appendChild(emptyBox('No Host GGUF downloads.'));
       if(runtime.loaded){
-        var unload=node('button','btn quiet','Unload current model');unload.type='button';unload.onclick=function(){unload.disabled=true;api('/api/ai/runtime/unload',{method:'POST'}).then(function(){status.textContent='Host model unloaded.';return load()}).catch(fail).finally(function(){unload.disabled=false})};actions.appendChild(unload);
+        var unload=node('button','btn quiet','Unload current model');unload.type='button';unload.setAttribute('data-unload','true');unload.onclick=function(){unload.disabled=true;api('/api/ai/runtime/unload',{method:'POST'}).then(function(){status.textContent='Host model unloaded.';return load()}).catch(fail).finally(function(){unload.disabled=false})};actions.appendChild(unload);
       }else{var existing=actions.querySelector('[data-unload]');if(existing)existing.remove()}
       status.textContent=runtime.last_error||((runtime.loaded?'Loaded · '+runtime.model:(runtime.available?'Runtime ready · no model loaded':'Host runtime unavailable')));status.className='ai-manager-status'+(runtime.last_error?' error':'');
     }).catch(fail);
