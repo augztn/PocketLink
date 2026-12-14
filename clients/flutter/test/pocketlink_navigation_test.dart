@@ -34,9 +34,11 @@ void main() {
       observer.didPush(dashboard, null);
       expect(observer.isDashboardVisible, isTrue);
       expect(observer.isNowPlayingVisible, isFalse);
+      expect(observer.shouldShowPersistentChrome, isTrue);
 
       observer.didPush(mediaBrowser, dashboard);
       expect(observer.isDashboardVisible, isFalse);
+      expect(observer.shouldShowPersistentChrome, isFalse);
 
       observer.didPush(nowPlaying, mediaBrowser);
       expect(observer.isNowPlayingVisible, isTrue);
