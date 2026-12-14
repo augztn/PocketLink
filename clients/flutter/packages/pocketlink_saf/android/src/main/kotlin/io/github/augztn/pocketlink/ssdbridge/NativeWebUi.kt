@@ -1024,6 +1024,7 @@ function renderAiModelManager(root){
     }).catch(fail);
   }
   load();
+  downloadRefreshTimer=setInterval(function(){if(currentView==='ai')load()},5000);
 }
 function renderLocalAiMessage(message){
   var root=$('localAiMessages'),row=node('article','card job-card'),body=node('div','');
