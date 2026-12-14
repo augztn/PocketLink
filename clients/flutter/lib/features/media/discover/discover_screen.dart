@@ -22,6 +22,7 @@ import '../playlist_import_service.dart';
 import '../persistent_audio_player.dart';
 import '../../../core/widgets/glass_primitives.dart';
 import 'discover_models.dart';
+import 'discover_page_motion.dart';
 import 'discover_service.dart';
 import 'discover_cache.dart';
 import 'discover_thumbnail_cache.dart';
@@ -1924,9 +1925,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       child: child,
       builder: (context, content) {
         if (!AppSettings.instance.discoverMotion) return content!;
-        final page = _spotlightPageController.hasClients
-            ? (_spotlightPageController.page ?? index.toDouble())
-            : index.toDouble();
+        final page = safePageControllerPage(
+          _spotlightPageController,
+          index.toDouble(),
+        );
         final distance = (index - page).abs().clamp(0.0, 1.0).toDouble();
         final opacity = (1 - distance * 1.9).clamp(0.0, 1.0).toDouble();
         return Opacity(opacity: opacity, child: content);
