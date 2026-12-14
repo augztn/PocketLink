@@ -25,6 +25,19 @@ internal class ServerCredentials(context: Context) {
         }
     }
 
+    fun username(): String = prefs.getString("username", null)?.takeIf { it.isNotBlank() } ?: DEFAULT_USERNAME
+
+    @Synchronized
+    fun setUsername(username: String) {
+        val normalized = username.trim()
+        require(USERNAME_PATTERN.matches(normalized)) {
+            "Username must be 3–32 characters and use only letters, numbers, dots, underscores or hyphens."
+        }
+        check(prefs.edit().putString("username", normalized).commit()) {
+            "Could not save the server username."
+        }
+    }
+
     fun isConfigured(): Boolean =
         !prefs.getString("password_salt", null).isNullOrBlank() &&
             !prefs.getString("password_hash", null).isNullOrBlank()
@@ -67,6 +80,8 @@ internal class ServerCredentials(context: Context) {
     }
 
     private companion object {
+        const val DEFAULT_USERNAME = "admin"
+        val USERNAME_PATTERN = Regex("[A-Za-z0-9._-]{3,32}")
         const val SALT_BYTES = 16
         const val ITERATIONS = 210_000
         const val HASH_BITS = 256
