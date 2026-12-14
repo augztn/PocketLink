@@ -916,7 +916,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final speed = _pendingAnimationSpeed ?? _settings.animationSpeed;
 
     final sections = <Widget>[
-      if (Platform.isAndroid)
+      if (Platform.isAndroid || Platform.isLinux)
         _visualSettingsSection(
           'App Icon',
           'launcher icon app shortcut home screen app drawer customize PocketLink logo',
@@ -928,7 +928,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: ListTile(
               leading: const SettingsIcon(Icons.app_shortcut_rounded),
               title: const Text('Customize App Icon'),
-              subtitle: const Text('Choose the PocketLink icon shown on your home screen and app drawer'),
+              subtitle: const Text(Platform.isAndroid
+                  ? 'Choose the PocketLink icon shown on your home screen and app drawer'
+                  : 'Choose the PocketLink icon shown by your Linux desktop launcher'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context).push<void>(
                 MaterialPageRoute<void>(
