@@ -11,7 +11,7 @@ PocketLink's Web UI is a same-origin browser client embedded in the native Andro
 
 It is not a separate backend, and it does not require a separate Node.js, Python, or web-server process.
 
-Browser logout revokes the current browser-session cookie and returns that browser to the sign-in page. It does not stop the Android Host service or either listener, so other connected clients remain online; stopping the Host is a separate action in the Android app. The browser logout control has one handler and performs local session/UI cleanup after attempting server-side revocation.\n\nThe intended workflow is:
+The authenticated `.shell` uses CSS Grid, so it explicitly defines `.shell[hidden]{display:none}`. This is required because the normal `.shell{display:grid}` author rule otherwise overrides the browser's default hidden styling. On logout, the login form is shown and the authenticated shell is fully removed from layout rather than remaining visible behind it.\n\nBrowser logout revokes the current browser-session cookie and returns that browser to the sign-in page. It does not stop the Android Host service or either listener, so other connected clients remain online; stopping the Host is a separate action in the Android app. The browser logout control has one handler and performs local session/UI cleanup after attempting server-side revocation.\n\nThe intended workflow is:
 
 1. Start the PocketLink host on the Android device.
 2. Connect from a trusted device using the host's Tailscale address, or use the configured Cloudflare Edge Bridge URL.
