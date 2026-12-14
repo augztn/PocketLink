@@ -443,6 +443,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       final token = await _channel.invokeMethod<String>('token');
       final autoStartOnBoot =
           await _channel.invokeMethod<bool>('getAutoStartOnBoot') ?? false;
+      final serverUsername = await _channel.invokeMethod<String>('serverUsername') ?? 'admin';
       // Service-specific state is loaded when its detail page opens.
       if (!mounted) return;
       setState(() {
@@ -453,7 +454,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
             .whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
         _token = token;
         _autoStartOnBoot = autoStartOnBoot;
-        _serverPasswordConfigured = status?['serverPasswordConfigured'] == true;\n        if (!_serverUsernameController.selection.isValid || !_serverUsernameController.selection.isCollapsed) {\n          _serverUsernameController.text = serverUsername;\n        } else if (!_serverUsernameController.selection.isValid) {\n          _serverUsernameController.text = serverUsername;\n        }
+        _serverPasswordConfigured = status?['serverPasswordConfigured'] == true;
+        if (!_serverUsernameLoaded) {
+          _serverUsernameController.text = serverUsername;
+          _serverUsernameLoaded = true;
+        }\n        if (!_serverUsernameController.selection.isValid || !_serverUsernameController.selection.isCollapsed) {\n          _serverUsernameController.text = serverUsername;\n        } else if (!_serverUsernameController.selection.isValid) {\n          _serverUsernameController.text = serverUsername;\n        }
         _error = status?['error']?.toString();
       });
     } on MissingPluginException {
@@ -1982,7 +1987,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           child: PageStorage(
             bucket: PageStorageBucket(),
             child: HostServerPasswordCard(
-              controller: _serverPasswordController, configured: _serverPasswordConfigured,
+              controller: _serverPasswordController,
+              usernameController: _serverUsernameController,
+              onSaveUsername: _saveServerUsername,
+              configured: _serverPasswordConfigured,
               busy: _busy, obscurePassword: _obscureServerPassword,
               onToggleVisibility: () => setState(() => _obscureServerPassword = !_obscureServerPassword),
               onSave: _saveServerPassword,
