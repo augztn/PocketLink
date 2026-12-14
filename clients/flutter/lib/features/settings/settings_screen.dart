@@ -928,7 +928,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: ListTile(
               leading: const SettingsIcon(Icons.app_shortcut_rounded),
               title: const Text('Customize App Icon'),
-              subtitle: const Text(Platform.isAndroid
+              subtitle: Text(Platform.isAndroid
                   ? 'Choose the PocketLink icon shown on your home screen and app drawer'
                   : 'Choose the PocketLink icon shown by your Linux desktop launcher'),
               trailing: const Icon(Icons.chevron_right_rounded),
