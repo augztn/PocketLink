@@ -864,6 +864,9 @@ function releaseMediaUrls(){mediaObjectUrls.forEach(function(u){URL.revokeObject
 function downloadUrl(url,name){var a=node('a');a.href=url;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 function renderMediaLibrary(view){
 var root=$('dynamicView'),category=view==='photos'?'photo':view==='music'?'music':'video',request=++pageRequest,offset=0,pageSize=40,loading=false,grid=node('div','media-grid'),status=emptyBox('Loading indexed media…'),more=node('button','btn','Load more'),favoriteSet=mediaFavoriteSet(category),favoritesOnly=false,toolbar=node('div','feature-toolbar'),filterButton=node('button','btn','Show favourites'),filterEmpty=emptyBox('No saved favourites in the loaded results. Load more to check additional items.'),playAllButton=null;
+status.setAttribute('role','status');
+status.setAttribute('aria-live','polite');
+status.setAttribute('aria-atomic','true');
 if(view==='music')localMusicQueue=[];
 function currentMusicQueue(){
   var queue=localMusicQueue.slice();
