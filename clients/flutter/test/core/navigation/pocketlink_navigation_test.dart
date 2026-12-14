@@ -244,6 +244,30 @@ void main() {
     );
   });
 
+  test('Back closes the Audio output panel before collapsing Now Playing', () {
+    expect(
+      PocketLinkNavigation.shouldCloseAudioOutputPanelOnBack(
+        nowPlayingExpanded: true,
+        audioOutputPanelOpen: true,
+      ),
+      isTrue,
+    );
+    expect(
+      PocketLinkNavigation.shouldCloseAudioOutputPanelOnBack(
+        nowPlayingExpanded: false,
+        audioOutputPanelOpen: true,
+      ),
+      isFalse,
+    );
+    expect(
+      PocketLinkNavigation.shouldCloseAudioOutputPanelOnBack(
+        nowPlayingExpanded: true,
+        audioOutputPanelOpen: false,
+      ),
+      isFalse,
+    );
+  });
+
   test('Back collapses Now Playing only when expanded past halfway', () {
     expect(
       PocketLinkNavigation.shouldCollapseNowPlayingOnBack(progress: 0.5),
