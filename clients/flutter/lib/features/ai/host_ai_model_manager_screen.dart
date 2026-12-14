@@ -168,17 +168,6 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
     });
   }
 
-  String _formatBytes(dynamic value) {
-    final bytes = value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '') ?? 0;
-    if (bytes < 1000) return '${bytes.round()} B';
-    if (bytes < 1000000) return '${(bytes / 1000).toStringAsFixed(1)} KB';
-    if (bytes < 1000000000) {
-      final mb = bytes / 1000000;
-      return '${mb.toStringAsFixed(mb >= 100 ? 0 : 1)} MB';
-    }
-    return '${(bytes / 1000000000).toStringAsFixed(2)} GB';
-  }
-
   Future<void> _deleteModel(String filename) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -200,18 +189,6 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
     );
     if (confirmed != true) return;
     await _run(() => widget.api.deleteHostAiModel(filename));
-  }
-
-  Map<String, List<Map<String, dynamic>>> _groupModels() {
-    final groups = <String, List<Map<String, dynamic>>>{};
-    for (final model in _models) {
-      final filename = model['name']?.toString().trim() ?? '';
-      if (filename.isEmpty) continue;
-      final stem = filename.replaceFirst(RegExp(r'\.gguf$', caseSensitive: false), '');
-      final family = stem.replaceFirst(RegExp(r' \(\d+\)$'), '');
-      groups.putIfAbsent(family, () => <Map<String, dynamic>>[]).add(model);
-    }
-    return groups;
   }
 
   Widget _metadataPill(BuildContext context, String label) {
@@ -387,7 +364,7 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
                     const Padding(padding: EdgeInsets.symmetric(vertical: 20),
                       child: Text('No GGUF models found on the Host.'))
                   else
-                    ..._groupModels().entries.map((group) {
+                    ...groupHostAiModelFiles(_models).entries.map((group) {
                       final copies = group.value
                         ..sort((a, b) => (a['name']?.toString() ?? '').toLowerCase()
                             .compareTo((b['name']?.toString() ?? '').toLowerCase()));
@@ -400,13 +377,13 @@ class _HostAiModelManagerScreenState extends State<HostAiModelManagerScreen> {
                           key: PageStorageKey<String>('host-ai-model-group-${group.key}'),
                           leading: const Icon(Icons.memory),
                           title: Text(group.key, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text('${copies.length} file${copies.length == 1 ? '' : 's'} · ${_formatBytes(totalBytes)} total'),
+                          subtitle: Text('${copies.length} file${copies.length == 1 ? '' : 's'} · ${formatHostAiModelSize(totalBytes)} total'),
                           childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                           children: copies.map((model) {
                             final name = model['name']?.toString() ?? 'Unknown model';
                             final valid = model['valid_gguf'] == true;
                             final isLoaded = loaded && loadedName == name;
-                            final size = _formatBytes(model['size_bytes']);
+                            final size = formatHostAiModelSize(model['size_bytes']);
                             return Container(
                               margin: const EdgeInsets.only(top: 8),
                               padding: const EdgeInsets.all(10),
