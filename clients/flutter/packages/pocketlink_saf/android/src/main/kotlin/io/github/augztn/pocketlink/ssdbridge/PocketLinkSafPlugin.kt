@@ -132,6 +132,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "setLauncherIcon" -> setLauncherIcon(call, result)
             "mcpRequest" -> {
                 val request = call.argument<String>("request")
                 if (request.isNullOrBlank() || request.length > 256 * 1024) {
@@ -1246,6 +1247,56 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             channel.invokeMethod("storageError", error.message ?: "Could not persist storage permission.")
         }
         return true
+    }
+
+    private fun setLauncherIcon(call: MethodCall, result: MethodChannel.Result) {
+        val aliases = linkedMapOf(
+            "horizontal_link" to "LauncherHorizontalLink",
+            "diagonal_fusion" to "LauncherDiagonalFusion",
+            "color_reversal" to "LauncherColorReversal",
+            "circuit_link" to "LauncherCircuitLink",
+            "dual_tone" to "LauncherDualTone",
+            "p_link_monogram" to "LauncherPLinkMonogram",
+            "magnetic_link" to "LauncherMagneticLink",
+            "pocket_link" to "LauncherPocketLink"
+        )
+        val iconId = call.argument<String>("iconId")
+        val selectedAlias = aliases[iconId]
+        if (selectedAlias == null) {
+            result.error("INVALID_APP_ICON", "The selected PocketLink app icon is not supported.", null)
+            return
+        }
+        try {
+            val packageManager = context.packageManager
+            val components = aliases.values.map { alias ->
+                android.content.ComponentName(context.packageName, "${context.packageName}.$alias")
+            }
+            val selected = android.content.ComponentName(
+                context.packageName,
+                "${context.packageName}.$selectedAlias"
+            )
+            // Enable the new launcher entry before disabling the previous one so
+            // the package never temporarily has no launcher activity.
+            packageManager.setComponentEnabledSetting(
+                selected,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
+            components.filter { it != selected }.forEach { component ->
+                packageManager.setComponentEnabledSetting(
+                    component,
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP
+                )
+            }
+            result.success(true)
+        } catch (error: Exception) {
+            result.error(
+                "APP_ICON_UPDATE_FAILED",
+                error.message ?: "Android could not update the PocketLink launcher icon.",
+                null
+            )
+        }
     }
 
     private fun clearPendingAi() {
