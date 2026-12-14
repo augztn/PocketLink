@@ -38,6 +38,8 @@ The intended workflow is:
 | Local AI | Chats with the loaded Host model and remotely manages Host GGUF inventory, HTTPS downloads, browser uploads/imports, load/unload, runtime settings and model export; prompts and model files remain on the Host | `/v1/models`, `/v1/chat/completions`, `/api/ai/models`, `/api/ai/models/import`, `/api/ai/models/download`, `/api/ai/runtime/*`, `/api/downloads` |
 | Host status | Displays device telemetry, storage volumes and index status; requests a media/file index scan | `/api/system/telemetry`, `/api/storage/volumes`, `/api/index/status`, `POST /api/index/scan` |
 
+Host Status refresh and scan responses replace the existing view content before rendering the latest telemetry. A scan must never append another copy of the dashboard.
+
 The Files view retains the native storage contract: internal paths are relative to Android shared storage; external paths use the exact volume IDs returned by `/api/storage/volumes`. A volume can be unavailable or read-only. The browser disables write actions when the selected external volume is not writable.
 
 ### Navigation and visual system
