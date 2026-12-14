@@ -268,6 +268,13 @@ abstract final class PocketLinkNavigation {
   }) =>
       isActive && nowPlayingProgress <= 0.001;
 
+  /// An open Audio output panel must consume Back before Now Playing closes.
+  static bool shouldCloseAudioOutputPanelOnBack({
+    required bool nowPlayingExpanded,
+    required bool audioOutputPanelOpen,
+  }) =>
+      nowPlayingExpanded && audioOutputPanelOpen;
+
   /// Back collapses Now Playing only after it has crossed the expanded midpoint.
   static bool shouldCollapseNowPlayingOnBack({
     required double progress,
