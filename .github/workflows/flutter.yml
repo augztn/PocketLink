@@ -11,9 +11,9 @@ on:
         type: boolean
   push:
     branches:
+      - PocketLink
       - main
       - testing-ground
-      - feature/cloudflare-implementation
     tags:
       - "v*"
     paths:
