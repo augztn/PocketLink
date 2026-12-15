@@ -74,7 +74,7 @@ The current relay protocol caps request bodies at 4 MiB; larger uploads are not 
 
 - Flutter SDK (stable) compatible with the version constraints in `clients/flutter/pubspec.yaml`
 - Android SDK and Android build tools
-- A supported Android device or emulator
+- Android 11 (API 30) or newer device or emulator
 
 ### Flutter client
 
@@ -86,7 +86,7 @@ flutter test
 flutter build apk --release
 ```
 
-The Android storage and host integration is implemented in the local plugin at `clients/flutter/packages/pocketlink_saf`. Its Kotlin unit tests live in that module's `src/test` source set.
+The Android app and native plugin require Android 11 (API 30) or newer. The Android storage and host integration is implemented in the local plugin at `clients/flutter/packages/pocketlink_saf`. Its Kotlin unit tests live in that module's `src/test` source set.
 
 ## Repository structure
 
