@@ -5,6 +5,7 @@ plugins {
 group 'io.github.augztn.pocketlink.ssdbridge'
 version '1.0'
 
+// PocketLink Host and native plugin support Android 11 (API 30) and newer.
 android {
     namespace 'io.github.augztn.pocketlink.ssdbridge'
     compileSdk 37
