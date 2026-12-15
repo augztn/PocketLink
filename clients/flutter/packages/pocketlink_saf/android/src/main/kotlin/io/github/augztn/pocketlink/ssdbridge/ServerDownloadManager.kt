@@ -133,7 +133,7 @@ internal class ServerDownloadManager(
     fun pause(id: String): JSONObject? {
         val (job, callToCancel) = synchronized(lock) {
             val value = jobs[id] ?: return null
-            if (value.status == COMPLETED || value.status == CANCELLED) return jobJson(value) to null
+            if (value.status == COMPLETED || value.status == CANCELLED) return@synchronized jobJson(value) to null
             val call = if (value.status == DOWNLOADING) activeCall else null
             value.status = PAUSED
             value.attemptGeneration++
