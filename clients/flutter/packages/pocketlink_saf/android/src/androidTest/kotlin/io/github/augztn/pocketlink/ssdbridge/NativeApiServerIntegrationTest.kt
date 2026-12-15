@@ -987,6 +987,38 @@ class NativeApiServerIntegrationTest {
         }
     }
 
+    @Test
+    fun repeatedInvalidPasswordAttemptsReturn429WithRetryAfter() {
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val context = object : ContextWrapper(appContext) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                appContext.getSharedPreferences("rate-limit-test-$name", mode)
+        }
+        val credentials = ServerCredentials(context)
+        credentials.setPassword("rate-limit-test-correct-password")
+        val server = NativeApiServer(context, credentials, 0, "0.0.0.0")
+        val invalidAuthorization = "Basic " + Base64.encodeToString(
+            "admin:incorrect-password".toByteArray(), Base64.NO_WRAP
+        )
+
+        server.start(30_000, false)
+        try {
+            val port = server.listeningPort
+            repeat(PeerAuthRateLimiter.DEFAULT_MAX_FAILURES) {
+                assertEquals(401, request(port, "/api/files", invalidAuthorization).first)
+            }
+
+            val blocked = requestStatusAndHeaders(port, "/api/files", invalidAuthorization)
+            assertEquals(429, blocked.first)
+            val retryAfter = blocked.second["retry-after"]?.toLongOrNull()
+            assertTrue("A positive Retry-After header is required", retryAfter != null && retryAfter in 1..900)
+        } finally {
+            server.stop()
+            context.getSharedPreferences("rate-limit-test-pocketlink-auth", Context.MODE_PRIVATE)
+                .edit().clear().commit()
+        }
+    }
+
     private fun multipartBody(name: String, content: ByteArray): ByteArray {
         val prefix = (
             "--pocketlink-test-boundary\r\n" +
@@ -995,6 +1027,40 @@ class NativeApiServerIntegrationTest {
             ).toByteArray(Charsets.UTF_8)
         val suffix = "\r\n--pocketlink-test-boundary--\r\n".toByteArray(Charsets.UTF_8)
         return prefix + content + suffix
+    }
+
+    private fun requestStatusAndHeaders(
+        port: Int,
+        path: String,
+        authorization: String
+    ): Pair<Int, Map<String, String>> {
+        return Socket().use { socket ->
+            socket.connect(InetSocketAddress("127.0.0.1", port), 5_000)
+            socket.soTimeout = 10_000
+            socket.getOutputStream().write(
+                ("GET $path HTTP/1.1\r\n" +
+                    "Host: 127.0.0.1:$port\r\n" +
+                    "Authorization: $authorization\r\n" +
+                    "Connection: close\r\n\r\n").toByteArray(Charsets.US_ASCII)
+            )
+            socket.getOutputStream().flush()
+            val reader = socket.getInputStream().bufferedReader(Charsets.US_ASCII)
+            val statusLine = reader.readLine()
+                ?: error("Native API closed before returning an HTTP status")
+            val status = statusLine.split(" ").getOrNull(1)?.toIntOrNull()
+                ?: error("Invalid HTTP response: $statusLine")
+            val headers = mutableMapOf<String, String>()
+            while (true) {
+                val line = reader.readLine() ?: break
+                if (line.isEmpty()) break
+                val separator = line.indexOf(':')
+                if (separator > 0) {
+                    headers[line.substring(0, separator).trim().lowercase()] =
+                        line.substring(separator + 1).trim()
+                }
+            }
+            status to headers
+        }
     }
 
     private fun request(
