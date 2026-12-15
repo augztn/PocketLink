@@ -6,7 +6,7 @@ This document describes the native Android implementation in `clients/flutter/pa
 
 - Base URL: `http://<tailscale-ip>:8000` for a Tailscale peer, or loopback for same-device access.
 - The native server listens on port `8000`.
-- Cleartext requests are accepted only from loopback or Tailscale peers:
+- Cleartext requests are accepted only when the remote source address is loopback or falls within the Tailscale address ranges below. This is an address-range filter, not cryptographic Tailscale peer authentication or verification that the socket arrived through the Tailscale VPN interface:
   - IPv4: `100.64.0.0/10`
   - IPv6: `fd7a:115c:a1e0::/48`
 - Other LAN/public peers receive HTTP 403. Use a TLS-terminating reverse proxy for non-Tailscale network access; do not expose port 8000 directly.
