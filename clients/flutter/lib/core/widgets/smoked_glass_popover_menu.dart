@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'glass_primitives.dart';
+import '../navigation/pocketlink_navigation.dart';
 import '../theme/glass_theme.dart';
 
 class SmokedGlassPopoverMenuItem<T> {
@@ -101,7 +102,11 @@ class SmokedGlassPopoverMenu<T> extends StatelessWidget {
       trailingWidth: trailingWidth,
       titleMenu: titleMenu,
     );
-    final navigator = Navigator.maybeOf(context, rootNavigator: true);
+    final navigator =
+        Navigator.maybeOf(context, rootNavigator: true) ??
+        PocketLinkNavigation.navigatorKey.currentState;
+    final overlay = navigator == null ? Overlay.maybeOf(context) : null;
+    if (navigator == null && overlay == null) return;
 
     onOpenChanged?.call(true);
     T? result;
@@ -112,7 +117,6 @@ class SmokedGlassPopoverMenu<T> extends StatelessWidget {
         // GlobalMediaOverlay is painted above the app Navigator. Insert this
         // popup into its enclosing persistent Overlay so it paints above the
         // expanded player instead of underneath that sibling layer.
-        final overlay = Overlay.maybeOf(context);
         if (overlay == null || !overlay.mounted) return;
         final completer = Completer<T?>();
         late final OverlayEntry entry;
