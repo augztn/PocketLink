@@ -4,8 +4,9 @@ import java.net.InetAddress
 import java.net.NetworkInterface
 
 /**
- * Cleartext HTTP is trusted only over loopback or the encrypted Tailscale tunnel.
- * LAN/public peers must use a TLS reverse proxy instead.
+ * Cleartext HTTP is allow-listed by loopback or Tailscale source-address ranges.
+ * This does not prove the socket arrived through the Tailscale interface or
+ * cryptographically authenticate a peer; use TLS for untrusted networks.
  */
 internal object NetworkAccessPolicy {
     fun allowsCleartextPeer(remoteAddress: String?): Boolean {
