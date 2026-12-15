@@ -6,7 +6,8 @@ import java.net.NetworkInterface
 /**
  * Cleartext HTTP is allow-listed by loopback or Tailscale source-address ranges.
  * This does not prove the socket arrived through the Tailscale interface or
- * cryptographically authenticate a peer; use TLS for untrusted networks.
+ * cryptographically authenticate a peer. The IPv4 100.64.0.0/10 range is shared
+ * CGNAT space, not exclusive to Tailscale; use TLS for untrusted networks.
  */
 internal object NetworkAccessPolicy {
     fun allowsCleartextPeer(remoteAddress: String?): Boolean {
