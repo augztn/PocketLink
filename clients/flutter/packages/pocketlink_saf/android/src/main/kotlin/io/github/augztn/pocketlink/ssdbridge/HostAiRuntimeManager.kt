@@ -39,8 +39,20 @@ internal object HostAiRuntimeManager {
 
     fun load(context: Context, filename: String, contextSize: Int, threads: Int,
              callback: (Map<String, Any?>?, Throwable?) -> Unit) {
-        executor.execute {
+        synchronized(this) {
+            if (state == "loading" || state == "unloading") {
+                callbackOnMain(callback, null, IllegalStateException(
+                    "The Host AI runtime is already changing state. Retry when the current operation finishes."
+                ))
+                return
+            }
+            // Publish the lifecycle transition before queuing any disk inspection. The
+            // model inventory uses this state to prevent deleting a file being loaded.
+            state = "loading"
+            lastError = null
+            executor.execute {
             try {
+                check(state == "loading") { "The Host model load was cancelled." }
                 check(Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()) {
                     "Enable All files access in Host → Storage before loading shared AI models."
                 }
@@ -72,19 +84,28 @@ internal object HostAiRuntimeManager {
                     }
                     reason
                 }
-                state = "loading"
+                check(state == "loading") { "The Host model load was cancelled." }
                 modelName = null
-                lastError = null
                 check(NativeLlamaRuntime.load(file.absolutePath, contextSize, threads)) {
                     "llama.cpp could not load the selected GGUF model."
                 }
-                modelName = file.name
-                state = "loaded"
+                synchronized(this) {
+                    if (state == "loading") {
+                        modelName = file.name
+                        state = "loaded"
+                    }
+                }
                 callbackOnMain(callback, snapshot(context), null)
             } catch (error: Throwable) {
-                state = if (runCatching { NativeLlamaRuntime.isLoaded() }.getOrDefault(false)) "loaded" else "error"
-                lastError = error.message ?: "The local model could not be loaded."
+                synchronized(this) {
+                    // An unload request owns the state transition once it has been queued.
+                    if (state != "unloading") {
+                        state = if (runCatching { NativeLlamaRuntime.isLoaded() }.getOrDefault(false)) "loaded" else "error"
+                        lastError = error.message ?: "The local model could not be loaded."
+                    }
+                }
                 callbackOnMain(callback, null, error)
+            }
             }
         }
     }
