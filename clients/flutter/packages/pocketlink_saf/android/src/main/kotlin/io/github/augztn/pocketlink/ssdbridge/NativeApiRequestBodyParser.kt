@@ -15,10 +15,17 @@ internal class NativeApiRequestBodyParser {
         val files = HashMap<String, String>()
         session.parseBody(files)
         val tempPath = files["file"] ?: files["content"] ?: return null
+        val tempFile = File(tempPath)
         val name = session.parameters["file"]?.firstOrNull()
             ?: session.parameters["filename"]?.firstOrNull()
-            ?: return null
-        return name to File(tempPath)
+            ?: run {
+                // NanoHTTPD has already extracted the upload to a temporary file.
+                // If the multipart request omitted its filename, no caller receives
+                // this file and the parser owns cleanup.
+                tempFile.delete()
+                return null
+            }
+        return name to tempFile
     }
 
     fun jsonBody(
