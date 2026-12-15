@@ -115,6 +115,10 @@ internal object HostAiRuntimeManager {
         }
     }
 
+    /** Runs model deletion under the same lock used by load/unload transitions. */
+    fun <T> deleteModelIfUnused(filename: String, delete: () -> T): T =
+        withHostAiModelDeletionLock(this, { state }, { modelName }, filename, delete)
+
     fun generate(
         messages: List<NativeLlamaRuntime.ChatMessage>,
         maxTokens: Int,
@@ -170,4 +174,26 @@ internal object HostAiRuntimeManager {
                                value: Map<String, Any?>?, error: Throwable?) {
         mainHandler.post { callback(value, error) }
     }
+}
+
+
+/**
+ * Makes the runtime-state check and model-file deletion atomic relative to
+ * load/unload state transitions guarded by the same lifecycle monitor.
+ */
+internal fun <T> withHostAiModelDeletionLock(
+    lifecycleLock: Any,
+    state: () -> String,
+    modelName: () -> String?,
+    filename: String,
+    delete: () -> T
+): T = synchronized(lifecycleLock) {
+    val currentState = state()
+    check(currentState != "loading" && currentState != "unloading") {
+        "Wait for the runtime to finish before deleting a model."
+    }
+    check(!(currentState == "loaded" && modelName() == filename)) {
+        "Unload this model before deleting it."
+    }
+    delete()
 }

@@ -735,15 +735,10 @@ internal class NativeApiServer(
                 } catch (error: IllegalArgumentException) {
                     return bad(error.message ?: "A valid GGUF filename is required")
                 }
-                val runtime = HostAiRuntimeManager.snapshot(context)
-                val runtimeState = runtime["state"]?.toString()
-                if (runtimeState in setOf("loading", "unloading") ||
-                    (runtime["loaded"] == true && runtime["model"]?.toString() == filename)
-                ) {
-                    return jsonError(Response.Status.CONFLICT, "Wait for the runtime to finish or unload this model before deleting it.")
-                }
                 return try {
-                    aiModelStore.deleteModel(filename)
+                    HostAiRuntimeManager.deleteModelIfUnused(filename) {
+                        aiModelStore.deleteModel(filename)
+                    }
                     json(JSONObject().put("ok", true).put("deleted", filename))
                 } catch (error: IllegalArgumentException) {
                     bad(error.message ?: "Invalid GGUF model")
