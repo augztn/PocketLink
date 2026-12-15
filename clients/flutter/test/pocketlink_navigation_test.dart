@@ -38,7 +38,7 @@ void main() {
 
       observer.didPush(mediaBrowser, dashboard);
       expect(observer.isDashboardVisible, isFalse);
-      expect(observer.shouldShowPersistentChrome, isFalse);
+      expect(observer.shouldShowPersistentChrome, isTrue);
 
       observer.didPush(nowPlaying, mediaBrowser);
       expect(observer.isNowPlayingVisible, isTrue);

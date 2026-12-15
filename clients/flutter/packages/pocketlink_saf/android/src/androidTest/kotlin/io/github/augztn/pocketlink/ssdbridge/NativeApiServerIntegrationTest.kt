@@ -144,7 +144,7 @@ class NativeApiServerIntegrationTest {
                 "data-view=\"discover\"",
                 "data-view=\"ai\"",
                 "data-view=\"transfers\"",
-                "data-view=\"host\""
+                "data-view=\"host\"",
                 "data-view=\"settings\"",
             ).forEach { view -> assertTrue("Browser navigation is missing $view", browserPage.second.contains(view)) }
             assertEquals("Auth probe must reject missing credentials", 401, request(port, "/api/auth/check").first)

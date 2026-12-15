@@ -32,9 +32,9 @@ The `usbdac` SDK supplies a `PcmOutput` writer interface and a Media3 AudioSink 
 
 Its Media3 integration is a much more direct path than trying to bridge MPV's visualization tap. However:
 
-- The published SDK requires Android API 26 or later; PocketLink's `pocketlink_saf` Android library currently declares minSdk 21. Any integration must be isolated behind an API 26 runtime guard and retain the existing output path on older Android versions, unless the app's actual minSdk policy is intentionally changed.
+- The published SDK requires Android API 26 or later; PocketLink's supported app and `pocketlink_saf` plugin baseline is Android 11 (API 30). The SDK's API 26 floor is therefore below PocketLink's supported platform floor; API 26-29 compatibility is not a PocketLink release requirement.
 - The documented Media3 integration depends on Media3 1.11.1. Dependency alignment with the versions already present in PocketLink and `mpv_audio_kit` must be checked before adding it.
-- The current `testing-ground` tree does not track a `clients/flutter/android` app Gradle scaffold; CI generates it with `flutter create` and explicitly sets the app `minSdk` to 24. The `pocketlink_saf` plugin separately declares `minSdk 21`. Any SDK integration must therefore preserve API 24-25 compatibility or deliberately change the app's minimum Android version; the SDK's API 26 minimum cannot simply be ignored. The resolved Media3 dependency graph still needs checking in the generated build.
+- The repository does not track a generated `clients/flutter/android` app Gradle scaffold; CI creates it with `flutter create` and explicitly sets the app `minSdk` to 30. The `pocketlink_saf` plugin also declares `minSdk 30`. Any direct-USB prototype must build and run on API 30+, with API 31+ requirements for specific Android-managed PCM paths retained as separate capability checks. The resolved Media3 dependency graph still needs checking in the generated build.
 - The published Maven package is hosted on GitHub Packages and its documented setup requires `read:packages` credentials. A release AAR is documented as an alternative, but its transitive dependencies and reproducible update process must be validated.
 - The SDK documentation reports some direct USB playback on named devices, but explicitly says the selector, Android-managed output and AAudio paths have automated coverage only and require app/device acceptance testing. PocketLink must not label output bit-perfect merely because the SDK selected a backend.
 - Direct USB claims the DAC from Android while active. Permission, other-app/system-sound interruption, audio focus, volume safety, detach handling and user-visible fallback policy must be designed.
@@ -63,7 +63,7 @@ No production engine migration until all of these are demonstrated:
 - Safe DAC volume behavior, including a bounded startup level and restoration of the prior hardware level.
 - Unplug pauses playback and does not unexpectedly redirect audio to the phone speaker.
 - Source precision, conversion and actual output verification are distinct in diagnostics.
-- Tests cover API 21-25 fallback and API 26+ direct-output behavior.
+- Tests cover the supported API 30+ baseline, API 31+ platform-specific PCM paths, and graceful fallback when a device or DAC cannot provide the requested direct-output capability.
 - Hardware validation on multiple USB DAC implementations, not just the SDK's sample devices.
 
 ## References inspected

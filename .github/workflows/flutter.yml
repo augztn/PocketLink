@@ -950,6 +950,16 @@ jobs:
         run: python3 tool/configure_android_launcher_icons.py
       - name: Run native Android unit tests
         run: cd android && ./gradlew :pocketlink_saf:testDebugUnitTest
+      - name: Run Android 11 native HTTP instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          working-directory: clients/flutter
+          script: cd android && ./gradlew :pocketlink_saf:connectedDebugAndroidTest
       - name: Build Android APK (retry only transient NDK setup failures)
         run: |
           set -euo pipefail
