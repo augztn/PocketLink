@@ -101,4 +101,56 @@ class NativeApiAuthRateLimiterTest {
         repeat(maxFailures) { limiter.recordFailure("100.64.0.9") }
         assertTrue(limiter.isBlocked("100.64.0.9"))
     }
+
+    @Test
+    fun capacitySaturationDoesNotEvictAnActiveLockout() {
+        val limiter = PeerAuthRateLimiter(maxFailures = 1, cooldownMillis = 10_000, maxPeers = 2)
+
+        assertTrue(limiter.tryBeginAttempt("peer-a"))
+        limiter.recordFailure("peer-a")
+        assertTrue(limiter.isBlocked("peer-a"))
+
+        assertTrue(limiter.tryBeginAttempt("peer-b"))
+        limiter.recordFailure("peer-b")
+        assertTrue(limiter.isBlocked("peer-b"))
+
+        assertFalse(limiter.tryBeginAttempt("peer-c"))
+        assertEquals(
+            PeerAuthRateLimiter.PENDING_RETRY_AFTER_MILLIS,
+            limiter.remainingCooldownMillis("peer-c")
+        )
+        assertTrue(limiter.isBlocked("peer-a"))
+        assertTrue(limiter.isBlocked("peer-b"))
+    }
+
+    @Test
+    fun staleFailureHistoryIsReclaimedWithoutEvictingActiveLockouts() {
+        var now = 1_000L
+        val limiter = PeerAuthRateLimiter(
+            nowMillis = { now },
+            maxFailures = 3,
+            cooldownMillis = 5_000,
+            maxPeers = 1
+        )
+
+        assertTrue(limiter.tryBeginAttempt("peer-a"))
+        limiter.recordFailure("peer-a")
+        assertFalse(limiter.tryBeginAttempt("peer-b"))
+
+        now += 5_001
+        assertTrue(limiter.tryBeginAttempt("peer-b"))
+        limiter.recordSuccess("peer-b")
+    }
+
+    @Test
+    fun inFlightReservationsAreNotEvictedWhenCapacityIsReached() {
+        val limiter = PeerAuthRateLimiter(maxFailures = 2, maxPeers = 1)
+
+        assertTrue(limiter.tryBeginAttempt("peer-a"))
+        assertFalse(limiter.tryBeginAttempt("peer-b"))
+        limiter.recordSuccess("peer-a")
+
+        assertTrue(limiter.tryBeginAttempt("peer-b"))
+        limiter.recordSuccess("peer-b")
+    }
 }
