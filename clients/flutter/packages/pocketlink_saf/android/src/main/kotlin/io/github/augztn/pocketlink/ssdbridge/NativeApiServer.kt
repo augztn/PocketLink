@@ -36,6 +36,7 @@ internal class NativeApiServer(
     private val prefs = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
     private val requestBodyParser = NativeApiRequestBodyParser()
     private val apiAuthentication = NativeApiAuthentication(credentials::username, credentials::verify)
+    private val apiAuthRateLimiter = PeerAuthRateLimiter()
     private val browserSessions = NativeBrowserSessions()
     private val fileMetadata = NativeApiFileMetadata()
     private val externalStorage = ExternalStorageAccess(context, prefs, fileMetadata::isValidName)
@@ -687,12 +688,26 @@ internal class NativeApiServer(
                 addHeader("Cache-Control", "no-store")
             }
         }
-        val basicAuthorized = apiAuthentication.isAuthorized(session.headers)
         val browserAuthorized = browserSessions.isValid(cookieHeader)
+        val authorizationHeader = session.headers["authorization"]
+        val hasPasswordCredentials = authorizationHeader?.let {
+            it.startsWith("Basic ", ignoreCase = true) ||
+                it.startsWith("Bearer ", ignoreCase = true)
+        } == true
+        if (!browserAuthorized && hasPasswordCredentials && apiAuthRateLimiter.isBlocked(session.remoteIpAddress)) {
+            val remaining = apiAuthRateLimiter.remainingCooldownMillis(session.remoteIpAddress)
+            val retryAfter = ((remaining + 999) / 1000).coerceAtLeast(1)
+            val tooManyRequests = Response.Status.lookup(429) ?: Response.Status.SERVICE_UNAVAILABLE
+            return jsonError(tooManyRequests, "Too many failed authentication attempts. Retry later.")
+                .apply { addHeader("Retry-After", retryAfter.toString()) }
+        }
+        val basicAuthorized = !browserAuthorized && apiAuthentication.isAuthorized(session.headers)
         if (!basicAuthorized && !browserAuthorized) {
+            if (hasPasswordCredentials) apiAuthRateLimiter.recordFailure(session.remoteIpAddress)
             return jsonError(Response.Status.UNAUTHORIZED, "Unauthorized")
                 .apply { addHeader("WWW-Authenticate", "Basic realm=\"PocketLink\"") }
         }
+        if (basicAuthorized) apiAuthRateLimiter.recordSuccess(session.remoteIpAddress)
 
         return try {
             val query = session.parameters.mapValues { (_, values) -> values.firstOrNull().orEmpty() }
