@@ -29,7 +29,10 @@ internal class HostAiModelStore(sharedStorageRoot: File) {
         if (directory.exists() && !directory.isDirectory) {
             throw IOException("PocketLink AI Models path exists but is not a directory")
         }
-        if (!directory.exists() && !directory.mkdirs()) {
+        if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) {
+            // Another concurrent import may have created the directory after
+            // our exists() check. Treat that race as success, but reject a
+            // conflicting non-directory path.
             throw IOException("Could not create PocketLink/AI Models in shared storage")
         }
         return directory
