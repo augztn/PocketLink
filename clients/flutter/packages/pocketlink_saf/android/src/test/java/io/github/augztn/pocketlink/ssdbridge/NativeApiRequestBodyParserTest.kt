@@ -3,6 +3,7 @@ package io.github.augztn.pocketlink.ssdbridge
 import fi.iki.elonen.NanoHTTPD
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.lang.reflect.Proxy
@@ -64,6 +65,36 @@ class NativeApiRequestBodyParserTest {
 
         assertNull(result)
         assertFalse("Unclaimed multipart temp files must be deleted", tempFile.exists())
+    }
+
+    @Test
+    fun multipartParseFailureDeletesAnyExtractedTemporaryFiles() {
+        val tempFile = java.io.File.createTempFile("pocketlink-upload", ".tmp")
+        tempFile.writeText("partial upload")
+        val handler = java.lang.reflect.InvocationHandler { _, method, args ->
+            when (method.name) {
+                "parseBody" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    (args?.getOrNull(0) as? MutableMap<String, String>)
+                        ?.put("file", tempFile.absolutePath)
+                    throw java.io.IOException("simulated multipart parse failure")
+                }
+                "toString" -> "NativeApiRequestBodyParserFailedMultipartTestSession"
+                "hashCode" -> System.identityHashCode(this)
+                "equals" -> false
+                else -> null
+            }
+        }
+        val session = Proxy.newProxyInstance(
+            NanoHTTPD.IHTTPSession::class.java.classLoader,
+            arrayOf(NanoHTTPD.IHTTPSession::class.java),
+            handler
+        ) as NanoHTTPD.IHTTPSession
+
+        assertThrows(java.io.IOException::class.java) {
+            NativeApiRequestBodyParser().multipartFile(session)
+        }
+        assertFalse("Temporary files from failed multipart parsing must be deleted", tempFile.exists())
     }
 
     private fun session(
