@@ -59,6 +59,21 @@ class NativeApiAuthRateLimiterTest {
     }
 
     @Test
+    fun pendingReservationUsesShortRetryHintAndSuccessReleasesPeer() {
+        val limiter = PeerAuthRateLimiter(maxFailures = 1)
+
+        assertTrue(limiter.tryBeginAttempt("100.64.0.10"))
+        assertTrue(limiter.isBlocked("100.64.0.10"))
+        assertEquals(
+            PeerAuthRateLimiter.PENDING_RETRY_AFTER_MILLIS,
+            limiter.remainingCooldownMillis("100.64.0.10")
+        )
+
+        limiter.recordSuccess("100.64.0.10")
+        assertFalse(limiter.isBlocked("100.64.0.10"))
+    }
+
+    @Test
     fun concurrentAttemptsCannotReserveMoreThanTheFailureBudget() {
         val maxFailures = 5
         val workers = 24
