@@ -123,7 +123,8 @@ export class PocketLinkRelay {
       return jsonError(405, "Method not supported by PocketLink relay.");
     }
     const publicShell = request.method === "GET" &&
-      (url.pathname === "/" || url.pathname === "/login" || url.pathname === "/health");
+      (url.pathname === "/" || url.pathname === "/login" || url.pathname === "/health" ||
+        url.pathname === "/api/auth/config");
     // Reject anonymous API requests before buffering or relaying their bodies.
     // The Android API still verifies the actual Basic credentials.
     if (!publicShell && !request.headers.has("authorization") && !request.headers.has("cookie")) {
