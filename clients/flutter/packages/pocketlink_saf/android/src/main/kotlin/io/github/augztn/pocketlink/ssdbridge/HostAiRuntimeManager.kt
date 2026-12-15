@@ -90,12 +90,16 @@ internal object HostAiRuntimeManager {
                     "llama.cpp could not load the selected GGUF model."
                 }
                 check(state == "loading") { "The Host model load was cancelled." }
-                synchronized(this) {
+                val loadCompleted = synchronized(this) {
                     if (state == "loading") {
                         modelName = file.name
                         state = "loaded"
+                        true
+                    } else {
+                        false
                     }
                 }
+                check(loadCompleted) { "The Host model load was cancelled." }
                 callbackOnMain(callback, snapshot(context), null)
             } catch (error: Throwable) {
                 synchronized(this) {
@@ -133,29 +137,31 @@ internal object HostAiRuntimeManager {
     }
 
     fun unload(callback: (Map<String, Any?>?, Throwable?) -> Unit) {
-        // Mark the state before cancellation so a queued generation cannot start
-        // after unload has been requested.
-        state = "unloading"
-        NativeLlamaRuntime.cancel()
-        executor.execute {
-            try {
-                NativeLlamaRuntime.unload()
-                modelName = null
-                memoryEstimate = null
-                modelMetadata = null
-                state = "unloaded"
-                lastError = null
-                callbackOnMain(callback, mapOf(
-                    "available" to NativeLlamaRuntime.isAvailable(),
-                    "loaded" to false,
-                    "state" to state,
-                    "model" to null,
-                    "last_error" to null
-                ), null)
-            } catch (error: Throwable) {
-                state = "error"
-                lastError = error.message ?: "The local model could not be unloaded."
-                callbackOnMain(callback, null, error)
+        // Keep state publication and queue insertion under the same monitor as
+        // load(), so load/unload enqueue order cannot diverge from lifecycle state.
+        synchronized(this) {
+            state = "unloading"
+            NativeLlamaRuntime.cancel()
+            executor.execute {
+                try {
+                    NativeLlamaRuntime.unload()
+                    modelName = null
+                    memoryEstimate = null
+                    modelMetadata = null
+                    state = "unloaded"
+                    lastError = null
+                    callbackOnMain(callback, mapOf(
+                        "available" to NativeLlamaRuntime.isAvailable(),
+                        "loaded" to false,
+                        "state" to state,
+                        "model" to null,
+                        "last_error" to null
+                    ), null)
+                } catch (error: Throwable) {
+                    state = "error"
+                    lastError = error.message ?: "The local model could not be unloaded."
+                    callbackOnMain(callback, null, error)
+                }
             }
         }
     }
