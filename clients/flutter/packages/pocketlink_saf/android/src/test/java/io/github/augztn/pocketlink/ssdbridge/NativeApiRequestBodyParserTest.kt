@@ -35,6 +35,37 @@ class NativeApiRequestBodyParserTest {
         }
     }
 
+    @Test
+    fun multipartWithoutFilenameDeletesExtractedTemporaryFile() {
+        val tempFile = java.io.File.createTempFile("pocketlink-upload", ".tmp")
+        tempFile.writeText("uploaded payload")
+        val handler = java.lang.reflect.InvocationHandler { _, method, args ->
+            when (method.name) {
+                "getParameters" -> emptyMap<String, List<String>>()
+                "parseBody" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    (args?.getOrNull(0) as? MutableMap<String, String>)
+                        ?.put("file", tempFile.absolutePath)
+                    null
+                }
+                "toString" -> "NativeApiRequestBodyParserMultipartTestSession"
+                "hashCode" -> System.identityHashCode(this)
+                "equals" -> false
+                else -> null
+            }
+        }
+        val session = Proxy.newProxyInstance(
+            NanoHTTPD.IHTTPSession::class.java.classLoader,
+            arrayOf(NanoHTTPD.IHTTPSession::class.java),
+            handler
+        ) as NanoHTTPD.IHTTPSession
+
+        val result = NativeApiRequestBodyParser().multipartFile(session)
+
+        assertNull(result)
+        assertFalse("Unclaimed multipart temp files must be deleted", tempFile.exists())
+    }
+
     private fun session(
         headers: Map<String, String>,
         onParseBody: () -> Unit
