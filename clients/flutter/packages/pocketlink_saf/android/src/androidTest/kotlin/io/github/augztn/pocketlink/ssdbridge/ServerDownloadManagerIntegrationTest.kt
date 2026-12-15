@@ -67,6 +67,30 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
+    fun pauseBeforeCallRegistrationPreventsStaleRequestFromExecuting() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val transport = CallRegistrationGate()
+        val manager = manager(context, root, transport)
+        manager.start()
+        try {
+            val id = manager.enqueue(
+                "https://pocketlink.test/registration-race.bin", "Downloads/test", "registration.bin"
+            ).getString("id")
+            assertTrue("Worker did not reach call creation", transport.callCreated.await(5, TimeUnit.SECONDS))
+
+            manager.pause(id)
+            transport.allowRegistration.countDown()
+
+            awaitStatus(manager, id, "paused")
+            assertEquals("A stale attempt executed after pause", 0, transport.executeCount.get())
+        } finally {
+            transport.allowRegistration.countDown()
+            manager.close()
+        }
+    }
+
+    @Test
     fun rapidPauseResumeDoesNotLetCancelledAttemptFailTheNewAttempt() {
         val context = isolatedContext()
         val root = testRoot(context)
@@ -320,6 +344,24 @@ class ServerDownloadManagerIntegrationTest {
      * the first response after 1 KiB so pause, cancel and host shutdown are
      * exercised without depending on emulator networking or cleartext policy.
      */
+    private class CallRegistrationGate : Call.Factory {
+        val callCreated = CountDownLatch(1)
+        val allowRegistration = CountDownLatch(1)
+        val executeCount = AtomicInteger(0)
+
+        override fun newCall(request: Request): Call {
+            callCreated.countDown()
+            check(allowRegistration.await(5, TimeUnit.SECONDS)) { "Call registration gate timed out" }
+            val delegate = OkHttpClient().newCall(request)
+            return object : Call by delegate {
+                override fun execute(): Response {
+                    executeCount.incrementAndGet()
+                    return delegate.execute()
+                }
+            }
+        }
+    }
+
     private class ControlledCallFactory(
         private val payload: ByteArray,
         private val truncateAfterBytes: Int = payload.size,
