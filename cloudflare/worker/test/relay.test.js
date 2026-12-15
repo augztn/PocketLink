@@ -74,6 +74,12 @@ test("relay rejects unsupported methods and reports an offline host", async () =
     assert.equal(anonymousApi.status, 401);
     assert.equal(anonymousApi.headers.get("www-authenticate"), 'Basic realm="PocketLink"');
 
+    // The browser login page must be able to read the configured username
+    // before credentials are submitted. The native API still owns validation.
+    const authConfig = await relay.fetch(new Request("https://relay.example/api/auth/config"));
+    assert.equal(authConfig.status, 503);
+    assert.match((await authConfig.json()).detail, /host is offline/);
+
     // Browser media elements cannot attach the JavaScript-held Basic header.
     // The HttpOnly browser session cookie must authenticate those subrequests.
     const cookieApi = await relay.fetch(new Request("https://relay.example/api/files/stream", {
