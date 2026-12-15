@@ -29,11 +29,16 @@ internal class McpHttpEndpoint(
     ): Result {
         if (!originAllowed(originHeader)) return Result(403)
         val peer = remotePeer.orEmpty()
-        if (authRateLimiter.isBlocked(peer)) {
+        if (!authRateLimiter.tryBeginAttempt(peer)) {
             val remaining = authRateLimiter.remainingCooldownMillis(peer)
             return Result(429, retryAfterSeconds = ((remaining + 999) / 1000).coerceAtLeast(1))
         }
-        val principal = authenticator.authenticate(authorizationHeader)
+        val principal = try {
+            authenticator.authenticate(authorizationHeader)
+        } catch (error: Exception) {
+            authRateLimiter.recordFailure(peer)
+            throw error
+        }
         if (principal == null) {
             authRateLimiter.recordFailure(peer)
             return Result(401)
