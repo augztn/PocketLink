@@ -89,6 +89,7 @@ internal object HostAiRuntimeManager {
                 check(NativeLlamaRuntime.load(file.absolutePath, contextSize, threads)) {
                     "llama.cpp could not load the selected GGUF model."
                 }
+                check(state == "loading") { "The Host model load was cancelled." }
                 synchronized(this) {
                     if (state == "loading") {
                         modelName = file.name
