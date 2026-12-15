@@ -90,6 +90,10 @@ Model sources:
 
 The uncensored/abliterated label describes the upstream fine-tune, not a PocketLink promise that the model will answer every request. Model behavior remains dependent on the weights and prompt template. Successful inference still depends on available RAM, llama.cpp compatibility and physical-device validation.
 
+### GGUF import safety
+
+Host imports first copy the uploaded file into a uniquely named staging file inside `PocketLink/AI Models`, verify the GGUF magic, and then move the staged file into its final name without a replace-existing option. If another import or external file operation creates the same destination concurrently, the second import fails as a duplicate instead of replacing the first model. Temporary staging files are cleaned up on failure. The original uploaded source remains owned by the request handler and is cleaned up there.
+
 ## Implementation
 
 The screen is implemented in `clients/flutter/lib/features/ai/local_ai_chat_screen.dart` and linked from the Explore grid in `clients/flutter/lib/features/home/explore_search_screens.dart`.
