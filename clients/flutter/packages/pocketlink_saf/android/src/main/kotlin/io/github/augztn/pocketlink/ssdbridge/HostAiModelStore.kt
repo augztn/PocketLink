@@ -5,6 +5,8 @@ import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
 import java.io.IOException
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
 import java.util.UUID
 
 /**
@@ -81,10 +83,15 @@ internal class HostAiModelStore(sharedStorageRoot: File) {
         try {
             source.copyTo(staging, overwrite = false)
             require(hasGgufMagic(staging)) { "The selected file does not have GGUF file magic" }
-            if (target.exists()) throw ModelAlreadyExistsException(safeName)
-            if (!staging.renameTo(target)) {
+            try {
+                // Files.move without REPLACE_EXISTING fails if another import or
+                // external process created the destination after our first check.
+                Files.move(staging.toPath(), target.toPath())
+            } catch (_: FileAlreadyExistsException) {
+                throw ModelAlreadyExistsException(safeName)
+            } catch (error: IOException) {
                 if (target.exists()) throw ModelAlreadyExistsException(safeName)
-                throw IOException("Could not finalize imported GGUF model")
+                throw IOException("Could not finalize imported GGUF model", error)
             }
             return target
         } finally {
