@@ -187,7 +187,7 @@ static void pocketlink_saf_plugin_class_init(PocketLinkSafPluginClass* klass) {
 
 static void pocketlink_saf_plugin_init(PocketLinkSafPlugin* self) {}
 
-void pocketlink_saf_plugin_register_with_registrar(FlPluginRegistrar* registrar) {
+void pocket_link_saf_plugin_register_with_registrar(FlPluginRegistrar* registrar) {
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   g_autoptr(FlMethodChannel) channel = fl_method_channel_new(
       fl_plugin_registrar_get_messenger(registrar), "pocketlink/saf",

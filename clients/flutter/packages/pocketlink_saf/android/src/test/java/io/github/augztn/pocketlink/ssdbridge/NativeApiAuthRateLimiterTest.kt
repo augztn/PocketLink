@@ -4,14 +4,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class NativeApiAuthRateLimiterTest {
     @Test
     fun blocksOnlyThePeerThatExceedsTheFailureThreshold() {
         val limiter = PeerAuthRateLimiter(maxFailures = 2, cooldownMillis = 10_000)
 
+        assertTrue(limiter.tryBeginAttempt("100.64.0.2"))
         limiter.recordFailure("100.64.0.2")
         assertFalse(limiter.isBlocked("100.64.0.2"))
+        assertTrue(limiter.tryBeginAttempt("100.64.0.2"))
         limiter.recordFailure("100.64.0.2")
 
         assertTrue(limiter.isBlocked("100.64.0.2"))
@@ -23,11 +28,14 @@ class NativeApiAuthRateLimiterTest {
     fun successfulPasswordAuthenticationClearsPeerFailures() {
         val limiter = PeerAuthRateLimiter(maxFailures = 2)
 
+        assertTrue(limiter.tryBeginAttempt("127.0.0.1"))
         limiter.recordFailure("127.0.0.1")
+        assertTrue(limiter.tryBeginAttempt("127.0.0.1"))
         limiter.recordSuccess("127.0.0.1")
-        limiter.recordFailure("127.0.0.1")
 
         assertFalse(limiter.isBlocked("127.0.0.1"))
+        assertTrue(limiter.tryBeginAttempt("127.0.0.1"))
+        limiter.recordSuccess("127.0.0.1")
     }
 
     @Test
@@ -39,12 +47,43 @@ class NativeApiAuthRateLimiterTest {
             cooldownMillis = 5_000
         )
 
+        assertTrue(limiter.tryBeginAttempt("127.0.0.1"))
         limiter.recordFailure("127.0.0.1")
         assertTrue(limiter.isBlocked("127.0.0.1"))
         now += 5_001
 
         assertFalse(limiter.isBlocked("127.0.0.1"))
+        assertTrue(limiter.tryBeginAttempt("127.0.0.1"))
         limiter.recordFailure("127.0.0.1")
         assertTrue(limiter.isBlocked("127.0.0.1"))
+    }
+
+    @Test
+    fun concurrentAttemptsCannotReserveMoreThanTheFailureBudget() {
+        val maxFailures = 5
+        val workers = 24
+        val limiter = PeerAuthRateLimiter(maxFailures = maxFailures)
+        val ready = CountDownLatch(workers)
+        val start = CountDownLatch(1)
+        val finished = CountDownLatch(workers)
+        val accepted = AtomicInteger()
+
+        repeat(workers) {
+            Thread {
+                ready.countDown()
+                start.await()
+                if (limiter.tryBeginAttempt("100.64.0.9")) accepted.incrementAndGet()
+                finished.countDown()
+            }.start()
+        }
+
+        assertTrue(ready.await(5, TimeUnit.SECONDS))
+        start.countDown()
+        assertTrue(finished.await(5, TimeUnit.SECONDS))
+        assertEquals(maxFailures, accepted.get())
+        assertTrue(limiter.isBlocked("100.64.0.9"))
+
+        repeat(maxFailures) { limiter.recordFailure("100.64.0.9") }
+        assertTrue(limiter.isBlocked("100.64.0.9"))
     }
 }

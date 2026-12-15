@@ -694,16 +694,23 @@ internal class NativeApiServer(
             it.startsWith("Basic ", ignoreCase = true) ||
                 it.startsWith("Bearer ", ignoreCase = true)
         } == true
-        if (!browserAuthorized && hasPasswordCredentials && apiAuthRateLimiter.isBlocked(session.remoteIpAddress)) {
+        val attemptReserved = !browserAuthorized && hasPasswordCredentials &&
+            apiAuthRateLimiter.tryBeginAttempt(session.remoteIpAddress)
+        if (!browserAuthorized && hasPasswordCredentials && !attemptReserved) {
             val remaining = apiAuthRateLimiter.remainingCooldownMillis(session.remoteIpAddress)
             val retryAfter = ((remaining + 999) / 1000).coerceAtLeast(1)
             val tooManyRequests = Response.Status.lookup(429) ?: Response.Status.SERVICE_UNAVAILABLE
             return jsonError(tooManyRequests, "Too many failed authentication attempts. Retry later.")
                 .apply { addHeader("Retry-After", retryAfter.toString()) }
         }
-        val basicAuthorized = !browserAuthorized && apiAuthentication.isAuthorized(session.headers)
+        val basicAuthorized = try {
+            !browserAuthorized && apiAuthentication.isAuthorized(session.headers)
+        } catch (error: Exception) {
+            if (attemptReserved) apiAuthRateLimiter.recordFailure(session.remoteIpAddress)
+            throw error
+        }
         if (!basicAuthorized && !browserAuthorized) {
-            if (hasPasswordCredentials) apiAuthRateLimiter.recordFailure(session.remoteIpAddress)
+            if (attemptReserved) apiAuthRateLimiter.recordFailure(session.remoteIpAddress)
             return jsonError(Response.Status.UNAUTHORIZED, "Unauthorized")
                 .apply { addHeader("WWW-Authenticate", "Basic realm=\"PocketLink\"") }
         }

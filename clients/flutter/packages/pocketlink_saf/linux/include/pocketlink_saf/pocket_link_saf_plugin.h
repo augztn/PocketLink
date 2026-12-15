@@ -7,7 +7,7 @@ G_BEGIN_DECLS
 
 G_DECLARE_FINAL_TYPE(PocketLinkSafPlugin, pocketlink_saf_plugin, POCKETLINK_SAF, PLUGIN, GObject)
 
-void pocketlink_saf_plugin_register_with_registrar(FlPluginRegistrar* registrar);
+void pocket_link_saf_plugin_register_with_registrar(FlPluginRegistrar* registrar);
 
 G_END_DECLS
 
