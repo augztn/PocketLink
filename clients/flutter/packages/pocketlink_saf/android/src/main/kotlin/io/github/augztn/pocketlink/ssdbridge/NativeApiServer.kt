@@ -655,7 +655,7 @@ internal class NativeApiServer(
 
     override fun serve(session: IHTTPSession): Response {
         // The native listener is cleartext HTTP. Trust only loopback or peers
-        // arriving through Tailscale's encrypted WireGuard address ranges.
+        // using loopback or Tailscale source-address ranges (not interface identity).
         if (!NetworkAccessPolicy.allowsCleartextPeer(session.remoteIpAddress)) {
             return jsonError(
                 Response.Status.FORBIDDEN,
