@@ -131,18 +131,17 @@ internal class ServerDownloadManager(
     }
 
     fun pause(id: String): JSONObject? {
-        var wasActive = false
-        val job = synchronized(lock) {
+        val (job, callToCancel) = synchronized(lock) {
             val value = jobs[id] ?: return null
-            if (value.status == COMPLETED || value.status == CANCELLED) return jobJson(value)
-            wasActive = value.status == DOWNLOADING
+            if (value.status == COMPLETED || value.status == CANCELLED) return jobJson(value) to null
+            val call = if (value.status == DOWNLOADING) activeCall else null
             value.status = PAUSED
             value.attemptGeneration++
             value.speedBytesPerSecond = 0
             persistLocked()
-            jobJson(value)
+            jobJson(value) to call
         }
-        if (wasActive) activeCall?.cancel()
+        callToCancel?.cancel()
         recordJobEvent("INFO", "paused", id, PAUSED)
         return job
     }
@@ -164,19 +163,18 @@ internal class ServerDownloadManager(
     }
 
     fun cancel(id: String): JSONObject? {
-        var wasActive = false
-        val result = synchronized(lock) {
+        val (result, callToCancel) = synchronized(lock) {
             val job = jobs[id] ?: return null
-            wasActive = job.status == DOWNLOADING
+            val call = if (job.status == DOWNLOADING && job.status != COMPLETED) activeCall else null
             if (job.status != COMPLETED) {
                 job.status = CANCELLED
                 job.attemptGeneration++
             }
             job.speedBytesPerSecond = 0
             persistLocked()
-            jobJson(job)
+            jobJson(job) to call
         }
-        if (wasActive) activeCall?.cancel()
+        callToCancel?.cancel()
         if (result.optString("status") == CANCELLED) {
             recordJobEvent("INFO", "cancelled", id, CANCELLED)
         }
@@ -184,16 +182,15 @@ internal class ServerDownloadManager(
     }
 
     fun remove(id: String, deleteFile: Boolean): Boolean {
-        var wasActive = false
-        val job = synchronized(lock) {
+        val (job, callToCancel) = synchronized(lock) {
             val value = jobs.remove(id) ?: return false
-            wasActive = value.status == DOWNLOADING
+            val call = if (value.status == DOWNLOADING) activeCall else null
             value.status = CANCELLED
             value.attemptGeneration++
             persistLocked()
-            value
+            value to call
         }
-        if (wasActive) activeCall?.cancel()
+        callToCancel?.cancel()
         job.destinationPath?.let { path ->
             runCatching { File("$path.part").delete() }
             if (deleteFile) runCatching { File(path).delete() }
@@ -246,7 +243,14 @@ internal class ServerDownloadManager(
                 val offset = currentPart?.takeIf { it.isFile }?.length() ?: 0L
                 if (offset > 0) requestBuilder.header("Range", "bytes=$offset-")
                 call = callFactory.newCall(requestBuilder.build())
-                activeCall = call
+                val registered = synchronized(lock) {
+                    if (!isCurrentAttemptLocked(job, generation)) false
+                    else {
+                        activeCall = call
+                        true
+                    }
+                }
+                if (!registered) throw InterruptedDownload()
                 response = call.execute()
                 if (response!!.code in 300..399) {
                     val location = response!!.header("Location")
@@ -390,7 +394,9 @@ internal class ServerDownloadManager(
             }
         } finally {
             response?.close()
-            activeCall = null
+            synchronized(lock) {
+                activeCall = null
+            }
             pump()
         }
     }
@@ -522,7 +528,7 @@ internal class ServerDownloadManager(
         .put("error", job.error ?: JSONObject.NULL)
 
     override fun close() {
-        synchronized(lock) {
+        val callToCancel = synchronized(lock) {
             if (closed) return
             closed = true
             jobs.values.filter { it.status == DOWNLOADING }.forEach {
@@ -531,8 +537,9 @@ internal class ServerDownloadManager(
                 it.speedBytesPerSecond = 0
             }
             persistLocked()
+            activeCall
         }
-        activeCall?.cancel()
+        callToCancel?.cancel()
         executor.shutdownNow()
         client.dispatcher.cancelAll()
         client.connectionPool.evictAll()
