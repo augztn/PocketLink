@@ -408,7 +408,20 @@ jobs:
       - name: Generate Linux desktop project
         run: flutter create --platforms=linux --project-name pocketlink .
       - run: flutter pub get --enforce-lockfile
-      - run: flutter build linux --release
+      - name: Build Linux desktop release (capture linker diagnostics)
+        shell: bash
+        run: |
+          set -euo pipefail
+          log_file="$RUNNER_TEMP/pocketlink-linux-build.log"
+          if flutter build linux --release -v >"$log_file" 2>&1; then
+            tail -n 40 "$log_file"
+          else
+            echo "::group::Linux build failure diagnostics"
+            grep -E -i '(^|[[:space:]])(error:|fatal error:|undefined reference|cannot find|ld\.lld:|collect2:|ninja: build stopped|killed|out of memory)' "$log_file" | tail -n 120 || true
+            echo "Full verbose build log: $log_file"
+            echo "::endgroup::"
+            exit 1
+          fi
       - name: Package AppImage
         run: |
           set -euo pipefail
@@ -952,6 +965,10 @@ jobs:
         run: cd android && ./gradlew :pocketlink_saf:testDebugUnitTest
       - name: Run Android 11 native HTTP instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub's Linux hosted VM disables KVM; the current emulator requires
+          # explicit opt-in before it will use the TCG software CPU backend.
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 30
           target: google_apis
