@@ -285,7 +285,7 @@ class ServerDownloadManagerIntegrationTest {
         }
     }
 
-    private fun manager(context: Context, root: File, transport: ControlledCallFactory) =
+    private fun manager(context: Context, root: File, transport: Call.Factory) =
         ServerDownloadManager(
             context = context,
             root = { root },
