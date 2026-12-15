@@ -13,7 +13,14 @@ import java.io.File
 internal class NativeApiRequestBodyParser {
     fun multipartFile(session: NanoHTTPD.IHTTPSession): Pair<String, File>? {
         val files = HashMap<String, String>()
-        session.parseBody(files)
+        try {
+            session.parseBody(files)
+        } catch (error: Exception) {
+            // NanoHTTPD may have extracted one or more parts before parsing failed.
+            // The parser owns these files because no upload operation receives them.
+            files.values.forEach { path -> runCatching { File(path).delete() } }
+            throw error
+        }
         val tempPath = files["file"] ?: files["content"] ?: return null
         val tempFile = File(tempPath)
         val name = session.parameters["file"]?.firstOrNull()
