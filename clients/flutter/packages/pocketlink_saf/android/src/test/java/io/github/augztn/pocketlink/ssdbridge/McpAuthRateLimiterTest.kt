@@ -29,13 +29,21 @@ class McpAuthRateLimiterTest {
         assertFalse(limiter.isBlocked("peer"))
     }
 
-    @Test fun peerTableRemainsBounded() {
+    @Test fun peerTableRejectsNewPeersWithoutEvictingActiveLockouts() {
         val limiter = McpAuthRateLimiter(maxFailures = 1, maxPeers = 2)
+        assertTrue(limiter.tryBeginAttempt("one"))
         limiter.recordFailure("one")
+        assertTrue(limiter.tryBeginAttempt("two"))
         limiter.recordFailure("two")
-        limiter.recordFailure("three")
-        assertFalse(limiter.isBlocked("one"))
+
+        assertTrue(limiter.isBlocked("one"))
         assertTrue(limiter.isBlocked("two"))
-        assertTrue(limiter.isBlocked("three"))
+        assertFalse(limiter.tryBeginAttempt("three"))
+        assertEquals(
+            PeerAuthRateLimiter.PENDING_RETRY_AFTER_MILLIS,
+            limiter.remainingCooldownMillis("three")
+        )
+        assertTrue(limiter.isBlocked("one"))
+        assertTrue(limiter.isBlocked("two"))
     }
 }
