@@ -117,4 +117,47 @@ class HostAiModelStoreTest {
         }
     }
 
+
+    @Test
+    fun concurrentImportsNeverReplaceAnExistingModel() {
+        val firstSource = File(root, "first.gguf").apply {
+            writeBytes(byteArrayOf(0x47, 0x47, 0x55, 0x46, 1))
+        }
+        val secondSource = File(root, "second.gguf").apply {
+            writeBytes(byteArrayOf(0x47, 0x47, 0x55, 0x46, 2))
+        }
+        val firstStore = HostAiModelStore(root)
+        val secondStore = HostAiModelStore(root)
+        val ready = java.util.concurrent.CountDownLatch(2)
+        val startGate = java.util.concurrent.CountDownLatch(1)
+        val successes = java.util.concurrent.atomic.AtomicInteger()
+        val duplicates = java.util.concurrent.atomic.AtomicInteger()
+        val failures = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
+
+        val workers = listOf(firstStore to firstSource, secondStore to secondSource).map { (candidate, source) ->
+            Thread {
+                ready.countDown()
+                startGate.await()
+                try {
+                    candidate.importModel(source, "shared.gguf")
+                    successes.incrementAndGet()
+                } catch (_: ModelAlreadyExistsException) {
+                    duplicates.incrementAndGet()
+                } catch (error: Throwable) {
+                    failures.add(error)
+                }
+            }.apply { start() }
+        }
+        ready.await()
+        startGate.countDown()
+        workers.forEach { it.join() }
+
+        assertTrue("Unexpected import failures: $failures", failures.isEmpty())
+        assertEquals(1, successes.get())
+        assertEquals(1, duplicates.get())
+        val stored = File(store.directory, "shared.gguf").readBytes()
+        assertTrue(stored.contentEquals(firstSource.readBytes()) || stored.contentEquals(secondSource.readBytes()))
+        assertTrue(store.directory.listFiles()!!.none { it.name.endsWith(".part") })
+    }
+
 }
