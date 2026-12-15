@@ -1,10 +1,10 @@
 package io.github.augztn.pocketlink.ssdbridge
 
 /**
- * Bounded in-memory lockout for repeated invalid MCP bearer credentials.
- * Keys are peer addresses only; bearer tokens are never retained.
+ * Bounded in-memory lockout for repeated invalid credentials from one peer.
+ * Only peer addresses are retained; credentials and tokens are never stored.
  */
-internal class McpAuthRateLimiter(
+internal class PeerAuthRateLimiter(
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val maxFailures: Int = DEFAULT_MAX_FAILURES,
     private val cooldownMillis: Long = DEFAULT_COOLDOWN_MILLIS,
@@ -77,3 +77,6 @@ internal class McpAuthRateLimiter(
         const val DEFAULT_MAX_PEERS = 256
     }
 }
+
+/** Keeps the MCP endpoint's existing internal type name while sharing the peer limiter. */
+internal typealias McpAuthRateLimiter = PeerAuthRateLimiter
