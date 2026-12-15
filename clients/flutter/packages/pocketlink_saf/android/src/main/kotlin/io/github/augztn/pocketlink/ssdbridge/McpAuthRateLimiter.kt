@@ -64,7 +64,11 @@ internal class PeerAuthRateLimiter(
         val now = nowMillis()
         if (state.blockedUntil > now) return state.blockedUntil - now
         if (state.blockedUntil != 0L) return 0
-        return if (state.failures + state.inFlight >= maxFailures) cooldownMillis else 0
+        return if (state.failures + state.inFlight >= maxFailures) {
+            PENDING_RETRY_AFTER_MILLIS
+        } else {
+            0
+        }
     }
 
     @Synchronized
@@ -110,6 +114,7 @@ internal class PeerAuthRateLimiter(
         const val DEFAULT_COOLDOWN_MILLIS = 15 * 60 * 1000L
         const val MAX_COOLDOWN_MILLIS = 60 * 60 * 1000L
         const val DEFAULT_MAX_PEERS = 256
+        const val PENDING_RETRY_AFTER_MILLIS = 1_000L
     }
 }
 
