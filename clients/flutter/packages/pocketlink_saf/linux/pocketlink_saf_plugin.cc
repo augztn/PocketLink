@@ -162,7 +162,7 @@ void HandleMethodCall(FlMethodChannel* channel, FlMethodCall* method_call,
           fl_method_success_response_new(fl_value_new_bool(TRUE)));
     } else {
       g_autoptr(FlValue) details = fl_value_new_string(error.c_str());
-      response = fl_method_error_response_new(
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
           "APP_ICON_UPDATE_FAILED", error.c_str(), details));
     }
   }
