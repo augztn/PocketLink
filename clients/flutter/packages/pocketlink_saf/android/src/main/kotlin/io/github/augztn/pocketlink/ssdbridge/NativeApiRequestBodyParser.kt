@@ -25,12 +25,18 @@ internal class NativeApiRequestBodyParser {
         session: NanoHTTPD.IHTTPSession,
         maxBytes: Long = MAX_JSON_BODY_BYTES
     ): JSONObject? {
+        // Reject oversized or indeterminate bodies before NanoHTTPD parses them.
+        // parseBody() may stage the complete request in temporary storage, so a
+        // post-parse size check alone does not bound parser and disk usage.
+        val contentLength = session.headers["content-length"]?.toLongOrNull()
+            ?: return null
+        if (contentLength <= 0 || contentLength > maxBytes || contentLength > Int.MAX_VALUE) {
+            return null
+        }
+
         val raw = if (session.method == NanoHTTPD.Method.PATCH) {
             // NanoHTTPD's parseBody consumes PATCH payloads but only exposes parsed
-            // content for POST and PUT. Read the bounded JSON body directly instead.
-            val contentLength = session.headers["content-length"]?.toLongOrNull()
-                ?: return null
-            if (contentLength <= 0 || contentLength > maxBytes) return null
+            // content for POST and PUT. Read the already-bounded JSON body directly.
             val bytes = ByteArray(contentLength.toInt())
             var offset = 0
             while (offset < bytes.size) {
