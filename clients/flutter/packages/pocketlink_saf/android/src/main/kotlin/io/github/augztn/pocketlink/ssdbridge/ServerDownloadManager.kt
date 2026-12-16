@@ -276,11 +276,12 @@ internal class ServerDownloadManager(
                 existingTarget.length() == job.totalBytes) {
                 synchronized(lock) {
                     if (!isCurrentAttemptLocked(job, generation)) return
-                    job.status = COMPLETED
-                    job.downloadedBytes = existingTarget.length()
-                    job.speedBytesPerSecond = 0
-                    job.error = null
-                    persistLocked()
+                    check(persistMutationLocked {
+                        job.status = COMPLETED
+                        job.downloadedBytes = existingTarget.length()
+                        job.speedBytesPerSecond = 0
+                        job.error = null
+                    }) { "Could not save recovered download completion" }
                 }
                 recordJobEvent("INFO", "completed", job.id, COMPLETED)
                 markMediaIndexDirty()
@@ -330,9 +331,10 @@ internal class ServerDownloadManager(
                 synchronized(lock) {
                     if (!isCurrentAttemptLocked(job, generation)) throw InterruptedDownload()
                     if (job.destinationPath == null) {
-                        job.fileName = name
-                        job.destinationPath = target.canonicalPath
-                        persistLocked()
+                        check(persistMutationLocked {
+                            job.fileName = name
+                            job.destinationPath = target.canonicalPath
+                        }) { "Could not save download destination" }
                     }
                 }
             }
@@ -364,9 +366,12 @@ internal class ServerDownloadManager(
             }
             synchronized(lock) {
                 if (!isCurrentAttemptLocked(job, generation)) throw InterruptedDownload()
-                job.totalBytes = contentRangeTotal ?: body.contentLength().takeIf { it >= 0 }?.let { it + if (append) offset else 0L }
-                job.downloadedBytes = if (append) offset else 0L
-                persistLocked()
+                check(persistMutationLocked {
+                    job.totalBytes = contentRangeTotal ?: body.contentLength().takeIf { it >= 0 }?.let {
+                        it + if (append) offset else 0L
+                    }
+                    job.downloadedBytes = if (append) offset else 0L
+                }) { "Could not save download response metadata" }
             }
             val startedAt = System.nanoTime()
             var sampleAt = startedAt
