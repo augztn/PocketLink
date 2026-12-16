@@ -13,15 +13,24 @@ import java.util.Base64
 internal class NativeBrowserSessions(
     private val nowMillis: () -> Long = System::currentTimeMillis,
     private val random: SecureRandom = SecureRandom(),
-    private val lifetimeMillis: Long = DEFAULT_LIFETIME_MILLIS
+    private val lifetimeMillis: Long = DEFAULT_LIFETIME_MILLIS,
+    private val maxSessions: Int = DEFAULT_MAX_SESSIONS
 ) {
-    private val sessions = mutableMapOf<String, Long>()
+    private val sessions = LinkedHashMap<String, Long>()
+
+    init {
+        require(lifetimeMillis > 0)
+        require(maxSessions in 1..MAX_SESSIONS)
+    }
 
     @Synchronized
     fun create(): String {
         purgeExpired()
         val bytes = ByteArray(TOKEN_BYTES).also(random::nextBytes)
         val token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        while (sessions.size >= maxSessions) {
+            sessions.keys.firstOrNull()?.let(sessions::remove) ?: break
+        }
         sessions[token] = nowMillis() + lifetimeMillis
         return token
     }
@@ -62,5 +71,7 @@ internal class NativeBrowserSessions(
         private const val DEFAULT_LIFETIME_MILLIS = COOKIE_MAX_AGE_SECONDS * 1000L
         private const val TOKEN_BYTES = 32
         private const val MAX_TOKEN_LENGTH = 128
+        const val DEFAULT_MAX_SESSIONS = 256
+        private const val MAX_SESSIONS = 4096
     }
 }
