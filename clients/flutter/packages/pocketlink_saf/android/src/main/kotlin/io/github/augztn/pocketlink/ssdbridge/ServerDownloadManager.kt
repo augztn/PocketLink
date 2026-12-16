@@ -443,6 +443,9 @@ internal class ServerDownloadManager(
                 try {
                     moveStagedFile(part, target)
                 } catch (error: Exception) {
+                    check(persistMutationLocked {
+                        job.status = DOWNLOADING
+                    }) { "Could not restore download state after finalization failure" }
                     throw IOException("Could not finalize downloaded file without replacing an existing destination", error)
                 }
                 persistMutationLocked {
