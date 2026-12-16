@@ -282,6 +282,44 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
+    fun startupReconcilesPersistedProgressWithActualPartialFileLength() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val destination = File(root, "Downloads/recovery/progress.bin")
+        check(destination.parentFile?.mkdirs() == true)
+        File("${destination.path}.part").writeBytes(ByteArray(4096) { (it % 251).toByte() })
+        val id = UUID.randomUUID().toString()
+        val persistedJob = JSONObject()
+            .put("id", id)
+            .put("url", "https://pocketlink.test/progress.bin")
+            .put("file_name", "progress.bin")
+            .put("requested_directory", "Downloads/recovery")
+            .put("requested_file_name", "progress.bin")
+            .put("destination_path", destination.canonicalPath)
+            .put("created_at", System.currentTimeMillis())
+            .put("downloaded_bytes", 512)
+            .put("total_bytes", 16 * 1024)
+            .put("speed_bytes_per_second", 0)
+            .put("status", "downloading")
+            .put("error", JSONObject.NULL)
+        check(context.getSharedPreferences("server-downloads", Context.MODE_PRIVATE)
+            .edit()
+            .putString("jobs_v1", JSONArray().put(persistedJob).toString())
+            .commit())
+
+        val transport = CallRegistrationGate()
+        val manager = manager(context, root, transport)
+        manager.start()
+        try {
+            assertTrue("Recovered worker did not reach call creation", transport.callCreated.await(5, TimeUnit.SECONDS))
+            assertEquals(4096L, findJob(manager, id).getLong("downloaded_bytes"))
+        } finally {
+            transport.allowRegistration.countDown()
+            manager.close()
+        }
+    }
+
+    @Test
     fun hostRestartRecoversPersistedDownloadingJobAndResumesPartialFile() {
         val context = isolatedContext()
         val root = testRoot(context)
