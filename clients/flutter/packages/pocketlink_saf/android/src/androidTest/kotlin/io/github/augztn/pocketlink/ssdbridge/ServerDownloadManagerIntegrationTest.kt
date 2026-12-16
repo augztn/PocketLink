@@ -446,6 +446,38 @@ class ServerDownloadManagerIntegrationTest {
     }
 
 
+
+    @Test
+    fun finalizationCollisionFailsActiveJobAndPreservesBothFiles() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val payload = ByteArray(16 * 1024) { (it % 179).toByte() }
+        val collisionBytes = ByteArray(16 * 1024) { (it % 173).toByte() }
+        val manager = manager(
+            context,
+            root,
+            ControlledCallFactory(payload, holdFirstResponse = false),
+            moveFile = { source, target ->
+                target.writeBytes(collisionBytes)
+                Files.move(source.toPath(), target.toPath())
+            }
+        )
+        manager.start()
+        try {
+            val id = manager.enqueue(
+                "https://pocketlink.test/finalization-collision.bin",
+                "Downloads/recovery",
+                "finalization-collision.bin"
+            ).getString("id")
+            awaitStatus(manager, id, "failed")
+            val destination = awaitDestination(manager, id)
+            assertArrayEquals(collisionBytes, File(destination).readBytes())
+            assertArrayEquals(payload, File("$destination.part").readBytes())
+        } finally {
+            manager.close()
+        }
+    }
+
     @Test
     fun finalizationDoesNotOverwriteDestinationCreatedDuringMove() {
         val context = isolatedContext()
