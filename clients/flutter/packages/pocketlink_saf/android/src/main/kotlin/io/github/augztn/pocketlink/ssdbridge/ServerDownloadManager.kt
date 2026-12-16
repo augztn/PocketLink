@@ -157,12 +157,18 @@ internal class ServerDownloadManager(
         try {
             recovery.second.forEach { job ->
                 val destinationPath = synchronized(lock) {
-                    if (closed || job.status != FINALIZING) null else job.destinationPath
+                    if (closed || jobs[job.id] !== job || job.status != FINALIZING) null
+                    else job.destinationPath
                 } ?: return@forEach
-                val target = File(destinationPath)
-                val partial = File("$destinationPath.part")
-                val moved = runCatching { moveStagedFile(partial, target) }.isSuccess
                 synchronized(lock) {
+                    // Keep the job lifecycle locked across rename and completion commit so
+                    // remove/pause/cancel cannot race startup finalization and orphan a file.
+                    if (closed || jobs[job.id] !== job || job.status != FINALIZING) {
+                        return@synchronized
+                    }
+                    val target = File(destinationPath)
+                    val partial = File("$destinationPath.part")
+                    val moved = runCatching { moveStagedFile(partial, target) }.isSuccess
                     val persisted = persistMutationLocked {
                         if (moved) {
                             job.status = COMPLETED
@@ -177,8 +183,8 @@ internal class ServerDownloadManager(
                         }
                     }
                     if (!persisted) return
+                    if (moved) finalizedCount++
                 }
-                if (moved) finalizedCount++
             }
 
             synchronized(lock) {
