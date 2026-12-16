@@ -66,6 +66,7 @@ internal class ServerDownloadManager(
     private val callFactory = callFactory ?: client
     @Volatile private var activeCall: okhttp3.Call? = null
     @Volatile private var started = false
+    private var starting = false
     @Volatile private var closed = false
 
     init {
@@ -74,102 +75,121 @@ internal class ServerDownloadManager(
 
     fun start() {
         val recovery = synchronized(lock) {
-            if (closed || started) return
+            if (closed || started || starting) return
+            starting = true
             val interrupted = jobs.values.filter {
                 it.status == DOWNLOADING || it.status == FINALIZING
             }
-            var finalizedCount = 0
-            if (!persistMutationLocked {
-                    trimTerminalHistoryLocked(MAX_JOBS)
-                    interrupted.forEach { job ->
-                        if (job.status == DOWNLOADING) {
-                            val target = job.destinationPath?.let(::File)
-                            val partial = job.destinationPath?.let { File("$it.part") }
-                            val expectedBytes = job.totalBytes
-                            when {
-                                target?.isFile == true && partial?.exists() != true &&
-                                    expectedBytes != null && target.length() == expectedBytes -> {
-                                    // The rename may have completed just before the process stopped,
-                                    // while the durable job state still said DOWNLOADING.
-                                    job.status = COMPLETED
-                                    job.downloadedBytes = target.length()
-                                    job.speedBytesPerSecond = 0
-                                    job.error = null
-                                    finalizedCount++
-                                }
-                                target?.exists() != true && partial?.isFile == true &&
-                                    expectedBytes != null && partial.length() == expectedBytes -> {
-                                    // The response body was fully written and synced, but the
-                                    // FINALIZING journal transition had not yet been persisted.
-                                    // Finalize locally instead of requesting Range: bytes=<EOF>.
-                                    if (runCatching { moveStagedFile(partial!!, target!!) }.isSuccess) {
-                                        job.status = COMPLETED
-                                        job.downloadedBytes = target!!.length()
-                                        job.totalBytes = target!!.length()
-                                        job.speedBytesPerSecond = 0
-                                        job.error = null
-                                        finalizedCount++
-                                    } else {
-                                        job.status = FAILED
-                                        job.error = "Interrupted download could not be safely finalized"
-                                        job.speedBytesPerSecond = 0
-                                    }
-                                }
-                                target?.exists() == true -> {
-                                    job.status = FAILED
-                                    job.error = "Interrupted download has an ambiguous destination/staging state"
-                                    job.speedBytesPerSecond = 0
-                                }
-                                else -> {
-                                    job.status = QUEUED
-                                    job.downloadedBytes = partial?.takeIf { it.isFile }?.length() ?: 0L
-                                    job.speedBytesPerSecond = 0
-                                }
+            val pendingFinalization = mutableListOf<Job>()
+            var alreadyFinalizedCount = 0
+            val persisted = persistMutationLocked {
+                trimTerminalHistoryLocked(MAX_JOBS)
+                interrupted.forEach { job ->
+                    val target = job.destinationPath?.let(::File)
+                    val partial = job.destinationPath?.let { File("$it.part") }
+                    val expectedBytes = job.totalBytes
+                    when (job.status) {
+                        DOWNLOADING -> when {
+                            target?.isFile == true && partial?.exists() != true &&
+                                expectedBytes != null && target.length() == expectedBytes -> {
+                                // The rename may have completed just before process death.
+                                job.status = COMPLETED
+                                job.downloadedBytes = target.length()
+                                job.speedBytesPerSecond = 0
+                                job.error = null
+                                alreadyFinalizedCount++
                             }
-                        } else {
-                            val target = job.destinationPath?.let(::File)
-                            val part = job.destinationPath?.let { File("$it.part") }
-                            when {
-                                target?.isFile == true && part?.exists() != true &&
-                                    job.totalBytes != null && target.length() == job.totalBytes -> {
-                                    job.status = COMPLETED
-                                    job.downloadedBytes = target.length()
-                                    job.speedBytesPerSecond = 0
-                                    job.error = null
-                                    finalizedCount++
-                                }
-                                target?.exists() != true && part?.isFile == true &&
-                                    job.totalBytes != null && part.length() == job.totalBytes -> {
-                                    if (runCatching { moveStagedFile(part!!, target!!) }.isSuccess) {
-                                        job.status = COMPLETED
-                                        job.downloadedBytes = target!!.length()
-                                        job.totalBytes = target!!.length()
-                                        job.speedBytesPerSecond = 0
-                                        job.error = null
-                                        finalizedCount++
-                                    } else {
-                                        job.status = FAILED
-                                        job.error = "Interrupted finalization could not be safely reconciled"
-                                        job.speedBytesPerSecond = 0
-                                    }
-                                }
-                                target?.exists() != true && part?.isFile == true -> {
-                                    job.status = QUEUED
-                                    job.downloadedBytes = part!!.length()
-                                    job.speedBytesPerSecond = 0
-                                }
-                                else -> {
-                                    job.status = FAILED
-                                    job.error = "Interrupted finalization could not be safely reconciled"
-                                    job.speedBytesPerSecond = 0
-                                }
+                            target?.exists() != true && partial?.isFile == true &&
+                                expectedBytes != null && partial.length() == expectedBytes -> {
+                                // Persist FINALIZING before performing the filesystem rename.
+                                job.status = FINALIZING
+                                job.speedBytesPerSecond = 0
+                                pendingFinalization += job
+                            }
+                            target?.exists() == true -> {
+                                job.status = FAILED
+                                job.error = "Interrupted download has an ambiguous destination/staging state"
+                                job.speedBytesPerSecond = 0
+                            }
+                            else -> {
+                                job.status = QUEUED
+                                job.downloadedBytes = partial?.takeIf { it.isFile }?.length() ?: 0L
+                                job.speedBytesPerSecond = 0
+                            }
+                        }
+                        FINALIZING -> when {
+                            target?.isFile == true && partial?.exists() != true &&
+                                expectedBytes != null && target.length() == expectedBytes -> {
+                                job.status = COMPLETED
+                                job.downloadedBytes = target.length()
+                                job.speedBytesPerSecond = 0
+                                job.error = null
+                                alreadyFinalizedCount++
+                            }
+                            target?.exists() != true && partial?.isFile == true &&
+                                expectedBytes != null && partial.length() == expectedBytes -> {
+                                // The durable FINALIZING journal already exists; rename outside
+                                // the rollback-sensitive preference transaction below.
+                                pendingFinalization += job
+                            }
+                            target?.exists() != true && partial?.isFile == true -> {
+                                job.status = QUEUED
+                                job.downloadedBytes = partial.length()
+                                job.speedBytesPerSecond = 0
+                            }
+                            else -> {
+                                job.status = FAILED
+                                job.error = "Interrupted finalization could not be safely reconciled"
+                                job.speedBytesPerSecond = 0
                             }
                         }
                     }
-                }) return
-            started = true
-            interrupted.size to finalizedCount
+                }
+            }
+            if (!persisted) {
+                starting = false
+                return
+            }
+            Triple(interrupted.size, pendingFinalization.toList(), alreadyFinalizedCount)
         }
+
+        var finalizedCount = recovery.third
+        try {
+            recovery.second.forEach { job ->
+                val destinationPath = synchronized(lock) {
+                    if (closed || job.status != FINALIZING) null else job.destinationPath
+                } ?: return@forEach
+                val target = File(destinationPath)
+                val partial = File("$destinationPath.part")
+                val moved = runCatching { moveStagedFile(partial, target) }.isSuccess
+                synchronized(lock) {
+                    val persisted = persistMutationLocked {
+                        if (moved) {
+                            job.status = COMPLETED
+                            job.downloadedBytes = target.length()
+                            job.totalBytes = target.length()
+                            job.speedBytesPerSecond = 0
+                            job.error = null
+                        } else {
+                            job.status = FAILED
+                            job.error = "Interrupted finalization could not be safely completed"
+                            job.speedBytesPerSecond = 0
+                        }
+                    }
+                    if (!persisted) return
+                }
+                if (moved) finalizedCount++
+            }
+
+            synchronized(lock) {
+                if (closed) return
+                started = true
+                starting = false
+            }
+        } finally {
+            synchronized(lock) { starting = false }
+        }
+
         if (recovery.first > 0) {
             NativeDiagnostics.record(
                 level = "WARN",
@@ -179,7 +199,7 @@ internal class ServerDownloadManager(
                 fields = mapOf("recovered_jobs" to recovery.first)
             )
         }
-        if (recovery.second > 0) markMediaIndexDirty()
+        if (finalizedCount > 0) markMediaIndexDirty()
         pump()
     }
 
