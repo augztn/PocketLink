@@ -83,10 +83,44 @@ internal class ServerDownloadManager(
                     trimTerminalHistoryLocked(MAX_JOBS)
                     interrupted.forEach { job ->
                         if (job.status == DOWNLOADING) {
-                            job.status = QUEUED
+                            val target = job.destinationPath?.let(::File)
                             val partial = job.destinationPath?.let { File("$it.part") }
-                            job.downloadedBytes = partial?.takeIf { it.isFile }?.length() ?: 0L
-                            job.speedBytesPerSecond = 0
+                            val expectedBytes = job.totalBytes
+                            when {
+                                target?.isFile == true && partial?.exists() != true &&
+                                    expectedBytes != null && target.length() == expectedBytes -> {
+                                    // The rename may have completed just before the process stopped,
+                                    // while the durable job state still said DOWNLOADING.
+                                    job.status = COMPLETED
+                                    job.downloadedBytes = target.length()
+                                    job.speedBytesPerSecond = 0
+                                    job.error = null
+                                    finalizedCount++
+                                }
+                                target?.exists() != true && partial?.isFile == true &&
+                                    expectedBytes != null && partial.length() == expectedBytes -> {
+                                    // The response body was fully written and synced, but the
+                                    // FINALIZING journal transition had not yet been persisted.
+                                    // Finalize locally instead of requesting Range: bytes=<EOF>.
+                                    if (runCatching { moveStagedFile(partial!!, target!!) }.isSuccess) {
+                                        job.status = COMPLETED
+                                        job.downloadedBytes = target!!.length()
+                                        job.totalBytes = target!!.length()
+                                        job.speedBytesPerSecond = 0
+                                        job.error = null
+                                        finalizedCount++
+                                    } else {
+                                        job.status = FAILED
+                                        job.error = "Interrupted download could not be safely finalized"
+                                        job.speedBytesPerSecond = 0
+                                    }
+                                }
+                                else -> {
+                                    job.status = QUEUED
+                                    job.downloadedBytes = partial?.takeIf { it.isFile }?.length() ?: 0L
+                                    job.speedBytesPerSecond = 0
+                                }
+                            }
                         } else {
                             val target = job.destinationPath?.let(::File)
                             val part = job.destinationPath?.let { File("$it.part") }
