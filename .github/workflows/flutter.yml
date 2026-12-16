@@ -977,7 +977,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          disable-animations: true
+          disable-animations: false
           working-directory: clients/flutter
           script: cd android && ./gradlew :pocketlink_saf:connectedDebugAndroidTest
       - name: Build Android APK (retry only transient NDK setup failures)
