@@ -79,9 +79,12 @@ internal class ServerDownloadManager(
             }
             var finalizedCount = 0
             if (!persistMutationLocked {
+                    trimTerminalHistoryLocked(MAX_JOBS)
                     interrupted.forEach { job ->
                         if (job.status == DOWNLOADING) {
                             job.status = QUEUED
+                            val partial = job.destinationPath?.let { File("$it.part") }
+                            job.downloadedBytes = partial?.takeIf { it.isFile }?.length() ?: 0L
                             job.speedBytesPerSecond = 0
                         } else {
                             val target = job.destinationPath?.let(::File)
@@ -162,9 +165,13 @@ internal class ServerDownloadManager(
         )
         synchronized(lock) {
             check(!closed) { "Download service is unavailable" }
-            check(persistMutationLocked { jobs[job.id] = job }) {
-                "Could not save download queue"
-            }
+            check(persistMutationLocked {
+                trimTerminalHistoryLocked(MAX_JOBS - 1)
+                check(jobs.size < MAX_JOBS) {
+                    "Download queue is full; remove or finish existing jobs before adding another"
+                }
+                jobs[job.id] = job
+            }) { "Could not save download queue" }
         }
         recordJobEvent("INFO", "queued", job.id, QUEUED)
         pump()
@@ -377,6 +384,7 @@ internal class ServerDownloadManager(
             var sampleAt = startedAt
             var sampleBytes = job.downloadedBytes
             var lastPersistAt = startedAt
+            var lastPersistBytes = job.downloadedBytes
             val output = synchronized(lock) {
                 if (!isCurrentAttemptLocked(job, generation)) throw InterruptedDownload()
                 FileOutputStream(part, append)
@@ -401,9 +409,11 @@ internal class ServerDownloadManager(
                                 sampleAt = now
                                 sampleBytes = job.downloadedBytes
                             }
-                            if (now - lastPersistAt >= 1_000_000_000L) {
-                                persistLocked()
+                            if (now - lastPersistAt >= PROGRESS_PERSIST_INTERVAL_NANOS ||
+                                job.downloadedBytes - lastPersistBytes >= PROGRESS_PERSIST_BYTE_INTERVAL) {
+                                persistProgressLocked()
                                 lastPersistAt = now
+                                lastPersistBytes = job.downloadedBytes
                             }
                         }
                     }
@@ -592,6 +602,20 @@ internal class ServerDownloadManager(
     }
 
     private fun persistLocked(): Boolean {
+        val snapshot = serializeLocked()
+        return persistSnapshot?.invoke(snapshot)
+            ?: preferences.edit().putString(KEY_JOBS, snapshot).commit()
+    }
+
+    private fun persistProgressLocked(): Boolean {
+        val snapshot = serializeLocked()
+        val testPersistence = persistSnapshot
+        if (testPersistence != null) return testPersistence(snapshot)
+        preferences.edit().putString(KEY_JOBS, snapshot).apply()
+        return true
+    }
+
+    private fun serializeLocked(): String {
         val array = JSONArray()
         jobs.values.forEach { job ->
             array.put(JSONObject()
@@ -609,9 +633,18 @@ internal class ServerDownloadManager(
                 .put("status", job.status)
                 .put("error", job.error))
         }
-        val snapshot = array.toString()
-        return persistSnapshot?.invoke(snapshot)
-            ?: preferences.edit().putString(KEY_JOBS, snapshot).commit()
+        return array.toString()
+    }
+
+    private fun trimTerminalHistoryLocked(targetSize: Int) {
+        while (jobs.size > targetSize) {
+            val oldestTerminal = jobs.values
+                .asSequence()
+                .filter { it.status == COMPLETED || it.status == FAILED || it.status == CANCELLED }
+                .minByOrNull { it.createdAt }
+                ?: return
+            jobs.remove(oldestTerminal.id)
+        }
     }
 
     private fun jobJson(job: Job) = JSONObject()
@@ -649,6 +682,9 @@ internal class ServerDownloadManager(
     companion object {
         private const val KEY_JOBS = "jobs_v1"
         private const val MAX_REDIRECTS = 5
+        private const val MAX_JOBS = 256
+        private const val PROGRESS_PERSIST_INTERVAL_NANOS = 5_000_000_000L
+        private const val PROGRESS_PERSIST_BYTE_INTERVAL = 8L * 1024 * 1024
         private const val QUEUED = "queued"
         private const val DOWNLOADING = "downloading"
         private const val FINALIZING = "finalizing"
