@@ -29,6 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CopyOnWriteArrayList
@@ -409,6 +410,38 @@ class ServerDownloadManagerIntegrationTest {
         }
     }
 
+
+    @Test
+    fun finalizationDoesNotOverwriteDestinationCreatedDuringMove() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val payload = ByteArray(16 * 1024) { (it % 197).toByte() }
+        val collisionBytes = ByteArray(16 * 1024) { (it % 193).toByte() }
+        val destination = File(root, "Downloads/recovery/collision.bin")
+        check(destination.parentFile?.mkdirs() == true)
+        File("${destination.path}.part").writeBytes(payload)
+        val id = UUID.randomUUID().toString()
+        writePersistedFinalizingJob(context, id, destination, payload.size.toLong())
+
+        val manager = manager(
+            context,
+            root,
+            ControlledCallFactory(payload, holdFirstResponse = false),
+            moveFile = { source, target ->
+                target.writeBytes(collisionBytes)
+                Files.move(source.toPath(), target.toPath())
+            }
+        )
+        manager.start()
+        try {
+            awaitStatus(manager, id, "failed")
+            assertArrayEquals("The concurrently created destination was overwritten", collisionBytes, destination.readBytes())
+            assertArrayEquals("The staged download was not preserved", payload, File("${destination.path}.part").readBytes())
+        } finally {
+            manager.close()
+        }
+    }
+
     @Test
     fun ambiguousFinalizingFilesArePreservedAndJobFailsSafely() {
         val context = isolatedContext()
@@ -582,12 +615,18 @@ class ServerDownloadManagerIntegrationTest {
             .commit())
     }
 
-    private fun manager(context: Context, root: File, transport: Call.Factory) =
+    private fun manager(
+        context: Context,
+        root: File,
+        transport: Call.Factory,
+        moveFile: ((File, File) -> Unit)? = null
+    ) =
         ServerDownloadManager(
             context = context,
             root = { root },
             markMediaIndexDirty = {},
-            callFactory = transport
+            callFactory = transport,
+            moveFile = moveFile
         )
 
     private fun isolatedContext(): Context {
