@@ -43,7 +43,12 @@ internal class PacPlaybackSession(
     private val decoderFactory: (String) -> PacPlaybackDecoder = ::PacNativeDecoder,
     private val onCompleted: () -> Unit = {},
     private val onFailure: (Throwable) -> Unit = {},
+    private val stopJoinTimeoutMs: Long = STOP_JOIN_TIMEOUT_MS,
 ) : Closeable {
+    init {
+        require(stopJoinTimeoutMs > 0) { "PAC renderer stop timeout must be positive." }
+    }
+
     enum class State { STOPPED, PLAYING, PAUSED, COMPLETED, FAILED }
 
     private val monitor = Object()
@@ -190,6 +195,7 @@ internal class PacPlaybackSession(
 
     private fun stopInternal() {
         stopped.set(true)
+        state = State.STOPPED
         synchronized(monitor) { monitor.notifyAll() }
         // Cancels an in-progress non-blocking AudioTrack write.
         val outputStopFailure = if (outputPrepared) {
@@ -201,7 +207,7 @@ internal class PacPlaybackSession(
         val oldWorker = worker
         oldWorker?.interrupt()
         if (oldWorker != null && oldWorker !== Thread.currentThread()) {
-            oldWorker.join(STOP_JOIN_TIMEOUT_MS)
+            oldWorker.join(stopJoinTimeoutMs)
             check(!oldWorker.isAlive) { "PAC renderer did not stop within the timeout." }
         }
         synchronized(this) {
@@ -279,7 +285,24 @@ internal class PacPlaybackSession(
             }
         } catch (failure: Throwable) {
             if (!stopped.get()) failSession(failure)
+        } finally {
+            // If stop timed out while a native read was blocked, release the
+            // decoder only after that read has returned and the worker exits.
+            if (stopped.get()) closeDecoderIfOwned(activeDecoder)
         }
+    }
+
+    private fun closeDecoderIfOwned(activeDecoder: PacPlaybackDecoder) {
+        val shouldClose = synchronized(this) {
+            if (decoder !== activeDecoder) {
+                false
+            } else {
+                decoder = null
+                if (worker === Thread.currentThread()) worker = null
+                true
+            }
+        }
+        if (shouldClose) runCatching { activeDecoder.close() }
     }
 
     private fun awaitPlaying(): Boolean = synchronized(monitor) {
