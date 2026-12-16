@@ -414,7 +414,7 @@ internal class ServerDownloadManager(
             if (expectedBytes != null && actualBytes != expectedBytes) {
                 throw IOException("Download ended before the expected file size")
             }
-            synchronized(lock) {
+            val completionPersisted = synchronized(lock) {
                 if (!isCurrentAttemptLocked(job, generation)) throw InterruptedDownload()
                 if (target.exists()) throw IOException("A file with this name already exists")
                 check(persistMutationLocked {
@@ -438,7 +438,9 @@ internal class ServerDownloadManager(
                     job.error = null
                 }
             }
-            recordJobEvent("INFO", "completed", job.id, COMPLETED, job.downloadedBytes, job.totalBytes)
+            if (completionPersisted) {
+                recordJobEvent("INFO", "completed", job.id, COMPLETED, job.downloadedBytes, job.totalBytes)
+            }
             markMediaIndexDirty()
         } catch (_: InterruptedDownload) {
             // Pause/cancel/host shutdown already persisted the intended state.
