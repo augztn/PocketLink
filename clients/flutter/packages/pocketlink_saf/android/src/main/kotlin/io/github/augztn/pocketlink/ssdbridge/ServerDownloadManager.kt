@@ -364,7 +364,8 @@ internal class ServerDownloadManager(
                     rangeEnd >= offset && contentRangeTotal > rangeEnd &&
                     (body.contentLength() < 0 || body.contentLength() == rangeEnd - offset + 1)
                 if (!validRange) {
-                    part.delete()
+                    // Preserve the existing staging file: a malformed range response
+                    // must not destroy bytes that may still be resumable.
                     throw IOException("Download server returned an invalid partial content range")
                 }
             }
