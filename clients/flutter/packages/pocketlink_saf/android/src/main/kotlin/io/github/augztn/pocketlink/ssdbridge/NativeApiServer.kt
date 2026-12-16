@@ -35,6 +35,7 @@ internal class NativeApiServer(
 ) : NanoHTTPD(bindHost, listenPort) {
     private val prefs = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
     private val requestBodyParser = NativeApiRequestBodyParser()
+    private val uploadAdmissionGate = UploadAdmissionGate(maxConcurrentUploads = 2)
     private val apiAuthentication = NativeApiAuthentication(credentials::username, credentials::verify)
     private val apiAuthRateLimiter = PeerAuthRateLimiter()
     private val browserSessions = NativeBrowserSessions()
@@ -350,6 +351,19 @@ internal class NativeApiServer(
             badRequest = { message -> bad(message) },
             formatDate = { timestamp -> fileMetadata.formatDate(timestamp) }
         )
+    }
+
+    private fun withUploadAdmission(block: () -> Response): Response {
+        if (!uploadAdmissionGate.tryAcquire()) {
+            val tooManyRequests = Response.Status.lookup(429) ?: Response.Status.SERVICE_UNAVAILABLE
+            return jsonError(tooManyRequests, "Too many uploads are already in progress. Retry shortly.")
+                .apply { addHeader("Retry-After", "2") }
+        }
+        return try {
+            block()
+        } finally {
+            uploadAdmissionGate.release()
+        }
     }
 
     private fun aiModelsResponse(): Response {
@@ -761,19 +775,21 @@ internal class NativeApiServer(
                 }
             }
             if (session.uri == "/api/ai/models/import" && session.method == Method.POST) {
-                val upload = requestBodyParser.multipartFile(session)
-                    ?: return bad("A multipart GGUF file upload is required")
-                val (filename, temporaryFile) = upload
-                return try {
-                    val imported = aiModelStore.importModel(temporaryFile, filename)
-                    json(JSONObject().put("ok", true).put("name", imported.name)
-                        .put("size_bytes", imported.length()))
-                } catch (error: ModelAlreadyExistsException) {
-                    jsonError(Response.Status.CONFLICT, error.message ?: "A model with this name already exists")
-                } catch (error: IllegalArgumentException) {
-                    bad(error.message ?: "Invalid GGUF model")
-                } finally {
-                    temporaryFile.delete()
+                return withUploadAdmission {
+                    val upload = requestBodyParser.multipartFile(session)
+                        ?: return@withUploadAdmission bad("A multipart GGUF file upload is required")
+                    val (filename, temporaryFile) = upload
+                    try {
+                        val imported = aiModelStore.importModel(temporaryFile, filename)
+                        json(JSONObject().put("ok", true).put("name", imported.name)
+                            .put("size_bytes", imported.length()))
+                    } catch (error: ModelAlreadyExistsException) {
+                        jsonError(Response.Status.CONFLICT, error.message ?: "A model with this name already exists")
+                    } catch (error: IllegalArgumentException) {
+                        bad(error.message ?: "Invalid GGUF model")
+                    } finally {
+                        temporaryFile.delete()
+                    }
                 }
             }
             if (session.uri == "/api/ai/models/download" && session.method == Method.GET) {
@@ -802,6 +818,15 @@ internal class NativeApiServer(
             }
             if (session.uri.startsWith("/api/index/")) {
                 mediaIndexRoutes.serve(session, query)?.let { return it }
+            }
+            if (
+                session.method == Method.POST &&
+                (session.uri == "/api/files/upload" || session.uri == "/api/storage/upload")
+            ) {
+                return withUploadAdmission {
+                    fileStorageRoutes.serve(session, query, path)
+                        ?: jsonError(Response.Status.NOT_FOUND, "Upload endpoint not found")
+                }
             }
             fileStorageRoutes.serve(session, query, path)?.let { return it }
             when {
