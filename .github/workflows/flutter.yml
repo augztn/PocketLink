@@ -985,6 +985,16 @@ jobs:
           disable-animations: false
           working-directory: clients/flutter
           script: cd android && ./gradlew :pocketlink_saf:connectedDebugAndroidTest
+      - name: Upload Android instrumentation diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: PocketLink-Android-Instrumentation-Reports
+          path: |
+            clients/flutter/build/pocketlink_saf/reports/androidTests/connected/debug
+            clients/flutter/build/pocketlink_saf/outputs/androidTest-results/connected/debug
+          if-no-files-found: warn
+          retention-days: 7
       - name: Build Android APK (retry only transient NDK setup failures)
         run: |
           set -euo pipefail
