@@ -97,7 +97,7 @@ internal class ServerDownloadManager(
                                 }
                                 target?.exists() != true && part?.isFile == true &&
                                     job.totalBytes != null && part.length() == job.totalBytes -> {
-                                    if (part.renameTo(target!!)) {
+                                    if (part!!.renameTo(target!!)) {
                                         job.status = COMPLETED
                                         job.downloadedBytes = target.length()
                                         job.totalBytes = target.length()
@@ -112,7 +112,7 @@ internal class ServerDownloadManager(
                                 }
                                 target?.exists() != true && part?.isFile == true -> {
                                     job.status = QUEUED
-                                    job.downloadedBytes = part.length()
+                                    job.downloadedBytes = part!!.length()
                                     job.speedBytesPerSecond = 0
                                 }
                                 else -> {
