@@ -402,6 +402,49 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
+    fun downloadingJobWithCompleteStagingFileFinalizesWithoutAnotherHttpRequest() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val payload = ByteArray(16 * 1024) { (it % 197).toByte() }
+        val destination = File(root, "Downloads/recovery/complete-before-journal.bin")
+        check(destination.parentFile?.mkdirs() == true)
+        File("${destination.path}.part").writeBytes(payload)
+        val id = UUID.randomUUID().toString()
+        val persistedJob = JSONObject()
+            .put("id", id)
+            .put("url", "https://pocketlink.test/complete-before-journal.bin")
+            .put("file_name", destination.name)
+            .put("requested_directory", "Downloads/recovery")
+            .put("requested_file_name", destination.name)
+            .put("destination_path", destination.canonicalPath)
+            .put("created_at", System.currentTimeMillis())
+            .put("downloaded_bytes", payload.size - 1)
+            .put("total_bytes", payload.size)
+            .put("speed_bytes_per_second", 0)
+            .put("status", "downloading")
+            .put("error", JSONObject.NULL)
+        check(context.getSharedPreferences("server-downloads", Context.MODE_PRIVATE)
+            .edit()
+            .putString("jobs_v1", JSONArray().put(persistedJob).toString())
+            .commit())
+
+        val transport = ControlledCallFactory(payload, holdFirstResponse = false)
+        val manager = manager(context, root, transport)
+        manager.start()
+        try {
+            awaitStatus(manager, id, "completed")
+            assertArrayEquals(payload, destination.readBytes())
+            assertFalse(File("${destination.path}.part").exists())
+            assertTrue(
+                "A complete staging file should be finalized without a redundant Range request: ${transport.rangeHeaders}",
+                transport.rangeHeaders.isEmpty()
+            )
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
     fun finalizingJobWithRenamedTargetRecoversAsCompleted() {
         val context = isolatedContext()
         val root = testRoot(context)
