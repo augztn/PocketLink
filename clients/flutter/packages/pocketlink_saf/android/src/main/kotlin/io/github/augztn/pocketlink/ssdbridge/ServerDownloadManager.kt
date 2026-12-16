@@ -27,7 +27,8 @@ internal class ServerDownloadManager(
     context: Context,
     private val root: () -> File,
     private val markMediaIndexDirty: () -> Unit,
-    callFactory: okhttp3.Call.Factory? = null
+    callFactory: okhttp3.Call.Factory? = null,
+    private val persistSnapshot: ((String) -> Boolean)? = null
 ) : AutoCloseable {
     private data class Job(
         val id: String,
@@ -73,13 +74,14 @@ internal class ServerDownloadManager(
     fun start() {
         val recoveredCount = synchronized(lock) {
             if (closed || started) return
-            started = true
             val interrupted = jobs.values.filter { it.status == DOWNLOADING }
-            interrupted.forEach {
-                it.status = QUEUED
-                it.speedBytesPerSecond = 0
-            }
-            persistLocked()
+            if (!persistMutationLocked {
+                    started = true
+                    interrupted.forEach {
+                        it.status = QUEUED
+                        it.speedBytesPerSecond = 0
+                    }
+                }) return
             interrupted.size
         }
         if (recoveredCount > 0) {
@@ -116,8 +118,9 @@ internal class ServerDownloadManager(
         )
         synchronized(lock) {
             check(!closed) { "Download service is unavailable" }
-            jobs[job.id] = job
-            persistLocked()
+            check(persistMutationLocked { jobs[job.id] = job }) {
+                "Could not save download queue"
+            }
         }
         recordJobEvent("INFO", "queued", job.id, QUEUED)
         pump()
@@ -135,10 +138,11 @@ internal class ServerDownloadManager(
             val value = jobs[id] ?: return null
             if (value.status == COMPLETED || value.status == CANCELLED) return@synchronized jobJson(value) to null
             val call = if (value.status == DOWNLOADING) activeCall else null
-            value.status = PAUSED
-            value.attemptGeneration++
-            value.speedBytesPerSecond = 0
-            persistLocked()
+            check(persistMutationLocked {
+                value.status = PAUSED
+                value.attemptGeneration++
+                value.speedBytesPerSecond = 0
+            }) { "Could not save download queue" }
             jobJson(value) to call
         }
         callToCancel?.cancel()
@@ -150,11 +154,12 @@ internal class ServerDownloadManager(
         val result = synchronized(lock) {
             val job = jobs[id] ?: return null
             if (job.status == COMPLETED) return jobJson(job)
-            job.status = QUEUED
-            job.attemptGeneration++
-            job.error = null
-            job.speedBytesPerSecond = 0
-            persistLocked()
+            check(persistMutationLocked {
+                job.status = QUEUED
+                job.attemptGeneration++
+                job.error = null
+                job.speedBytesPerSecond = 0
+            }) { "Could not save download queue" }
             jobJson(job)
         }
         recordJobEvent("INFO", "resumed", id, QUEUED)
@@ -166,12 +171,13 @@ internal class ServerDownloadManager(
         val (result, callToCancel) = synchronized(lock) {
             val job = jobs[id] ?: return null
             val call = if (job.status == DOWNLOADING && job.status != COMPLETED) activeCall else null
-            if (job.status != COMPLETED) {
-                job.status = CANCELLED
-                job.attemptGeneration++
-            }
-            job.speedBytesPerSecond = 0
-            persistLocked()
+            check(persistMutationLocked {
+                if (job.status != COMPLETED) {
+                    job.status = CANCELLED
+                    job.attemptGeneration++
+                }
+                job.speedBytesPerSecond = 0
+            }) { "Could not save download queue" }
             jobJson(job) to call
         }
         callToCancel?.cancel()
@@ -183,11 +189,13 @@ internal class ServerDownloadManager(
 
     fun remove(id: String, deleteFile: Boolean): Boolean {
         val (job, callToCancel) = synchronized(lock) {
-            val value = jobs.remove(id) ?: return false
+            val value = jobs[id] ?: return false
             val call = if (value.status == DOWNLOADING) activeCall else null
-            value.status = CANCELLED
-            value.attemptGeneration++
-            persistLocked()
+            if (!persistMutationLocked {
+                    jobs.remove(id)
+                    value.status = CANCELLED
+                    value.attemptGeneration++
+                }) return false
             value to call
         }
         callToCancel?.cancel()
@@ -202,12 +210,13 @@ internal class ServerDownloadManager(
     private fun pump() {
         val next = synchronized(lock) {
             if (!started || closed || jobs.values.any { it.status == DOWNLOADING }) return
-            jobs.values.firstOrNull { it.status == QUEUED }?.also {
-                it.status = DOWNLOADING
-                it.attemptGeneration++
-                it.error = null
-                persistLocked()
-            }
+            val queued = jobs.values.firstOrNull { it.status == QUEUED } ?: return@synchronized null
+            if (!persistMutationLocked {
+                    queued.status = DOWNLOADING
+                    queued.attemptGeneration++
+                    queued.error = null
+                }) return@synchronized null
+            queued
         } ?: return
         val generation = next.attemptGeneration
         recordJobEvent("INFO", "started", next.id, DOWNLOADING)
@@ -494,7 +503,31 @@ internal class ServerDownloadManager(
         }
     }
 
-    private fun persistLocked() {
+    private fun persistMutationLocked(mutation: () -> Unit): Boolean {
+        val originalJobs = LinkedHashMap(jobs)
+        val snapshots = originalJobs.mapValues { (_, job) -> job.copy() }
+        mutation()
+        if (persistLocked()) return true
+        jobs.clear()
+        jobs.putAll(originalJobs)
+        snapshots.forEach { (id, snapshot) ->
+            originalJobs[id]?.let { restoreJob(it, snapshot) }
+        }
+        return false
+    }
+
+    private fun restoreJob(target: Job, snapshot: Job) {
+        target.fileName = snapshot.fileName
+        target.destinationPath = snapshot.destinationPath
+        target.downloadedBytes = snapshot.downloadedBytes
+        target.totalBytes = snapshot.totalBytes
+        target.speedBytesPerSecond = snapshot.speedBytesPerSecond
+        target.status = snapshot.status
+        target.error = snapshot.error
+        target.attemptGeneration = snapshot.attemptGeneration
+    }
+
+    private fun persistLocked(): Boolean {
         val array = JSONArray()
         jobs.values.forEach { job ->
             array.put(JSONObject()
@@ -512,7 +545,9 @@ internal class ServerDownloadManager(
                 .put("status", job.status)
                 .put("error", job.error))
         }
-        preferences.edit().putString(KEY_JOBS, array.toString()).commit()
+        val snapshot = array.toString()
+        return persistSnapshot?.invoke(snapshot)
+            ?: preferences.edit().putString(KEY_JOBS, snapshot).commit()
     }
 
     private fun jobJson(job: Job) = JSONObject()
