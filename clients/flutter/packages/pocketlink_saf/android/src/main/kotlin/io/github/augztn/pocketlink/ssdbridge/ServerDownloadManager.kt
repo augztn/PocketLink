@@ -529,7 +529,13 @@ internal class ServerDownloadManager(
         val category = categoryFor(name, mime)
         val folder = File(base, category)
         if (!folder.exists() && !folder.mkdirs()) throw IOException("Cannot create $category folder")
-        return folder
+        val canonicalBase = base.canonicalFile
+        val canonicalFolder = folder.canonicalFile
+        if (!canonicalFolder.path.startsWith(canonicalBase.path + File.separator)) {
+            throw IllegalArgumentException("Download category folder resolves outside shared storage")
+        }
+        if (!canonicalFolder.isDirectory) throw IOException("Cannot access $category folder")
+        return canonicalFolder
     }
 
     private fun resolveDirectory(relative: String): File {
