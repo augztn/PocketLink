@@ -23,6 +23,23 @@ class NativeBrowserSessionsTest {
     }
 
 
+
+    @Test
+    fun defaultSessionLimitEvictsOldestSession() {
+        val sessions = NativeBrowserSessions(random = SecureRandom())
+        var oldest: String? = null
+        var newest: String? = null
+
+        repeat(NativeBrowserSessions.DEFAULT_MAX_SESSIONS + 1) { index ->
+            val token = sessions.create()
+            if (index == 0) oldest = token
+            newest = token
+        }
+
+        assertFalse(sessions.isValid("${NativeBrowserSessions.COOKIE_NAME}=${requireNotNull(oldest)}"))
+        assertTrue(sessions.isValid("${NativeBrowserSessions.COOKIE_NAME}=${requireNotNull(newest)}"))
+    }
+
     @Test
     fun activeSessionStorageRemainsBounded() {
         var now = 1_000L
