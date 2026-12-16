@@ -487,6 +487,108 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
+    fun startupDoesNotRenameCompleteStagingFileWhenJournalCommitFails() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val destination = File(root, "Downloads/recovery/journal-failure.bin")
+        check(destination.parentFile?.mkdirs() == true)
+        val payload = ByteArray(8192) { (it % 191).toByte() }
+        val partial = File("${destination.path}.part")
+        partial.writeBytes(payload)
+        val id = UUID.randomUUID().toString()
+        val persistedJob = JSONObject()
+            .put("id", id)
+            .put("url", "https://pocketlink.test/journal-failure.bin")
+            .put("file_name", destination.name)
+            .put("requested_directory", "Downloads/recovery")
+            .put("requested_file_name", destination.name)
+            .put("destination_path", destination.canonicalPath)
+            .put("created_at", System.currentTimeMillis())
+            .put("downloaded_bytes", payload.size)
+            .put("total_bytes", payload.size)
+            .put("speed_bytes_per_second", 0)
+            .put("status", "downloading")
+            .put("error", JSONObject.NULL)
+        check(context.getSharedPreferences("server-downloads", Context.MODE_PRIVATE)
+            .edit()
+            .putString("jobs_v1", JSONArray().put(persistedJob).toString())
+            .commit())
+
+        val manager = ServerDownloadManager(
+            context = context,
+            root = { root },
+            markMediaIndexDirty = {},
+            callFactory = ControlledCallFactory(payload, holdFirstResponse = false),
+            persistSnapshot = { false }
+        )
+        try {
+            manager.start()
+            assertTrue("The staging file must remain until FINALIZING is durable", partial.isFile)
+            assertFalse("The destination must not be created before the journal commit", destination.exists())
+            assertEquals("downloading", findJob(manager, id).getString("status"))
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
+    fun startupReconcilesTargetWhenCompletionCommitFailsAfterDurableFinalizingJournal() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val destination = File(root, "Downloads/recovery/completion-commit-failure.bin")
+        check(destination.parentFile?.mkdirs() == true)
+        val payload = ByteArray(8192) { (it % 193).toByte() }
+        val partial = File("${destination.path}.part")
+        partial.writeBytes(payload)
+        val id = UUID.randomUUID().toString()
+        val persistedJob = JSONObject()
+            .put("id", id)
+            .put("url", "https://pocketlink.test/completion-commit-failure.bin")
+            .put("file_name", destination.name)
+            .put("requested_directory", "Downloads/recovery")
+            .put("requested_file_name", destination.name)
+            .put("destination_path", destination.canonicalPath)
+            .put("created_at", System.currentTimeMillis())
+            .put("downloaded_bytes", payload.size)
+            .put("total_bytes", payload.size)
+            .put("speed_bytes_per_second", 0)
+            .put("status", "downloading")
+            .put("error", JSONObject.NULL)
+        val preferences = context.getSharedPreferences("server-downloads", Context.MODE_PRIVATE)
+        check(preferences.edit().putString("jobs_v1", JSONArray().put(persistedJob).toString()).commit())
+
+        val manager = ServerDownloadManager(
+            context = context,
+            root = { root },
+            markMediaIndexDirty = {},
+            callFactory = ControlledCallFactory(payload, holdFirstResponse = false),
+            persistSnapshot = { snapshot ->
+                val status = JSONArray(snapshot).getJSONObject(0).getString("status")
+                if (status == "completed") false
+                else preferences.edit().putString("jobs_v1", snapshot).commit()
+            }
+        )
+        try {
+            manager.start()
+            assertTrue("The final target should exist after the rename", destination.isFile)
+            assertFalse("The staging file should have been renamed", partial.exists())
+            assertEquals("finalizing", findJob(manager, id).getString("status"))
+        } finally {
+            manager.close()
+        }
+
+        val recovered = manager(context, root, ControlledCallFactory(payload, holdFirstResponse = false))
+        recovered.start()
+        try {
+            awaitStatus(recovered, id, "completed")
+            assertArrayEquals(payload, destination.readBytes())
+            assertFalse(partial.exists())
+        } finally {
+            recovered.close()
+        }
+    }
+
+    @Test
     fun finalizingJobWithRenamedTargetRecoversAsCompleted() {
         val context = isolatedContext()
         val root = testRoot(context)
