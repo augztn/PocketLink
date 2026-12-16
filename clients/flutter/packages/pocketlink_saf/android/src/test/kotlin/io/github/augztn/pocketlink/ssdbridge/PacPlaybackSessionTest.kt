@@ -301,6 +301,52 @@ class PacPlaybackSessionTest {
     }
 
     @Test
+    fun stopTimeoutDefersDecoderCloseUntilAnInFlightReadReturns() {
+        val readEntered = CountDownLatch(1)
+        val releaseRead = CountDownLatch(1)
+        val decoderClosed = CountDownLatch(1)
+        val decoder = object : PacPlaybackDecoder {
+            override val sampleRateHz = 48_000
+            override val channelCount = 2
+            override val encodingCode = 4
+
+            override fun readInto(buffer: ByteBuffer): Int {
+                readEntered.countDown()
+                while (releaseRead.count > 0) {
+                    try {
+                        releaseRead.await()
+                    } catch (_: InterruptedException) {
+                        // Model a native read that cannot be cancelled mid-call.
+                    }
+                }
+                return 0
+            }
+
+            override fun seekToFrame(frame: Long) = Unit
+            override fun close() { decoderClosed.countDown() }
+        }
+        val session = PacPlaybackSession(
+            output = RecordingOutput(),
+            stopJoinTimeoutMs = 25,
+        )
+
+        session.start { decoder }
+        assertTrue(readEntered.await(2, TimeUnit.SECONDS))
+        try {
+            session.stop()
+            throw AssertionError("Expected renderer stop timeout")
+        } catch (failure: IllegalStateException) {
+            assertTrue(failure.message.orEmpty().contains("did not stop within the timeout"))
+        }
+
+        assertEquals(PacPlaybackSession.State.STOPPED, session.state)
+        assertFalse(decoderClosed.await(50, TimeUnit.MILLISECONDS))
+        releaseRead.countDown()
+        assertTrue(decoderClosed.await(2, TimeUnit.SECONDS))
+        session.stop()
+    }
+
+    @Test
     fun stopFailureStillJoinsRendererAndClosesDecoder() {
         val output = RecordingOutput().apply {
             blockWrites = true
