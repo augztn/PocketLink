@@ -24,7 +24,7 @@ Codec support means the source implementation exists; it does not imply every co
 
 - JNI opens local paths and seekable SAF file descriptors. Native code owns file I/O and decoding.
 - Decoded PCM is written into caller-owned direct ByteBuffers; PCM sample buffers do not pass through Flutter platform channels.
-- Kotlin streams the decoder output to Android AudioTrack with bounded buffers, cancellation-aware non-blocking writes, pause/resume, flush, stop, seek and session teardown.
+- Kotlin streams the decoder output to Android AudioTrack with bounded buffers, cancellation-aware non-blocking writes, pause/resume, flush, stop, seek and session teardown. A timed-out renderer join defers decoder release until any in-flight native read returns and the renderer exits, avoiding concurrent JNI close/read and leaked descriptors.
 - Android 12+ can request packed S24 and integer S32 AudioTrack output. On Android 11, unsupported integer formats use PCM_FLOAT conversion. S16 remains native; packed S24 is exactly representable in float32, while S32-to-float has at most 24 significant bits and therefore cannot preserve all 32 integer bits.
 - The Android PAC bridge is built for API 30 (Android 11) in CI.
 
