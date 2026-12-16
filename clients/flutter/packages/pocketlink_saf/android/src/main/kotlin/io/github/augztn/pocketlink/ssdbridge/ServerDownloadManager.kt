@@ -103,8 +103,8 @@ internal class ServerDownloadManager(
                                     job.totalBytes != null && part.length() == job.totalBytes -> {
                                     if (runCatching { moveStagedFile(part!!, target!!) }.isSuccess) {
                                         job.status = COMPLETED
-                                        job.downloadedBytes = target.length()
-                                        job.totalBytes = target.length()
+                                        job.downloadedBytes = target!!.length()
+                                        job.totalBytes = target!!.length()
                                         job.speedBytesPerSecond = 0
                                         job.error = null
                                         finalizedCount++
