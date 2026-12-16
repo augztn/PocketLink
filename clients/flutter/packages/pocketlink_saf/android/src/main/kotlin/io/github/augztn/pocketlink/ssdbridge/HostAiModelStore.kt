@@ -86,15 +86,18 @@ internal class HostAiModelStore(sharedStorageRoot: File) {
         try {
             source.copyTo(staging, overwrite = false)
             require(hasGgufMagic(staging)) { "The selected file does not have GGUF file magic" }
-            try {
-                // Files.move without REPLACE_EXISTING fails if another import or
-                // external process created the destination after our first check.
-                Files.move(staging.toPath(), target.toPath())
-            } catch (_: FileAlreadyExistsException) {
-                throw ModelAlreadyExistsException(safeName)
-            } catch (error: IOException) {
+            synchronized(importFinalizationLock) {
+                // Serialize the final existence check and rename across store instances.
+                // The staging copy stays outside the lock so large imports can proceed concurrently.
                 if (target.exists()) throw ModelAlreadyExistsException(safeName)
-                throw IOException("Could not finalize imported GGUF model", error)
+                try {
+                    Files.move(staging.toPath(), target.toPath())
+                } catch (_: FileAlreadyExistsException) {
+                    throw ModelAlreadyExistsException(safeName)
+                } catch (error: IOException) {
+                    if (target.exists()) throw ModelAlreadyExistsException(safeName)
+                    throw IOException("Could not finalize imported GGUF model", error)
+                }
             }
             return target
         } finally {
@@ -136,6 +139,8 @@ internal class HostAiModelStore(sharedStorageRoot: File) {
 
     companion object {
         const val DIRECTORY_RELATIVE_PATH = "PocketLink/AI Models"
+
+        private val importFinalizationLock = Any()
     }
 }
 
