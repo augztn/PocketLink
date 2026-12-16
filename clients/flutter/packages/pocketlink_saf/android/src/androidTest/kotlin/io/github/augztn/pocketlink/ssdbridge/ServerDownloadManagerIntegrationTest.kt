@@ -92,6 +92,36 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
+    fun pauseRestoresPreviousJobStateWhenQueuePersistenceFails() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val initial = manager(context, root, ControlledCallFactory(ByteArray(0)))
+        val id = try {
+            initial.enqueue("https://pocketlink.test/pause-failure.bin", "Downloads/test", "pause.bin")
+                .getString("id")
+        } finally {
+            initial.close()
+        }
+        val manager = ServerDownloadManager(
+            context = context,
+            root = { root },
+            markMediaIndexDirty = {},
+            persistSnapshot = { false }
+        )
+        try {
+            try {
+                manager.pause(id)
+                fail("Pause must fail when its queue snapshot cannot be persisted")
+            } catch (_: IllegalStateException) {
+                // Expected: the original queued state must be restored.
+            }
+            assertEquals("queued", findJob(manager, id).getString("status"))
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
     fun removeKeepsJobWhenQueuePersistenceFails() {
         val context = isolatedContext()
         val root = testRoot(context)
