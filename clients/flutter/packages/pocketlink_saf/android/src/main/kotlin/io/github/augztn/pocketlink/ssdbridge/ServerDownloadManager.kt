@@ -28,7 +28,8 @@ internal class ServerDownloadManager(
     private val root: () -> File,
     private val markMediaIndexDirty: () -> Unit,
     callFactory: okhttp3.Call.Factory? = null,
-    private val persistSnapshot: ((String) -> Boolean)? = null
+    private val persistSnapshot: ((String) -> Boolean)? = null,
+    private val moveFile: ((File, File) -> Unit)? = null
 ) : AutoCloseable {
     private data class Job(
         val id: String,
@@ -100,7 +101,7 @@ internal class ServerDownloadManager(
                                 }
                                 target?.exists() != true && part?.isFile == true &&
                                     job.totalBytes != null && part.length() == job.totalBytes -> {
-                                    if (part!!.renameTo(target!!)) {
+                                    if (runCatching { moveStagedFile(part!!, target!!) }.isSuccess) {
                                         job.status = COMPLETED
                                         job.downloadedBytes = target.length()
                                         job.totalBytes = target.length()
@@ -439,11 +440,10 @@ internal class ServerDownloadManager(
                     job.speedBytesPerSecond = 0
                     job.error = null
                 }) { "Could not save download finalization state" }
-                if (!part.renameTo(target)) {
-                    check(persistMutationLocked {
-                        job.status = DOWNLOADING
-                    }) { "Could not restore download state after finalization failure" }
-                    throw IOException("Could not finalize downloaded file")
+                try {
+                    moveStagedFile(part, target)
+                } catch (error: Exception) {
+                    throw IOException("Could not finalize downloaded file without replacing an existing destination", error)
                 }
                 persistMutationLocked {
                     job.status = COMPLETED
@@ -514,6 +514,12 @@ internal class ServerDownloadManager(
             message = "Host download $event",
             fields = fields
         )
+    }
+
+    private fun moveStagedFile(source: File, target: File) {
+        val injectedMove = moveFile
+        if (injectedMove != null) injectedMove(source, target)
+        else java.nio.file.Files.move(source.toPath(), target.toPath())
     }
 
     private fun destinationDirectory(requested: String?, name: String, mime: String?): File {
