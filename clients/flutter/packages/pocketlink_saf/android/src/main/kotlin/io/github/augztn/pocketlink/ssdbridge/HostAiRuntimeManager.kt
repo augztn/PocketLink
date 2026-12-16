@@ -14,6 +14,7 @@ internal object HostAiRuntimeManager {
         Thread(runnable, "PocketLink-AI-Runtime").apply { isDaemon = true }
     }
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val generationGate = SingleFlightGate()
 
     @Volatile private var state = "unloaded"
     @Volatile private var modelName: String? = null
@@ -124,20 +125,33 @@ internal object HostAiRuntimeManager {
         maxTokens: Int,
         onToken: (String) -> Unit,
         callback: (String?, Throwable?) -> Unit
-    ) {
-        executor.execute {
-            try {
-                check(state == "loaded" && NativeLlamaRuntime.isLoaded()) {
-                    "Load a GGUF model on the Host before starting a chat."
+    ): Boolean {
+        // llama.cpp inference is single-session. Reject overlapping requests rather
+        // than allowing the single-thread executor's unbounded queue to grow.
+        if (!generationGate.tryAcquire()) return false
+        try {
+            executor.execute {
+                var output: String? = null
+                var failure: Throwable? = null
+                try {
+                    check(state == "loaded" && NativeLlamaRuntime.isLoaded()) {
+                        "Load a GGUF model on the Host before starting a chat."
+                    }
+                    val prompt = NativeLlamaRuntime.formatChat(messages)
+                    check(state == "loaded") { "The Host model is unloading; retry after it finishes." }
+                    output = NativeLlamaRuntime.generate(prompt, maxTokens) { token -> onToken(token) }
+                } catch (error: Throwable) {
+                    failure = error
+                } finally {
+                    generationGate.release()
                 }
-                val prompt = NativeLlamaRuntime.formatChat(messages)
-                check(state == "loaded") { "The Host model is unloading; retry after it finishes." }
-                val output = NativeLlamaRuntime.generate(prompt, maxTokens) { token -> onToken(token) }
-                callback(output, null)
-            } catch (error: Throwable) {
-                callback(null, error)
+                callback(output, failure)
             }
+        } catch (error: Throwable) {
+            generationGate.release()
+            callback(null, error)
         }
+        return true
     }
 
     fun unload(callback: (Map<String, Any?>?, Throwable?) -> Unit) {
