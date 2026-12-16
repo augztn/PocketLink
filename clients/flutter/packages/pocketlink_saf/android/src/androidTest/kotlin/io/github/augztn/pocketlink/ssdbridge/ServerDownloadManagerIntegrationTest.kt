@@ -366,6 +366,41 @@ class ServerDownloadManagerIntegrationTest {
         }
     }
 
+
+    @Test
+    fun categorizedDownloadRejectsSymlinkOutsideStorageRoot() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val categoryRoot = File(root, "Downloads/PocketLink")
+        check(categoryRoot.mkdirs())
+        val outside = File(root.parentFile, "download-outside-${UUID.randomUUID()}")
+        check(outside.mkdirs())
+        Files.createSymbolicLink(File(categoryRoot, "Videos").toPath(), outside.toPath())
+
+        val manager = manager(
+            context,
+            root,
+            ControlledCallFactory(ByteArray(4096) { (it % 181).toByte() }, holdFirstResponse = false)
+        )
+        manager.start()
+        try {
+            val id = manager.enqueue(
+                "https://pocketlink.test/escape.mp4",
+                null,
+                null
+            ).getString("id")
+            awaitStatus(manager, id, "failed")
+            assertTrue(
+                "Symlink escape was not rejected",
+                findJob(manager, id).optString("error").contains("outside shared storage")
+            )
+            assertEquals("The external directory must remain untouched", 0, outside.listFiles()?.size ?: 0)
+        } finally {
+            manager.close()
+            outside.delete()
+        }
+    }
+
     @Test
     fun finalizingJobWithRenamedTargetRecoversAsCompleted() {
         val context = isolatedContext()
