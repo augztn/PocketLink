@@ -604,6 +604,54 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
+    fun invalidResumeRangePreservesExistingPartialFile() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val payload = ByteArray(32 * 1024) { (it % 229).toByte() }
+        val destination = File(root, "Downloads/range/resume.bin")
+        check(destination.parentFile?.mkdirs() == true)
+        val partialBytes = payload.copyOf(4096)
+        File("${destination.path}.part").writeBytes(partialBytes)
+        val id = UUID.randomUUID().toString()
+        val persistedJob = JSONObject()
+            .put("id", id)
+            .put("url", "https://pocketlink.test/resume-invalid-range.bin")
+            .put("file_name", "resume.bin")
+            .put("requested_directory", "Downloads/range")
+            .put("requested_file_name", "resume.bin")
+            .put("destination_path", destination.canonicalPath)
+            .put("created_at", System.currentTimeMillis())
+            .put("downloaded_bytes", partialBytes.size)
+            .put("total_bytes", payload.size)
+            .put("speed_bytes_per_second", 0)
+            .put("status", "queued")
+            .put("error", JSONObject.NULL)
+        check(context.getSharedPreferences("server-downloads", Context.MODE_PRIVATE)
+            .edit()
+            .putString("jobs_v1", JSONArray().put(persistedJob).toString())
+            .commit())
+
+        val transport = ControlledCallFactory(
+            payload = payload,
+            holdFirstResponse = false,
+            forcePartialResponseAtZero = true,
+            omitContentRange = true
+        )
+        val manager = manager(context, root, transport)
+        manager.start()
+        try {
+            awaitStatus(manager, id, "failed")
+            assertArrayEquals(
+                "An invalid range response must not delete previously downloaded bytes",
+                partialBytes,
+                File("${destination.path}.part").readBytes()
+            )
+            assertFalse(destination.exists())
+        } finally {
+            manager.close()
+        }
+    }
+    @Test
     fun partialResponseWithoutValidContentRangeIsRejected() {
         val context = isolatedContext()
         val root = testRoot(context)
