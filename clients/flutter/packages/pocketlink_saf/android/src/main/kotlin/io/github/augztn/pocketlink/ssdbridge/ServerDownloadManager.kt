@@ -580,13 +580,21 @@ internal class ServerDownloadManager(
     private fun persistMutationLocked(mutation: () -> Unit): Boolean {
         val originalJobs = LinkedHashMap(jobs)
         val snapshots = originalJobs.mapValues { (_, job) -> job.copy() }
-        mutation()
-        if (persistLocked()) return true
-        jobs.clear()
-        jobs.putAll(originalJobs)
-        snapshots.forEach { (id, snapshot) ->
-            originalJobs[id]?.let { restoreJob(it, snapshot) }
+        fun rollback() {
+            jobs.clear()
+            jobs.putAll(originalJobs)
+            snapshots.forEach { (id, snapshot) ->
+                originalJobs[id]?.let { restoreJob(it, snapshot) }
+            }
         }
+        try {
+            mutation()
+        } catch (error: Throwable) {
+            rollback()
+            throw error
+        }
+        if (persistLocked()) return true
+        rollback()
         return false
     }
 
