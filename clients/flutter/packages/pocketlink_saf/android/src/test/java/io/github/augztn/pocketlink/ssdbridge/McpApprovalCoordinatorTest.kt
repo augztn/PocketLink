@@ -41,6 +41,28 @@ class McpApprovalCoordinatorTest {
         assertTrue(coordinator.consumeSensitiveApproval(grant.id, "client-a", "export_file", reordered))
     }
 
+    @Test fun pendingGrantsAreBoundedAcrossBothGrantTypes() {
+        val coordinator = McpApprovalCoordinator()
+        val grants = (0 until McpApprovalCoordinator.MAX_PENDING_GRANTS).map {
+            coordinator.issueSensitiveApproval("client-a", "export_file", args(), true)!!
+        }
+
+        assertNull(coordinator.issueSensitiveApproval("client-a", "export_file", args(), true))
+        assertNull(coordinator.issueDeviceConfirmation("client-a", "delete_file", args(), true))
+        assertTrue(coordinator.consumeSensitiveApproval(grants.first().id, "client-a", "export_file", args()))
+        assertNotNull(coordinator.issueDeviceConfirmation("client-a", "delete_file", args(), true))
+    }
+
+    @Test fun expiredPendingGrantsArePrunedBeforeAdmission() {
+        val clock = FakeClock()
+        val coordinator = McpApprovalCoordinator(clock::read, grantLifetimeMillis = 100)
+        repeat(McpApprovalCoordinator.MAX_PENDING_GRANTS) {
+            assertNotNull(coordinator.issueSensitiveApproval("client-a", "export_file", args(), true))
+        }
+        clock.now += 100
+        assertNotNull(coordinator.issueDeviceConfirmation("client-a", "delete_file", args(), true))
+    }
+
     @Test fun expiredGrantCannotBeConsumed() {
         val clock = FakeClock()
         val coordinator = McpApprovalCoordinator(clock::read, grantLifetimeMillis = 100)
