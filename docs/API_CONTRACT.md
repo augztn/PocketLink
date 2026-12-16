@@ -144,7 +144,7 @@ PocketLink does not impose an application-level upload or download size limit. A
 ## Host-side URL downloads
 
 - The host fetches the supplied HTTP(S) URL directly; file bytes do not pass through the Flutter client.
-- Jobs and progress are persisted in app-private preferences. Queued and interrupted jobs are rehydrated when the foreground host service restarts.
+- Jobs and progress are persisted in app-private preferences. Queued and interrupted jobs are rehydrated when the foreground host service restarts. Enqueue, pause, resume, cancel, removal, startup recovery, and dispatch state changes roll back their in-memory queue mutation when the preference snapshot cannot be committed; removal does not delete the associated files in that case. Progress checkpoints remain best-effort so a transient preference write failure does not interrupt the byte stream.
 - Downloads stream to a hidden partial file and are finalized only after the response completes. Supported origins resume with HTTP byte ranges. Pause, cancel, removal, and host shutdown invalidate the active attempt under the same lock used to register its HTTP call, preventing a late cancellation from affecting a subsequent queued job.
 - The default destination is `Downloads/PocketLink` under internal shared storage. Files are grouped into `Videos`, `Music`, `Documents`, `Photos`, `Archives`, `APK`, or `Others`. Supplying `directory` writes directly to that relative folder instead.
 - The host rejects non-HTTP(S) URLs, embedded URL credentials, local/private IP addresses, and redirects to those addresses to reduce server-side request forgery risk.
