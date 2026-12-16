@@ -977,14 +977,38 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          cores: 4
-          ram-size: 4096M
+          # TCG software emulation is CPU-bound; avoid oversubscribing virtual CPUs.
+          cores: 2
+          ram-size: 3072M
           heap-size: 512M
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           working-directory: clients/flutter
-          script: cd android && ./gradlew :pocketlink_saf:connectedDebugAndroidTest
+          script: |
+            set -euo pipefail
+            mkdir -p build/android-emulator-diagnostics
+            diagnostic_dir="$PWD/build/android-emulator-diagnostics"
+            adb devices -l > "$diagnostic_dir/adb-devices-before.txt" 2>&1 || true
+            healthy=false
+            for attempt in $(seq 1 36); do
+              if adb -s emulator-5554 shell 'test "$(getprop sys.boot_completed)" = "1" && test "$(getprop ro.build.version.sdk)" = "30"' > "$diagnostic_dir/device-health.txt" 2>&1; then
+                healthy=true
+                break
+              fi
+              if (( attempt % 3 == 0 )); then
+                adb reconnect offline >> "$diagnostic_dir/adb-reconnect.txt" 2>&1 || true
+              fi
+              sleep 5
+            done
+            adb devices -l > "$diagnostic_dir/adb-devices-after.txt" 2>&1 || true
+            if [[ "$healthy" != true ]]; then
+              adb -s emulator-5554 logcat -d -t 2000 > "$diagnostic_dir/emulator-logcat.txt" 2>&1 || true
+              echo "::error::Android 11 emulator did not remain ADB-ready after boot; instrumentation was not started."
+              exit 1
+            fi
+            cd android
+            ./gradlew :pocketlink_saf:connectedDebugAndroidTest
       - name: Upload Android instrumentation diagnostics
         if: always()
         uses: actions/upload-artifact@v7.0.2
@@ -993,6 +1017,7 @@ jobs:
           path: |
             clients/flutter/build/pocketlink_saf/reports/androidTests/connected/debug
             clients/flutter/build/pocketlink_saf/outputs/androidTest-results/connected/debug
+            clients/flutter/build/android-emulator-diagnostics
           if-no-files-found: warn
           retention-days: 7
       - name: Build Android APK (retry only transient NDK setup failures)
