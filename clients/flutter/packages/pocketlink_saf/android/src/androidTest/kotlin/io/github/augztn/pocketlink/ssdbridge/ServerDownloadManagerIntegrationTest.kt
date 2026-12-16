@@ -39,6 +39,91 @@ import java.util.concurrent.atomic.AtomicInteger
 @RunWith(AndroidJUnit4::class)
 class ServerDownloadManagerIntegrationTest {
     @Test
+    fun queueRejectsAdditionalJobsWhenAllCapacityIsNonTerminal() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val snapshots = CopyOnWriteArrayList<String>()
+        val manager = ServerDownloadManager(
+            context = context,
+            root = { root },
+            markMediaIndexDirty = {},
+            persistSnapshot = { snapshots.add(it); true }
+        )
+        try {
+            repeat(256) { index ->
+                manager.enqueue(
+                    "https://pocketlink.test/queued-$index.bin",
+                    "Downloads/queue",
+                    "queued-$index.bin"
+                )
+            }
+            try {
+                manager.enqueue(
+                    "https://pocketlink.test/overflow.bin",
+                    "Downloads/queue",
+                    "overflow.bin"
+                )
+                fail("A full queue containing only non-terminal jobs must reject admission")
+            } catch (expected: IllegalStateException) {
+                assertTrue(expected.message.orEmpty().contains("queue is full"))
+            }
+            assertEquals(256, manager.list().getJSONArray("items").length())
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
+    fun enqueuePrunesOldestTerminalHistoryWithoutDeletingDownloadedFile() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val retainedFile = File(root, "Downloads/history/oldest.bin")
+        check(retainedFile.parentFile?.mkdirs() == true)
+        val originalBytes = byteArrayOf(1, 2, 3, 4)
+        retainedFile.writeBytes(originalBytes)
+        val persistedJobs = JSONArray()
+        repeat(256) { index ->
+            val id = "history-$index"
+            persistedJobs.put(
+                JSONObject()
+                    .put("id", id)
+                    .put("url", "https://pocketlink.test/history-$index.bin")
+                    .put("file_name", if (index == 0) "oldest.bin" else "history-$index.bin")
+                    .put("destination_path", if (index == 0) retainedFile.canonicalPath else JSONObject.NULL)
+                    .put("created_at", index.toLong())
+                    .put("downloaded_bytes", 4)
+                    .put("total_bytes", 4)
+                    .put("speed_bytes_per_second", 0)
+                    .put("status", "completed")
+                    .put("error", JSONObject.NULL)
+            )
+        }
+        check(context.getSharedPreferences("server-downloads", Context.MODE_PRIVATE)
+            .edit()
+            .putString("jobs_v1", persistedJobs.toString())
+            .commit())
+        val manager = manager(context, root, ControlledCallFactory(ByteArray(0)))
+        try {
+            manager.enqueue(
+                "https://pocketlink.test/new-history.bin",
+                "Downloads/queue",
+                "new-history.bin"
+            )
+            val items = manager.list().getJSONArray("items")
+            assertEquals(256, items.length())
+            assertTrue((0 until items.length()).none {
+                items.getJSONObject(it).getString("id") == "history-0"
+            })
+            assertTrue((0 until items.length()).any {
+                items.getJSONObject(it).getString("id") == "history-1"
+            })
+            assertArrayEquals(originalBytes, retainedFile.readBytes())
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
     fun pauseAndResumeUsesRangeAndPreservesOriginalBytes() {
         val context = isolatedContext()
         val root = testRoot(context)
