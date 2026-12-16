@@ -22,6 +22,29 @@ class NativeBrowserSessionsTest {
         assertFalse(sessions.isValid("PocketLinkSession=unknown"))
     }
 
+
+    @Test
+    fun activeSessionStorageRemainsBounded() {
+        var now = 1_000L
+        val sessions = NativeBrowserSessions(
+            nowMillis = { now },
+            random = SecureRandom(),
+            lifetimeMillis = 60_000L,
+            maxSessions = 2
+        )
+
+        val oldest = sessions.create()
+        val middle = sessions.create()
+        val newest = sessions.create()
+
+        assertFalse(sessions.isValid("${NativeBrowserSessions.COOKIE_NAME}=$oldest"))
+        assertTrue(sessions.isValid("${NativeBrowserSessions.COOKIE_NAME}=$middle"))
+        assertTrue(sessions.isValid("${NativeBrowserSessions.COOKIE_NAME}=$newest"))
+        now += 60_001L
+        assertFalse(sessions.isValid("${NativeBrowserSessions.COOKIE_NAME}=$middle"))
+        assertFalse(sessions.isValid("${NativeBrowserSessions.COOKIE_NAME}=$newest"))
+    }
+
     @Test
     fun sessionsExpireAndCanBeRevoked() {
         var now = 1_000L
