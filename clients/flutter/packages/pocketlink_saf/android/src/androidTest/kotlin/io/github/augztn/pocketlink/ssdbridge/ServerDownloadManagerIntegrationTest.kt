@@ -67,6 +67,54 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
+    fun enqueueRollsBackWhenQueuePersistenceFails() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val manager = ServerDownloadManager(
+            context = context,
+            root = { root },
+            markMediaIndexDirty = {},
+            persistSnapshot = { false }
+        )
+        try {
+            try {
+                manager.enqueue("https://pocketlink.test/persist-failure.bin", "Downloads/test", "failure.bin")
+                fail("Enqueue must fail when its queue snapshot cannot be persisted")
+            } catch (_: IllegalStateException) {
+                // Expected: the failed transaction must not publish the new job.
+            }
+            assertEquals(0, manager.list().getJSONArray("items").length())
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
+    fun removeKeepsJobWhenQueuePersistenceFails() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val initial = manager(context, root, ControlledCallFactory(ByteArray(0)))
+        val id = try {
+            initial.enqueue("https://pocketlink.test/remove-failure.bin", "Downloads/test", "keep.bin")
+                .getString("id")
+        } finally {
+            initial.close()
+        }
+        val manager = ServerDownloadManager(
+            context = context,
+            root = { root },
+            markMediaIndexDirty = {},
+            persistSnapshot = { false }
+        )
+        try {
+            assertFalse(manager.remove(id, deleteFile = true))
+            assertEquals(id, findJob(manager, id).getString("id"))
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
     fun pauseBeforeCallRegistrationPreventsStaleRequestFromExecuting() {
         val context = isolatedContext()
         val root = testRoot(context)
