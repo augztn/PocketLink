@@ -76,12 +76,12 @@ internal class ServerDownloadManager(
             if (closed || started) return
             val interrupted = jobs.values.filter { it.status == DOWNLOADING }
             if (!persistMutationLocked {
-                    started = true
                     interrupted.forEach {
                         it.status = QUEUED
                         it.speedBytesPerSecond = 0
                     }
                 }) return
+            started = true
             interrupted.size
         }
         if (recoveredCount > 0) {
