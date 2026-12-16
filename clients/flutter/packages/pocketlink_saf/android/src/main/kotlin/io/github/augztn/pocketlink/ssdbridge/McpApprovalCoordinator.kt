@@ -95,8 +95,9 @@ internal class McpApprovalCoordinator(
         clientId: String,
         toolName: String,
         arguments: JSONObject
-    ): Grant {
+    ): Grant? {
         pruneExpired()
+        if (sensitiveGrants.size + deviceGrants.size >= MAX_PENDING_GRANTS) return null
         val id = UUID.randomUUID().toString()
         val expiry = nowMillis() + grantLifetimeMillis
         store[id] = BoundGrant(clientId, toolName, digest(arguments), expiry)
@@ -157,5 +158,6 @@ internal class McpApprovalCoordinator(
     companion object {
         const val DEFAULT_GRANT_LIFETIME_MILLIS = 120_000L
         const val MAX_GRANT_LIFETIME_MILLIS = 300_000L
+        const val MAX_PENDING_GRANTS = 256
     }
 }
