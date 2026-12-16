@@ -72,27 +72,56 @@ internal class ServerDownloadManager(
     }
 
     fun start() {
-        val recoveredCount = synchronized(lock) {
+        val recovery = synchronized(lock) {
             if (closed || started) return
-            val interrupted = jobs.values.filter { it.status == DOWNLOADING }
+            val interrupted = jobs.values.filter {
+                it.status == DOWNLOADING || it.status == FINALIZING
+            }
+            var finalizedCount = 0
             if (!persistMutationLocked {
-                    interrupted.forEach {
-                        it.status = QUEUED
-                        it.speedBytesPerSecond = 0
+                    interrupted.forEach { job ->
+                        if (job.status == DOWNLOADING) {
+                            job.status = QUEUED
+                            job.speedBytesPerSecond = 0
+                        } else {
+                            val target = job.destinationPath?.let(::File)
+                            val part = job.destinationPath?.let { File("$it.part") }
+                            when {
+                                target?.isFile == true && part?.exists() != true &&
+                                    job.totalBytes != null && target.length() == job.totalBytes -> {
+                                    job.status = COMPLETED
+                                    job.downloadedBytes = target.length()
+                                    job.speedBytesPerSecond = 0
+                                    job.error = null
+                                    finalizedCount++
+                                }
+                                target?.exists() != true && part?.isFile == true -> {
+                                    job.status = QUEUED
+                                    job.downloadedBytes = part.length()
+                                    job.speedBytesPerSecond = 0
+                                }
+                                else -> {
+                                    job.status = FAILED
+                                    job.error = "Interrupted finalization could not be safely reconciled"
+                                    job.speedBytesPerSecond = 0
+                                }
+                            }
+                        }
                     }
                 }) return
             started = true
-            interrupted.size
+            interrupted.size to finalizedCount
         }
-        if (recoveredCount > 0) {
+        if (recovery.first > 0) {
             NativeDiagnostics.record(
                 level = "WARN",
                 category = "transfer",
                 component = "server_downloads",
                 message = "Recovered interrupted host download jobs",
-                fields = mapOf("recovered_jobs" to recoveredCount)
+                fields = mapOf("recovered_jobs" to recovery.first)
             )
         }
+        if (recovery.second > 0) markMediaIndexDirty()
         pump()
     }
 
@@ -373,13 +402,26 @@ internal class ServerDownloadManager(
             synchronized(lock) {
                 if (!isCurrentAttemptLocked(job, generation)) throw InterruptedDownload()
                 if (target.exists()) throw IOException("A file with this name already exists")
-                if (!part.renameTo(target)) throw IOException("Could not finalize downloaded file")
-                job.status = COMPLETED
-                job.downloadedBytes = target.length()
-                job.totalBytes = target.length()
-                job.speedBytesPerSecond = 0
-                job.error = null
-                persistLocked()
+                check(persistMutationLocked {
+                    job.status = FINALIZING
+                    job.downloadedBytes = actualBytes
+                    job.totalBytes = actualBytes
+                    job.speedBytesPerSecond = 0
+                    job.error = null
+                }) { "Could not save download finalization state" }
+                if (!part.renameTo(target)) {
+                    check(persistMutationLocked {
+                        job.status = DOWNLOADING
+                    }) { "Could not restore download state after finalization failure" }
+                    throw IOException("Could not finalize downloaded file")
+                }
+                persistMutationLocked {
+                    job.status = COMPLETED
+                    job.downloadedBytes = target.length()
+                    job.totalBytes = target.length()
+                    job.speedBytesPerSecond = 0
+                    job.error = null
+                }
             }
             recordJobEvent("INFO", "completed", job.id, COMPLETED, job.downloadedBytes, job.totalBytes)
             markMediaIndexDirty()
@@ -587,6 +629,7 @@ internal class ServerDownloadManager(
         private const val MAX_REDIRECTS = 5
         private const val QUEUED = "queued"
         private const val DOWNLOADING = "downloading"
+        private const val FINALIZING = "finalizing"
         private const val PAUSED = "paused"
         private const val COMPLETED = "completed"
         private const val FAILED = "failed"
