@@ -115,6 +115,11 @@ internal class ServerDownloadManager(
                                         job.speedBytesPerSecond = 0
                                     }
                                 }
+                                target?.exists() == true -> {
+                                    job.status = FAILED
+                                    job.error = "Interrupted download has an ambiguous destination/staging state"
+                                    job.speedBytesPerSecond = 0
+                                }
                                 else -> {
                                     job.status = QUEUED
                                     job.downloadedBytes = partial?.takeIf { it.isFile }?.length() ?: 0L
@@ -313,21 +318,24 @@ internal class ServerDownloadManager(
         var response: okhttp3.Response? = null
         try {
             val existingTarget = job.destinationPath?.let(::File)
-            if (existingTarget?.isFile == true &&
-                job.totalBytes != null &&
-                existingTarget.length() == job.totalBytes) {
-                synchronized(lock) {
-                    if (!isCurrentAttemptLocked(job, generation)) return
-                    check(persistMutationLocked {
-                        job.status = COMPLETED
-                        job.downloadedBytes = existingTarget.length()
-                        job.speedBytesPerSecond = 0
-                        job.error = null
-                    }) { "Could not save recovered download completion" }
+            val existingPart = job.destinationPath?.let { File("$it.part") }
+            if (existingTarget?.exists() == true) {
+                if (existingTarget.isFile && existingPart?.exists() != true &&
+                    job.totalBytes != null && existingTarget.length() == job.totalBytes) {
+                    synchronized(lock) {
+                        if (!isCurrentAttemptLocked(job, generation)) return
+                        check(persistMutationLocked {
+                            job.status = COMPLETED
+                            job.downloadedBytes = existingTarget.length()
+                            job.speedBytesPerSecond = 0
+                            job.error = null
+                        }) { "Could not save recovered download completion" }
+                    }
+                    recordJobEvent("INFO", "completed", job.id, COMPLETED)
+                    markMediaIndexDirty()
+                    return
                 }
-                recordJobEvent("INFO", "completed", job.id, COMPLETED)
-                markMediaIndexDirty()
-                return
+                throw IOException("An existing destination prevents safe download recovery")
             }
             var currentUrl = job.url
             var redirects = 0
