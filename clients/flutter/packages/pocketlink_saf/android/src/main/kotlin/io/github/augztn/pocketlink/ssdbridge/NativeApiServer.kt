@@ -442,7 +442,7 @@ internal class NativeApiServer(
         val id = "chatcmpl-" + UUID.randomUUID().toString().replace("-", "")
         val created = System.currentTimeMillis() / 1000L
         try {
-            HostAiRuntimeManager.generate(
+            val accepted = HostAiRuntimeManager.generate(
                 messages = messages,
                 maxTokens = maxTokens,
                 onToken = { token ->
@@ -477,6 +477,14 @@ internal class NativeApiServer(
                     runCatching { output.close() }
                 }
             }
+            if (!accepted) {
+                runCatching { output.close() }
+                runCatching { input.close() }
+                return jsonError(
+                    Response.Status.CONFLICT,
+                    "A local AI generation is already in progress. Retry when it finishes."
+                )
+            }
         } catch (error: Exception) {
             NativeDiagnostics.record(
                 level = "ERROR",
@@ -507,10 +515,16 @@ internal class NativeApiServer(
         val latch = CountDownLatch(1)
         val generated = AtomicReference<String?>()
         val failure = AtomicReference<Throwable?>()
-        HostAiRuntimeManager.generate(messages, maxTokens, onToken = {}) { output, error ->
+        val accepted = HostAiRuntimeManager.generate(messages, maxTokens, onToken = {}) { output, error ->
             generated.set(output)
             failure.set(error)
             latch.countDown()
+        }
+        if (!accepted) {
+            return jsonError(
+                Response.Status.CONFLICT,
+                "A local AI generation is already in progress. Retry when it finishes."
+            )
         }
         if (!latch.await(3, TimeUnit.MINUTES)) {
             NativeLlamaRuntime.cancel()
