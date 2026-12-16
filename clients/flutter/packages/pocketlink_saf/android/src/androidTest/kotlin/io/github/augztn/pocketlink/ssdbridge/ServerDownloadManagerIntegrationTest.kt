@@ -243,6 +243,75 @@ class ServerDownloadManagerIntegrationTest {
     }
 
     @Test
+    fun finalizingJobWithRenamedTargetRecoversAsCompleted() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val payload = ByteArray(16 * 1024) { (it % 223).toByte() }
+        val destination = File(root, "Downloads/recovery/finalized.bin")
+        check(destination.parentFile?.mkdirs() == true)
+        destination.writeBytes(payload)
+        val id = UUID.randomUUID().toString()
+        writePersistedFinalizingJob(context, id, destination, payload.size.toLong())
+
+        val manager = manager(context, root, ControlledCallFactory(payload, holdFirstResponse = false))
+        manager.start()
+        try {
+            awaitStatus(manager, id, "completed")
+            assertArrayEquals(payload, destination.readBytes())
+            assertFalse(File("${destination.path}.part").exists())
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
+    fun finalizingJobWithCompleteStagingFileFinishesRenameDuringRecovery() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val payload = ByteArray(16 * 1024) { (it % 211).toByte() }
+        val destination = File(root, "Downloads/recovery/staged.bin")
+        check(destination.parentFile?.mkdirs() == true)
+        File("${destination.path}.part").writeBytes(payload)
+        val id = UUID.randomUUID().toString()
+        writePersistedFinalizingJob(context, id, destination, payload.size.toLong())
+
+        val manager = manager(context, root, ControlledCallFactory(payload, holdFirstResponse = false))
+        manager.start()
+        try {
+            awaitStatus(manager, id, "completed")
+            assertArrayEquals(payload, destination.readBytes())
+            assertFalse(File("${destination.path}.part").exists())
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
+    fun ambiguousFinalizingFilesArePreservedAndJobFailsSafely() {
+        val context = isolatedContext()
+        val root = testRoot(context)
+        val payload = ByteArray(16 * 1024) { (it % 199).toByte() }
+        val destination = File(root, "Downloads/recovery/ambiguous.bin")
+        check(destination.parentFile?.mkdirs() == true)
+        val targetBytes = payload.copyOf(4096)
+        destination.writeBytes(targetBytes)
+        val partBytes = payload.copyOf(8192)
+        File("${destination.path}.part").writeBytes(partBytes)
+        val id = UUID.randomUUID().toString()
+        writePersistedFinalizingJob(context, id, destination, payload.size.toLong())
+
+        val manager = manager(context, root, ControlledCallFactory(payload, holdFirstResponse = false))
+        manager.start()
+        try {
+            awaitStatus(manager, id, "failed")
+            assertArrayEquals(targetBytes, destination.readBytes())
+            assertArrayEquals(partBytes, File("${destination.path}.part").readBytes())
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test
     fun incompleteExistingDestinationIsNotRecoveredAsCompleted() {
         val context = isolatedContext()
         val root = testRoot(context)
@@ -363,6 +432,31 @@ class ServerDownloadManagerIntegrationTest {
         } finally {
             manager.close()
         }
+    }
+
+    private fun writePersistedFinalizingJob(
+        context: Context,
+        id: String,
+        destination: File,
+        totalBytes: Long
+    ) {
+        val persistedJob = JSONObject()
+            .put("id", id)
+            .put("url", "https://pocketlink.test/finalizing.bin")
+            .put("file_name", destination.name)
+            .put("requested_directory", "Downloads/recovery")
+            .put("requested_file_name", destination.name)
+            .put("destination_path", destination.canonicalPath)
+            .put("created_at", System.currentTimeMillis())
+            .put("downloaded_bytes", totalBytes)
+            .put("total_bytes", totalBytes)
+            .put("speed_bytes_per_second", 0)
+            .put("status", "finalizing")
+            .put("error", JSONObject.NULL)
+        check(context.getSharedPreferences("server-downloads", Context.MODE_PRIVATE)
+            .edit()
+            .putString("jobs_v1", JSONArray().put(persistedJob).toString())
+            .commit())
     }
 
     private fun manager(context: Context, root: File, transport: Call.Factory) =
