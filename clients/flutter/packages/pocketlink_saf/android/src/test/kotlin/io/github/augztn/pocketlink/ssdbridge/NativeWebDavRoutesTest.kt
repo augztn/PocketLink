@@ -60,6 +60,19 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
+    fun parentTraversalIsRejected() {
+        val root = Files.createTempDirectory("pocketlink-webdav").toFile()
+        try {
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(session("/dav/../outside.txt", NanoHTTPD.Method.GET))
+
+            assertEquals(400, response?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun depthInfinityIsRejected() {
         val root = Files.createTempDirectory("pocketlink-webdav").toFile()
         try {
