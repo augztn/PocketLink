@@ -5,12 +5,24 @@ plugins {
 group 'io.github.augztn.pocketlink.ssdbridge'
 version '1.0'
 
+// CI may select one ABI for emulator instrumentation to avoid compiling every native target
+// alongside a software-emulated device. Release builds omit this property and retain all ABIs.
+def pocketLinkTestAbi = project.findProperty('pocketlink.testAbi')?.toString()?.trim()
+if (pocketLinkTestAbi != null && !(pocketLinkTestAbi in ['arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'])) {
+    throw new GradleException("Unsupported PocketLink test ABI: ${pocketLinkTestAbi}")
+}
+
 // PocketLink Host and native plugin support Android 11 (API 30) and newer.
 android {
     namespace 'io.github.augztn.pocketlink.ssdbridge'
     compileSdk 37
     defaultConfig {
         minSdk 30
+        if (pocketLinkTestAbi) {
+            ndk {
+                abiFilters pocketLinkTestAbi
+            }
+        }
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         consumerProguardFiles 'consumer-rules.pro'
         externalNativeBuild {
