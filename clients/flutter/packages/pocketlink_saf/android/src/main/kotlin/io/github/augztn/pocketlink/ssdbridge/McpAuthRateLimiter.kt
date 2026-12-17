@@ -108,7 +108,21 @@ internal class PeerAuthRateLimiter(
 
     @Synchronized
     fun recordSuccess(peer: String) {
-        peers.remove(normalizePeer(peer))
+        val key = normalizePeer(peer)
+        val state = peers[key] ?: return
+
+        // A successful request clears prior failures, but must release only its
+        // own reservation. Other concurrent verifications still consume budget.
+        if (state.inFlight > 0) state.inFlight -= 1
+        state.failures = 0
+        state.blockedUntil = 0
+        state.lastFailureAt = 0
+
+        if (state.inFlight == 0) {
+            peers.remove(key)
+        } else {
+            peers[key] = state
+        }
     }
 
     private fun normalizePeer(peer: String): String =
