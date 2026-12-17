@@ -1,16 +1,32 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# android-emulator-runner executes its script input as individual shell
-# commands. Keep loops and conditionals in this checked-in Bash script.
-diagnostic_dir="build/android-emulator-diagnostics"
+# android-emulator-runner executes its script input through sh -c. Keep loops
+# and conditionals in this checked-in Bash script.
+diagnostic_dir="$PWD/build/android-emulator-diagnostics"
 mkdir -p "$diagnostic_dir"
+
+capture_device() {
+  local output="$1"
+  shift
+  timeout 10s adb -s emulator-5554 "$@" > "$diagnostic_dir/$output" 2>&1 || true
+}
 
 adb devices -l > "$diagnostic_dir/adb-devices-before.txt" 2>&1 || true
 
+# sys.boot_completed alone is insufficient: the emulator can report booted
+# while system_server is unavailable. Verify the services Gradle and tests use.
+health_command='
+  test "$(getprop sys.boot_completed)" = "1" &&
+  test "$(getprop ro.build.version.sdk)" = "30" &&
+  service check activity 2>&1 | grep -q found &&
+  service check package 2>&1 | grep -q found &&
+  service check settings 2>&1 | grep -q found
+'
+
 healthy=false
-for attempt in $(seq 1 36); do
-  if adb -s emulator-5554 shell 'test "$(getprop sys.boot_completed)" = "1" && test "$(getprop ro.build.version.sdk)" = "30"' > "$diagnostic_dir/device-health.txt" 2>&1; then
+for attempt in $(seq 1 24); do
+  if timeout 8s adb -s emulator-5554 shell "$health_command" > "$diagnostic_dir/device-health.txt" 2>&1; then
     healthy=true
     break
   fi
@@ -22,12 +38,20 @@ for attempt in $(seq 1 36); do
 done
 
 adb devices -l > "$diagnostic_dir/adb-devices-after.txt" 2>&1 || true
+capture_device "device-properties.txt" shell getprop
+capture_device "android-services.txt" shell service list
 
 if [[ "$healthy" != true ]]; then
-  adb -s emulator-5554 logcat -d -t 2000 > "$diagnostic_dir/emulator-logcat.txt" 2>&1 || true
-  echo "::error::Android 11 emulator did not remain ADB-ready after boot; instrumentation was not started."
+  capture_device "emulator-logcat.txt" logcat -d -t 3000
+  echo "::error::Android 11 emulator did not expose activity, package, and settings services; instrumentation was not started."
   exit 1
 fi
 
 cd android
-./gradlew :pocketlink_saf:connectedDebugAndroidTest
+if ! ./gradlew --max-workers=2 -Ppocketlink.testAbi=x86_64 \
+  :pocketlink_saf:connectedDebugAndroidTest --info \
+  > "$diagnostic_dir/gradle-instrumentation.log" 2>&1; then
+  tail -n 160 "$diagnostic_dir/gradle-instrumentation.log"
+  capture_device "emulator-logcat.txt" logcat -d -t 3000
+  exit 1
+fi
