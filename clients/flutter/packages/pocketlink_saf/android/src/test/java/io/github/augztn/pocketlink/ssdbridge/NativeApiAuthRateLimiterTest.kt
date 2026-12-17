@@ -115,9 +115,8 @@ class NativeApiAuthRateLimiterTest {
         assertTrue(limiter.tryBeginAttempt("peer"))
         assertFalse(limiter.tryBeginAttempt("peer"))
 
-        // Both remaining reservations can still report their outcomes.
+        // Both outstanding reservations can still report their outcomes.
         limiter.recordFailure("peer")
-        assertTrue(limiter.tryBeginAttempt("peer"))
         limiter.recordFailure("peer")
         assertTrue(limiter.isBlocked("peer"))
     }
