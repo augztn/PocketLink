@@ -51,11 +51,26 @@ internal class NativeWebDavRoutes(
 
         val entries = mutableListOf(target)
         if (depth == "1" && target.isDirectory) {
-            val children = target.listFiles() ?: return response(
-                NanoHTTPD.Response.Status.FORBIDDEN,
-                "Directory cannot be listed"
-            )
-            if (children.size > MAX_DIRECTORY_ENTRIES) {
+            var listingTooLarge = false
+            val children = try {
+                java.nio.file.Files.newDirectoryStream(target.toPath()).use { directory ->
+                    val bounded = ArrayList<File>(MAX_DIRECTORY_ENTRIES)
+                    for (entry in directory) {
+                        if (bounded.size == MAX_DIRECTORY_ENTRIES) {
+                            listingTooLarge = true
+                            break
+                        }
+                        bounded.add(entry.toFile())
+                    }
+                    bounded
+                }
+            } catch (_: Exception) {
+                return response(
+                    NanoHTTPD.Response.Status.FORBIDDEN,
+                    "Directory cannot be listed"
+                )
+            }
+            if (listingTooLarge) {
                 return response(
                     NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE,
                     "Directory contains too many entries for one WebDAV listing"
