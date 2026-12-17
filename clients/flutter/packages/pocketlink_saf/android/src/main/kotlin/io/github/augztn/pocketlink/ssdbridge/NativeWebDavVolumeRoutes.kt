@@ -48,44 +48,46 @@ internal class NativeWebDavVolumeRoutes(
         val location = parseLocation(session.uri) ?: return badRequest()
         val root = resolveRoot(location.volume) ?: return notFound()
         val target = resolveDocument(root, location.relative) ?: return notFound()
-        if (!safeRead(target)) return notFound()
-
-        val entries = mutableListOf(target)
-        if (depth == "1" && target.isDirectory) {
-            val children = try {
-                target.listFiles().asSequence()
-                    .filter { child -> safeRead(child) && !child.name.orEmpty().startsWith(".") }
+        val entries = try {
+            val targetMetadata = metadata(target) ?: return notFound()
+            val result = mutableListOf(targetMetadata)
+            if (depth == "1" && targetMetadata.isDirectory) {
+                val children = target.listFiles().asSequence()
+                    .filter(::safeRead)
+                    .map { child -> metadata(child) ?: throw IllegalStateException("SAF metadata unavailable") }
+                    .filter { child -> !child.name.startsWith(".") }
                     .take(MAX_DIRECTORY_ENTRIES + 1)
                     .toList()
-            } catch (_: Exception) {
-                return response(NanoHTTPD.Response.Status.FORBIDDEN, "Storage directory cannot be listed")
+                if (children.size > MAX_DIRECTORY_ENTRIES) {
+                    return response(
+                        NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE,
+                        "Directory contains too many entries for one WebDAV listing"
+                    )
+                }
+                result.addAll(children.sortedBy { it.name.lowercase(Locale.ROOT) })
             }
-            if (children.size > MAX_DIRECTORY_ENTRIES) {
-                return response(
-                    NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE,
-                    "Directory contains too many entries for one WebDAV listing"
-                )
-            }
-            entries.addAll(children.sortedBy { it.name.orEmpty().lowercase(Locale.ROOT) })
+            result
+        } catch (_: Exception) {
+            return response(NanoHTTPD.Response.Status.FORBIDDEN, "Storage metadata cannot be read")
         }
 
         val body = buildString {
             append("<?xml version=\"1.0\" encoding=\"utf-8\"?>")
             append("<D:multistatus xmlns:D=\"DAV:\">")
             entries.forEachIndexed { index, item ->
-                val relative = if (index == 0) location.relative else joinPath(location.relative, item.name.orEmpty())
+                val relative = if (index == 0) location.relative else joinPath(location.relative, item.name)
                 append("<D:response><D:href>")
                 append(xmlEscape(href(location.volume, relative, item.isDirectory)))
                 append("</D:href><D:propstat><D:prop>")
-                append("<D:displayname>").append(xmlEscape(item.name ?: location.volume)).append("</D:displayname>")
+                append("<D:displayname>").append(xmlEscape(item.name)).append("</D:displayname>")
                 if (item.isDirectory) {
                     append("<D:resourcetype><D:collection/></D:resourcetype>")
                 } else {
                     append("<D:resourcetype/>")
-                    append("<D:getcontentlength>").append(item.length()).append("</D:getcontentlength>")
-                    append("<D:getcontenttype>").append(xmlEscape(item.type?.takeIf { it.isNotBlank() } ?: mimeFor(item.name.orEmpty()))).append("</D:getcontenttype>")
+                    append("<D:getcontentlength>").append(item.length).append("</D:getcontentlength>")
+                    append("<D:getcontenttype>").append(xmlEscape(item.mimeType)).append("</D:getcontenttype>")
                 }
-                append("<D:getlastmodified>").append(httpDate(item.lastModified())).append("</D:getlastmodified>")
+                append("<D:getlastmodified>").append(httpDate(item.lastModified)).append("</D:getlastmodified>")
                 append("</D:prop></D:propstat></D:response>")
             }
             append("</D:multistatus>")
@@ -104,9 +106,9 @@ internal class NativeWebDavVolumeRoutes(
         val location = parseLocation(session.uri) ?: return badRequest()
         val root = resolveRoot(location.volume) ?: return notFound()
         val item = resolveDocument(root, location.relative) ?: return notFound()
-        if (!safeRead(item)) return notFound()
-        if (item.isDirectory) return methodNotAllowed()
-        if (!item.isFile) return notFound()
+        val itemMetadata = try { metadata(item) } catch (_: Exception) { null } ?: return notFound()
+        if (itemMetadata.isDirectory) return methodNotAllowed()
+        if (!itemMetadata.isFile) return notFound()
         val response = try {
             fileResponse(location.volume, location.relative, session)
         } catch (_: Exception) {
@@ -153,6 +155,21 @@ internal class NativeWebDavVolumeRoutes(
         false
     }
 
+    private fun metadata(item: DocumentFile): EntryMetadata? {
+        if (!safeRead(item)) return null
+        val name = item.name ?: return null
+        val directory = item.isDirectory
+        val file = item.isFile
+        return EntryMetadata(
+            name = name,
+            isDirectory = directory,
+            isFile = file,
+            length = if (file) item.length() else 0L,
+            mimeType = if (file) item.type?.takeIf(String::isNotBlank) ?: mimeFor(name) else "",
+            lastModified = item.lastModified()
+        )
+    }
+
     private fun joinPath(parent: String, name: String): String =
         if (parent.isBlank()) name else "$parent/$name"
 
@@ -187,6 +204,15 @@ internal class NativeWebDavVolumeRoutes(
         }
 
     private data class Location(val volume: String, val relative: String)
+
+    private data class EntryMetadata(
+        val name: String,
+        val isDirectory: Boolean,
+        val isFile: Boolean,
+        val length: Long,
+        val mimeType: String,
+        val lastModified: Long
+    )
 
     companion object {
         const val DAV_ROOT = "/dav-volumes"
