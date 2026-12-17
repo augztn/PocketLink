@@ -3,6 +3,7 @@ package io.github.augztn.pocketlink.ssdbridge
 import androidx.documentfile.provider.DocumentFile
 import fi.iki.elonen.NanoHTTPD
 import java.net.URLEncoder
+import java.net.URLDecoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -82,7 +83,7 @@ internal class NativeWebDavVolumeRoutes(
                 } else {
                     append("<D:resourcetype/>")
                     append("<D:getcontentlength>").append(item.length()).append("</D:getcontentlength>")
-                    append("<D:getcontenttype>").append(xmlEscape(item.type?.takeIf(String::isNotBlank) ?: mimeFor(item.name.orEmpty()))).append("</D:getcontenttype>")
+                    append("<D:getcontenttype>").append(xmlEscape(item.type?.takeIf { it.isNotBlank() } ?: mimeFor(item.name.orEmpty()))).append("</D:getcontenttype>")
                 }
                 append("<D:getlastmodified>").append(httpDate(item.lastModified())).append("</D:getlastmodified>")
                 append("</D:prop></D:propstat></D:response>")
@@ -122,8 +123,17 @@ internal class NativeWebDavVolumeRoutes(
         if (parts.isEmpty()) return null
         val volume = parts.first()
         if (!VOLUME_ID.matches(volume)) return null
-        val pathParts = parts.drop(1)
-        if (pathParts.any { it.isEmpty() || it == "." || it == ".." || it.contains('\\') }) return null
+        val pathParts = try {
+            parts.drop(1).map { segment ->
+                URLDecoder.decode(segment.replace("+", "%2B"), Charsets.UTF_8.name())
+            }
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        if (pathParts.any {
+                it.isEmpty() || it == "." || it == ".." ||
+                    it.contains('/') || it.contains('\\') || it.any(Char::isISOControl)
+            }) return null
         return Location(volume, pathParts.joinToString("/"))
     }
 
