@@ -60,6 +60,22 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
+    fun getStreamsOriginalFileContents() {
+        val root = Files.createTempDirectory("pocketlink-webdav").toFile()
+        try {
+            File(root, "track.flac").writeBytes(byteArrayOf(0, 1, 2, 3, 4))
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(session("/dav/track.flac", NanoHTTPD.Method.GET))
+                ?: error("WebDAV route did not handle GET")
+
+            assertEquals(200, response.status.requestStatus)
+            assertTrue(response.data.readBytes().contentEquals(byteArrayOf(0, 1, 2, 3, 4)))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun parentTraversalIsRejected() {
         val root = Files.createTempDirectory("pocketlink-webdav").toFile()
         try {
