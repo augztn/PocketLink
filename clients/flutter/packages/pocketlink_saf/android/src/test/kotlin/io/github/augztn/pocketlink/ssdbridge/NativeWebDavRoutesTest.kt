@@ -79,7 +79,7 @@ class NativeWebDavRoutesTest {
     fun directoryListingStopsAtTheConfiguredEntryLimit() {
         val root = Files.createTempDirectory("pocketlink-webdav-large").toFile()
         try {
-            repeat(NativeWebDavRoutes.MAX_DIRECTORY_ENTRIES + 1) { index ->
+            repeat(2_001) { index ->
                 check(File(root, "entry-$index.txt").createNewFile())
             }
             val routes = routes(root, enabled = true)
