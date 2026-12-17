@@ -9,7 +9,8 @@ PocketLink exposes a read-only WebDAV view of its existing Android shared-storag
 - Authentication: the existing Host HTTP Basic credentials or an authenticated browser session.
 - Network policy: the existing loopback/Tailscale source-address policy. This first implementation does not enable ordinary LAN access.
 - Default state: disabled.
-- Storage scope: Android shared internal storage. SAF/USB volume exposure is not included in this first slice.
+- Storage scope: Android shared internal storage at `/dav/`, plus user-granted SAF/USB volumes at `/dav-volumes/{volume_id}/`. The existing `/dav/` namespace and paths are unchanged.
+- SAF volume IDs are obtained from the authenticated `GET /api/storage/volumes` response and must be used unchanged. A disconnected volume or revoked SAF grant returns HTTP 404; reconnect or re-grant access before retrying.
 - Permissions: read-only. Upload, delete, rename, move, copy, lock, and collection creation methods are rejected.
 - Streaming: file GET requests reuse PocketLink's existing original-file response path, including byte-range handling.
 
@@ -35,10 +36,16 @@ Disable by sending `{"enabled":false}` to the same endpoint. The setting is pers
 
 ## Connect a client
 
-Use this WebDAV URL in a compatible client:
+Use this WebDAV URL in a compatible client for internal shared storage:
 
 ```
 http://<HOST_ADDRESS>:8000/dav/
+```
+
+For a removable SAF volume, first call `GET /api/storage/volumes`, copy its `id`, then connect to:
+
+```
+http://<HOST_ADDRESS>:8000/dav-volumes/<VOLUME_ID>/
 ```
 
 Use the configured Host username and password. For remote access, use the device's Tailscale address. Do not expose the cleartext native port directly to the public internet.
@@ -52,12 +59,12 @@ Use the configured Host username and password. For remote access, use the device
 | GET | Reads original files; supports the existing byte-range response implementation |
 | HEAD | Returns file headers without a response body |
 
-Depth infinity is rejected to avoid unbounded recursive directory enumeration. Each immediate directory listing is capped at 2,000 entries; enumeration stops as soon as the cap is exceeded and returns HTTP 413 rather than first allocating the entire directory. The adapter filters child entries through PocketLink's canonical-path resolver, preventing directory traversal and symlink escape from the shared-storage root.
+Depth infinity is rejected to avoid unbounded recursive directory enumeration. Each immediate directory listing is capped at 2,000 entries; enumeration stops as soon as the cap is exceeded and returns HTTP 413. Internal paths use PocketLink's canonical-path resolver. SAF paths are resolved segment-by-segment beneath the selected persisted document-tree grant; invalid dot segments and separators are rejected.
 
 ## Deliberate limitations
 
-This is a first, read-only compatibility slice, not a complete writable WebDAV implementation. It does not yet expose removable SAF volumes, offer a LAN opt-in, or provide per-share credentials. Those capabilities require separate storage adapters and an explicit security/configuration design. Existing API peer policy and authentication are unchanged.
+This remains a read-only compatibility slice, not a complete writable WebDAV implementation. It does not offer ordinary LAN access, per-share credentials, or transcoding. SAF provider seeking varies; byte-range requests may be rejected when the provider cannot expose a seekable descriptor. Existing API peer policy and authentication are unchanged.
 
 ## Validation
 
-The Android library unit tests cover the disabled default, PROPFIND XML escaping, rejection of write methods, and rejection of infinite-depth enumeration. Device-level interoperability with VLC, Kodi, desktop file managers, and Android WebDAV clients remains a release validation task.
+The Android library unit tests cover the disabled default, internal and SAF PROPFIND/GET behavior, XML escaping, unavailable volumes, traversal rejection, write-method rejection, and bounded internal directory enumeration. Device-level interoperability with VLC, Kodi, desktop file managers, and Android WebDAV clients remains a release validation task.
