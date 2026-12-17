@@ -15,9 +15,9 @@ Workflow edits, manual runs, scheduled runs, and version-tag runs intentionally 
 
 ## Run concurrency
 
-Runs are grouped by Git ref. An active run is allowed to finish instead of being cancelled by every newer push. GitHub keeps at most one pending run for a concurrency group; if more commits arrive while a run is active, the newest pending run replaces the older pending run.
+Runs are grouped by Git ref. A newer push cancels the active run for that ref, so CI prioritizes the latest commit rather than spending time completing obsolete builds. This is appropriate for frequent development pushes, where rapid feedback on the newest code is more valuable than finishing every intermediate revision.
 
-This avoids repeatedly discarding nearly completed Android emulator, APK, and Linux AppImage work. It does not run every intermediate commit: the active run finishes, then the latest pending revision is validated.
+Cancelled runs may waste some in-progress work and may not complete cache-save steps. The workflow retains its cache keys and cache reporting; the newest revision starts validation as soon as the runner is available.
 
 ## Build caches
 
