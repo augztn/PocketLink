@@ -730,6 +730,37 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.error("MCP_CLIENT_REVOKE_FAILED", error.message ?: "Could not revoke MCP client.", null)
                 }
             }
+            "webDavStatus" -> {
+                val settings = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+                result.success(
+                    mapOf(
+                        "enabled" to settings.getBoolean("webdav_enabled", false),
+                        "mode" to "read_only",
+                        "path" to "/dav/",
+                        "safVolumePath" to "/dav-volumes/{volume_id}/",
+                        "access" to "localhost_or_tailscale"
+                    )
+                )
+            }
+            "webDavSetEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_WEBDAV_STATE", "The WebDAV enabled value must be a boolean.", null)
+                } else {
+                    val settings = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+                    if (!settings.edit().putBoolean("webdav_enabled", enabled).commit()) {
+                        result.error("WEBDAV_SETTINGS_SAVE_FAILED", "Could not save WebDAV settings.", null)
+                    } else {
+                        NativeDiagnostics.record(
+                            level = "INFO",
+                            category = "network",
+                            component = "webdav",
+                            message = if (enabled) "Read-only WebDAV enabled from Host settings" else "Read-only WebDAV disabled from Host settings"
+                        )
+                        result.success(mapOf("enabled" to enabled, "mode" to "read_only"))
+                    }
+                }
+            }
             "mcpServerStatus" -> {
                 try {
                     result.success(BridgeService.mcpServerStatus(context))
