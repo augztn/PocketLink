@@ -46,6 +46,22 @@ class NativeWebDavVolumeRoutesTest {
     }
 
     @Test
+    fun getDecodesPercentEncodedSafNames() {
+        val root = Files.createTempDirectory("pocketlink-webdav-saf").toFile()
+        try {
+            File(root, "A&B.flac").writeBytes(byteArrayOf(7, 8, 9))
+            val response = routes(root).serve(
+                session("/dav-volumes/usb1/A%26B.flac", NanoHTTPD.Method.GET)
+            ) ?: error("SAF WebDAV route did not handle encoded GET")
+
+            assertEquals(200, response.status.requestStatus)
+            assertTrue(response.data.readBytes().contentEquals(byteArrayOf(7, 8, 9)))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun unavailableVolumeReturnsNotFound() {
         val root = Files.createTempDirectory("pocketlink-webdav-saf").toFile()
         try {
