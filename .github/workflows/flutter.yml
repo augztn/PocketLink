@@ -1003,6 +1003,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
       - name: Build Android APK (retry only transient NDK setup failures)
+        id: build_apk
         # APK compilation does not require a working emulator. Preserve the
         # release artifact when instrumentation infrastructure is unavailable.
         if: ${{ always() && !cancelled() }}
@@ -1026,6 +1027,7 @@ jobs:
             exit "$build_status"
           done
       - uses: actions/upload-artifact@v7.0.2
+        if: ${{ always() && !cancelled() && steps.build_apk.outcome == 'success' }}
         with:
           name: PocketLink-Android-APK
           path: clients/flutter/build/app/outputs/flutter-apk/app-release.apk
