@@ -118,7 +118,7 @@ internal class NativeWebDavVolumeRoutes(
 
     private fun parseLocation(uri: String): Location? {
         if (uri != DAV_ROOT && !uri.startsWith("$DAV_ROOT/")) return null
-        val parts = uri.removePrefix("$DAV_ROOT/").split('/')
+        val parts = uri.removePrefix("$DAV_ROOT/").trimEnd('/').split('/')
         if (parts.isEmpty()) return null
         val volume = parts.first()
         if (!VOLUME_ID.matches(volume)) return null
