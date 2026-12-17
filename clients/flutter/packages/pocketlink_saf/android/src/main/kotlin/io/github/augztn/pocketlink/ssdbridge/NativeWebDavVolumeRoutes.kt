@@ -71,8 +71,8 @@ internal class NativeWebDavVolumeRoutes(
         val body = buildString {
             append("<?xml version=\"1.0\" encoding=\"utf-8\"?>")
             append("<D:multistatus xmlns:D=\"DAV:\">")
-            entries.forEach { item ->
-                val relative = joinPath(location.relative, item.name.orEmpty())
+            entries.forEachIndexed { index, item ->
+                val relative = if (index == 0) location.relative else joinPath(location.relative, item.name.orEmpty())
                 append("<D:response><D:href>")
                 append(xmlEscape(href(location.volume, relative, item.isDirectory)))
                 append("</D:href><D:propstat><D:prop>")
