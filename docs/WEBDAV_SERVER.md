@@ -67,4 +67,4 @@ This remains a read-only compatibility slice, not a complete writable WebDAV imp
 
 ## Validation
 
-The Android library unit tests cover the disabled default, internal and SAF PROPFIND/GET behavior, XML escaping, unavailable volumes, traversal rejection, write-method rejection, and bounded internal directory enumeration. Device-level interoperability with VLC, Kodi, desktop file managers, and Android WebDAV clients remains a release validation task.
+The SAF route tests are Android instrumentation tests in `clients/flutter/packages/pocketlink_saf/android/src/androidTest/`; they exercise SAF-backed route behavior using Android's `DocumentFile` API. They are not ordinary JVM unit tests. The latest CI run validates the APK build, Flutter analysis/tests, and Linux AppImage, but does not include a device/emulator instrumentation-test job. Therefore the SAF instrumentation cases and device-level interoperability with VLC, Kodi, desktop file managers, and Android WebDAV clients remain unverified release checks.
