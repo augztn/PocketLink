@@ -45,10 +45,13 @@ internal class McpClientIdentityStore(
     /** Pairing must be called only by a trusted local UI after explicit user approval. */
     fun pair(label: String, scopes: Set<String>, approvedOnDevice: Boolean): PairingResult? = withStoreLock {
         if (!approvedOnDevice || !isValidLabel(label) || !isValidScopes(scopes)) return@withStoreLock null
+        val records = readRecords()
+        // Never evict an existing identity: callers must explicitly revoke a
+        // client before another can be paired when the registry is full.
+        if (records.length() >= MAX_PAIRED_CLIENTS) return@withStoreLock null
         val id = UUID.randomUUID().toString()
         val token = newToken()
         val client = Client(id, label.trim(), scopes.toSet(), nowMillis())
-        val records = readRecords()
         records.put(id, encode(client, tokenDigest(token)))
         persistence.write(records.toString())
         PairingResult(client, token)
@@ -156,6 +159,7 @@ internal class McpClientIdentityStore(
         private const val TOKEN_BYTES = 32
         private const val MAX_TOKEN_LENGTH = 96
         private const val MAX_LABEL_LENGTH = 48
+        const val MAX_PAIRED_CLIENTS = 256
         val ALLOWED_SCOPES = setOf("read", "sensitive", "destructive")
     }
 }
