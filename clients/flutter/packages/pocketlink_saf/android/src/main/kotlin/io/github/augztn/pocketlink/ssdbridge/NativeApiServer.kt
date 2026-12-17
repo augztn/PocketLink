@@ -78,6 +78,17 @@ internal class NativeApiServer(
     private val internalStorage by lazy(LazyThreadSafetyMode.NONE) {
         InternalStorageAccess(internalRoot, fileMetadata::isValidName)
     }
+    private val webDavRoutes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        NativeWebDavRoutes(
+            isEnabled = { prefs.getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false) },
+            resolveInternal = ::internalFile,
+            internalRoot = { internalRoot },
+            fileResponse = { file, session ->
+                fileResponseOperations.serveInternalFile(file, session, inline = true)
+            },
+            mimeFor = fileResponseOperations::mimeFor
+        )
+    }
     private val internalOperations by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         InternalStorageOperations(
             root = { internalRoot },
@@ -747,6 +758,35 @@ internal class NativeApiServer(
         return try {
             val query = session.parameters.mapValues { (_, values) -> values.firstOrNull().orEmpty() }
             val path = query["path"].orEmpty()
+            if (session.uri == "/api/network-sharing/webdav" && session.method == Method.GET) {
+                return json(JSONObject()
+                    .put("enabled", prefs.getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false))
+                    .put("mode", "read_only")
+                    .put("path", NativeWebDavRoutes.DAV_ROOT)
+                    .put("access", "localhost_or_tailscale")
+                    .put("supported_methods", JSONArray().put("OPTIONS").put("PROPFIND").put("GET").put("HEAD")))
+                    .apply { addHeader("Cache-Control", "no-store") }
+            }
+            if (session.uri == "/api/network-sharing/webdav" && session.method == Method.POST) {
+                val body = requestBodyParser.jsonBody(session)
+                    ?: return bad("A JSON WebDAV settings body is required")
+                if (body.opt("enabled") !is Boolean) {
+                    return bad("The WebDAV enabled field must be a boolean")
+                }
+                val enabled = body.getBoolean("enabled")
+                if (!prefs.edit().putBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, enabled).commit()) {
+                    return jsonError(Response.Status.INTERNAL_ERROR, "Could not save WebDAV settings")
+                }
+                NativeDiagnostics.record(
+                    level = "INFO",
+                    category = "network",
+                    component = "webdav",
+                    message = if (enabled) "Read-only WebDAV enabled" else "Read-only WebDAV disabled"
+                )
+                return json(JSONObject().put("enabled", enabled).put("mode", "read_only"))
+                    .apply { addHeader("Cache-Control", "no-store") }
+            }
+            webDavRoutes.serve(session)?.let { return it }
             if (session.uri == "/v1/models" && session.method == Method.GET) {
                 return aiModelsResponse()
             }
