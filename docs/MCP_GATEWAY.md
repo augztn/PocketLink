@@ -131,6 +131,7 @@ The native Host API uses a configurable Basic-auth username and the Host passwor
 
 ## Security model
 
+- The paired-client registry is bounded to 256 identities. When full, new pairing requests are rejected; existing clients are never silently evicted. Revoke an existing client before pairing another. Legacy installations already above the limit retain all existing records but cannot add clients until the count falls below the limit.
 - Each paired client has an independent 256-bit random bearer token. Only its SHA-256 verifier is stored.
 - Tokens are shown once. Rotation invalidates the previous token immediately; revocation removes the client.
 - The endpoint requires a paired identity with the `read` scope and rejects untrusted browser origins.
