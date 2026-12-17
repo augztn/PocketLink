@@ -1589,9 +1589,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     } else if (index == 6) {
       unawaited(_refreshMcpClients());
       unawaited(_refreshMcpServerStatus());
-    }
     } else if (index == 7) {
       unawaited(_refreshWebDavStatus());
+    }
   }
 
   void _selectService(int index) {
