@@ -52,7 +52,7 @@ Use the configured Host username and password. For remote access, use the device
 | GET | Reads original files; supports the existing byte-range response implementation |
 | HEAD | Returns file headers without a response body |
 
-Depth infinity is rejected to avoid unbounded recursive directory enumeration. The adapter filters child entries through PocketLink's canonical-path resolver, preventing directory traversal and symlink escape from the shared-storage root.
+Depth infinity is rejected to avoid unbounded recursive directory enumeration. Each immediate directory listing is capped at 2,000 entries; enumeration stops as soon as the cap is exceeded and returns HTTP 413 rather than first allocating the entire directory. The adapter filters child entries through PocketLink's canonical-path resolver, preventing directory traversal and symlink escape from the shared-storage root.
 
 ## Deliberate limitations
 
