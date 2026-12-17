@@ -216,4 +216,29 @@ class McpGatewayTest {
         assertEquals("succeeded", events.single().outcome)
     }
 
+
+    @Test(expected = IllegalArgumentException::class)
+    fun sensitiveToolCannotRequireOnlyReadScope() {
+        McpGateway(listOf(McpGateway.Tool(
+            name = "export_file",
+            description = "Export a file.",
+            readOnly = false,
+            risk = McpGateway.Risk.SENSITIVE,
+            requiredScope = "read",
+            handler = { _ -> JSONObject() }
+        )), approvals = McpApprovalCoordinator())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun destructiveToolCannotRequireOnlySensitiveScope() {
+        McpGateway(listOf(McpGateway.Tool(
+            name = "delete_file",
+            description = "Delete a file.",
+            readOnly = false,
+            risk = McpGateway.Risk.DESTRUCTIVE,
+            requiredScope = "sensitive",
+            handler = { _ -> JSONObject() }
+        )), approvals = McpApprovalCoordinator())
+    }
+
 }
