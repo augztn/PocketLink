@@ -1,0 +1,121 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import fi.iki.elonen.NanoHTTPD
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.lang.reflect.Proxy
+import java.nio.file.Files
+
+class NativeWebDavRoutesTest {
+    @Test
+    fun disabledWebDavDoesNotExposeFiles() {
+        val root = Files.createTempDirectory("pocketlink-webdav").toFile()
+        try {
+            File(root, "private.txt").writeText("secret")
+            val routes = routes(root, enabled = false)
+
+            val response = routes.serve(session("/dav/private.txt", NanoHTTPD.Method.GET))
+
+            assertEquals(404, response?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun propfindListsDirectoryAndEscapesXmlNames() {
+        val root = Files.createTempDirectory("pocketlink-webdav").toFile()
+        try {
+            File(root, "A&B.txt").writeText("hello")
+            val routes = routes(root, enabled = true)
+
+            val response = routes.serve(
+                session("/dav/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "1"))
+            ) ?: error("WebDAV route did not handle PROPFIND")
+            val body = response.data.bufferedReader().use { it.readText() }
+
+            assertEquals(207, response.status.requestStatus)
+            assertTrue(body.contains("A&amp;B.txt"))
+            assertTrue(body.contains("<D:collection/>"))
+            assertFalse(body.contains("hello"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun writeMethodsAreRejected() {
+        val root = Files.createTempDirectory("pocketlink-webdav").toFile()
+        try {
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(session("/dav/new.txt", NanoHTTPD.Method.PUT))
+
+            assertEquals(405, response?.status?.requestStatus)
+            assertEquals("OPTIONS, PROPFIND, GET, HEAD", response?.getHeader("Allow"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun depthInfinityIsRejected() {
+        val root = Files.createTempDirectory("pocketlink-webdav").toFile()
+        try {
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(
+                session("/dav/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "infinity"))
+            )
+
+            assertEquals(403, response?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private fun routes(root: File, enabled: Boolean): NativeWebDavRoutes {
+        val canonicalRoot = root.canonicalFile
+        return NativeWebDavRoutes(
+            isEnabled = { enabled },
+            resolveInternal = { relative ->
+                if (relative.isBlank()) canonicalRoot
+                else {
+                    val target = File(canonicalRoot, relative).canonicalFile
+                    target.takeIf {
+                        it.path.startsWith(canonicalRoot.path + File.separator)
+                    }
+                }
+            },
+            internalRoot = { canonicalRoot },
+            fileResponse = { file, _ ->
+                NanoHTTPD.newFixedLengthResponse(
+                    NanoHTTPD.Response.Status.OK,
+                    "application/octet-stream",
+                    file.readText()
+                )
+            },
+            mimeFor = { "application/octet-stream" }
+        )
+    }
+
+    private fun session(
+        uri: String,
+        httpMethod: NanoHTTPD.Method,
+        headers: Map<String, String> = emptyMap()
+    ): NanoHTTPD.IHTTPSession =
+        Proxy.newProxyInstance(
+            NanoHTTPD.IHTTPSession::class.java.classLoader,
+            arrayOf(NanoHTTPD.IHTTPSession::class.java)
+        ) { _, method, _ ->
+            when (method.name) {
+                "getUri" -> uri
+                "getMethod" -> httpMethod
+                "getHeaders" -> headers
+                "getRemoteIpAddress" -> "127.0.0.1"
+                "toString" -> "WebDavTestSession($uri)"
+                else -> null
+            }
+        } as NanoHTTPD.IHTTPSession
+}
