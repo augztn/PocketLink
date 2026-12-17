@@ -38,7 +38,8 @@ The Host username is configurable in Modules → Server Setup → Security & Aut
 | OPTIONS | `/dav/` | — | Advertise read-only WebDAV capabilities |
 | PROPFIND | `/dav/{path}` | Header: `Depth: 0\|1` | List internal shared-storage properties and immediate children |
 | GET/HEAD | `/dav/{path}` | — | Read original internal files; GET supports existing byte-range streaming |
-| GET | `/health` | — | Service health; peer policy applies, no Basic auth |\n| GET | `/api/auth/config` | — | Return configured username for browser login prefill; no password or secret is exposed |
+| GET | `/health` | — | Service health; peer policy applies, no Basic auth |
+| GET | `/api/auth/config` | — | Return configured username for browser login prefill; no password or secret is exposed |
 | GET | `/api/files/` | Query: `path` | List internal directory |
 | GET | `/api/files/download` | Query: `path` | Download original internal file |
 | GET | `/api/files/stream` | Query: `path` | Stream original internal file inline |
