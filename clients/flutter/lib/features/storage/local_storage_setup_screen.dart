@@ -108,6 +108,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Map<String, dynamic> _mcpServerStatus = const {};
   bool _mcpServerBusy = false;
   String? _mcpServerError;
+  bool _webDavEnabled = false;
+  bool _webDavBusy = false;
+  String? _webDavError;
 
   @override
   void initState() {
@@ -883,6 +886,53 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   }
 
 
+  Future<void> _refreshWebDavStatus() async {
+    try {
+      final status = await _channel.invokeMapMethod<String, dynamic>('webDavStatus');
+      if (!mounted || status == null) return;
+      setState(() {
+        _webDavEnabled = status['enabled'] == true;
+        _webDavError = null;
+      });
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _webDavError = error.message ?? 'Could not read WebDAV settings.');
+    } on MissingPluginException {
+      if (mounted) setState(() => _webDavError = 'WebDAV controls are unavailable in this Host build.');
+    }
+  }
+
+  Future<void> _setWebDavEnabled(bool enabled) async {
+    if (_webDavBusy) return;
+    setState(() { _webDavBusy = true; _webDavError = null; });
+    try {
+      final status = await _channel.invokeMapMethod<String, dynamic>(
+        'webDavSetEnabled',
+        {'enabled': enabled},
+      );
+      if (!mounted || status == null) return;
+      setState(() => _webDavEnabled = status['enabled'] == true);
+      unawaited(AppLogger.event(
+        enabled ? 'webdav.enabled' : 'webdav.disabled',
+        category: 'network',
+        component: 'host_webdav',
+      ));
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _webDavError = error.message ?? 'Could not update WebDAV settings.');
+    } on MissingPluginException {
+      if (mounted) setState(() => _webDavError = 'WebDAV controls are unavailable in this Host build.');
+    } finally {
+      if (mounted) setState(() => _webDavBusy = false);
+    }
+  }
+
+  Future<void> _copyWebDavUrl(String path) async {
+    await Clipboard.setData(ClipboardData(text: 'http://<HOST_ADDRESS>:8000$path'));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('WebDAV address template copied. Replace HOST_ADDRESS with the device address.'), behavior: SnackBarBehavior.floating),
+    );
+  }
+
   Future<void> _refreshMcpClients() async {
     setState(() { _mcpClientsBusy = true; _mcpClientsError = null; });
     try {
@@ -1540,6 +1590,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       unawaited(_refreshMcpClients());
       unawaited(_refreshMcpServerStatus());
     }
+    } else if (index == 7) {
+      unawaited(_refreshWebDavStatus());
   }
 
   void _selectService(int index) {
@@ -2203,6 +2255,63 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           const HostSetupSectionTitle(
             title: 'Files & Storage',
             subtitle: 'Manage file serving, media indexing and connected storage.',
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.folder_shared_outlined),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('WebDAV file access', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+                            const SizedBox(height: 3),
+                            Text('Read-only access for VLC, Kodi, desktop file managers and compatible apps.', style: Theme.of(context).textTheme.bodySmall),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Enable WebDAV'),
+                    subtitle: Text(_webDavEnabled ? 'Enabled · read-only' : 'Disabled by default'),
+                    value: _webDavEnabled,
+                    onChanged: _webDavBusy || !_statusLoaded || _status['apiRunning'] != true
+                        ? null
+                        : _setWebDavEnabled,
+                  ),
+                  if (_webDavBusy) const LinearProgressIndicator(),
+                  if (_webDavError != null) ...[
+                    const SizedBox(height: 6),
+                    Text(_webDavError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  ],
+                  const Divider(height: 20),
+                  Text('Internal storage', style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 4),
+                  SelectableText('http://<HOST_ADDRESS>:8000/dav/'),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => _copyWebDavUrl('/dav/'),
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: const Text('Copy address template'),
+                    ),
+                  ),
+                  Text('Approved USB/SD volumes use /dav-volumes/{volume_id}/. Retrieve volume IDs from the authenticated storage volumes API.', style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 8),
+                  Text('Network access remains limited to loopback and Tailscale. Ordinary LAN access is not enabled.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           GridView.count(
