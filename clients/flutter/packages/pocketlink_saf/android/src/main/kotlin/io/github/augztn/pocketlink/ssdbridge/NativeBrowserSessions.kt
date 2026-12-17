@@ -11,7 +11,7 @@ import java.util.Base64
  * in URLs or JavaScript-readable storage.
  */
 internal class NativeBrowserSessions(
-    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val nowMillis: () -> Long = MonotonicClock::nowMillis,
     private val random: SecureRandom = SecureRandom(),
     private val lifetimeMillis: Long = DEFAULT_LIFETIME_MILLIS,
     private val maxSessions: Int = DEFAULT_MAX_SESSIONS
