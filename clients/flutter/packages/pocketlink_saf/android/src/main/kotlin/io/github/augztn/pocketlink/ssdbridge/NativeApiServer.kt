@@ -89,6 +89,16 @@ internal class NativeApiServer(
             mimeFor = fileResponseOperations::mimeFor
         )
     }
+    private val webDavVolumeRoutes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        NativeWebDavVolumeRoutes(
+            isEnabled = { prefs.getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false) },
+            resolveRoot = { volume -> externalStorage.root(volume) },
+            fileResponse = { volume, relative, session ->
+                serveExternalFile(volume, relative, session)
+            },
+            mimeFor = fileResponseOperations::mimeFor
+        )
+    }
     private val internalOperations by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         InternalStorageOperations(
             root = { internalRoot },
@@ -763,6 +773,7 @@ internal class NativeApiServer(
                     .put("enabled", prefs.getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false))
                     .put("mode", "read_only")
                     .put("path", NativeWebDavRoutes.DAV_ROOT)
+                    .put("saf_volume_path", NativeWebDavVolumeRoutes.DAV_ROOT + "/{volume_id}/")
                     .put("access", "localhost_or_tailscale")
                     .put("supported_methods", JSONArray().put("OPTIONS").put("PROPFIND").put("GET").put("HEAD")))
                     .apply { addHeader("Cache-Control", "no-store") }
@@ -787,6 +798,7 @@ internal class NativeApiServer(
                     .apply { addHeader("Cache-Control", "no-store") }
             }
             webDavRoutes.serve(session)?.let { return it }
+            webDavVolumeRoutes.serve(session)?.let { return it }
             if (session.uri == "/v1/models" && session.method == Method.GET) {
                 return aiModelsResponse()
             }
