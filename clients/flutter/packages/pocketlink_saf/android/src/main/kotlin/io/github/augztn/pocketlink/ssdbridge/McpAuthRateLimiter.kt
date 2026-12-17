@@ -7,7 +7,7 @@ package io.github.augztn.pocketlink.ssdbridge
  * are never evicted to make room for a new peer.
  */
 internal class PeerAuthRateLimiter(
-    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val nowMillis: () -> Long = MonotonicClock::nowMillis,
     private val maxFailures: Int = DEFAULT_MAX_FAILURES,
     private val cooldownMillis: Long = DEFAULT_COOLDOWN_MILLIS,
     private val maxPeers: Int = DEFAULT_MAX_PEERS
