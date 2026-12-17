@@ -76,6 +76,25 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
+    fun directoryListingStopsAtTheConfiguredEntryLimit() {
+        val root = Files.createTempDirectory("pocketlink-webdav-large").toFile()
+        try {
+            repeat(NativeWebDavRoutes.MAX_DIRECTORY_ENTRIES + 1) { index ->
+                check(File(root, "entry-$index.txt").createNewFile())
+            }
+            val routes = routes(root, enabled = true)
+
+            val response = routes.serve(
+                session("/dav/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "1"))
+            )
+
+            assertEquals(413, response?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun parentTraversalIsRejected() {
         val root = Files.createTempDirectory("pocketlink-webdav").toFile()
         try {
