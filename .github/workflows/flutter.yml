@@ -41,10 +41,11 @@ on:
 permissions:
   contents: read
 
-# Keep only the newest validation for a branch/PR; stale runs waste hosted minutes.
+# Let an active validation finish. GitHub retains only the newest pending run
+# for this group, avoiding repeated cancellation of expensive Android/Linux jobs.
 concurrency:
   group: flutter-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   # Determine which validation lanes are relevant to this revision. Manual,
@@ -251,6 +252,7 @@ jobs:
         with:
           targets: aarch64-linux-android
       - name: Cache Android NDK
+        id: pac-ndk-cache
         uses: actions/cache@v6.1.0
         with:
           path: /usr/local/lib/android/sdk/ndk/27.3.13750724
@@ -279,6 +281,7 @@ jobs:
             echo "BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android=--target=aarch64-linux-android30 --sysroot=$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot -D__ANDROID_API__=30"
           } >> "$GITHUB_ENV"
       - name: Cache PAC Cargo dependencies
+        id: pac-cargo-cache
         uses: actions/cache@v6.1.0
         with:
           path: |
@@ -323,6 +326,14 @@ jobs:
         run: cargo test
       - name: Clippy
         run: cargo clippy --all-targets -- -D warnings
+      - name: Report PAC dependency cache status
+        if: always()
+        env:
+          NDK_CACHE_HIT: ${{ steps.pac-ndk-cache.outputs.cache-hit }}
+          CARGO_CACHE_HIT: ${{ steps.pac-cargo-cache.outputs.cache-hit }}
+        run: |
+          echo "PAC Android NDK cache: ${NDK_CACHE_HIT:-miss}"
+          echo "PAC Cargo/target cache: ${CARGO_CACHE_HIT:-miss}"
       - name: Android ARM64 compile check
         run: cargo ndk -t arm64-v8a -P 30 check
 
@@ -523,11 +534,13 @@ jobs:
           flutter-version: "3.50.1"
           cache: true
       - name: Cache Android NDK
+        id: android-ndk-cache
         uses: actions/cache@v6.1.0
         with:
           path: /usr/local/lib/android/sdk/ndk/27.3.13750724
           key: ${{ runner.os }}-android-ndk-27.3.13750724
       - name: Cache Android NDK and CMake required by Gradle plugins
+        id: android-toolchain-cache
         uses: actions/cache@v6.1.0
         with:
           path: |
@@ -554,6 +567,7 @@ jobs:
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
       - name: Cache Rust build and cargo-ndk
+        id: android-rust-cache
         uses: actions/cache@v6.1.0
         with:
           path: |
@@ -837,6 +851,7 @@ jobs:
           go-version: "1.27.4"
           cache: false
       - name: Cache cloudflared Go modules and build cache
+        id: cloudflared-go-cache
         uses: actions/cache@v6.1.0
         with:
           path: |
@@ -852,6 +867,21 @@ jobs:
             clients/flutter/packages/pocketlink_saf/android/src/main/jniLibs/x86_64/libcloudflared.so
             clients/flutter/packages/pocketlink_saf/android/src/main/assets/cloudflared/LICENSE
           key: ${{ runner.os }}-cloudflared-2026.11.2-go1.27.4-ndk27.3.13750724-arm64-x86_64-v3
+      - name: Report Android build cache status
+        if: always()
+        env:
+          NDK_CACHE_HIT: ${{ steps.android-ndk-cache.outputs.cache-hit }}
+          TOOLCHAIN_CACHE_HIT: ${{ steps.android-toolchain-cache.outputs.cache-hit }}
+          RUST_CACHE_HIT: ${{ steps.android-rust-cache.outputs.cache-hit }}
+          GO_CACHE_HIT: ${{ steps.cloudflared-go-cache.outputs.cache-hit }}
+          CLOUDFLARED_RUNTIME_CACHE_HIT: ${{ steps.cloudflared-runtime-cache.outputs.cache-hit }}
+        run: |
+          echo "Android NDK 27.3 cache: ${NDK_CACHE_HIT:-miss}"
+          echo "Android NDK/CMake plugin toolchain cache: ${TOOLCHAIN_CACHE_HIT:-miss}"
+          echo "PAC Rust/Cargo cache: ${RUST_CACHE_HIT:-miss}"
+          echo "Cloudflared Go modules/build cache: ${GO_CACHE_HIT:-miss}"
+          echo "Prebuilt Cloudflared Android runtime cache: ${CLOUDFLARED_RUNTIME_CACHE_HIT:-miss}"
+
       - name: Build official cloudflared Quick Tunnel runtimes for Android
         if: steps.cloudflared-runtime-cache.outputs.cache-hit != 'true'
         working-directory: ${{ github.workspace }}
