@@ -34,6 +34,12 @@ curl -u 'admin:<HOST_PASSWORD>' \
 
 Disable by sending `{"enabled":false}` to the same endpoint. The setting is persisted in the app's private preferences. Replace the example username with the configured Host username.
 
+## Host controls
+
+Open **Host → Modules → Files & Storage** to view the WebDAV status and enable or disable the service. The control is available only while the native Host API is running. Its state is stored in the same private `ssd-bridge` preferences used by the authenticated API endpoint, so the Host switch and API setting stay synchronized. WebDAV remains disabled on a fresh install.
+
+The Host screen displays a copyable address template. Replace `<HOST_ADDRESS>` with the device's loopback address for local testing or its Tailscale address for a private remote connection. The screen does not enable ordinary LAN access.
+
 ## Connect a client
 
 Use this WebDAV URL in a compatible client for internal shared storage:
