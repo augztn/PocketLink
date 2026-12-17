@@ -49,6 +49,16 @@ internal class McpGateway(
         require(tools.all { it.readOnly == (it.risk == Risk.READ_ONLY) }) {
             "Tool readOnly flag must agree with its risk classification"
         }
+        require(tools.all { tool ->
+            val expectedScope = when (tool.risk) {
+                Risk.READ_ONLY -> "read"
+                Risk.SENSITIVE -> "sensitive"
+                Risk.DESTRUCTIVE -> "destructive"
+            }
+            tool.requiredScope == expectedScope
+        }) {
+            "Tool required scope must match its risk classification"
+        }
         require(tools.all { it.risk == Risk.READ_ONLY } || approvals != null) {
             "Mutation tools require an approval coordinator"
         }
