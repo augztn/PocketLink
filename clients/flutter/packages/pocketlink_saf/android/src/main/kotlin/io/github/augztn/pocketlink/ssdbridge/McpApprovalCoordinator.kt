@@ -14,12 +14,12 @@ import java.util.UUID
  * The transport must authenticate the client before any grant is consumed.
  */
 internal class McpApprovalCoordinator(
-    private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val nowMillis: () -> Long = MonotonicClock::nowMillis,
     private val grantLifetimeMillis: Long = DEFAULT_GRANT_LIFETIME_MILLIS
 ) {
     internal data class Grant(
         val id: String,
-        val expiresAtMillis: Long
+        val expiresAtElapsedMillis: Long
     )
 
     private data class BoundGrant(
