@@ -41,8 +41,8 @@ on:
 permissions:
   contents: read
 
-# Let an active validation finish. GitHub retains only the newest pending run
-# for this group, avoiding repeated cancellation of expensive Android/Linux jobs.
+# Cancel obsolete in-progress validation when a newer push arrives. GitHub keeps
+# only the newest pending run for this group, prioritizing the latest revision.
 concurrency:
   group: flutter-ci-${{ github.ref }}
   cancel-in-progress: true
