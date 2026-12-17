@@ -1,0 +1,166 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import fi.iki.elonen.NanoHTTPD
+import java.io.File
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Read-only WebDAV view of PocketLink's existing internal shared-storage root.
+ *
+ * Authentication and peer filtering remain owned by NativeApiServer. This
+ * adapter deliberately exposes no write methods and resolves every path through
+ * InternalStorageAccess so canonical-path containment remains authoritative.
+ */
+internal class NativeWebDavRoutes(
+    private val isEnabled: () -> Boolean,
+    private val resolveInternal: (String) -> File?,
+    private val internalRoot: () -> File,
+    private val fileResponse: (File, NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
+    private val mimeFor: (String) -> String
+) {
+    fun serve(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response? {
+        if (session.uri != DAV_ROOT && !session.uri.startsWith("$DAV_ROOT/")) return null
+        if (!isEnabled()) return response(NanoHTTPD.Response.Status.NOT_FOUND, "WebDAV is disabled")
+
+        return when (session.method) {
+            NanoHTTPD.Method.OPTIONS -> options()
+            NanoHTTPD.Method.PROPFIND -> propfind(session)
+            NanoHTTPD.Method.GET, NanoHTTPD.Method.HEAD -> read(session)
+            else -> methodNotAllowed()
+        }
+    }
+
+    private fun options() = response(NanoHTTPD.Response.Status.OK, "").apply {
+        addHeader("DAV", "1")
+        addHeader("Allow", ALLOW)
+        addHeader("MS-Author-Via", "DAV")
+    }
+
+    private fun propfind(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val depth = session.headers["depth"]?.trim()?.lowercase(Locale.ROOT) ?: "1"
+        if (depth !in setOf("0", "1")) {
+            return response(NanoHTTPD.Response.Status.FORBIDDEN, "Only WebDAV Depth 0 and 1 are supported")
+        }
+        val relative = relativePath(session.uri) ?: return badRequest()
+        val target = resolveInternal(relative) ?: return notFound()
+        if (!target.exists() || !target.canRead()) return notFound()
+
+        val entries = mutableListOf(target)
+        if (depth == "1" && target.isDirectory) {
+            val children = target.listFiles() ?: return response(
+                NanoHTTPD.Response.Status.FORBIDDEN,
+                "Directory cannot be listed"
+            )
+            val root = internalRoot().canonicalFile
+            children.asSequence()
+                .filter { child ->
+                    val rel = relativeToRoot(root, child)
+                    rel != null && resolveInternal(rel) != null && child.canRead()
+                }
+                .sortedBy { it.name.lowercase(Locale.ROOT) }
+                .forEach(entries::add)
+        }
+
+        val body = buildString {
+            append("<?xml version=\"1.0\" encoding=\"utf-8\"?>")
+            append("<D:multistatus xmlns:D=\"DAV:\">")
+            entries.forEach { item ->
+                val itemRelative = relativeToRoot(internalRoot().canonicalFile, item) ?: return@forEach
+                append("<D:response><D:href>")
+                append(xmlEscape(href(itemRelative, item.isDirectory)))
+                append("</D:href><D:propstat><D:prop>")
+                append("<D:displayname>").append(xmlEscape(item.name.ifBlank { "PocketLink" })).append("</D:displayname>")
+                if (item.isDirectory) {
+                    append("<D:resourcetype><D:collection/></D:resourcetype>")
+                } else {
+                    append("<D:resourcetype/>")
+                    append("<D:getcontentlength>").append(item.length()).append("</D:getcontentlength>")
+                    append("<D:getcontenttype>").append(xmlEscape(mimeFor(item.name))).append("</D:getcontenttype>")
+                }
+                append("<D:getlastmodified>").append(httpDate(item.lastModified())).append("</D:getlastmodified>")
+                append("</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>")
+            }
+            append("</D:multistatus>")
+        }
+        return NanoHTTPD.newFixedLengthResponse(
+            NanoHTTPD.Response.Status.lookup(207) ?: NanoHTTPD.Response.Status.OK,
+            "application/xml; charset=utf-8",
+            body
+        ).apply {
+            addHeader("DAV", "1")
+            addHeader("Cache-Control", "no-store")
+        }
+    }
+
+    private fun read(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val relative = relativePath(session.uri) ?: return badRequest()
+        val target = resolveInternal(relative) ?: return notFound()
+        if (!target.exists() || !target.isFile || !target.canRead()) {
+            return if (target.isDirectory) methodNotAllowed() else notFound()
+        }
+        val response = fileResponse(target, session)
+        if (session.method == NanoHTTPD.Method.HEAD) response.setRequestMethod(NanoHTTPD.Method.HEAD)
+        response.addHeader("DAV", "1")
+        return response
+    }
+
+    private fun relativePath(uri: String): String? {
+        if (uri != DAV_ROOT && !uri.startsWith("$DAV_ROOT/")) return null
+        val raw = uri.removePrefix(DAV_ROOT).trimStart('/')
+        if (raw.isEmpty()) return ""
+        val segments = raw.split('/')
+        if (segments.any { it.isEmpty() || it == "." || it == ".." || it.contains('\\') }) return null
+        return segments.joinToString("/")
+    }
+
+    private fun relativeToRoot(root: File, item: File): String? {
+        val canonical = runCatching { item.canonicalFile }.getOrNull() ?: return null
+        val prefix = root.path + File.separator
+        if (!canonical.path.startsWith(prefix)) return if (canonical == root) "" else null
+        return canonical.path.removePrefix(prefix).replace(File.separatorChar, '/')
+    }
+
+    private fun href(relative: String, directory: Boolean): String {
+        val encoded = relative.split('/').filter { it.isNotEmpty() }
+            .joinToString("/") { URLEncoder.encode(it, Charsets.UTF_8.name()).replace("+", "%20") }
+        return buildString {
+            append(DAV_ROOT).append('/')
+            append(encoded)
+            if (directory && !endsWith("/")) append('/')
+        }
+    }
+
+    private fun httpDate(timestamp: Long): String =
+        SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("GMT")
+        }.format(Date(timestamp))
+
+    private fun xmlEscape(value: String): String = value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&apos;")
+
+    private fun badRequest() = response(NanoHTTPD.Response.Status.BAD_REQUEST, "Invalid WebDAV path")
+    private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "File or directory not found")
+    private fun methodNotAllowed() = response(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "WebDAV is read-only")
+        .apply { addHeader("Allow", ALLOW) }
+
+    private fun response(status: NanoHTTPD.Response.Status, message: String) =
+        NanoHTTPD.newFixedLengthResponse(status, "text/plain; charset=utf-8", message)
+            .apply {
+                addHeader("DAV", "1")
+                addHeader("X-Content-Type-Options", "nosniff")
+            }
+
+    companion object {
+        const val DAV_ROOT = "/dav"
+        const val ENABLED_PREFERENCE = "webdav_enabled"
+        private const val ALLOW = "OPTIONS, PROPFIND, GET, HEAD"
+    }
+}
