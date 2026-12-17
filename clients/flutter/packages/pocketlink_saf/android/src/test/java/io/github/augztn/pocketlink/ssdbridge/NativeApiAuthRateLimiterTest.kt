@@ -103,6 +103,26 @@ class NativeApiAuthRateLimiterTest {
     }
 
     @Test
+    fun successfulAuthenticationReleasesOnlyItsOwnConcurrentReservation() {
+        val limiter = PeerAuthRateLimiter(maxFailures = 2)
+
+        assertTrue(limiter.tryBeginAttempt("peer"))
+        assertTrue(limiter.tryBeginAttempt("peer"))
+
+        // One of the two password checks succeeds. The other is still running.
+        limiter.recordSuccess("peer")
+
+        assertTrue(limiter.tryBeginAttempt("peer"))
+        assertFalse(limiter.tryBeginAttempt("peer"))
+
+        // Both remaining reservations can still report their outcomes.
+        limiter.recordFailure("peer")
+        assertTrue(limiter.tryBeginAttempt("peer"))
+        limiter.recordFailure("peer")
+        assertTrue(limiter.isBlocked("peer"))
+    }
+
+    @Test
     fun capacitySaturationDoesNotEvictAnActiveLockout() {
         val limiter = PeerAuthRateLimiter(maxFailures = 1, cooldownMillis = 10_000, maxPeers = 2)
 
