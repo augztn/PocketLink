@@ -22,7 +22,7 @@ class NativeWebDavVolumeRoutesTest {
 
             assertEquals(207, response.status.requestStatus)
             assertTrue(body.contains("A&amp;B.flac"))
-            assertTrue(body.contains("/dav-volumes/usb1/A&amp;B.flac"))
+            assertTrue(body.contains("/dav-volumes/usb1/A%26B.flac"))
             assertTrue(body.contains("<D:getcontentlength>3</D:getcontentlength>"))
         } finally {
             root.deleteRecursively()
