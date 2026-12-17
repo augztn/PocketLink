@@ -137,7 +137,7 @@ The native Host API uses a configurable Basic-auth username and the Host passwor
 - The endpoint requires a paired identity with the `read` scope and rejects untrusted browser origins.
 - Cleartext requests are restricted to loopback and Tailscale peers. Ordinary LAN peers are blocked by the native network policy.
 - Request bodies are limited to 256 KiB. Invalid credentials are rate-limited per peer.
-- Tool risk is classified as READ_ONLY, SENSITIVE or DESTRUCTIVE. Sensitive actions require a one-use approval bound to the client, tool and exact arguments; destructive actions also require fresh device confirmation. Pending approval and device-confirmation grants share a 256-entry in-memory cap; when full, new grants are refused until an existing grant is consumed, revoked or expires.
+- Tool risk is classified as READ_ONLY, SENSITIVE or DESTRUCTIVE. Sensitive actions require a one-use approval bound to the client, tool and exact arguments; destructive actions also require fresh device confirmation. Pending approval and device-confirmation grants share a 256-entry in-memory cap; when full, new grants are refused until an existing grant is consumed, revoked or expires. Grant expiry uses a monotonic process clock, so wall-clock corrections cannot extend or prematurely expire an in-memory approval. Grants are process-local and discarded when the Host process exits.
 - Audit records contain tool name, risk class, authentication state and outcome only. They do not contain bearer tokens, tool arguments, file paths or peer addresses.
 - The Flutter in-process bridge remains read-only. It is separate from the authenticated HTTP endpoint.
 
