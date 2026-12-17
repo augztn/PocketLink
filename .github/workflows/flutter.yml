@@ -45,7 +45,7 @@ permissions:
 # for this group, avoiding repeated cancellation of expensive Android/Linux jobs.
 concurrency:
   group: flutter-ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   # Determine which validation lanes are relevant to this revision. Manual,
