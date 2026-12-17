@@ -55,6 +55,12 @@ internal class NativeWebDavRoutes(
                 NanoHTTPD.Response.Status.FORBIDDEN,
                 "Directory cannot be listed"
             )
+            if (children.size > MAX_DIRECTORY_ENTRIES) {
+                return response(
+                    NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE,
+                    "Directory contains too many entries for one WebDAV listing"
+                )
+            }
             val root = internalRoot().canonicalFile
             children.asSequence()
                 .filter { child ->
@@ -62,7 +68,7 @@ internal class NativeWebDavRoutes(
                     rel != null && resolveInternal(rel) != null && child.canRead()
                 }
                 .sortedBy { it.name.lowercase(Locale.ROOT) }
-                .forEach(entries::add)
+                .forEach { entries.add(it) }
         }
 
         val body = buildString {
@@ -162,5 +168,6 @@ internal class NativeWebDavRoutes(
         const val DAV_ROOT = "/dav"
         const val ENABLED_PREFERENCE = "webdav_enabled"
         private const val ALLOW = "OPTIONS, PROPFIND, GET, HEAD"
+        private const val MAX_DIRECTORY_ENTRIES = 2_000
     }
 }
