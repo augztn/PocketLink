@@ -132,7 +132,7 @@ internal class NativeWebDavVolumeRoutes(
         }
         if (pathParts.any {
                 it.isEmpty() || it == "." || it == ".." ||
-                    it.contains('/') || it.contains('\\') || it.any(Char::isISOControl)
+                    it.contains('/') || it.contains('\\') || it.any { character -> Character.isISOControl(character) }
             }) return null
         return Location(volume, pathParts.joinToString("/"))
     }
