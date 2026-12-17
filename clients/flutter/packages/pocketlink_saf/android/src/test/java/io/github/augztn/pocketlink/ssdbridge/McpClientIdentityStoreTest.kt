@@ -72,6 +72,29 @@ class McpClientIdentityStoreTest {
         }
     }
 
+    @Test fun pairedClientRegistryIsBoundedWithoutEvictingExistingClients() {
+        val (store, _) = store()
+        val paired = (0 until McpClientIdentityStore.MAX_PAIRED_CLIENTS).map { index ->
+            store.pair("client-$index", setOf("read"), true)
+                ?: error("Pairing $index unexpectedly failed")
+        }
+
+        assertEquals(McpClientIdentityStore.MAX_PAIRED_CLIENTS, store.listClients().size)
+        assertNull(store.pair("overflow", setOf("read"), true))
+        assertEquals(paired.first().client, store.authenticate(paired.first().bearerToken))
+        assertEquals(
+            paired.map { it.client.id }.toSet(),
+            store.listClients().map { it.id }.toSet()
+        )
+
+        assertTrue(store.revoke(paired.first().client.id))
+        val replacement = store.pair("replacement", setOf("read"), true)
+        assertNotNull(replacement)
+        assertEquals(McpClientIdentityStore.MAX_PAIRED_CLIENTS, store.listClients().size)
+        assertNull(store.authenticate(paired.first().bearerToken))
+        assertEquals(replacement!!.client, store.authenticate(replacement.bearerToken))
+    }
+
     @Test fun persistsClientScopesAndIdentity() {
         val persistence = MemoryPersistence()
         val first = McpClientIdentityStore(persistence)
