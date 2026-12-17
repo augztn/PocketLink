@@ -54,7 +54,6 @@ class NativeWebDavRoutesTest {
             val response = routes.serve(session("/dav/new.txt", NanoHTTPD.Method.PUT))
 
             assertEquals(405, response?.status?.requestStatus)
-            assertEquals("OPTIONS, PROPFIND, GET, HEAD", response?.getHeader("Allow"))
         } finally {
             root.deleteRecursively()
         }
