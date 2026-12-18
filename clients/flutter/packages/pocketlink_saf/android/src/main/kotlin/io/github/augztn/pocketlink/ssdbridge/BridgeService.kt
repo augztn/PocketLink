@@ -407,7 +407,7 @@ class BridgeService : Service() {
                 "port" to NativeApiServer.WEBDAV_PORT,
                 "path" to NativeWebDavRoutes.DAV_ROOT,
                 "mode" to "read_only",
-                "access" to "private_lan_only"
+                "access" to "localhost_or_tailscale"
             )
         }
 
@@ -429,7 +429,7 @@ class BridgeService : Service() {
                 "running" to (activeApiServer?.isDlnaServerRunning() == true),
                 "port" to DlnaHttpServer.DEFAULT_PORT,
                 "discoveryPort" to 1900,
-                "access" to "private_lan_only"
+                "access" to "localhost_or_tailscale"
             )
         }
 
