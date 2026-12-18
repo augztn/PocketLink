@@ -37,6 +37,8 @@ Caches accelerate dependency and toolchain preparation; they do not replace comp
 
 The workflow retains Android 11 (API 30) emulator validation, Android APK packaging, PAC Android ABI compilation, Flutter tests, and Linux x86_64 AppImage packaging. Cache or concurrency changes must not remove or weaken these checks.
 
+The Android emulator job explicitly enables access to the hosted runner's /dev/kvm device before launching the API 30 emulator. The emulator must use hardware acceleration rather than the TCG software CPU fallback; this keeps the Android 11 instrumentation lane practical and avoids treating an emulator boot failure as an application-test failure. The workflow verifies that the KVM device exists and is readable and writable before starting the emulator.
+
 ## Inspecting a slow run
 
 1. Open the repository's **Actions** tab and select the **Flutter CI** run.

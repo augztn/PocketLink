@@ -1000,12 +1000,17 @@ jobs:
         run: python3 tool/configure_android_launcher_icons.py
       - name: Run native Android unit tests
         run: cd android && ./gradlew :pocketlink_saf:testDebugUnitTest
+      - name: Enable KVM access for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -c /dev/kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+          ls -l /dev/kvm
       - name: Run Android 11 native HTTP instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # GitHub's Linux hosted VM disables KVM; the current emulator requires
-          # explicit opt-in before it will use the TCG software CPU backend.
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 30
           target: google_apis
