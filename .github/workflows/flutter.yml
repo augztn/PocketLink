@@ -49,8 +49,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Determine which validation lanes are relevant to this revision. Manual,
-  # scheduled and release runs deliberately execute the complete CI matrix.
+  # Determine which validation lanes are relevant to this revision. The detector
+  # fetches only its comparison commit; manual, scheduled and release runs execute
+  # the complete CI matrix, and missing comparison history safely enables all lanes.
   changes:
     name: Detect changed project areas
     runs-on: ubuntu-26.04
