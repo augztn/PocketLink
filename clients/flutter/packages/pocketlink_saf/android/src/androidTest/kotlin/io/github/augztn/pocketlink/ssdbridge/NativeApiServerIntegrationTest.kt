@@ -22,6 +22,68 @@ import android.util.Base64
 @RunWith(AndroidJUnit4::class)
 class NativeApiServerIntegrationTest {
     @Test
+    fun readOnlyShareLinkStreamsAndCanBeRevokedWithoutHostCredentials() {
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val context = object : ContextWrapper(appContext) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                appContext.getSharedPreferences("share-integration-test-$name", mode)
+        }
+        val credentials = ServerCredentials(context)
+        val password = "share-integration-test-password"
+        credentials.setPassword(password)
+        val root = File(appContext.cacheDir, "share-root-${UUID.randomUUID()}").apply {
+            check(mkdirs())
+        }
+        val media = File(root, "Music/shared-track.txt").apply {
+            parentFile?.mkdirs()
+            writeText("PocketLink shared media")
+        }
+        val server = NativeApiServer(context, credentials, 0, "0.0.0.0", root)
+        val authorization = "Basic " + Base64.encodeToString(
+            "${credentials.username()}:$password".toByteArray(Charsets.UTF_8),
+            Base64.NO_WRAP
+        )
+
+        server.start(30_000, false)
+        try {
+            val port = server.listeningPort
+            val body = """{"path":"Music/shared-track.txt","expires_in_seconds":3600}"""
+                .toByteArray(Charsets.UTF_8)
+            val created = request(
+                port, "/api/media/shares", authorization,
+                method = "POST", body = body, contentType = "application/json"
+            )
+            assertEquals(200, created.first)
+            val createdJson = org.json.JSONObject(created.second)
+            val token = createdJson.getString("token")
+            val shareId = createdJson.getString("id")
+            assertTrue(token.matches(Regex("[A-Za-z0-9_-]{43}")))
+
+            val publicRead = request(port, "/share/$token")
+            assertEquals("Share URL should not require the Host password", 200, publicRead.first)
+            assertEquals("PocketLink shared media", publicRead.second)
+
+            val listing = request(port, "/api/media/shares", authorization)
+            assertEquals(200, listing.first)
+            assertTrue(listing.second.contains(shareId))
+            assertTrue("Share listing must not disclose bearer tokens", !listing.second.contains(token))
+
+            val revoked = request(
+                port, "/api/media/shares?id=$shareId", authorization, method = "DELETE"
+            )
+            assertEquals(200, revoked.first)
+            assertTrue(revoked.second.contains("\"revoked\":true"))
+
+            val afterRevoke = request(port, "/share/$token")
+            assertEquals(404, afterRevoke.first)
+        } finally {
+            server.stop()
+            root.deleteRecursively()
+            media.delete()
+        }
+    }
+
+    @Test
     fun healthIsReachableAndApiRequiresValidCredentials() {
         val appContext = ApplicationProvider.getApplicationContext<Context>()
         // Keep test credentials isolated from the app's real saved server password.
