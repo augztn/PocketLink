@@ -59,11 +59,55 @@ if [[ "$healthy" != true ]]; then
   exit 1
 fi
 
+test_results_dir="$PWD/build/pocketlink_saf/outputs/androidTest-results/connected/debug"
+
+print_instrumentation_failures() {
+  python3 - "$test_results_dir" <<'PY'
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+
+root = Path(sys.argv[1])
+reports = sorted(root.rglob("TEST-*.xml")) if root.exists() else []
+if not reports:
+    print(f"No JUnit XML reports found under {root}")
+    raise SystemExit(0)
+
+for report in reports:
+    try:
+        suite = ET.parse(report).getroot()
+    except ET.ParseError as error:
+        print(f"Could not parse {report}: {error}")
+        continue
+    print(f"\nJUnit report: {report}")
+    print(
+        "Tests: "
+        f"{suite.attrib.get('tests', '?')}, "
+        f"failures: {suite.attrib.get('failures', '0')}, "
+        f"errors: {suite.attrib.get('errors', '0')}, "
+        f"skipped: {suite.attrib.get('skipped', '0')}"
+    )
+    for case in suite.iter("testcase"):
+        for failure in (*case.findall("failure"), *case.findall("error")):
+            print(
+                f"FAILED: {case.attrib.get('classname', '')}."
+                f"{case.attrib.get('name', '')}"
+            )
+            print(f"Type: {failure.attrib.get('type', 'unknown')}")
+            print(f"Message: {failure.attrib.get('message', '')}")
+            if failure.text:
+                print(failure.text.rstrip())
+PY
+}
+
 cd android
 if ! ./gradlew --max-workers=2 -Ppocketlink.testAbi=x86_64 \
   :pocketlink_saf:connectedDebugAndroidTest --info \
   > "$diagnostic_dir/gradle-instrumentation.log" 2>&1; then
   tail -n 160 "$diagnostic_dir/gradle-instrumentation.log"
+  print_instrumentation_failures
   capture_device "emulator-logcat.txt" logcat -d -t 3000
+  echo "Recent Android logcat output:"
+  tail -n 160 "$diagnostic_dir/emulator-logcat.txt" || true
   exit 1
 fi
