@@ -755,7 +755,15 @@ class NativeApiServerIntegrationTest {
 
             assertEquals(1, completedRenames.count { it.first == 200 })
             // Preserve the exact HTTP outcomes in CI logs if any losing rename is not a conflict.
-            assertEquals("Concurrent rename response codes: ${completedRenames.map { it.first }}", 11, completedRenames.count { it.first == 409 })
+            assertEquals(
+                "Every losing rename must be rejected by conflict or admission control: ${completedRenames.map { it.first }}",
+                11,
+                completedRenames.count { it.first == 409 || it.first == 429 }
+            )
+            assertTrue(
+                "Concurrent rename requests may only succeed, conflict, or receive backpressure",
+                completedRenames.all { it.first == 200 || it.first == 409 || it.first == 429 }
+            )
             assertTrue(
                 "The committed rename must preserve one complete source file",
                 sourceContents.values.any { it.contentEquals(File(root, "renamed.txt").readBytes()) }

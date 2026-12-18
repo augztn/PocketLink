@@ -50,8 +50,12 @@ internal fun hasIndexedDescendants(indexedPaths: Set<String>, parentPath: String
 internal class MediaIndexScanner(
     context: Context,
     private val internalRoot: () -> File,
-    private val externalRoots: () -> List<Pair<String, DocumentFile>>
+    private val externalRoots: () -> List<Pair<String, DocumentFile>>,
+    private val maxDirectoriesPerBatch: Int = MAX_DIRECTORIES_PER_BATCH
 ) {
+    init {
+        require(maxDirectoriesPerBatch > 0) { "Directory batch size must be positive" }
+    }
     private val appContext = context.applicationContext
     private val database = MediaIndexDatabase(appContext)
     private val reportPrefs = context.applicationContext.getSharedPreferences("media-index-report", Context.MODE_PRIVATE)
@@ -772,7 +776,7 @@ internal class MediaIndexScanner(
         while (true) {
             ensureScanActive()
             ensureVolumeConnected(volume)
-            val pendingBatch = database.pendingBatch(volume, scanId, MAX_DIRECTORIES_PER_BATCH)
+            val pendingBatch = database.pendingBatch(volume, scanId, maxDirectoriesPerBatch)
             if (pendingBatch.isEmpty()) break
             val consumedIds = pendingBatch.map { it.id }
             val pendingPaths = mutableListOf<String>()

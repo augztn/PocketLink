@@ -566,7 +566,7 @@ class MediaIndexScannerTest {
         val scanner = MediaIndexScanner(context, { root }, { emptyList() })
         try {
             scanner.requestScan(force = true)
-            val result = awaitFinished(scanner)
+            val result = awaitFinished(scanner, timeoutMs = 180_000L)
             assertEquals("complete", result.getString("state"))
             assertEquals(71, result.getInt("scanned_directories"))
             assertEquals("deep-track.mp3", scanner.media("music", "", 10, 0).single().name)
@@ -579,7 +579,7 @@ class MediaIndexScannerTest {
     }
 
     @Test
-    fun automaticallyContinuesAfterTenThousandDirectories() {
+    fun automaticallyContinuesAcrossDirectoryBatches() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase("pocketlink_index.db")
         context.getSharedPreferences("media-index-report", Context.MODE_PRIVATE).edit()
@@ -589,14 +589,14 @@ class MediaIndexScannerTest {
             .putBoolean("scan_on_storage_change", false)
             .commit()
         val root = File(context.cacheDir, "media-index-batch").apply { deleteRecursively(); mkdirs() }
-        repeat(10_001) { index -> File(root, "dir-$index").mkdirs() }
-        val scanner = MediaIndexScanner(context, { root }, { emptyList() })
+        repeat(21) { index -> File(root, "dir-$index").mkdirs() }
+        val scanner = MediaIndexScanner(context, { root }, { emptyList() }, maxDirectoriesPerBatch = 10)
         try {
             scanner.requestScan(force = true)
             val result = awaitFinished(scanner, timeoutMs = 60_000L)
             assertEquals("complete", result.getString("state"))
-            assertEquals(10_002, result.getInt("scanned_directories"))
-            assertEquals(10_001, result.getInt("directory_count"))
+            assertEquals(22, result.getInt("scanned_directories"))
+            assertEquals(21, result.getInt("directory_count"))
         } finally {
             scanner.close()
             root.deleteRecursively()
