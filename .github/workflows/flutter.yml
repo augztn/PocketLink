@@ -21,7 +21,9 @@ on:
       - "server/app/**"
       - "server/requirements-saf.txt"
       - "cloudflare/worker/package.json"
-      - "cloudflare/worker/src/index.js"
+      - "cloudflare/worker/src/**"
+      - "cloudflare/worker/test/**"
+      - "cloudflare/worker/wrangler.toml"
       - "docs/LICENSING.md"
       - "LICENSE"
       - "README.md"
@@ -34,7 +36,9 @@ on:
       - "server/app/**"
       - "server/requirements-saf.txt"
       - "cloudflare/worker/package.json"
-      - "cloudflare/worker/src/index.js"
+      - "cloudflare/worker/src/**"
+      - "cloudflare/worker/test/**"
+      - "cloudflare/worker/wrangler.toml"
       - "docs/LICENSING.md"
       - "LICENSE"
       - "README.md"
@@ -67,6 +71,7 @@ jobs:
       legal: ${{ steps.filter.outputs.legal }}
       android_instrumentation: ${{ steps.filter.outputs.android_instrumentation }}
       android_apk: ${{ steps.filter.outputs.android_apk }}
+      worker: ${{ steps.filter.outputs.worker }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -118,6 +123,7 @@ jobs:
             echo "legal=true" >> "$GITHUB_OUTPUT"
             echo "android_instrumentation=true" >> "$GITHUB_OUTPUT"
             echo "android_apk=true" >> "$GITHUB_OUTPUT"
+            echo "worker=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -138,6 +144,12 @@ jobs:
           android_apk = flutter or pac
           server = any(
               path.startswith("server/app/") or path == "server/requirements-saf.txt"
+              for path in paths
+          )
+          worker = any(
+              path.startswith("cloudflare/worker/src/")
+              or path.startswith("cloudflare/worker/test/")
+              or path in {"cloudflare/worker/package.json", "cloudflare/worker/wrangler.toml"}
               for path in paths
           )
           legal_metadata = {
@@ -175,6 +187,7 @@ jobs:
                   "legal": legal,
                   "android_instrumentation": android_instrumentation,
                   "android_apk": android_apk,
+                  "worker": worker,
               }.items():
                   output.write(f"{key}={str(value).lower()}\n")
           print(f"Changed paths: {len(paths)}")
@@ -274,6 +287,27 @@ jobs:
           if match is None or tuple(map(int, match.groups())) < (0, 29, 0):
               raise SystemExit(f"HTTPX 0.29.0 or newer is required; found {httpx.__version__}")
           PY
+
+  cloudflare-worker-tests:
+    needs: changes
+    if: needs.changes.outputs.worker == 'true'
+    name: Cloudflare Worker Tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: cloudflare/worker
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - name: Run relay unit tests
+        run: npm test
+      - name: Validate Wrangler bundle and configuration without deploying
+        run: npx --yes wrangler@4.50.0 deploy --dry-run --outdir "$RUNNER_TEMP/pocketlink-worker-dry-run"
 
   pac-rust-tests:
     needs: changes
@@ -1411,6 +1445,7 @@ jobs:
       - refresh-pub-dependencies
       - server-dependencies
       - pac-rust-tests
+      - cloudflare-worker-tests
       - analyze
       - test
       - linux-appimage
@@ -1427,6 +1462,7 @@ jobs:
           DEPENDENCIES: ${{ needs.refresh-pub-dependencies.result }}
           SERVER: ${{ needs.server-dependencies.result }}
           PAC: ${{ needs.pac-rust-tests.result }}
+          WORKER: ${{ needs.cloudflare-worker-tests.result }}
           ANALYZE: ${{ needs.analyze.result }}
           TESTS: ${{ needs.test.result }}
           LINUX: ${{ needs.linux-appimage.result }}
@@ -1444,6 +1480,7 @@ jobs:
             printf '| Flutter dependency refresh | %s |\n' "$DEPENDENCIES"
             printf '| Server dependencies | %s |\n' "$SERVER"
             printf '| PAC Rust checks | %s |\n' "$PAC"
+            printf '| Cloudflare Worker tests | %s |\n' "$WORKER"
             printf '| Flutter analysis | %s |\n' "$ANALYZE"
             printf '| Flutter tests | %s |\n' "$TESTS"
             printf '| Linux AppImage | %s |\n' "$LINUX"
@@ -1453,7 +1490,7 @@ jobs:
             echo "_Skipped means the change detector determined that the validation lane was not relevant to this run._"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          for result in "$CHANGES" "$LICENSE" "$DEPENDENCIES" "$SERVER" "$PAC" "$ANALYZE" "$TESTS" "$LINUX" "$ANDROID" "$ANDROID_INSTRUMENTATION"; do
+          for result in "$CHANGES" "$LICENSE" "$DEPENDENCIES" "$SERVER" "$PAC" "$WORKER" "$ANALYZE" "$TESTS" "$LINUX" "$ANDROID" "$ANDROID_INSTRUMENTATION"; do
             if [[ "$result" == "failure" || "$result" == "cancelled" ]]; then
               exit 1
             fi
