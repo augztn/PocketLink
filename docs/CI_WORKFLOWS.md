@@ -4,7 +4,7 @@ PocketLink's GitHub Actions workflow is defined in `.github/workflows/flutter.ym
 
 ## What runs
 
-The workflow detects changed project areas and runs only the relevant validation lanes for ordinary pushes and pull requests:
+The workflow detects changed project areas and runs only the relevant validation lanes for ordinary pushes and pull requests. The detector uses a shallow checkout and fetches only the exact base commit needed for the comparison; if that commit is unavailable (for example, after a force-push), it safely falls back to the complete validation matrix:
 
 - Flutter changes: Dart formatting checks, Flutter analysis, three Flutter test shards, Android native unit tests and APK packaging on Ubuntu, Android 11 (API 30) instrumentation on macOS Intel, and the Linux AppImage build.
 - PAC changes: Rust formatting, tests, Clippy, and the Android ARM64 compile check. The Android build lane also compiles PAC for its supported Android ABIs.
