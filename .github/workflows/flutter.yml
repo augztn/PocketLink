@@ -1118,7 +1118,7 @@ jobs:
         if: always()
         env:
           SDK_CACHE_HIT: ${{ steps.android-instrumentation-sdk-cache.outputs.cache-hit }}
-        run: echo "Android instrumentation SDK/emulator cache: ${SDK_CACHE_HIT:-miss}"
+        run: echo "Android instrumentation SDK/emulator cache = ${SDK_CACHE_HIT:-miss}"
       - name: Install GNU coreutils for portable emulator preflight timeouts
         run: |
           brew install coreutils
