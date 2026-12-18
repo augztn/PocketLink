@@ -1014,8 +1014,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
-  Future<void> _copyWebDavUrl(String path) async {
-    await Clipboard.setData(ClipboardData(text: 'http://<HOST_ADDRESS>:8000$path'));
+  Future<void> _copyWebDavUrl(String path, {int port = 8081}) async {
+    await Clipboard.setData(ClipboardData(text: 'http://<HOST_ADDRESS>:$port$path'));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('WebDAV address template copied. Replace HOST_ADDRESS with the device address.'), behavior: SnackBarBehavior.floating),
@@ -2432,20 +2432,32 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   const Divider(height: 20),
-                  Text('Internal storage', style: Theme.of(context).textTheme.labelLarge),
+                  Text('Private WebDAV listener · port 8081', style: Theme.of(context).textTheme.labelLarge),
                   const SizedBox(height: 4),
-                  SelectableText('http://<HOST_ADDRESS>:8000/dav/'),
+                  SelectableText('http://<HOST_ADDRESS>:8081/dav/'),
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       onPressed: () => _copyWebDavUrl('/dav/'),
                       icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: const Text('Copy address template'),
+                      label: const Text('Copy private address'),
                     ),
                   ),
-                  Text('Approved USB/SD volumes use /dav-volumes/{volume_id}/. Retrieve volume IDs from the authenticated storage volumes API.', style: Theme.of(context).textTheme.bodySmall),
                   const SizedBox(height: 8),
-                  Text('Network access remains limited to loopback and Tailscale. Ordinary LAN access is not enabled.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  Text('Compatibility endpoint · port 8000', style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 4),
+                  SelectableText('http://<HOST_ADDRESS>:8000/dav/'),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => _copyWebDavUrl('/dav/', port: 8000),
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: const Text('Copy compatibility address'),
+                    ),
+                  ),
+                  Text('Approved USB/SD volumes use /dav-volumes/{volume_id}/ on either listener. Retrieve volume IDs from the authenticated storage volumes API.', style: Theme.of(context).textTheme.bodySmall),
+                  const SizedBox(height: 8),
+                  Text('Both cleartext listeners are limited to localhost and Tailscale. Ordinary Wi-Fi/LAN access is not enabled.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ],
               ),
             ),
