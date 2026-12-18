@@ -198,3 +198,15 @@ Authenticated Host endpoints:
 | DELETE | \`/api/media/shares?id=<SHARE_ID>\` | Revoke a share. |
 
 Creation returns \`id\`, the one-time \`token\`, \`url_path\` (\`/share/<TOKEN>\`), and epoch-millisecond creation/expiry values. Only the token's SHA-256 hash is persisted. The unauthenticated resource endpoint accepts GET and HEAD at \`/share/<TOKEN>\`; it supports the existing byte-range response path and is read-only. The listener's loopback/Tailscale peer filter still applies. Public access therefore requires a configured local tunnel to the loopback listener; this endpoint does not open the native API to arbitrary peers. Current scope is individual files, not directory shares.
+
+## Controlled media share links
+
+Authenticated Host endpoints:
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| POST | `/api/media/shares` | Create a read-only file share. JSON: `path`, optional `volume`, and `expires_in_seconds` (60–2,592,000). |
+| GET | `/api/media/shares` | List active share metadata; bearer tokens are never returned. |
+| DELETE | `/api/media/shares?id=<SHARE_ID>` | Revoke a share. |
+
+Creation returns `id`, the one-time `token`, `url_path` (`/share/<TOKEN>`), and epoch-millisecond creation/expiry values. Only the token's SHA-256 hash is persisted. The unauthenticated resource endpoint accepts GET and HEAD at `/share/<TOKEN>`; it supports the existing byte-range response path and is read-only. The listener's loopback/Tailscale peer filter still applies. Public access therefore requires a configured local tunnel to the loopback listener; this endpoint does not open the native API to arbitrary peers. Current scope is individual files, not directory shares.
