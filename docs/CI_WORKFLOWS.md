@@ -13,9 +13,7 @@ The workflow detects changed project areas and runs only the validation lanes th
 - API/MCP and other non-licensing documentation edits do not start build jobs; no code changed, and the workflow currently has no documentation-specific test lane.
 - Cloudflare Worker source, tests, package manifest, and Wrangler configuration run the isolated Node relay tests and a Wrangler dry-run bundle/configuration validation. Worker license metadata changes also run the licensing check; unrelated Worker documentation does not start CI.
 
-Workflow configuration edits, manual runs, scheduled runs, version-tag runs, and unavailable comparison history intentionally enable the complete validation matrix.
-
-Workflow edits, manual runs, scheduled runs, and version-tag runs intentionally enable the full validation matrix. The Linux AppImage job remains part of normal push and pull-request validation; it is not limited to releases or manual runs.
+Workflow configuration edits, manual runs, scheduled runs, version-tag runs, and unavailable comparison history intentionally enable the complete validation matrix. The Linux AppImage job remains part of normal push and pull-request validation; it is not limited to releases or manual runs.
 
 ## Run concurrency
 
@@ -28,7 +26,7 @@ This improves feedback time during frequent pushes, but it can discard partially
 The workflow reuses caches where practical:
 
 - Flutter SDK and Pub package cache through `subosito/flutter-action`.
-- Gradle dependencies through `gradle/actions/setup-gradle`.
+- Gradle dependencies through `gradle/actions/setup-gradle`; the Android 11 instrumentation job can write its cache only on pushes to `testing-ground`, while pull requests and other refs remain read-only.
 - Android NDK and CMake toolchain directories through `actions/cache`.
 - Rust Cargo registry, Git dependencies, `cargo-ndk`, and PAC build output.
 - Cloudflared Go modules/build cache and prebuilt Android runtime libraries.
