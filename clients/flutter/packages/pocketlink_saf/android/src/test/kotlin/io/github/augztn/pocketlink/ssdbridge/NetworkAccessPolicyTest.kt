@@ -42,6 +42,16 @@ class NetworkAccessPolicyTest {
         assertTrue(addresses.all { NetworkAccessPolicy.allowsCleartextPeer(it) })
     }
 
+    @Test fun webDavCleartextPolicyRejectsOrdinaryLanPeers() {
+        // The dedicated WebDAV listener must not send reusable Host credentials over plain Wi-Fi.
+        assertTrue(NetworkAccessPolicy.allowsCleartextPeer("127.0.0.1"))
+        assertTrue(NetworkAccessPolicy.allowsCleartextPeer("100.64.0.10"))
+        assertTrue(NetworkAccessPolicy.allowsCleartextPeer("fd7a:115c:a1e0::10"))
+        assertFalse(NetworkAccessPolicy.allowsCleartextPeer("192.168.1.10"))
+        assertFalse(NetworkAccessPolicy.allowsCleartextPeer("10.0.0.5"))
+        assertFalse(NetworkAccessPolicy.allowsCleartextPeer("172.20.0.4"))
+    }
+
     @Test fun rejectsLanPublicAndMalformedPeers() {
         assertFalse(NetworkAccessPolicy.allowsCleartextPeer("192.168.1.10"))
         assertFalse(NetworkAccessPolicy.allowsCleartextPeer("10.0.0.5"))
