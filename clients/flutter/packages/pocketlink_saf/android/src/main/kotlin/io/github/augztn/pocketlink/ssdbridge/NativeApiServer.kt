@@ -24,8 +24,9 @@ import java.util.concurrent.atomic.AtomicReference
  * Native replacement for the Termux FastAPI file/storage routes.
  * The listener is bound to all interfaces for Tailscale reachability, while
  * NetworkAccessPolicy rejects cleartext peers outside loopback/Tailscale.
- * The browser shell and health probe are public; all API and file routes require
- * HTTP Basic authentication through the configured password verifier.
+ * The browser shell and health probe are public. Authenticated API/file routes
+ * use the configured password verifier; the explicit /share/<token> resource
+ * is a read-only bearer capability and still passes the listener peer policy.
  */
 internal class NativeApiServer(
     private val context: Context,
@@ -1452,9 +1453,11 @@ internal class NativeApiServer(
             modifiedAt = document.lastModified()
         }
         return try {
+            val sourceVersion = if (modifiedAt > 0L) modifiedAt.toString()
+                else "uncached-${UUID.randomUUID()}"
             val job = mediaTranscodeManager.enqueue(
                 sourceUri = sourceUri,
-                sourceIdentity = "$sourceVolume:$path:$modifiedAt:$sourceSize",
+                sourceIdentity = "$sourceVolume:$path:$sourceVersion:$sourceSize",
                 inputSizeBytes = sourceSize
             )
             json(JSONObject()

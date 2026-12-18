@@ -48,9 +48,9 @@ internal class MediaTranscodeManager(context: Context) {
         val id: String,
         val output: File,
         val working: File,
-        val createdAt: Long,
-        val transformer: Transformer
+        val createdAt: Long
     ) {
+        @Volatile var transformer: Transformer? = null
         @Volatile var state: String = "running"
         @Volatile var progress: Int = 0
         @Volatile var updatedAt: Long = createdAt
@@ -105,19 +105,21 @@ internal class MediaTranscodeManager(context: Context) {
             pruneCache(protected = output)
             val stats = StatFs(cacheDirectory.absolutePath)
             check(stats.availableBytes >= MediaTranscodePolicy.MIN_FREE_SPACE_BYTES) {
-                "At least 512 MiB of free cache storage is required."
+                "At least 2.5 GiB of free cache storage is required."
             }
-            val transformer = Transformer.Builder(appContext)
-                .setVideoMimeType(MimeTypes.VIDEO_H264)
-                .setAudioMimeType(MimeTypes.AUDIO_AAC)
-                .addListener(listenerFor(id, output, working))
-                .build()
-            val job = Job(id, output, working, now, transformer)
+            val job = Job(id, output, working, now)
             jobs[id] = job
             activeJob = job
             trimJobHistory()
             mainHandler.post {
+                if (job.state != "running") return@post
                 try {
+                    val transformer = Transformer.Builder(appContext)
+                        .setVideoMimeType(MimeTypes.VIDEO_H264)
+                        .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                        .addListener(listenerFor(id, output, working))
+                        .build()
+                    job.transformer = transformer
                     transformer.start(MediaItem.fromUri(sourceUri), working.absolutePath)
                     scheduleProgress(job)
                 } catch (error: Exception) {
@@ -142,7 +144,7 @@ internal class MediaTranscodeManager(context: Context) {
                 job.updatedAt = System.currentTimeMillis()
                 if (activeJob === job) activeJob = null
             }
-            runCatching { job.transformer.cancel() }
+            job.transformer?.let { runCatching { it.cancel() } }
             job.working.delete()
         }
         return true
@@ -203,14 +205,19 @@ internal class MediaTranscodeManager(context: Context) {
     private fun scheduleProgress(job: Job) {
         mainHandler.postDelayed({
             if (job.state != "running") return@postDelayed
+            val transformer = job.transformer
+            if (transformer == null) {
+                scheduleProgress(job)
+                return@postDelayed
+            }
             if (job.working.length() > MediaTranscodePolicy.MAX_OUTPUT_BYTES) {
-                runCatching { job.transformer.cancel() }
+                runCatching { transformer.cancel() }
                 fail(job, "The transcoded output exceeded the 2 GiB limit.")
                 job.working.delete()
                 return@postDelayed
             }
             val progress = ProgressHolder()
-            if (runCatching { job.transformer.getProgress(progress) }.getOrNull() ==
+            if (runCatching { transformer.getProgress(progress) }.getOrNull() ==
                 Transformer.PROGRESS_STATE_AVAILABLE
             ) {
                 job.progress = progress.progress.coerceIn(0, 99)

@@ -56,7 +56,7 @@ The status response includes `enabled`, `running`, the HTTP port, discovery port
 
 VLC, Kodi, and Smart TVs can discover the service when they share a multicast-capable LAN with the Host. Access-point isolation, guest Wi-Fi, multicast filtering, or firewall rules can prevent discovery even when direct HTTP access works.
 
-The server currently streams original media only. There is no transcoding, DLNA Search action, subtitle sidecar delivery, writable library access, or remote SSDP discovery. Playback compatibility therefore depends on the client supporting the source codec/container. SMB3 is not part of this DLNA implementation.
+The DLNA server currently streams original media only. There is no automatic DLNA profile negotiation or live transcoding, DLNA Search action, subtitle sidecar delivery, writable library access, or remote SSDP discovery. Optional pre-transcode jobs are a separate authenticated API workflow and are not advertised as alternate DLNA resources. Playback compatibility therefore depends on the client supporting the source codec/container. SMB3 is not part of this DLNA implementation.
 
 ## Optional pre-transcoding
 

@@ -220,7 +220,7 @@ Creation returns `id`, the one-time `token`, `url_path` (`/share/<TOKEN>`), and 
 - Media and UPnP descriptions: TCP `8200`, including `/dlna/device.xml`, ContentDirectory, ConnectionManager, and `/media/<opaque-id>`.
 - The service is disabled by default and accepts only loopback/private-LAN peers. It does not expose the authenticated native API on port 8000 to LAN peers.
 - The ContentDirectory browses the indexed Music, Videos, and Photos categories. Media streams use the existing internal/SAF storage resolvers and byte-range response code. The implementation is read-only.
-- Current limitations: no SMB3, no DLNA Search action, no subtitle sidecars, and no transcoding. Client codec support therefore depends on the original media format.
+- Current DLNA limitations: no SMB3, no DLNA Search action, no subtitle sidecars, no automatic DLNA profile negotiation, and no live transcoding. DLNA clients receive original media formats; optional pre-transcode jobs are a separate authenticated API workflow.
 
 ## Optional media transcoding
 

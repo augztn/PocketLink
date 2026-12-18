@@ -229,6 +229,6 @@ Successful audio-only stream URLs are cached in memory by video ID, normalized q
 - DLNA/UPnP is a separately opted-in, read-only LAN service. SSDP discovery uses UDP 1900 and the ContentDirectory/media HTTP endpoint uses TCP 8200. It serves indexed Music, Videos, and Photos through the existing storage and byte-range response adapters.
 - The DLNA listener has its own private-LAN peer allow-list. It does not use or weaken the authenticated native API's loopback/Tailscale policy on port 8000.
 - Controlled file share URLs remain on the native listener under `/share/<token>`; only the bearer-token resource bypasses Host password authentication, and it still passes the listener peer policy. Public use requires a configured local tunnel.
-- SMB3 and transcoding are separate protocol/runtime integrations and must not be represented as available until their server process, lifecycle, authentication, resource limits, and client interoperability tests are present.
+- SMB3 remains a separate protocol/runtime integration and must not be represented as available until its server process, lifecycle, authentication, resource limits, and client interoperability tests are present.
 
 - Optional pre-transcoding uses AndroidX Media3 Transformer with device codecs. It writes bounded H.264/AAC MP4 cache files in app-private storage and is disabled by default. It is an asynchronous conversion job, not a real-time streaming transcoder; DLNA currently advertises original media resources only.
