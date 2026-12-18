@@ -22,6 +22,8 @@ internal class MediaSharePreferencesPersistence(
                 val volume = if (item.isNull("volume")) null else item.optString("volume")
                 if (id.isBlank() || !HASH_PATTERN.matches(hash) || created <= 0L ||
                     expires <= created || path.startsWith('/') || path.contains('\\') ||
+                    (volume != null && !VOLUME_PATTERN.matches(volume)) ||
+                    path.any { it.code < 0x20 || it.code == 0x7f } ||
                     path.split('/').any { it == "." || it == ".." || (it.isEmpty() && path.isNotEmpty()) }
                 ) continue
                 add(MediaShareTokenStore.ShareGrant(id, hash, volume, path, created, expires))
@@ -48,5 +50,6 @@ internal class MediaSharePreferencesPersistence(
     companion object {
         private const val PREFERENCE_KEY = "media_share_grants_v1"
         private val HASH_PATTERN = Regex("[a-f0-9]{64}")
+        private val VOLUME_PATTERN = Regex("[A-Za-z0-9_-]{1,80}")
     }
 }

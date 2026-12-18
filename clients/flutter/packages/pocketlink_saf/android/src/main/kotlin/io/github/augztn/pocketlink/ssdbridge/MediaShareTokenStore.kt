@@ -118,7 +118,7 @@ internal class MediaShareTokenStore(
 
     private fun hashToken(token: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(token.toByteArray(Charsets.US_ASCII))
-        return digest.joinToString("") { byte -> "%02x".format(byte) }
+        return digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
     }
 
     private fun constantTimeEquals(left: String, right: String): Boolean =
