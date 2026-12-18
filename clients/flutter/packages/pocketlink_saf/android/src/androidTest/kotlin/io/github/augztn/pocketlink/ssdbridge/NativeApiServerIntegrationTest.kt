@@ -157,8 +157,7 @@ class NativeApiServerIntegrationTest {
             assertTrue(
                 "Media previews must use direct native stream URLs rather than Blob URLs",
                 browserPage.second.contains("/api/files/stream?path=") &&
-                    !Regex("""(?:audio|video|player|preview)\\.src\\s*=\\s*URL\\.createObjectURL""")
-                        .containsMatchIn(browserPage.second)
+                    !browserPage.second.contains(".src=URL.createObjectURL")
             )
             assertTrue("Browser must expose an embedded PDF preview path", browserPage.second.contains("'pdf':'pdf'"))
             assertTrue("Browser must expose the Explore destination", browserPage.second.contains("data-view=\"explore\""))
