@@ -4,10 +4,10 @@
 
 PocketLink exposes a read-only WebDAV view of its existing Android shared-storage root. It is an additional adapter on the native Host listener; it does not replace the PocketLink API, file manager, media index, or browser interface.
 
-- Listener: the existing native Host on port `8000`.
-- Base path: `/dav/`.
+- Compatibility listener: the existing native Host on port `8000`, path `/dav/` (preserved).
+- Dedicated LAN listener: port `8081`, path `/dav/`; it is independently started and stopped with the Host.
 - Authentication: the existing Host HTTP Basic credentials or an authenticated browser session.
-- Network policy: the existing loopback/Tailscale source-address policy. This first implementation does not enable ordinary LAN access.
+- Network policy: port `8000` retains the existing loopback/Tailscale policy. Port `8081` accepts loopback and private LAN peers only; it does not change access to port `8000` or expose it to the LAN.
 - Default state: disabled.
 - Storage scope: Android shared internal storage at `/dav/`, plus user-granted SAF/USB volumes at `/dav-volumes/{volume_id}/`. The existing `/dav/` namespace and paths are unchanged.
 - SAF volume IDs are obtained from the authenticated `GET /api/storage/volumes` response and must be used unchanged. A disconnected volume or revoked SAF grant returns HTTP 404; reconnect or re-grant access before retrying.
@@ -45,7 +45,13 @@ The Host screen displays a copyable address template. Replace `<HOST_ADDRESS>` w
 Use this WebDAV URL in a compatible client for internal shared storage:
 
 ```
+http://<HOST_ADDRESS>:8081/dav/
+
+The legacy URL on port `8000` remains available for existing loopback/Tailscale clients:
+
+```
 http://<HOST_ADDRESS>:8000/dav/
+```
 ```
 
 For a removable SAF volume, first call `GET /api/storage/volumes`, copy its `id`, then connect to:
@@ -69,7 +75,7 @@ Depth infinity is rejected to avoid unbounded recursive directory enumeration. E
 
 ## Deliberate limitations
 
-This remains a read-only compatibility slice, not a complete writable WebDAV implementation. It does not offer ordinary LAN access, per-share credentials, or transcoding. SAF provider seeking varies; byte-range requests may be rejected when the provider cannot expose a seekable descriptor. Existing API peer policy and authentication are unchanged.
+This remains a read-only compatibility slice, not a complete writable WebDAV implementation. Port `8081` uses the existing Host credential verifier and a bounded authentication rate limiter, and is restricted to local-network peers. Port `8000` retains its existing loopback/Tailscale access policy. There are no per-share credentials or WebDAV transcoding controls. SAF provider seeking varies; byte-range requests may be rejected when the provider cannot expose a seekable descriptor.
 
 ## Validation
 
