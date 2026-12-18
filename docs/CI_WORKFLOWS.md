@@ -4,12 +4,16 @@ PocketLink's GitHub Actions workflow is defined in `.github/workflows/flutter.ym
 
 ## What runs
 
-The workflow detects changed project areas and runs only the relevant validation lanes for ordinary pushes and pull requests. The detector uses a shallow checkout and fetches only the exact base commit needed for the comparison; if that commit is unavailable (for example, after a force-push), it safely falls back to the complete validation matrix:
+The workflow detects changed project areas and runs only the validation lanes that consume the changed code for ordinary pushes and pull requests. The detector uses a shallow checkout and fetches only the exact base commit needed for the comparison; if that commit is unavailable (for example, after a force-push), it safely falls back to the complete validation matrix.
 
-- Flutter changes: Dart formatting checks, Flutter analysis, three Flutter test shards, Android native unit tests and APK packaging on Ubuntu, Android 11 (API 30) instrumentation on macOS Intel, and the Linux AppImage build.
-- PAC changes: Rust formatting, tests, Clippy, and the Android ARM64 compile check. The Android build lane also compiles PAC for its supported Android ABIs.
-- Server changes: Python dependency validation and server compilation checks.
-- Documentation and licensing changes: GPL project metadata and legal-notice validation.
+- Flutter client/package changes outside the PAC Rust crate: Dart formatting, Flutter analysis, all three Flutter test shards, Android native unit tests and APK packaging, and the Linux AppImage build. Android 11 instrumentation runs only when Android platform/plugin code, the emulator preflight, or relevant Flutter dependency manifests/lockfiles change.
+- PAC Rust crate changes (clients/flutter/packages/pac_engine/rust/**): Rust formatting, tests, Clippy, and Android ARM64 compilation, plus the Android APK lane because it rebuilds PAC for the supported Android ABIs. Dart analysis/test shards, Linux AppImage, and Android HTTP instrumentation are not run for Rust-only changes because those lanes do not consume the PAC JNI implementation.
+- Server application or dependency changes (server/app/** or server/requirements-saf.txt): Python dependency validation and server compilation checks. Server documentation-only edits do not install Python dependencies.
+- Licensing metadata changes: GPL project metadata and legal-notice validation. Ordinary documentation edits do not run this check; only docs/LICENSING.md and files explicitly inspected by the licensing checker do.
+- API/MCP contract documentation changes: Flutter validation is retained because these documents describe client-facing contracts.
+- Unrelated documentation and Cloudflare Worker source files do not start this Flutter workflow. Worker package/license metadata files still trigger the licensing check.
+
+Workflow configuration edits, manual runs, scheduled runs, version-tag runs, and unavailable comparison history intentionally enable the complete validation matrix.
 
 Workflow edits, manual runs, scheduled runs, and version-tag runs intentionally enable the full validation matrix. The Linux AppImage job remains part of normal push and pull-request validation; it is not limited to releases or manual runs.
 
