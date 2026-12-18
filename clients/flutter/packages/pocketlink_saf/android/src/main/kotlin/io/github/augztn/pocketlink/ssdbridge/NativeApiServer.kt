@@ -34,6 +34,9 @@ internal class NativeApiServer(
     internalRootOverride: File? = null
 ) : NanoHTTPD(bindHost, listenPort) {
     private val prefs = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+    private val mediaShareStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        MediaShareTokenStore(MediaSharePreferencesPersistence(prefs))
+    }
     private val requestBodyParser = NativeApiRequestBodyParser()
     private val uploadAdmissionGate = UploadAdmissionGate(maxConcurrentUploads = 2)
     private val apiAuthentication = NativeApiAuthentication(credentials::username, credentials::verify)
@@ -718,6 +721,12 @@ internal class NativeApiServer(
         if (session.uri == "/health" && session.method == Method.GET) {
             return json(JSONObject().put("status", "ok").put("service", "pocketlink-native"))
         }
+        // Share URLs are bearer-token capabilities. They bypass Host password auth,
+        // but never bypass the listener peer policy above. Public exposure is intended
+        // through an explicitly configured local tunnel, not by opening port 8000.
+        if ((session.method == Method.GET || session.method == Method.HEAD) && session.uri.startsWith("/share/")) {
+            return servePublicMediaShare(session)
+        }
         if (session.uri == "/mcp") {
             return handleMcpHttpRequest(session)
         }
@@ -768,6 +777,18 @@ internal class NativeApiServer(
         return try {
             val query = session.parameters.mapValues { (_, values) -> values.firstOrNull().orEmpty() }
             val path = query["path"].orEmpty()
+            if (session.uri == "/api/media/shares" && session.method == Method.GET) {
+                return listMediaShares()
+            }
+            if (session.uri == "/api/media/shares" && session.method == Method.POST) {
+                return createMediaShare(session)
+            }
+            if (session.uri == "/api/media/shares" && session.method == Method.DELETE) {
+                val id = query["id"].orEmpty()
+                if (id.isBlank()) return bad("A share id is required")
+                val revoked = mediaShareStore.revoke(id)
+                return json(JSONObject().put("revoked", revoked)).apply { addHeader("Cache-Control", "no-store") }
+            }
             if (session.uri == "/api/network-sharing/webdav" && session.method == Method.GET) {
                 return json(JSONObject()
                     .put("enabled", prefs.getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false))
@@ -1290,6 +1311,79 @@ internal class NativeApiServer(
         mediaMetadataOperations.videoThumbnail(volume, relative)
 
     private fun internalFile(relative: String): File? = internalStorage.resolve(relative)
+
+    private fun createMediaShare(session: IHTTPSession): Response {
+        val body = try { requestBodyParser.jsonBody(session) } catch (_: Exception) { null }
+            ?: return bad("A valid JSON share request is required")
+        val path = body.optString("path", "")
+        val volume = if (body.has("volume") && !body.isNull("volume")) body.optString("volume") else null
+        val ttlSeconds = body.optLong("expires_in_seconds", 0L)
+        if (ttlSeconds !in 60L..2_592_000L) {
+            return bad("expires_in_seconds must be between 60 and 2592000")
+        }
+        val created = try {
+            mediaShareStore.create(volume, path, ttlSeconds * 1_000L)
+        } catch (error: IllegalArgumentException) {
+            return bad(error.message ?: "Invalid media share request")
+        } catch (_: Exception) {
+            return jsonError(Response.Status.INTERNAL_ERROR, "Could not persist the media share")
+        }
+        NativeDiagnostics.record(
+            level = "INFO",
+            category = "security",
+            component = "media_shares",
+            message = "Read-only media share created",
+            fields = mapOf("share_id" to created.id, "volume" to (created.volumeId ?: "internal"))
+        )
+        return json(JSONObject()
+            .put("id", created.id)
+            .put("token", created.token)
+            .put("path", created.relativePath)
+            .put("volume", created.volumeId ?: JSONObject.NULL)
+            .put("url_path", "/share/${created.token}")
+            .put("created_at", created.createdAtEpochMs)
+            .put("expires_at", created.expiresAtEpochMs)
+            .put("access", "read_only")
+        ).apply { addHeader("Cache-Control", "no-store") }
+    }
+
+    private fun listMediaShares(): Response {
+        val items = JSONArray()
+        mediaShareStore.list().forEach { grant ->
+            items.put(JSONObject()
+                .put("id", grant.id)
+                .put("path", grant.relativePath)
+                .put("volume", grant.volumeId ?: JSONObject.NULL)
+                .put("created_at", grant.createdAtEpochMs)
+                .put("expires_at", grant.expiresAtEpochMs)
+                .put("access", "read_only"))
+        }
+        return json(JSONObject().put("items", items)).apply { addHeader("Cache-Control", "no-store") }
+    }
+
+    private fun servePublicMediaShare(session: IHTTPSession): Response {
+        val token = session.uri.removePrefix("/share/")
+        if (token.isBlank() || token.contains('/')) return notFound("Share link not found")
+        val grant = try { mediaShareStore.find(token) } catch (_: Exception) { null }
+            ?: return notFound("Share link is invalid, expired, or revoked")
+        val response = if (grant.volumeId == null) {
+            val file = internalFile(grant.relativePath)
+                ?: return notFound("Shared file is unavailable")
+            if (!file.isFile || !file.canRead()) return notFound("Shared file is unavailable")
+            fileResponseOperations.serveInternalFile(file, session, inline = true)
+        } else {
+            val root = externalStorage.root(grant.volumeId)
+                ?: return notFound("Shared storage volume is unavailable")
+            val item = externalStorage.resolveDocument(root, grant.relativePath)
+                ?: return notFound("Shared file is unavailable")
+            if (!item.isFile || !item.canRead()) return notFound("Shared file is unavailable")
+            fileResponseOperations.serveExternalFile(grant.volumeId, grant.relativePath, session)
+        }
+        if (session.method == Method.HEAD) response.setRequestMethod(Method.HEAD)
+        response.addHeader("Cache-Control", "private, no-store")
+        response.addHeader("X-Content-Type-Options", "nosniff")
+        return response
+    }
 
     private fun bad(message: String) = jsonError(Response.Status.BAD_REQUEST, message)
     private fun notFound(message: String) = jsonError(Response.Status.NOT_FOUND, message)
