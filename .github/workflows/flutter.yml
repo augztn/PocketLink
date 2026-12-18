@@ -1004,31 +1004,7 @@ jobs:
         run: python3 tool/configure_android_launcher_icons.py
       - name: Run native Android unit tests
         run: cd android && ./gradlew :pocketlink_saf:testDebugUnitTest
-      - name: Enable KVM access for Android emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -c /dev/kvm
-          test -r /dev/kvm
-          test -w /dev/kvm
-          ls -l /dev/kvm
-      - name: Run Android 11 native HTTP instrumentation tests
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          # TCG software emulation is CPU-bound; avoid oversubscribing virtual CPUs.
-          cores: 2
-          ram-size: 3072M
-          heap-size: 512M
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          disable-animations: false
-          working-directory: clients/flutter
-          script: bash tool/ci/android_emulator_preflight.sh
+      # Android 11 instrumentation runs in the dedicated macOS Hypervisor.framework job below.
       - name: Build Android APK (retry only transient NDK setup failures)
         id: build_apk
         # APK compilation does not require a working emulator. Preserve the
@@ -1062,6 +1038,199 @@ jobs:
           retention-days: 14
 
 
+  android-instrumentation:
+    needs: [changes]
+    if: needs.changes.outputs.flutter == 'true'
+    name: Android 11 Native HTTP Instrumentation
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+    defaults:
+      run:
+        working-directory: clients/flutter
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v6.4.1
+      - uses: subosito/flutter-action@v2.23.0
+        with:
+          flutter-version: "3.50.1"
+          cache: true
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+      - name: Install Android SDK, NDK and CMake for API 30 instrumentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "::error::Android SDK command-line tools (sdkmanager) were not found under $SDK_ROOT"
+            exit 1
+          fi
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+          set -o pipefail
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 \
+            "platforms;android-30" "platforms;android-37.0" "build-tools;37.0.0" \
+            "ndk;27.3.13750724" "cmake;3.22.1" "emulator"
+      - run: flutter pub get --enforce-lockfile
+      - name: Generate Android project
+        run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
+      - name: Update generated Android build toolchain to current stable releases
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          settings_candidates = [Path("android/settings.gradle"), Path("android/settings.gradle.kts")]
+          settings = next((path for path in settings_candidates if path.exists()), None)
+          if settings is None:
+              raise SystemExit("Generated Android settings.gradle was not found")
+
+          content = settings.read_text()
+          updated, count = re.subn(
+              r'(?m)(id\s*\(?\s*["\']com\.android\.application["\']\s*\)?\s+version\s*["\'])[^"\']+(["\'])',
+              r'\g<1>9.5.1\2',
+              content,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not locate generated Android Gradle Plugin version")
+          updated, kotlin_plugin_count = re.subn(
+              r'(?m)^\s*id\s*\(?\s*["\']org\.jetbrains\.kotlin\.android["\']\s*\)?\s+version\s+["\'][^"\']+["\']\s+apply\s+false\s*\n?',
+              "",
+              updated,
+              count=1,
+          )
+          if kotlin_plugin_count != 1:
+              raise SystemExit("Could not remove the Kotlin Android plugin declaration required by AGP built-in Kotlin")
+          if "com.android.tools.build:gradle:" not in updated:
+              resolution_strategy = """    resolutionStrategy {
+                  eachPlugin {
+                      if (requested.id.id == "com.android.application" || requested.id.id == "com.android.library") {
+                          useModule("com.android.tools.build:gradle:9.5.1")
+                      }
+                  }
+              }
+          """
+              updated, strategy_count = re.subn(
+                  r"(?m)^pluginManagement\s*\{",
+                  lambda match: match.group(0) + "\n" + resolution_strategy,
+                  updated,
+                  count=1,
+              )
+              if strategy_count != 1:
+                  raise SystemExit("Could not configure direct Google Maven resolution for Android Gradle plugins")
+          plugin_management_end = updated.find("\n}", updated.find("pluginManagement {"))
+          if plugin_management_end < 0:
+              raise SystemExit("Could not locate generated pluginManagement block")
+          plugin_management = updated[:plugin_management_end]
+          if "google()" not in plugin_management:
+              updated, repository_count = re.subn(
+                  r"(?s)(pluginManagement\s*\{.*?repositories\s*\{)",
+                  r"\1\n        google()\n        mavenCentral()",
+                  updated,
+                  count=1,
+              )
+              if repository_count != 1:
+                  raise SystemExit("Could not add Google Maven to pluginManagement repositories")
+          settings.write_text(updated)
+
+          wrapper = Path("android/gradle/wrapper/gradle-wrapper.properties")
+          if not wrapper.exists():
+              raise SystemExit("Generated Gradle wrapper properties were not found")
+          lines = [
+              line for line in wrapper.read_text().splitlines()
+              if not line.startswith("distributionUrl=")
+              and not line.startswith("distributionSha256Sum=")
+          ]
+          lines.extend([
+              "distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.3-bin.zip",
+              "distributionSha256Sum=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b",
+          ])
+          wrapper.write_text("\n".join(lines) + "\n")
+          print("Configured AGP 9.5.1 with Gradle 9.9.3")
+          PY
+      - name: Add JitPack repository for NewPipeExtractor
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          settings_candidates = [Path("android/settings.gradle"), Path("android/settings.gradle.kts")]
+          settings = next((path for path in settings_candidates if path.exists()), None)
+          if settings is None:
+              raise SystemExit("Generated Android settings.gradle was not found")
+
+          settings_content = settings.read_text()
+          if "jitpack.io" in settings_content:
+              print("JitPack repository already configured in settings")
+          elif "dependencyResolutionManagement" in settings_content:
+              pattern = re.compile(
+                  r"(dependencyResolutionManagement\s*\{[\s\S]*?repositories\s*\{)",
+                  re.MULTILINE,
+              )
+              match = pattern.search(settings_content)
+              if match is not None:
+                  repository = '        maven(url = "https://jitpack.io")\n'
+                  settings_content = settings_content[:match.end()] + "\n" + repository + settings_content[match.end():]
+              else:
+                  settings_content += (
+                      '\ndependencyResolutionManagement {\n'
+                      '    repositories {\n'
+                      '        google()\n'
+                      '        mavenCentral()\n'
+                      '        maven(url = "https://jitpack.io")\n'
+                      '    }\n'
+                      '}\n'
+                  )
+              settings.write_text(settings_content)
+              print(f"Added JitPack to {settings}")
+          else:
+              root_candidates = [Path("android/build.gradle"), Path("android/build.gradle.kts")]
+              root_build = next((path for path in root_candidates if path.exists()), None)
+              if root_build is None:
+                  raise SystemExit("Generated Android root Gradle file was not found")
+              root_content = root_build.read_text()
+              if "jitpack.io" not in root_content:
+                  pattern = re.compile(r"(allprojects\s*\{[\s\S]*?repositories\s*\{)", re.MULTILINE)
+                  match = pattern.search(root_content)
+                  if match is None:
+                      raise SystemExit("Could not locate allprojects repositories in Android root Gradle file")
+                  repository = (
+                      '        maven(url = "https://jitpack.io")\n'
+                      if root_build.suffix == ".kts"
+                      else '        maven { url "https://jitpack.io" }\n'
+                  )
+                  root_content = root_content[:match.end()] + "\n" + repository + root_content[match.end():]
+                  root_build.write_text(root_content)
+                  print(f"Added JitPack to {root_build}")
+          PY
+      - name: Run Android 11 native HTTP instrumentation tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 3072M
+          heap-size: 512M
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          working-directory: clients/flutter
+          script: bash tool/ci/android_emulator_preflight.sh
+
   workflow-summary:
     name: CI result summary
     if: always()
@@ -1075,6 +1244,7 @@ jobs:
       - test
       - linux-appimage
       - android-apk
+      - android-instrumentation
     runs-on: ubuntu-26.04
     timeout-minutes: 3
     steps:
@@ -1090,6 +1260,7 @@ jobs:
           TESTS: ${{ needs.test.result }}
           LINUX: ${{ needs.linux-appimage.result }}
           ANDROID: ${{ needs.android-apk.result }}
+          ANDROID_INSTRUMENTATION: ${{ needs.android-instrumentation.result }}
         run: |
           {
             echo "## PocketLink CI results"
@@ -1104,12 +1275,13 @@ jobs:
             printf '| Flutter analysis | %s |\n' "$ANALYZE"
             printf '| Flutter tests | %s |\n' "$TESTS"
             printf '| Linux AppImage | %s |\n' "$LINUX"
-            printf '| Android APK and native checks | %s |\n' "$ANDROID"
+            printf '| Android APK and native unit checks | %s |\n' "$ANDROID"
+            printf '| Android 11 instrumentation | %s |\n' "$ANDROID_INSTRUMENTATION"
             echo
             echo "_Skipped means the change detector determined that the validation lane was not relevant to this run._"
           } >> "$GITHUB_STEP_SUMMARY"
 
-          for result in "$CHANGES" "$LICENSE" "$DEPENDENCIES" "$SERVER" "$PAC" "$ANALYZE" "$TESTS" "$LINUX" "$ANDROID"; do
+          for result in "$CHANGES" "$LICENSE" "$DEPENDENCIES" "$SERVER" "$PAC" "$ANALYZE" "$TESTS" "$LINUX" "$ANDROID" "$ANDROID_INSTRUMENTATION"; do
             if [[ "$result" == "failure" || "$result" == "cancelled" ]]; then
               exit 1
             fi
