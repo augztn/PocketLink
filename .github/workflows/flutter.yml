@@ -19,7 +19,8 @@ on:
     paths:
       - "clients/flutter/**"
       - "server/**"
-      - "cloudflare/worker/**"
+      - "cloudflare/worker/package.json"
+      - "cloudflare/worker/src/index.js"
       - "docs/LICENSING.md"
       - "docs/API_CONTRACT.md"
       - "docs/MCP_GATEWAY.md"
@@ -32,7 +33,8 @@ on:
     paths:
       - "clients/flutter/**"
       - "server/**"
-      - "cloudflare/worker/**"
+      - "cloudflare/worker/package.json"
+      - "cloudflare/worker/src/index.js"
       - "docs/LICENSING.md"
       - "docs/API_CONTRACT.md"
       - "docs/MCP_GATEWAY.md"
@@ -152,7 +154,7 @@ jobs:
               "clients/flutter/packages/pac_engine/THIRD_PARTY_NOTICES.md",
           }
           legal = any(
-              path.startswith(("docs/", ".github/scripts/"))
+              path == "docs/LICENSING.md" or path.startswith(".github/scripts/")
               or path in legal_metadata
               for path in paths
           )
