@@ -13,7 +13,7 @@ The workflow detects changed project areas and runs only the validation lanes th
 - API/MCP and other non-licensing documentation edits do not start build jobs; no code changed, and the workflow currently has no documentation-specific test lane.
 - Cloudflare Worker source, tests, package manifest, and Wrangler configuration run the isolated Node relay tests and a Wrangler dry-run bundle/configuration validation. Worker license metadata changes also run the licensing check; unrelated Worker documentation does not start CI.
 
-Workflow configuration edits, manual runs, scheduled runs, version-tag runs, and unavailable comparison history intentionally enable the complete validation matrix. The Linux AppImage job remains part of normal push and pull-request validation; it is not limited to releases or manual runs.
+Workflow configuration edits, manual runs, scheduled runs, version-tag runs, and unavailable comparison history intentionally enable the complete validation matrix. The Linux AppImage job remains part of normal push and pull-request validation; it is not limited to releases or manual runs. The Android APK build retries at most twice for explicit transient dependency/network failures (HTTP 429/5xx, timeouts, connection resets, or DNS failures); source/configuration failures are not retried.
 
 ## Run concurrency
 

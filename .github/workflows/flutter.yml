@@ -1093,7 +1093,7 @@ jobs:
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
-          for attempt in 1 2; do
+          for attempt in 1 2 3; do
             set +e
             flutter build apk --release 2>&1 | tee /tmp/pocketlink-apk-build.log
             build_status=${PIPESTATUS[0]}
@@ -1106,7 +1106,13 @@ jobs:
               rm -rf "$SDK_ROOT/ndk/27.3.13750724" "$SDK_ROOT/.temp"
               continue
             fi
-            echo "::error::Android APK build failed; not retrying a non-transient build error."
+            if [ "$attempt" -lt 3 ] && grep -Eiq 'Received status code (429|5[0-9][0-9])|Too Many Requests|HTTP response code: (429|5[0-9][0-9])|Read timed out|Connect timed out|Connection reset|UnknownHostException|Temporary failure in name resolution' /tmp/pocketlink-apk-build.log; then
+              delay=$((20 * attempt))
+              echo "Detected transient dependency/network throttling; retrying APK build in ${delay}s (attempt $((attempt + 1))/3)."
+              sleep "$delay"
+              continue
+            fi
+            echo "::error::Android APK build failed; no retry condition matched."
             exit "$build_status"
           done
       - uses: actions/upload-artifact@v7.0.2
