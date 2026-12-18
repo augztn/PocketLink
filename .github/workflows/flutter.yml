@@ -19,6 +19,7 @@ on:
     paths:
       - "clients/flutter/**"
       - "server/**"
+      - "cloudflare/worker/**"
       - "docs/**"
       - "LICENSE"
       - "README.md"
@@ -29,6 +30,7 @@ on:
     paths:
       - "clients/flutter/**"
       - "server/**"
+      - "cloudflare/worker/**"
       - "docs/**"
       - "LICENSE"
       - "README.md"
@@ -1112,6 +1114,11 @@ jobs:
             "platforms;android-30" "platforms;android-37.0" "build-tools;37.0.0" \
             "ndk;27.3.13750724" "cmake;3.22.1" "emulator" \
             "system-images;android-30;google_apis;x86_64"
+      - name: Report Android instrumentation SDK cache status
+        if: always()
+        env:
+          SDK_CACHE_HIT: ${{ steps.android-instrumentation-sdk-cache.outputs.cache-hit }}
+        run: echo "Android instrumentation SDK/emulator cache: ${SDK_CACHE_HIT:-miss}"
       - name: Install GNU coreutils for portable emulator preflight timeouts
         run: |
           brew install coreutils
