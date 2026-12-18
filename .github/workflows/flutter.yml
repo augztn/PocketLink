@@ -1082,6 +1082,10 @@ jobs:
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 \
             "platforms;android-30" "platforms;android-37.0" "build-tools;37.0.0" \
             "ndk;27.3.13750724" "cmake;3.22.1" "emulator"
+      - name: Install GNU coreutils for portable emulator preflight timeouts
+        run: |
+          brew install coreutils
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
       - name: Generate Android project
         run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
