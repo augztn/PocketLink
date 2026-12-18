@@ -15,8 +15,8 @@ internal class NativeWebDavListener(
 
     override fun serve(session: IHTTPSession): Response {
         val peer = session.remoteIpAddress
-        if (!NetworkAccessPolicy.allowsLocalNetworkPeer(peer)) {
-            return response(Response.Status.FORBIDDEN, "WebDAV is limited to local-network peers")
+        if (!NetworkAccessPolicy.allowsCleartextPeer(peer)) {
+            return response(Response.Status.FORBIDDEN, "Cleartext WebDAV access is limited to localhost and Tailscale peers")
         }
 
         val authorization = session.headers["authorization"]
