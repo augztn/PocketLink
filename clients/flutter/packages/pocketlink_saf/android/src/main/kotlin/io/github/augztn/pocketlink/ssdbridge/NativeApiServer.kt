@@ -1573,10 +1573,6 @@ internal class NativeApiServer(
         return json(JSONObject().put("items", items)).apply { addHeader("Cache-Control", "no-store") }
     }
 
-    fun closeMediaTranscodeManager() {
-        if (mediaTranscodeManagerDelegate.isInitialized()) mediaTranscodeManager.close()
-    }
-
     fun syncDlnaServer() {
         if (prefs.getBoolean(DLNA_ENABLED_KEY, false)) {
             dlnaServer.start()
