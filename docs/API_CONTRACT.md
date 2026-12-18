@@ -221,3 +221,13 @@ Creation returns `id`, the one-time `token`, `url_path` (`/share/<TOKEN>`), and 
 - The service is disabled by default and accepts only loopback/private-LAN peers. It does not expose the authenticated native API on port 8000 to LAN peers.
 - The ContentDirectory browses the indexed Music, Videos, and Photos categories. Media streams use the existing internal/SAF storage resolvers and byte-range response code. The implementation is read-only.
 - Current limitations: no SMB3, no DLNA Search action, no subtitle sidecars, and no transcoding. Client codec support therefore depends on the original media format.
+
+## Optional media transcoding
+
+- Authenticated configuration: GET /api/network-sharing/transcoding and POST /api/network-sharing/transcoding with JSON {"enabled":true} or {"enabled":false}.
+- Transcoding is disabled by default. The Host UI controls the setting.
+- Queue a conversion: POST /api/media/transcode with JSON {"path":"Videos/clip.mkv"} and optional SAF volume ID. The only output profile is H.264/AAC MP4.
+- The request returns HTTP 202 with a job ID, progress state, and output path. Poll GET /api/media/transcode/jobs; cancel with DELETE /api/media/transcode/jobs?id=<JOB_ID>.
+- Retrieve completed output using authenticated GET /api/media/transcode/jobs/<JOB_ID>/file. The endpoint supports the existing byte-range file response.
+- Resource limits: one active job; source file 1 byte–4 GiB; output up to 2 GiB; at least 2.5 GiB free cache space; 4 GiB cache ceiling; 24-hour cache expiry.
+- The conversion uses Android device codecs through AndroidX Media3 Transformer. Unsupported codecs or unavailable hardware encoders produce a failed job, not a silent fallback. This is background file conversion, not live transcoding. DLNA does not yet advertise the converted file as an alternate resource.

@@ -730,6 +730,21 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.error("MCP_CLIENT_REVOKE_FAILED", error.message ?: "Could not revoke MCP client.", null)
                 }
             }
+            "transcodingStatus" -> {
+                result.success(BridgeService.transcodingStatus(context))
+            }
+            "transcodingSetEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_TRANSCODING_STATE", "The transcoding enabled value must be a boolean.", null)
+                } else {
+                    try {
+                        result.success(BridgeService.setTranscodingEnabled(context, enabled))
+                    } catch (error: Exception) {
+                        result.error("TRANSCODING_SETTINGS_FAILED", error.message ?: "Could not update transcoding settings.", null)
+                    }
+                }
+            }
             "dlnaStatus" -> {
                 result.success(BridgeService.dlnaServerStatus(context))
             }

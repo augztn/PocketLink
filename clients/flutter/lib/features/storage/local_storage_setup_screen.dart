@@ -115,6 +115,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _dlnaRunning = false;
   bool _dlnaBusy = false;
   String? _dlnaError;
+  bool _transcodingEnabled = false;
+  bool _transcodingBusy = false;
+  String? _transcodingError;
 
   @override
   void initState() {
@@ -929,6 +932,45 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
+  Future<void> _refreshTranscodingStatus() async {
+    try {
+      final status = await _channel.invokeMapMethod<String, dynamic>('transcodingStatus');
+      if (!mounted || status == null) return;
+      setState(() {
+        _transcodingEnabled = status['enabled'] == true;
+        _transcodingError = null;
+      });
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _transcodingError = error.message ?? 'Could not read transcoding settings.');
+    } on MissingPluginException {
+      if (mounted) setState(() => _transcodingError = 'Transcoding controls are unavailable in this Host build.');
+    }
+  }
+
+  Future<void> _setTranscodingEnabled(bool enabled) async {
+    if (_transcodingBusy) return;
+    setState(() { _transcodingBusy = true; _transcodingError = null; });
+    try {
+      final status = await _channel.invokeMapMethod<String, dynamic>(
+        'transcodingSetEnabled',
+        {'enabled': enabled},
+      );
+      if (!mounted || status == null) return;
+      setState(() => _transcodingEnabled = status['enabled'] == true);
+      unawaited(AppLogger.event(
+        enabled ? 'transcoding.enabled' : 'transcoding.disabled',
+        category: 'network',
+        component: 'host_transcoding',
+      ));
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _transcodingError = error.message ?? 'Could not update transcoding settings.');
+    } on MissingPluginException {
+      if (mounted) setState(() => _transcodingError = 'Transcoding controls are unavailable in this Host build.');
+    } finally {
+      if (mounted) setState(() => _transcodingBusy = false);
+    }
+  }
+
   Future<void> _refreshDlnaStatus() async {
     try {
       final status = await _channel.invokeMapMethod<String, dynamic>('dlnaStatus');
@@ -1639,6 +1681,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     } else if (index == 7) {
       unawaited(_refreshWebDavStatus());
       unawaited(_refreshDlnaStatus());
+      unawaited(_refreshTranscodingStatus());
     }
   }
 
@@ -2367,6 +2410,25 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   ],
                   Text(
                     'DLNA is read-only and LAN-only. It uses a separate listener; the authenticated PocketLink API on port 8000 keeps its existing Tailscale restrictions.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                  const Divider(height: 20),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Enable optional media transcoding'),
+                    subtitle: Text(_transcodingEnabled
+                        ? 'H.264/AAC MP4 background conversion is enabled'
+                        : 'Disabled by default · converts files only when requested'),
+                    value: _transcodingEnabled,
+                    onChanged: _transcodingBusy ? null : _setTranscodingEnabled,
+                  ),
+                  if (_transcodingBusy) const LinearProgressIndicator(),
+                  if (_transcodingError != null) ...[
+                    const SizedBox(height: 6),
+                    Text(_transcodingError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  ],
+                  Text(
+                    'One job at a time · maximum source 4 GiB · maximum output 2 GiB · requires at least 2.5 GiB free cache space.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
                   const Divider(height: 20),

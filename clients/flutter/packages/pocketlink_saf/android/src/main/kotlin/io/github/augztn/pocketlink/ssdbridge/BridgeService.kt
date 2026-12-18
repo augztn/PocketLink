@@ -306,6 +306,7 @@ class BridgeService : Service() {
         cloudflareTunnel = null
         apiServer?.let { server ->
             runCatching { server.closeDlnaServer() }
+            runCatching { server.closeMediaTranscodeManager() }
             runCatching { server.stop() }
             runCatching { server.closeServerDownloads() }
             runCatching { server.closeMediaIndex() }
@@ -365,6 +366,27 @@ class BridgeService : Service() {
             Intent.ACTION_MEDIA_EJECT,
             Intent.ACTION_MEDIA_REMOVED
         )
+
+        fun transcodingStatus(context: Context): Map<String, Any?> {
+            val enabled = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+                .getBoolean(NativeApiServer.TRANSCODING_ENABLED_KEY, false)
+            return mapOf(
+                "enabled" to enabled,
+                "profile" to "h264_aac_mp4",
+                "maxInputBytes" to MediaTranscodePolicy.MAX_INPUT_BYTES,
+                "maxOutputBytes" to MediaTranscodePolicy.MAX_OUTPUT_BYTES,
+                "minFreeSpaceBytes" to MediaTranscodePolicy.MIN_FREE_SPACE_BYTES,
+                "maxConcurrentJobs" to 1
+            )
+        }
+
+        fun setTranscodingEnabled(context: Context, enabled: Boolean): Map<String, Any?> {
+            check(context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE).edit()
+                .putBoolean(NativeApiServer.TRANSCODING_ENABLED_KEY, enabled).commit()) {
+                "Could not save transcoding setting."
+            }
+            return transcodingStatus(context)
+        }
 
         fun dlnaServerStatus(context: Context): Map<String, Any?> {
             val enabled = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)

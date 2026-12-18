@@ -57,3 +57,7 @@ The status response includes `enabled`, `running`, the HTTP port, discovery port
 VLC, Kodi, and Smart TVs can discover the service when they share a multicast-capable LAN with the Host. Access-point isolation, guest Wi-Fi, multicast filtering, or firewall rules can prevent discovery even when direct HTTP access works.
 
 The server currently streams original media only. There is no transcoding, DLNA Search action, subtitle sidecar delivery, writable library access, or remote SSDP discovery. Playback compatibility therefore depends on the client supporting the source codec/container. SMB3 is not part of this DLNA implementation.
+
+## Optional pre-transcoding
+
+PocketLink also exposes a separate authenticated Media3 pre-transcode job API. It is disabled by default and can convert a readable source file to H.264/AAC MP4 before a client requests it. The DLNA ContentDirectory still advertises the original indexed resource; the converted output is retrieved through the authenticated /api/media/transcode/jobs/<JOB_ID>/file endpoint. Automatic DLNA profile negotiation and live transcoding are not implemented.

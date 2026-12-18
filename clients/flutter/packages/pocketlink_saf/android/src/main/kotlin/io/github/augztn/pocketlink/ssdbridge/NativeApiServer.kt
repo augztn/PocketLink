@@ -391,6 +391,11 @@ internal class NativeApiServer(
     }
     private val dlnaServer by dlnaServerDelegate
 
+    private val mediaTranscodeManagerDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        MediaTranscodeManager(context)
+    }
+    private val mediaTranscodeManager by mediaTranscodeManagerDelegate
+
     private fun withUploadAdmission(block: () -> Response): Response {
         if (!uploadAdmissionGate.tryAcquire()) {
             val tooManyRequests = Response.Status.lookup(429) ?: Response.Status.SERVICE_UNAVAILABLE
@@ -802,6 +807,40 @@ internal class NativeApiServer(
                 if (id.isBlank()) return bad("A share id is required")
                 val revoked = mediaShareStore.revoke(id)
                 return json(JSONObject().put("revoked", revoked)).apply { addHeader("Cache-Control", "no-store") }
+            }
+            if (session.uri == "/api/network-sharing/transcoding" && session.method == Method.GET) {
+                return mediaTranscodingStatus()
+            }
+            if (session.uri == "/api/network-sharing/transcoding" && session.method == Method.POST) {
+                val body = requestBodyParser.jsonBody(session)
+                    ?: return bad("A JSON transcoding settings body is required")
+                if (body.opt("enabled") !is Boolean) return bad("The transcoding enabled field must be a boolean")
+                val enabled = body.getBoolean("enabled")
+                if (!prefs.edit().putBoolean(TRANSCODING_ENABLED_KEY, enabled).commit()) {
+                    return jsonError(Response.Status.INTERNAL_ERROR, "Could not save transcoding settings")
+                }
+                return mediaTranscodingStatus()
+            }
+            if (session.uri == "/api/media/transcode" && session.method == Method.POST) {
+                return createMediaTranscodeJob(session)
+            }
+            if (session.uri == "/api/media/transcode/jobs" && session.method == Method.GET) {
+                return listMediaTranscodeJobs()
+            }
+            if (session.uri == "/api/media/transcode/jobs" && session.method == Method.DELETE) {
+                val id = query["id"].orEmpty()
+                if (id.isBlank()) return bad("A transcode job id is required")
+                return json(JSONObject().put("cancelled", mediaTranscodeManager.cancel(id)))
+                    .apply { addHeader("Cache-Control", "no-store") }
+            }
+            if (session.uri.startsWith("/api/media/transcode/jobs/") &&
+                session.uri.endsWith("/file") &&
+                (session.method == Method.GET || session.method == Method.HEAD)
+            ) {
+                val id = session.uri.removePrefix("/api/media/transcode/jobs/").removeSuffix("/file").trimEnd('/')
+                val output = mediaTranscodeManager.outputFile(id)
+                    ?: return notFound("Transcoded output is not ready or has expired")
+                return fileResponseOperations.serveInternalFile(output, session, inline = true)
             }
             if (session.uri == "/api/network-sharing/dlna" && session.method == Method.GET) {
                 return json(JSONObject()
@@ -1365,6 +1404,97 @@ internal class NativeApiServer(
     private fun videoThumbnail(volume: String?, relative: String): Response =
         mediaMetadataOperations.videoThumbnail(volume, relative)
 
+    fun closeMediaTranscodeManager() {
+        if (mediaTranscodeManagerDelegate.isInitialized()) mediaTranscodeManager.close()
+    }
+
+    private fun mediaTranscodingStatus(): Response =
+        json(JSONObject()
+            .put("enabled", prefs.getBoolean(TRANSCODING_ENABLED_KEY, false))
+            .put("profile", "h264_aac_mp4")
+            .put("max_input_bytes", MediaTranscodePolicy.MAX_INPUT_BYTES)
+            .put("max_output_bytes", MediaTranscodePolicy.MAX_OUTPUT_BYTES)
+            .put("min_free_space_bytes", MediaTranscodePolicy.MIN_FREE_SPACE_BYTES)
+            .put("max_concurrent_jobs", 1)
+            .put("cache_ttl_ms", MediaTranscodePolicy.CACHE_TTL_MS)
+        ).apply { addHeader("Cache-Control", "no-store") }
+
+    private fun createMediaTranscodeJob(session: IHTTPSession): Response {
+        if (!prefs.getBoolean(TRANSCODING_ENABLED_KEY, false)) {
+            return jsonError(Response.Status.FORBIDDEN, "Optional transcoding is disabled in Host settings")
+        }
+        val body = requestBodyParser.jsonBody(session)
+            ?: return bad("A JSON transcode request is required")
+        if (body.opt("path") !is String) return bad("A relative file path is required")
+        val path = body.getString("path")
+        if (path.isBlank()) return bad("A relative file path is required")
+        if (body.has("volume") && !body.isNull("volume") && body.opt("volume") !is String) {
+            return bad("volume must be a storage volume id or null")
+        }
+        val volume = if (body.has("volume") && !body.isNull("volume")) body.getString("volume") else null
+        val sourceUri: Uri
+        val sourceSize: Long
+        val modifiedAt: Long
+        val sourceVolume = volume ?: "internal"
+        if (volume == null) {
+            val file = internalFile(path) ?: return notFound("Source file not found")
+            if (!file.isFile || !file.canRead()) return bad("Only readable files can be transcoded")
+            sourceUri = Uri.fromFile(file)
+            sourceSize = file.length()
+            modifiedAt = file.lastModified()
+        } else {
+            val root = externalStorage.root(volume) ?: return notFound("Storage volume is unavailable")
+            val document = externalStorage.resolveDocument(root, path)
+                ?: return notFound("Source file not found")
+            if (!document.isFile || !document.canRead()) return bad("Only readable files can be transcoded")
+            sourceUri = document.uri
+            sourceSize = document.length()
+            modifiedAt = document.lastModified()
+        }
+        return try {
+            val job = mediaTranscodeManager.enqueue(
+                sourceUri = sourceUri,
+                sourceIdentity = "$sourceVolume:$path:$modifiedAt:$sourceSize",
+                inputSizeBytes = sourceSize
+            )
+            json(JSONObject()
+                .put("id", job.id)
+                .put("state", job.state)
+                .put("progress", job.progress)
+                .put("output_path", "/api/media/transcode/jobs/${job.id}/file")
+                .put("created_at", job.createdAtEpochMs)
+                .put("updated_at", job.updatedAtEpochMs)
+                .put("error", job.error ?: JSONObject.NULL),
+                Response.Status.ACCEPTED
+            ).apply { addHeader("Cache-Control", "no-store") }
+        } catch (error: IllegalArgumentException) {
+            bad(error.message ?: "Invalid transcode request")
+        } catch (error: IllegalStateException) {
+            jsonError(Response.Status.SERVICE_UNAVAILABLE, error.message ?: "Transcoder is busy or storage is constrained")
+        } catch (error: Exception) {
+            jsonError(Response.Status.INTERNAL_ERROR, "Could not queue media transcoding")
+        }
+    }
+
+    private fun listMediaTranscodeJobs(): Response {
+        val items = JSONArray()
+        mediaTranscodeManager.list().forEach { job ->
+            items.put(JSONObject()
+                .put("id", job.id)
+                .put("state", job.state)
+                .put("progress", job.progress)
+                .put("created_at", job.createdAtEpochMs)
+                .put("updated_at", job.updatedAtEpochMs)
+                .put("error", job.error ?: JSONObject.NULL)
+                .put("output_path", if (job.state == "complete") "/api/media/transcode/jobs/${job.id}/file" else JSONObject.NULL))
+        }
+        return json(JSONObject().put("items", items)).apply { addHeader("Cache-Control", "no-store") }
+    }
+
+    fun closeMediaTranscodeManager() {
+        if (mediaTranscodeManagerDelegate.isInitialized()) mediaTranscodeManager.close()
+    }
+
     fun syncDlnaServer() {
         if (prefs.getBoolean(DLNA_ENABLED_KEY, false)) {
             dlnaServer.start()
@@ -1593,6 +1723,7 @@ internal class NativeApiServer(
         const val PORT = 8000
         const val MCP_ENABLED_KEY = "mcp_enabled"
         const val DLNA_ENABLED_KEY = "dlna_enabled"
+        const val TRANSCODING_ENABLED_KEY = "transcoding_enabled"
         private const val STREAM_BUFFER_SIZE = 64 * 1024
         private const val MAX_AI_REQUEST_BYTES = 256L * 1024L
     }

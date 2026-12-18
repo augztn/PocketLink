@@ -66,6 +66,13 @@ class NativeApiServerIntegrationTest {
             assertTrue("DLNA must remain disabled until explicitly enabled", dlnaStatus.second.contains("\"enabled\":false"))
             assertTrue(dlnaStatus.second.contains("\"port\":8200"))
 
+            val transcodeUnauthenticated = request(port, "/api/network-sharing/transcoding")
+            assertEquals("Transcoding configuration must require Host authentication", 401, transcodeUnauthenticated.first)
+            val transcodeStatus = request(port, "/api/network-sharing/transcoding", authorization)
+            assertEquals(200, transcodeStatus.first)
+            assertTrue("Transcoding must remain disabled until explicitly enabled", transcodeStatus.second.contains("\"enabled\":false"))
+            assertTrue(transcodeStatus.second.contains("\"profile\":\"h264_aac_mp4\""))
+
             val publicRead = request(port, "/share/$token")
             assertEquals("Share URL should not require the Host password", 200, publicRead.first)
             assertEquals("PocketLink shared media", publicRead.second)
