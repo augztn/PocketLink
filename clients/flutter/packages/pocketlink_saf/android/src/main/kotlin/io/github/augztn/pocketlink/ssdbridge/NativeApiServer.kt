@@ -1315,12 +1315,26 @@ internal class NativeApiServer(
     private fun createMediaShare(session: IHTTPSession): Response {
         val body = try { requestBodyParser.jsonBody(session) } catch (_: Exception) { null }
             ?: return bad("A valid JSON share request is required")
-        val path = body.optString("path", "")
-        val volume = if (body.has("volume") && !body.isNull("volume")) body.optString("volume") else null
+        if (body.opt("path") !is String) return bad("A relative file path is required")
+        val path = body.getString("path")
+        if (path.isBlank()) return bad("A relative file path is required")
+        if (body.has("volume") && !body.isNull("volume") && body.opt("volume") !is String) {
+            return bad("volume must be a storage volume id or null")
+        }
+        val volume = if (body.has("volume") && !body.isNull("volume")) body.getString("volume") else null
         val ttlSeconds = body.optLong("expires_in_seconds", 0L)
         if (ttlSeconds !in 60L..2_592_000L) {
             return bad("expires_in_seconds must be between 60 and 2592000")
         }
+        val available = if (volume == null) {
+            internalFile(path)?.let { it.isFile && it.canRead() } == true
+        } else {
+            val root = externalStorage.root(volume) ?: return notFound("Storage volume is unavailable")
+            val item = externalStorage.resolveDocument(root, path)
+                ?: return notFound("Shared file is unavailable")
+            item.isFile && item.canRead()
+        }
+        if (!available) return bad("Only an existing readable file can be shared")
         val created = try {
             mediaShareStore.create(volume, path, ttlSeconds * 1_000L)
         } catch (error: IllegalArgumentException) {
