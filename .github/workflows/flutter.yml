@@ -85,6 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           base_sha=""
+          changed=""
           if [[ "$EVENT_NAME" != "push" && "$EVENT_NAME" != "pull_request" ]] || [[ "$REF_NAME" == refs/tags/v* ]]; then
             changed="__all__"
           elif [[ "$EVENT_NAME" == "pull_request" ]]; then
