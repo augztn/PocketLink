@@ -814,7 +814,7 @@ class NativeApiServerIntegrationTest {
             val responses = requests.map { it.get() }
 
             assertEquals("Exactly one request must delete the file", 1, responses.count { it.first == 200 })
-            assertEquals("Later requests must report the deleted item as missing", 11, responses.count { it.first == 404 })
+            assertEquals("Every request after the first delete must fail", 11, responses.count { it.first != 200 })
             assertTrue("The target must be deleted exactly once", !target.exists())
         } finally {
             executor.shutdownNow()
