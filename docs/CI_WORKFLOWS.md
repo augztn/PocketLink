@@ -10,7 +10,7 @@ The workflow detects changed project areas and runs only the validation lanes th
 - PAC Rust crate changes (clients/flutter/packages/pac_engine/rust/**): Rust formatting, tests, Clippy, and Android ARM64 compilation, plus the Android APK lane because it rebuilds PAC for the supported Android ABIs. Dart analysis/test shards, Linux AppImage, and Android HTTP instrumentation are not run for Rust-only changes because those lanes do not consume the PAC JNI implementation.
 - Server application or dependency changes (server/app/** or server/requirements-saf.txt): Python dependency validation and server compilation checks. Server documentation-only edits do not install Python dependencies.
 - Licensing metadata changes: GPL project metadata and legal-notice validation. Ordinary documentation edits do not run this check; only docs/LICENSING.md and files explicitly inspected by the licensing checker do.
-- API/MCP contract documentation changes: Flutter validation is retained because these documents describe client-facing contracts.
+- API/MCP and other non-licensing documentation edits do not start build jobs; no code changed, and the workflow currently has no documentation-specific test lane.
 - Unrelated documentation and Cloudflare Worker source files do not start this Flutter workflow. Worker package/license metadata files still trigger the licensing check.
 
 Workflow configuration edits, manual runs, scheduled runs, version-tag runs, and unavailable comparison history intentionally enable the complete validation matrix.
