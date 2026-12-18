@@ -639,7 +639,7 @@ internal class NativeApiServer(
         "port" to WEBDAV_PORT,
         "path" to NativeWebDavRoutes.DAV_ROOT,
         "mode" to "read_only",
-        "access" to "private_lan_only"
+        "access" to "localhost_or_tailscale"
     )
 
     fun setWebDavEnabled(enabled: Boolean): Map<String, Any?> {
