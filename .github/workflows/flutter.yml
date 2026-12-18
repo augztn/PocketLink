@@ -1086,7 +1086,6 @@ jobs:
         run: |
           brew install coreutils
           echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
-      - run: flutter pub get --enforce-lockfile
       - name: Generate Android project
         run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
       - name: Update generated Android build toolchain to current stable releases
@@ -1219,6 +1218,110 @@ jobs:
                   root_build.write_text(root_content)
                   print(f"Added JitPack to {root_build}")
           PY
+      - name: Enable network access for HTTP and HTTPS servers
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+          content = re.sub(
+              r'android:label="[^"]*"',
+              'android:label="PocketLink"',
+              content,
+              count=1,
+          )
+          if 'android:label="PocketLink"' not in content:
+              raise SystemExit("Could not set Android app label to PocketLink")
+          if "android.permission.INTERNET" not in content:
+              content = content.replace(
+                  "<application",
+                  '<uses-permission android:name="android.permission.INTERNET" />\n\n    <application',
+                  1,
+              )
+          content, cleartext_count = re.subn(
+              r'android:usesCleartextTraffic="[^"]*"',
+              'android:usesCleartextTraffic="true"',
+              content,
+              count=1,
+          )
+          if cleartext_count == 0:
+              content = re.sub(
+                  r"<application\b",
+                  '<application\n        android:usesCleartextTraffic="true"',
+                  content,
+                  count=1,
+              )
+          manifest.write_text(content)
+          if (
+              "android.permission.INTERNET" not in content
+              or 'android:usesCleartextTraffic="true"' not in content
+          ):
+              raise SystemExit("Android network configuration was not applied")
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          candidates = [
+              Path("android/app/build.gradle.kts"),
+              Path("android/app/build.gradle"),
+          ]
+          gradle = next((path for path in candidates if path.exists()), None)
+          if gradle is None:
+              raise SystemExit("Android app Gradle file not found")
+          content = gradle.read_text()
+          expected_package = "io.github.augztn.pocketlink"
+          normalized = content.replace("'", '"')
+          for field in ("namespace", "applicationId"):
+              pattern = rf'(?m)^\s*{field}\s*(?:=\s*)?"{re.escape(expected_package)}"'
+              if not re.search(pattern, normalized):
+                  raise SystemExit(
+                      f"Expected Android {field} to be {expected_package}"
+                  )
+          updated, count = re.subn(
+              r"compileSdk\s*(?:=)?\s*flutter\.compileSdkVersion",
+              "compileSdk = 37" if gradle.suffix == ".kts" else "compileSdkVersion 37",
+              content,
+              count=1,
+          )
+          if count != 1:
+              raise SystemExit("Could not set Android compileSdk to 37")
+          updated, min_sdk_count = re.subn(
+              r"(?m)^(\s*)minSdk(?:Version)?\s*(?:=\s*)?flutter\.minSdkVersion",
+              r"\g<1>minSdk = 30" if gradle.suffix == ".kts" else r"\g<1>minSdkVersion 30",
+              updated,
+              count=1,
+          )
+          if min_sdk_count != 1:
+              raise SystemExit("Could not set Android minSdk to API 30")
+          updated, ndk_count = re.subn(
+              r"(?m)^(\s*)ndkVersion\s*(?:=\s*)?flutter\.ndkVersion",
+              r'\g<1>ndkVersion = "27.3.13750724"' if gradle.suffix == ".kts" else r'\g<1>ndkVersion "27.3.13750724"',
+              updated,
+              count=1,
+          )
+          if ndk_count != 1:
+              raise SystemExit("Could not set Android NDK to 27.3.13750724")
+          gradle.write_text(updated)
+          print(f"Configured {gradle} for compileSdk 37 and minSdk 30 (Android 11+)")
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+
+          properties = Path("android/gradle.properties")
+          if not properties.exists():
+              raise SystemExit("Generated Android gradle.properties was not found")
+          lines = [
+              line for line in properties.read_text().splitlines()
+              if not line.strip().startswith("android.builtInKotlin=")
+          ]
+          lines.append("android.builtInKotlin=true")
+          properties.write_text("\n".join(lines) + "\n")
+          print("Enabled AGP built-in Kotlin after migrating app plugins")
+          PY
+      - run: flutter pub get --enforce-lockfile
       - name: Run Android 11 native HTTP instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
