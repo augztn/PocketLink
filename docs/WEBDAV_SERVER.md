@@ -5,7 +5,7 @@
 PocketLink exposes a read-only WebDAV view of its existing Android shared-storage root. It is an additional adapter on the native Host listener; it does not replace the PocketLink API, file manager, media index, or browser interface.
 
 - Compatibility listener: the existing native Host on port `8000`, path `/dav/` (preserved).
-- Dedicated LAN listener: port `8081`, path `/dav/`; it is independently started and stopped with the Host.
+- Dedicated private listener: port `8081`, path `/dav/`; it is independently started and stopped with the Host.
 - Authentication: the existing Host HTTP Basic credentials or an authenticated browser session.
 - Network policy: both ports `8000` and `8081` retain the existing loopback/Tailscale source-address policy. Port `8081` does not expose Host credentials to ordinary LAN peers. This does not change access to port `8000`.
 - Default state: disabled.
@@ -38,26 +38,26 @@ Disable by sending `{"enabled":false}` to the same endpoint. The setting is pers
 
 Open **Host → Modules → Files & Storage** to view the WebDAV status and enable or disable the service. The control is available only while the native Host API is running. Its state is stored in the same private `ssd-bridge` preferences used by the authenticated API endpoint, so the Host switch and API setting stay synchronized. WebDAV remains disabled on a fresh install.
 
-The Host screen displays a copyable address template. Replace `<HOST_ADDRESS>` with the device's loopback address for local testing or its Tailscale address for a private remote connection. The screen does not enable ordinary LAN access.
+The Host screen displays both listener addresses. Use `8081` as the dedicated listener and `8000` for compatibility with existing clients. Replace `<HOST_ADDRESS>` with `127.0.0.1` for local testing or the device's Tailscale address for a private remote connection. Neither listener enables ordinary LAN access.
 
 ## Connect a client
 
-Use this WebDAV URL in a compatible client for internal shared storage:
+Use the dedicated private WebDAV URL in a compatible client for internal shared storage:
 
 ```
 http://<HOST_ADDRESS>:8081/dav/
+```
 
 The legacy URL on port `8000` remains available for existing loopback/Tailscale clients:
 
 ```
 http://<HOST_ADDRESS>:8000/dav/
 ```
-```
 
-For a removable SAF volume, first call `GET /api/storage/volumes`, copy its `id`, then connect to:
+For a removable SAF volume, first call `GET /api/storage/volumes`, copy its `id`, then connect to either listener:
 
 ```
-http://<HOST_ADDRESS>:8000/dav-volumes/<VOLUME_ID>/
+http://<HOST_ADDRESS>:8081/dav-volumes/<VOLUME_ID>/
 ```
 
 Use the configured Host username and password. For remote access, use the device's Tailscale address. Do not expose the cleartext native port directly to the public internet.
