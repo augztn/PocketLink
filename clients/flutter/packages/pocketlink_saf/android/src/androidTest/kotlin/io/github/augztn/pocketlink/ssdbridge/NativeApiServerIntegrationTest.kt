@@ -754,6 +754,7 @@ class NativeApiServerIntegrationTest {
             val completedRenames = renameResponses.map { it.get() }
 
             assertEquals(1, completedRenames.count { it.first == 200 })
+            // Preserve the exact HTTP outcomes in CI logs if any losing rename is not a conflict.
             assertEquals("Concurrent rename response codes: ${completedRenames.map { it.first }}", 11, completedRenames.count { it.first == 409 })
             assertTrue(
                 "The committed rename must preserve one complete source file",
