@@ -135,7 +135,8 @@ jobs:
                   "clients/flutter/packages/pocketlink_saf/android/",
               ))
               or path == "clients/flutter/tool/ci/android_emulator_preflight.sh"
-              or path in {"clients/flutter/pubspec.yaml", "clients/flutter/pubspec.lock"}
+              or path in {"clients/flutter/pubspec.yaml", "clients/flutter/pubspec.lock",
+                  "clients/flutter/packages/pocketlink_saf/pubspec.yaml"}
               for path in paths
           )
           with open(sys.argv[1], "a", encoding="utf-8") as output:
