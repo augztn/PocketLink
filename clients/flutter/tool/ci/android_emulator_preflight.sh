@@ -24,8 +24,20 @@ health_command='
   service check settings 2>&1 | grep -q found
 '
 
+# macOS does not ship GNU timeout. Use Perl's alarm, which survives exec,
+# to bound adb calls without installing Homebrew packages on the runner.
+timeout() {
+  local duration="${1%s}"
+  shift
+  if [[ ! "$duration" =~ ^[0-9]+$ ]] || (( duration < 1 )); then
+    echo "timeout: expected a positive duration in seconds" >&2
+    return 2
+  fi
+  perl -e 'my $seconds = shift; alarm($seconds); exec @ARGV or die "exec: $!";' "$duration" "$@"
+}
+
 healthy=false
-for attempt in $(seq 1 24); do
+for ((attempt = 1; attempt <= 24; attempt++)); do
   if timeout 8s adb -s emulator-5554 shell "$health_command" > "$diagnostic_dir/device-health.txt" 2>&1; then
     healthy=true
     break
