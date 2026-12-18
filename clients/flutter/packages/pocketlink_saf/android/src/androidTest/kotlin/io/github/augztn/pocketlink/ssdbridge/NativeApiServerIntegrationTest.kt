@@ -63,6 +63,12 @@ class NativeApiServerIntegrationTest {
             assertEquals("Share URL should not require the Host password", 200, publicRead.first)
             assertEquals("PocketLink shared media", publicRead.second)
 
+            val rangedRead = request(
+                port, "/share/$token", extraHeaders = mapOf("Range" to "bytes=10-15")
+            )
+            assertEquals(206, rangedRead.first)
+            assertEquals("shared", rangedRead.second)
+
             val listing = request(port, "/api/media/shares", authorization)
             assertEquals(200, listing.first)
             assertTrue(listing.second.contains(shareId))
