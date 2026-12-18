@@ -64,7 +64,7 @@ class NativeApiServerIntegrationTest {
             assertEquals("PocketLink shared media", publicRead.second)
 
             val rangedRead = request(
-                port, "/share/$token", extraHeaders = mapOf("Range" to "bytes=10-15")
+                port, "/share/$token", extraHeaders = mapOf("Range" to "bytes=11-16")
             )
             assertEquals(206, rangedRead.first)
             assertEquals("shared", rangedRead.second)
