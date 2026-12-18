@@ -139,6 +139,7 @@ jobs:
           flutter = any(
               path.startswith("clients/flutter/")
               and not path.startswith("clients/flutter/packages/pac_engine/")
+              and not path.lower().endswith((".md", ".mdx", ".markdown"))
               for path in paths
           )
           android_apk = flutter or pac
