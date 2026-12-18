@@ -508,7 +508,7 @@ jobs:
     needs: [changes, refresh-pub-dependencies]
     if: always() && needs.changes.outputs.flutter == 'true' && (needs.refresh-pub-dependencies.result == 'success' || needs.refresh-pub-dependencies.result == 'skipped')
     name: Android APK Build
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
@@ -532,6 +532,10 @@ jobs:
         with:
           flutter-version: "3.50.1"
           cache: true
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
       - name: Cache Android NDK
         id: android-ndk-cache
         uses: actions/cache@v6.1.0
