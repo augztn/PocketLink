@@ -74,3 +74,35 @@ This remains a read-only compatibility slice, not a complete writable WebDAV imp
 ## Validation
 
 The SAF route tests are Android instrumentation tests in `clients/flutter/packages/pocketlink_saf/android/src/androidTest/`; they exercise SAF-backed route behavior using Android's `DocumentFile` API. They are not ordinary JVM unit tests. The Android CI workflow includes an Android 11 native HTTP instrumentation-test step; its result must be checked in the specific workflow run before treating these tests as passed. Device-level interoperability with VLC, Kodi, desktop file managers, and Android WebDAV clients remains a separate release validation task.
+
+
+## Controlled read-only share links
+
+The native Host API supports individual-file share links. Share grants are bearer capabilities: possession of the unguessable URL grants read-only access to that one file until expiry or revocation.
+
+Create a share using an authenticated Host API session:
+
+\`\`\`sh
+curl -u 'admin:<HOST_PASSWORD>' \\
+  -H 'Content-Type: application/json' \\
+  -d '{"path":"Music/track.flac","expires_in_seconds":86400}' \\
+  http://<HOST_ADDRESS>:8000/api/media/shares
+\`\`\`
+
+For a SAF-backed volume, include its ID from \`GET /api/storage/volumes\`:
+
+\`\`\`json
+{"volume":"usb1","path":"Movies/clip.mkv","expires_in_seconds":86400}
+\`\`\`
+
+The response contains a one-time \`token\` and \`url_path\`. The token is never returned by the list endpoint and only its SHA-256 hash is persisted. Expiry must be between 60 seconds and 30 days. Share links support GET, HEAD, and the existing single-byte-range streaming behavior. They do not permit directory browsing, upload, mutation, or access to sibling files.
+
+Manage grants with authenticated requests:
+
+- \`GET /api/media/shares\` lists active grant metadata without tokens.
+- \`DELETE /api/media/shares?id=<SHARE_ID>\` revokes a grant immediately.
+- \`POST /api/media/shares\` creates a grant and returns its token once.
+
+The public resource path is \`/share/<TOKEN>\`. On a private Tailscale connection, use the Host Tailscale address. For public access, route a configured Cloudflare Tunnel to the Host's loopback listener and share the resulting HTTPS URL. The existing listener peer filter remains in force; this feature does not make port 8000 directly reachable from arbitrary LAN or internet peers. Do not publish the native cleartext port directly.
+
+Only existing readable files are accepted at creation time. Each request re-resolves the stored relative path through PocketLink's canonical internal-storage resolver or the selected SAF document-tree grant, so a deleted file or disconnected/revoked SAF volume becomes unavailable. Revoke links when no longer needed; do not treat a bearer URL as a substitute for transport encryption.
