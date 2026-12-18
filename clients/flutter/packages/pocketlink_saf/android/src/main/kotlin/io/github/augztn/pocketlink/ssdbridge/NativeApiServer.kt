@@ -43,6 +43,7 @@ internal class NativeApiServer(
     private val uploadAdmissionGate = UploadAdmissionGate(maxConcurrentUploads = 2)
     private val apiAuthentication = NativeApiAuthentication(credentials::username, credentials::verify)
     private val apiAuthRateLimiter = PeerAuthRateLimiter()
+    @Volatile private var webDavListener: NativeWebDavListener? = null
     private val browserSessions = NativeBrowserSessions()
     private val fileMetadata = NativeApiFileMetadata()
     private val externalStorage = ExternalStorageAccess(context, prefs, fileMetadata::isValidName)
@@ -631,6 +632,76 @@ internal class NativeApiServer(
 
     fun ensureMediaIndexStarted() = mediaIndex.ensureStarted()
 
+
+    fun webDavServerStatus(): Map<String, Any?> = mapOf(
+        "enabled" to prefs.getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false),
+        "running" to (webDavListener?.isAlive() == true),
+        "port" to WEBDAV_PORT,
+        "path" to NativeWebDavRoutes.DAV_ROOT,
+        "mode" to "read_only",
+        "access" to "private_lan_only"
+    )
+
+    fun setWebDavEnabled(enabled: Boolean): Map<String, Any?> {
+        val previous = prefs.getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false)
+        check(prefs.edit().putBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, enabled).commit()) {
+            "Could not save WebDAV settings."
+        }
+        try {
+            syncWebDavServer()
+        } catch (error: Exception) {
+            check(prefs.edit().putBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, previous).commit()) {
+                "WebDAV failed to start and its previous setting could not be restored."
+            }
+            runCatching { syncWebDavServer() }
+            throw error
+        }
+        return webDavServerStatus()
+    }
+
+    fun restoreWebDavServer() {
+        if (!prefs.getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false)) return
+        try {
+            syncWebDavServer()
+        } catch (error: Exception) {
+            check(prefs.edit().putBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false).commit()) {
+                "WebDAV failed to restore and its enabled setting could not be cleared."
+            }
+            throw error
+        }
+    }
+
+    fun syncWebDavServer() {
+        if (!prefs.getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false)) {
+            closeWebDavServer()
+            return
+        }
+        if (webDavListener?.isAlive() == true) return
+        closeWebDavServer()
+        val listener = NativeWebDavListener(
+            port = WEBDAV_PORT,
+            authenticate = { headers -> apiAuthentication.isAuthorized(headers) },
+            rateLimiter = apiAuthRateLimiter,
+            serveRoutes = { session ->
+                webDavRoutes.serve(session) ?: webDavVolumeRoutes.serve(session)
+                    ?: NanoHTTPD.newFixedLengthResponse(
+                        NanoHTTPD.Response.Status.NOT_FOUND,
+                        "text/plain; charset=utf-8",
+                        "WebDAV resource not found"
+                    )
+            }
+        )
+        listener.start()
+        check(listener.isAlive()) { "WebDAV listener did not become active on port $WEBDAV_PORT." }
+        webDavListener = listener
+    }
+
+    fun closeWebDavServer() {
+        webDavListener?.stop()
+        webDavListener = null
+    }
+
+
     fun ensureServerDownloadsStarted() {
         serverDownloads.start()
     }
@@ -885,12 +956,15 @@ internal class NativeApiServer(
                 ).apply { addHeader("Cache-Control", "no-store") }
             }
             if (session.uri == "/api/network-sharing/webdav" && session.method == Method.GET) {
+                val status = webDavServerStatus()
                 return json(JSONObject()
-                    .put("enabled", prefs.getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false))
+                    .put("enabled", status["enabled"] == true)
+                    .put("running", status["running"] == true)
+                    .put("port", WEBDAV_PORT)
                     .put("mode", "read_only")
                     .put("path", NativeWebDavRoutes.DAV_ROOT)
                     .put("saf_volume_path", NativeWebDavVolumeRoutes.DAV_ROOT + "/{volume_id}/")
-                    .put("access", "localhost_or_tailscale")
+                    .put("access", "private_lan_only")
                     .put("supported_methods", JSONArray().put("OPTIONS").put("PROPFIND").put("GET").put("HEAD")))
                     .apply { addHeader("Cache-Control", "no-store") }
             }
@@ -900,18 +974,23 @@ internal class NativeApiServer(
                 if (body.opt("enabled") !is Boolean) {
                     return bad("The WebDAV enabled field must be a boolean")
                 }
-                val enabled = body.getBoolean("enabled")
-                if (!prefs.edit().putBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, enabled).commit()) {
-                    return jsonError(Response.Status.INTERNAL_ERROR, "Could not save WebDAV settings")
+                return try {
+                    val status = setWebDavEnabled(body.getBoolean("enabled"))
+                    NativeDiagnostics.record(
+                        level = "INFO",
+                        category = "network",
+                        component = "webdav",
+                        message = if (status["enabled"] == true) "Read-only WebDAV enabled" else "Read-only WebDAV disabled"
+                    )
+                    json(JSONObject()
+                        .put("enabled", status["enabled"] == true)
+                        .put("running", status["running"] == true)
+                        .put("port", WEBDAV_PORT)
+                        .put("mode", "read_only"))
+                        .apply { addHeader("Cache-Control", "no-store") }
+                } catch (error: Exception) {
+                    jsonError(Response.Status.SERVICE_UNAVAILABLE, error.message ?: "Could not update WebDAV listener")
                 }
-                NativeDiagnostics.record(
-                    level = "INFO",
-                    category = "network",
-                    component = "webdav",
-                    message = if (enabled) "Read-only WebDAV enabled" else "Read-only WebDAV disabled"
-                )
-                return json(JSONObject().put("enabled", enabled).put("mode", "read_only"))
-                    .apply { addHeader("Cache-Control", "no-store") }
             }
             webDavRoutes.serve(session)?.let { return it }
             webDavVolumeRoutes.serve(session)?.let { return it }
@@ -1724,6 +1803,7 @@ internal class NativeApiServer(
 
     companion object {
         const val PORT = 8000
+        const val WEBDAV_PORT = 8081
         const val MCP_ENABLED_KEY = "mcp_enabled"
         const val DLNA_ENABLED_KEY = "dlna_enabled"
         const val TRANSCODING_ENABLED_KEY = "transcoding_enabled"
