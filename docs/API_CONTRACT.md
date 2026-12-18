@@ -210,3 +210,14 @@ Authenticated Host endpoints:
 | DELETE | `/api/media/shares?id=<SHARE_ID>` | Revoke a share. |
 
 Creation returns `id`, the one-time `token`, `url_path` (`/share/<TOKEN>`), and epoch-millisecond creation/expiry values. Only the token's SHA-256 hash is persisted. The unauthenticated resource endpoint accepts GET and HEAD at `/share/<TOKEN>`; it supports the existing byte-range response path and is read-only. The listener's loopback/Tailscale peer filter still applies. Public access therefore requires a configured local tunnel to the loopback listener; this endpoint does not open the native API to arbitrary peers. Current scope is individual files, not directory shares.
+
+## Optional DLNA / UPnP media server
+
+- Authenticated status and configuration endpoint: `GET /api/network-sharing/dlna` and `POST /api/network-sharing/dlna`.
+- POST JSON: `{"enabled":true}` or `{"enabled":false}`.
+- The Host UI exposes the same opt-in switch.
+- Discovery: UDP `1900` SSDP multicast to `239.255.255.250`.
+- Media and UPnP descriptions: TCP `8200`, including `/dlna/device.xml`, ContentDirectory, ConnectionManager, and `/media/<opaque-id>`.
+- The service is disabled by default and accepts only loopback/private-LAN peers. It does not expose the authenticated native API on port 8000 to LAN peers.
+- The ContentDirectory browses the indexed Music, Videos, and Photos categories. Media streams use the existing internal/SAF storage resolvers and byte-range response code. The implementation is read-only.
+- Current limitations: no SMB3, no DLNA Search action, no subtitle sidecars, and no transcoding. Client codec support therefore depends on the original media format.

@@ -201,6 +201,12 @@ class BridgeService : Service() {
                 activeApiServer = server
                 server.ensureMediaIndexStarted()
                 server.ensureServerDownloadsStarted()
+                runCatching { server.syncDlnaServer() }.onFailure { error ->
+                    NativeDiagnostics.record(
+                        level = "WARN", category = "network", component = "dlna",
+                        message = "Saved DLNA setting could not be restored on Host startup", error = error
+                    )
+                }
                 apiRunning = true
                 apiRetryAttempt = 0
                 cloudflareTunnel = CloudflareEdgeTunnel.getInstance(this)
@@ -299,6 +305,7 @@ class BridgeService : Service() {
         cloudflareTunnel?.stop()
         cloudflareTunnel = null
         apiServer?.let { server ->
+            runCatching { server.closeDlnaServer() }
             runCatching { server.stop() }
             runCatching { server.closeServerDownloads() }
             runCatching { server.closeMediaIndex() }
@@ -358,6 +365,33 @@ class BridgeService : Service() {
             Intent.ACTION_MEDIA_EJECT,
             Intent.ACTION_MEDIA_REMOVED
         )
+
+        fun dlnaServerStatus(context: Context): Map<String, Any?> {
+            val enabled = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+                .getBoolean(NativeApiServer.DLNA_ENABLED_KEY, false)
+            return mapOf(
+                "enabled" to enabled,
+                "running" to (activeApiServer?.isDlnaServerRunning() == true),
+                "port" to DlnaHttpServer.DEFAULT_PORT,
+                "discoveryPort" to 1900,
+                "access" to "private_lan_only"
+            )
+        }
+
+        fun setDlnaServerEnabled(context: Context, enabled: Boolean): Map<String, Any?> {
+            val preferences = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+            val previous = preferences.getBoolean(NativeApiServer.DLNA_ENABLED_KEY, false)
+            check(preferences.edit().putBoolean(NativeApiServer.DLNA_ENABLED_KEY, enabled).commit()) {
+                "Could not save DLNA server state."
+            }
+            try {
+                activeApiServer?.syncDlnaServer()
+            } catch (error: Exception) {
+                preferences.edit().putBoolean(NativeApiServer.DLNA_ENABLED_KEY, previous).commit()
+                throw error
+            }
+            return dlnaServerStatus(context)
+        }
 
         fun isMcpAvailable(): Boolean = activeApiServer != null
 

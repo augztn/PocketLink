@@ -15,6 +15,7 @@ import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.io.IOException
 import java.util.UUID
+import java.util.Base64
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -376,6 +377,19 @@ internal class NativeApiServer(
             formatDate = { timestamp -> fileMetadata.formatDate(timestamp) }
         )
     }
+
+    private val dlnaServerDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        val udn = prefs.getString("dlna_udn", null) ?: UUID.randomUUID().toString().also {
+            check(prefs.edit().putString("dlna_udn", it).commit()) { "Could not persist the DLNA device identity." }
+        }
+        DlnaServer(
+            context = context,
+            udn = udn,
+            browse = ::browseDlna,
+            serveMedia = ::serveDlnaMedia
+        )
+    }
+    private val dlnaServer by dlnaServerDelegate
 
     private fun withUploadAdmission(block: () -> Response): Response {
         if (!uploadAdmissionGate.tryAcquire()) {
@@ -788,6 +802,47 @@ internal class NativeApiServer(
                 if (id.isBlank()) return bad("A share id is required")
                 val revoked = mediaShareStore.revoke(id)
                 return json(JSONObject().put("revoked", revoked)).apply { addHeader("Cache-Control", "no-store") }
+            }
+            if (session.uri == "/api/network-sharing/dlna" && session.method == Method.GET) {
+                return json(JSONObject()
+                    .put("enabled", prefs.getBoolean(DLNA_ENABLED_KEY, false))
+                    .put("running", dlnaServerDelegate.isInitialized() && dlnaServer.isRunning())
+                    .put("port", DlnaHttpServer.DEFAULT_PORT)
+                    .put("discovery_port", 1900)
+                    .put("access", "private_lan_only")
+                    .put("protocol", "UPnP AV / DLNA")
+                ).apply { addHeader("Cache-Control", "no-store") }
+            }
+            if (session.uri == "/api/network-sharing/dlna" && session.method == Method.POST) {
+                val body = requestBodyParser.jsonBody(session)
+                    ?: return bad("A JSON DLNA settings body is required")
+                if (body.opt("enabled") !is Boolean) return bad("The DLNA enabled field must be a boolean")
+                val enabled = body.getBoolean("enabled")
+                val previous = prefs.getBoolean(DLNA_ENABLED_KEY, false)
+                if (!prefs.edit().putBoolean(DLNA_ENABLED_KEY, enabled).commit()) {
+                    return jsonError(Response.Status.INTERNAL_ERROR, "Could not save DLNA settings")
+                }
+                try {
+                    syncDlnaServer()
+                } catch (error: Exception) {
+                    prefs.edit().putBoolean(DLNA_ENABLED_KEY, previous).commit()
+                    NativeDiagnostics.record(
+                        level = "ERROR", category = "network", component = "dlna",
+                        message = "DLNA listener could not start", error = error
+                    )
+                    return jsonError(Response.Status.SERVICE_UNAVAILABLE, "DLNA could not start on this network")
+                }
+                NativeDiagnostics.record(
+                    level = "INFO", category = "network", component = "dlna",
+                    message = if (enabled) "DLNA server enabled" else "DLNA server disabled"
+                )
+                return json(JSONObject()
+                    .put("enabled", enabled)
+                    .put("running", enabled && dlnaServer.isRunning())
+                    .put("port", DlnaHttpServer.DEFAULT_PORT)
+                    .put("discovery_port", 1900)
+                    .put("access", "private_lan_only")
+                ).apply { addHeader("Cache-Control", "no-store") }
             }
             if (session.uri == "/api/network-sharing/webdav" && session.method == Method.GET) {
                 return json(JSONObject()
@@ -1310,6 +1365,134 @@ internal class NativeApiServer(
     private fun videoThumbnail(volume: String?, relative: String): Response =
         mediaMetadataOperations.videoThumbnail(volume, relative)
 
+    fun syncDlnaServer() {
+        if (prefs.getBoolean(DLNA_ENABLED_KEY, false)) {
+            dlnaServer.start()
+        } else if (dlnaServerDelegate.isInitialized()) {
+            dlnaServer.stop()
+        }
+    }
+
+    fun closeDlnaServer() {
+        if (dlnaServerDelegate.isInitialized()) dlnaServer.stop()
+    }
+
+    fun isDlnaServerRunning(): Boolean =
+        dlnaServerDelegate.isInitialized() && dlnaServer.isRunning()
+
+    private fun browseDlna(request: DlnaBrowseRequest, baseUrl: String): DlnaBrowseResult? {
+        mediaIndex.ensureStarted()
+        val categories = listOf("music", "video", "photo")
+        val titles = mapOf("music" to "Music", "video" to "Videos", "photo" to "Photos")
+        val pageSize = if (request.requestedCount == 0) DlnaContentDirectory.MAX_PAGE_SIZE
+            else request.requestedCount.coerceAtMost(DlnaContentDirectory.MAX_PAGE_SIZE)
+        if (request.objectId == "0") {
+            if (request.browseFlag == "BrowseMetadata") {
+                return DlnaBrowseResult(
+                    containers = listOf(DlnaContainer("0", "-1", "PocketLink", 3)),
+                    totalMatches = 1
+                )
+            }
+            val containers = categories.map { category ->
+                DlnaContainer(category, "0", titles.getValue(category), mediaIndex.mediaCount(category, ""))
+            }.drop(request.startingIndex).take(pageSize)
+            return DlnaBrowseResult(containers = containers, totalMatches = categories.size)
+        }
+        if (request.objectId in categories) {
+            val title = titles.getValue(request.objectId)
+            val total = mediaIndex.mediaCount(request.objectId, "")
+            if (request.browseFlag == "BrowseMetadata") {
+                return DlnaBrowseResult(
+                    containers = listOf(DlnaContainer(request.objectId, "0", title, total)),
+                    totalMatches = 1
+                )
+            }
+            val items = mediaIndex.media(request.objectId, "", pageSize, request.startingIndex).map { item ->
+                val id = dlnaMediaId(item.volume, item.category ?: request.objectId, item.path)
+                DlnaMediaItem(
+                    id = id,
+                    parentId = request.objectId,
+                    title = item.title?.takeIf { it.isNotBlank() } ?: item.name,
+                    category = request.objectId,
+                    mimeType = item.mime,
+                    sizeBytes = item.size,
+                    resourceUrl = "$baseUrl/media/$id",
+                    durationMs = item.durationMs,
+                    artist = item.artist,
+                    album = item.album
+                )
+            }
+            return DlnaBrowseResult(items = items, totalMatches = total)
+        }
+        val target = decodeDlnaMediaId(request.objectId) ?: return null
+        if (request.browseFlag == "BrowseDirectChildren") {
+            return DlnaBrowseResult(totalMatches = 0)
+        }
+        val item = dlnaMediaMetadata(target, baseUrl) ?: return null
+        return DlnaBrowseResult(items = listOf(item), totalMatches = 1)
+    }
+
+    private data class DlnaMediaPath(val volume: String, val category: String, val path: String)
+
+    private fun dlnaMediaId(volume: String, category: String, path: String): String {
+        val raw = "$volume\u0000$category\u0000$path"
+        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(raw.toByteArray(Charsets.UTF_8))
+        return "m_$encoded"
+    }
+
+    private fun decodeDlnaMediaId(id: String): DlnaMediaPath? {
+        if (!id.startsWith("m_") || id.length > 4096) return null
+        return try {
+            val raw = Base64.getUrlDecoder().decode(id.removePrefix("m_")).toString(Charsets.UTF_8)
+            val parts = raw.split('\u0000', limit = 3)
+            if (parts.size != 3 || parts[0].isBlank() || parts[1] !in setOf("music", "video", "photo") ||
+                parts[2].isBlank() || parts[2].startsWith('/') || parts[2].contains('\\') ||
+                parts[2].split('/').any { it.isBlank() || it == "." || it == ".." }
+            ) null else DlnaMediaPath(parts[0], parts[1], parts[2])
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun dlnaMediaMetadata(target: DlnaMediaPath, baseUrl: String): DlnaMediaItem? {
+        val name: String
+        val size: Long
+        val mime: String
+        if (target.volume == "internal") {
+            val file = internalFile(target.path) ?: return null
+            if (!file.isFile || !file.canRead()) return null
+            name = file.name
+            size = file.length()
+            mime = fileResponseOperations.mimeFor(name)
+        } else {
+            val root = externalStorage.root(target.volume) ?: return null
+            val document = externalStorage.resolveDocument(root, target.path) ?: return null
+            if (!document.isFile || !document.canRead()) return null
+            name = document.name ?: return null
+            size = document.length()
+            mime = document.type?.takeIf { it.isNotBlank() } ?: fileResponseOperations.mimeFor(name)
+        }
+        val id = dlnaMediaId(target.volume, target.category, target.path)
+        return DlnaMediaItem(
+            id = id, parentId = target.category, title = name, category = target.category,
+            mimeType = mime, sizeBytes = size, resourceUrl = "$baseUrl/media/$id"
+        )
+    }
+
+    private fun serveDlnaMedia(id: String, session: IHTTPSession): Response? {
+        val target = decodeDlnaMediaId(id) ?: return null
+        return if (target.volume == "internal") {
+            val file = internalFile(target.path) ?: return null
+            if (!file.isFile || !file.canRead()) return null
+            fileResponseOperations.serveInternalFile(file, session, inline = true)
+        } else {
+            val root = externalStorage.root(target.volume) ?: return null
+            val document = externalStorage.resolveDocument(root, target.path) ?: return null
+            if (!document.isFile || !document.canRead()) return null
+            fileResponseOperations.serveExternalFile(target.volume, target.path, session)
+        }
+    }
+
     private fun internalFile(relative: String): File? = internalStorage.resolve(relative)
 
     private fun createMediaShare(session: IHTTPSession): Response {
@@ -1409,6 +1592,7 @@ internal class NativeApiServer(
     companion object {
         const val PORT = 8000
         const val MCP_ENABLED_KEY = "mcp_enabled"
+        const val DLNA_ENABLED_KEY = "dlna_enabled"
         private const val STREAM_BUFFER_SIZE = 64 * 1024
         private const val MAX_AI_REQUEST_BYTES = 256L * 1024L
     }

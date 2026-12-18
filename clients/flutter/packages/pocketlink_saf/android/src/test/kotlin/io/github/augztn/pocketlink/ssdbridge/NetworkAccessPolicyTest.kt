@@ -19,6 +19,22 @@ class NetworkAccessPolicyTest {
         assertTrue(NetworkAccessPolicy.allowsCleartextPeer("[fd7a:115c:a1e0::1234]"))
     }
 
+    @Test fun localNetworkPolicyAllowsPrivateLanButRejectsPublicPeers() {
+        assertTrue(NetworkAccessPolicy.allowsLocalNetworkPeer("127.0.0.1"))
+        assertTrue(NetworkAccessPolicy.allowsLocalNetworkPeer("192.168.1.10"))
+        assertTrue(NetworkAccessPolicy.allowsLocalNetworkPeer("10.0.0.5"))
+        assertTrue(NetworkAccessPolicy.allowsLocalNetworkPeer("172.20.0.4"))
+        assertTrue(NetworkAccessPolicy.allowsLocalNetworkPeer("169.254.1.2"))
+        assertTrue(NetworkAccessPolicy.allowsLocalNetworkPeer("fd12:3456::1"))
+        assertTrue(NetworkAccessPolicy.allowsLocalNetworkPeer("fe80::1234"))
+        assertTrue(NetworkAccessPolicy.allowsLocalNetworkPeer("::ffff:192.168.1.10"))
+        assertFalse(NetworkAccessPolicy.allowsLocalNetworkPeer("8.8.8.8"))
+        assertFalse(NetworkAccessPolicy.allowsLocalNetworkPeer("100.100.1.2"))
+        assertFalse(NetworkAccessPolicy.allowsLocalNetworkPeer("fd7a:115c:a1e0::1234"))
+        assertFalse(NetworkAccessPolicy.allowsLocalNetworkPeer("not-an-ip"))
+        assertFalse(NetworkAccessPolicy.allowsLocalNetworkPeer(null))
+    }
+
     @Test fun discoveredAddressesAlwaysPassTheTailscalePeerPolicy() {
         val addresses = NetworkAccessPolicy.tailscaleAddresses()
         assertTrue(addresses.distinct().size == addresses.size)

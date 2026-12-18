@@ -730,6 +730,21 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     result.error("MCP_CLIENT_REVOKE_FAILED", error.message ?: "Could not revoke MCP client.", null)
                 }
             }
+            "dlnaStatus" -> {
+                result.success(BridgeService.dlnaServerStatus(context))
+            }
+            "dlnaSetEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_DLNA_STATE", "The DLNA enabled value must be a boolean.", null)
+                } else {
+                    try {
+                        result.success(BridgeService.setDlnaServerEnabled(context, enabled))
+                    } catch (error: Exception) {
+                        result.error("DLNA_SETTINGS_FAILED", error.message ?: "Could not update DLNA settings.", null)
+                    }
+                }
+            }
             "webDavStatus" -> {
                 val settings = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
                 result.success(

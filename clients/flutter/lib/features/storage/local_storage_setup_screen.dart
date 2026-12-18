@@ -111,6 +111,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _webDavEnabled = false;
   bool _webDavBusy = false;
   String? _webDavError;
+  bool _dlnaEnabled = false;
+  bool _dlnaRunning = false;
+  bool _dlnaBusy = false;
+  String? _dlnaError;
 
   @override
   void initState() {
@@ -925,6 +929,49 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
+  Future<void> _refreshDlnaStatus() async {
+    try {
+      final status = await _channel.invokeMapMethod<String, dynamic>('dlnaStatus');
+      if (!mounted || status == null) return;
+      setState(() {
+        _dlnaEnabled = status['enabled'] == true;
+        _dlnaRunning = status['running'] == true;
+        _dlnaError = null;
+      });
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _dlnaError = error.message ?? 'Could not read DLNA settings.');
+    } on MissingPluginException {
+      if (mounted) setState(() => _dlnaError = 'DLNA controls are unavailable in this Host build.');
+    }
+  }
+
+  Future<void> _setDlnaEnabled(bool enabled) async {
+    if (_dlnaBusy) return;
+    setState(() { _dlnaBusy = true; _dlnaError = null; });
+    try {
+      final status = await _channel.invokeMapMethod<String, dynamic>(
+        'dlnaSetEnabled',
+        {'enabled': enabled},
+      );
+      if (!mounted || status == null) return;
+      setState(() {
+        _dlnaEnabled = status['enabled'] == true;
+        _dlnaRunning = status['running'] == true;
+      });
+      unawaited(AppLogger.event(
+        enabled ? 'dlna.enabled' : 'dlna.disabled',
+        category: 'network',
+        component: 'host_dlna',
+      ));
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _dlnaError = error.message ?? 'Could not update DLNA settings.');
+    } on MissingPluginException {
+      if (mounted) setState(() => _dlnaError = 'DLNA controls are unavailable in this Host build.');
+    } finally {
+      if (mounted) setState(() => _dlnaBusy = false);
+    }
+  }
+
   Future<void> _copyWebDavUrl(String path) async {
     await Clipboard.setData(ClipboardData(text: 'http://<HOST_ADDRESS>:8000$path'));
     if (!mounted) return;
@@ -1591,6 +1638,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       unawaited(_refreshMcpServerStatus());
     } else if (index == 7) {
       unawaited(_refreshWebDavStatus());
+      unawaited(_refreshDlnaStatus());
     }
   }
 
@@ -2294,6 +2342,33 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                     const SizedBox(height: 6),
                     Text(_webDavError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   ],
+                  const Divider(height: 20),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Enable DLNA / UPnP media server'),
+                    subtitle: Text(!_statusLoaded
+                        ? 'Checking Host status'
+                        : _status['apiRunning'] != true
+                            ? (_dlnaEnabled ? 'Enabled · waiting for Host service' : 'Host service must be running')
+                            : _dlnaRunning
+                                ? 'Discoverable on the local network · HTTP 8200 · SSDP 1900'
+                                : _dlnaEnabled
+                                    ? 'Enabled · waiting for a multicast-capable LAN'
+                                    : 'Disabled by default'),
+                    value: _dlnaEnabled,
+                    onChanged: _dlnaBusy || !_statusLoaded || _status['apiRunning'] != true
+                        ? null
+                        : _setDlnaEnabled,
+                  ),
+                  if (_dlnaBusy) const LinearProgressIndicator(),
+                  if (_dlnaError != null) ...[
+                    const SizedBox(height: 6),
+                    Text(_dlnaError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  ],
+                  Text(
+                    'DLNA is read-only and LAN-only. It uses a separate listener; the authenticated PocketLink API on port 8000 keeps its existing Tailscale restrictions.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
                   const Divider(height: 20),
                   Text('Internal storage', style: Theme.of(context).textTheme.labelLarge),
                   const SizedBox(height: 4),

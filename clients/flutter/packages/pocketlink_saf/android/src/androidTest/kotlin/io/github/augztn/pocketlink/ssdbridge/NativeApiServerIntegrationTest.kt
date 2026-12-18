@@ -59,6 +59,13 @@ class NativeApiServerIntegrationTest {
             val shareId = createdJson.getString("id")
             assertTrue(token.matches(Regex("[A-Za-z0-9_-]{43}")))
 
+            val dlnaUnauthenticated = request(port, "/api/network-sharing/dlna")
+            assertEquals("DLNA configuration must require Host authentication", 401, dlnaUnauthenticated.first)
+            val dlnaStatus = request(port, "/api/network-sharing/dlna", authorization)
+            assertEquals(200, dlnaStatus.first)
+            assertTrue("DLNA must remain disabled until explicitly enabled", dlnaStatus.second.contains("\"enabled\":false"))
+            assertTrue(dlnaStatus.second.contains("\"port\":8200"))
+
             val publicRead = request(port, "/share/$token")
             assertEquals("Share URL should not require the Host password", 200, publicRead.first)
             assertEquals("PocketLink shared media", publicRead.second)
