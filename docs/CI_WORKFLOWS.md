@@ -11,7 +11,7 @@ The workflow detects changed project areas and runs only the validation lanes th
 - Server application or dependency changes (server/app/** or server/requirements-saf.txt): Python dependency validation and server compilation checks. Server documentation-only edits do not install Python dependencies.
 - Licensing metadata changes: GPL project metadata and legal-notice validation. Ordinary documentation edits do not run this check; only docs/LICENSING.md and files explicitly inspected by the licensing checker do.
 - API/MCP and other non-licensing documentation edits do not start build jobs; no code changed, and the workflow currently has no documentation-specific test lane.
-- Unrelated documentation and Cloudflare Worker source files do not start this Flutter workflow. Worker package/license metadata files still trigger the licensing check.
+- Cloudflare Worker source, tests, package manifest, and Wrangler configuration run the isolated Node relay tests and a Wrangler dry-run bundle/configuration validation. Worker license metadata changes also run the licensing check; unrelated Worker documentation does not start CI.
 
 Workflow configuration edits, manual runs, scheduled runs, version-tag runs, and unavailable comparison history intentionally enable the complete validation matrix.
 
