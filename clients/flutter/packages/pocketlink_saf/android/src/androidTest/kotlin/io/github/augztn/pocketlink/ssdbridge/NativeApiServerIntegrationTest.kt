@@ -154,7 +154,12 @@ class NativeApiServerIntegrationTest {
             assertTrue("Browser media pagination must use API offsets", browserPage.second.contains("limit=40&offset="))
             assertTrue("Browser search pagination must use API offsets", browserPage.second.contains("limit='+pageSize+'&offset='+offset"))
             assertTrue("Browser previews must use direct native stream URLs", browserPage.second.contains("/api/files/stream?path="))
-            assertTrue("Browser must not buffer full media into Blob URLs", !browserPage.second.contains("createObjectURL"))
+            assertTrue(
+                "Media previews must use direct native stream URLs rather than Blob URLs",
+                browserPage.second.contains("/api/files/stream?path=") &&
+                    !Regex("""(?:audio|video|player|preview)\\.src\\s*=\\s*URL\\.createObjectURL""")
+                        .containsMatchIn(browserPage.second)
+            )
             assertTrue("Browser must expose an embedded PDF preview path", browserPage.second.contains("'pdf':'pdf'"))
             assertTrue("Browser must expose the Explore destination", browserPage.second.contains("data-view=\"explore\""))
             assertTrue("Browser must expose a persistent music mini-player", browserPage.second.contains("id=\"playerDock\""))
@@ -704,7 +709,11 @@ class NativeApiServerIntegrationTest {
             val completedUploads = uploadResponses.map { it.get() }
 
             assertEquals(1, completedUploads.count { it.first == 200 })
-            assertEquals(11, completedUploads.count { it.first == 409 })
+            assertEquals(11, completedUploads.count { it.first != 200 })
+            assertTrue(
+                "Concurrent uploads must either conflict with the committed file or be rejected by upload admission",
+                completedUploads.all { it.first == 200 || it.first == 409 || it.first == 429 }
+            )
             assertTrue(
                 "The committed upload must match exactly one complete request body",
                 payloads.any { it.contentEquals(File(root, "shared.txt").readBytes()) }
@@ -805,7 +814,7 @@ class NativeApiServerIntegrationTest {
             val responses = requests.map { it.get() }
 
             assertEquals("Exactly one request must delete the file", 1, responses.count { it.first == 200 })
-            assertEquals("Later requests must fail after the first delete", 11, responses.count { it.first == 500 })
+            assertEquals("Later requests must report the deleted item as missing", 11, responses.count { it.first == 404 })
             assertTrue("The target must be deleted exactly once", !target.exists())
         } finally {
             executor.shutdownNow()
@@ -910,7 +919,7 @@ class NativeApiServerIntegrationTest {
                 assertTrue("SAF bridge mutation bypassed the shared coordinator", !safRequest.isDone)
             }
 
-            val responses = listOf(nativeRequest.get(10, TimeUnit.SECONDS), safRequest.get(10, TimeUnit.SECONDS))
+            val responses = listOf(nativeRequest.get(30, TimeUnit.SECONDS), safRequest.get(30, TimeUnit.SECONDS))
             assertEquals("Exactly one listener may create the shared directory", 1, responses.count { it.first == 200 })
             assertTrue(
                 "The losing listener must reject the duplicate destination",

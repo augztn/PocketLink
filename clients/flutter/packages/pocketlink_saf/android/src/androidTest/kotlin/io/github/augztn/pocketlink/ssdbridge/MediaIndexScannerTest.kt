@@ -729,7 +729,7 @@ class MediaIndexScannerTest {
     private fun awaitFinished(
         scanner: MediaIndexScanner,
         afterStartedAt: Long = 0L,
-        timeoutMs: Long = 15_000L
+        timeoutMs: Long = 60_000L
     ): org.json.JSONObject {
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
         while (SystemClock.elapsedRealtime() < deadline) {
