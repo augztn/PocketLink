@@ -6,7 +6,7 @@ PocketLink's GitHub Actions workflow is defined in `.github/workflows/flutter.ym
 
 The workflow detects changed project areas and runs only the relevant validation lanes for ordinary pushes and pull requests:
 
-- Flutter changes: Dart formatting checks, Flutter analysis, three Flutter test shards, Android APK/native checks, and the Linux AppImage build.
+- Flutter changes: Dart formatting checks, Flutter analysis, three Flutter test shards, Android native unit tests and APK packaging on Ubuntu, Android 11 (API 30) instrumentation on macOS Intel, and the Linux AppImage build.
 - PAC changes: Rust formatting, tests, Clippy, and the Android ARM64 compile check. The Android build lane also compiles PAC for its supported Android ABIs.
 - Server changes: Python dependency validation and server compilation checks.
 - Documentation and licensing changes: GPL project metadata and legal-notice validation.
@@ -37,12 +37,12 @@ Caches accelerate dependency and toolchain preparation; they do not replace comp
 
 The workflow retains Android 11 (API 30) emulator validation, Android APK packaging, PAC Android ABI compilation, Flutter tests, and Linux x86_64 AppImage packaging. Cache or concurrency changes must not remove or weaken these checks.
 
-The Android emulator job explicitly enables access to the hosted runner's /dev/kvm device before launching the API 30 emulator. The emulator must use hardware acceleration rather than the TCG software CPU fallback; this keeps the Android 11 instrumentation lane practical and avoids treating an emulator boot failure as an application-test failure. The workflow verifies that the KVM device exists and is readable and writable before starting the emulator.
+Android APK packaging and native Android unit tests run on the Ubuntu 24.04 job. Android 11 instrumentation runs in a separate `macos-15-intel` job, where the Android Emulator uses Apple's Hypervisor.framework. This separation avoids making APK packaging depend on Linux KVM availability while keeping the API 30 instrumentation tests mandatory. The macOS preflight installs GNU coreutils so the shared emulator health-check script can use a portable `timeout` command. The emulator health check still verifies boot completion and Android activity, package, and settings services before Gradle starts the instrumentation suite.
 
 ## Inspecting a slow run
 
 1. Open the repository's **Actions** tab and select the **Flutter CI** run.
-2. Check the **Android APK Build** job first for NDK, Rust, Cloudflared, Gradle, emulator, and APK timings.
+2. Check **Android APK Build** for NDK, Rust, Cloudflared, Gradle, native unit-test, and APK timings; check **Android 11 Native HTTP Instrumentation** separately for emulator boot and instrumentation timings.
 3. Check the **Linux AppImage Build** job for package installation, Flutter build, and AppImage packaging timings.
 4. In the Android and PAC logs, find **Report Android build cache status** and **Report PAC dependency cache status**. A `true` cache hit means the exact cache key was restored; `false` or an empty value means the job should be treated as a miss or fallback restore.
 5. Compare several runs on the same branch and similar changes. A single run can be slower because hosted runner load, dependency downloads, or emulator startup vary.
