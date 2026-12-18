@@ -3,8 +3,8 @@ package io.github.augztn.pocketlink.ssdbridge
 import fi.iki.elonen.NanoHTTPD
 
 /**
- * Dedicated LAN-only WebDAV listener. The existing port-8000 listener and its
- * loopback/Tailscale peer policy are deliberately not changed.
+ * Dedicated WebDAV listener on port 8081. Cleartext access is restricted to
+ * loopback and Tailscale peers; the existing port-8000 listener is unchanged.
  */
 internal class NativeWebDavListener(
     port: Int,
