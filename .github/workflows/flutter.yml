@@ -1183,10 +1183,6 @@ jobs:
         env:
           SDK_CACHE_HIT: ${{ steps.android-instrumentation-sdk-cache.outputs.cache-hit }}
         run: echo "Android instrumentation SDK/emulator cache = ${SDK_CACHE_HIT:-miss}"
-      - name: Install GNU coreutils for portable emulator preflight timeouts
-        run: |
-          brew install coreutils
-          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
       - name: Generate Android project
         run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
       - name: Update generated Android build toolchain to current stable releases
