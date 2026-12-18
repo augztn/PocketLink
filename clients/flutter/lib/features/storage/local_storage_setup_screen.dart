@@ -2283,7 +2283,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Enable WebDAV'),
-                    subtitle: !_statusLoaded ? 'Checking Host status' : _status['apiRunning'] != true ? (_webDavEnabled ? 'Enabled · waiting for Host service' : 'Host service must be running') : _webDavEnabled ? 'Enabled · read-only' : 'Disabled by default',
+                    subtitle: Text(!_statusLoaded ? 'Checking Host status' : _status['apiRunning'] != true ? (_webDavEnabled ? 'Enabled · waiting for Host service' : 'Host service must be running') : _webDavEnabled ? 'Enabled · read-only' : 'Disabled by default'),
                     value: _webDavEnabled,
                     onChanged: _webDavBusy || !_statusLoaded || _status['apiRunning'] != true
                         ? null
