@@ -207,6 +207,12 @@ class BridgeService : Service() {
                         message = "Saved DLNA setting could not be restored on Host startup", error = error
                     )
                 }
+                runCatching { server.restoreWebDavServer() }.onFailure { error ->
+                    NativeDiagnostics.record(
+                        level = "ERROR", category = "network", component = "webdav",
+                        message = "Saved WebDAV setting could not be restored; the setting was disabled", error = error
+                    )
+                }
                 apiRunning = true
                 apiRetryAttempt = 0
                 cloudflareTunnel = CloudflareEdgeTunnel.getInstance(this)
@@ -306,6 +312,7 @@ class BridgeService : Service() {
         cloudflareTunnel = null
         apiServer?.let { server ->
             runCatching { server.closeDlnaServer() }
+            runCatching { server.closeWebDavServer() }
             runCatching { server.closeMediaTranscodeManager() }
             runCatching { server.stop() }
             runCatching { server.closeServerDownloads() }
@@ -386,6 +393,32 @@ class BridgeService : Service() {
                 "Could not save transcoding setting."
             }
             return transcodingStatus(context)
+        }
+
+
+        fun webDavServerStatus(context: Context): Map<String, Any?> {
+            val server = activeApiServer
+            if (server != null) return server.webDavServerStatus()
+            val enabled = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+                .getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false)
+            return mapOf(
+                "enabled" to enabled,
+                "running" to false,
+                "port" to NativeApiServer.WEBDAV_PORT,
+                "path" to NativeWebDavRoutes.DAV_ROOT,
+                "mode" to "read_only",
+                "access" to "private_lan_only"
+            )
+        }
+
+        fun setWebDavServerEnabled(context: Context, enabled: Boolean): Map<String, Any?> {
+            val server = activeApiServer
+            if (server != null) return server.setWebDavEnabled(enabled)
+            val preferences = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+            check(preferences.edit().putBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, enabled).commit()) {
+                "Could not save WebDAV settings."
+            }
+            return webDavServerStatus(context)
         }
 
         fun dlnaServerStatus(context: Context): Map<String, Any?> {
