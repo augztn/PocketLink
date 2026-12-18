@@ -58,6 +58,7 @@ jobs:
       pac: ${{ steps.filter.outputs.pac }}
       server: ${{ steps.filter.outputs.server }}
       legal: ${{ steps.filter.outputs.legal }}
+      android_instrumentation: ${{ steps.filter.outputs.android_instrumentation }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -91,6 +92,7 @@ jobs:
             echo "pac=true" >> "$GITHUB_OUTPUT"
             echo "server=true" >> "$GITHUB_OUTPUT"
             echo "legal=true" >> "$GITHUB_OUTPUT"
+            echo "android_instrumentation=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -127,16 +129,29 @@ jobs:
               or path in legal_metadata
               for path in paths
           )
+          android_instrumentation = any(
+              path.startswith((
+                  "clients/flutter/android/",
+                  "clients/flutter/packages/pocketlink_saf/android/",
+              ))
+              or path == "clients/flutter/tool/ci/android_emulator_preflight.sh"
+              or path in {"clients/flutter/pubspec.yaml", "clients/flutter/pubspec.lock"}
+              for path in paths
+          )
           with open(sys.argv[1], "a", encoding="utf-8") as output:
               for key, value in {
                   "flutter": flutter,
                   "pac": pac,
                   "server": server,
                   "legal": legal,
+                  "android_instrumentation": android_instrumentation,
               }.items():
                   output.write(f"{key}={str(value).lower()}\n")
           print(f"Changed paths: {len(paths)}")
-          print(f"Flutter={flutter}, PAC={pac}, server={server}, legal={legal}")
+          print(
+              f"Flutter={flutter}, PAC={pac}, server={server}, legal={legal}, "
+              f"Android instrumentation={android_instrumentation}"
+          )
           PY
 
   license-metadata:
@@ -1040,7 +1055,7 @@ jobs:
 
   android-instrumentation:
     needs: [changes]
-    if: needs.changes.outputs.flutter == 'true'
+    if: needs.changes.outputs.android_instrumentation == 'true'
     name: Android 11 Native HTTP Instrumentation
     runs-on: macos-15-intel
     timeout-minutes: 60
@@ -1066,6 +1081,19 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: ''
+      - name: Cache Android 11 instrumentation SDK and emulator packages
+        id: android-instrumentation-sdk-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/Library/Android/sdk/platforms/android-30
+            ~/Library/Android/sdk/platforms/android-37.0
+            ~/Library/Android/sdk/build-tools/37.0.0
+            ~/Library/Android/sdk/ndk/27.3.13750724
+            ~/Library/Android/sdk/cmake/3.22.1
+            ~/Library/Android/sdk/emulator
+            ~/Library/Android/sdk/system-images/android-30/google_apis/x86_64
+          key: ${{ runner.os }}-android-instrumentation-api30-api37-ndk27.3.13750724-cmake3.22.1-emulator-googleapis-x86_64-v1
       - name: Install Android SDK, NDK and CMake for API 30 instrumentation
         shell: bash
         run: |
@@ -1081,7 +1109,8 @@ jobs:
           set -o pipefail
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 \
             "platforms;android-30" "platforms;android-37.0" "build-tools;37.0.0" \
-            "ndk;27.3.13750724" "cmake;3.22.1" "emulator"
+            "ndk;27.3.13750724" "cmake;3.22.1" "emulator" \
+            "system-images;android-30;google_apis;x86_64"
       - name: Install GNU coreutils for portable emulator preflight timeouts
         run: |
           brew install coreutils
