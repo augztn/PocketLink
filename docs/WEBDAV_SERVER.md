@@ -6,7 +6,7 @@ PocketLink exposes a read-only WebDAV view of its existing Android shared-storag
 
 - Compatibility listener: the existing native Host on port `8000`, path `/dav/` (preserved).
 - Dedicated private listener: port `8081`, path `/dav/`; it is independently started and stopped with the Host.
-- Authentication: the existing Host HTTP Basic credentials or an authenticated browser session.
+- Authentication: port `8081` accepts the existing Host HTTP Basic or Bearer credentials through the shared Host credential verifier; browser-session cookies are not accepted by this dedicated listener. Port `8000` retains the existing API authentication behavior, including authenticated browser sessions.
 - Network policy: both ports `8000` and `8081` retain the existing loopback/Tailscale source-address policy. Port `8081` does not expose Host credentials to ordinary LAN peers. This does not change access to port `8000`.
 - Default state: disabled.
 - Storage scope: Android shared internal storage at `/dav/`, plus user-granted SAF/USB volumes at `/dav-volumes/{volume_id}/`. The existing `/dav/` namespace and paths are unchanged.
