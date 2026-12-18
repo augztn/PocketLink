@@ -18,7 +18,8 @@ on:
       - "v*"
     paths:
       - "clients/flutter/**"
-      - "server/**"
+      - "server/app/**"
+      - "server/requirements-saf.txt"
       - "cloudflare/worker/package.json"
       - "cloudflare/worker/src/index.js"
       - "docs/LICENSING.md"
@@ -32,7 +33,8 @@ on:
   pull_request:
     paths:
       - "clients/flutter/**"
-      - "server/**"
+      - "server/app/**"
+      - "server/requirements-saf.txt"
       - "cloudflare/worker/package.json"
       - "cloudflare/worker/src/index.js"
       - "docs/LICENSING.md"
@@ -133,7 +135,7 @@ jobs:
           )
           flutter = any(
               path.startswith("clients/flutter/")
-              and not path.startswith("clients/flutter/packages/pac_engine/rust/")
+              and not path.startswith("clients/flutter/packages/pac_engine/")
               for path in paths
           ) or any(path in {"docs/API_CONTRACT.md", "docs/MCP_GATEWAY.md"} for path in paths)
           android_apk = flutter or pac
