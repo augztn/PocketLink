@@ -5,6 +5,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.util.UUID
+import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
@@ -71,8 +72,12 @@ class DlnaHttpServerTest {
         val response = postBrowse(soap)
         assertEquals(200, response.first)
         assertTrue(response.second.contains("BrowseResponse"))
-        assertTrue(response.second.contains("Track &amp; One"))
-        assertTrue(response.second.contains("http://127.0.0.1:0/media/track1"))
+        val soapDocument = DocumentBuilderFactory.newInstance()
+            .newDocumentBuilder()
+            .parse(response.second.byteInputStream())
+        val didl = soapDocument.getElementsByTagName("Result").item(0).textContent
+        assertTrue(didl.contains("Track &amp; One"))
+        assertTrue(didl.contains("http://127.0.0.1:0/media/track1"))
     }
 
     @Test
