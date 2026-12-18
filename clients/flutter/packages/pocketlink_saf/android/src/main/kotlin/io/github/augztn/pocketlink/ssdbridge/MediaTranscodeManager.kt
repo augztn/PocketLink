@@ -13,6 +13,7 @@ import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.TransformationRequest
 import java.io.File
 import java.security.MessageDigest
 
@@ -189,6 +190,16 @@ internal class MediaTranscodeManager(context: Context) {
                 if (activeJob === job) activeJob = null
             }
             pruneCache(protected = output)
+        }
+
+        override fun onFallbackApplied(
+            composition: Composition,
+            originalTransformationRequest: TransformationRequest,
+            fallbackTransformationRequest: TransformationRequest
+        ) {
+            val job = synchronized(lock) { jobs[id]?.takeIf { it.state == "running" } } ?: return
+            fail(job, "This device cannot satisfy the requested H.264/AAC output profile.")
+            job.transformer?.let { runCatching { it.cancel() } }
         }
 
         override fun onError(

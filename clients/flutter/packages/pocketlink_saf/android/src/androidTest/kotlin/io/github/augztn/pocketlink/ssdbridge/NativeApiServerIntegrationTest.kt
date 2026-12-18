@@ -73,6 +73,14 @@ class NativeApiServerIntegrationTest {
             assertTrue("Transcoding must remain disabled until explicitly enabled", transcodeStatus.second.contains("\"enabled\":false"))
             assertTrue(transcodeStatus.second.contains("\"profile\":\"h264_aac_mp4\""))
 
+            val disabledTranscodeRequest = request(
+                port, "/api/media/transcode", authorization,
+                method = "POST",
+                body = """{"path":"Music/shared-track.txt"}""".toByteArray(Charsets.UTF_8),
+                contentType = "application/json"
+            )
+            assertEquals("Transcode jobs must be rejected while the feature is disabled", 403, disabledTranscodeRequest.first)
+
             val publicRead = request(port, "/share/$token")
             assertEquals("Share URL should not require the Host password", 200, publicRead.first)
             assertEquals("PocketLink shared media", publicRead.second)
