@@ -7,7 +7,7 @@ PocketLink exposes a read-only WebDAV view of its existing Android shared-storag
 - Compatibility listener: the existing native Host on port `8000`, path `/dav/` (preserved).
 - Dedicated LAN listener: port `8081`, path `/dav/`; it is independently started and stopped with the Host.
 - Authentication: the existing Host HTTP Basic credentials or an authenticated browser session.
-- Network policy: port `8000` retains the existing loopback/Tailscale policy. Port `8081` accepts loopback and private LAN peers only; it does not change access to port `8000` or expose it to the LAN.
+- Network policy: both ports `8000` and `8081` retain the existing loopback/Tailscale source-address policy. Port `8081` does not expose Host credentials to ordinary LAN peers. This does not change access to port `8000`.
 - Default state: disabled.
 - Storage scope: Android shared internal storage at `/dav/`, plus user-granted SAF/USB volumes at `/dav-volumes/{volume_id}/`. The existing `/dav/` namespace and paths are unchanged.
 - SAF volume IDs are obtained from the authenticated `GET /api/storage/volumes` response and must be used unchanged. A disconnected volume or revoked SAF grant returns HTTP 404; reconnect or re-grant access before retrying.
@@ -75,7 +75,7 @@ Depth infinity is rejected to avoid unbounded recursive directory enumeration. E
 
 ## Deliberate limitations
 
-This remains a read-only compatibility slice, not a complete writable WebDAV implementation. Port `8081` uses the existing Host credential verifier and a bounded authentication rate limiter, and is restricted to local-network peers. Port `8000` retains its existing loopback/Tailscale access policy. There are no per-share credentials or WebDAV transcoding controls. SAF provider seeking varies; byte-range requests may be rejected when the provider cannot expose a seekable descriptor.
+This remains a read-only compatibility slice, not a complete writable WebDAV implementation. Port `8081` uses the existing Host credential verifier and a bounded authentication rate limiter, and is restricted to loopback/Tailscale peers. Ordinary LAN access is deliberately not enabled: Basic/Bearer credentials over cleartext HTTP on Wi-Fi would expose reusable credentials to network observers. LAN support requires TLS or a separately scoped credential mechanism. There are no per-share credentials or WebDAV transcoding controls. SAF provider seeking varies; byte-range requests may be rejected when the provider cannot expose a seekable descriptor.
 
 ## Validation
 
