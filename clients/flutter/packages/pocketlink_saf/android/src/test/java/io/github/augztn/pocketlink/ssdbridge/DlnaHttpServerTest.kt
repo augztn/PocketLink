@@ -44,7 +44,7 @@ class DlnaHttpServerTest {
             },
             serveMedia = { id, _ ->
                 if (id == "track1") {
-                    server.newFixedLengthResponse(
+                    NanoHTTPD.newFixedLengthResponse(
                         NanoHTTPD.Response.Status.OK,
                         "audio/flac",
                         "track-data"
