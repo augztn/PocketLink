@@ -1199,7 +1199,7 @@ jobs:
             ~/.cargo/bin/cargo-ndk-runner
             ~/.cargo/bin/cargo-ndk-test
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-instrumentation-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/**') }}
+          key: ${{ runner.os }}-pac-instrumentation-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
           restore-keys: |
             ${{ runner.os }}-pac-instrumentation-cargo-ndk-4.1.2-x86_64-
       - name: Install cargo-ndk for PAC instrumentation
@@ -1233,7 +1233,7 @@ jobs:
             ~/.cargo/bin/cargo-ndk-runner
             ~/.cargo/bin/cargo-ndk-test
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-instrumentation-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/**') }}
+          key: ${{ runner.os }}-pac-instrumentation-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
       - name: Report Android instrumentation SDK cache status
         if: always()
         env:
