@@ -342,24 +342,30 @@ jobs:
         id: pac-ndk-cache
         uses: actions/cache/restore@v6.1.0
         with:
-          path: /usr/local/lib/android/sdk/ndk/27.3.13750724
-          key: ${{ runner.os }}-android-ndk-27.3.13750724
+          path: ~/.cache/pocketlink/android-ndk/27.3.13750724
+          key: ${{ runner.os }}-android-ndk-27.3.13750724-v2
       - name: Configure Android NDK cross compiler
         shell: bash
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
           NDK_HOME="$SDK_ROOT/ndk/27.3.13750724"
+          NDK_CACHE="$HOME/.cache/pocketlink/android-ndk/27.3.13750724"
           if [ ! -f "$NDK_HOME/source.properties" ]; then
-            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
-            if [ -z "$SDKMANAGER" ]; then
-              echo "::error::Android SDK command-line tools (sdkmanager) were not found under $SDK_ROOT"
-              exit 1
+            if [ -f "$NDK_CACHE/source.properties" ]; then
+              mkdir -p "$SDK_ROOT/ndk"
+              cp -R "$NDK_CACHE" "$SDK_ROOT/ndk/"
+            else
+              SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+              if [ -z "$SDKMANAGER" ]; then
+                echo "::error::Android SDK command-line tools (sdkmanager) were not found under $SDK_ROOT"
+                exit 1
+              fi
+              set +o pipefail
+              yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
+              set -o pipefail
+              "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "ndk;27.3.13750724"
             fi
-            set +o pipefail
-            yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
-            set -o pipefail
-            "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "ndk;27.3.13750724"
           fi
           test -f "$NDK_HOME/source.properties"
           {
@@ -628,8 +634,8 @@ jobs:
         id: android-ndk-cache
         uses: actions/cache@v6.1.0
         with:
-          path: /usr/local/lib/android/sdk/ndk/27.3.13750724
-          key: ${{ runner.os }}-android-ndk-27.3.13750724
+          path: ~/.cache/pocketlink/android-ndk/27.3.13750724
+          key: ${{ runner.os }}-android-ndk-27.3.13750724-v2
       - name: Cache Android NDK and CMake required by Gradle plugins
         id: android-toolchain-cache
         uses: actions/cache@v6.1.0
@@ -650,7 +656,17 @@ jobs:
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           set -o pipefail
+          NDK_CACHE="$HOME/.cache/pocketlink/android-ndk/27.3.13750724"
+          NDK_HOME="$SDK_ROOT/ndk/27.3.13750724"
+          if [ ! -f "$NDK_HOME/source.properties" ] && [ -f "$NDK_CACHE/source.properties" ]; then
+            mkdir -p "$SDK_ROOT/ndk"
+            cp -R "$NDK_CACHE" "$SDK_ROOT/ndk/"
+          fi
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.3.13750724"
+          if [ ! -f "$NDK_CACHE/source.properties" ]; then
+            mkdir -p "$(dirname "$NDK_CACHE")"
+            cp -R "$NDK_HOME" "$NDK_CACHE"
+          fi
           if [ -d "$SDK_ROOT/platforms/android-37.0" ] && [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
             ln -s android-37.0 "$SDK_ROOT/platforms/android-37"
           fi
