@@ -338,9 +338,9 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
-      - name: Cache Android NDK
+      - name: Restore Android NDK cache
         id: pac-ndk-cache
-        uses: actions/cache@v6.1.0
+        uses: actions/cache/restore@v6.1.0
         with:
           path: /usr/local/lib/android/sdk/ndk/27.3.13750724
           key: ${{ runner.os }}-android-ndk-27.3.13750724
