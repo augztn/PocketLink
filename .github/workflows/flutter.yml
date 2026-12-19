@@ -18,6 +18,9 @@ on:
       - "v*"
     paths:
       - "clients/flutter/**"
+      - "!clients/flutter/**/*.md"
+      - "!clients/flutter/**/*.mdx"
+      - "!clients/flutter/**/*.markdown"
       - "server/app/**"
       - "server/requirements-saf.txt"
       - "cloudflare/worker/package.json"
@@ -33,6 +36,9 @@ on:
   pull_request:
     paths:
       - "clients/flutter/**"
+      - "!clients/flutter/**/*.md"
+      - "!clients/flutter/**/*.mdx"
+      - "!clients/flutter/**/*.markdown"
       - "server/app/**"
       - "server/requirements-saf.txt"
       - "cloudflare/worker/package.json"
