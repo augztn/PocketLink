@@ -1198,8 +1198,8 @@ jobs:
             ~/.cargo/bin/cargo-ndk-env
             ~/.cargo/bin/cargo-ndk-runner
             ~/.cargo/bin/cargo-ndk-test
-            packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-instrumentation-cargo-ndk-4.1.2-x86_64-${{ hashFiles('packages/pac_engine/rust/Cargo.lock', 'packages/pac_engine/rust/**') }}
+            clients/flutter/packages/pac_engine/rust/target
+          key: ${{ runner.os }}-pac-instrumentation-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/**') }}
           restore-keys: |
             ${{ runner.os }}-pac-instrumentation-cargo-ndk-4.1.2-x86_64-
       - name: Install cargo-ndk for PAC instrumentation
