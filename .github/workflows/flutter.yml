@@ -1220,6 +1220,20 @@ jobs:
           export BINDGEN_EXTRA_CLANG_ARGS_x86_64_linux_android="--target=x86_64-linux-android30 --sysroot=$NDK_SYSROOT -D__ANDROID_API__=30"
           cd packages/pac_engine/rust
           cargo ndk -t x86_64 -P 30 -o ../../pocketlink_saf/android/src/main/jniLibs build --release
+      # Save the PAC cache immediately after the native build. The emulator/test
+      # phase can fail independently; do not lose a successful expensive build.
+      - name: Save PAC Android instrumentation build cache
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-ndk
+            ~/.cargo/bin/cargo-ndk-env
+            ~/.cargo/bin/cargo-ndk-runner
+            ~/.cargo/bin/cargo-ndk-test
+            clients/flutter/packages/pac_engine/rust/target
+          key: ${{ runner.os }}-pac-instrumentation-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/**') }}
       - name: Report Android instrumentation SDK cache status
         if: always()
         env:
