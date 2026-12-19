@@ -1207,7 +1207,7 @@ jobs:
           if ! command -v cargo-ndk >/dev/null 2>&1; then
             cargo install cargo-ndk --version 4.1.2 --locked
           fi
-          cargo-ndk --version
+          cargo ndk --version
       - name: Build PAC native library for Android 11 instrumentation
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
