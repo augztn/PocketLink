@@ -666,14 +666,15 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-rust-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.lock') }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/**') }}
+          key: ${{ runner.os }}-pac-rust-cargo-ndk-4.1.2-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
           restore-keys: |
-            ${{ runner.os }}-pac-rust-
-      - name: Install cargo-ndk if missing
+            ${{ runner.os }}-pac-rust-cargo-ndk-4.1.2-
+      - name: Install cargo-ndk 4.1.2 if missing
         run: |
           if ! command -v cargo-ndk >/dev/null 2>&1; then
-            cargo install cargo-ndk --locked
+            cargo install cargo-ndk --version 4.1.2 --locked
           fi
+          cargo ndk --version
       - name: Build PAC native Android libraries
         run: |
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
@@ -688,6 +689,18 @@ jobs:
           cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 30 \
             -o ../../pocketlink_saf/android/src/main/jniLibs \
             build --release
+      # Save immediately after the expensive native build so later Cloudflared,
+      # Gradle, or APK packaging failures do not discard the successful PAC cache.
+      - name: Save PAC Android build cache
+        if: steps.android-rust-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-ndk
+            ~/.cargo/registry
+            ~/.cargo/git
+            clients/flutter/packages/pac_engine/rust/target
+          key: ${{ runner.os }}-pac-rust-cargo-ndk-4.1.2-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
       - name: Validate embedded Web UI JavaScript syntax
         run: |
           python3 - <<'PY'
