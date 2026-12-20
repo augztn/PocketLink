@@ -467,10 +467,14 @@ class DiscoverService {
     return (file.size * 8 * 1000 / durationMs).round();
   }
 
-  /// Selects the better-known audio source without assuming the PocketLink
-  /// Host is on the same device or network. A verified lossless server file
-  /// beats a known lossy provider codec; otherwise comparable bitrate wins.
-  /// Ties and unknown comparisons retain the successfully resolved provider.
+  /// Selects a verified lossless PocketLink Host file against a provider
+  /// stream. Host files may be remote and may require internet access; source
+  /// selection is based on audio quality, not an assumption about locality.
+  ///
+  /// A lossless Host file beats a known lossy stream. When both bitrates are
+  /// available, the higher bitrate wins as requested. Equal or unrankable
+  /// comparisons prefer the Host file; this is a source preference, not a
+  /// claim that its network path is faster or cheaper.
   static bool preferServerLossless({
     required String serverFileName,
     required int serverBitrateBps,
@@ -479,23 +483,22 @@ class DiscoverService {
   }) {
     if (!isLosslessFile(serverFileName)) return false;
     final provider = providerCodec.toLowerCase();
-    const losslessCodecs = {
-      'flac', 'alac', 'wav', 'pcm', 'aiff', 'ape', 'wv',
-      'wavpack', 'dsd', 'dsf', 'dff',
-    };
     const lossyCodecs = {
       'opus', 'aac', 'mp3', 'mpeg', 'vorbis', 'mp2',
       'ac3', 'eac3', 'amr', 'atrac', 'wma',
     };
-    final providerIsLossless = losslessCodecs.any(provider.contains);
     final providerIsLossy = lossyCodecs.any(provider.contains);
-    if (providerIsLossless) {
-      return serverBitrateBps > providerBitrateBps &&
-          providerBitrateBps > 0;
-    }
     if (providerIsLossy) return true;
-    return serverBitrateBps > providerBitrateBps &&
-        providerBitrateBps > 0;
+
+    if (serverBitrateBps > 0 && providerBitrateBps > 0) {
+      return serverBitrateBps >= providerBitrateBps;
+    }
+    if (providerBitrateBps > 0 && serverBitrateBps <= 0) {
+      // A known provider bitrate outranks an unmeasurable Host file unless
+      // the provider is known lossy (handled above).
+      return false;
+    }
+    return true;
   }
 
   static String _cleanTitle(String value) => value
