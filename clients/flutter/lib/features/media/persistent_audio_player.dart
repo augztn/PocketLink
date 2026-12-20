@@ -1048,7 +1048,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
     _api?.cancelPendingMetadataRequests(
       reason: 'Playback failed; prioritizing audio recovery',
     );
-    final isLocalDiscoverSource = item.isDiscover &&
+    final isServerDiscoverSource = item.isDiscover &&
         item.streamUrl == null &&
         item.lyricsVideoId != null;
     final session = _queueSession;
@@ -1086,14 +1086,14 @@ class PersistentAudioPlayer extends ChangeNotifier {
           expectedItem: item,
         );
         if (recovered || session != _queueSession) return;
-        if (!isLocalDiscoverSource) {
+        if (!isServerDiscoverSource) {
           _storagePlaybackIssue =
               'Storage volume disconnected or remounted — tap to refresh';
           notifyListeners();
           return;
         }
       }
-      if (_storageFailureStreak >= 3 && !isLocalDiscoverSource) {
+      if (_storageFailureStreak >= 3 && !isServerDiscoverSource) {
         await pause();
         _storagePlaybackIssue =
             'Storage volume disconnected or remounted — tap to refresh';
@@ -1104,7 +1104,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
 
     // Stop automatic advancement while either a provider stream or a
     // server-hosted Discover match is recovered through the provider.
-    if ((item.streamUrl != null || isLocalDiscoverSource) &&
+    if ((item.streamUrl != null || isServerDiscoverSource) &&
         item.lyricsVideoId != null) {
       await pause();
     }
@@ -1123,17 +1123,17 @@ class PersistentAudioPlayer extends ChangeNotifier {
         'queue_length': _queue.length,
       },
     );
-    if ((item.streamUrl == null && !isLocalDiscoverSource) ||
+    if ((item.streamUrl == null && !isServerDiscoverSource) ||
         item.lyricsVideoId == null ||
         _retryingDiscoverPlayback) return;
 
-    final retryKey = '$_queueSession:${item.lyricsVideoId}:${isLocalDiscoverSource ? "server-fallback" : "provider-retry"}';
+    final retryKey = '$_queueSession:${item.lyricsVideoId}:${isServerDiscoverSource ? "server-fallback" : "provider-retry"}';
     if (!_retriedDiscoverTracks.add(retryKey)) return;
     _retryingDiscoverPlayback = true;
     try {
       final currentResolver = (item.streamResolver ?? '').toLowerCase();
       final settings = AppSettings.instance;
-      final alternateProfile = isLocalDiscoverSource
+      final alternateProfile = isServerDiscoverSource
           ? settings.discoverResolverProfile
           : currentResolver.startsWith('newpipe')
               ? 'player_api_first'
@@ -1241,7 +1241,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         return;
       }
       await AppLogger.info(
-        isLocalDiscoverSource
+        isServerDiscoverSource
             ? 'PocketLink server playback failed; recovered with provider stream'
             : 'Discover playback retried with alternate resolver',
         category: 'media',
@@ -1250,7 +1250,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
           'resolver': retryItem.streamResolver ?? 'unknown',
           'codec': retryItem.streamCodec ?? 'unknown',
           'bitrate_bps': retryItem.streamBitrateBps ?? 0,
-          'fallback_from': isLocalDiscoverSource ? 'pocketlink_server' : 'provider',
+          'fallback_from': isServerDiscoverSource ? 'pocketlink_server' : 'provider',
           'queue_index': retryIndex,
         },
       );
