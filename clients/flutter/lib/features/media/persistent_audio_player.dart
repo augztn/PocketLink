@@ -1097,8 +1097,13 @@ class PersistentAudioPlayer extends ChangeNotifier {
       }
     }
 
-    // Stop the playlist's automatic advance while a failed Discover stream is retried.
-    if (item.streamUrl != null && item.lyricsVideoId != null) {
+    // Stop automatic advancement while either a provider stream or a
+    // server-hosted Discover match is recovered through the provider.
+    final isLocalDiscoverSource = item.isDiscover &&
+        item.streamUrl == null &&
+        item.lyricsVideoId != null;
+    if ((item.streamUrl != null || isLocalDiscoverSource) &&
+        item.lyricsVideoId != null) {
       await pause();
     }
     await AppLogger.error(
@@ -1116,7 +1121,8 @@ class PersistentAudioPlayer extends ChangeNotifier {
         'queue_length': _queue.length,
       },
     );
-    if (item.streamUrl == null || item.lyricsVideoId == null ||
+    if ((item.streamUrl == null && !isLocalDiscoverSource) ||
+        item.lyricsVideoId == null ||
         _retryingDiscoverPlayback) return;
 
     final retryKey = '$_queueSession:${item.lyricsVideoId}';
@@ -1124,10 +1130,12 @@ class PersistentAudioPlayer extends ChangeNotifier {
     _retryingDiscoverPlayback = true;
     try {
       final currentResolver = (item.streamResolver ?? '').toLowerCase();
-      final alternateProfile = currentResolver.startsWith('newpipe')
-          ? 'player_api_first'
-          : 'newpipe_first';
       final settings = AppSettings.instance;
+      final alternateProfile = isLocalDiscoverSource
+          ? settings.discoverResolverProfile
+          : currentResolver.startsWith('newpipe')
+              ? 'player_api_first'
+              : 'newpipe_first';
       final resolved = await _discoverChannel.invokeMapMethod<String, dynamic>(
         'discoverResolve',
         {
@@ -1231,13 +1239,16 @@ class PersistentAudioPlayer extends ChangeNotifier {
         return;
       }
       await AppLogger.info(
-        'Discover playback retried with alternate resolver',
+        isLocalDiscoverSource
+            ? 'PocketLink server playback failed; recovered with provider stream'
+            : 'Discover playback retried with alternate resolver',
         category: 'media',
         component: 'discover_resolver',
         fields: {
           'resolver': retryItem.streamResolver ?? 'unknown',
           'codec': retryItem.streamCodec ?? 'unknown',
           'bitrate_bps': retryItem.streamBitrateBps ?? 0,
+          'fallback_from': isLocalDiscoverSource ? 'pocketlink_server' : 'provider',
           'queue_index': retryIndex,
         },
       );
