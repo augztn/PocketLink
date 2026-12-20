@@ -49,7 +49,7 @@ void main() {
     workerUrlController.dispose();
     secretController.dispose();
   });
-  testWidgets('shows an unverified Quick Tunnel URL while DNS recovery continues', (tester) async {
+  testWidgets('hides unverified Quick Tunnel URLs while DNS recovery continues', (tester) async {
     final workerUrlController = TextEditingController();
     final secretController = TextEditingController();
     const candidateUrl = 'https://quiet-marble-otter.trycloudflare.com';
@@ -88,10 +88,59 @@ void main() {
       ),
     );
 
-    expect(find.text('Unverified temporary link'), findsOneWidget);
-    expect(find.text(candidateUrl), findsOneWidget);
+    expect(find.text('Unverified temporary link'), findsNothing);
+    expect(find.text(candidateUrl), findsNothing);
+    expect(find.byTooltip('Copy verified public login URL'), findsNothing);
     expect(find.text('Stop tunnel'), findsOneWidget);
     expect(find.text('Start tunnel'), findsNothing);
+
+    workerUrlController.dispose();
+    secretController.dispose();
+  });
+
+
+  testWidgets('shows and allows copying only a verified public URL', (tester) async {
+    final workerUrlController = TextEditingController();
+    final secretController = TextEditingController();
+    const publicUrl = 'https://quiet-marble-otter.trycloudflare.com';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: HostCloudflareTunnelCard(
+              workerUrlController: workerUrlController,
+              secretController: secretController,
+              mode: 'quick',
+              configured: false,
+              autoStart: false,
+              obscureSecret: true,
+              busy: false,
+              status: const <String, dynamic>{
+                'mode': 'quick',
+                'state': 'CONNECTED',
+                'connected': true,
+                'running': true,
+                'publicUrl': publicUrl,
+              },
+              onModeChanged: (_) {},
+              onAutoStartChanged: (_) {},
+              onToggleSecretVisibility: () {},
+              onGenerateSecret: () {},
+              onSave: () {},
+              onStart: () {},
+              onStop: () {},
+              onCopySecret: () {},
+              onCopyUrl: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Verified public link'), findsOneWidget);
+    expect(find.text(publicUrl), findsOneWidget);
+    expect(find.byTooltip('Copy verified public login URL'), findsOneWidget);
 
     workerUrlController.dispose();
     secretController.dispose();
