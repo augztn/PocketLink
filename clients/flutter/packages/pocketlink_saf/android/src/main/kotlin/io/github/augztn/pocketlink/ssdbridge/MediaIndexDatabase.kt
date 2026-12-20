@@ -307,10 +307,28 @@ internal class MediaIndexDatabase(context: Context) :
                 item.category != null &&
                 MediaFileClassifier.categoryFor(item.name, item.mime) == item.category
         }
-        if (mediaItems.isEmpty()) return
+        if (batch.isEmpty()) return
         val db = writableDatabase
         db.beginTransaction()
         try {
+            // A scanned path may have changed from media to a regular file,
+            // directory, or unsupported media type. Remove its previous media
+            // row before inserting the currently validated classification.
+            val deleteStatement = db.compileStatement(
+                "DELETE FROM media WHERE volume=? AND path=?"
+            )
+            try {
+                batch.forEach { item ->
+                    deleteStatement.clearBindings()
+                    deleteStatement.bindString(1, item.volume)
+                    deleteStatement.bindString(2, item.path)
+                    deleteStatement.executeUpdateDelete()
+                }
+            } finally { deleteStatement.close() }
+            if (mediaItems.isEmpty()) {
+                db.setTransactionSuccessful()
+                return
+            }
             val statement = db.compileStatement("""
                 INSERT OR REPLACE INTO media(volume,path,name,category,size,modified,mime,scan_id,title,artist,album,duration_ms,metadata_scanned,width,height,rotation_degrees,orientation)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
