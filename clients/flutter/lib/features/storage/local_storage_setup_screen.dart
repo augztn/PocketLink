@@ -1110,7 +1110,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
   String? get _webDavCloudflareUrl {
     final connected = _cloudflareStatus['state'] == 'CONNECTED' || _cloudflareStatus['connected'] == true;
-    if (!connected) return null;
+    if (!connected || _cloudflareStatus['mode'] != _cloudflareMode) return null;
     final raw = _cloudflareStatus['publicUrl']?.toString().trim() ?? '';
     final uri = Uri.tryParse(raw);
     if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;

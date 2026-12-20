@@ -228,6 +228,7 @@ test("authenticated WebDAV PROPFIND requests pass through the permanent relay", 
     });
     Object.defineProperty(propfindRequest, "method", { value: "PROPFIND" });
     const responsePromise = relay.fetch(propfindRequest);
+    await new Promise((resolve) => setImmediate(resolve));
     const frame = sent.find((item) => item.type === "http_request");
     assert.ok(frame);
     assert.equal(frame.method, "PROPFIND");
