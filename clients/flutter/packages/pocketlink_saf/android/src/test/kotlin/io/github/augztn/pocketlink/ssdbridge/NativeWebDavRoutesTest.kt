@@ -149,6 +149,42 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
+    fun encodedFileNamesResolveForPlaybackWithoutChangingLiteralPlus() {
+        val root = Files.createTempDirectory("pocketlink-webdav-encoded").toFile()
+        try {
+            val name = "Artist + Live #1 & More.flac"
+            File(root, name).writeText("audio bytes")
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(
+                session("/dav/Artist%20%2B%20Live%20%231%20%26%20More.flac", NanoHTTPD.Method.GET)
+            ) ?: error("WebDAV route did not handle encoded GET")
+
+            assertEquals(200, response.status.requestStatus)
+            assertEquals("audio bytes", response.data.bufferedReader().use { it.readText() })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun encodedPathSeparatorsAndTraversalRemainRejected() {
+        val root = Files.createTempDirectory("pocketlink-webdav-encoded-traversal").toFile()
+        try {
+            val routes = routes(root, enabled = true)
+            assertEquals(
+                400,
+                routes.serve(session("/dav/%2e%2e/outside.txt", NanoHTTPD.Method.GET))?.status?.requestStatus
+            )
+            assertEquals(
+                400,
+                routes.serve(session("/dav/sub%2Foutside.txt", NanoHTTPD.Method.GET))?.status?.requestStatus
+            )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun directoryListingStopsAtTheConfiguredEntryLimit() {
         val root = Files.createTempDirectory("pocketlink-webdav-large").toFile()
         try {
