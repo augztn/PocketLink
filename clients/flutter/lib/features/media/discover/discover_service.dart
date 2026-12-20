@@ -511,12 +511,6 @@ class DiscoverService {
       .replaceAll(RegExp(r'\s*(,|&|feat\.?|ft\.?|featuring).*$', caseSensitive: false), '')
       .trim();
 
-  static String _normalize(String value) => value
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^\p{L}\p{N}\s]+', unicode: true), ' ')
-      .trim()
-      .replaceAll(RegExp(r'\s+'), ' ');
-
   static double _similarity(String a, String b) {
     if (a.isEmpty || b.isEmpty) return 0;
     if (a == b) return 1;
