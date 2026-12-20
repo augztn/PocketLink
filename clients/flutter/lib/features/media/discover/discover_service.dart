@@ -9,6 +9,7 @@ import '../../../core/network/server_api_models.dart';
 import '../../../core/settings/app_settings.dart';
 
 import 'discover_models.dart';
+import 'track_matcher.dart';
 
 /// YouTube music discovery and LRCLIB lyrics access.
 ///
@@ -189,38 +190,28 @@ class DiscoverService {
     int maxPerArtist = 2,
     int maxSeedArtist = 4,
   }) {
-    String normalize(String value) => value
-        .toLowerCase()
-        .replaceAll(RegExp(r'\([^)]*\)|\[[^]]*\]'), ' ')
-        .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
-        .trim()
-        .replaceAll(RegExp(r'\s+'), ' ');
-
     final seenIds = <String>{};
-    final seenRecordings = <String>{};
+    final seenRecordings = <TrackIdentity>[];
     for (final track in existing) {
       if (track.videoId.isNotEmpty) seenIds.add(track.videoId);
-      final title = normalize(track.title);
-      final artist = normalize(track.artist);
-      if (title.isNotEmpty && artist.isNotEmpty) {
-        seenRecordings.add('$title|$artist');
-      }
+      seenRecordings.add(TrackMatcher.fromDiscoverTrack(track));
     }
 
-    final normalizedSeedArtist = normalize(seedArtist);
+    final normalizedSeedArtist = TrackMatcher.normalizedArtist(seedArtist);
     final artistCounts = <String, int>{};
     final result = <DiscoverTrack>[];
     for (final candidate in candidates) {
       if (result.length >= limit.clamp(0, 50)) break;
       if (candidate.videoId.isEmpty || candidate.title.trim().isEmpty) continue;
       if (seenIds.contains(candidate.videoId)) continue;
-      final title = normalize(candidate.title);
-      final artist = normalize(candidate.artist);
-      if (title.isEmpty) continue;
-      final recordingKey = artist.isEmpty ? '' : '$title|$artist';
-      if (recordingKey.isNotEmpty && seenRecordings.contains(recordingKey)) {
+
+      final identity = TrackMatcher.fromDiscoverTrack(candidate);
+      if (seenRecordings.any((seen) =>
+          TrackMatcher.isSameRecording(identity, seen))) {
         continue;
       }
+
+      final artist = TrackMatcher.normalizedArtist(candidate.artist);
       if (artist.isNotEmpty) {
         final count = artistCounts[artist] ?? 0;
         final isSeedArtist = normalizedSeedArtist.isNotEmpty &&
@@ -229,7 +220,7 @@ class DiscoverService {
         artistCounts[artist] = count + 1;
       }
       seenIds.add(candidate.videoId);
-      if (recordingKey.isNotEmpty) seenRecordings.add(recordingKey);
+      seenRecordings.add(identity);
       result.add(candidate);
     }
     return List.unmodifiable(result);
