@@ -1073,9 +1073,15 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
-  Future<void> _copyWebDavUrl(String path, {int port = 8081}) async {
+  String? get _webDavUrlHost {
     final host = _webDavMagicDnsName ??
         (_webDavTailscaleAddresses.isNotEmpty ? _webDavTailscaleAddresses.first : null);
+    if (host == null) return null;
+    return host.contains(':') && !host.startsWith('[') ? '[$host]' : host;
+  }
+
+  Future<void> _copyWebDavUrl(String path, {int port = 8081}) async {
+    final host = _webDavUrlHost;
     if (host == null) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
