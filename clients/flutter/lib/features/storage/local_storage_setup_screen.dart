@@ -1108,6 +1108,25 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     return host.contains(':') && !host.startsWith('[') ? '[$host]' : host;
   }
 
+  String? get _webDavCloudflareUrl {
+    final connected = _cloudflareStatus['state'] == 'CONNECTED' || _cloudflareStatus['connected'] == true;
+    if (!connected) return null;
+    final raw = _cloudflareStatus['publicUrl']?.toString().trim() ?? '';
+    final uri = Uri.tryParse(raw);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return uri.replace(path: '/dav/', query: null, fragment: null).toString();
+  }
+
+  Future<void> _copyWebDavCloudflareUrl() async {
+    final url = _webDavCloudflareUrl;
+    if (url == null) return;
+    await Clipboard.setData(ClipboardData(text: url));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Cloudflare WebDAV URL copied.'), behavior: SnackBarBehavior.floating),
+    );
+  }
+
   Future<void> _copyWebDavUrl(String path, {int port = 8081}) async {
     final host = _webDavUrlHost;
     if (host == null) {
@@ -2629,6 +2648,24 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                       label: const Text('Copy WebDAV address'),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  Text('Cloudflare remote address', style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 4),
+                  if (_webDavCloudflareUrl != null) ...[
+                    SelectableText(_webDavCloudflareUrl!),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: _copyWebDavCloudflareUrl,
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: const Text('Copy Cloudflare WebDAV URL'),
+                      ),
+                    ),
+                  ] else
+                    Text(
+                      'Connect Cloudflare in Host → Modules → Remote Access. The same connected hostname will serve /dav/; no second tunnel is created.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
                   const SizedBox(height: 8),
                   Text('Compatibility endpoint · port 8000', style: Theme.of(context).textTheme.labelLarge),
                   const SizedBox(height: 4),
