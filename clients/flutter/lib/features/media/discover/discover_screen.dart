@@ -1250,7 +1250,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     // server copy with the provider stream only when a verified local match
     // is already available.
     final local = AppSettings.instance.discoverLocalLossless
-        ? DiscoverService.findLocalLosslessMatch(track, _localLibrary)
+        ? DiscoverService.findServerLosslessMatch(track, _localLibrary)
         : null;
     if (local == null) return _remoteQueueItem(track);
 
@@ -1265,7 +1265,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       lyricsVideoId: track.videoId,
       durationText: track.durationText,
     );
-    final estimatedServerBitrate = DiscoverService.estimateLocalBitrateBps(
+    final estimatedServerBitrate = DiscoverService.estimateServerBitrateBps(
       local,
       track.durationText,
     );
@@ -1759,7 +1759,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }) {
     final theme = Theme.of(context);
     final local = AppSettings.instance.discoverLocalLossless
-        ? DiscoverService.findLocalLosslessMatch(track, _localLibrary) : null;
+        ? DiscoverService.findServerLosslessMatch(track, _localLibrary) : null;
     return SizedBox(
       width: cardWidth,
       child: InkWell(
@@ -2531,7 +2531,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   Widget _showTrackMenu(DiscoverTrack track) {
     final local = AppSettings.instance.discoverLocalLossless
-        ? DiscoverService.findLocalLosslessMatch(track, _localLibrary) : null;
+        ? DiscoverService.findServerLosslessMatch(track, _localLibrary) : null;
     return PopupMenuButton<String>(
       onSelected: (value) {
         if (value == 'speed_dial') _toggleSpeedDial(track);
@@ -2853,7 +2853,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   Widget _feedRow(DiscoverTrack track) {
     final local = AppSettings.instance.discoverLocalLossless
-        ? DiscoverService.findLocalLosslessMatch(track, _localLibrary) : null;
+        ? DiscoverService.findServerLosslessMatch(track, _localLibrary) : null;
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
       leading: _art(track, size: 54),
