@@ -467,12 +467,33 @@ class DiscoverService {
     return (file.size * 8 * 1000 / durationMs).round();
   }
 
-  /// Chooses the higher reported/estimated bitrate. Equal or wholly unknown
-  /// values prefer the server file to avoid unnecessary provider streaming.
-  static bool preferLocalLossless({
-    required int localBitrateBps,
+  /// Selects the better-known audio source without assuming the PocketLink
+  /// Host is on the same device or network. A verified lossless server file
+  /// beats a known lossy provider codec; otherwise comparable bitrate wins.
+  /// Ties and unknown comparisons retain the successfully resolved provider.
+  static bool preferServerLossless({
+    required String serverFileName,
+    required int serverBitrateBps,
+    required String providerCodec,
     required int providerBitrateBps,
-  }) => localBitrateBps >= providerBitrateBps;
+  }) {
+    if (!isLosslessFile(serverFileName)) return false;
+    final provider = providerCodec.toLowerCase();
+    const losslessCodecs = {
+      'flac', 'alac', 'wav', 'pcm', 'aiff', 'ape', 'wv',
+      'wavpack', 'dsd', 'dsf', 'dff',
+    };
+    final providerIsLossless = losslessCodecs.any(
+      (codec) => provider == codec || provider.startsWith('$codec/'),
+    );
+    if (providerIsLossless) {
+      return serverBitrateBps > providerBitrateBps &&
+          providerBitrateBps > 0;
+    }
+    if (provider.isNotEmpty) return true;
+    return serverBitrateBps > providerBitrateBps &&
+        providerBitrateBps > 0;
+  }
 
   static String _cleanTitle(String value) => value
       .replaceAll(RegExp(r'\s*\([^)]*(official|audio|video|lyrics?|remaster|live|visualizer)[^)]*\)', caseSensitive: false), '')
