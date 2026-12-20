@@ -45,6 +45,7 @@ internal class CloudflareQuickTunnel(context: Context) {
         "connected" to (state == STATE_CONNECTED),
         "running" to running,
         "publicUrl" to verifiedUrl.takeIf { state == STATE_CONNECTED },
+        "candidateUrl" to candidateUrl,
         "lastError" to lastError
     )
 
@@ -261,14 +262,34 @@ internal class CloudflareQuickTunnel(context: Context) {
                 )
             )
             if (attempt >= MAX_HEALTH_ATTEMPTS) {
-                val reason = when (result.failureReason) {
-                    "unexpected_http_status" -> "HTTP ${result.statusCode ?: "unknown"}"
-                    "unexpected_health_response" -> "unexpected response from the PocketLink health endpoint"
-                    "dns_resolution_failed" -> "DNS lookup failed; check the Android network or Private DNS configuration"
-                    "request_timeout" -> "network request timed out"
-                    else -> "network request failed (${result.errorType ?: "unknown error"})"
+                if (result.failureReason == "dns_resolution_failed") {
+                    state = STATE_ERROR
+                    verifiedUrl = null
+                    lastError = CloudflareQuickTunnelProtocol.dnsResolutionFailureMessage()
+                    NativeDiagnostics.record(
+                        level = "WARN",
+                        category = "network",
+                        component = "cloudflare_quick_tunnel",
+                        message = "Quick Tunnel remains active while system DNS verification recovers",
+                        fields = mapOf(
+                            "retry_interval_seconds" to DNS_RECOVERY_RETRY_SECONDS,
+                            "candidate_hostname" to runCatching { java.net.URI(url).host }.getOrNull()
+                        )
+                    )
+                    healthTask = scheduler.schedule(
+                        { verifyHealth(url, 0) },
+                        DNS_RECOVERY_RETRY_SECONDS,
+                        TimeUnit.SECONDS
+                    )
+                } else {
+                    val reason = when (result.failureReason) {
+                        "unexpected_http_status" -> "HTTP ${result.statusCode ?: "unknown"}"
+                        "unexpected_health_response" -> "unexpected response from the PocketLink health endpoint"
+                        "request_timeout" -> "network request timed out"
+                        else -> "network request failed (${result.errorType ?: "unknown error"})"
+                    }
+                    fail("Cloudflare created a Quick Tunnel URL, but public health verification failed: $reason.")
                 }
-                fail("Cloudflare created a Quick Tunnel URL, but public health verification failed: $reason.")
             } else {
                 if (state == STATE_CONNECTED) {
                     state = STATE_CONNECTING
@@ -299,6 +320,7 @@ internal class CloudflareQuickTunnel(context: Context) {
         state = STATE_ERROR
         lastError = message
         verifiedUrl = null
+        candidateUrl = null
         healthTask?.cancel(false)
         healthTask = null
         val failedProcess = process
@@ -333,6 +355,7 @@ internal class CloudflareQuickTunnel(context: Context) {
         private const val MAX_ERROR_MESSAGE_LENGTH = 240
         private const val HEALTH_RETRY_SECONDS = 2L
         private const val HEALTH_MONITOR_SECONDS = 30L
+        private const val DNS_RECOVERY_RETRY_SECONDS = 30L
     }
 }
 
@@ -350,6 +373,9 @@ internal object CloudflareQuickTunnelProtocol {
     )
 
     fun extractUrl(line: String): String? = URL_PATTERN.find(line)?.value?.trimEnd('/')
+
+    fun dnsResolutionFailureMessage(): String =
+        "Android could not resolve the assigned trycloudflare.com hostname using the current network DNS resolver. Private DNS being off does not rule out an ISP or router DNS issue. The tunnel is still running and PocketLink will retry verification automatically."
 
     fun isHealthy(statusCode: Int, body: String): Boolean {
         if (statusCode != 200) return false

@@ -52,6 +52,14 @@ class CloudflareQuickTunnelProtocolTest {
         assertFalse(CloudflareQuickTunnelProtocol.isHealthy(200, "not-json"))
     }
     @Test
+    fun dnsFailureMessageIdentifiesSystemResolverAndKeepsTunnelRunning() {
+        val message = CloudflareQuickTunnelProtocol.dnsResolutionFailureMessage()
+        assertTrue(message.contains("current network DNS resolver"))
+        assertTrue(message.contains("Private DNS being off"))
+        assertTrue(message.contains("still running"))
+    }
+
+    @Test
     fun selectsOnlyAnAbiWithABundledQuickTunnelRuntime() {
         assertEquals(
             "arm64-v8a",

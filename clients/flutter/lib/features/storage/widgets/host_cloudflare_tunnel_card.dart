@@ -52,6 +52,9 @@ class HostCloudflareTunnelCard extends StatelessWidget {
     final connecting = state == 'CONNECTING';
     final running = status['running'] == true;
     final publicUrl = modeMismatch ? '' : status['publicUrl']?.toString() ?? '';
+    final candidateUrl = modeMismatch ? '' : status['candidateUrl']?.toString() ?? '';
+    final displayUrl = publicUrl.isNotEmpty ? publicUrl : candidateUrl;
+    final unverifiedUrl = publicUrl.isEmpty && candidateUrl.isNotEmpty;
     final error = status['lastError']?.toString();
     final quick = mode == 'quick';
     final activeModeLabel = activeMode == 'quick' ? 'Quick' : 'Permanent';
@@ -212,11 +215,11 @@ class HostCloudflareTunnelCard extends StatelessWidget {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: busy ? null : (modeMismatch ? onStart : connected || connecting ? onStop : onStart),
+                  onPressed: busy ? null : (modeMismatch ? onStart : running ? onStop : onStart),
                   icon: Icon(
                     modeMismatch
                         ? Icons.swap_horiz_rounded
-                        : connected || connecting
+                        : running
                             ? Icons.stop_rounded
                             : Icons.play_arrow_rounded,
                     size: 18,
@@ -224,16 +227,16 @@ class HostCloudflareTunnelCard extends StatelessWidget {
                   label: Text(
                     modeMismatch
                         ? 'Switch to ${quick ? 'Quick' : 'Permanent'} Connect'
-                        : connected || connecting
+                        : running
                             ? 'Stop tunnel'
                             : 'Start tunnel',
                   ),
                 ),
               ),
-              if (publicUrl.isNotEmpty) ...[
+              if (displayUrl.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  tooltip: 'Copy verified public login URL',
+                  tooltip: unverifiedUrl ? 'Copy unverified temporary URL' : 'Copy verified public login URL',
                   onPressed: onCopyUrl,
                   icon: const Icon(Icons.copy_rounded),
                 ),
@@ -262,14 +265,21 @@ class HostCloudflareTunnelCard extends StatelessWidget {
               ],
             ),
           ],
-          if (publicUrl.isNotEmpty) ...[
+          if (displayUrl.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              'Host device link',
+              unverifiedUrl ? 'Unverified temporary link' : 'Host device link',
               style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 3),
-            SelectableText(publicUrl, style: theme.textTheme.bodySmall?.copyWith(color: colors.primary)),
+            SelectableText(displayUrl, style: theme.textTheme.bodySmall?.copyWith(color: colors.primary)),
+            if (unverifiedUrl) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Cloudflare assigned this hostname, but PocketLink has not verified public access. It may not resolve on the current network yet.',
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.error, height: 1.35),
+              ),
+            ],
           ],
           if (error != null && error.isNotEmpty) ...[
             const SizedBox(height: 8),
