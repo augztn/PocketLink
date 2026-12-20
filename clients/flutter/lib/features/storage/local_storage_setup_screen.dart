@@ -2039,7 +2039,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 icon: Icons.folder_shared_outlined,
                 title: 'WebDAV',
                 subtitle: 'Read-only file access for compatible apps',
-                status: !_statusLoaded ? 'Checking' : _webDavEnabled ? 'Enabled' : 'Disabled',
+                status: 'Configure access',
                 onTap: () => _selectService(8),
               ),
               _serviceDestinationCard(
@@ -2354,7 +2354,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           const SizedBox(height: 18),
           const HostSetupSectionTitle(
             title: 'Files & Storage',
-            subtitle: 'Manage file serving, media indexing and connected storage.',
+            subtitle: 'Manage DLNA media sharing, transcoding and connected storage.',
           ),
           const SizedBox(height: 12),
           Card(
@@ -2363,7 +2363,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Divider(height: 20),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Enable DLNA / UPnP media server'),
