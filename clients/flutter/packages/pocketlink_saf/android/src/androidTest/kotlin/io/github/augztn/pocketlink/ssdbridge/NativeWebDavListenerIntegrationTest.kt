@@ -171,7 +171,7 @@ class NativeWebDavListenerIntegrationTest {
             assertEquals(404, disabledDav.status)
             val apiStillResponds = request(apiPort, "/api/network-sharing/webdav", authorization)
             assertEquals(200, apiStillResponds.status)
-            assertTrue(apiStillResponds.body.contains("\\"enabled\\":false"))
+            assertTrue(apiStillResponds.body.contains("\"enabled\":false"))
         } finally {
             server.closeWebDavServer()
             server.stop()
