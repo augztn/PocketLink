@@ -396,40 +396,48 @@ class DiscoverService {
       final identities = <TrackIdentity>[];
       final taggedTitle = item.title?.trim() ?? '';
       final taggedArtist = item.artist?.trim() ?? '';
+      final durationSeconds = item.durationMs != null && item.durationMs! > 0
+          ? (item.durationMs! / 1000).round()
+          : null;
       if (taggedTitle.isNotEmpty) {
         identities.add(TrackIdentity(
           title: taggedTitle,
           artist: taggedArtist.isNotEmpty ? taggedArtist : pathArtist,
-          durationSeconds: item.durationMs != null && item.durationMs! > 0
-              ? (item.durationMs! / 1000).round()
-              : null,
+          durationSeconds: durationSeconds,
+          album: item.album ?? '',
+        ));
+      } else if (taggedArtist.isNotEmpty || pathArtist.isNotEmpty) {
+        identities.add(TrackIdentity(
+          // Keep the complete filename so Live/Remix/Acoustic markers remain
+          // visible to TrackMatcher instead of being mistaken for artist text.
+          title: basename,
+          artist: taggedArtist.isNotEmpty ? taggedArtist : pathArtist,
+          durationSeconds: durationSeconds,
           album: item.album ?? '',
         ));
       } else if (filenameParts.length >= 2) {
+        // Try both "Artist - Title" and "Title - Artist" conventions, but
+        // retain the full filename as the title identity in either case.
         for (var i = 0; i < filenameParts.length; i++) {
-          final artist = filenameParts
-              .where((part) => part != filenameParts[i])
-              .join(', ');
+          final artistParts = <String>[];
+          for (var j = 0; j < filenameParts.length; j++) {
+            if (i != j) artistParts.add(filenameParts[j]);
+          }
           identities.add(TrackIdentity(
-            title: filenameParts[i],
-            artist: taggedArtist.isNotEmpty ? taggedArtist : artist,
-            durationSeconds: item.durationMs != null && item.durationMs! > 0
-                ? (item.durationMs! / 1000).round()
-                : null,
+            title: basename,
+            artist: artistParts.join(', '),
+            durationSeconds: durationSeconds,
             album: item.album ?? '',
           ));
         }
       } else {
         identities.add(TrackIdentity(
           title: basename,
-          artist: taggedArtist.isNotEmpty ? taggedArtist : pathArtist,
-          durationSeconds: item.durationMs != null && item.durationMs! > 0
-              ? (item.durationMs! / 1000).round()
-              : null,
+          artist: '',
+          durationSeconds: durationSeconds,
           album: item.album ?? '',
         ));
       }
-
       for (final identity in identities) {
         final match = TrackMatcher.compare(target, identity);
         if (!match.sameRecording) continue;
