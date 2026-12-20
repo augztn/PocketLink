@@ -1278,6 +1278,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       final metadataFuture = widget.api?.audioTrackMetadata(
         local.path,
         volume: local.volume == 'internal' ? null : local.volume,
+      ).then<AudioTrackMetadata?>(
+        (metadata) => metadata,
+        onError: (Object _) => null,
       );
       final results = await Future.wait<Object?>([
         _remoteQueueItem(track),
