@@ -610,7 +610,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         _cloudflareStatus = status ?? const {};
       });
       if (_cloudflareStatus['state'] == 'CONNECTING' ||
-          _cloudflareStatus['state'] == 'CONNECTED') {
+          _cloudflareStatus['state'] == 'CONNECTED' ||
+          _cloudflareStatus['running'] == true) {
         _watchCloudflareStatus();
       }
     } on PlatformException catch (error) {
@@ -628,7 +629,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
   void _scheduleCloudflareStatusPoll() {
     final state = _cloudflareStatus['state'];
-    if (!mounted || (state != 'CONNECTING' && state != 'CONNECTED')) {
+    if (!mounted ||
+        (state != 'CONNECTING' && state != 'CONNECTED' && _cloudflareStatus['running'] != true)) {
       _cloudflareStatusTimer?.cancel();
       _cloudflareStatusTimer = null;
       _watchingCloudflareStatus = false;

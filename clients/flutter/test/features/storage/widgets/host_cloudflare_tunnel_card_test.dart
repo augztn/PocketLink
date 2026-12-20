@@ -49,4 +49,52 @@ void main() {
     workerUrlController.dispose();
     secretController.dispose();
   });
+  testWidgets('shows an unverified Quick Tunnel URL while DNS recovery continues', (tester) async {
+    final workerUrlController = TextEditingController();
+    final secretController = TextEditingController();
+    const candidateUrl = 'https://quiet-marble-otter.trycloudflare.com';
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: HostCloudflareTunnelCard(
+              workerUrlController: workerUrlController,
+              secretController: secretController,
+              mode: 'quick',
+              configured: false,
+              autoStart: false,
+              obscureSecret: true,
+              busy: false,
+              status: const <String, dynamic>{
+                'mode': 'quick',
+                'state': 'ERROR',
+                'running': true,
+                'candidateUrl': candidateUrl,
+                'lastError': 'DNS resolution failed.',
+              },
+              onModeChanged: (_) {},
+              onAutoStartChanged: (_) {},
+              onToggleSecretVisibility: () {},
+              onGenerateSecret: () {},
+              onSave: () {},
+              onStart: () {},
+              onStop: () {},
+              onCopySecret: () {},
+              onCopyUrl: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Unverified temporary link'), findsOneWidget);
+    expect(find.text(candidateUrl), findsOneWidget);
+    expect(find.text('Stop tunnel'), findsOneWidget);
+    expect(find.text('Start tunnel'), findsNothing);
+
+    workerUrlController.dispose();
+    secretController.dispose();
+  });
+
 }
