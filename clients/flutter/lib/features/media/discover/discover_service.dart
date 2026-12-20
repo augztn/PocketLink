@@ -468,13 +468,13 @@ class DiscoverService {
   }
 
   /// Compares a matched lossless PocketLink Host file with a provider stream.
-  /// When both bitrates are known, the higher bitrate wins regardless of
-  /// codec. On a tie, or when neither bitrate can be compared, prefer the
-  /// lossless Host file. If only the provider bitrate is known, a known
-  /// lossless provider stream wins; a known lossy/unknown stream does not.
+  /// A known higher bitrate wins first. If bitrates tie, a lossless Host file
+  /// beats a known lossy provider stream; otherwise the already-resolved
+  /// provider is retained because Host connectivity may be remote and no
+  /// connection-quality advantage has been measured.
   ///
-  /// This compares audio metadata only; it makes no assumption that the Host
-  /// is on the same device/LAN or has a faster network path.
+  /// If only one bitrate is available, use codec information to avoid
+  /// preferring an unknown-quality source over a known lossless source.
   static bool preferServerLossless({
     required String serverFileName,
     required int serverBitrateBps,
@@ -483,19 +483,27 @@ class DiscoverService {
   }) {
     if (!isLosslessFile(serverFileName)) return false;
 
+    final provider = providerCodec.toLowerCase();
+    const losslessCodecs = {
+      'flac', 'alac', 'wav', 'pcm', 'aiff', 'ape', 'wv',
+      'wavpack', 'dsd', 'dsf', 'dff',
+    };
+    const lossyCodecs = {
+      'opus', 'aac', 'mp3', 'mpeg', 'vorbis', 'mp2',
+      'ac3', 'eac3', 'amr', 'atrac', 'wma',
+    };
+    final providerIsLossless = losslessCodecs.any(provider.contains);
+    final providerIsLossy = lossyCodecs.any(provider.contains);
+
     if (serverBitrateBps > 0 && providerBitrateBps > 0) {
-      return serverBitrateBps >= providerBitrateBps;
+      if (serverBitrateBps != providerBitrateBps) {
+        return serverBitrateBps > providerBitrateBps;
+      }
+      return providerIsLossy;
     }
     if (serverBitrateBps > 0) return true;
-    if (providerBitrateBps > 0) {
-      final provider = providerCodec.toLowerCase();
-      const losslessCodecs = {
-        'flac', 'alac', 'wav', 'pcm', 'aiff', 'ape', 'wv',
-        'wavpack', 'dsd', 'dsf', 'dff',
-      };
-      return !losslessCodecs.any(provider.contains);
-    }
-    return true;
+    if (providerBitrateBps > 0) return providerIsLossy;
+    return providerIsLossy;
   }
 
   static String _cleanTitle(String value) => value
