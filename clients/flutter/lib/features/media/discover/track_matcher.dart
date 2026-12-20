@@ -141,7 +141,8 @@ class TrackMatcher {
     final text = value
       .replaceAll(RegExp(r'\b(?:feat\.?|ft\.?|featuring)\b', caseSensitive: false), ',')
       .replaceAll('&', ',').replaceAll(' and ', ',').replaceAll(' x ', ',').replaceAll('·', ',');
-    return text.split(',').map(_normalize).where((credit) => credit.isNotEmpty).toSet();
+    return text.split(',').map(_normalize).where((credit) =>
+      credit.isNotEmpty && !const {'discover', 'unknown', 'pocketlink'}.contains(credit)).toSet();
   }
 
   static String _normalize(String value) => value.toLowerCase()
