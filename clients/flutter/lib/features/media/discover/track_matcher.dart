@@ -22,6 +22,12 @@ class TrackMatch {
   final bool sameRecording;
 }
 
+class RankedTrackMatch {
+  const RankedTrackMatch({required this.candidate, required this.match});
+  final TrackIdentity candidate;
+  final TrackMatch match;
+}
+
 /// Conservative recording matcher. Provider IDs and stream URLs are ignored.
 class TrackMatcher {
   static const maximumDurationDifferenceSeconds = 30;
@@ -103,10 +109,12 @@ class TrackMatcher {
   static bool isSameRecording(TrackIdentity a, TrackIdentity b) =>
       compare(a, b).sameRecording;
 
-  static List<TrackMatch> ranked(TrackIdentity target, Iterable<TrackIdentity> candidates) {
-    final result = candidates.map((candidate) => compare(target, candidate))
-        .where((match) => match.sameRecording).toList()
-      ..sort((a, b) => b.score.compareTo(a.score));
+  static List<RankedTrackMatch> ranked(TrackIdentity target, Iterable<TrackIdentity> candidates) {
+    final result = candidates.map((candidate) => RankedTrackMatch(
+      candidate: candidate,
+      match: compare(target, candidate),
+    )).where((entry) => entry.match.sameRecording).toList()
+      ..sort((a, b) => b.match.score.compareTo(a.match.score));
     return List.unmodifiable(result);
   }
 
