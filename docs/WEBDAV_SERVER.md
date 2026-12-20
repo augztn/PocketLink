@@ -36,9 +36,11 @@ Disable by sending `{"enabled":false}` to the same endpoint. The setting is pers
 
 ## Host controls
 
-Open **Host → Modules → Files & Storage** to view the WebDAV status and enable or disable the service. The control is available only while the native Host API is running. Its state is stored in the same private `ssd-bridge` preferences used by the authenticated API endpoint, so the Host switch and API setting stay synchronized. WebDAV remains disabled on a fresh install.
+Open **Host → Modules → WebDAV** to view the WebDAV status and enable or disable the service. The control is available only while the native Host API is running. Its state is stored in the same private `ssd-bridge` preferences used by the authenticated API endpoint, so the Host switch and API setting stay synchronized. WebDAV remains disabled on a fresh install.
 
-The Host screen displays both listener addresses. Use `8081` as the dedicated listener and `8000` for compatibility with existing clients. Replace `<HOST_ADDRESS>` with `127.0.0.1` for local testing or the device's Tailscale address for a private remote connection. Neither listener enables ordinary LAN access.
+The Host screen detects the device's Tailscale addresses through the existing Host network-status provider. It attempts a reverse DNS lookup and verifies that the returned `.ts.net` hostname resolves back to the same Tailscale address. When verified, the MagicDNS hostname is preferred; otherwise, the screen falls back to the detected Tailscale IP. Use the refresh control after connecting Tailscale or changing its DNS configuration. Copy buttons copy complete URLs rather than templates.
+
+MagicDNS names work only when MagicDNS is enabled and the connecting client uses the Tailnet's DNS settings. The client must also be connected to the same Tailnet. Use the Tailscale IP fallback if the hostname cannot be resolved. For local testing on the Host device, use `127.0.0.1`. Neither listener enables ordinary LAN access.
 
 ## Connect a client
 
