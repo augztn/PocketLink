@@ -119,7 +119,7 @@ The `pocketlink_saf` package owns the Flutter-to-Android contract and Android im
 - SAF permission and persisted tree-grant handling.
 - Internal and external storage operations.
 - Native HTTP server, route dispatch, request parsing, and response streaming.
-- Optional read-only WebDAV adapter on the existing listener; it reuses the same authentication, peer policy, canonical internal-storage resolver, and original-file streaming path. It is disabled by default and does not widen LAN access.
+- Optional read-only WebDAV service with a compatibility adapter on the native HTTP listener (`8000/TCP`) and an independently managed dedicated listener (`8081/TCP`). Both reuse the existing authentication and peer-network policies, canonical storage resolution, SAF volume access, and original-file streaming operations. WebDAV is disabled by default and does not widen ordinary LAN access.
 - Authentication and peer-network policy.
 - Host foreground service lifecycle.
 - Persistent file/media index and its database.
