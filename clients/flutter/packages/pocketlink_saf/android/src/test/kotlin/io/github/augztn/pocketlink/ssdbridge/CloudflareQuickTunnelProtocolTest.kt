@@ -58,7 +58,7 @@ class CloudflareQuickTunnelProtocolTest {
         assertTrue(message.contains("network DNS resolver"))
         assertTrue(message.contains("every 30 seconds"))
         assertTrue(message.contains("Do not restart Quick Connect"))
-        assertTrue(message.contains("still running"))
+        assertTrue(message.contains("keeping the tunnel running"))
     }
 
     @Test
