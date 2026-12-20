@@ -483,14 +483,17 @@ class DiscoverService {
       'flac', 'alac', 'wav', 'pcm', 'aiff', 'ape', 'wv',
       'wavpack', 'dsd', 'dsf', 'dff',
     };
-    final providerIsLossless = losslessCodecs.any(
-      (codec) => provider == codec || provider.startsWith('$codec/'),
-    );
+    const lossyCodecs = {
+      'opus', 'aac', 'mp3', 'mpeg', 'vorbis', 'mp2',
+      'ac3', 'eac3', 'amr', 'atrac', 'wma',
+    };
+    final providerIsLossless = losslessCodecs.any(provider.contains);
+    final providerIsLossy = lossyCodecs.any(provider.contains);
     if (providerIsLossless) {
       return serverBitrateBps > providerBitrateBps &&
           providerBitrateBps > 0;
     }
-    if (provider.isNotEmpty) return true;
+    if (providerIsLossy) return true;
     return serverBitrateBps > providerBitrateBps &&
         providerBitrateBps > 0;
   }
