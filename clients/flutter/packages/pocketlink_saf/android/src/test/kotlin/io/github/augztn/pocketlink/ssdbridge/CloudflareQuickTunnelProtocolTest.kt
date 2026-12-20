@@ -54,8 +54,10 @@ class CloudflareQuickTunnelProtocolTest {
     @Test
     fun dnsFailureMessageIdentifiesSystemResolverAndKeepsTunnelRunning() {
         val message = CloudflareQuickTunnelProtocol.dnsResolutionFailureMessage()
-        assertTrue(message.contains("current network DNS resolver"))
-        assertTrue(message.contains("Private DNS being off"))
+        assertTrue(message.contains("delayed Cloudflare DNS publication"))
+        assertTrue(message.contains("network DNS resolver"))
+        assertTrue(message.contains("every 30 seconds"))
+        assertTrue(message.contains("Do not restart Quick Connect"))
         assertTrue(message.contains("still running"))
     }
 
