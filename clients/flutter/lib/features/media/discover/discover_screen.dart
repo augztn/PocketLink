@@ -1247,18 +1247,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   Future<MediaQueueItem> _queueItem(DiscoverTrack track) async {
     // Never block playback on a library refresh. Compare the best indexed
-    // server copy with the provider stream only when a verified local match
+    // server copy with the provider stream only when a verified serverFile match
     // is already available.
-    final local = AppSettings.instance.discoverLocalLossless
+    final serverFile = AppSettings.instance.discoverLocalLossless
         ? DiscoverService.findServerLosslessMatch(track, _localLibrary)
         : null;
-    if (local == null) return _remoteQueueItem(track);
+    if (serverFile == null) return _remoteQueueItem(track);
 
-    final localItem = MediaQueueItem(
+    final serverItem = MediaQueueItem(
       title: track.title,
-      path: local.path,
-      volume: local.volume == 'internal' ? null : local.volume,
-      size: local.size,
+      path: serverFile.path,
+      volume: serverFile.volume == 'internal' ? null : serverFile.volume,
+      size: serverFile.size,
       isDiscover: true,
       artist: track.artist,
       artworkUrl: track.thumbnailUrl,
@@ -1266,7 +1266,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       durationText: track.durationText,
     );
     final estimatedServerBitrate = DiscoverService.estimateServerBitrateBps(
-      local,
+      serverFile,
       track.durationText,
     );
 
@@ -1276,8 +1276,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       // indexed file size remains a fallback estimate, not a measured codec
       // bitrate.
       final metadataFuture = widget.api?.audioTrackMetadata(
-        local.path,
-        volume: local.volume == 'internal' ? null : local.volume,
+        serverFile.path,
+        volume: serverFile.volume == 'internal' ? null : serverFile.volume,
       ).then<AudioTrackMetadata?>(
         (metadata) => metadata,
         onError: (Object _) => null,
@@ -1295,10 +1295,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           : estimatedServerBitrate;
       final serverCodec = serverMetadata?.codec ??
           serverMetadata?.codecMime ??
-          local.mime;
+          serverFile.mime;
       final providerBitrate = providerItem.streamBitrateBps ?? 0;
       final useServer = DiscoverService.preferServerLossless(
-        serverFileName: local.name,
+        serverFileName: serverFile.name,
         serverBitrateBps: serverBitrate,
         providerCodec: providerItem.streamCodec ?? '',
         providerBitrateBps: providerBitrate,
@@ -1325,7 +1325,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               : 'provider_higher_known_bitrate_or_host_bitrate_unknown',
         },
       );
-      return useServer ? localItem : providerItem;
+      return useServer ? serverItem : providerItem;
     } catch (error) {
       AppLogger.warning(
         'Provider resolution failed; using the matched PocketLink Host lossless file',
@@ -1337,7 +1337,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           'failure_type': error.runtimeType.toString(),
         },
       );
-      return localItem;
+      return serverItem;
     }
   }
 
