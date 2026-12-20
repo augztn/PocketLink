@@ -164,6 +164,14 @@ class NativeWebDavListenerIntegrationTest {
             )
             assertEquals(207, listing.status)
             assertTrue(listing.body.contains("fixture.txt"))
+
+            val disabled = server.setWebDavEnabled(false)
+            assertEquals(false, disabled["enabled"])
+            val disabledDav = request(apiPort, "/dav/fixture.txt", authorization)
+            assertEquals(404, disabledDav.status)
+            val apiStillResponds = request(apiPort, "/api/network-sharing/webdav", authorization)
+            assertEquals(200, apiStillResponds.status)
+            assertTrue(apiStillResponds.body.contains("\\"enabled\\":false"))
         } finally {
             server.closeWebDavServer()
             server.stop()
