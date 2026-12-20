@@ -1273,8 +1273,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     try {
       final providerItem = await _remoteQueueItem(track);
       final providerBitrate = providerItem.streamBitrateBps ?? 0;
-      final useLocal = DiscoverService.preferLocalLossless(
-        localBitrateBps: localBitrate,
+      final useLocal = DiscoverService.preferServerLossless(
+        serverFileName: local.name,
+        serverBitrateBps: localBitrate,
+        providerCodec: providerItem.streamCodec ?? '',
         providerBitrateBps: providerBitrate,
       );
       AppLogger.event(
@@ -1286,9 +1288,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           'local_bitrate_bps': localBitrate,
           'provider_bitrate_bps': providerBitrate,
           'selected_source': useLocal ? 'pocketlink_server' : 'provider',
-          'reason': localBitrate == providerBitrate
-              ? 'equal_or_unknown_bitrate'
-              : useLocal ? 'higher_local_bitrate' : 'higher_provider_bitrate',
+          'provider_codec': providerItem.streamCodec ?? 'unknown',
+          'reason': useLocal
+              ? 'server_lossless_or_higher_verified_bitrate'
+              : localBitrate == providerBitrate
+                  ? 'equal_or_unknown_quality_provider_tiebreak'
+                  : 'provider_higher_or_unknown_quality',
         },
       );
       return useLocal ? localItem : providerItem;
