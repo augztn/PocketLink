@@ -217,15 +217,17 @@ test("authenticated WebDAV PROPFIND requests pass through the permanent relay", 
       setWebSocketAutoResponse: () => {},
     }, {});
     relay.agent = socket;
-    const responsePromise = relay.fetch(new Request("https://relay.example/dav/", {
-      method: "PROPFIND",
+    const propfindRequest = new Request("https://relay.example/dav/", {
+      method: "POST",
       headers: {
         Authorization: "Basic dXNlcjpwYXNz",
         Depth: "1",
         "Content-Type": "application/xml; charset=utf-8",
       },
       body: '<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:allprop/></D:propfind>',
-    }));
+    });
+    Object.defineProperty(propfindRequest, "method", { value: "PROPFIND" });
+    const responsePromise = relay.fetch(propfindRequest);
     const frame = sent.find((item) => item.type === "http_request");
     assert.ok(frame);
     assert.equal(frame.method, "PROPFIND");

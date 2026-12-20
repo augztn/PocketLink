@@ -990,12 +990,16 @@ internal class NativeApiServer(
                 if (body.has("read_enabled") && body.opt("read_enabled") !is Boolean) {
                     return bad("The WebDAV read_enabled field must be a boolean")
                 }
+                if (body.has("write_enabled") && body.opt("write_enabled") !is Boolean) {
+                    return bad("The WebDAV write_enabled field must be a boolean")
+                }
                 if (body.optBoolean("write_enabled", false)) {
                     return jsonError(Response.Status.NOT_IMPLEMENTED, "WebDAV write operations are not enabled in this build")
                 }
                 return try {
-                    val status = setWebDavEnabled(body.getBoolean("enabled"))
+                    setWebDavEnabled(body.getBoolean("enabled"))
                     if (body.has("read_enabled")) setWebDavReadEnabled(body.getBoolean("read_enabled"))
+                    val status = webDavServerStatus()
                     NativeDiagnostics.record(
                         level = "INFO",
                         category = "network",
