@@ -365,85 +365,106 @@ class DiscoverService {
 
   /// Conservative filename/path matcher. It refuses ambiguous matches rather
   /// than silently substituting a different recording or remix.
+  /// Finds a lossless server file only when its indexed tags or path metadata
+  /// establish the same recording as the provider track.
   static IndexedFile? findLocalLosslessMatch(
     DiscoverTrack track,
     List<IndexedFile> library,
   ) {
-    final targetTitle = _normalize(_cleanTitle(track.title));
-    final targetArtist = _normalize(_cleanArtist(track.artist));
-    if (targetTitle.length < 2) return null;
-
+    final target = TrackMatcher.fromDiscoverTrack(track);
     IndexedFile? best;
-    var bestScore = 0.0;
-    for (final item in library) {
-      if (!isLosslessFile(item.name)) continue;
-      final basename = item.name.replaceFirst(RegExp(r'\.[^.]+$'), '');
-      final pathParts = item.path.split('/')..removeLast();
-      final genericFolders = {
-        'music', 'audio', 'songs', 'download', 'downloads',
-        'media', 'lossless', 'flac',
-      };
-      final artistHints = pathParts
-          .where((part) => !genericFolders.contains(part.toLowerCase()))
-          .map((part) => _normalize(_cleanArtist(part)))
-          .where((part) => part.isNotEmpty)
-          .toList();
+    var bestScore = -1;
+    var bestBitrate = -1;
 
+    for (final item in library) {
+      if (item.type != 'file' || !isLosslessFile(item.name)) continue;
+      final basename = item.name.replaceFirst(RegExp(r'\\.[^.]+$'), '');
+      final pathParts = item.path.split('/')..removeLast();
+      const genericFolders = {
+        'music', 'audio', 'songs', 'download', 'downloads',
+        'media', 'lossless', 'flac', 'artists',
+      };
+      final pathArtist = pathParts
+          .where((part) => !genericFolders.contains(part.toLowerCase()))
+          .join(', ');
       final filenameParts = basename
-          .split(RegExp(r'\s+[-–—]\s+'))
+          .split(RegExp(r'\\s+[-–—]\\s+'))
           .map((part) => part.trim())
           .where((part) => part.isNotEmpty)
-          .toList();
-      final titleCandidates = <String>[basename];
-      if (filenameParts.length >= 2) {
-        titleCandidates.addAll(filenameParts);
-      }
+          .toList(growable: false);
 
-      var titleScore = 0.0;
-      for (final candidate in titleCandidates) {
-        final score = _similarity(
-          targetTitle,
-          _normalize(_cleanTitle(candidate)),
-        );
-        if (score > titleScore) titleScore = score;
-      }
-      if (titleScore < 0.80) continue;
-
-      var artistScore = targetArtist.isEmpty ? 0.5 : 0.0;
-      if (targetArtist.isNotEmpty) {
-        for (final hint in artistHints) {
-          final score = _similarity(targetArtist, hint);
-          if (score > artistScore) artistScore = score;
+      final identities = <TrackIdentity>[];
+      final taggedTitle = item.title?.trim() ?? '';
+      final taggedArtist = item.artist?.trim() ?? '';
+      if (taggedTitle.isNotEmpty) {
+        identities.add(TrackIdentity(
+          title: taggedTitle,
+          artist: taggedArtist.isNotEmpty ? taggedArtist : pathArtist,
+          durationSeconds: item.durationMs != null && item.durationMs! > 0
+              ? (item.durationMs! / 1000).round()
+              : null,
+          album: item.album ?? '',
+        ));
+      } else if (filenameParts.length >= 2) {
+        for (var i = 0; i < filenameParts.length; i++) {
+          final artist = filenameParts
+              .where((part) => part != filenameParts[i])
+              .join(', ');
+          identities.add(TrackIdentity(
+            title: filenameParts[i],
+            artist: taggedArtist.isNotEmpty ? taggedArtist : artist,
+            durationSeconds: item.durationMs != null && item.durationMs! > 0
+                ? (item.durationMs! / 1000).round()
+                : null,
+            album: item.album ?? '',
+          ));
         }
-        if (filenameParts.length >= 2) {
-          for (var i = 0; i < filenameParts.length; i++) {
-            final candidateTitle = _similarity(
-              targetTitle,
-              _normalize(_cleanTitle(filenameParts[i])),
-            );
-            if (candidateTitle >= 0.80) {
-              for (var j = 0; j < filenameParts.length; j++) {
-                if (i == j) continue;
-                final hint = _normalize(_cleanArtist(filenameParts[j]));
-                final score = _similarity(targetArtist, hint);
-                if (score > artistScore) artistScore = score;
-              }
-            }
-          }
-        }
-        if (artistScore < 0.55) continue;
+      } else {
+        identities.add(TrackIdentity(
+          title: basename,
+          artist: taggedArtist.isNotEmpty ? taggedArtist : pathArtist,
+          durationSeconds: item.durationMs != null && item.durationMs! > 0
+              ? (item.durationMs! / 1000).round()
+              : null,
+          album: item.album ?? '',
+        ));
       }
 
-      final score = targetArtist.isEmpty
-          ? titleScore
-          : titleScore * 0.78 + artistScore * 0.22;
-      if (score > bestScore) {
-        bestScore = score;
-        best = item;
+      for (final identity in identities) {
+        final match = TrackMatcher.compare(target, identity);
+        if (!match.sameRecording) continue;
+        final bitrate = estimateLocalBitrateBps(item, track.durationText);
+        if (match.score > bestScore ||
+            (match.score == bestScore && bitrate > bestBitrate)) {
+          best = item;
+          bestScore = match.score;
+          bestBitrate = bitrate;
+        }
       }
     }
-    return bestScore >= (targetArtist.isEmpty ? 0.90 : 0.82) ? best : null;
+    return best;
   }
+
+  /// Estimates the file's average encoded bitrate from its indexed byte size
+  /// and duration. A zero result means the source cannot be ranked reliably.
+  static int estimateLocalBitrateBps(
+    IndexedFile file,
+    String fallbackDurationText,
+  ) {
+    if (file.size <= 0) return 0;
+    final durationMs = file.durationMs != null && file.durationMs! > 0
+        ? file.durationMs!
+        : (TrackMatcher.parseDuration(fallbackDurationText) ?? 0) * 1000;
+    if (durationMs <= 0) return 0;
+    return (file.size * 8 * 1000 / durationMs).round();
+  }
+
+  /// Chooses the higher reported/estimated bitrate. Equal or wholly unknown
+  /// values prefer the server file to avoid unnecessary provider streaming.
+  static bool preferLocalLossless({
+    required int localBitrateBps,
+    required int providerBitrateBps,
+  }) => localBitrateBps >= providerBitrateBps;
 
   static String _cleanTitle(String value) => value
       .replaceAll(RegExp(r'\s*\([^)]*(official|audio|video|lyrics?|remaster|live|visualizer)[^)]*\)', caseSensitive: false), '')
