@@ -111,6 +111,10 @@ internal class NativeWebDavVolumeRoutes(
         val itemMetadata = try { metadata(item) } catch (_: Exception) { null } ?: return notFound()
         if (itemMetadata.isDirectory) return methodNotAllowed()
         if (!itemMetadata.isFile) return notFound()
+        val entityTag = webDavEntityTag(itemMetadata.length, itemMetadata.lastModified)
+        if (webDavIsNotModified(session, entityTag, itemMetadata.lastModified)) {
+            return webDavNotModifiedResponse(entityTag, itemMetadata.lastModified)
+        }
         val response = try {
             fileResponse(location.volume, location.relative, session)
         } catch (_: Exception) {
@@ -118,6 +122,8 @@ internal class NativeWebDavVolumeRoutes(
         }
         if (session.method == NanoHTTPD.Method.HEAD) response.setRequestMethod(NanoHTTPD.Method.HEAD)
         response.addHeader("DAV", "1")
+        response.addHeader("ETag", entityTag)
+        response.addHeader("Last-Modified", webDavHttpDate(itemMetadata.lastModified))
         return response
     }
 

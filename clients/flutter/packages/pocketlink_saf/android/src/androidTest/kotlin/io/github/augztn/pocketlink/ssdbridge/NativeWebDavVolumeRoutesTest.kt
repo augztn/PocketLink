@@ -66,6 +66,27 @@ class NativeWebDavVolumeRoutesTest {
     }
 
     @Test
+    fun matchingIfNoneMatchReturnsNotModifiedForSafFile() {
+        val root = Files.createTempDirectory("pocketlink-webdav-saf-etag").toFile()
+        try {
+            val file = File(root, "track.flac").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+            val document = DocumentFile.fromFile(file)
+            val tag = webDavEntityTag(document.length(), document.lastModified())
+            val response = routes(root).serve(
+                session(
+                    "/dav-volumes/usb1/track.flac",
+                    NanoHTTPD.Method.GET,
+                    mapOf("if-none-match" to tag)
+                )
+            ) ?: error("SAF WebDAV route did not handle conditional GET")
+            assertEquals(304, response.status.requestStatus)
+            assertEquals(0, response.data.readBytes().size)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun unavailableVolumeReturnsNotFound() {
         val root = Files.createTempDirectory("pocketlink-webdav-saf").toFile()
         try {

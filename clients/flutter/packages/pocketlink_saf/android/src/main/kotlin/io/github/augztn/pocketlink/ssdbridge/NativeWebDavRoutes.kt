@@ -3,6 +3,7 @@ package io.github.augztn.pocketlink.ssdbridge
 import fi.iki.elonen.NanoHTTPD
 import java.io.File
 import java.net.URLEncoder
+import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -31,6 +32,50 @@ internal fun webDavXmlEscape(value: String): String {
 
 internal fun webDavEntityTag(length: Long, lastModified: Long): String =
     "W/\"${length.toString(16)}-${lastModified.toString(16)}\""
+
+internal fun webDavIsNotModified(
+    session: NanoHTTPD.IHTTPSession,
+    entityTag: String,
+    lastModified: Long
+): Boolean {
+    val ifNoneMatch = session.headers["if-none-match"]
+    if (ifNoneMatch != null) {
+        val current = entityTag.removePrefix("W/")
+        return ifNoneMatch.split(',').any { candidate ->
+            val value = candidate.trim()
+            value == "*" || value.removePrefix("W/") == current
+        }
+    }
+    val ifModifiedSince = session.headers["if-modified-since"] ?: return false
+    val parser = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("GMT")
+        isLenient = false
+    }
+    val position = ParsePosition(0)
+    val date = parser.parse(ifModifiedSince, position) ?: return false
+    if (position.index != ifModifiedSince.length) return false
+    return lastModified / 1_000L <= date.time / 1_000L
+}
+
+internal fun webDavNotModifiedResponse(
+    entityTag: String,
+    lastModified: Long
+): NanoHTTPD.Response =
+    NanoHTTPD.newFixedLengthResponse(
+        NanoHTTPD.Response.Status.lookup(304) ?: NanoHTTPD.Response.Status.OK,
+        "text/plain; charset=utf-8",
+        ""
+    ).apply {
+        addHeader("DAV", "1")
+        addHeader("ETag", entityTag)
+        addHeader("Last-Modified", webDavHttpDate(lastModified))
+        addHeader("Cache-Control", "private, no-cache")
+    }
+
+internal fun webDavHttpDate(timestamp: Long): String =
+    SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("GMT")
+    }.format(Date(timestamp))
 
 /**
  * Read-only WebDAV view of PocketLink's existing internal shared-storage root.
@@ -149,9 +194,16 @@ internal class NativeWebDavRoutes(
         if (!target.exists() || !target.isFile || !target.canRead()) {
             return if (target.isDirectory) methodNotAllowed() else notFound()
         }
+        val lastModified = target.lastModified()
+        val entityTag = webDavEntityTag(target.length(), lastModified)
+        if (webDavIsNotModified(session, entityTag, lastModified)) {
+            return webDavNotModifiedResponse(entityTag, lastModified)
+        }
         val response = fileResponse(target, session)
         if (session.method == NanoHTTPD.Method.HEAD) response.setRequestMethod(NanoHTTPD.Method.HEAD)
         response.addHeader("DAV", "1")
+        response.addHeader("ETag", entityTag)
+        response.addHeader("Last-Modified", webDavHttpDate(lastModified))
         return response
     }
 

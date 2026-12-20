@@ -62,6 +62,45 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
+    fun matchingIfNoneMatchReturnsNotModifiedWithoutStreamingFile() {
+        val root = Files.createTempDirectory("pocketlink-webdav-etag").toFile()
+        try {
+            val file = File(root, "track.flac").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+            val tag = webDavEntityTag(file.length(), file.lastModified())
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(
+                session("/dav/track.flac", NanoHTTPD.Method.GET, mapOf("if-none-match" to tag))
+            ) ?: error("WebDAV route did not handle conditional GET")
+            assertEquals(304, response.status.requestStatus)
+            assertEquals(0, response.data.readBytes().size)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun ifNoneMatchTakesPrecedenceOverIfModifiedSince() {
+        val root = Files.createTempDirectory("pocketlink-webdav-validator").toFile()
+        try {
+            File(root, "track.flac").writeBytes(byteArrayOf(1, 2, 3, 4))
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(
+                session(
+                    "/dav/track.flac",
+                    NanoHTTPD.Method.GET,
+                    mapOf(
+                        "if-none-match" to "W/\"stale\"",
+                        "if-modified-since" to "Wed, 21 Oct 2099 07:28:00 GMT"
+                    )
+                )
+            ) ?: error("WebDAV route did not handle conditional GET")
+            assertEquals(200, response.status.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun writeMethodsAreRejected() {
         val root = Files.createTempDirectory("pocketlink-webdav").toFile()
         try {
