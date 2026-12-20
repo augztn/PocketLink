@@ -120,10 +120,17 @@ class NativeWebDavListenerIntegrationTest {
             "${credentials.username()}:$password".toByteArray(Charsets.UTF_8),
             Base64.NO_WRAP
         )
+        // Exercise the existing API listener without starting a second fixed-port
+        // WebDAV listener; instrumentation may execute test methods concurrently.
+        assertTrue(
+            context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, true)
+                .commit()
+        )
 
         try {
             server.start()
-            server.setWebDavEnabled(true)
             val apiPort = server.listeningPort
             assertTrue("Existing API listener must start on its assigned port", apiPort > 0)
 
