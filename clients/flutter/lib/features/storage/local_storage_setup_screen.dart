@@ -1593,17 +1593,14 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
 
   Future<void> _copyCloudflareUrl() async {
     if (_cloudflareStatus['mode'] != _cloudflareMode) return;
-    final verifiedUrl = _cloudflareStatus['publicUrl']?.toString().trim() ?? '';
-    final candidateUrl = _cloudflareStatus['candidateUrl']?.toString().trim() ?? '';
-    final url = verifiedUrl.isNotEmpty ? verifiedUrl : candidateUrl;
+    if (_cloudflareStatus['connected'] != true || _cloudflareStatus['state'] != 'CONNECTED') return;
+    final url = _cloudflareStatus['publicUrl']?.toString().trim() ?? '';
     if (url.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(verifiedUrl.isNotEmpty
-            ? 'Verified PocketLink login URL copied.'
-            : 'Unverified temporary URL copied. Public access is not confirmed.'),
+        content: const Text('Verified PocketLink login URL copied.'),
         behavior: SnackBarBehavior.floating,
       ),
     );
