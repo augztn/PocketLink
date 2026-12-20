@@ -1679,9 +1679,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       unawaited(_refreshMcpClients());
       unawaited(_refreshMcpServerStatus());
     } else if (index == 7) {
-      unawaited(_refreshWebDavStatus());
       unawaited(_refreshDlnaStatus());
       unawaited(_refreshTranscodingStatus());
+    } else if (index == 8) {
+      unawaited(_refreshWebDavStatus());
     }
   }
 
@@ -1786,6 +1787,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
         5 => 'Remote Access',
         6 => 'MCP Integration',
         7 => 'Files & Storage',
+        8 => 'WebDAV',
         _ => 'Server Setup',
       };
 
@@ -2032,6 +2034,13 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 subtitle: 'Media Library and storage access',
                 status: '2 services',
                 onTap: () => _selectService(7),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.folder_shared_outlined,
+                title: 'WebDAV',
+                subtitle: 'Read-only file access for compatible apps',
+                status: !_statusLoaded ? 'Checking' : _webDavEnabled ? 'Enabled' : 'Disabled',
+                onTap: () => _selectService(8),
               ),
               _serviceDestinationCard(
                 icon: Icons.psychology_alt_outlined,
@@ -2354,37 +2363,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.folder_shared_outlined),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('WebDAV file access', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                            const SizedBox(height: 3),
-                            Text('Read-only access for VLC, Kodi, desktop file managers and compatible apps.', style: Theme.of(context).textTheme.bodySmall),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Enable WebDAV'),
-                    subtitle: Text(!_statusLoaded ? 'Checking Host status' : _status['apiRunning'] != true ? (_webDavEnabled ? 'Enabled · waiting for Host service' : 'Host service must be running') : _webDavEnabled ? 'Enabled · read-only' : 'Disabled by default'),
-                    value: _webDavEnabled,
-                    onChanged: _webDavBusy || !_statusLoaded || _status['apiRunning'] != true
-                        ? null
-                        : _setWebDavEnabled,
-                  ),
-                  if (_webDavBusy) const LinearProgressIndicator(),
-                  if (_webDavError != null) ...[
-                    const SizedBox(height: 6),
-                    Text(_webDavError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                  ],
                   const Divider(height: 20),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
@@ -2431,33 +2409,6 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                     'One job at a time · maximum source 4 GiB · maximum output 2 GiB · requires at least 2.5 GiB free cache space.',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
                   ),
-                  const Divider(height: 20),
-                  Text('Private WebDAV listener · port 8081', style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 4),
-                  SelectableText('http://<HOST_ADDRESS>:8081/dav/'),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: () => _copyWebDavUrl('/dav/'),
-                      icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: const Text('Copy private address'),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Compatibility endpoint · port 8000', style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 4),
-                  SelectableText('http://<HOST_ADDRESS>:8000/dav/'),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: () => _copyWebDavUrl('/dav/', port: 8000),
-                      icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: const Text('Copy compatibility address'),
-                    ),
-                  ),
-                  Text('Approved USB/SD volumes use /dav-volumes/{volume_id}/ on either listener. Retrieve volume IDs from the authenticated storage volumes API.', style: Theme.of(context).textTheme.bodySmall),
-                  const SizedBox(height: 8),
-                  Text('Both cleartext listeners are limited to localhost and Tailscale. Ordinary Wi-Fi/LAN access is not enabled.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ],
               ),
             ),
@@ -2490,6 +2441,76 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 onTap: () => _selectService(4),
               ),
             ],
+          ),
+        ];
+        case 8: return [
+          const SizedBox(height: 18),
+          const HostSetupSectionTitle(
+            title: 'WebDAV',
+            subtitle: 'Provide read-only file access to VLC, Kodi, desktop file managers and other compatible clients.',
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Enable WebDAV'),
+                    subtitle: Text(!_statusLoaded
+                        ? 'Checking Host status'
+                        : _status['apiRunning'] != true
+                            ? (_webDavEnabled ? 'Enabled · waiting for Host service' : 'Host service must be running')
+                            : _webDavEnabled ? 'Enabled · read-only' : 'Disabled by default'),
+                    value: _webDavEnabled,
+                    onChanged: _webDavBusy || !_statusLoaded || _status['apiRunning'] != true
+                        ? null
+                        : _setWebDavEnabled,
+                  ),
+                  if (_webDavBusy) const LinearProgressIndicator(),
+                  if (_webDavError != null) ...[
+                    const SizedBox(height: 6),
+                    Text(_webDavError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  ],
+                  const Divider(height: 20),
+                  Text('Private WebDAV listener · port 8081', style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 4),
+                  const SelectableText('http://<HOST_ADDRESS>:8081/dav/'),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => _copyWebDavUrl('/dav/'),
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: const Text('Copy private address'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Compatibility endpoint · port 8000', style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 4),
+                  const SelectableText('http://<HOST_ADDRESS>:8000/dav/'),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => _copyWebDavUrl('/dav/', port: 8000),
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: const Text('Copy compatibility address'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Approved USB/SD volumes use /dav-volumes/{volume_id}/ on either listener. Retrieve volume IDs from the authenticated storage volumes API.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Both cleartext listeners are limited to localhost and Tailscale. Ordinary Wi-Fi/LAN access is not enabled.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
           ),
         ];
         case 5: return [...cloudflareSections];
