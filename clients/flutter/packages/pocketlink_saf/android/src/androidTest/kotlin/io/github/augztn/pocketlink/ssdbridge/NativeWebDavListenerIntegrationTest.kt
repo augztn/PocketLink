@@ -112,13 +112,13 @@ class NativeWebDavListenerIntegrationTest {
         authorization: String? = null,
         method: String = "GET",
         body: ByteArray = byteArrayOf(),
-        headers: Map<String, String> = emptyMap()
+        extraHeaders: Map<String, String> = emptyMap()
     ): HttpResult {
         return Socket().use { socket ->
             socket.connect(InetSocketAddress("127.0.0.1", port), 5_000)
             socket.soTimeout = 10_000
             val output = socket.getOutputStream()
-            val headers = buildString {
+            val requestHeaders = buildString {
                 append("$method $path HTTP/1.1\r\n")
                 append("Host: 127.0.0.1:$port\r\n")
                 append("Connection: close\r\n")
@@ -129,7 +129,7 @@ class NativeWebDavListenerIntegrationTest {
                 }
                 append("\r\n")
             }
-            output.write(headers.toByteArray(Charsets.US_ASCII))
+            output.write(requestHeaders.toByteArray(Charsets.US_ASCII))
             if (body.isNotEmpty()) output.write(body)
             output.flush()
 
