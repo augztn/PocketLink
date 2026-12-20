@@ -1048,6 +1048,9 @@ class PersistentAudioPlayer extends ChangeNotifier {
     _api?.cancelPendingMetadataRequests(
       reason: 'Playback failed; prioritizing audio recovery',
     );
+    final isLocalDiscoverSource = item.isDiscover &&
+        item.streamUrl == null &&
+        item.lyricsVideoId != null;
     final session = _queueSession;
     final retryGuard = DiscoverRetryGuard(
       queueSession: session,
@@ -1083,12 +1086,14 @@ class PersistentAudioPlayer extends ChangeNotifier {
           expectedItem: item,
         );
         if (recovered || session != _queueSession) return;
-        _storagePlaybackIssue =
-            'Storage volume disconnected or remounted — tap to refresh';
-        notifyListeners();
-        return;
+        if (!isLocalDiscoverSource) {
+          _storagePlaybackIssue =
+              'Storage volume disconnected or remounted — tap to refresh';
+          notifyListeners();
+          return;
+        }
       }
-      if (_storageFailureStreak >= 3) {
+      if (_storageFailureStreak >= 3 && !isLocalDiscoverSource) {
         await pause();
         _storagePlaybackIssue =
             'Storage volume disconnected or remounted — tap to refresh';
@@ -1099,9 +1104,6 @@ class PersistentAudioPlayer extends ChangeNotifier {
 
     // Stop automatic advancement while either a provider stream or a
     // server-hosted Discover match is recovered through the provider.
-    final isLocalDiscoverSource = item.isDiscover &&
-        item.streamUrl == null &&
-        item.lyricsVideoId != null;
     if ((item.streamUrl != null || isLocalDiscoverSource) &&
         item.lyricsVideoId != null) {
       await pause();
