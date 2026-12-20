@@ -430,7 +430,7 @@ void main() {
         mime: 'audio/flac',
         durationMs: 257000,
       );
-      expect(DiscoverService.estimateLocalBitrateBps(file, ''), 373541);
+      expect(DiscoverService.estimateServerBitrateBps(file, ''), 373541);
     });
 
     test('prefers lossless server audio over a known lossy provider codec', () {
@@ -528,7 +528,7 @@ void main() {
           category: 'music',
         ),
       ];
-      final match = DiscoverService.findLocalLosslessMatch(track, files);
+      final match = DiscoverService.findServerLosslessMatch(track, files);
       expect(match?.name, 'Dreams.flac');
     });
 
@@ -545,7 +545,7 @@ void main() {
           category: 'music',
         ),
       ];
-      expect(DiscoverService.findLocalLosslessMatch(track, files)?.path,
+      expect(DiscoverService.findServerLosslessMatch(track, files)?.path,
           'Music/Fleetwood Mac/Rumours/Dreams.flac');
     });
 
@@ -562,7 +562,7 @@ void main() {
           category: 'music',
         ),
       ];
-      expect(DiscoverService.findLocalLosslessMatch(track, files)?.name,
+      expect(DiscoverService.findServerLosslessMatch(track, files)?.name,
           'Fleetwood Mac - Dreams.flac');
     });
 
@@ -585,7 +585,7 @@ void main() {
         ),
       ];
       expect(
-        DiscoverService.findLocalLosslessMatch(regionalTrack, files)?.name,
+        DiscoverService.findServerLosslessMatch(regionalTrack, files)?.name,
         'പവിഴമഴ.flac',
       );
     });
@@ -610,7 +610,7 @@ void main() {
           durationMs: 257000,
         ),
       ];
-      expect(DiscoverService.findLocalLosslessMatch(noArtist, files)?.name,
+      expect(DiscoverService.findServerLosslessMatch(noArtist, files)?.name,
           'Dreams.flac');
     });
 
@@ -634,7 +634,7 @@ void main() {
           durationMs: 257000,
         ),
       ];
-      expect(DiscoverService.findLocalLosslessMatch(noArtist, files), isNull);
+      expect(DiscoverService.findServerLosslessMatch(noArtist, files), isNull);
     });
 
     test('does not substitute a different recording with a different title', () {
@@ -650,7 +650,7 @@ void main() {
           category: 'music',
         ),
       ];
-      expect(DiscoverService.findLocalLosslessMatch(track, files), isNull);
+      expect(DiscoverService.findServerLosslessMatch(track, files), isNull);
     });
   });
 }
