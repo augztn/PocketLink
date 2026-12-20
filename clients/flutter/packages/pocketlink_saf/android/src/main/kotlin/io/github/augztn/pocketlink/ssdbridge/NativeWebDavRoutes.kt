@@ -8,13 +8,6 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/**
- * Read-only WebDAV view of PocketLink's existing internal shared-storage root.
- *
- * Authentication and peer filtering remain owned by NativeApiServer. This
- * adapter deliberately exposes no write methods and resolves every path through
- * InternalStorageAccess so canonical-path containment remains authoritative.
- */
 internal fun webDavXmlEscape(value: String): String {
     val xmlSafe = buildString {
         var index = 0
@@ -36,6 +29,13 @@ internal fun webDavXmlEscape(value: String): String {
         .replace("'", "&apos;")
 }
 
+/**
+ * Read-only WebDAV view of PocketLink's existing internal shared-storage root.
+ *
+ * Authentication and peer filtering remain owned by NativeApiServer. This
+ * adapter deliberately exposes no write methods and resolves every path through
+ * InternalStorageAccess so canonical-path containment remains authoritative.
+ */
 internal class NativeWebDavRoutes(
     private val isEnabled: () -> Boolean,
     private val resolveInternal: (String) -> File?,
