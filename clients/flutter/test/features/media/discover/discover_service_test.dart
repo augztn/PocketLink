@@ -457,7 +457,7 @@ void main() {
       ), isFalse);
     });
 
-    test('uses a provider fallback when quality is tied or codec metadata is unknown', () {
+    test('prefers the PocketLink Host source on equal or unrankable quality', () {
       expect(DiscoverService.preferServerLossless(
         serverFileName: 'Dreams.flac',
         serverBitrateBps: 0,
@@ -469,18 +469,24 @@ void main() {
         serverBitrateBps: 256000,
         providerCodec: 'flac',
         providerBitrateBps: 256000,
-      ), isFalse);
+      ), isTrue);
       expect(DiscoverService.preferServerLossless(
         serverFileName: 'Dreams.flac',
         serverBitrateBps: 256000,
         providerCodec: 'unknown/container',
         providerBitrateBps: 256000,
-      ), isFalse);
+      ), isTrue);
       expect(DiscoverService.preferServerLossless(
         serverFileName: 'Dreams.flac',
         serverBitrateBps: 0,
         providerCodec: '',
         providerBitrateBps: 0,
+      ), isTrue);
+      expect(DiscoverService.preferServerLossless(
+        serverFileName: 'Dreams.flac',
+        serverBitrateBps: 0,
+        providerCodec: 'flac',
+        providerBitrateBps: 800000,
       ), isFalse);
     });
 
