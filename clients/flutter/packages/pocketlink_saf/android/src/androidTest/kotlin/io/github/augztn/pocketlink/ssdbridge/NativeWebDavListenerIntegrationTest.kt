@@ -100,6 +100,56 @@ class NativeWebDavListenerIntegrationTest {
         }
     }
 
+    @Test
+    fun existingApiListenerKeepsAuthenticatedWebDavRoute() {
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val preferenceName = "webdav-api-test-${UUID.randomUUID()}"
+        val context = object : ContextWrapper(appContext) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                appContext.getSharedPreferences("$preferenceName-$name", mode)
+        }
+        val credentials = ServerCredentials(context)
+        val password = "webdav-api-test-password"
+        credentials.setPassword(password)
+        val root = File(appContext.cacheDir, "webdav-api-${UUID.randomUUID()}").apply {
+            check(mkdirs())
+        }
+        File(root, "fixture.txt").writeText("Existing API listener fixture")
+        val server = NativeApiServer(context, credentials, 0, internalRootOverride = root)
+        val authorization = "Basic " + Base64.encodeToString(
+            "${credentials.username()}:$password".toByteArray(Charsets.UTF_8),
+            Base64.NO_WRAP
+        )
+
+        try {
+            server.start()
+            server.setWebDavEnabled(true)
+            val apiPort = server.listeningPort
+            assertTrue("Existing API listener must start on its assigned port", apiPort > 0)
+
+            val unauthenticated = request(apiPort, "/dav/fixture.txt")
+            assertEquals(401, unauthenticated.status)
+
+            val read = request(apiPort, "/dav/fixture.txt", authorization)
+            assertEquals(200, read.status)
+            assertEquals("Existing API listener fixture", read.body)
+
+            val listing = request(
+                apiPort,
+                "/dav/",
+                authorization,
+                method = "PROPFIND",
+                extraHeaders = mapOf("Depth" to "1")
+            )
+            assertEquals(207, listing.status)
+            assertTrue(listing.body.contains("fixture.txt"))
+        } finally {
+            server.closeWebDavServer()
+            server.stop()
+            root.deleteRecursively()
+        }
+    }
+
     private data class HttpResult(
         val status: Int,
         val headers: Map<String, String>,
