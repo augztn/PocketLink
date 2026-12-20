@@ -433,19 +433,58 @@ void main() {
       expect(DiscoverService.estimateLocalBitrateBps(file, ''), 373541);
     });
 
-    test('selects the source with the higher bitrate and prefers local on ties', () {
-      expect(DiscoverService.preferLocalLossless(
-        localBitrateBps: 500000,
+    test('prefers lossless server audio over a known lossy provider codec', () {
+      expect(DiscoverService.preferServerLossless(
+        serverFileName: 'Dreams.flac',
+        serverBitrateBps: 800000,
+        providerCodec: 'opus',
         providerBitrateBps: 256000,
       ), isTrue);
-      expect(DiscoverService.preferLocalLossless(
-        localBitrateBps: 192000,
-        providerBitrateBps: 256000,
+    });
+
+    test('compares bitrate when both sources are lossless', () {
+      expect(DiscoverService.preferServerLossless(
+        serverFileName: 'Dreams.flac',
+        serverBitrateBps: 900000,
+        providerCodec: 'flac',
+        providerBitrateBps: 800000,
+      ), isTrue);
+      expect(DiscoverService.preferServerLossless(
+        serverFileName: 'Dreams.flac',
+        serverBitrateBps: 700000,
+        providerCodec: 'alac',
+        providerBitrateBps: 800000,
       ), isFalse);
-      expect(DiscoverService.preferLocalLossless(
-        localBitrateBps: 0,
+    });
+
+    test('does not assume server is faster when quality ties or is unknown', () {
+      expect(DiscoverService.preferServerLossless(
+        serverFileName: 'Dreams.flac',
+        serverBitrateBps: 0,
+        providerCodec: 'opus',
         providerBitrateBps: 0,
       ), isTrue);
+      expect(DiscoverService.preferServerLossless(
+        serverFileName: 'Dreams.flac',
+        serverBitrateBps: 256000,
+        providerCodec: 'opus',
+        providerBitrateBps: 256000,
+      ), isTrue);
+      expect(DiscoverService.preferServerLossless(
+        serverFileName: 'Dreams.flac',
+        serverBitrateBps: 0,
+        providerCodec: '',
+        providerBitrateBps: 0,
+      ), isFalse);
+    });
+
+    test('does not rank an ordinary lossy file as a lossless server source', () {
+      expect(DiscoverService.preferServerLossless(
+        serverFileName: 'Dreams.mp3',
+        serverBitrateBps: 320000,
+        providerCodec: 'opus',
+        providerBitrateBps: 128000,
+      ), isFalse);
     });
 
     final track = DiscoverTrack(
