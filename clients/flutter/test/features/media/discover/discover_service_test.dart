@@ -316,6 +316,38 @@ void main() {
       expect(result.map((track) => track.videoId), ['freshtrack123']);
     });
 
+    test('deduplicates packaging variants using recording identity', () {
+      const existing = [
+        DiscoverTrack(
+          videoId: 'existingdreams',
+          title: 'Dreams (Official Audio)',
+          artist: 'Fleetwood Mac',
+          durationText: '04:17',
+        ),
+      ];
+      const candidates = [
+        DiscoverTrack(
+          videoId: 'newdreamsaudio',
+          title: 'Dreams',
+          artist: 'Fleetwood Mac',
+          durationText: '04:18',
+        ),
+        DiscoverTrack(
+          videoId: 'newdreamslive',
+          title: 'Dreams (Live)',
+          artist: 'Fleetwood Mac',
+          durationText: '04:17',
+        ),
+      ];
+
+      final result = DiscoverService.filterRadioBatch(
+        candidates,
+        existing: existing,
+      );
+
+      expect(result.map((track) => track.videoId), ['newdreamslive']);
+    });
+
     test('limits artist repetition and tracks from the seed artist', () {
       const candidates = [
         DiscoverTrack(videoId: 'seedartist001', title: 'Seed 1', artist: 'Seed Artist'),
