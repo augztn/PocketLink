@@ -51,10 +51,7 @@ class HostCloudflareTunnelCard extends StatelessWidget {
     final connected = status['connected'] == true;
     final connecting = state == 'CONNECTING';
     final running = status['running'] == true;
-    final publicUrl = modeMismatch ? '' : status['publicUrl']?.toString() ?? '';
-    final candidateUrl = modeMismatch ? '' : status['candidateUrl']?.toString() ?? '';
-    final displayUrl = publicUrl.isNotEmpty ? publicUrl : candidateUrl;
-    final unverifiedUrl = publicUrl.isEmpty && candidateUrl.isNotEmpty;
+    final publicUrl = modeMismatch || !connected ? '' : status['publicUrl']?.toString() ?? '';
     final error = status['lastError']?.toString();
     final quick = mode == 'quick';
     final activeModeLabel = activeMode == 'quick' ? 'Quick' : 'Permanent';
@@ -233,10 +230,10 @@ class HostCloudflareTunnelCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (displayUrl.isNotEmpty) ...[
+              if (publicUrl.isNotEmpty) ...[
                 const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  tooltip: unverifiedUrl ? 'Copy unverified temporary URL' : 'Copy verified public login URL',
+                  tooltip: 'Copy verified public login URL',
                   onPressed: onCopyUrl,
                   icon: const Icon(Icons.copy_rounded),
                 ),
@@ -265,21 +262,14 @@ class HostCloudflareTunnelCard extends StatelessWidget {
               ],
             ),
           ],
-          if (displayUrl.isNotEmpty) ...[
+          if (publicUrl.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              unverifiedUrl ? 'Unverified temporary link' : 'Host device link',
+              'Verified public link',
               style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 3),
-            SelectableText(displayUrl, style: theme.textTheme.bodySmall?.copyWith(color: colors.primary)),
-            if (unverifiedUrl) ...[
-              const SizedBox(height: 4),
-              Text(
-                'Cloudflare assigned this hostname, but PocketLink has not verified public access. It may not resolve on the current network yet.',
-                style: theme.textTheme.bodySmall?.copyWith(color: colors.error, height: 1.35),
-              ),
-            ],
+            SelectableText(publicUrl, style: theme.textTheme.bodySmall?.copyWith(color: colors.primary)),
           ],
           if (error != null && error.isNotEmpty) ...[
             const SizedBox(height: 8),
