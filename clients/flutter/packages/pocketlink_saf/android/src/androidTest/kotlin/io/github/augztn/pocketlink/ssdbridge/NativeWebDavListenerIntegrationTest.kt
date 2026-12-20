@@ -129,10 +129,31 @@ class NativeWebDavListenerIntegrationTest {
 
             val unauthenticated = request(apiPort, "/dav/fixture.txt")
             assertEquals(401, unauthenticated.status)
+            val unauthenticatedListing = request(apiPort, "/dav/", method = "PROPFIND")
+            assertEquals(401, unauthenticatedListing.status)
+
+            val options = request(apiPort, "/dav/", authorization, method = "OPTIONS")
+            assertEquals(200, options.status)
+            assertEquals("1", options.headers["dav"])
+            assertTrue(options.headers["allow"]?.contains("PROPFIND") == true)
 
             val read = request(apiPort, "/dav/fixture.txt", authorization)
             assertEquals(200, read.status)
             assertEquals("Existing API listener fixture", read.body)
+
+            val head = request(apiPort, "/dav/fixture.txt", authorization, method = "HEAD")
+            assertEquals(200, head.status)
+            assertTrue("HEAD must not return a response body", head.body.isEmpty())
+
+            val write = request(
+                apiPort,
+                "/dav/fixture.txt",
+                authorization,
+                method = "PUT",
+                body = "must not be written".toByteArray(Charsets.UTF_8)
+            )
+            assertEquals(405, write.status)
+            assertEquals("Existing API listener fixture", File(root, "fixture.txt").readText())
 
             val listing = request(
                 apiPort,
