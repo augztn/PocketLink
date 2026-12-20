@@ -419,6 +419,35 @@ void main() {
   });
 
   group('DiscoverService lossless matching', () {
+    test('estimates local average bitrate from indexed size and duration', () {
+      final file = IndexedFile(
+        volume: 'internal',
+        path: 'Music/Dreams.flac',
+        name: 'Dreams.flac',
+        type: 'file',
+        size: 12000000,
+        modified: '',
+        mime: 'audio/flac',
+        durationMs: 257000,
+      );
+      expect(DiscoverService.estimateLocalBitrateBps(file, ''), 373541);
+    });
+
+    test('selects the source with the higher bitrate and prefers local on ties', () {
+      expect(DiscoverService.preferLocalLossless(
+        localBitrateBps: 500000,
+        providerBitrateBps: 256000,
+      ), isTrue);
+      expect(DiscoverService.preferLocalLossless(
+        localBitrateBps: 192000,
+        providerBitrateBps: 256000,
+      ), isFalse);
+      expect(DiscoverService.preferLocalLossless(
+        localBitrateBps: 0,
+        providerBitrateBps: 0,
+      ), isTrue);
+    });
+
     final track = DiscoverTrack(
       videoId: 'abc12345678',
       title: 'Dreams',
@@ -510,11 +539,12 @@ void main() {
       );
     });
 
-    test('allows an exact title match when the provider has no artist credit', () {
+    test('allows an exact title without artist credit when duration confirms it', () {
       final noArtist = DiscoverTrack(
         videoId: 'noartist12345',
         title: 'Dreams',
         artist: '',
+        durationText: '04:17',
       );
       final files = [
         IndexedFile(
@@ -526,6 +556,7 @@ void main() {
           modified: '',
           mime: 'audio/flac',
           category: 'music',
+          durationMs: 257000,
         ),
       ];
       expect(DiscoverService.findLocalLosslessMatch(noArtist, files)?.name,
