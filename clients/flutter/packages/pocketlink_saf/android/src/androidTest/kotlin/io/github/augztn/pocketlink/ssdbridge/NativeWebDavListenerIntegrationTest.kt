@@ -55,6 +55,16 @@ class NativeWebDavListenerIntegrationTest {
             val read = request(8081, "/dav/fixture.txt", authorization)
             assertEquals(200, read.status)
             assertEquals("PocketLink WebDAV fixture", read.body)
+            val range = request(
+                8081,
+                "/dav/fixture.txt",
+                authorization,
+                extraHeaders = mapOf("Range" to "bytes=0-7")
+            )
+            assertEquals(206, range.status)
+            assertEquals("bytes 0-7/25", range.headers["content-range"])
+            assertEquals("bytes", range.headers["accept-ranges"])
+            assertEquals("PocketLi", range.body)
             assertEquals("nosniff", read.headers["x-content-type-options"])
             assertEquals("private, no-store", read.headers["cache-control"])
 
@@ -147,6 +157,16 @@ class NativeWebDavListenerIntegrationTest {
             val read = request(apiPort, "/dav/fixture.txt", authorization)
             assertEquals(200, read.status)
             assertEquals("Existing API listener fixture", read.body)
+            val range = request(
+                apiPort,
+                "/dav/fixture.txt",
+                authorization,
+                extraHeaders = mapOf("Range" to "bytes=0-7")
+            )
+            assertEquals(206, range.status)
+            assertEquals("bytes 0-7/30", range.headers["content-range"])
+            assertEquals("bytes", range.headers["accept-ranges"])
+            assertEquals("Existing", range.body)
 
             val head = request(apiPort, "/dav/fixture.txt", authorization, method = "HEAD")
             assertEquals(200, head.status)
