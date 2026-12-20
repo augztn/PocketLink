@@ -2567,10 +2567,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   ),
                   if (_webDavMagicDnsName != null) ...[
                     Text('MagicDNS · preferred', style: Theme.of(context).textTheme.bodySmall),
-                    SelectableText('http://${_webDavMagicDnsName}:8081/dav/'),
+                    SelectableText('http://${_webDavUrlHost}:8081/dav/'),
                   ] else if (_webDavTailscaleAddresses.isNotEmpty) ...[
                     Text('Tailscale IP · MagicDNS unavailable', style: Theme.of(context).textTheme.bodySmall),
-                    SelectableText('http://${_webDavTailscaleAddresses.first}:8081/dav/'),
+                    SelectableText('http://${_webDavUrlHost}:8081/dav/'),
                   ] else
                     Text(
                       _webDavAddressBusy ? 'Detecting Tailscale address…' : 'No Tailscale address detected. Connect Tailscale on this Host.',
@@ -2593,9 +2593,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                   const SizedBox(height: 4),
                   SelectableText(
                     _webDavMagicDnsName != null
-                        ? 'http://${_webDavMagicDnsName}:8000/dav/'
+                        ? 'http://${_webDavUrlHost}:8000/dav/'
                         : _webDavTailscaleAddresses.isNotEmpty
-                            ? 'http://${_webDavTailscaleAddresses.first}:8000/dav/'
+                            ? 'http://${_webDavUrlHost}:8000/dav/'
                             : 'Connect Tailscale to generate this address.',
                   ),
                   Align(
