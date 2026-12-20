@@ -1,0 +1,154 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import android.util.Base64
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.util.UUID
+
+@RunWith(AndroidJUnit4::class)
+class NativeWebDavListenerIntegrationTest {
+    @Test
+    fun dedicatedListenerEnforcesAuthenticationReadOnlyAccessAndDisableLifecycle() {
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val preferenceName = "webdav-listener-test-${UUID.randomUUID()}"
+        val context = object : ContextWrapper(appContext) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                appContext.getSharedPreferences("$preferenceName-$name", mode)
+        }
+        val credentials = ServerCredentials(context)
+        val password = "webdav-listener-test-password"
+        credentials.setPassword(password)
+        val root = File(appContext.cacheDir, "webdav-listener-${UUID.randomUUID()}").apply {
+            check(mkdirs())
+        }
+        File(root, "fixture.txt").writeText("PocketLink WebDAV fixture")
+        val server = NativeApiServer(context, credentials, 0, internalRootOverride = root)
+        val authorization = "Basic " + Base64.encodeToString(
+            "${credentials.username()}:$password".toByteArray(Charsets.UTF_8),
+            Base64.NO_WRAP
+        )
+
+        try {
+            val disabled = server.webDavServerStatus()
+            assertEquals(false, disabled["enabled"])
+            assertEquals(false, disabled["running"])
+
+            val enabled = server.setWebDavEnabled(true)
+            assertEquals(true, enabled["enabled"])
+            assertEquals(true, enabled["running"])
+            assertEquals(8081, enabled["port"])
+
+            val unauthenticated = request(8081, "/dav/fixture.txt")
+            assertEquals("Dedicated WebDAV must require Host credentials", 401, unauthenticated.status)
+
+            val read = request(8081, "/dav/fixture.txt", authorization)
+            assertEquals(200, read.status)
+            assertEquals("PocketLink WebDAV fixture", read.body)
+            assertEquals("nosniff", read.headers["x-content-type-options"])
+            assertEquals("private, no-store", read.headers["cache-control"])
+
+            val write = request(
+                8081,
+                "/dav/fixture.txt",
+                authorization,
+                method = "PUT",
+                body = "must not be written".toByteArray(Charsets.UTF_8)
+            )
+            assertEquals("WebDAV must remain read-only", 405, write.status)
+            assertEquals("PocketLink WebDAV fixture", File(root, "fixture.txt").readText())
+
+            val disabledAgain = server.setWebDavEnabled(false)
+            assertEquals(false, disabledAgain["enabled"])
+            assertEquals(false, disabledAgain["running"])
+            assertFalse("Dedicated WebDAV port must close when disabled", canConnect(8081))
+        } finally {
+            server.closeWebDavServer()
+            server.setWebDavEnabled(false)
+            root.deleteRecursively()
+        }
+    }
+
+    private data class HttpResult(
+        val status: Int,
+        val headers: Map<String, String>,
+        val body: String
+    )
+
+    private fun request(
+        port: Int,
+        path: String,
+        authorization: String? = null,
+        method: String = "GET",
+        body: ByteArray = byteArrayOf()
+    ): HttpResult {
+        return Socket().use { socket ->
+            socket.connect(InetSocketAddress("127.0.0.1", port), 5_000)
+            socket.soTimeout = 10_000
+            val output = socket.getOutputStream()
+            val headers = buildString {
+                append("$method $path HTTP/1.1\r\n")
+                append("Host: 127.0.0.1:$port\r\n")
+                append("Connection: close\r\n")
+                if (authorization != null) append("Authorization: $authorization\r\n")
+                if (body.isNotEmpty()) {
+                    append("Content-Length: ${body.size}\r\n")
+                    append("Content-Type: application/octet-stream\r\n")
+                }
+                append("\r\n")
+            }
+            output.write(headers.toByteArray(Charsets.US_ASCII))
+            if (body.isNotEmpty()) output.write(body)
+            output.flush()
+
+            val input = socket.getInputStream().buffered()
+            fun readLine(): String {
+                val bytes = ArrayList<Byte>()
+                while (true) {
+                    val value = input.read()
+                    if (value == -1 || value == 10) break
+                    if (value != 13) bytes.add(value.toByte())
+                }
+                return bytes.toByteArray().toString(Charsets.US_ASCII)
+            }
+
+            val statusLine = readLine()
+            val status = statusLine.split(" ").getOrNull(1)?.toIntOrNull()
+                ?: error("Invalid WebDAV response: $statusLine")
+            val responseHeaders = mutableMapOf<String, String>()
+            while (true) {
+                val line = readLine()
+                if (line.isEmpty()) break
+                val separator = line.indexOf(':')
+                if (separator > 0) {
+                    responseHeaders[line.substring(0, separator).trim().lowercase()] =
+                        line.substring(separator + 1).trim()
+                }
+            }
+            val length = responseHeaders["content-length"]?.toIntOrNull() ?: 0
+            val responseBody = ByteArray(length)
+            var offset = 0
+            while (offset < length) {
+                val count = input.read(responseBody, offset, length - offset)
+                if (count < 0) error("WebDAV response ended before Content-Length bytes arrived")
+                offset += count
+            }
+            HttpResult(status, responseHeaders, responseBody.toString(Charsets.UTF_8))
+        }
+    }
+
+    private fun canConnect(port: Int): Boolean =
+        runCatching {
+            Socket().use { it.connect(InetSocketAddress("127.0.0.1", port), 500) }
+        }.isSuccess
+}
