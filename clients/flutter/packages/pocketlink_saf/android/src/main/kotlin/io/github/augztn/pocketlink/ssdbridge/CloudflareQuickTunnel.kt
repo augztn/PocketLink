@@ -374,7 +374,7 @@ internal object CloudflareQuickTunnelProtocol {
     fun extractUrl(line: String): String? = URL_PATTERN.find(line)?.value?.trimEnd('/')
 
     fun dnsResolutionFailureMessage(): String =
-        "Android could not resolve the assigned trycloudflare.com hostname using the current network DNS resolver. Private DNS being off does not rule out an ISP or router DNS issue. The tunnel is still running and PocketLink will retry verification automatically."
+        "The assigned Quick Tunnel hostname is not resolving yet. This can be caused by delayed Cloudflare DNS publication or the network DNS resolver. PocketLink is keeping the tunnel running and will retry automatically every 30 seconds. Do not restart Quick Connect while waiting; restarting creates a new temporary hostname."
 
     fun isHealthy(statusCode: Int, body: String): Boolean {
         if (statusCode != 200) return false
