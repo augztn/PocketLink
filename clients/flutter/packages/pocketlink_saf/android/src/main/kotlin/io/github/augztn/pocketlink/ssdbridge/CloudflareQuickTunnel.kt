@@ -45,7 +45,6 @@ internal class CloudflareQuickTunnel(context: Context) {
         "connected" to (state == STATE_CONNECTED),
         "running" to running,
         "publicUrl" to verifiedUrl.takeIf { state == STATE_CONNECTED },
-        "candidateUrl" to candidateUrl,
         "lastError" to lastError
     )
 
