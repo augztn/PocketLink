@@ -484,15 +484,10 @@ class DiscoverService {
     if (!isLosslessFile(serverFileName)) return false;
 
     final provider = providerCodec.toLowerCase();
-    const losslessCodecs = {
-      'flac', 'alac', 'wav', 'pcm', 'aiff', 'ape', 'wv',
-      'wavpack', 'dsd', 'dsf', 'dff',
-    };
     const lossyCodecs = {
       'opus', 'aac', 'mp3', 'mpeg', 'vorbis', 'mp2',
       'ac3', 'eac3', 'amr', 'atrac', 'wma',
     };
-    final providerIsLossless = losslessCodecs.any(provider.contains);
     final providerIsLossy = lossyCodecs.any(provider.contains);
 
     if (serverBitrateBps > 0 && providerBitrateBps > 0) {
