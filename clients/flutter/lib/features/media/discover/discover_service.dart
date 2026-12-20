@@ -367,7 +367,7 @@ class DiscoverService {
   /// than silently substituting a different recording or remix.
   /// Finds a lossless server file only when its indexed tags or path metadata
   /// establish the same recording as the provider track.
-  static IndexedFile? findLocalLosslessMatch(
+  static IndexedFile? findServerLosslessMatch(
     DiscoverTrack track,
     List<IndexedFile> library,
   ) {
@@ -441,7 +441,7 @@ class DiscoverService {
       for (final identity in identities) {
         final match = TrackMatcher.compare(target, identity);
         if (!match.sameRecording) continue;
-        final bitrate = estimateLocalBitrateBps(item, track.durationText);
+        final bitrate = estimateServerBitrateBps(item, track.durationText);
         if (match.score > bestScore ||
             (match.score == bestScore && bitrate > bestBitrate)) {
           best = item;
@@ -455,7 +455,7 @@ class DiscoverService {
 
   /// Estimates the file's average encoded bitrate from its indexed byte size
   /// and duration. A zero result means the source cannot be ranked reliably.
-  static int estimateLocalBitrateBps(
+  static int estimateServerBitrateBps(
     IndexedFile file,
     String fallbackDurationText,
   ) {
