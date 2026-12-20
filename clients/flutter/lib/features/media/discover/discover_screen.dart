@@ -1265,17 +1265,38 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       lyricsVideoId: track.videoId,
       durationText: track.durationText,
     );
-    final localBitrate = DiscoverService.estimateLocalBitrateBps(
+    final estimatedServerBitrate = DiscoverService.estimateLocalBitrateBps(
       local,
       track.durationText,
     );
 
     try {
-      final providerItem = await _remoteQueueItem(track);
+      // Resolve provider and Host technical metadata concurrently. The Host
+      // metadata endpoint reports the source codec/bitrate when available;
+      // indexed file size remains a fallback estimate, not a measured codec
+      // bitrate.
+      final metadataFuture = widget.api?.audioTrackMetadata(
+        local.path,
+        volume: local.volume == 'internal' ? null : local.volume,
+      );
+      final results = await Future.wait<Object?>([
+        _remoteQueueItem(track),
+        if (metadataFuture != null) metadataFuture,
+      ]);
+      final providerItem = results.first as MediaQueueItem;
+      final serverMetadata = results.length > 1
+          ? results[1] as AudioTrackMetadata?
+          : null;
+      final serverBitrate = (serverMetadata?.bitrateBps ?? 0) > 0
+          ? serverMetadata!.bitrateBps!
+          : estimatedServerBitrate;
+      final serverCodec = serverMetadata?.codec ??
+          serverMetadata?.codecMime ??
+          local.mime;
       final providerBitrate = providerItem.streamBitrateBps ?? 0;
-      final useLocal = DiscoverService.preferServerLossless(
+      final useServer = DiscoverService.preferServerLossless(
         serverFileName: local.name,
-        serverBitrateBps: localBitrate,
+        serverBitrateBps: serverBitrate,
         providerCodec: providerItem.streamCodec ?? '',
         providerBitrateBps: providerBitrate,
       );
@@ -1285,26 +1306,31 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         component: 'discover_screen',
         fields: {
           'video_id': track.videoId,
-          'local_bitrate_bps': localBitrate,
+          'server_bitrate_bps': serverBitrate,
+          'server_bitrate_source': serverMetadata?.bitrateBps != null &&
+                  serverMetadata!.bitrateBps! > 0
+              ? 'host_audio_metadata'
+              : 'indexed_size_estimate',
+          'server_codec': serverCodec,
+          'server_bit_depth': serverMetadata?.bitDepth ?? 0,
+          'server_sample_rate_hz': serverMetadata?.sampleRateHz ?? 0,
           'provider_bitrate_bps': providerBitrate,
-          'selected_source': useLocal ? 'pocketlink_server' : 'provider',
+          'selected_source': useServer ? 'pocketlink_host' : 'provider',
           'provider_codec': providerItem.streamCodec ?? 'unknown',
-          'reason': useLocal
-              ? 'server_lossless_or_higher_verified_bitrate'
-              : localBitrate == providerBitrate
-                  ? 'equal_or_unknown_quality_provider_tiebreak'
-                  : 'provider_higher_or_unknown_quality',
+          'reason': useServer
+              ? 'host_lossless_higher_or_equal_or_unrankable'
+              : 'provider_higher_known_bitrate_or_host_bitrate_unknown',
         },
       );
-      return useLocal ? localItem : providerItem;
+      return useServer ? localItem : providerItem;
     } catch (error) {
       AppLogger.warning(
-        'Provider resolution failed; using the verified PocketLink lossless file',
+        'Provider resolution failed; using the matched PocketLink Host lossless file',
         category: 'media',
         component: 'discover_screen',
         fields: {
           'video_id': track.videoId,
-          'local_bitrate_bps': localBitrate,
+          'server_bitrate_bps': estimatedServerBitrate,
           'failure_type': error.runtimeType.toString(),
         },
       );
