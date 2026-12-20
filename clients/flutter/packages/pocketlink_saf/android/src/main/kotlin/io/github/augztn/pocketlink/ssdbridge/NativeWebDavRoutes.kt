@@ -30,7 +30,7 @@ internal fun webDavXmlEscape(value: String): String {
 }
 
 internal fun webDavEntityTag(length: Long, lastModified: Long): String =
-    "\"${length.toString(16)}-${lastModified.toString(16)}\""
+    "W/\"${length.toString(16)}-${lastModified.toString(16)}\""
 
 /**
  * Read-only WebDAV view of PocketLink's existing internal shared-storage root.
