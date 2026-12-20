@@ -140,6 +140,24 @@ class NativeWebDavVolumeRoutesRegressionTest {
     }
 
     @Test
+    fun invalidXmlControlCharactersAreRemovedFromSafDisplayNames() {
+        val root = Files.createTempDirectory("pocketlink-webdav-xml").toFile()
+        try {
+            File(root, "bad\u0001name.txt").writeText("payload")
+            val response = routes(root).serve(
+                session("/dav-volumes/usb1/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "1"))
+            ) ?: error("SAF WebDAV route did not handle PROPFIND")
+            val body = response.data.bufferedReader().use { it.readText() }
+
+            assertEquals(207, response.status.requestStatus)
+            assertTrue(!body.contains('\u0001'))
+            assertTrue(body.contains("badname.txt"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun hiddenChildrenAreNotExposedInDirectoryListing() {
         val root = Files.createTempDirectory("pocketlink-webdav-hidden").toFile()
         try {
