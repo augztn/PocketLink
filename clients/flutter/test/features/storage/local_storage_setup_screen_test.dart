@@ -1312,12 +1312,12 @@ void main() {
       await tester.tap(find.text('Remote Access'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Host device link'), findsOneWidget);
+      expect(find.text('Cloudflare remote access'), findsOneWidget);
       await tester.tap(find.text('Generate secret'));
       await tester.pumpAndSettle();
 
       expect(find.text('Stopped'), findsOneWidget);
-      expect(find.text('Host device link'), findsNothing);
+      expect(find.text('Cloudflare remote access'), findsOneWidget);
       expect(
         find.textContaining('Tunnel stopped because its secret changed.'),
         findsOneWidget,
