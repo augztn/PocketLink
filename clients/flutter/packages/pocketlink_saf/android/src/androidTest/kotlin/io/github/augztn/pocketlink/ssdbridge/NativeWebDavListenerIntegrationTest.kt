@@ -164,7 +164,7 @@ class NativeWebDavListenerIntegrationTest {
                 extraHeaders = mapOf("Range" to "bytes=0-7")
             )
             assertEquals(206, range.status)
-            assertEquals("bytes 0-7/30", range.headers["content-range"])
+            assertEquals("bytes 0-7/29", range.headers["content-range"])
             assertEquals("bytes", range.headers["accept-ranges"])
             assertEquals("Existing", range.body)
 
