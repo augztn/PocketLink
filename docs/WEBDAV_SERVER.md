@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-PocketLink exposes a read-only WebDAV view of its existing Android shared-storage root. It is an additional adapter on the native Host listener; it does not replace the PocketLink API, file manager, media index, or browser interface.
+PocketLink exposes a read-only WebDAV view of its existing Android shared storage and user-granted SAF volumes. WebDAV is available through a compatibility adapter on the native Host listener (`8000/TCP`) and an independently managed dedicated listener (`8081/TCP`). Both reuse PocketLink's existing storage, authentication, network policy, and file-streaming infrastructure. WebDAV does not replace the PocketLink API, file manager, media index, or browser interface.
 
 - Compatibility listener: the existing native Host on port `8000`, path `/dav/` (preserved).
 - Dedicated private listener: port `8081`, path `/dav/`; it is independently started and stopped with the Host.
