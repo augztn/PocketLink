@@ -18,6 +18,7 @@ import java.util.TimeZone
  */
 internal class NativeWebDavVolumeRoutes(
     private val isEnabled: () -> Boolean,
+    private val isReadEnabled: () -> Boolean = { true },
     private val resolveRoot: (String) -> DocumentFile?,
     private val fileResponse: (String, String, NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
     private val mimeFor: (String) -> String
@@ -28,8 +29,8 @@ internal class NativeWebDavVolumeRoutes(
 
         return when (session.method) {
             NanoHTTPD.Method.OPTIONS -> options()
-            NanoHTTPD.Method.PROPFIND -> propfind(session)
-            NanoHTTPD.Method.GET, NanoHTTPD.Method.HEAD -> read(session)
+            NanoHTTPD.Method.PROPFIND -> if (isReadEnabled()) propfind(session) else readDisabled()
+            NanoHTTPD.Method.GET, NanoHTTPD.Method.HEAD -> if (isReadEnabled()) read(session) else readDisabled()
             else -> methodNotAllowed()
         }
     }
@@ -190,6 +191,7 @@ internal class NativeWebDavVolumeRoutes(
 
     private fun xmlEscape(value: String): String = webDavXmlEscape(value)
 
+    private fun readDisabled() = response(NanoHTTPD.Response.Status.FORBIDDEN, "WebDAV read access is disabled in Host settings")
     private fun badRequest() = response(NanoHTTPD.Response.Status.BAD_REQUEST, "Invalid WebDAV volume path")
     private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "Storage volume or item is unavailable")
     private fun methodNotAllowed() = response(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "WebDAV is read-only")

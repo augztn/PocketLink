@@ -110,6 +110,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _mcpServerBusy = false;
   String? _mcpServerError;
   bool _webDavEnabled = false;
+  bool _webDavReadEnabled = true;
   bool _webDavBusy = false;
   String? _webDavError;
   List<String> _webDavTailscaleAddresses = const [];
@@ -904,6 +905,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       if (!mounted || status == null) return;
       setState(() {
         _webDavEnabled = status['enabled'] == true;
+        _webDavReadEnabled = status['read_enabled'] != false;
         _webDavError = null;
       });
     } on PlatformException catch (error) {
@@ -988,6 +990,30 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       if (mounted) setState(() => _webDavError = error.message ?? 'Could not update WebDAV settings.');
     } on MissingPluginException {
       if (mounted) setState(() => _webDavError = 'WebDAV controls are unavailable in this Host build.');
+    } finally {
+      if (mounted) setState(() => _webDavBusy = false);
+    }
+  }
+
+  Future<void> _setWebDavReadEnabled(bool enabled) async {
+    if (_webDavBusy || !_webDavEnabled) return;
+    setState(() { _webDavBusy = true; _webDavError = null; });
+    try {
+      final status = await _channel.invokeMapMethod<String, dynamic>(
+        'webDavSetReadEnabled',
+        {'enabled': enabled},
+      );
+      if (!mounted || status == null) return;
+      setState(() => _webDavReadEnabled = status['read_enabled'] != false);
+      unawaited(AppLogger.event(
+        enabled ? 'webdav.read_enabled' : 'webdav.read_disabled',
+        category: 'network',
+        component: 'host_webdav',
+      ));
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _webDavError = error.message ?? 'Could not update WebDAV read permission.');
+    } on MissingPluginException {
+      if (mounted) setState(() => _webDavError = 'WebDAV permission controls are unavailable in this Host build.');
     } finally {
       if (mounted) setState(() => _webDavBusy = false);
     }
@@ -2548,6 +2574,19 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                     onChanged: _webDavBusy || !_statusLoaded || _status['apiRunning'] != true
                         ? null
                         : _setWebDavEnabled,
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Allow read access'),
+                    subtitle: const Text('Enabled by default. Turn off to block directory listings and file downloads.'),
+                    value: _webDavReadEnabled,
+                    onChanged: _webDavBusy || !_webDavEnabled ? null : _setWebDavReadEnabled,
+                  ),
+                  const ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Write access'),
+                    subtitle: Text('Not available yet. WebDAV remains read-only; uploads and file changes are rejected.'),
+                    trailing: Icon(Icons.lock_outline_rounded),
                   ),
                   if (_webDavBusy) const LinearProgressIndicator(),
                   if (_webDavError != null) ...[

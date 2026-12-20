@@ -775,6 +775,18 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     }
                 }
             }
+            "webDavSetReadEnabled" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("INVALID_WEBDAV_PERMISSION", "The WebDAV read permission must be a boolean.", null)
+                } else {
+                    try {
+                        result.success(BridgeService.setWebDavReadEnabled(context, enabled))
+                    } catch (error: Exception) {
+                        result.error("WEBDAV_PERMISSION_FAILED", error.message ?: "Could not update WebDAV read permission.", null)
+                    }
+                }
+            }
             "mcpServerStatus" -> {
                 try {
                     result.success(BridgeService.mcpServerStatus(context))

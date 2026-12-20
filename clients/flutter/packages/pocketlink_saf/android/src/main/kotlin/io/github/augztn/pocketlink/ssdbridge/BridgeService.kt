@@ -407,8 +407,21 @@ class BridgeService : Service() {
                 "port" to NativeApiServer.WEBDAV_PORT,
                 "path" to NativeWebDavRoutes.DAV_ROOT,
                 "mode" to "read_only",
+                "read_enabled" to context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+                    .getBoolean(NativeWebDavRoutes.READ_ENABLED_PREFERENCE, true),
+                "write_enabled" to false,
                 "access" to "localhost_or_tailscale"
             )
+        }
+
+        fun setWebDavReadEnabled(context: Context, enabled: Boolean): Map<String, Any?> {
+            val server = activeApiServer
+            if (server != null) return server.setWebDavReadEnabled(enabled)
+            val preferences = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+            check(preferences.edit().putBoolean(NativeWebDavRoutes.READ_ENABLED_PREFERENCE, enabled).commit()) {
+                "Could not save WebDAV read permission."
+            }
+            return webDavServerStatus(context)
         }
 
         fun setWebDavServerEnabled(context: Context, enabled: Boolean): Map<String, Any?> {

@@ -47,6 +47,20 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
+    fun readMethodsAreForbiddenWhenReadPermissionIsDisabled() {
+        val root = Files.createTempDirectory("pocketlink-webdav-read-disabled").toFile()
+        try {
+            File(root, "private.txt").writeText("secret")
+            val routes = routes(root, enabled = true, readEnabled = false)
+            assertEquals(403, routes.serve(session("/dav/private.txt", NanoHTTPD.Method.GET))?.status?.requestStatus)
+            assertEquals(403, routes.serve(session("/dav/", NanoHTTPD.Method.PROPFIND))?.status?.requestStatus)
+            assertEquals(200, routes.serve(session("/dav/", NanoHTTPD.Method.OPTIONS))?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun writeMethodsAreRejected() {
         val root = Files.createTempDirectory("pocketlink-webdav").toFile()
         try {
@@ -122,10 +136,11 @@ class NativeWebDavRoutesTest {
         }
     }
 
-    private fun routes(root: File, enabled: Boolean): NativeWebDavRoutes {
+    private fun routes(root: File, enabled: Boolean, readEnabled: Boolean = true): NativeWebDavRoutes {
         val canonicalRoot = root.canonicalFile
         return NativeWebDavRoutes(
             isEnabled = { enabled },
+            isReadEnabled = { readEnabled },
             resolveInternal = { relative ->
                 if (relative.isBlank()) canonicalRoot
                 else {

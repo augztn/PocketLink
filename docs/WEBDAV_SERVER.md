@@ -11,8 +11,12 @@ PocketLink exposes a read-only WebDAV view of its existing Android shared storag
 - Default state: disabled.
 - Storage scope: Android shared internal storage at `/dav/`, plus user-granted SAF/USB volumes at `/dav-volumes/{volume_id}/`. The existing `/dav/` namespace and paths are unchanged.
 - SAF volume IDs are obtained from the authenticated `GET /api/storage/volumes` response and must be used unchanged. A disconnected volume or revoked SAF grant returns HTTP 404; reconnect or re-grant access before retrying.
-- Permissions: read-only. Upload, delete, rename, move, copy, lock, and collection creation methods are rejected.
+- Permissions: service disabled by default. When enabled, read access defaults to on and can be disabled independently; the setting is enforced by both native WebDAV listeners. Write access remains unavailable and write methods are rejected.
 - Streaming: file GET requests reuse PocketLink's existing original-file response path, including byte-range handling.
+
+## Read permission
+
+Read access is enabled by default when the WebDAV service is first enabled. It can be switched off in Host → Modules → WebDAV or through the authenticated API. When disabled, `GET`, `HEAD`, and `PROPFIND` return HTTP 403; `OPTIONS` remains available for client capability discovery. The preference is persisted independently of the service master switch. Write access is not implemented yet and cannot be enabled; do not assume uploads or mutations are available.
 
 ## Enable or disable
 
@@ -28,11 +32,11 @@ Enable:
 ```sh
 curl -u 'admin:<HOST_PASSWORD>' \
   -H 'Content-Type: application/json' \
-  -d '{"enabled":true}' \
+  -d '{"enabled":true,"read_enabled":true}' \
   http://<HOST_ADDRESS>:8000/api/network-sharing/webdav
 ```
 
-Disable by sending `{"enabled":false}` to the same endpoint. The setting is persisted in the app's private preferences. Replace the example username with the configured Host username.
+Disable the service by sending `{"enabled":false}` to the same endpoint. Disable only read access with `{"enabled":true,"read_enabled":false}`. Requests that attempt `write_enabled:true` receive HTTP 501 until writable methods are implemented. The setting is persisted in the app's private preferences. Replace the example username with the configured Host username.
 
 ## Host controls
 

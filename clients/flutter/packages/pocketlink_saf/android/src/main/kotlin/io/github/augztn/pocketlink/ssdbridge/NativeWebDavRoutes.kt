@@ -38,6 +38,7 @@ internal fun webDavXmlEscape(value: String): String {
  */
 internal class NativeWebDavRoutes(
     private val isEnabled: () -> Boolean,
+    private val isReadEnabled: () -> Boolean = { true },
     private val resolveInternal: (String) -> File?,
     private val internalRoot: () -> File,
     private val fileResponse: (File, NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
@@ -49,8 +50,8 @@ internal class NativeWebDavRoutes(
 
         return when (session.method) {
             NanoHTTPD.Method.OPTIONS -> options()
-            NanoHTTPD.Method.PROPFIND -> propfind(session)
-            NanoHTTPD.Method.GET, NanoHTTPD.Method.HEAD -> read(session)
+            NanoHTTPD.Method.PROPFIND -> if (isReadEnabled()) propfind(session) else readDisabled()
+            NanoHTTPD.Method.GET, NanoHTTPD.Method.HEAD -> if (isReadEnabled()) read(session) else readDisabled()
             else -> methodNotAllowed()
         }
     }
@@ -183,6 +184,7 @@ internal class NativeWebDavRoutes(
 
     private fun xmlEscape(value: String): String = webDavXmlEscape(value)
 
+    private fun readDisabled() = response(NanoHTTPD.Response.Status.FORBIDDEN, "WebDAV read access is disabled in Host settings")
     private fun badRequest() = response(NanoHTTPD.Response.Status.BAD_REQUEST, "Invalid WebDAV path")
     private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "File or directory not found")
     private fun methodNotAllowed() = response(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "WebDAV is read-only")
@@ -198,6 +200,8 @@ internal class NativeWebDavRoutes(
     companion object {
         const val DAV_ROOT = "/dav"
         const val ENABLED_PREFERENCE = "webdav_enabled"
+        const val READ_ENABLED_PREFERENCE = "webdav_read_enabled"
+        const val WRITE_ENABLED_PREFERENCE = "webdav_write_enabled"
         private const val ALLOW = "OPTIONS, PROPFIND, GET, HEAD"
         private const val MAX_DIRECTORY_ENTRIES = 2_000
     }
