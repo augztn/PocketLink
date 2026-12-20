@@ -918,6 +918,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     setState(() {
       _webDavAddressBusy = true;
       _webDavAddressError = null;
+      _webDavTailscaleAddresses = const [];
+      _webDavMagicDnsName = null;
     });
     try {
       final status = await _channel.invokeMapMethod<String, dynamic>('mcpServerStatus');
