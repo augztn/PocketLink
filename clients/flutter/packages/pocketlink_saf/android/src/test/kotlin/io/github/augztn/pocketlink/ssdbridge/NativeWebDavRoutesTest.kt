@@ -40,7 +40,7 @@ class NativeWebDavRoutesTest {
             assertEquals(207, response.status.requestStatus)
             assertTrue(body.contains("A&amp;B.txt"))
             assertTrue(body.contains("<D:collection/>"))
-            assertTrue(Regex("<D:getetag>\\"[0-9a-f]+-[0-9a-f]+\\"</D:getetag>").containsMatchIn(body))
+            assertTrue(Regex("""<D:getetag>"[0-9a-f]+-[0-9a-f]+"</D:getetag>""").containsMatchIn(body))
             assertFalse(body.contains("hello"))
         } finally {
             root.deleteRecursively()

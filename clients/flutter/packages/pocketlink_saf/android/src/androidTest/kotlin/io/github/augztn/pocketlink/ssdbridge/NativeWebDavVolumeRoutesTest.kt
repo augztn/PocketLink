@@ -27,7 +27,7 @@ class NativeWebDavVolumeRoutesTest {
             assertTrue(body.contains("A&amp;B.flac"))
             assertTrue(body.contains("/dav-volumes/usb1/A%26B.flac"))
             assertTrue(body.contains("<D:getcontentlength>3</D:getcontentlength>"))
-            assertTrue(Regex("<D:getetag>\\"[0-9a-f]+-[0-9a-f]+\\"</D:getetag>").containsMatchIn(body))
+            assertTrue(Regex("""<D:getetag>"[0-9a-f]+-[0-9a-f]+"</D:getetag>""").containsMatchIn(body))
         } finally {
             root.deleteRecursively()
         }
