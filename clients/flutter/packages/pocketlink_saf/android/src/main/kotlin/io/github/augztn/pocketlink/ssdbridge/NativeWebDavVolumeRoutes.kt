@@ -188,9 +188,7 @@ internal class NativeWebDavVolumeRoutes(
             timeZone = TimeZone.getTimeZone("GMT")
         }.format(Date(timestamp))
 
-    private fun xmlEscape(value: String): String = value
-        .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        .replace("\"", "&quot;").replace("'", "&apos;")
+    private fun xmlEscape(value: String): String = webDavXmlEscape(value)
 
     private fun badRequest() = response(NanoHTTPD.Response.Status.BAD_REQUEST, "Invalid WebDAV volume path")
     private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "Storage volume or item is unavailable")
