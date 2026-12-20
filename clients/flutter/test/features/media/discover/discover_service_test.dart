@@ -433,13 +433,19 @@ void main() {
       expect(DiscoverService.estimateServerBitrateBps(file, ''), 373541);
     });
 
-    test('prefers lossless server audio over a known lossy provider codec', () {
+    test('higher bitrate wins before codec preference', () {
       expect(DiscoverService.preferServerLossless(
         serverFileName: 'Dreams.flac',
         serverBitrateBps: 800000,
         providerCodec: 'opus',
         providerBitrateBps: 256000,
       ), isTrue);
+      expect(DiscoverService.preferServerLossless(
+        serverFileName: 'Dreams.flac',
+        serverBitrateBps: 256000,
+        providerCodec: 'opus',
+        providerBitrateBps: 320000,
+      ), isFalse);
     });
 
     test('compares bitrate when both sources are lossless', () {
