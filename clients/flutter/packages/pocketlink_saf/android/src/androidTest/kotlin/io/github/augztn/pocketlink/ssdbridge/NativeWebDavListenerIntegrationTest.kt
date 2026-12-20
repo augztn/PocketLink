@@ -123,6 +123,7 @@ class NativeWebDavListenerIntegrationTest {
                 append("Host: 127.0.0.1:$port\r\n")
                 append("Connection: close\r\n")
                 if (authorization != null) append("Authorization: $authorization\r\n")
+                extraHeaders.forEach { (name, value) -> append("$name: $value\r\n") }
                 if (body.isNotEmpty()) {
                     append("Content-Length: ${body.size}\r\n")
                     append("Content-Type: application/octet-stream\r\n")
