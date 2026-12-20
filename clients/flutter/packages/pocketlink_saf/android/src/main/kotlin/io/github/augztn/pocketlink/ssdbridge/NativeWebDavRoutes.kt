@@ -29,6 +29,9 @@ internal fun webDavXmlEscape(value: String): String {
         .replace("'", "&apos;")
 }
 
+internal fun webDavEntityTag(length: Long, lastModified: Long): String =
+    "\"${length.toString(16)}-${lastModified.toString(16)}\""
+
 /**
  * Read-only WebDAV view of PocketLink's existing internal shared-storage root.
  *
@@ -125,6 +128,7 @@ internal class NativeWebDavRoutes(
                     append("<D:getcontenttype>").append(xmlEscape(mimeFor(item.name))).append("</D:getcontenttype>")
                 }
                 append("<D:getlastmodified>").append(httpDate(item.lastModified())).append("</D:getlastmodified>")
+                append("<D:getetag>").append(webDavEntityTag(if (item.isDirectory) 0L else item.length(), item.lastModified())).append("</D:getetag>")
                 append("</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>")
             }
             append("</D:multistatus>")

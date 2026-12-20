@@ -89,6 +89,7 @@ internal class NativeWebDavVolumeRoutes(
                     append("<D:getcontenttype>").append(xmlEscape(item.mimeType)).append("</D:getcontenttype>")
                 }
                 append("<D:getlastmodified>").append(httpDate(item.lastModified)).append("</D:getlastmodified>")
+                append("<D:getetag>").append(webDavEntityTag(item.length, item.lastModified)).append("</D:getetag>")
                 append("</D:prop></D:propstat></D:response>")
             }
             append("</D:multistatus>")
