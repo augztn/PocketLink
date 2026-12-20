@@ -68,7 +68,7 @@ class NativeWebDavListenerIntegrationTest {
                 "/dav/",
                 authorization,
                 method = "PROPFIND",
-                headers = mapOf("Depth" to "1")
+                extraHeaders = mapOf("Depth" to "1")
             )
             assertEquals(207, listing.status)
             assertTrue(listing.body.contains("fixture.txt"))
