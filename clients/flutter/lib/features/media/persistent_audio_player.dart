@@ -1127,7 +1127,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
         item.lyricsVideoId == null ||
         _retryingDiscoverPlayback) return;
 
-    final retryKey = '$_queueSession:${item.lyricsVideoId}:${isLocalDiscoverSource ? 'server-fallback' : 'provider-retry'}';
+    final retryKey = '$_queueSession:${item.lyricsVideoId}:${isLocalDiscoverSource ? "server-fallback" : "provider-retry"}';
     if (!_retriedDiscoverTracks.add(retryKey)) return;
     _retryingDiscoverPlayback = true;
     try {
