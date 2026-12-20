@@ -211,8 +211,18 @@ internal class NativeWebDavRoutes(
         if (uri != DAV_ROOT && !uri.startsWith("$DAV_ROOT/")) return null
         val raw = uri.removePrefix(DAV_ROOT).trimStart('/')
         if (raw.isEmpty()) return ""
-        val segments = raw.split('/')
-        if (segments.any { it.isEmpty() || it == "." || it == ".." || it.contains('\\') }) return null
+        val segments = try {
+            raw.split('/').map { segment ->
+                java.net.URLDecoder.decode(segment.replace("+", "%2B"), Charsets.UTF_8.name())
+            }
+        } catch (_: IllegalArgumentException) {
+            return null
+        }
+        if (segments.any {
+                it.isEmpty() || it == "." || it == ".." ||
+                    it.contains('/') || it.contains('\\') ||
+                    it.any { character -> Character.isISOControl(character) }
+            }) return null
         return segments.joinToString("/")
     }
 
