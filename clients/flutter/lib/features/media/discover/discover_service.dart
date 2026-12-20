@@ -378,7 +378,7 @@ class DiscoverService {
 
     for (final item in library) {
       if (item.type != 'file' || !isLosslessFile(item.name)) continue;
-      final basename = item.name.replaceFirst(RegExp(r'\\.[^.]+$'), '');
+      final basename = item.name.replaceFirst(RegExp(r'\.[^.]+$'), '');
       final pathParts = item.path.split('/')..removeLast();
       const genericFolders = {
         'music', 'audio', 'songs', 'download', 'downloads',
@@ -388,7 +388,7 @@ class DiscoverService {
           .where((part) => !genericFolders.contains(part.toLowerCase()))
           .join(', ');
       final filenameParts = basename
-          .split(RegExp(r'\\s+[-–—]\\s+'))
+          .split(RegExp(r'\s+[-–—]\s+'))
           .map((part) => part.trim())
           .where((part) => part.isNotEmpty)
           .toList(growable: false);
