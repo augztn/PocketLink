@@ -27,6 +27,25 @@ internal class NativeFileResponseOperations(
         val length = file.length()
         val mime = mimeFor(file.name)
         val range = session.headers["range"]
+        if (session.method == NanoHTTPD.Method.HEAD) {
+            val response = if (range.isNullOrBlank()) {
+                headResponse(NanoHTTPD.Response.Status.OK, mime, length)
+            } else {
+                val bounds = parseByteRange(range, length)
+                    ?: return error(NanoHTTPD.Response.Status.RANGE_NOT_SATISFIABLE, "Invalid byte range")
+                        .apply { addHeader("Content-Range", "bytes */$length") }
+                val (start, end) = bounds
+                headResponse(NanoHTTPD.Response.Status.PARTIAL_CONTENT, mime, end - start + 1)
+                    .apply { addHeader("Content-Range", "bytes $start-$end/$length") }
+            }
+            response.addHeader("Accept-Ranges", "bytes")
+            response.addHeader("Cache-Control", "no-transform")
+            response.addHeader(
+                "Content-Disposition",
+                "${if (inline) "inline" else "attachment"}; filename*=UTF-8''${java.net.URLEncoder.encode(file.name, "UTF-8").replace("+", "%20")}"
+            )
+            return response
+        }
         val response: NanoHTTPD.Response
         if (range.isNullOrBlank()) {
             response = NanoHTTPD.newFixedLengthResponse(
@@ -74,6 +93,27 @@ internal class NativeFileResponseOperations(
         val length = item.length()
         val mime = item.type?.takeIf { it.isNotBlank() } ?: mimeFor(item.name.orEmpty())
         val range = session.headers["range"]
+        if (session.method == NanoHTTPD.Method.HEAD) {
+            if (!range.isNullOrBlank() && length <= 0L) {
+                return error(
+                    NanoHTTPD.Response.Status.RANGE_NOT_SATISFIABLE,
+                    "Byte ranges are unavailable for this storage provider"
+                )
+            }
+            val response = if (range.isNullOrBlank()) {
+                headResponse(NanoHTTPD.Response.Status.OK, mime, length)
+            } else {
+                val bounds = parseByteRange(range, length)
+                    ?: return error(NanoHTTPD.Response.Status.RANGE_NOT_SATISFIABLE, "Invalid byte range")
+                        .apply { addHeader("Content-Range", "bytes */$length") }
+                val (start, end) = bounds
+                headResponse(NanoHTTPD.Response.Status.PARTIAL_CONTENT, mime, end - start + 1)
+                    .apply { addHeader("Content-Range", "bytes $start-$end/$length") }
+            }
+            if (length > 0L) response.addHeader("Accept-Ranges", "bytes")
+            response.addHeader("Cache-Control", "no-transform")
+            return response
+        }
         val response = if (range.isNullOrBlank()) {
             val input = context.contentResolver.openInputStream(item.uri)
                 ?: return notFound("Cannot open file")
@@ -110,6 +150,18 @@ internal class NativeFileResponseOperations(
         response.addHeader("Cache-Control", "no-transform")
         return response
     }
+
+    private fun headResponse(
+        status: NanoHTTPD.Response.Status,
+        mime: String,
+        contentLength: Long
+    ): NanoHTTPD.Response =
+        NanoHTTPD.newFixedLengthResponse(
+            status,
+            mime,
+            java.io.ByteArrayInputStream(byteArrayOf()),
+            contentLength
+        ).apply { setRequestMethod(NanoHTTPD.Method.HEAD) }
 
     /**
      * Prefer a seekable descriptor for SAF range requests. Some providers expose
