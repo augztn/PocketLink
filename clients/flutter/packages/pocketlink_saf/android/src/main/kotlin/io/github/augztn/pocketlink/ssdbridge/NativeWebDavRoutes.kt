@@ -15,6 +15,27 @@ import java.util.TimeZone
  * adapter deliberately exposes no write methods and resolves every path through
  * InternalStorageAccess so canonical-path containment remains authoritative.
  */
+internal fun webDavXmlEscape(value: String): String {
+    val xmlSafe = buildString {
+        var index = 0
+        while (index < value.length) {
+            val codePoint = value.codePointAt(index)
+            val allowed = codePoint == 0x9 || codePoint == 0xA || codePoint == 0xD ||
+                codePoint in 0x20..0xD7FF ||
+                codePoint in 0xE000..0xFFFD ||
+                codePoint in 0x10000..0x10FFFF
+            if (allowed) appendCodePoint(codePoint)
+            index += Character.charCount(codePoint)
+        }
+    }
+    return xmlSafe
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&apos;")
+}
+
 internal class NativeWebDavRoutes(
     private val isEnabled: () -> Boolean,
     private val resolveInternal: (String) -> File?,
@@ -160,12 +181,7 @@ internal class NativeWebDavRoutes(
             timeZone = TimeZone.getTimeZone("GMT")
         }.format(Date(timestamp))
 
-    private fun xmlEscape(value: String): String = value
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace("\"", "&quot;")
-        .replace("'", "&apos;")
+    private fun xmlEscape(value: String): String = webDavXmlEscape(value)
 
     private fun badRequest() = response(NanoHTTPD.Response.Status.BAD_REQUEST, "Invalid WebDAV path")
     private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "File or directory not found")
