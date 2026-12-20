@@ -298,7 +298,7 @@ class MediaIndexDatabaseTest {
             // The same path now contains an unsupported regular file. The
             // file catalog must remain, but its old music row must disappear.
             val replacement = IndexedFile(
-                "internal", "Library/item.mp3", "item.txt", "file",
+                "internal", "Library/item.mp3", "item.mp3", "file",
                 256L, 200L, "text/plain", null
             )
             database.upsertFiles(listOf(replacement), "scan-b")
