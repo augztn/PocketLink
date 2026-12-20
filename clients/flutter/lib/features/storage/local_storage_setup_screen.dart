@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -111,6 +112,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   bool _webDavEnabled = false;
   bool _webDavBusy = false;
   String? _webDavError;
+  List<String> _webDavTailscaleAddresses = const [];
+  String? _webDavMagicDnsName;
+  bool _webDavAddressBusy = false;
+  String? _webDavAddressError;
   bool _dlnaEnabled = false;
   bool _dlnaRunning = false;
   bool _dlnaBusy = false;
@@ -908,6 +913,60 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     }
   }
 
+  Future<void> _refreshWebDavAddresses() async {
+    if (_webDavAddressBusy) return;
+    setState(() {
+      _webDavAddressBusy = true;
+      _webDavAddressError = null;
+    });
+    try {
+      final status = await _channel.invokeMapMethod<String, dynamic>('mcpServerStatus');
+      final addresses = (status?['tailscaleAddresses'] as List<dynamic>? ?? const [])
+          .map((address) => address.toString().trim())
+          .where((address) => address.isNotEmpty)
+          .toSet()
+          .toList(growable: false);
+      String? magicDnsName;
+      for (final address in addresses) {
+        final parsed = InternetAddress.tryParse(address);
+        if (parsed == null) continue;
+        try {
+          final reverse = await parsed.reverse().timeout(const Duration(seconds: 2));
+          final hostname = reverse.host.toLowerCase().replaceFirst(RegExp(r'\.$'), '');
+          if (!hostname.endsWith('.ts.net')) continue;
+          final resolved = await InternetAddress.lookup(hostname)
+              .timeout(const Duration(seconds: 2));
+          if (resolved.any((candidate) => candidate.address == parsed.address)) {
+            magicDnsName = hostname;
+            break;
+          }
+        } on SocketException {
+          // MagicDNS may be disabled or unavailable; keep the IP fallback.
+        } on TimeoutException {
+          // Do not block the Host screen on a DNS timeout.
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _webDavTailscaleAddresses = addresses;
+        _webDavMagicDnsName = magicDnsName;
+        _webDavAddressError = null;
+      });
+    } on PlatformException catch (error) {
+      if (mounted) {
+        setState(() => _webDavAddressError =
+            error.message ?? 'Could not detect the Host Tailscale address.');
+      }
+    } on MissingPluginException {
+      if (mounted) {
+        setState(() => _webDavAddressError =
+            'Tailscale address detection is unavailable in this Host build.');
+      }
+    } finally {
+      if (mounted) setState(() => _webDavAddressBusy = false);
+    }
+  }
+
   Future<void> _setWebDavEnabled(bool enabled) async {
     if (_webDavBusy) return;
     setState(() { _webDavBusy = true; _webDavError = null; });
@@ -1015,10 +1074,23 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   }
 
   Future<void> _copyWebDavUrl(String path, {int port = 8081}) async {
-    await Clipboard.setData(ClipboardData(text: 'http://<HOST_ADDRESS>:$port$path'));
+    final host = _webDavMagicDnsName ??
+        (_webDavTailscaleAddresses.isNotEmpty ? _webDavTailscaleAddresses.first : null);
+    if (host == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No Tailscale address detected. Connect Tailscale and refresh.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final url = 'http://$host:$port$path';
+    await Clipboard.setData(ClipboardData(text: url));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('WebDAV address template copied. Replace HOST_ADDRESS with the device address.'), behavior: SnackBarBehavior.floating),
+      SnackBar(content: Text('Copied $url'), behavior: SnackBarBehavior.floating),
     );
   }
 
@@ -1683,6 +1755,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       unawaited(_refreshTranscodingStatus());
     } else if (index == 8) {
       unawaited(_refreshWebDavStatus());
+      unawaited(_refreshWebDavAddresses());
     }
   }
 
@@ -2474,25 +2547,55 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                     Text(_webDavError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   ],
                   const Divider(height: 20),
-                  Text('Private WebDAV listener · port 8081', style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 4),
-                  const SelectableText('http://<HOST_ADDRESS>:8081/dav/'),
+                  Row(
+                    children: [
+                      Expanded(child: Text('Tailscale address', style: Theme.of(context).textTheme.labelLarge)),
+                      IconButton(
+                        tooltip: 'Refresh address',
+                        onPressed: _webDavAddressBusy ? null : _refreshWebDavAddresses,
+                        icon: _webDavAddressBusy
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.refresh_rounded, size: 18),
+                      ),
+                    ],
+                  ),
+                  if (_webDavMagicDnsName != null) ...[
+                    Text('MagicDNS · preferred', style: Theme.of(context).textTheme.bodySmall),
+                    SelectableText('http://${_webDavMagicDnsName}:8081/dav/'),
+                  ] else if (_webDavTailscaleAddresses.isNotEmpty) ...[
+                    Text('Tailscale IP · MagicDNS unavailable', style: Theme.of(context).textTheme.bodySmall),
+                    SelectableText('http://${_webDavTailscaleAddresses.first}:8081/dav/'),
+                  ] else
+                    Text(
+                      _webDavAddressBusy ? 'Detecting Tailscale address…' : 'No Tailscale address detected. Connect Tailscale on this Host.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                  if (_webDavAddressError != null) ...[
+                    const SizedBox(height: 4),
+                    Text(_webDavAddressError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  ],
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
-                      onPressed: () => _copyWebDavUrl('/dav/'),
+                      onPressed: _webDavAddressBusy || _webDavTailscaleAddresses.isEmpty ? null : () => _copyWebDavUrl('/dav/'),
                       icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: const Text('Copy private address'),
+                      label: const Text('Copy WebDAV address'),
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text('Compatibility endpoint · port 8000', style: Theme.of(context).textTheme.labelLarge),
                   const SizedBox(height: 4),
-                  const SelectableText('http://<HOST_ADDRESS>:8000/dav/'),
+                  SelectableText(
+                    _webDavMagicDnsName != null
+                        ? 'http://${_webDavMagicDnsName}:8000/dav/'
+                        : _webDavTailscaleAddresses.isNotEmpty
+                            ? 'http://${_webDavTailscaleAddresses.first}:8000/dav/'
+                            : 'Connect Tailscale to generate this address.',
+                  ),
                   Align(
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
-                      onPressed: () => _copyWebDavUrl('/dav/', port: 8000),
+                      onPressed: _webDavAddressBusy || _webDavTailscaleAddresses.isEmpty ? null : () => _copyWebDavUrl('/dav/', port: 8000),
                       icon: const Icon(Icons.copy_rounded, size: 16),
                       label: const Text('Copy compatibility address'),
                     ),
