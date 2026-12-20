@@ -457,7 +457,7 @@ void main() {
       ), isFalse);
     });
 
-    test('does not assume server is faster when quality ties or is unknown', () {
+    test('uses a provider fallback when quality is tied or codec metadata is unknown', () {
       expect(DiscoverService.preferServerLossless(
         serverFileName: 'Dreams.flac',
         serverBitrateBps: 0,
@@ -467,9 +467,15 @@ void main() {
       expect(DiscoverService.preferServerLossless(
         serverFileName: 'Dreams.flac',
         serverBitrateBps: 256000,
-        providerCodec: 'opus',
+        providerCodec: 'flac',
         providerBitrateBps: 256000,
-      ), isTrue);
+      ), isFalse);
+      expect(DiscoverService.preferServerLossless(
+        serverFileName: 'Dreams.flac',
+        serverBitrateBps: 256000,
+        providerCodec: 'unknown/container',
+        providerBitrateBps: 256000,
+      ), isFalse);
       expect(DiscoverService.preferServerLossless(
         serverFileName: 'Dreams.flac',
         serverBitrateBps: 0,
