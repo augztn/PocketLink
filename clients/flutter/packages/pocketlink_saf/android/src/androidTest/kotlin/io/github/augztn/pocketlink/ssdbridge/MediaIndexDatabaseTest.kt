@@ -282,6 +282,38 @@ class MediaIndexDatabaseTest {
     }
 
     @Test
+    fun rescanningAPathRemovesStaleMediaClassification() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("pocketlink_index.db")
+        val database = MediaIndexDatabase(context)
+        try {
+            val original = IndexedFile(
+                "internal", "Library/item.mp3", "item.mp3", "file",
+                1234L, 100L, "audio/mpeg", "music"
+            )
+            database.upsertFiles(listOf(original), "scan-a")
+            database.upsertMedia(listOf(original), "scan-a")
+            assertEquals(1, database.counts()["media"])
+
+            // The same path now contains an unsupported regular file. The
+            // file catalog must remain, but its old music row must disappear.
+            val replacement = IndexedFile(
+                "internal", "Library/item.mp3", "item.txt", "file",
+                256L, 200L, "text/plain", null
+            )
+            database.upsertFiles(listOf(replacement), "scan-b")
+            database.upsertMedia(listOf(replacement), "scan-b")
+
+            assertEquals(1, database.counts()["regular_files"])
+            assertEquals(0, database.counts()["media"])
+            assertTrue(database.queryMedia("music", "", 20, 0).isEmpty())
+        } finally {
+            database.close()
+            context.deleteDatabase("pocketlink_index.db")
+        }
+    }
+
+    @Test
     fun excludedSubtreesRemoveOnlyCatalogRowsAndPreserveSiblingEntries() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase("pocketlink_index.db")
