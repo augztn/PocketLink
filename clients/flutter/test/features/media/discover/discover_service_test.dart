@@ -419,7 +419,7 @@ void main() {
   });
 
   group('DiscoverService lossless matching', () {
-    test('estimates local average bitrate from indexed size and duration', () {
+    test('estimates Host-file average bitrate from indexed size and duration', () {
       final file = IndexedFile(
         volume: 'internal',
         path: 'Music/Dreams.flac',
