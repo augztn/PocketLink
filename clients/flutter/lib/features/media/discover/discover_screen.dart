@@ -669,6 +669,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           modified: item.entry.modified,
           mime: '',
           category: 'music',
+          title: item.title,
+          artist: item.artist,
+          album: item.album,
+          durationMs: item.durationMs,
         )).toList(growable: false);
         if (availableVolumeIds != null) {
           // Keep the full snapshot in memory so a quickly re-mounted volume
@@ -1242,26 +1246,65 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   }
 
   Future<MediaQueueItem> _queueItem(DiscoverTrack track) async {
-    // Never block playback on a library refresh. Discover warms the server
-    // index on screen entry; playback uses the latest cached snapshot and
-    // falls back to NewPipe while a cold index is still loading.
+    // Never block playback on a library refresh. Compare the best indexed
+    // server copy with the provider stream only when a verified local match
+    // is already available.
     final local = AppSettings.instance.discoverLocalLossless
         ? DiscoverService.findLocalLosslessMatch(track, _localLibrary)
         : null;
-    if (local != null) {
-      return MediaQueueItem(
-        title: track.title,
-        path: local.path,
-        volume: local.volume == 'internal' ? null : local.volume,
-        size: local.size,
-        isDiscover: true,
-        artist: track.artist,
-        artworkUrl: track.thumbnailUrl,
-        lyricsVideoId: track.videoId,
-        durationText: track.durationText,
+    if (local == null) return _remoteQueueItem(track);
+
+    final localItem = MediaQueueItem(
+      title: track.title,
+      path: local.path,
+      volume: local.volume == 'internal' ? null : local.volume,
+      size: local.size,
+      isDiscover: true,
+      artist: track.artist,
+      artworkUrl: track.thumbnailUrl,
+      lyricsVideoId: track.videoId,
+      durationText: track.durationText,
+    );
+    final localBitrate = DiscoverService.estimateLocalBitrateBps(
+      local,
+      track.durationText,
+    );
+
+    try {
+      final providerItem = await _remoteQueueItem(track);
+      final providerBitrate = providerItem.streamBitrateBps ?? 0;
+      final useLocal = DiscoverService.preferLocalLossless(
+        localBitrateBps: localBitrate,
+        providerBitrateBps: providerBitrate,
       );
+      AppLogger.event(
+        'discover.source_quality_compared',
+        category: 'media',
+        component: 'discover_screen',
+        fields: {
+          'video_id': track.videoId,
+          'local_bitrate_bps': localBitrate,
+          'provider_bitrate_bps': providerBitrate,
+          'selected_source': useLocal ? 'pocketlink_server' : 'provider',
+          'reason': localBitrate == providerBitrate
+              ? 'equal_or_unknown_bitrate'
+              : useLocal ? 'higher_local_bitrate' : 'higher_provider_bitrate',
+        },
+      );
+      return useLocal ? localItem : providerItem;
+    } catch (error) {
+      AppLogger.warning(
+        'Provider resolution failed; using the verified PocketLink lossless file',
+        category: 'media',
+        component: 'discover_screen',
+        fields: {
+          'video_id': track.videoId,
+          'local_bitrate_bps': localBitrate,
+          'failure_type': error.runtimeType.toString(),
+        },
+      );
+      return localItem;
     }
-    return _remoteQueueItem(track);
   }
 
   Future<void> _populateQueue(
