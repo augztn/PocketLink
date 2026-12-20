@@ -134,7 +134,7 @@ class TrackMatcher {
     };
     final text = value.toLowerCase();
     return markers.where((marker) =>
-      RegExp('(?:^|[^a-z])' + marker + '(?:[^a-z]|$)').hasMatch(text)).toSet();
+      RegExp(r'(?:^|[^a-z])' + marker + r'(?:[^a-z]|$)').hasMatch(text)).toSet();
   }
 
   static Set<String> _artistCredits(String value) {
