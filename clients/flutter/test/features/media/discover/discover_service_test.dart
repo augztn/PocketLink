@@ -563,6 +563,29 @@ void main() {
           'Dreams.flac');
     });
 
+    test('keeps version markers in filenames when artist metadata is missing', () {
+      final noArtist = DiscoverTrack(
+        videoId: 'noartistlive123',
+        title: 'Dreams',
+        artist: '',
+        durationText: '04:17',
+      );
+      final files = [
+        IndexedFile(
+          volume: 'internal',
+          path: 'Music/Dreams - Live.flac',
+          name: 'Dreams - Live.flac',
+          type: 'file',
+          size: 12000000,
+          modified: '',
+          mime: 'audio/flac',
+          category: 'music',
+          durationMs: 257000,
+        ),
+      ];
+      expect(DiscoverService.findLocalLosslessMatch(noArtist, files), isNull);
+    });
+
     test('does not substitute a different recording with a different title', () {
       final files = [
         IndexedFile(
