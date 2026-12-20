@@ -58,6 +58,27 @@ class NativeWebDavListenerIntegrationTest {
             assertEquals("nosniff", read.headers["x-content-type-options"])
             assertEquals("private, no-store", read.headers["cache-control"])
 
+            val options = request(8081, "/dav/", authorization, method = "OPTIONS")
+            assertEquals(200, options.status)
+            assertEquals("1", options.headers["dav"])
+            assertTrue(options.headers["allow"]?.contains("PROPFIND") == true)
+
+            val listing = request(
+                8081,
+                "/dav/",
+                authorization,
+                method = "PROPFIND",
+                headers = mapOf("Depth" to "1")
+            )
+            assertEquals(207, listing.status)
+            assertTrue(listing.body.contains("fixture.txt"))
+            assertTrue(listing.body.contains("PocketLink WebDAV fixture").not())
+
+            val head = request(8081, "/dav/fixture.txt", authorization, method = "HEAD")
+            assertEquals(200, head.status)
+            assertTrue("HEAD must not return a response body", head.body.isEmpty())
+            assertEquals("1", head.headers["dav"])
+
             val write = request(
                 8081,
                 "/dav/fixture.txt",
@@ -90,7 +111,8 @@ class NativeWebDavListenerIntegrationTest {
         path: String,
         authorization: String? = null,
         method: String = "GET",
-        body: ByteArray = byteArrayOf()
+        body: ByteArray = byteArrayOf(),
+        headers: Map<String, String> = emptyMap()
     ): HttpResult {
         return Socket().use { socket ->
             socket.connect(InetSocketAddress("127.0.0.1", port), 5_000)
@@ -136,10 +158,10 @@ class NativeWebDavListenerIntegrationTest {
                 }
             }
             val length = responseHeaders["content-length"]?.toIntOrNull() ?: 0
-            val responseBody = ByteArray(length)
+            val responseBody = ByteArray(if (method == "HEAD") 0 else length)
             var offset = 0
-            while (offset < length) {
-                val count = input.read(responseBody, offset, length - offset)
+            while (offset < responseBody.size) {
+                val count = input.read(responseBody, offset, responseBody.size - offset)
                 if (count < 0) error("WebDAV response ended before Content-Length bytes arrived")
                 offset += count
             }
