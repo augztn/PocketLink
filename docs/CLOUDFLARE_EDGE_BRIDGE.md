@@ -83,9 +83,13 @@ A Cloudflare URL is reachable from the public internet. The Worker secret authen
 
 The relay uses a SQLite-backed Durable Object, which is available on Cloudflare Workers Free and Paid plans. Cloudflare currently lists 100,000 Durable Object requests per day and 13,000 GB-seconds per day in the Free plan; HTTP requests and WebSocket messages count toward the request allocation. Exceeding Free limits can cause operations to fail, while Paid usage is metered beyond included allocations. The hibernation API and automatic ping/pong response reduce idle duration usage, but actual cost depends on traffic, active transfer time and current Cloudflare pricing. Review the [official Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) before deployment.
 
+## WebDAV routing
+
+Permanent Connect forwards authenticated WebDAV `PROPFIND` requests, including the `Depth` and XML request headers/body, to the existing native Host API on port `8000`. The same public hostname and `/dav/` path are used; no second Cloudflare tunnel or separate hostname is created. The native WebDAV service must still be enabled in Host → Modules → WebDAV. The current native WebDAV implementation remains read-only: `OPTIONS`, `PROPFIND`, `GET`, and `HEAD` are supported. Writable WebDAV operations are not enabled by the relay and must not be treated as available. Quick Connect forwards through `cloudflared` to the same Host API path.
+
 ## Current limitations
 
-- Request bodies are capped at 4 MiB because the current host protocol sends each request body in one WebSocket message. Large browser uploads are rejected with HTTP 413. Local and Tailscale transfers are unaffected.
+- Request bodies are capped at 4 MiB because the current host protocol sends each request body in one WebSocket message. Large uploads are not yet supported through this relay. Large browser uploads are rejected with HTTP 413. Local and Tailscale transfers are unaffected.
 - Response bodies are streamed in 48 KiB chunks, including file downloads and range responses.
 - Each connected host supports up to 8 in-flight Worker requests; the Android proxy executor is bounded to 8 active requests and 32 queued requests.
 - A proxied request has a 60-second Worker deadline.

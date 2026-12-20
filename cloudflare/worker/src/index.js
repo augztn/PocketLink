@@ -10,7 +10,7 @@ const MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
 const MAX_PENDING_REQUESTS = 8;
 const REQUEST_TIMEOUT_MS = 60_000;
 const RESPONSE_CHUNK_BYTES = 48 * 1024;
-const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]);
+const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "PROPFIND"]);
 const HOP_BY_HOP_HEADERS = new Set([
   "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
   "te", "trailer", "transfer-encoding", "upgrade", "host",
