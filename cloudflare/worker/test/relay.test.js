@@ -257,3 +257,60 @@ test("authenticated WebDAV PROPFIND requests pass through the permanent relay", 
     else globalThis.WebSocketRequestResponsePair = previousPair;
   }
 });
+
+
+test("authenticated SAF-volume WebDAV PROPFIND preserves the volume route through the permanent relay", async () => {
+  const previousWebSocket = globalThis.WebSocket;
+  const previousPair = globalThis.WebSocketRequestResponsePair;
+  globalThis.WebSocket = { OPEN: 1 };
+  globalThis.WebSocketRequestResponsePair = class {};
+  const sent = [];
+  const socket = { readyState: 1, send(value) { sent.push(JSON.parse(value)); } };
+  try {
+    const relay = new PocketLinkRelay({
+      getWebSockets: () => [],
+      setWebSocketAutoResponse: () => {},
+    }, {});
+    relay.agent = socket;
+    const volumeId = "usb-volume-123";
+    const volumePath = `/dav-volumes/${volumeId}/Music/`;
+    const propfindRequest = new Request(`https://relay.example${volumePath}`, {
+      method: "POST",
+      headers: {
+        Authorization: "Basic dXNlcjpwYXNz",
+        Depth: "1",
+        "Content-Type": "application/xml; charset=utf-8",
+      },
+      body: '<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:allprop/></D:propfind>',
+    });
+    Object.defineProperty(propfindRequest, "method", { value: "PROPFIND" });
+    const responsePromise = relay.fetch(propfindRequest);
+    await new Promise((resolve) => setImmediate(resolve));
+    const frame = sent.find((item) => item.type === "http_request");
+    assert.ok(frame);
+    assert.equal(frame.method, "PROPFIND");
+    assert.equal(frame.path, volumePath);
+    assert.equal(frame.headers.authorization, "Basic dXNlcjpwYXNz");
+    assert.equal(frame.headers.depth, "1");
+    assert.ok(frame.body_b64.length > 0);
+
+    relay.handleHostMessage(socket, JSON.stringify({
+      type: "http_response_start",
+      id: frame.id,
+      status: 207,
+      headers: { "content-type": "application/xml; charset=utf-8", "dav": "1" },
+    }));
+    relay.handleHostMessage(socket, JSON.stringify({
+      type: "http_response_end",
+      id: frame.id,
+    }));
+    const response = await responsePromise;
+    assert.equal(response.status, 207);
+    assert.equal(response.headers.get("dav"), "1");
+  } finally {
+    if (previousWebSocket === undefined) delete globalThis.WebSocket;
+    else globalThis.WebSocket = previousWebSocket;
+    if (previousPair === undefined) delete globalThis.WebSocketRequestResponsePair;
+    else globalThis.WebSocketRequestResponsePair = previousPair;
+  }
+});
