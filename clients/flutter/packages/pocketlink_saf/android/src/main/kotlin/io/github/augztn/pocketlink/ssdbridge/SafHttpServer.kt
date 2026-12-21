@@ -143,7 +143,7 @@ class SafHttpServer(
     private fun resolve(root: DocumentFile, path: String): DocumentFile? {
         var current = root
         if (path.isBlank()) return current
-        for (part in path.split('/')) { if (!validName(part)) return null; current = current.findFile(part) ?: return null }
+        for (part in path.split('/')) { if (!validName(part)) return null; current = uniqueNamedChild(current.listFiles().toList(), part) { it.name } ?: return null }
         return current
     }
     private fun validName(value: String): Boolean = value.isNotBlank() && value != "." && value != ".." &&
