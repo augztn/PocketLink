@@ -51,6 +51,14 @@ http://<HOST_TAILSCALE_IP>:8081/dav-volumes/<VOLUME_ID>/
 
 Use the volume ID unchanged. A disconnected drive or revoked Android storage grant makes that volume unavailable.
 
+For Cloudflare remote access to a granted SAF volume, use the same public HTTPS hostname with the volume route unchanged:
+
+```text
+https://<YOUR_CLOUDFLARE_HOST>/dav-volumes/<VOLUME_ID>/
+```
+
+The Worker forwards the request path to the existing API listener without rewriting `/dav-volumes/` to `/dav/`. This route is subject to the same Host authentication and read-only restrictions.
+
 ### Cloudflare remote connection
 
 Cloudflare Edge Bridge proxies to the existing loopback Host API on port 8000. It does not proxy the separate 8081 listener. Use the public HTTPS Worker or Quick Tunnel hostname with the existing `/dav/` path:
