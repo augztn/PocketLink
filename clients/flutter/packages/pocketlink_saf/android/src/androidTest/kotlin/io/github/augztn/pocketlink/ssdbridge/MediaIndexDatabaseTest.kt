@@ -59,7 +59,7 @@ class MediaIndexDatabaseTest {
         val database = MediaIndexDatabase(context)
         try {
             val fileIdentity = database.resourceIdentityForPath("sdcard", "Music/track.mp3")
-            val mediaIdentity = database.resourceIdentityForPath("sdcard", "Music/track.mp3")
+            val mediaIdentity = database.resourceIdentityForPath("sdcard", "Music/track.mp3", media = true)
             assertTrue(fileIdentity != null)
             assertEquals(fileIdentity?.first, mediaIdentity?.first)
             assertTrue(!fileIdentity?.first.isNullOrBlank())
