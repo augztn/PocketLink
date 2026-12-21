@@ -766,7 +766,9 @@ internal class MediaIndexScanner(
             var current = root as DocumentFile
             if (relativePath.isEmpty()) return current
             for (segment in relativePath.split('/')) {
-                current = current.listFiles().firstOrNull { it.name == segment && it.isDirectory } ?: return null
+                val child = uniqueNamedChild(current.listFiles().toList(), segment) { it.name } ?: return null
+                if (!child.isDirectory) return null
+                current = child
             }
             return current
         }
