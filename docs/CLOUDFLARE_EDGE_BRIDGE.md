@@ -85,7 +85,7 @@ The relay uses a SQLite-backed Durable Object, which is available on Cloudflare 
 
 ## WebDAV routing
 
-Permanent Connect forwards authenticated WebDAV `PROPFIND` requests, including the `Depth` and XML request headers/body, to the existing native Host API on port `8000`. The same public hostname and `/dav/` path are used; no second Cloudflare tunnel or separate hostname is created. The native WebDAV service must still be enabled in Host → Modules → WebDAV. The current native WebDAV implementation remains read-only: `OPTIONS`, `PROPFIND`, `GET`, and `HEAD` are supported. Writable WebDAV operations are not enabled by the relay and must not be treated as available. Quick Connect forwards through `cloudflared` to the same Host API path.
+Permanent Connect forwards authenticated WebDAV `PROPFIND` requests, including the `Depth` and XML request headers/body, to the existing native Host API on port `8000`. The same public hostname is used for both WebDAV namespaces: `/dav/` for internal shared storage and `/dav-volumes/<VOLUME_ID>/` for user-granted SAF volumes. The Worker forwards these paths unchanged; it does not rewrite the SAF route to `/dav/`. No second Cloudflare tunnel or separate hostname is created. Obtain the exact SAF volume ID from the authenticated `GET /api/storage/volumes` response. The native WebDAV service must still be enabled in Host → Modules → WebDAV. The current native WebDAV implementation remains read-only: `OPTIONS`, `PROPFIND`, `GET`, and `HEAD` are supported. Writable WebDAV operations are not enabled by the relay and must not be treated as available. Quick Connect forwards through `cloudflared` to the same Host API paths.
 
 ## Current limitations
 
