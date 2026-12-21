@@ -56,4 +56,10 @@ class DlnaContentDirectoryTest {
         assertTrue(response.contains("<NumberReturned>0</NumberReturned>"))
         assertTrue(response.contains("<TotalMatches>12</TotalMatches>"))
     }
+    @Test fun advertisesGenericHttpGetForAllIndexedOriginalMediaTypes() {
+        val response = directory.getProtocolInfoSoapResponse()
+        assertTrue(response.contains("<Source>http-get:*:*:*</Source>"))
+        assertTrue(response.contains("<Sink></Sink>"))
+    }
+
 }

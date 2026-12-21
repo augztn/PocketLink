@@ -154,7 +154,7 @@ internal class DlnaContentDirectory {
     fun getProtocolInfoSoapResponse(): String = """<?xml version="1.0" encoding="utf-8"?>
 <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
  <s:Body><u:GetProtocolInfoResponse xmlns:u="urn:schemas-upnp-org:service:ConnectionManager:1">
-  <Source>http-get:*:audio/mpeg:*,http-get:*:audio/flac:*,http-get:*:video/mp4:*,http-get:*:video/mpeg:*,http-get:*:image/jpeg:*</Source>
+  <Source>http-get:*:*:*</Source>
   <Sink></Sink>
  </u:GetProtocolInfoResponse></s:Body>
 </s:Envelope>"""
