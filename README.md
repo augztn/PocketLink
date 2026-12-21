@@ -43,6 +43,10 @@ Open the host address in a browser to use the built-in PocketLink web interface.
 - File operations are restricted to the storage roots granted to PocketLink.
 - PocketLink does not impose an application-level upload or download size cap. Actual transfers remain subject to available storage, Android providers, memory and device/network conditions.
 
+## External protocol access
+
+PocketLink provides read-only WebDAV and LAN DLNA/UPnP access to existing storage and media. SMB2/SMB3 and SFTP servers are not implemented. See the [Protocol Compatibility guide](docs/PROTOCOL_COMPATIBILITY.md) for exact ports, Android client setup, Cloudflare routing, limitations and interoperability status.
+
 ## Media playback
 
 PocketLink streams the original audio and video files from their source. The server supports HTTP byte ranges for seeking and sends `Cache-Control: no-transform`.
