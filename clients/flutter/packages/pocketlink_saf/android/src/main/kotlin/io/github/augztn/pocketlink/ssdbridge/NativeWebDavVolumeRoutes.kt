@@ -16,6 +16,9 @@ import java.util.TimeZone
  * are unchanged and a real internal folder can never be shadowed by a virtual
  * volume directory. Host authentication and peer policy run before dispatch.
  */
+internal fun hasDuplicateWebDavNames(names: List<String>): Boolean =
+    names.size != names.toSet().size
+
 internal class NativeWebDavVolumeRoutes(
     private val isEnabled: () -> Boolean,
     private val isReadEnabled: () -> Boolean = { true },
@@ -60,6 +63,12 @@ internal class NativeWebDavVolumeRoutes(
                     .filter { child -> !child.name.startsWith(".") }
                     .take(MAX_DIRECTORY_ENTRIES + 1)
                     .toList()
+                if (hasDuplicateWebDavNames(children.map { it.name })) {
+                    return response(
+                        NanoHTTPD.Response.Status.lookup(409) ?: NanoHTTPD.Response.Status.BAD_REQUEST,
+                        "Directory contains duplicate SAF display names; use a storage provider with unique child names"
+                    )
+                }
                 if (children.size > MAX_DIRECTORY_ENTRIES) {
                     return response(
                         NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE,
