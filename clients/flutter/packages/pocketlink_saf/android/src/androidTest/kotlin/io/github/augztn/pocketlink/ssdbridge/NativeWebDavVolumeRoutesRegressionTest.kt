@@ -140,6 +140,40 @@ class NativeWebDavVolumeRoutesRegressionTest {
     }
 
     @Test
+    fun configuredResolvedStreamerReceivesTheExactDocumentResolvedByWebDav() {
+        val root = Files.createTempDirectory("pocketlink-webdav-resolved").toFile()
+        try {
+            File(root, "track.flac").writeText("payload")
+            var resolvedUri: String? = null
+            var streamedUri: String? = null
+            val routes = NativeWebDavVolumeRoutes(
+                isEnabled = { true },
+                resolveRoot = { DocumentFile.fromFile(root) },
+                fileResponse = { _, _, _ -> error("Legacy path streamer must not be used") },
+                mimeFor = { "application/octet-stream" },
+                resolvedFileResponse = { document, _ ->
+                    streamedUri = document.uri.toString()
+                    NanoHTTPD.newFixedLengthResponse(
+                        NanoHTTPD.Response.Status.OK,
+                        "application/octet-stream",
+                        "payload"
+                    )
+                }
+            )
+            resolvedUri = DocumentFile.fromFile(File(root, "track.flac")).uri.toString()
+
+            val response = routes.serve(
+                session("/dav-volumes/usb1/track.flac", NanoHTTPD.Method.GET)
+            )
+
+            assertEquals(200, response?.status?.requestStatus)
+            assertEquals(resolvedUri, streamedUri)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun invalidXmlControlCharactersAreRemovedFromSafDisplayNames() {
         val root = Files.createTempDirectory("pocketlink-webdav-xml").toFile()
         try {
