@@ -21,7 +21,8 @@ internal class NativeWebDavVolumeRoutes(
     private val isReadEnabled: () -> Boolean = { true },
     private val resolveRoot: (String) -> DocumentFile?,
     private val fileResponse: (String, String, NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
-    private val mimeFor: (String) -> String
+    private val mimeFor: (String) -> String,
+    private val resolvedFileResponse: ((DocumentFile, NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response)? = null
 ) {
     fun serve(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response? {
         if (session.uri != DAV_ROOT && !session.uri.startsWith("$DAV_ROOT/")) return null
@@ -116,7 +117,7 @@ internal class NativeWebDavVolumeRoutes(
             return webDavNotModifiedResponse(entityTag, itemMetadata.lastModified)
         }
         val response = try {
-            fileResponse(location.volume, location.relative, session)
+            resolvedFileResponse?.invoke(item, session) ?: fileResponse(location.volume, location.relative, session)
         } catch (_: Exception) {
             return notFound()
         }
