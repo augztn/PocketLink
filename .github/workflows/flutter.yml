@@ -266,7 +266,7 @@ jobs:
       - name: Commit refreshed Pub manifest and lockfile to the existing working branch
         if: github.ref == 'refs/heads/testing-ground' && github.event_name == 'workflow_dispatch'
         run: |
-          if git diff --quiet -- pubspec.yaml pubspec.lock; then
+          if git diff --quiet -- pubspec.yaml pubspec.lock packages/pac_engine/rust/Cargo.lock ../../cloudflare/worker/package-lock.json; then
             echo "Flutter dependencies are already current."
             exit 0
           fi
