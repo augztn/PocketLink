@@ -14,6 +14,67 @@ import java.util.concurrent.atomic.AtomicReference
 @RunWith(AndroidJUnit4::class)
 class MediaIndexDatabaseTest {
     @Test
+    fun upgradesVersionFiveWithSharedUnresolvedResourceKeysAndResetsPathCheckpoints() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("pocketlink_index.db")
+        val legacyFile = context.getDatabasePath("pocketlink_index.db")
+        legacyFile.parentFile?.mkdirs()
+        val legacy = SQLiteDatabase.openOrCreateDatabase(legacyFile, null)
+        try {
+            legacy.execSQL("""
+                CREATE TABLE files (
+                    volume TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL,
+                    type TEXT NOT NULL, size INTEGER NOT NULL, modified INTEGER NOT NULL,
+                    mime TEXT NOT NULL, scan_id TEXT NOT NULL,
+                    PRIMARY KEY(volume, path)
+                )
+            """.trimIndent())
+            legacy.execSQL("""
+                CREATE TABLE media (
+                    volume TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL,
+                    category TEXT NOT NULL, size INTEGER NOT NULL, modified INTEGER NOT NULL,
+                    mime TEXT NOT NULL, scan_id TEXT NOT NULL,
+                    title TEXT, artist TEXT, album TEXT, duration_ms INTEGER,
+                    metadata_scanned INTEGER NOT NULL DEFAULT 0,
+                    width INTEGER, height INTEGER, rotation_degrees INTEGER, orientation INTEGER,
+                    PRIMARY KEY(volume, path)
+                )
+            """.trimIndent())
+            legacy.execSQL(
+                "INSERT INTO files VALUES(?,?,?,?,?,?,?,?)",
+                arrayOf<Any?>("sdcard", "Music/track.mp3", "track.mp3", "file",
+                    4096L, 200L, "audio/mpeg", "old-scan")
+            )
+            legacy.execSQL(
+                "INSERT INTO media VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                arrayOf<Any?>("sdcard", "Music/track.mp3", "track.mp3", "music",
+                    4096L, 200L, "audio/mpeg", "old-scan", "Title", "Artist", "Album",
+                    12000L, 1, null, null, null, null)
+            )
+            legacy.execSQL("PRAGMA user_version=5")
+        } finally {
+            legacy.close()
+        }
+
+        val database = MediaIndexDatabase(context)
+        try {
+            val fileIdentity = database.resourceIdentityForPath("sdcard", "Music/track.mp3")
+            val mediaIdentity = database.resourceIdentityForPath("sdcard", "Music/track.mp3")
+            assertTrue(fileIdentity != null)
+            assertEquals(fileIdentity?.first, mediaIdentity?.first)
+            assertTrue(!fileIdentity?.first.isNullOrBlank())
+            assertEquals("legacy_unresolved", fileIdentity?.second)
+            assertEquals(1, database.counts()["files"])
+            assertEquals(1, database.counts()["media"])
+            assertTrue(database.scanCheckpoint("sdcard") == null)
+            assertEquals("Title", database.queryMedia("music", "", 10, 0).single().title)
+        } finally {
+            database.close()
+            context.deleteDatabase("pocketlink_index.db")
+        }
+    }
+
+    @Test
     fun upgradesVersionFourAndRoundTripsVideoAndPhotoMetadata() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase("pocketlink_index.db")
