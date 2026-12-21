@@ -885,7 +885,7 @@ internal class MediaIndexScanner(
                 }
                 children.forEach { child ->
                     if (root is DocumentFile && child is DocumentFile &&
-                        child.name in ambiguousSafNames
+                        child.name?.let { it in ambiguousSafNames } == true
                     ) return@forEach
                     ensureScanActive()
                     ensureVolumeConnected(volume)
