@@ -264,7 +264,7 @@ jobs:
           npm test
           npx --yes wrangler@4.176.0 deploy --dry-run --outdir "$RUNNER_TEMP/pocketlink-worker-dry-run"
       - name: Commit refreshed Pub manifest and lockfile to the existing working branch
-        if: github.ref == 'refs/heads/testing-ground' && github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/testing-ground' && ((github.event_name == 'workflow_dispatch' && inputs.refresh_dependencies == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[refresh-upstream-dependencies]')))
         run: |
           if git diff --quiet -- pubspec.yaml pubspec.lock packages/pac_engine/rust/Cargo.lock ../../cloudflare/worker/package-lock.json; then
             echo "Flutter dependencies are already current."
@@ -759,7 +759,7 @@ jobs:
           content = settings.read_text()
           updated, count = re.subn(
               r'(?m)(id\s*\(?\s*["\']com\.android\.application["\']\s*\)?\s+version\s*["\'])[^"\']+(["\'])',
-              r'\g<1>9.5.1\2',
+              r'\g<1>9.5.0\2',
               content,
               count=1,
           )
@@ -814,11 +814,11 @@ jobs:
               and not line.startswith("distributionSha256Sum=")
           ]
           lines.extend([
-              "distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.3-bin.zip",
-              "distributionSha256Sum=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b",
+              "distributionUrl=https\\://services.gradle.org/distributions/gradle-9.9.4-bin.zip",
+              "distributionSha256Sum=b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b",
           ])
           wrapper.write_text("\n".join(lines) + "\n")
-          print("Configured AGP 9.5.1 with Gradle 9.9.3")
+          print("Configured AGP 9.5.0 with Gradle 9.9.4")
           PY
       - name: Add JitPack repository for NewPipeExtractor
         run: |
