@@ -193,6 +193,23 @@ internal class MediaIndexDatabase(context: Context) :
         """.trimIndent())
     }
 
+    @Synchronized fun resourceIdentityForPath(volume: String, path: String): Pair<String, String>? {
+        val db = readableDatabase
+        db.query(
+            "files", arrayOf("resource_key", "identity_state"),
+            "volume=? AND path=?", arrayOf(volume, path), null, null, null, "1"
+        ).use { cursor ->
+            if (cursor.moveToFirst()) return cursor.getString(0) to cursor.getString(1)
+        }
+        db.query(
+            "media", arrayOf("resource_key", "identity_state"),
+            "volume=? AND path=?", arrayOf(volume, path), null, null, null, "1"
+        ).use { cursor ->
+            if (cursor.moveToFirst()) return cursor.getString(0) to cursor.getString(1)
+        }
+        return null
+    }
+
     @Synchronized fun scanCheckpoint(volume: String): String? =
         readableDatabase.query(
             "scan_checkpoints", arrayOf("root_id", "scan_id", "state"),
