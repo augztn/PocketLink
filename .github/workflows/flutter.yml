@@ -222,7 +222,7 @@ jobs:
   refresh-pub-dependencies:
     name: Refresh and validate Flutter dependencies
     needs: changes
-    if: needs.changes.outputs.flutter == 'true' && github.ref == 'refs/heads/testing-ground' && github.event_name == 'workflow_dispatch' && inputs.refresh_dependencies == true
+    if: needs.changes.outputs.flutter == 'true' && github.ref == 'refs/heads/testing-ground' && ((github.event_name == 'workflow_dispatch' && inputs.refresh_dependencies == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[refresh-upstream-dependencies]')))
     runs-on: ubuntu-26.04
     timeout-minutes: 35
     permissions:
@@ -241,7 +241,7 @@ jobs:
       - name: Validate locked Flutter dependencies
         run: flutter pub get --enforce-lockfile
       - name: Resolve latest compatible stable Flutter dependencies
-        if: github.ref == 'refs/heads/testing-ground' && github.event_name == 'workflow_dispatch'
+        if: github.ref == 'refs/heads/testing-ground' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[refresh-upstream-dependencies]')))
         run: flutter pub upgrade --major-versions
       - name: Verify refreshed dependency lockfile
         run: flutter pub get --enforce-lockfile
@@ -259,7 +259,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add pubspec.yaml pubspec.lock
-          git commit -m "chore(deps): refresh Flutter dependencies"
+          git commit -m "chore(deps): refresh upstream dependencies"
           git push origin HEAD:testing-ground
 
   server-dependencies:
@@ -316,7 +316,7 @@ jobs:
       - name: Run relay unit tests
         run: npm test
       - name: Validate Wrangler bundle and configuration without deploying
-        run: npx --yes wrangler@4.50.0 deploy --dry-run --outdir "$RUNNER_TEMP/pocketlink-worker-dry-run"
+        run: npx --yes wrangler@4.176.0 deploy --dry-run --outdir "$RUNNER_TEMP/pocketlink-worker-dry-run"
 
   pac-rust-tests:
     needs: changes
