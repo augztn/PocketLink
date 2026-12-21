@@ -28,10 +28,13 @@ internal class ExternalStorageAccess(
         } ?: return null
         val raw = prefs.getString("volume_uri_$id", null)
             ?: prefs.getString(id, null)
-        if (raw != null) {
-            DocumentFile.fromTreeUri(context, Uri.parse(raw))
-                ?.takeIf { it.exists() && it.canRead() }
-                ?.let { return it }
+        if (!shouldUseFilesystemRootFallback(raw)) {
+            // A persisted SAF grant is the selected volume identity. If it is
+            // revoked or its provider is unavailable, fail closed instead of
+            // silently substituting a filesystem root with the same volume key.
+            return runCatching {
+                DocumentFile.fromTreeUri(context, Uri.parse(raw!!))
+            }.getOrNull()?.takeIf { it.exists() && it.canRead() }
         }
 
         // StorageManager exposes mounted removable-volume paths to the Android
@@ -107,3 +110,7 @@ internal class ExternalStorageAccess(
         }
     }
 }
+
+/** Filesystem discovery is only a bootstrap path when no SAF tree was selected. */
+internal fun shouldUseFilesystemRootFallback(persistedTreeUri: String?): Boolean =
+    persistedTreeUri == null
