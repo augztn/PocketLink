@@ -1723,7 +1723,7 @@ internal class NativeApiServer(
             val root = externalStorage.root(target.volume) ?: return null
             val document = externalStorage.resolveDocument(root, target.path) ?: return null
             if (!document.isFile || !document.canRead()) return null
-            fileResponseOperations.serveExternalFile(target.volume, target.path, session)
+            fileResponseOperations.serveExternalDocument(document, session)
         }
     }
 
