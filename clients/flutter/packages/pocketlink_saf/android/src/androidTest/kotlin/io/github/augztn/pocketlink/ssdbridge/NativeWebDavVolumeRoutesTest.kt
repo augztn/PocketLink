@@ -14,6 +14,12 @@ import java.nio.file.Files
 @RunWith(AndroidJUnit4::class)
 class NativeWebDavVolumeRoutesTest {
     @Test
+    fun duplicateDisplayNamesAreRejectedForWebDavListings() {
+        assertTrue(hasDuplicateWebDavNames(listOf("track.flac", "track.flac")))
+        assertTrue(!hasDuplicateWebDavNames(listOf("one.flac", "two.flac")))
+    }
+
+    @Test
     fun propfindListsSafChildrenAndEscapesXml() {
         val root = Files.createTempDirectory("pocketlink-webdav-saf").toFile()
         try {
