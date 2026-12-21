@@ -205,6 +205,38 @@ internal class MediaIndexDatabase(context: Context) :
         }
     }
 
+    private fun ensureUnresolvedResourceKey(db: SQLiteDatabase, volume: String, path: String): String {
+        val existing = db.rawQuery(
+            """SELECT resource_key FROM files WHERE volume=? AND path=?
+                UNION ALL
+                SELECT resource_key FROM media WHERE volume=? AND path=?
+                UNION ALL
+                SELECT resource_key FROM document_identity_map WHERE volume=? AND relative_path=?
+                LIMIT 3""".trimIndent(),
+            arrayOf(volume, path, volume, path, volume, path)
+        ).use { cursor ->
+            var key: String? = null
+            while (cursor.moveToNext() && key == null) {
+                key = cursor.getString(0)?.takeIf { it.isNotBlank() }
+            }
+            key
+        } ?: java.util.UUID.randomUUID().toString()
+
+        val now = System.currentTimeMillis()
+        val identity = android.content.ContentValues().apply {
+            put("volume", volume)
+            put("resource_key", existing)
+            put("relative_path", path)
+            put("identity_state", "legacy_unresolved")
+            put("first_seen_at", now)
+            put("last_seen_at", now)
+        }
+        db.insertWithOnConflict(
+            "document_identity_map", null, identity, SQLiteDatabase.CONFLICT_IGNORE
+        )
+        return existing
+    }
+
     @Synchronized fun scanCheckpoint(volume: String): String? =
         readableDatabase.query(
             "scan_checkpoints", arrayOf("root_id", "scan_id", "state"),
@@ -412,14 +444,17 @@ internal class MediaIndexDatabase(context: Context) :
         db.beginTransaction()
         try {
             val statement = db.compileStatement("""
-                INSERT INTO files(volume,path,name,type,size,modified,mime,scan_id)
-                VALUES(?,?,?,?,?,?,?,?)
+                INSERT INTO files(volume,path,name,type,size,modified,mime,scan_id,resource_key,identity_state)
+                VALUES(?,?,?,?,?,?,?,?,?,'legacy_unresolved')
                 ON CONFLICT(volume,path) DO UPDATE SET
                     name=excluded.name, type=excluded.type, size=excluded.size,
-                    modified=excluded.modified, mime=excluded.mime, scan_id=excluded.scan_id
+                    modified=excluded.modified, mime=excluded.mime, scan_id=excluded.scan_id,
+                    resource_key=CASE WHEN files.resource_key='' THEN excluded.resource_key ELSE files.resource_key END,
+                    identity_state=CASE WHEN files.resource_key='' THEN excluded.identity_state ELSE files.identity_state END
             """.trimIndent())
             try {
                 batch.forEach { item ->
+                    val resourceKey = ensureUnresolvedResourceKey(db, item.volume, item.path)
                     statement.clearBindings()
                     statement.bindString(1, item.volume)
                     statement.bindString(2, item.path)
@@ -429,6 +464,7 @@ internal class MediaIndexDatabase(context: Context) :
                     statement.bindLong(6, item.modified)
                     statement.bindString(7, item.mime)
                     statement.bindString(8, scanId)
+                    statement.bindString(9, resourceKey)
                     statement.executeInsert()
                 }
             } finally { statement.close() }
@@ -469,18 +505,21 @@ internal class MediaIndexDatabase(context: Context) :
                 return
             }
             val statement = db.compileStatement("""
-                INSERT INTO media(volume,path,name,category,size,modified,mime,scan_id,title,artist,album,duration_ms,metadata_scanned,width,height,rotation_degrees,orientation)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                INSERT INTO media(volume,path,name,category,size,modified,mime,scan_id,title,artist,album,duration_ms,metadata_scanned,width,height,rotation_degrees,orientation,resource_key,identity_state)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'legacy_unresolved')
                 ON CONFLICT(volume,path) DO UPDATE SET
                     name=excluded.name, category=excluded.category, size=excluded.size,
                     modified=excluded.modified, mime=excluded.mime, scan_id=excluded.scan_id,
                     title=excluded.title, artist=excluded.artist, album=excluded.album,
                     duration_ms=excluded.duration_ms, metadata_scanned=excluded.metadata_scanned,
                     width=excluded.width, height=excluded.height,
-                    rotation_degrees=excluded.rotation_degrees, orientation=excluded.orientation
+                    rotation_degrees=excluded.rotation_degrees, orientation=excluded.orientation,
+                    resource_key=CASE WHEN media.resource_key='' THEN excluded.resource_key ELSE media.resource_key END,
+                    identity_state=CASE WHEN media.resource_key='' THEN excluded.identity_state ELSE media.identity_state END
             """.trimIndent())
             try {
                 mediaItems.forEach { item ->
+                    val resourceKey = ensureUnresolvedResourceKey(db, item.volume, item.path)
                     statement.clearBindings()
                     statement.bindString(1, item.volume)
                     statement.bindString(2, item.path)
@@ -499,6 +538,7 @@ internal class MediaIndexDatabase(context: Context) :
                     if (item.height == null) statement.bindNull(15) else statement.bindLong(15, item.height.toLong())
                     if (item.rotationDegrees == null) statement.bindNull(16) else statement.bindLong(16, item.rotationDegrees.toLong())
                     if (item.orientation == null) statement.bindNull(17) else statement.bindLong(17, item.orientation.toLong())
+                    statement.bindString(18, resourceKey)
                     statement.executeInsert()
                 }
             } finally { statement.close() }

@@ -124,6 +124,42 @@ class MediaIndexDatabaseTest {
     }
 
     @Test
+    fun newCatalogRowsReceiveSharedUnresolvedResourceKeysAndKeepThemAcrossScans() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("pocketlink_index.db")
+        val database = MediaIndexDatabase(context)
+        try {
+            val item = IndexedFile(
+                "internal", "Music/new-track.mp3", "new-track.mp3", "file",
+                1024L, 100L, "audio/mpeg", "music"
+            )
+            database.upsertFiles(listOf(item), "scan-a")
+            database.upsertMedia(listOf(item), "scan-a")
+
+            val fileIdentity = database.resourceIdentityForPath(
+                "internal", "Music/new-track.mp3"
+            )
+            val mediaIdentity = database.resourceIdentityForPath(
+                "internal", "Music/new-track.mp3", media = true
+            )
+            assertTrue(!fileIdentity?.first.isNullOrBlank())
+            assertEquals(fileIdentity?.first, mediaIdentity?.first)
+            assertEquals("legacy_unresolved", fileIdentity?.second)
+            assertEquals("legacy_unresolved", mediaIdentity?.second)
+
+            database.upsertFiles(listOf(item.copy(size = 2048L, modified = 200L)), "scan-b")
+            database.upsertMedia(listOf(item.copy(size = 2048L, modified = 200L)), "scan-b")
+            assertEquals(fileIdentity?.first,
+                database.resourceIdentityForPath("internal", "Music/new-track.mp3")?.first)
+            assertEquals(mediaIdentity?.first,
+                database.resourceIdentityForPath("internal", "Music/new-track.mp3", media = true)?.first)
+        } finally {
+            database.close()
+            context.deleteDatabase("pocketlink_index.db")
+        }
+    }
+
+    @Test
     fun upgradesVersionFourAndRoundTripsVideoAndPhotoMetadata() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase("pocketlink_index.db")
