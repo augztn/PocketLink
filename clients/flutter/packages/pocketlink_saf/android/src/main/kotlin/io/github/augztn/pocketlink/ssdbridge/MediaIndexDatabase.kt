@@ -449,14 +449,15 @@ internal class MediaIndexDatabase(context: Context) :
         val db = writableDatabase
         db.beginTransaction()
         try {
-            // A scanned path may have changed from media to a regular file,
-            // directory, or unsupported media type. Remove its previous media
-            // row before inserting the currently validated classification.
+            // Remove stale classifications only for paths that are no longer
+            // valid media. Keeping valid rows lets the upsert update their
+            // metadata without replacing the row's unresolved resource key.
+            val mediaPaths = mediaItems.map { it.volume to it.path }.toHashSet()
             val deleteStatement = db.compileStatement(
                 "DELETE FROM media WHERE volume=? AND path=?"
             )
             try {
-                batch.forEach { item ->
+                batch.filterNot { (it.volume to it.path) in mediaPaths }.forEach { item ->
                     deleteStatement.clearBindings()
                     deleteStatement.bindString(1, item.volume)
                     deleteStatement.bindString(2, item.path)
