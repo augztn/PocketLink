@@ -153,7 +153,7 @@ internal class NativeWebDavVolumeRoutes(
         if (relative.isBlank()) return current
         for (segment in relative.split('/')) {
             if (segment.isBlank() || segment == "." || segment == ".." || segment.contains('\\')) return null
-            current = try { current.findFile(segment) } catch (_: Exception) { null } ?: return null
+            current = try { uniqueNamedChild(current.listFiles().toList(), segment) { it.name } } catch (_: Exception) { null } ?: return null
         }
         return current
     }
