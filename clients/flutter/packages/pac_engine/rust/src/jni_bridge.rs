@@ -730,7 +730,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     path: JString<'local>,
 ) -> jlong {
     with_native_env(env, |env| {
-        let path: String = match env.get_string(&path) {
+        let path: String = match path.try_to_string(env) {
             Ok(path) => path.into(),
             Err(error) => {
                 throw(
@@ -768,7 +768,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     path: JString<'local>,
 ) -> jlong {
     with_native_env(env, |env| {
-        let path: String = match env.get_string(&path) {
+        let path: String = match path.try_to_string(env) {
             Ok(path) => path.into(),
             Err(error) => {
                 throw(
