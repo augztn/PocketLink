@@ -163,6 +163,18 @@ internal class NativeFileResponseOperations(
         return response
     }
 
+    private fun headResponse(
+        status: NanoHTTPD.Response.Status,
+        mime: String,
+        contentLength: Long
+    ): NanoHTTPD.Response =
+        NanoHTTPD.newFixedLengthResponse(
+            status,
+            mime,
+            java.io.ByteArrayInputStream(byteArrayOf()),
+            contentLength
+        ).apply { setRequestMethod(NanoHTTPD.Method.HEAD) }
+
     private fun openExternalRangeStream(uri: Uri, offset: Long): BufferedInputStream? {
         val descriptor = try {
             context.contentResolver.openFileDescriptor(uri, "r")
