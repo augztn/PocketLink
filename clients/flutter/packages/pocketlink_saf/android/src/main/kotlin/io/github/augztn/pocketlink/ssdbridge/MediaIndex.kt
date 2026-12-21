@@ -864,7 +864,29 @@ internal class MediaIndexScanner(
                 }
                 visitedThisBatch.add(identity)
                 scannedDirectories++
+                val ambiguousSafNames = if (root is DocumentFile) {
+                    children.filterIsInstance<DocumentFile>()
+                        .mapNotNull { it.name }
+                        .groupingBy { it }
+                        .eachCount()
+                        .filterValues { it > 1 }
+                        .keys
+                } else emptySet()
+                if (ambiguousSafNames.isNotEmpty()) {
+                    complete = false
+                    ambiguousSafNames.forEach { duplicateName ->
+                        skipped++
+                        recordSkipped(
+                            volume,
+                            if (relativePath.isEmpty()) duplicateName else "$relativePath/$duplicateName",
+                            "Storage provider returned duplicate display names; entries were skipped because path-based indexing cannot distinguish them"
+                        )
+                    }
+                }
                 children.forEach { child ->
+                    if (root is DocumentFile && child is DocumentFile &&
+                        child.name in ambiguousSafNames
+                    ) return@forEach
                     ensureScanActive()
                     ensureVolumeConnected(volume)
                     when (child) {
