@@ -96,6 +96,23 @@ class MediaIndexDatabaseTest {
             assertEquals(fileIdentity?.first, mediaIdentity?.first)
             assertTrue(!fileIdentity?.first.isNullOrBlank())
             assertEquals("legacy_unresolved", fileIdentity?.second)
+
+            val migratedRow = database.queryMedia("music", "", 10, 0).single()
+            database.upsertFiles(
+                listOf(IndexedFile("sdcard", "Music/track.mp3", "track.mp3", "file",
+                    8192L, 300L, "audio/mpeg", "music")),
+                "new-scan"
+            )
+            database.upsertMedia(
+                listOf(migratedRow.copy(size = 8192L, modified = 300L)),
+                "new-scan"
+            )
+            assertEquals(fileIdentity?.first,
+                database.resourceIdentityForPath("sdcard", "Music/track.mp3")?.first)
+            assertEquals(mediaIdentity?.first,
+                database.resourceIdentityForPath("sdcard", "Music/track.mp3", media = true)?.first)
+            assertEquals("legacy_unresolved",
+                database.resourceIdentityForPath("sdcard", "Music/track.mp3")?.second)
             assertEquals(1, database.counts()["files"])
             assertEquals(1, database.counts()["media"])
             assertTrue(database.scanCheckpoint("sdcard") == null)

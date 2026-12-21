@@ -412,8 +412,11 @@ internal class MediaIndexDatabase(context: Context) :
         db.beginTransaction()
         try {
             val statement = db.compileStatement("""
-                INSERT OR REPLACE INTO files(volume,path,name,type,size,modified,mime,scan_id)
+                INSERT INTO files(volume,path,name,type,size,modified,mime,scan_id)
                 VALUES(?,?,?,?,?,?,?,?)
+                ON CONFLICT(volume,path) DO UPDATE SET
+                    name=excluded.name, type=excluded.type, size=excluded.size,
+                    modified=excluded.modified, mime=excluded.mime, scan_id=excluded.scan_id
             """.trimIndent())
             try {
                 batch.forEach { item ->
@@ -465,8 +468,15 @@ internal class MediaIndexDatabase(context: Context) :
                 return
             }
             val statement = db.compileStatement("""
-                INSERT OR REPLACE INTO media(volume,path,name,category,size,modified,mime,scan_id,title,artist,album,duration_ms,metadata_scanned,width,height,rotation_degrees,orientation)
+                INSERT INTO media(volume,path,name,category,size,modified,mime,scan_id,title,artist,album,duration_ms,metadata_scanned,width,height,rotation_degrees,orientation)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(volume,path) DO UPDATE SET
+                    name=excluded.name, category=excluded.category, size=excluded.size,
+                    modified=excluded.modified, mime=excluded.mime, scan_id=excluded.scan_id,
+                    title=excluded.title, artist=excluded.artist, album=excluded.album,
+                    duration_ms=excluded.duration_ms, metadata_scanned=excluded.metadata_scanned,
+                    width=excluded.width, height=excluded.height,
+                    rotation_degrees=excluded.rotation_degrees, orientation=excluded.orientation
             """.trimIndent())
             try {
                 mediaItems.forEach { item ->
