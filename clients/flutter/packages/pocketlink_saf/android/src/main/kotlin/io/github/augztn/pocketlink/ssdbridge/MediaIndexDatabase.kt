@@ -11,7 +11,7 @@ internal data class IndexDatabaseStats(
 )
 
 internal class MediaIndexDatabase(context: Context) :
-    SQLiteOpenHelper(context, "pocketlink_index.db", null, 5) {
+    SQLiteOpenHelper(context, "pocketlink_index.db", null, 6) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""
@@ -19,6 +19,8 @@ internal class MediaIndexDatabase(context: Context) :
                 volume TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL,
                 type TEXT NOT NULL, size INTEGER NOT NULL, modified INTEGER NOT NULL,
                 mime TEXT NOT NULL, scan_id TEXT NOT NULL,
+                resource_key TEXT NOT NULL DEFAULT '',
+                identity_state TEXT NOT NULL DEFAULT 'legacy_unresolved',
                 PRIMARY KEY(volume, path)
             )
         """.trimIndent())
@@ -30,9 +32,14 @@ internal class MediaIndexDatabase(context: Context) :
                 title TEXT, artist TEXT, album TEXT, duration_ms INTEGER,
                 metadata_scanned INTEGER NOT NULL DEFAULT 0,
                 width INTEGER, height INTEGER, rotation_degrees INTEGER, orientation INTEGER,
+                resource_key TEXT NOT NULL DEFAULT '',
+                identity_state TEXT NOT NULL DEFAULT 'legacy_unresolved',
                 PRIMARY KEY(volume, path)
             )
         """.trimIndent())
+        createResourceIdentityTable(db)
+        db.execSQL("CREATE INDEX files_resource_key_idx ON files(volume, resource_key)")
+        db.execSQL("CREATE INDEX media_resource_key_idx ON media(volume, resource_key)")
         db.execSQL("CREATE INDEX files_name_idx ON files(name COLLATE NOCASE)")
         db.execSQL("CREATE INDEX files_modified_idx ON files(modified DESC)")
         db.execSQL("CREATE INDEX media_category_name_idx ON media(category, name COLLATE NOCASE)")
@@ -57,6 +64,96 @@ internal class MediaIndexDatabase(context: Context) :
             db.execSQL("ALTER TABLE media ADD COLUMN rotation_degrees INTEGER")
             db.execSQL("ALTER TABLE media ADD COLUMN orientation INTEGER")
         }
+        if (oldVersion < 6) migrateLegacyResourceIdentities(db)
+    }
+
+    private fun createResourceIdentityTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS document_identity_map (
+                volume TEXT NOT NULL,
+                resource_key TEXT NOT NULL,
+                root_fingerprint TEXT,
+                provider_authority TEXT,
+                root_document_id TEXT,
+                provider_document_id TEXT,
+                relative_path TEXT NOT NULL,
+                identity_state TEXT NOT NULL,
+                first_seen_at INTEGER NOT NULL,
+                last_seen_at INTEGER NOT NULL,
+                PRIMARY KEY(volume, resource_key)
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS document_identity_path_idx ON document_identity_map(volume, relative_path)")
+    }
+
+    /**
+     * Assigns stable catalog keys to pre-v6 rows without claiming that a path
+     * proves the underlying SAF document identity. A later provider-aware scan
+     * must verify and promote these LEGACY_UNRESOLVED entries.
+     */
+    private fun migrateLegacyResourceIdentities(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE files ADD COLUMN resource_key TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE files ADD COLUMN identity_state TEXT NOT NULL DEFAULT 'legacy_unresolved'")
+        db.execSQL("ALTER TABLE media ADD COLUMN resource_key TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE media ADD COLUMN identity_state TEXT NOT NULL DEFAULT 'legacy_unresolved'")
+        createResourceIdentityTable(db)
+        db.execSQL("CREATE INDEX files_resource_key_idx ON files(volume, resource_key)")
+        db.execSQL("CREATE INDEX media_resource_key_idx ON media(volume, resource_key)")
+
+        val now = System.currentTimeMillis()
+        val insert = db.compileStatement("""
+            INSERT INTO document_identity_map(
+                volume, resource_key, relative_path, identity_state, first_seen_at, last_seen_at
+            ) VALUES(?,?,?,?,?,?)
+        """.trimIndent())
+        val updateFiles = db.compileStatement(
+            "UPDATE files SET resource_key=?, identity_state='legacy_unresolved' WHERE volume=? AND path=?"
+        )
+        val updateMedia = db.compileStatement(
+            "UPDATE media SET resource_key=?, identity_state='legacy_unresolved' WHERE volume=? AND path=?"
+        )
+        try {
+            db.rawQuery(
+                "SELECT volume, path FROM files UNION SELECT volume, path FROM media",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val volume = cursor.getString(0)
+                    val path = cursor.getString(1)
+                    val key = java.util.UUID.randomUUID().toString()
+                    insert.clearBindings()
+                    insert.bindString(1, volume)
+                    insert.bindString(2, key)
+                    insert.bindString(3, path)
+                    insert.bindString(4, "legacy_unresolved")
+                    insert.bindLong(5, now)
+                    insert.bindLong(6, now)
+                    insert.executeInsert()
+
+                    updateFiles.clearBindings()
+                    updateFiles.bindString(1, key)
+                    updateFiles.bindString(2, volume)
+                    updateFiles.bindString(3, path)
+                    updateFiles.executeUpdateDelete()
+
+                    updateMedia.clearBindings()
+                    updateMedia.bindString(1, key)
+                    updateMedia.bindString(2, volume)
+                    updateMedia.bindString(3, path)
+                    updateMedia.executeUpdateDelete()
+                }
+            }
+        } finally {
+            insert.close()
+            updateFiles.close()
+            updateMedia.close()
+        }
+
+        // Path-based traversal checkpoints cannot safely resume under the new
+        // identity model. Keep indexed catalog rows, but force a fresh scan.
+        db.delete("scan_checkpoints", null, null)
+        db.delete("scan_pending", null, null)
+        db.delete("scan_visited", null, null)
     }
 
     private fun createScanCheckpointTable(db: SQLiteDatabase) {
