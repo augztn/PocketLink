@@ -24,16 +24,10 @@ health_command='
   service check settings 2>&1 | grep -q found
 '
 
-# macOS does not ship GNU timeout. Use Perl's alarm, which survives exec,
-# to bound adb calls without installing Homebrew packages on the runner.
-timeout() {
-  local duration="${1%s}"
-  shift
-  if [[ ! "$duration" =~ ^[0-9]+$ ]] || (( duration < 1 )); then
-    echo "timeout: expected a positive duration in seconds" >&2
-    return 2
-  fi
-  perl -e 'my $seconds = shift; alarm($seconds); exec @ARGV or die "exec: $!";' "$duration" "$@"
+# The Linux runner provides GNU timeout; keep every adb probe bounded.
+command -v timeout >/dev/null 2>&1 || {
+  echo "::error::GNU timeout is required by the Android emulator preflight."
+  exit 1
 }
 
 healthy=false
