@@ -104,7 +104,8 @@ internal class NativeApiServer(
             fileResponse = { volume, relative, session ->
                 serveExternalFile(volume, relative, session)
             },
-            mimeFor = fileResponseOperations::mimeFor
+            mimeFor = fileResponseOperations::mimeFor,
+            resolvedFileResponse = fileResponseOperations::serveExternalDocument
         )
     }
     private val internalOperations by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
