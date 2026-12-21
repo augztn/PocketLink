@@ -10,7 +10,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.11.1
+  material_ui: ^1.14.0
   provider: ^6.1.6
   shared_preferences: ^2.5.6
   dio: ^5.11.1
@@ -19,16 +19,16 @@ dependencies:
   crypto: ^3.0.6
   file_picker: ^13.6.3
   open_filex: ^5.0.0
-  path_provider: ^2.1.5
+  path_provider: ^2.1.7
   share_plus: ^13.3.1
   url_launcher: ^6.3.3
   package_info_plus: ^10.2.2
-  cross_file: ^0.3.4+2
+  cross_file: ^0.4.1
   flutter_secure_storage: ^11.2.0
   media_kit: ^1.2.6
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.7
-  mpv_audio_kit: ^0.8.1
+  mpv_audio_kit: ^0.8.3
   progressive_background_blur: ^1.0.1
   pocketlink_saf:
     path: packages/pocketlink_saf
