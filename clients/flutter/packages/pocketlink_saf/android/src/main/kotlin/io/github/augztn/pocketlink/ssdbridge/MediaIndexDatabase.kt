@@ -92,10 +92,20 @@ internal class MediaIndexDatabase(context: Context) :
      * must verify and promote these LEGACY_UNRESOLVED entries.
      */
     private fun migrateLegacyResourceIdentities(db: SQLiteDatabase) {
-        db.execSQL("ALTER TABLE files ADD COLUMN resource_key TEXT NOT NULL DEFAULT ''")
-        db.execSQL("ALTER TABLE files ADD COLUMN identity_state TEXT NOT NULL DEFAULT 'legacy_unresolved'")
-        db.execSQL("ALTER TABLE media ADD COLUMN resource_key TEXT NOT NULL DEFAULT ''")
-        db.execSQL("ALTER TABLE media ADD COLUMN identity_state TEXT NOT NULL DEFAULT 'legacy_unresolved'")
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS files (
+                volume TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL,
+                type TEXT NOT NULL, size INTEGER NOT NULL, modified INTEGER NOT NULL,
+                mime TEXT NOT NULL, scan_id TEXT NOT NULL,
+                PRIMARY KEY(volume, path)
+            )
+        """.trimIndent())
+        addColumnIfMissing(db, "files", "resource_key", "TEXT NOT NULL DEFAULT ''")
+        addColumnIfMissing(db, "files", "identity_state", "TEXT NOT NULL DEFAULT 'legacy_unresolved'")
+        addColumnIfMissing(db, "media", "resource_key", "TEXT NOT NULL DEFAULT ''")
+        addColumnIfMissing(db, "media", "identity_state", "TEXT NOT NULL DEFAULT 'legacy_unresolved'")
+        createScanCheckpointTable(db)
+        createScanTraversalTables(db)
         createResourceIdentityTable(db)
         db.execSQL("CREATE INDEX files_resource_key_idx ON files(volume, resource_key)")
         db.execSQL("CREATE INDEX media_resource_key_idx ON media(volume, resource_key)")
@@ -112,9 +122,12 @@ internal class MediaIndexDatabase(context: Context) :
         val updateMedia = db.compileStatement(
             "UPDATE media SET resource_key=?, identity_state='legacy_unresolved' WHERE volume=? AND path=?"
         )
+        db.execSQL("CREATE TEMP TABLE legacy_identity_paths(volume TEXT NOT NULL, path TEXT NOT NULL, PRIMARY KEY(volume,path))")
+        db.execSQL("INSERT OR IGNORE INTO legacy_identity_paths SELECT volume,path FROM files")
+        db.execSQL("INSERT OR IGNORE INTO legacy_identity_paths SELECT volume,path FROM media")
         try {
             db.rawQuery(
-                "SELECT volume, path FROM files UNION SELECT volume, path FROM media",
+                "SELECT volume, path FROM legacy_identity_paths ORDER BY volume, path",
                 null
             ).use { cursor ->
                 while (cursor.moveToNext()) {
@@ -154,6 +167,19 @@ internal class MediaIndexDatabase(context: Context) :
         db.delete("scan_checkpoints", null, null)
         db.delete("scan_pending", null, null)
         db.delete("scan_visited", null, null)
+        db.execSQL("DROP TABLE legacy_identity_paths")
+    }
+
+    private fun addColumnIfMissing(db: SQLiteDatabase, table: String, column: String, definition: String) {
+        val exists = db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+            val nameIndex = cursor.getColumnIndex("name")
+            var found = false
+            while (cursor.moveToNext()) {
+                if (cursor.getString(nameIndex) == column) found = true
+            }
+            found
+        }
+        if (!exists) db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
     }
 
     private fun createScanCheckpointTable(db: SQLiteDatabase) {
