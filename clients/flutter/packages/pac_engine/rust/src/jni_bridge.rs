@@ -21,7 +21,7 @@ use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JByteBuffer, JObject, JString};
 use jni::strings::JNIString;
 use jni::sys::{jboolean, jint, jlong};
-use jni::{Env, EnvUnowned, jni_str};
+use jni::{jni_str, Env, EnvUnowned};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::os::fd::FromRawFd;
@@ -725,7 +725,6 @@ fn open_fd_handle(fd: jint, offset: jlong, length: jlong, dop: bool) -> Result<j
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOpen<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     path: JString<'local>,
@@ -734,7 +733,10 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
         let path: String = match env.get_string(&path) {
             Ok(path) => path.into(),
             Err(error) => {
-                throw(env, format!("Could not read the selected audio path: {error}"));
+                throw(
+                    env,
+                    format!("Could not read the selected audio path: {error}"),
+                );
                 return Ok(0);
             }
         };
@@ -761,7 +763,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOpenDop<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     path: JString<'local>,
@@ -800,7 +801,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOpenDopFd<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     fd: jint,
@@ -832,7 +832,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOpenFd<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     fd: jint,
@@ -864,7 +863,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeSampleRate<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
@@ -881,7 +879,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeChannelCount<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
@@ -898,7 +895,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeEncoding<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
@@ -920,7 +916,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOutputSampleRate<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
@@ -937,7 +932,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOutputChannelCount<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
@@ -954,7 +948,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeOutputEncoding<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
@@ -976,7 +969,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeDurationFrames<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
@@ -994,7 +986,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeHasKnownDuration<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
@@ -1011,7 +1002,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeRead<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
@@ -1071,7 +1061,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeSeek<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
@@ -1092,7 +1081,6 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeClose<
     'local,
 >(
-
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
