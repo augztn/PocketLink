@@ -23,7 +23,6 @@ dependencies:
   share_plus: ^13.3.1
   url_launcher: ^6.3.3
   package_info_plus: ^10.2.2
-  cross_file: ^0.4.1
   flutter_secure_storage: ^11.2.0
   media_kit: ^1.2.6
   media_kit_video: ^2.0.1

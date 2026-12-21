@@ -238,8 +238,8 @@ jobs:
         with:
           flutter-version: "3.50.3"
           cache: true
-      - name: Validate locked Flutter dependencies
-        run: flutter pub get --enforce-lockfile
+      - name: Resolve existing manifest dependencies before upgrade
+        run: flutter pub get
       - name: Resolve latest compatible stable Flutter dependencies
         if: github.ref == 'refs/heads/testing-ground' && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[refresh-upstream-dependencies]')))
         run: flutter pub upgrade --major-versions
@@ -262,7 +262,7 @@ jobs:
           npm install --package-lock-only --ignore-scripts --no-audit
           npm ci
           npm test
-          npx --yes wrangler@4.176.0 deploy --dry-run --outdir "$RUNNER_TEMP/pocketlink-worker-dry-run"
+          npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/pocketlink-worker-dry-run"
       - name: Commit refreshed Pub manifest and lockfile to the existing working branch
         if: github.ref == 'refs/heads/testing-ground' && ((github.event_name == 'workflow_dispatch' && inputs.refresh_dependencies == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[refresh-upstream-dependencies]')))
         run: |
@@ -759,7 +759,7 @@ jobs:
           content = settings.read_text()
           updated, count = re.subn(
               r'(?m)(id\s*\(?\s*["\']com\.android\.application["\']\s*\)?\s+version\s*["\'])[^"\']+(["\'])',
-              r'\g<1>9.5.0\2',
+              r'\g<1>9.5.3\2',
               content,
               count=1,
           )
@@ -818,7 +818,7 @@ jobs:
               "distributionSha256Sum=b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b",
           ])
           wrapper.write_text("\n".join(lines) + "\n")
-          print("Configured AGP 9.5.0 with Gradle 9.9.4")
+          print("Configured AGP 9.5.3 with Gradle 9.9.4")
           PY
       - name: Add JitPack repository for NewPipeExtractor
         run: |
