@@ -1205,16 +1205,6 @@ jobs:
             ~/Library/Android/sdk/emulator
             ~/Library/Android/sdk/system-images/android-30/google_apis/x86_64
           key: ${{ runner.os }}-android-instrumentation-api30-api37-ndk27.3.13750724-cmake3.22.1-emulator-googleapis-x86_64-v1
-      # Reuse a clean Android 11 Quick Boot snapshot so instrumentation does not cold-boot
-      # the emulator on every run. Bump this key when the AVD profile or SDK image changes.
-      - name: Cache Android 11 emulator AVD snapshot
-        id: android-avd-cache
-        uses: actions/cache@v6.1.0
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: ${{ runner.os }}-android-avd-api30-googleapis-x86_64-pixel2-v1
       - name: Install Android SDK, NDK and CMake for API 30 instrumentation
         shell: bash
         run: |
@@ -1232,23 +1222,6 @@ jobs:
             "platforms;android-30" "platforms;android-37.0" "build-tools;37.0.0" \
             "ndk;27.3.13750724" "cmake;3.22.1" "emulator" \
             "system-images;android-30;google_apis;x86_64"
-      # On a cache miss, boot once and let the emulator save its clean Quick Boot snapshot.
-      - name: Create Android 11 emulator boot snapshot
-        if: steps.android-avd-cache.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: google_apis
-          arch: x86_64
-          profile: pixel_2
-          cores: 2
-          ram-size: 3072M
-          heap-size: 512M
-          emulator-boot-timeout: 900
-          force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          disable-animations: true
-          script: echo "Android 11 Quick Boot snapshot created."
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-linux-android
@@ -1550,8 +1523,10 @@ jobs:
           ram-size: 3072M
           heap-size: 512M
           emulator-boot-timeout: 900
-          force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # Do not restore or load stale Quick Boot AVD snapshots on hosted macOS.
+          # A clean AVD avoids the intermittent "adb: device offline" boot failure.
+          force-avd-creation: true
+          emulator-options: -no-snapshot -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           working-directory: clients/flutter
           script: bash tool/ci/android_emulator_preflight.sh
