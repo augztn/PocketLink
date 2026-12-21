@@ -220,7 +220,7 @@ jobs:
         run: python3 .github/scripts/check-license-policy.py
 
   refresh-pub-dependencies:
-    name: Refresh and validate Flutter dependencies
+    name: Refresh and validate upstream dependencies
     needs: changes
     if: needs.changes.outputs.flutter == 'true' && github.ref == 'refs/heads/testing-ground' && ((github.event_name == 'workflow_dispatch' && inputs.refresh_dependencies == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[refresh-upstream-dependencies]')))
     runs-on: ubuntu-26.04
@@ -249,6 +249,20 @@ jobs:
         run: |
           flutter analyze --no-fatal-infos
           flutter test
+      - name: Resolve and validate latest compatible Rust dependencies
+        working-directory: clients/flutter/packages/pac_engine/rust
+        run: |
+          cargo update
+          cargo fmt -- --check
+          cargo check --all-targets
+          cargo clippy --all-targets -- -D warnings
+      - name: Resolve and validate Cloudflare Worker dependencies
+        working-directory: cloudflare/worker
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit
+          npm ci
+          npm test
+          npx --yes wrangler@4.176.0 deploy --dry-run --outdir "$RUNNER_TEMP/pocketlink-worker-dry-run"
       - name: Commit refreshed Pub manifest and lockfile to the existing working branch
         if: github.ref == 'refs/heads/testing-ground' && github.event_name == 'workflow_dispatch'
         run: |
@@ -258,7 +272,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pubspec.yaml pubspec.lock
+          git add pubspec.yaml pubspec.lock packages/pac_engine/rust/Cargo.lock ../../cloudflare/worker/package-lock.json
           git commit -m "chore(deps): refresh upstream dependencies"
           git push origin HEAD:testing-ground
 
