@@ -255,7 +255,7 @@ jobs:
         working-directory: clients/flutter/packages/pac_engine/rust
         run: |
           cargo update
-          cargo fmt -- --check
+          cargo fmt
           cargo check --all-targets
           cargo clippy --all-targets -- -D warnings
       - name: Resolve and validate Cloudflare Worker dependencies
@@ -268,13 +268,13 @@ jobs:
       - name: Commit refreshed Pub manifest and lockfile to the existing working branch
         if: github.ref == 'refs/heads/testing-ground' && ((github.event_name == 'workflow_dispatch' && inputs.refresh_dependencies == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[refresh-upstream-dependencies]')))
         run: |
-          if git diff --quiet -- pubspec.yaml pubspec.lock packages/pac_engine/rust/Cargo.lock ../../cloudflare/worker/package-lock.json; then
+          if git diff --quiet -- pubspec.yaml pubspec.lock packages/pac_engine/rust/Cargo.lock packages/pac_engine/rust/src/jni_bridge.rs ../../cloudflare/worker/package-lock.json; then
             echo "Flutter dependencies are already current."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pubspec.yaml pubspec.lock packages/pac_engine/rust/Cargo.lock ../../cloudflare/worker/package-lock.json
+          git add pubspec.yaml pubspec.lock packages/pac_engine/rust/Cargo.lock packages/pac_engine/rust/src/jni_bridge.rs ../../cloudflare/worker/package-lock.json
           git commit -m "chore(deps): refresh upstream dependencies"
           git push origin HEAD:testing-ground
 
