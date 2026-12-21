@@ -222,7 +222,7 @@ jobs:
   refresh-pub-dependencies:
     name: Refresh and validate upstream dependencies
     needs: changes
-    if: needs.changes.outputs.flutter == 'true' && github.ref == 'refs/heads/testing-ground' && ((github.event_name == 'workflow_dispatch' && inputs.refresh_dependencies == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[refresh-upstream-dependencies]')))
+    if: (needs.changes.outputs.flutter == 'true' || needs.changes.outputs.pac == 'true' || needs.changes.outputs.worker == 'true') && github.ref == 'refs/heads/testing-ground' && ((github.event_name == 'workflow_dispatch' && inputs.refresh_dependencies == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[refresh-upstream-dependencies]')))
     runs-on: ubuntu-26.04
     timeout-minutes: 35
     permissions:
