@@ -554,6 +554,55 @@ internal class MediaIndexDatabase(context: Context) :
         writableDatabase.delete("media", "volume=? AND scan_id<>?", arrayOf(volume, scanId))
     }
 
+    /**
+     * Commits catalog pruning after a complete, healthy scan. Catalog cleanup and
+     * unresolved identity-map pruning share one transaction so a failed cleanup
+     * cannot leave catalog rows and identity records out of sync.
+     *
+     * Provider-verified identities are retained even when absent from the current
+     * catalog; only unverified legacy keys with no remaining catalog reference
+     * are eligible for removal.
+     */
+    @Synchronized fun finishSuccessfulScan(
+        volume: String,
+        scanId: String,
+        excludedPaths: Collection<String>
+    ) {
+        val exclusions = excludedPaths.distinct().filter { it.isNotBlank() }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            exclusions.forEach { path ->
+                val selection = "volume=? AND (path=? OR substr(path,1,length(?) + 1)=? || '/')"
+                val args = arrayOf(volume, path, path, path)
+                db.delete("files", selection, args)
+                db.delete("media", selection, args)
+            }
+            db.delete("files", "volume=? AND scan_id<>?", arrayOf(volume, scanId))
+            db.delete("media", "volume=? AND scan_id<>?", arrayOf(volume, scanId))
+            db.execSQL(
+                """
+                DELETE FROM document_identity_map
+                WHERE volume=? AND identity_state='legacy_unresolved'
+                  AND NOT EXISTS (
+                    SELECT 1 FROM files
+                    WHERE files.volume=document_identity_map.volume
+                      AND files.resource_key=document_identity_map.resource_key
+                  )
+                  AND NOT EXISTS (
+                    SELECT 1 FROM media
+                    WHERE media.volume=document_identity_map.volume
+                      AND media.resource_key=document_identity_map.resource_key
+                  )
+                """.trimIndent(),
+                arrayOf(volume)
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     /** Removes only catalog rows beneath excluded paths; original storage is never touched. */
     @Synchronized fun removeExcludedSubtrees(volume: String, paths: Collection<String>) {
         val exclusions = paths.distinct().filter { it.isNotBlank() }

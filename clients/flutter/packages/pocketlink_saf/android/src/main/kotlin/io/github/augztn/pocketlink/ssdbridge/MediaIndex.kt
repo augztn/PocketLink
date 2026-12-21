@@ -944,11 +944,7 @@ internal class MediaIndexScanner(
             ensureScanActive()
             ensureVolumeConnected(volume)
             if (complete && filesHealthy && mediaHealthy && !deferredDirectories) {
-                database.removeExcludedSubtrees(volume, excluded)
-                database.finishFilesSource(volume, scanId)
-                ensureScanActive()
-                ensureVolumeConnected(volume)
-                database.finishMediaSource(volume, scanId)
+                database.finishSuccessfulScan(volume, scanId, excluded)
             }
             if (!deferredDirectories) database.clearScanCheckpoint(volume)
         }

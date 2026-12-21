@@ -488,4 +488,128 @@ class MediaIndexDatabaseTest {
         }
     }
 
+    @Test
+    fun successfulScanCleanupPrunesOnlyOrphanedUnresolvedIdentities() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("pocketlink_index.db")
+        val database = MediaIndexDatabase(context)
+        try {
+            val entries = listOf(
+                IndexedFile("internal", "Music/keep.mp3", "keep.mp3", "file", 100L, 1L, "audio/mpeg", "music"),
+                IndexedFile("internal", "Music/stale.mp3", "stale.mp3", "file", 200L, 2L, "audio/mpeg", "music"),
+                IndexedFile("internal", "Music/Private/secret.mp3", "secret.mp3", "file", 300L, 3L, "audio/mpeg", "music"),
+                IndexedFile("internal", "Music/Privateer/sibling.mp3", "sibling.mp3", "file", 400L, 4L, "audio/mpeg", "music")
+            )
+            database.upsertFiles(entries, "scan-current")
+            database.upsertMedia(entries, "scan-current")
+            database.markFilesSeen("internal", listOf("Music/stale.mp3"), "scan-old")
+            database.markMediaSeen("internal", listOf("Music/stale.mp3"), "scan-old")
+        } finally {
+            database.close()
+        }
+
+        val raw = context.openOrCreateDatabase("pocketlink_index.db", Context.MODE_PRIVATE, null)
+        try {
+            val now = System.currentTimeMillis()
+            raw.execSQL(
+                """INSERT INTO document_identity_map(
+                    volume,resource_key,relative_path,identity_state,first_seen_at,last_seen_at
+                ) VALUES(?,?,?,?,?,?)""",
+                arrayOf<Any?>("internal", "orphan-unresolved", "Music/gone.mp3", "legacy_unresolved", now, now)
+            )
+            raw.execSQL(
+                """INSERT INTO document_identity_map(
+                    volume,resource_key,provider_authority,provider_document_id,
+                    relative_path,identity_state,first_seen_at,last_seen_at
+                ) VALUES(?,?,?,?,?,?,?,?)""",
+                arrayOf<Any?>("internal", "verified-orphan", "com.example.provider",
+                    "document-123", "Music/moved.mp3", "provider_verified", now, now)
+            )
+        } finally {
+            raw.close()
+        }
+
+        val cleanup = MediaIndexDatabase(context)
+        try {
+            cleanup.finishSuccessfulScan("internal", "scan-current", listOf("Music/Private"))
+            assertEquals(2, cleanup.counts()["files"])
+            assertEquals(2, cleanup.counts()["media"])
+            assertTrue(cleanup.searchFiles("stale.mp3", 10, 0).isEmpty())
+        } finally {
+            cleanup.close()
+        }
+
+        val verify = context.openOrCreateDatabase("pocketlink_index.db", Context.MODE_PRIVATE, null)
+        try {
+            val identities = mutableMapOf<String, String>()
+            verify.rawQuery(
+                "SELECT resource_key,identity_state FROM document_identity_map WHERE volume='internal'",
+                null
+            ).use { cursor ->
+                while (cursor.moveToNext()) identities[cursor.getString(0)] = cursor.getString(1)
+            }
+            assertTrue("orphan-unresolved" !in identities)
+            assertEquals("provider_verified", identities["verified-orphan"])
+            assertTrue(identities.values.all { it == "legacy_unresolved" || it == "provider_verified" })
+            assertEquals(3, identities.size)
+        } finally {
+            verify.close()
+            context.deleteDatabase("pocketlink_index.db")
+        }
+    }
+
+    @Test
+    fun successfulScanCleanupRollsBackCatalogPruningWhenIdentityCleanupFails() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("pocketlink_index.db")
+        val database = MediaIndexDatabase(context)
+        try {
+            val entry = IndexedFile(
+                "internal", "Music/keep.mp3", "keep.mp3", "file",
+                100L, 1L, "audio/mpeg", "music"
+            )
+            database.upsertFiles(listOf(entry), "scan-current")
+            database.upsertMedia(listOf(entry), "scan-current")
+        } finally {
+            database.close()
+        }
+
+        val raw = context.openOrCreateDatabase("pocketlink_index.db", Context.MODE_PRIVATE, null)
+        try {
+            raw.execSQL(
+                """CREATE TRIGGER reject_identity_prune
+                    BEFORE DELETE ON document_identity_map
+                    BEGIN SELECT RAISE(ABORT, 'injected identity cleanup failure'); END"""
+            )
+        } finally {
+            raw.close()
+        }
+
+        val cleanup = MediaIndexDatabase(context)
+        try {
+            var failed = false
+            try {
+                cleanup.finishSuccessfulScan("internal", "different-scan", emptyList())
+            } catch (_: android.database.sqlite.SQLiteException) {
+                failed = true
+            }
+            assertTrue("Injected identity cleanup failure should abort the transaction", failed)
+            assertEquals(1, cleanup.counts()["files"])
+            assertEquals(1, cleanup.counts()["media"])
+        } finally {
+            cleanup.close()
+        }
+
+        val verify = context.openOrCreateDatabase("pocketlink_index.db", Context.MODE_PRIVATE, null)
+        try {
+            assertEquals(1, verify.rawQuery(
+                "SELECT COUNT(*) FROM document_identity_map WHERE volume='internal'",
+                null
+            ).use { cursor -> cursor.moveToFirst(); cursor.getInt(0) })
+        } finally {
+            verify.close()
+            context.deleteDatabase("pocketlink_index.db")
+        }
+    }
+
 }
