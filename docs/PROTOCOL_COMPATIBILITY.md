@@ -15,6 +15,12 @@ This document describes the protocols the Android Host actually exposes. It dist
 
 The HTTP API on port 8000 is not an SMB share. WebDAV and DLNA do not provide file mutation. Do not configure a client as SMB merely because PocketLink exposes files over HTTP.
 
+### Why SMB is still not shipped
+
+A candidate Android server, [anSMBserver](https://github.com/mycccc/anSMBserver), was evaluated as a possible integration source. Its published 1.0 verification record is not sufficient for PocketLink: it negotiates only up to SMB 3.0, uses the non-standard unprivileged port 4450, and explicitly records that outward file-data reads were **not verified** because a macOS client receives `STATUS_NOT_SUPPORTED` for `FileAllInformation` and disconnects before issuing a read. The same release verifies write operations and has no read-only share mode. See the candidate's [release verification](https://github.com/mycccc/anSMBserver/blob/main/docs/release-and-verification.md), [known limitations](https://github.com/mycccc/anSMBserver/blob/main/docs/limitations.md), and [architecture](https://github.com/mycccc/anSMBserver/blob/main/docs/architecture.md).
+
+That candidate therefore cannot be embedded as-is: it does not meet the expected read-only media/file-serving contract, its read path is not verified, its dialect ceiling is SMB 3.0 rather than SMB 3.1.1, and its .NET-for-Android service/storage architecture is separate from PocketLink's Kotlin SAF host. Adopting it would also add a second Android service lifecycle and a separate .NET 10 / Android build toolchain. The project will keep SMB marked **not implemented** until a server implementation can be integrated against PocketLink's granted SAF documents, enforce read-only access at the protocol layer, and pass real Windows, macOS, and Linux client read tests. Port 4450 alone is not considered sufficient compatibility evidence.
+
 ## WebDAV client setup
 
 1. On the Android Host, start PocketLink Host and grant access to the storage you intend to share.
