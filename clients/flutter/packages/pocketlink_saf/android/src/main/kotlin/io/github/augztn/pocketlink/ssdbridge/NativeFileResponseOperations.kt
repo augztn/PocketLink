@@ -89,7 +89,19 @@ internal class NativeFileResponseOperations(
     ): NanoHTTPD.Response {
         val root = externalStorage.root(volume) ?: return notFound("Storage permission not granted")
         val item = externalStorage.resolveDocument(root, relative) ?: return notFound("File not found")
-        if (!item.isFile) return bad("Not a file")
+        return serveExternalDocument(item, session)
+    }
+
+    /**
+     * Streams an already-resolved SAF document. Callers that have performed
+     * identity/permission checks must pass the same handle through to avoid
+     * resolving a path a second time and accidentally selecting another item.
+     */
+    fun serveExternalDocument(
+        item: androidx.documentfile.provider.DocumentFile,
+        session: NanoHTTPD.IHTTPSession
+    ): NanoHTTPD.Response {
+        if (!item.isFile || !item.canRead()) return notFound("File not found")
         val length = item.length()
         val mime = item.type?.takeIf { it.isNotBlank() } ?: mimeFor(item.name.orEmpty())
         val range = session.headers["range"]
@@ -151,22 +163,6 @@ internal class NativeFileResponseOperations(
         return response
     }
 
-    private fun headResponse(
-        status: NanoHTTPD.Response.Status,
-        mime: String,
-        contentLength: Long
-    ): NanoHTTPD.Response =
-        NanoHTTPD.newFixedLengthResponse(
-            status,
-            mime,
-            java.io.ByteArrayInputStream(byteArrayOf()),
-            contentLength
-        ).apply { setRequestMethod(NanoHTTPD.Method.HEAD) }
-
-    /**
-     * Prefer a seekable descriptor for SAF range requests. Some providers expose
-     * non-seekable pipes, so retain a streaming skip fallback for compatibility.
-     */
     private fun openExternalRangeStream(uri: Uri, offset: Long): BufferedInputStream? {
         val descriptor = try {
             context.contentResolver.openFileDescriptor(uri, "r")
