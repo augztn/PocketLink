@@ -73,7 +73,7 @@ internal class ExternalStorageAccess(
         if (relative.isBlank()) return current
         for (part in relative.split('/')) {
             if (!isValidName(part)) return null
-            current = current.findFile(part) ?: return null
+            current = uniqueNamedChild(current.listFiles().toList(), part) { it.name } ?: return null
         }
         return current
     }
@@ -109,6 +109,17 @@ internal class ExternalStorageAccess(
             null
         }
     }
+}
+
+/** Resolve a display-name path only when every segment is unambiguous in its parent. */
+internal fun <T> uniqueNamedChild(children: List<T>, name: String, nameOf: (T) -> String?): T? {
+    var match: T? = null
+    for (child in children) {
+        if (nameOf(child) != name) continue
+        if (match != null) return null
+        match = child
+    }
+    return match
 }
 
 /** Filesystem discovery is only a bootstrap path when no SAF tree was selected. */
