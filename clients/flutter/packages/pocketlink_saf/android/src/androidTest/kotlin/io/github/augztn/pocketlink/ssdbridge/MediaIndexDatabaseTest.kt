@@ -51,6 +51,38 @@ class MediaIndexDatabaseTest {
                     4096L, 200L, "audio/mpeg", "old-scan", "Title", "Artist", "Album",
                     12000L, 1, null, null, null, null)
             )
+            legacy.execSQL("""
+                CREATE TABLE scan_checkpoints (
+                    volume TEXT PRIMARY KEY NOT NULL,
+                    root_id TEXT NOT NULL,
+                    scan_id TEXT NOT NULL,
+                    state TEXT NOT NULL
+                )
+            """.trimIndent())
+            legacy.execSQL("""
+                CREATE TABLE scan_pending (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    volume TEXT NOT NULL, scan_id TEXT NOT NULL, path TEXT NOT NULL
+                )
+            """.trimIndent())
+            legacy.execSQL("""
+                CREATE TABLE scan_visited (
+                    volume TEXT NOT NULL, scan_id TEXT NOT NULL, identity TEXT NOT NULL,
+                    PRIMARY KEY(volume, scan_id, identity)
+                )
+            """.trimIndent())
+            legacy.execSQL(
+                "INSERT INTO scan_checkpoints VALUES(?,?,?,?)",
+                arrayOf<Any?>("sdcard", "old-root", "old-scan", "{}")
+            )
+            legacy.execSQL(
+                "INSERT INTO scan_pending(volume,scan_id,path) VALUES(?,?,?)",
+                arrayOf<Any?>("sdcard", "old-scan", "Music")
+            )
+            legacy.execSQL(
+                "INSERT INTO scan_visited VALUES(?,?,?)",
+                arrayOf<Any?>("sdcard", "old-scan", "old-document")
+            )
             legacy.execSQL("PRAGMA user_version=5")
         } finally {
             legacy.close()
