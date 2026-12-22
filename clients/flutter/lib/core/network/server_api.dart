@@ -7,7 +7,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import 'server_api_models.dart';
-import '../../features/hosting/hosted_application.dart';
+import 'hosting_api_models.dart';
 
 import '../logging/app_logger.dart';
 
