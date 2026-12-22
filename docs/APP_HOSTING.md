@@ -348,3 +348,12 @@ Implemented foundation on `testing-ground`:
 Not implemented yet: source acquisition, runtime pack installation, build execution, process lifecycle, deployment/release history, static artifact serving, application gateway, domains, HTTPS, environment secret storage, metrics, backups, workers, templates and Linux backend. The dashboard explicitly labels these as unavailable. A runtime identifier accepted on draft creation is metadata only and does not mean that runtime is installed or executable.
 
 The foundation has not been declared production-ready until native and Flutter CI checks pass. Keep the capability manifest truthful throughout delivery.
+
+
+## 16. Implemented foundation: static-site archive safety
+
+The first static-site deployment primitive is implemented in `StaticSiteArchiveInstaller`. It accepts only an archive already staged in app-private storage, extracts into a fresh per-release staging directory, verifies a root `index.html`, and atomically promotes the completed tree into an immutable release directory. It does not execute imported files or expose them through HTTP.
+
+Current enforced limits are 32 MiB compressed archive, 128 MiB expanded content, 32 MiB per file, 2,000 entries, 240 path characters, and a maximum 100:1 declared compression ratio. It rejects absolute paths, traversal segments, backslashes, NULs, drive-qualified paths, duplicate entries, file/directory path conflicts, invalid identifiers, missing root index files, and attempts to overwrite an existing release. Extraction is streamed with a fixed 32 KiB buffer and failed staging directories are removed.
+
+This is a tested storage primitive, not yet a user-facing deployment workflow. The authenticated ZIP upload endpoint, deployment/release persistence, static gateway, Flutter deployment controls, and rollback orchestration remain pending. Until those pieces land, the capability must not be advertised as deployable static hosting.
