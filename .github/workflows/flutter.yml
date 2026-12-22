@@ -1625,17 +1625,17 @@ jobs:
 
           tracked = subprocess.check_output(
               ["git", "ls-files", "-z", "--", "clients/flutter", ".github/workflows/flutter.yml"]
-          ).decode().split("\\0")
+          ).decode().split("\0")
           digest = hashlib.sha256()
           selected = sorted(path for path in tracked if path)
           for name in selected:
               digest.update(name.encode("utf-8"))
-              digest.update(b"\\0")
+              digest.update(b"\0")
               digest.update(Path(name).read_bytes())
-              digest.update(b"\\0")
+              digest.update(b"\0")
           value = digest.hexdigest()
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-              output.write(f"hash={value}\\n")
+              output.write(f"hash={value}\n")
           print(f"Android instrumentation cache identity: {value} ({len(selected)} tracked inputs)")
           PY
       - name: Cache Android 11 instrumentation Gradle intermediates
