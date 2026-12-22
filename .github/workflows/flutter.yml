@@ -617,6 +617,8 @@ jobs:
       - name: Cache Gradle dependencies
         uses: gradle/actions/setup-gradle@v6.5.0
         with:
+          # Configuration-cache entries require a stable encryption key across runners.
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           # Allow trusted branch runs to save their own cache; PR runs stay read-only.
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - uses: subosito/flutter-action@v2.24.0
@@ -984,17 +986,26 @@ jobs:
               if not line.strip().startswith("android.builtInKotlin=")
           ]
           lines.append("android.builtInKotlin=true")
-          for setting in (
+          settings = [
               "org.gradle.parallel=true",
               "org.gradle.caching=true",
-              "org.gradle.configuration-cache=true",
-              "org.gradle.configuration-cache.problems=warn",
-          ):
+          ]
+          if os.environ.get("GRADLE_ENCRYPTION_KEY"):
+              settings.extend((
+                  "org.gradle.configuration-cache=true",
+                  "org.gradle.configuration-cache.problems=warn",
+              ))
+          else:
+              print("GRADLE_ENCRYPTION_KEY is not configured; skipping cross-run configuration cache")
+          for setting in settings:
               key = setting.split("=", 1)[0] + "="
               lines = [line for line in lines if not line.strip().startswith(key)]
               lines.append(setting)
+          if not os.environ.get("GRADLE_ENCRYPTION_KEY"):
+              lines = [line for line in lines if not line.strip().startswith("org.gradle.configuration-cache=")]
+              lines = [line for line in lines if not line.strip().startswith("org.gradle.configuration-cache.problems=")]
           properties.write_text("\n".join(lines) + "\n")
-          print("Enabled AGP built-in Kotlin, parallel execution, Gradle build cache, and guarded configuration cache")
+          print("Enabled AGP built-in Kotlin, parallel execution, and Gradle build cache")
           PY
       - run: flutter pub get --enforce-lockfile
       - name: Install Go for the Android cloudflared runtime
@@ -1245,6 +1256,8 @@ jobs:
           java-version: "25"
       - uses: gradle/actions/setup-gradle@v6.5.0
         with:
+          # Configuration-cache entries require a stable encryption key across runners.
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           # Persist Gradle cache only from trusted pushes to the designated working branch.
           cache-read-only: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/testing-ground' }}
       - uses: subosito/flutter-action@v2.24.0
@@ -1605,10 +1618,17 @@ jobs:
               if not line.strip().startswith("android.builtInKotlin=")
           ]
           lines.append("android.builtInKotlin=true")
-          for setting in ("org.gradle.parallel=true", "org.gradle.caching=true", "org.gradle.configuration-cache=true"):
+          settings = ["org.gradle.parallel=true", "org.gradle.caching=true"]
+          if os.environ.get("GRADLE_ENCRYPTION_KEY"):
+              settings.append("org.gradle.configuration-cache=true")
+          else:
+              print("GRADLE_ENCRYPTION_KEY is not configured; skipping cross-run configuration cache")
+          for setting in settings:
               key = setting.split("=", 1)[0] + "="
               lines = [line for line in lines if not line.strip().startswith(key)]
               lines.append(setting)
+          if not os.environ.get("GRADLE_ENCRYPTION_KEY"):
+              lines = [line for line in lines if not line.strip().startswith("org.gradle.configuration-cache=")]
           properties.write_text("\n".join(lines) + "\n")
           print("Enabled parallel Gradle project execution and build caching for instrumentation")
           PY
@@ -1630,21 +1650,6 @@ jobs:
           CMAKE_CACHE_HIT: ${{ steps.android-instrumentation-cmake-cache.outputs.cache-hit }}
         run: |
           echo "Android 11 native CMake intermediates cache: ${CMAKE_CACHE_HIT:-miss}"
-      # Gradle stores configuration-cache entries in the project-local .gradle
-      # directory, outside Gradle User Home. Persist only an exact toolchain and
-      # project-input match; Gradle still validates inputs before reusing entries.
-      - name: Cache Android 11 Gradle configuration
-        id: android-instrumentation-config-cache
-        uses: actions/cache@v6.1.0
-        with:
-          path: clients/flutter/android/.gradle/configuration-cache
-          key: ${{ runner.os }}-android11-gradle-config-agp9.5.3-gradle9.9.4-flutter3.50.3-v2-${{ hashFiles('clients/flutter/pubspec.lock', 'clients/flutter/packages/pocketlink_saf/android/build.gradle', 'clients/flutter/packages/pocketlink_saf/android/src/main/**') }}
-      - name: Report Android 11 Gradle configuration cache status
-        if: always()
-        env:
-          CONFIG_CACHE_HIT: ${{ steps.android-instrumentation-config-cache.outputs.cache-hit }}
-        run: |
-          echo "Android 11 Gradle configuration cache: ${CONFIG_CACHE_HIT:-miss}"
       - name: Enable KVM for hardware-accelerated Android emulator
         run: |
           set -euo pipefail
