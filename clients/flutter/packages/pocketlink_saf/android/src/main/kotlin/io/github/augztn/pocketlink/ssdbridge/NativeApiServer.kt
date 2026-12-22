@@ -1101,7 +1101,9 @@ internal class NativeApiServer(
                 }
                 return json(job).apply { addHeader("Cache-Control", "no-store") }
             }
-            hostingApiRoutes.serve(session)?.let { return it }
+            if (session.uri.startsWith("/api/hosting/")) {
+                hostingApiRoutes.serve(session)?.let { return it }
+            }
             serverDownloadRoutes.serve(session)?.let { return it }
             if (session.uri.startsWith("/api/discover/")) {
                 return serveDiscover(session, query)
