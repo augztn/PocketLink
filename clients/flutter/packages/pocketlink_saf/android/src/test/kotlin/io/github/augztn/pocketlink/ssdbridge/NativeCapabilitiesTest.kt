@@ -28,6 +28,7 @@ class NativeCapabilitiesTest {
                 "ai.models",
                 "mcp.gateway",
                 "discover.music",
+                "hosting.apps",
                 "system.telemetry",
                 "diagnostics.browser"
             ),
