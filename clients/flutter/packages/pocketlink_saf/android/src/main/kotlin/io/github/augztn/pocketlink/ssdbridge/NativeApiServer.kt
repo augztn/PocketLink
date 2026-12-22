@@ -182,6 +182,17 @@ internal class NativeApiServer(
             notFound = ::notFound
         )
     }
+    private val hostingRegistryDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        HostingRegistry(context)
+    }
+    private val hostingRegistry by hostingRegistryDelegate
+    private val hostingApiRoutes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        HostingApiRoutes(
+            registry = hostingRegistry,
+            parseJsonBody = { session -> requestBodyParser.jsonBody(session, 64L * 1024L) },
+            jsonResponse = { value -> json(value) }
+        )
+    }
     private val mcpApprovalCoordinator by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         McpApprovalCoordinator()
     }
@@ -722,6 +733,10 @@ internal class NativeApiServer(
         if (serverDownloadsDelegate.isInitialized()) serverDownloads.close()
     }
 
+    fun closeHostingRegistry() {
+        if (hostingRegistryDelegate.isInitialized()) hostingRegistry.close()
+    }
+
     fun closeMediaIndex() {
         if (mediaIndexDelegate.isInitialized()) mediaIndex.close()
     }
@@ -1086,6 +1101,7 @@ internal class NativeApiServer(
                 }
                 return json(job).apply { addHeader("Cache-Control", "no-store") }
             }
+            hostingApiRoutes.serve(session)?.let { return it }
             serverDownloadRoutes.serve(session)?.let { return it }
             if (session.uri.startsWith("/api/discover/")) {
                 return serveDiscover(session, query)
