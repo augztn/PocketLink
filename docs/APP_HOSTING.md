@@ -337,4 +337,14 @@ A milestone is complete only when its tests pass, its API contract and capabilit
 
 ## 16. Current implementation status
 
-This specification is the approved target. It does not claim that application hosting, runtime packs, deployment APIs, gateway routing, or any runtime is already implemented. Keep the capability manifest truthful throughout delivery.
+Implemented foundation on `testing-ground`:
+
+- Native runtime/source/state models and bounded environment/resource validation.
+- Persistent application metadata registry in a dedicated app-private SQLite database.
+- Authenticated list/create/detail/delete API for application drafts.
+- Capability-manifest entry that explicitly limits the advertised feature to registry operations.
+- Flutter Application Hosting screen for creating, listing and deleting draft records.
+
+Not implemented yet: source acquisition, runtime pack installation, build execution, process lifecycle, deployment/release history, static artifact serving, application gateway, domains, HTTPS, environment secret storage, metrics, backups, workers, templates and Linux backend. The dashboard explicitly labels these as unavailable. A runtime identifier accepted on draft creation is metadata only and does not mean that runtime is installed or executable.
+
+The foundation has not been declared production-ready until native and Flutter CI checks pass. Keep the capability manifest truthful throughout delivery.

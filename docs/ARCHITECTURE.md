@@ -232,3 +232,15 @@ Successful audio-only stream URLs are cached in memory by video ID, normalized q
 - SMB3 remains a separate protocol/runtime integration and must not be represented as available until its server process, lifecycle, authentication, resource limits, and client interoperability tests are present.
 
 - Optional pre-transcoding uses AndroidX Media3 Transformer with device codecs. It writes bounded H.264/AAC MP4 cache files in app-private storage and is disabled by default. It is an asynchronous conversion job, not a real-time streaming transcoder; DLNA currently advertises original media resources only.
+
+## 11. Application Hosting ownership
+
+Application Hosting is a separate native-host feature under the `pocketlink_saf` plugin. Its current foundation consists of:
+
+- `HostingModels.kt`: runtime/source identifiers, lifecycle transitions, bounded resource policy and environment-key/value validation.
+- `HostingRegistry.kt`: dedicated `pocketlink_hosting.db` SQLite registry for app metadata; it does not share the media index database.
+- `HostingApiRoutes.kt`: narrow authenticated registry endpoints, dispatched by `NativeApiServer.kt` only for `/api/hosting/` requests.
+- `BridgeService.kt`: closes the hosting registry with the native API server lifecycle.
+- Flutter `features/hosting/`: draft registry screen, using the existing authenticated `ServerApi` transport.
+
+The current API only creates, lists, reads and deletes draft metadata. It does not execute application code or expose application ingress. Runtime packs, source acquisition, build execution, process management, deployment releases and gateway routing must be added behind separate tested boundaries. See [Application Hosting specification](APP_HOSTING.md).
