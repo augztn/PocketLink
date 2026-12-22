@@ -640,9 +640,10 @@ jobs:
             ~/.android/sdk/cmdline-tools
             ~/.android/sdk/licenses
             ~/.android/sdk/platform-tools
+            ~/.android/sdk/platforms/android-36
             ~/.android/sdk/platforms/android-37.0
             ~/.android/sdk/build-tools/37.0.0
-          key: ${{ runner.os }}-android-apk-sdk-api37-buildtools37-cmdline22-v1
+          key: ${{ runner.os }}-android-apk-sdk-api36-api37-buildtools37-cmdline22-v2
       - name: Set up Android SDK command-line tools
         uses: android-actions/setup-android@v4
         with:
@@ -679,7 +680,7 @@ jobs:
             mkdir -p "$SDK_ROOT/ndk"
             cp -R "$NDK_CACHE" "$SDK_ROOT/ndk/"
           fi
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.3.13750724"
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 "platforms;android-36" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.3.13750724"
           if [ ! -f "$NDK_CACHE/source.properties" ]; then
             mkdir -p "$(dirname "$NDK_CACHE")"
             cp -R "$NDK_HOME" "$NDK_CACHE"
