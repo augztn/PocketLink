@@ -963,14 +963,14 @@ jobs:
               raise SystemExit("Could not set Android minSdk to API 30")
           updated, ndk_count = re.subn(
               r"(?m)^(\s*)ndkVersion\s*(?:=\s*)?flutter\.ndkVersion",
-              r'\g<1>ndkVersion = "27.3.13750724"' if gradle.suffix == ".kts" else r'\g<1>ndkVersion "27.3.13750724"',
+              r'\g<1>ndkVersion = "28.2.13676358"' if gradle.suffix == ".kts" else r'\g<1>ndkVersion "28.2.13676358"',
               updated,
               count=1,
           )
           if ndk_count != 1:
-              raise SystemExit("Could not set Android NDK to 27.3.13750724")
+              raise SystemExit("Could not set Android Gradle NDK to 28.2.13676358")
           gradle.write_text(updated)
-          print(f"Configured {gradle} for compileSdk 37 and minSdk 30 (Android 11+)")
+          print(f"Configured {gradle} for compileSdk 37, minSdk 30 (Android 11+), and Gradle NDK 28.2.13676358; PAC Rust remains on its separately pinned NDK 27.3 toolchain")
           PY
           python3 - <<'PY'
           from pathlib import Path
