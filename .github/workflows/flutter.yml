@@ -249,8 +249,8 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Test refreshed dependency versions before committing
         run: |
-          flutter analyze --no-fatal-infos
-          flutter test
+          flutter analyze --no-pub --no-fatal-infos
+          flutter test --no-pub
       - name: Resolve and validate latest compatible Rust dependencies
         working-directory: clients/flutter/packages/pac_engine/rust
         run: |
@@ -485,7 +485,7 @@ jobs:
             exit 0
           fi
           dart format --output=none --set-exit-if-changed "${dart_files[@]}"
-      - run: flutter analyze --no-fatal-infos
+      - run: flutter analyze --no-pub --no-fatal-infos
 
   test:
     needs: [changes, refresh-pub-dependencies]
@@ -510,7 +510,7 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - name: Run Flutter unit and widget test shard
-        run: flutter test --total-shards=3 --shard-index=${{ matrix.shard }} --reporter=expanded
+        run: flutter test --no-pub --total-shards=3 --shard-index=${{ matrix.shard }} --reporter=expanded
 
   linux-appimage:
     needs: [changes, refresh-pub-dependencies]
@@ -541,7 +541,9 @@ jobs:
         run: |
           set -euo pipefail
           log_file="$RUNNER_TEMP/pocketlink-linux-build.log"
-          if flutter build linux --release -v >"$log_file" 2>&1; then
+          build_started=$SECONDS
+          if flutter build linux --release --no-pub -v >"$log_file" 2>&1; then
+            echo "::notice::Linux release build completed in $((SECONDS - build_started))s"
             tail -n 40 "$log_file"
           else
             echo "::group::Linux build failure diagnostics"
@@ -689,6 +691,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - name: Record Rust compiler version for cache identity
+        id: rust-toolchain-version
+        run: echo "version=$(rustc --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
       - name: Cache Rust build and cargo-ndk
         id: android-rust-cache
         uses: actions/cache@v6.1.0
@@ -698,8 +703,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-rust-cargo-ndk-4.1.2-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
+          key: ${{ runner.os }}-pac-rust-cargo-ndk-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
           restore-keys: |
+            ${{ runner.os }}-pac-rust-cargo-ndk-4.1.2-ndk27.3.13750724-
             ${{ runner.os }}-pac-rust-cargo-ndk-4.1.2-
       - name: Install cargo-ndk 4.1.2 if missing
         run: |
@@ -732,7 +738,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-rust-cargo-ndk-4.1.2-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
+          key: ${{ runner.os }}-pac-rust-cargo-ndk-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
       - name: Validate embedded Web UI JavaScript syntax
         run: |
           python3 - <<'PY'
@@ -977,12 +983,17 @@ jobs:
               if not line.strip().startswith("android.builtInKotlin=")
           ]
           lines.append("android.builtInKotlin=true")
-          for setting in ("org.gradle.parallel=true", "org.gradle.caching=true"):
+          for setting in (
+              "org.gradle.parallel=true",
+              "org.gradle.caching=true",
+              "org.gradle.configuration-cache=true",
+              "org.gradle.configuration-cache.problems=warn",
+          ):
               key = setting.split("=", 1)[0] + "="
               lines = [line for line in lines if not line.strip().startswith(key)]
               lines.append(setting)
           properties.write_text("\n".join(lines) + "\n")
-          print("Enabled AGP built-in Kotlin, parallel Gradle execution, and the Gradle build cache")
+          print("Enabled AGP built-in Kotlin, parallel execution, Gradle build cache, and guarded configuration cache")
           PY
       - run: flutter pub get --enforce-lockfile
       - name: Install Go for the Android cloudflared runtime
@@ -1141,7 +1152,7 @@ jobs:
         run: python3 tool/configure_android_launcher_icons.py
       - name: Run native Android unit tests
         run: cd android && ./gradlew :pocketlink_saf:testDebugUnitTest
-      # Android 11 instrumentation runs in the dedicated macOS Hypervisor.framework job below.
+      # Android 11 instrumentation runs in the dedicated Ubuntu KVM job below.
       - name: Build Android APK (retry only transient NDK setup failures)
         id: build_apk
         # APK compilation does not require a working emulator. Preserve the
@@ -1151,13 +1162,16 @@ jobs:
           set -euo pipefail
           SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK path is not configured}}"
           for attempt in 1 2 3; do
+            attempt_started=$SECONDS
             set +e
-            flutter build apk --release 2>&1 | tee /tmp/pocketlink-apk-build.log
+            flutter build apk --release --no-pub 2>&1 | tee /tmp/pocketlink-apk-build.log
             build_status=${PIPESTATUS[0]}
             set -e
             if [ "$build_status" -eq 0 ]; then
+              echo "::notice::Android APK release build completed in $((SECONDS - attempt_started))s (attempt $attempt/3)"
               exit 0
             fi
+            echo "::warning::Android APK release build attempt $attempt failed after $((SECONDS - attempt_started))s"
             if [ "$attempt" -eq 1 ] && grep -Eiq 'NDK at .*did not have a source\\.properties|failed to install.*NDK|NDK.*(download|install).*(failed|error)' /tmp/pocketlink-apk-build.log; then
               echo "Detected an incomplete NDK installation; clearing it and retrying once."
               rm -rf "$SDK_ROOT/ndk/27.3.13750724" "$SDK_ROOT/.temp"
@@ -1208,23 +1222,43 @@ jobs:
         with:
           flutter-version: "3.50.3"
           cache: true
-      - name: Set up Android SDK command-line tools
-        uses: android-actions/setup-android@v4
-        with:
-          packages: ''
+      - name: Use a user-owned Android SDK directory
+        shell: bash
+        run: |
+          SDK_ROOT="$HOME/.android/sdk"
+          mkdir -p "$SDK_ROOT"
+          {
+            echo "ANDROID_HOME=$SDK_ROOT"
+            echo "ANDROID_SDK_ROOT=$SDK_ROOT"
+          } >> "$GITHUB_ENV"
       - name: Cache Android 11 instrumentation SDK and emulator packages
         id: android-instrumentation-sdk-cache
         uses: actions/cache@v6.1.0
         with:
           path: |
-            /usr/local/lib/android/sdk/platforms/android-30
-            /usr/local/lib/android/sdk/platforms/android-37.0
-            /usr/local/lib/android/sdk/build-tools/37.0.0
-            /usr/local/lib/android/sdk/ndk/27.3.13750724
-            /usr/local/lib/android/sdk/cmake/3.22.1
-            /usr/local/lib/android/sdk/emulator
-            /usr/local/lib/android/sdk/system-images/android-30/google_apis/x86_64
-          key: ${{ runner.os }}-android-instrumentation-api30-api37-ndk27.3.13750724-cmake3.22.1-emulator-googleapis-x86_64-v1
+            ~/.android/sdk/cmdline-tools
+            ~/.android/sdk/licenses
+            ~/.android/sdk/platform-tools
+            ~/.android/sdk/platforms/android-30
+            ~/.android/sdk/platforms/android-37.0
+            ~/.android/sdk/build-tools/37.0.0
+            ~/.android/sdk/cmake/3.22.1
+            ~/.android/sdk/emulator
+            ~/.android/sdk/system-images/android-30/google_apis/x86_64
+          key: ${{ runner.os }}-android-instrumentation-api30-api37-ndk27.3.13750724-cmake3.22.1-emulator-googleapis-x86_64-cmdline22.0-v2
+      - name: Set up Android SDK command-line tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+          cmdline-tools-version: 15859902
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+      - name: Cache Android NDK 27.3 for instrumentation
+        id: android-instrumentation-ndk-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: ~/.cache/pocketlink/android-ndk/27.3.13750724
+          key: ${{ runner.os }}-android-ndk-27.3.13750724-v2
       - name: Install Android SDK, NDK and CMake for API 30 instrumentation
         shell: bash
         run: |
@@ -1235,13 +1269,23 @@ jobs:
             echo "::error::Android SDK command-line tools (sdkmanager) were not found under $SDK_ROOT"
             exit 1
           fi
+          NDK_CACHE="$HOME/.cache/pocketlink/android-ndk/27.3.13750724"
+          NDK_HOME="$SDK_ROOT/ndk/27.3.13750724"
+          if [ ! -f "$NDK_HOME/source.properties" ] && [ -f "$NDK_CACHE/source.properties" ]; then
+            mkdir -p "$SDK_ROOT/ndk"
+            cp -R "$NDK_CACHE" "$SDK_ROOT/ndk/"
+          fi
           set +o pipefail
           yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
           set -o pipefail
           "$SDKMANAGER" --sdk_root="$SDK_ROOT" --channel=3 \
-            "platforms;android-30" "platforms;android-37.0" "build-tools;37.0.0" \
+            "platform-tools" "platforms;android-30" "platforms;android-37.0" "build-tools;37.0.0" \
             "ndk;27.3.13750724" "cmake;3.22.1" "emulator" \
             "system-images;android-30;google_apis;x86_64"
+          if [ ! -f "$NDK_CACHE/source.properties" ]; then
+            mkdir -p "$(dirname "$NDK_CACHE")"
+            cp -R "$NDK_HOME" "$NDK_CACHE"
+          fi
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-linux-android
@@ -1295,7 +1339,10 @@ jobs:
         if: always()
         env:
           SDK_CACHE_HIT: ${{ steps.android-instrumentation-sdk-cache.outputs.cache-hit }}
-        run: echo "Android instrumentation SDK/emulator cache = ${SDK_CACHE_HIT:-miss}"
+          NDK_CACHE_HIT: ${{ steps.android-instrumentation-ndk-cache.outputs.cache-hit }}
+        run: |
+          echo "Android instrumentation SDK/emulator cache: ${SDK_CACHE_HIT:-miss}"
+          echo "Android instrumentation NDK cache: ${NDK_CACHE_HIT:-miss}"
       - name: Generate Android project
         run: flutter create --platforms=android --org io.github.augztn --project-name pocketlink .
       - name: Update generated Android build toolchain to current stable releases
@@ -1562,7 +1609,7 @@ jobs:
           ram-size: 3072M
           heap-size: 512M
           emulator-boot-timeout: 900
-          # Do not restore or load stale Quick Boot AVD snapshots on hosted macOS.
+          # Do not restore or load stale Quick Boot AVD snapshots on hosted Linux.
           # A clean AVD avoids the intermittent "adb: device offline" boot failure.
           force-avd-creation: true
           emulator-options: -no-snapshot -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
