@@ -1191,7 +1191,7 @@ jobs:
           cat > "$init_dir/pocketlink-task-timing.gradle" <<'GRADLE'
           import java.util.concurrent.ConcurrentHashMap
 
-          println("POCKETLINK_GRADLE_INIT_APPLIED currentDir=${gradle.startParameter.currentDir} rootDir=${gradle.rootProject.projectDir}")
+          gradle.settingsEvaluated { settings -> println("POCKETLINK_GRADLE_INIT_APPLIED currentDir=${gradle.startParameter.currentDir} settingsDir=${settings.settingsDir}") }
           def pocketLinkTaskStarts = new ConcurrentHashMap<String, Long>()
           gradle.taskGraph.beforeTask { task ->
               pocketLinkTaskStarts.put(task.path, System.nanoTime())
