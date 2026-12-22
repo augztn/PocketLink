@@ -131,6 +131,18 @@ internal object NativeCapabilities {
         )
         capability(
             capabilities,
+            id = "hosting.apps",
+            title = "Application registry",
+            operations = listOf(
+                "GET /api/hosting/apps",
+                "POST /api/hosting/apps",
+                "GET /api/hosting/apps/{id}",
+                "DELETE /api/hosting/apps/{id}"
+            ),
+            note = "Creates and manages application metadata only. Runtime installation, source acquisition, builds, process execution, gateway routing and public exposure are not yet available."
+        )
+        capability(
+            capabilities,
             id = "system.telemetry",
             title = "Host telemetry",
             operations = listOf("GET /api/system/telemetry")
