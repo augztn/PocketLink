@@ -143,34 +143,7 @@ PY
 
 cd android
 gradle_started=$SECONDS
-profile_init="$diagnostic_dir/pocketlink-gradle-profile.init.gradle"
-cat > "$profile_init" <<'GRADLE'
-import java.util.concurrent.ConcurrentHashMap
-
-def pocketlinkTaskStarts = new ConcurrentHashMap()
-def pocketlinkBuildStarted = System.nanoTime()
-
-gradle.taskGraph.whenReady {
-    println "POCKETLINK_GRADLE_CONFIGURATION_MS=${(System.nanoTime() - pocketlinkBuildStarted) / 1_000_000L}"
-}
-gradle.taskGraph.beforeTask { task ->
-    pocketlinkTaskStarts.put(task.path, System.nanoTime())
-}
-gradle.taskGraph.afterTask { task, state ->
-    def started = pocketlinkTaskStarts.remove(task.path)
-    if (started != null) {
-        def elapsed = (System.nanoTime() - started) / 1_000_000L
-        def outcome = state.failure == null ? "success" : "failed"
-        println "POCKETLINK_GRADLE_TASK_MS=${elapsed} path=${task.path} outcome=${outcome}"
-    }
-}
-gradle.buildFinished { result ->
-    def elapsed = (System.nanoTime() - pocketlinkBuildStarted) / 1_000_000L
-    def outcome = result.failure == null ? "success" : "failed"
-    println "POCKETLINK_GRADLE_BUILD_MS=${elapsed} outcome=${outcome}"
-}
-GRADLE
-if ! ./gradlew --max-workers=4 -I "$profile_init" -Ppocketlink.testAbi=x86_64 \
+if ! ./gradlew --max-workers=4 -Ppocketlink.testAbi=x86_64 \
   :pocketlink_saf:connectedDebugAndroidTest --info \
   > "$diagnostic_dir/gradle-instrumentation.log" 2>&1; then
   echo "::error::Android instrumentation Gradle task failed after $((SECONDS - gradle_started))s"
@@ -184,24 +157,5 @@ fi
 
 echo "::notice::Android instrumentation Gradle task completed in $((SECONDS - gradle_started))s"
 print_instrumentation_summary
-python3 - "$diagnostic_dir/gradle-instrumentation.log" <<'PY'
-from pathlib import Path
-import re
-import sys
-
-log = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
-task_pattern = re.compile(
-    r"POCKETLINK_GRADLE_TASK_MS=([0-9.]+) path=(\S+) outcome=(\S+)"
-)
-tasks = [
-    (float(match.group(1)), match.group(2), match.group(3))
-    for match in task_pattern.finditer(log)
-]
-configuration = re.findall(r"POCKETLINK_GRADLE_CONFIGURATION_MS=([0-9.]+)", log)
-build = re.findall(r"POCKETLINK_GRADLE_BUILD_MS=([0-9.]+) outcome=(\S+)", log)
-print(f"Gradle configuration time: {configuration[-1] if configuration else 'unavailable'} ms")
-print(f"Gradle measured build time: {build[-1] if build else 'unavailable'} ms")
-print(f"Gradle task timing records: {len(tasks)}")
-for duration, path, outcome in sorted(tasks, reverse=True)[:30]:
-    print(f"GRADLE TASK {duration / 1000:.2f}s {outcome} {path}")
-PY
+grep -E 'Reusing configuration cache|Configuration cache entry stored|Calculating task graph as no cached configuration|Configuration cache problems' "$diagnostic_dir/gradle-instrumentation.log" | tail -n 12 || true
+grep -E 'Task :pocketlink_saf:(configureCMakeDebug|buildCMakeDebug|connectedDebugAndroidTest)' "$diagnostic_dir/gradle-instrumentation.log" | tail -n 12 || true
