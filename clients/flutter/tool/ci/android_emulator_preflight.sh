@@ -143,8 +143,35 @@ PY
 
 cd android
 gradle_started=$SECONDS
-if ! ./gradlew --max-workers=4 -Ppocketlink.testAbi=x86_64 \
-  :pocketlink_saf:connectedDebugAndroidTest --info --profile \
+profile_init="$diagnostic_dir/pocketlink-gradle-profile.init.gradle"
+cat > "$profile_init" <<'GRADLE'
+import java.util.concurrent.ConcurrentHashMap
+
+def pocketlinkTaskStarts = new ConcurrentHashMap()
+def pocketlinkBuildStarted = System.nanoTime()
+
+gradle.taskGraph.whenReady {
+    println "POCKETLINK_GRADLE_CONFIGURATION_MS=${(System.nanoTime() - pocketlinkBuildStarted) / 1_000_000L}"
+}
+gradle.taskGraph.beforeTask { task ->
+    pocketlinkTaskStarts.put(task.path, System.nanoTime())
+}
+gradle.taskGraph.afterTask { task, state ->
+    def started = pocketlinkTaskStarts.remove(task.path)
+    if (started != null) {
+        def elapsed = (System.nanoTime() - started) / 1_000_000L
+        def outcome = state.failure == null ? "success" : "failed"
+        println "POCKETLINK_GRADLE_TASK_MS=${elapsed} path=${task.path} outcome=${outcome}"
+    }
+}
+gradle.buildFinished { result ->
+    def elapsed = (System.nanoTime() - pocketlinkBuildStarted) / 1_000_000L
+    def outcome = result.failure == null ? "success" : "failed"
+    println "POCKETLINK_GRADLE_BUILD_MS=${elapsed} outcome=${outcome}"
+}
+GRADLE
+if ! ./gradlew --max-workers=4 -I "$profile_init" -Ppocketlink.testAbi=x86_64 \
+  :pocketlink_saf:connectedDebugAndroidTest --info \
   > "$diagnostic_dir/gradle-instrumentation.log" 2>&1; then
   echo "::error::Android instrumentation Gradle task failed after $((SECONDS - gradle_started))s"
   tail -n 160 "$diagnostic_dir/gradle-instrumentation.log"
@@ -157,55 +184,24 @@ fi
 
 echo "::notice::Android instrumentation Gradle task completed in $((SECONDS - gradle_started))s"
 print_instrumentation_summary
-python3 - <<'PY'
-from html.parser import HTMLParser
+python3 - "$diagnostic_dir/gradle-instrumentation.log" <<'PY'
 from pathlib import Path
 import re
+import sys
 
-class ProfileRows(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.rows = []
-        self.row = None
-        self.cell = None
-
-    def handle_starttag(self, tag, attrs):
-        if tag == "tr":
-            self.row = []
-        elif tag in ("td", "th") and self.row is not None:
-            self.cell = []
-
-    def handle_data(self, data):
-        if self.cell is not None:
-            value = data.strip()
-            if value:
-                self.cell.append(value)
-
-    def handle_endtag(self, tag):
-        if tag in ("td", "th") and self.cell is not None:
-            self.row.append(" ".join(self.cell))
-            self.cell = None
-        elif tag == "tr" and self.row is not None:
-            if self.row:
-                self.rows.append(self.row)
-            self.row = None
-
-reports = sorted(
-    Path("build/reports/profile").glob("profile-*.html"),
-    key=lambda path: path.stat().st_mtime,
+log = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")
+task_pattern = re.compile(
+    r"POCKETLINK_GRADLE_TASK_MS=([0-9.]+) path=(\S+) outcome=(\S+)"
 )
-if not reports:
-    print("Gradle profile report was not generated")
-    raise SystemExit(0)
-
-report = reports[-1]
-parser = ProfileRows()
-parser.feed(report.read_text(encoding="utf-8", errors="replace"))
-task_rows = [
-    row for row in parser.rows
-    if any(re.search(r":(?:[A-Za-z0-9_.-]+:)*[A-Za-z][A-Za-z0-9_.-]*", cell) for cell in row)
+tasks = [
+    (float(match.group(1)), match.group(2), match.group(3))
+    for match in task_pattern.finditer(log)
 ]
-print(f"Gradle profile report: {report} ({report.stat().st_size} bytes)")
-for row in task_rows[:40]:
-    print("GRADLE PROFILE | " + " | ".join(row))
+configuration = re.findall(r"POCKETLINK_GRADLE_CONFIGURATION_MS=([0-9.]+)", log)
+build = re.findall(r"POCKETLINK_GRADLE_BUILD_MS=([0-9.]+) outcome=(\S+)", log)
+print(f"Gradle configuration time: {configuration[-1] if configuration else 'unavailable'} ms")
+print(f"Gradle measured build time: {build[-1] if build else 'unavailable'} ms")
+print(f"Gradle task timing records: {len(tasks)}")
+for duration, path, outcome in sorted(tasks, reverse=True)[:30]:
+    print(f"GRADLE TASK {duration / 1000:.2f}s {outcome} {path}")
 PY
