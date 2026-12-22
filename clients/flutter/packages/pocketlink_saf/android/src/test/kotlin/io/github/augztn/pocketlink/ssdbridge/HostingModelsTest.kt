@@ -1,0 +1,68 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HostingModelsTest {
+    @Test
+    fun runtimeNamesAreCaseInsensitiveAndRejectUnknownValues() {
+        assertEquals(HostingRuntime.NODE, HostingRuntime.fromWire(" Node "))
+        assertEquals(HostingRuntime.STATIC, HostingRuntime.fromWire("STATIC"))
+        assertEquals(null, HostingRuntime.fromWire("ruby"))
+    }
+
+    @Test
+    fun slugValidationNormalizesAndRejectsReservedOrUnsafeNames() {
+        assertEquals("my-app-2", HostingValidation.slug(" My-App-2 "))
+        listOf("", "../app", "-app", "app-", "app_name", "api").forEach { value ->
+            try {
+                HostingValidation.slug(value)
+                throw AssertionError("Expected invalid slug: $value")
+            } catch (_: IllegalArgumentException) {
+                // Expected.
+            }
+        }
+    }
+
+    @Test
+    fun environmentValidationEnforcesNamesAndAggregateLimits() {
+        assertEquals(
+            mapOf("PORT" to "8080", "APP_MODE" to "production"),
+            HostingValidation.environment(mapOf("PORT" to "8080", "APP_MODE" to "production"))
+        )
+        assertFalse(runCatching {
+            HostingValidation.environment(mapOf("LD-PRELOAD" to "bad"))
+        }.isSuccess)
+        assertFalse(runCatching {
+            HostingValidation.environment(mapOf("A" to "x".repeat(HostingValidation.MAX_ENVIRONMENT_VALUE_CHARS + 1)))
+        }.isSuccess)
+        assertFalse(runCatching {
+            HostingValidation.environment((0..HostingValidation.MAX_ENVIRONMENT_ENTRIES).associate { "KEY_$it" to "v" })
+        }.isSuccess)
+    }
+
+    @Test
+    fun resourcePolicyRejectsUnboundedOrTinyLimits() {
+        assertTrue(runCatching { HostingResourcePolicy.DEFAULT }.isSuccess)
+        assertFalse(runCatching {
+            HostingResourcePolicy(1, HostingResourcePolicy.MIN_WORKSPACE_BYTES, 600)
+        }.isSuccess)
+        assertFalse(runCatching {
+            HostingResourcePolicy(256L * 1024 * 1024, Long.MAX_VALUE, 600)
+        }.isSuccess)
+        assertFalse(runCatching {
+            HostingResourcePolicy(256L * 1024 * 1024, 512L * 1024 * 1024, Int.MAX_VALUE)
+        }.isSuccess)
+    }
+
+    @Test
+    fun applicationLifecycleRejectsUnsafeTransitions() {
+        assertTrue(HostingAppState.DRAFT.canTransitionTo(HostingAppState.QUEUED))
+        assertTrue(HostingAppState.HEALTH_CHECK.canTransitionTo(HostingAppState.HEALTHY))
+        assertTrue(HostingAppState.HEALTHY.canTransitionTo(HostingAppState.STOPPING))
+        assertFalse(HostingAppState.DRAFT.canTransitionTo(HostingAppState.HEALTHY))
+        assertFalse(HostingAppState.DELETED.canTransitionTo(HostingAppState.STARTING))
+    }
+}
