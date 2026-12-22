@@ -17,42 +17,10 @@ on:
     tags:
       - "v*"
     paths:
-      - "clients/flutter/**"
-      - "!clients/flutter/**/*.md"
-      - "!clients/flutter/**/*.mdx"
-      - "!clients/flutter/**/*.markdown"
-      - "clients/flutter/packages/pac_engine/THIRD_PARTY_NOTICES.md"
-      - "server/app/**"
-      - "server/requirements-saf.txt"
-      - "cloudflare/worker/package.json"
-      - "cloudflare/worker/src/**"
-      - "cloudflare/worker/test/**"
-      - "cloudflare/worker/wrangler.toml"
-      - "docs/LICENSING.md"
-      - "LICENSE"
-      - "README.md"
-      - "THIRD_PARTY_NOTICES.md"
-      - ".github/scripts/**"
-      - ".github/workflows/flutter.yml"
+      - "**"
   pull_request:
     paths:
-      - "clients/flutter/**"
-      - "!clients/flutter/**/*.md"
-      - "!clients/flutter/**/*.mdx"
-      - "!clients/flutter/**/*.markdown"
-      - "clients/flutter/packages/pac_engine/THIRD_PARTY_NOTICES.md"
-      - "server/app/**"
-      - "server/requirements-saf.txt"
-      - "cloudflare/worker/package.json"
-      - "cloudflare/worker/src/**"
-      - "cloudflare/worker/test/**"
-      - "cloudflare/worker/wrangler.toml"
-      - "docs/LICENSING.md"
-      - "LICENSE"
-      - "README.md"
-      - "THIRD_PARTY_NOTICES.md"
-      - ".github/scripts/**"
-      - ".github/workflows/flutter.yml"
+      - "**"
   schedule:
     - cron: '30 2 * * 0'
 
@@ -151,16 +119,11 @@ jobs:
               for path in paths
           )
           android_apk = flutter or pac
-          server = any(
-              path.startswith("server/app/") or path == "server/requirements-saf.txt"
-              for path in paths
-          )
-          worker = any(
-              path.startswith("cloudflare/worker/src/")
-              or path.startswith("cloudflare/worker/test/")
-              or path in {"cloudflare/worker/package.json", "cloudflare/worker/wrangler.toml"}
-              for path in paths
-          )
+          # Every repository change reaches this detector. Known project areas
+          # select their focused lanes; an unclassified path fails safe to the
+          # complete validation matrix so newly added components cannot bypass CI.
+          server = any(path.startswith("server/") for path in paths)
+          worker = any(path.startswith("cloudflare/worker/") for path in paths)
           legal_metadata = {
               "LICENSE",
               "README.md",
@@ -178,6 +141,18 @@ jobs:
               or path in legal_metadata
               for path in paths
           )
+          known_document = lambda path: path.lower().endswith((".md", ".mdx", ".markdown"))
+          known_path = lambda path: (
+              path.startswith(("clients/flutter/", "server/", "cloudflare/worker/", ".github/scripts/"))
+              or path == ".github/workflows/flutter.yml"
+              or path in legal_metadata
+              or path == "docs/LICENSING.md"
+              or known_document(path)
+          )
+          unknown_paths = [path for path in paths if not known_path(path)]
+          if unknown_paths:
+              print("Unclassified paths; enabling full validation: " + ", ".join(unknown_paths))
+              flutter = pac = server = legal = worker = True
           # PAC native source changes must exercise both the APK build and the
           # Android 11 native HTTP integration test, not just host-side Rust checks.
           android_instrumentation = pac or any(
