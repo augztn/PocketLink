@@ -1153,6 +1153,32 @@ jobs:
         run: python3 tool/configure_android_launcher_icons.py
       - name: Run native Android unit tests
         run: cd android && ./gradlew :pocketlink_saf:testDebugUnitTest
+      # Keep native CMake outputs only for an exact source/toolchain match.
+      # No prefix restore is used: stale compiler outputs must never cross configurations.
+      - name: Cache PocketLink native CMake intermediates
+        id: pocketlink-native-cmake-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: packages/pocketlink_saf/android/.cxx
+          key: ${{ runner.os }}-pocketlink-saf-cmake-v1-ndk28.2.13676358-cmake3.22.1-${{ hashFiles('clients/flutter/packages/pocketlink_saf/android/build.gradle', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/CMakeLists.txt', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/**') }}
+      # Dart AOT/kernel outputs are reusable only when every Flutter source,
+      # package, asset and build-tool input matches the current revision.
+      - name: Cache Flutter Android release compilation outputs
+        id: flutter-android-release-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            .dart_tool/flutter_build
+            build/app/intermediates/flutter/release
+          key: ${{ runner.os }}-pocketlink-flutter-android-release-v1-flutter3.50.3-${{ hashFiles('clients/flutter/lib/**', 'clients/flutter/packages/**', 'clients/flutter/assets/**', 'clients/flutter/pubspec.yaml', 'clients/flutter/pubspec.lock', 'clients/flutter/tool/**') }}
+      - name: Report Android release compilation cache status
+        if: always()
+        env:
+          NATIVE_CMAKE_CACHE_HIT: ${{ steps.pocketlink-native-cmake-cache.outputs.cache-hit }}
+          FLUTTER_RELEASE_CACHE_HIT: ${{ steps.flutter-android-release-cache.outputs.cache-hit }}
+        run: |
+          echo "PocketLink native CMake cache: ${NATIVE_CMAKE_CACHE_HIT:-miss}"
+          echo "Flutter Android release compilation cache: ${FLUTTER_RELEASE_CACHE_HIT:-miss}"
       # Android 11 instrumentation runs in the dedicated Ubuntu KVM job below.
       - name: Build Android APK (retry only transient NDK setup failures)
         id: build_apk
@@ -1165,7 +1191,7 @@ jobs:
           for attempt in 1 2 3; do
             attempt_started=$SECONDS
             set +e
-            flutter build apk --release --no-pub --verbose 2>&1 | tee /tmp/pocketlink-apk-build.log
+            flutter build apk --release --no-pub 2>&1 | tee /tmp/pocketlink-apk-build.log
             build_status=${PIPESTATUS[0]}
             set -e
             if [ "$build_status" -eq 0 ]; then
