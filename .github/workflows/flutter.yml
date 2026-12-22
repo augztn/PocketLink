@@ -1180,6 +1180,30 @@ jobs:
           echo "PocketLink native CMake cache: ${NATIVE_CMAKE_CACHE_HIT:-miss}"
           echo "Flutter Android release compilation cache: ${FLUTTER_RELEASE_CACHE_HIT:-miss}"
       # Android 11 instrumentation runs in the dedicated Ubuntu KVM job below.
+      # Emit per-task timings for the release build; this is diagnostic only and
+      # does not change task selection, outputs, or validation coverage.
+      - name: Enable Android release Gradle task timing
+        shell: bash
+        run: |
+          set -euo pipefail
+          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$init_dir"
+          cat > "$init_dir/pocketlink-task-timing.gradle" <<'GRADLE'
+          import java.util.concurrent.ConcurrentHashMap
+
+          def pocketLinkTaskStarts = new ConcurrentHashMap<String, Long>()
+          gradle.taskGraph.beforeTask { task ->
+              pocketLinkTaskStarts.put(task.path, System.nanoTime())
+          }
+          gradle.taskGraph.afterTask { task, state ->
+              def started = pocketLinkTaskStarts.remove(task.path)
+              if (started != null) {
+                  def elapsedMs = (System.nanoTime() - started) / 1_000_000L
+                  println("POCKETLINK_TASK_TIMING ${task.path} ${elapsedMs}ms ${state.failure == null ? 'SUCCESS' : 'FAILED'}")
+              }
+          }
+          GRADLE
+          echo "Installed temporary per-task Gradle timing init script: $init_dir/pocketlink-task-timing.gradle"
       - name: Build Android APK (retry only transient NDK setup failures)
         id: build_apk
         # APK compilation does not require a working emulator. Preserve the
