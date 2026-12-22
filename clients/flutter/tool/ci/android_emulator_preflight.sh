@@ -144,7 +144,7 @@ PY
 cd android
 gradle_started=$SECONDS
 if ! ./gradlew --max-workers=4 -Ppocketlink.testAbi=x86_64 \
-  :pocketlink_saf:connectedDebugAndroidTest --info \
+  :pocketlink_saf:connectedDebugAndroidTest --info --profile \
   > "$diagnostic_dir/gradle-instrumentation.log" 2>&1; then
   echo "::error::Android instrumentation Gradle task failed after $((SECONDS - gradle_started))s"
   tail -n 160 "$diagnostic_dir/gradle-instrumentation.log"
@@ -157,3 +157,55 @@ fi
 
 echo "::notice::Android instrumentation Gradle task completed in $((SECONDS - gradle_started))s"
 print_instrumentation_summary
+python3 - <<'PY'
+from html.parser import HTMLParser
+from pathlib import Path
+import re
+
+class ProfileRows(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.rows = []
+        self.row = None
+        self.cell = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self.row = []
+        elif tag in ("td", "th") and self.row is not None:
+            self.cell = []
+
+    def handle_data(self, data):
+        if self.cell is not None:
+            value = data.strip()
+            if value:
+                self.cell.append(value)
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th") and self.cell is not None:
+            self.row.append(" ".join(self.cell))
+            self.cell = None
+        elif tag == "tr" and self.row is not None:
+            if self.row:
+                self.rows.append(self.row)
+            self.row = None
+
+reports = sorted(
+    Path("build/reports/profile").glob("profile-*.html"),
+    key=lambda path: path.stat().st_mtime,
+)
+if not reports:
+    print("Gradle profile report was not generated")
+    raise SystemExit(0)
+
+report = reports[-1]
+parser = ProfileRows()
+parser.feed(report.read_text(encoding="utf-8", errors="replace"))
+task_rows = [
+    row for row in parser.rows
+    if any(re.search(r":(?:[A-Za-z0-9_.-]+:)*[A-Za-z][A-Za-z0-9_.-]*", cell) for cell in row)
+]
+print(f"Gradle profile report: {report} ({report.stat().st_size} bytes)")
+for row in task_rows[:40]:
+    print("GRADLE PROFILE | " + " | ".join(row))
+PY
