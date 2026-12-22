@@ -97,6 +97,50 @@ for report in reports:
 PY
 }
 
+print_instrumentation_summary() {
+  python3 - "$test_results_dir" <<'PY'
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+
+root = Path(sys.argv[1])
+reports = sorted(root.rglob("TEST-*.xml")) if root.exists() else []
+cases = []
+totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+for report in reports:
+    try:
+        suite = ET.parse(report).getroot()
+    except ET.ParseError as error:
+        print(f"Could not parse {report}: {error}")
+        continue
+    for key in totals:
+        try:
+            totals[key] += int(suite.attrib.get(key, "0"))
+        except ValueError:
+            pass
+    for case in suite.iter("testcase"):
+        try:
+            duration = float(case.attrib.get("time", "0") or 0)
+        except ValueError:
+            duration = 0.0
+        cases.append((
+            duration,
+            case.attrib.get("classname", ""),
+            case.attrib.get("name", ""),
+        ))
+
+print(
+    "Android 11 instrumentation results: "
+    f"{totals['tests']} tests, {totals['failures']} failures, "
+    f"{totals['errors']} errors, {totals['skipped']} skipped, "
+    f"{len(reports)} report files"
+)
+print(f"Total reported test-case time: {sum(item[0] for item in cases):.1f}s")
+for duration, classname, name in sorted(cases, reverse=True)[:12]:
+    print(f"SLOW TEST {duration:.1f}s {classname}.{name}")
+PY
+}
+
 cd android
 gradle_started=$SECONDS
 if ! ./gradlew --max-workers=4 -Ppocketlink.testAbi=x86_64 \
@@ -112,3 +156,4 @@ if ! ./gradlew --max-workers=4 -Ppocketlink.testAbi=x86_64 \
 fi
 
 echo "::notice::Android instrumentation Gradle task completed in $((SECONDS - gradle_started))s"
+print_instrumentation_summary
