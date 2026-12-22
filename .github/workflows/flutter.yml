@@ -1623,15 +1623,27 @@ jobs:
           import subprocess
           from pathlib import Path
 
+          workspace = Path(os.environ["GITHUB_WORKSPACE"])
           tracked = subprocess.check_output(
-              ["git", "ls-files", "-z", "--", "clients/flutter", ".github/workflows/flutter.yml"]
+              [
+                  "git",
+                  "-C",
+                  str(workspace),
+                  "ls-files",
+                  "-z",
+                  "--",
+                  "clients/flutter",
+                  ".github/workflows/flutter.yml",
+              ]
           ).decode().split("\0")
           digest = hashlib.sha256()
           selected = sorted(path for path in tracked if path)
+          if not selected:
+              raise SystemExit("No tracked Android instrumentation cache inputs were found")
           for name in selected:
               digest.update(name.encode("utf-8"))
               digest.update(b"\0")
-              digest.update(Path(name).read_bytes())
+              digest.update((workspace / name).read_bytes())
               digest.update(b"\0")
           value = digest.hexdigest()
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
@@ -1647,7 +1659,7 @@ jobs:
             clients/flutter/build/app/intermediates
             clients/flutter/packages/pocketlink_saf/android/build/intermediates
             clients/flutter/packages/pocketlink_saf/android/build/generated
-          key: ${{ runner.os }}-android11-instrumentation-build-v1-flutter3.50.3-api30-agp9.5.3-gradle9.9.4-${{ steps.android-instrumentation-build-key.outputs.hash }}
+          key: ${{ runner.os }}-android11-instrumentation-build-v2-flutter3.50.3-api30-agp9.5.3-gradle9.9.4-${{ steps.android-instrumentation-build-key.outputs.hash }}
       - name: Report Android 11 instrumentation build cache status
         if: always()
         env:
