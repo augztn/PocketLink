@@ -1170,7 +1170,7 @@ jobs:
           path: |
             clients/flutter/.dart_tool/flutter_build
             clients/flutter/build/app/intermediates/flutter/release
-          key: ${{ runner.os }}-pocketlink-flutter-android-release-v1-flutter3.50.3-${{ hashFiles('clients/flutter/lib/**', 'clients/flutter/packages/**', 'clients/flutter/assets/**', 'clients/flutter/pubspec.yaml', 'clients/flutter/pubspec.lock', 'clients/flutter/tool/**') }}
+          key: ${{ runner.os }}-pocketlink-flutter-android-release-v2-flutter3.50.3-${{ hashFiles('clients/flutter/lib/**', 'clients/flutter/assets/**', 'clients/flutter/pubspec.yaml', 'clients/flutter/pubspec.lock', 'clients/flutter/tool/**', 'clients/flutter/packages/**/lib/**', 'clients/flutter/packages/**/pubspec.yaml', 'clients/flutter/packages/**/android/build.gradle', 'clients/flutter/packages/**/android/src/**') }}
       - name: Report Android release compilation cache status
         if: always()
         env:
