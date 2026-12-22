@@ -178,7 +178,9 @@ jobs:
               or path in legal_metadata
               for path in paths
           )
-          android_instrumentation = any(
+          # PAC native source changes must exercise both the APK build and the
+          # Android 11 native HTTP integration test, not just host-side Rust checks.
+          android_instrumentation = pac or any(
               path.startswith((
                   "clients/flutter/android/",
                   "clients/flutter/packages/pocketlink_saf/android/",
@@ -727,7 +729,7 @@ jobs:
             clients/flutter/packages/pac_engine/rust/target
           key: ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
           restore-keys: |
-            ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-
+            ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml') }}-
       - name: Install cargo-ndk 4.1.2 if missing
         run: |
           if ! command -v cargo-ndk >/dev/null 2>&1; then
@@ -1323,9 +1325,9 @@ jobs:
             ~/.cargo/bin/cargo-ndk-runner
             ~/.cargo/bin/cargo-ndk-test
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-instrumentation-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
+          key: ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml') }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
           restore-keys: |
-            ${{ runner.os }}-pac-instrumentation-cargo-ndk-4.1.2-x86_64-
+            ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml') }}-
       - name: Install cargo-ndk for PAC instrumentation
         run: |
           if ! command -v cargo-ndk >/dev/null 2>&1; then
