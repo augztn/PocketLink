@@ -99,7 +99,7 @@ PY
 
 cd android
 gradle_started=$SECONDS
-if ! ./gradlew --max-workers=2 -Ppocketlink.testAbi=x86_64 \
+if ! ./gradlew --max-workers=4 -Ppocketlink.testAbi=x86_64 \
   :pocketlink_saf:connectedDebugAndroidTest --info \
   > "$diagnostic_dir/gradle-instrumentation.log" 2>&1; then
   echo "::error::Android instrumentation Gradle task failed after $((SECONDS - gradle_started))s"
