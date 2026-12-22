@@ -1652,7 +1652,8 @@ jobs:
         if: always()
         env:
           BUILD_CACHE_HIT: ${{ steps.android-instrumentation-build-cache.outputs.cache-hit }}
-        run: echo "Android 11 instrumentation Gradle intermediates cache: ${BUILD_CACHE_HIT:-miss}"
+        run: |
+          echo "Android 11 instrumentation Gradle intermediates cache: ${BUILD_CACHE_HIT:-miss}"
       - name: Enable KVM for hardware-accelerated Android emulator
         run: |
           set -euo pipefail
