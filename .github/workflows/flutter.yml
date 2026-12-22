@@ -899,6 +899,8 @@ jobs:
                   print(f"Added JitPack to {root_build}")
           PY
       - name: Enable network access for HTTP and HTTPS servers
+        env:
+          GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -1532,6 +1534,8 @@ jobs:
                   print(f"Added JitPack to {root_build}")
           PY
       - name: Enable network access for HTTP and HTTPS servers
+        env:
+          GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
