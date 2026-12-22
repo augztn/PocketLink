@@ -976,6 +976,7 @@ jobs:
           print(f"Configured {gradle} for compileSdk 37, minSdk 30 (Android 11+), and Gradle NDK 28.2.13676358; PAC Rust remains on its separately pinned NDK 27.3 toolchain")
           PY
           python3 - <<'PY'
+          import os
           from pathlib import Path
 
           properties = Path("android/gradle.properties")
@@ -1608,6 +1609,7 @@ jobs:
           print(f"Configured {gradle} for compileSdk 37 and minSdk 30 (Android 11+)")
           PY
           python3 - <<'PY'
+          import os
           from pathlib import Path
 
           properties = Path("android/gradle.properties")
