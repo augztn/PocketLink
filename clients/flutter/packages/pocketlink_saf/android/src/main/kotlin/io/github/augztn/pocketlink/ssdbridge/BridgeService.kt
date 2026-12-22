@@ -316,6 +316,7 @@ class BridgeService : Service() {
             runCatching { server.closeMediaTranscodeManager() }
             runCatching { server.stop() }
             runCatching { server.closeServerDownloads() }
+            runCatching { server.closeHostingRegistry() }
             runCatching { server.closeMediaIndex() }
             if (activeApiServer === server) activeApiServer = null
         }
