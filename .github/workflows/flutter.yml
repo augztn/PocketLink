@@ -1603,7 +1603,7 @@ jobs:
               if not line.strip().startswith("android.builtInKotlin=")
           ]
           lines.append("android.builtInKotlin=true")
-          for setting in ("org.gradle.parallel=true", "org.gradle.caching=true"):
+          for setting in ("org.gradle.parallel=true", "org.gradle.caching=true", "org.gradle.configuration-cache=true"):
               key = setting.split("=", 1)[0] + "="
               lines = [line for line in lines if not line.strip().startswith(key)]
               lines.append(setting)
