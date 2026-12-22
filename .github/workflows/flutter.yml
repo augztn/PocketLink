@@ -1611,8 +1611,20 @@ jobs:
           print("Enabled parallel Gradle project execution and build caching for instrumentation")
           PY
       - run: flutter pub get --enforce-lockfile
-      # Reuse generated Android/Gradle intermediates for an exact source and
-      # toolchain match. Test-result/output directories are deliberately excluded.
+      # CMake's .cxx tree contains the llama.cpp configure state and native
+      # objects. Restore only for an exact source, ABI and Android toolchain match.
+      - name: Cache Android 11 native CMake intermediates
+        id: android-instrumentation-cmake-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: clients/flutter/packages/pocketlink_saf/android/.cxx
+          key: ${{ runner.os }}-pocketlink-saf-cmake-android11-x86_64-api30-ndk27.3.13750724-cmake3.22.1-agp9.5.3-gradle9.9.4-v1-${{ hashFiles('clients/flutter/packages/pocketlink_saf/android/build.gradle', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/CMakeLists.txt', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/**', '.github/workflows/flutter.yml') }}
+      - name: Report Android 11 native CMake cache status
+        if: always()
+        env:
+          CMAKE_CACHE_HIT: ${{ steps.android-instrumentation-cmake-cache.outputs.cache-hit }}
+        run: |
+          echo "Android 11 native CMake intermediates cache: ${CMAKE_CACHE_HIT:-miss}"
       - name: Enable KVM for hardware-accelerated Android emulator
         run: |
           set -euo pipefail
