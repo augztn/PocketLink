@@ -1613,6 +1613,31 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       # Reuse generated Android/Gradle intermediates for an exact source and
       # toolchain match. Test-result/output directories are deliberately excluded.
+      - name: Calculate Android 11 instrumentation cache identity
+        id: android-instrumentation-build-key
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import os
+          import subprocess
+          from pathlib import Path
+
+          tracked = subprocess.check_output(
+              ["git", "ls-files", "-z", "--", "clients/flutter", ".github/workflows/flutter.yml"]
+          ).decode().split("\\0")
+          digest = hashlib.sha256()
+          selected = sorted(path for path in tracked if path)
+          for name in selected:
+              digest.update(name.encode("utf-8"))
+              digest.update(b"\\0")
+              digest.update(Path(name).read_bytes())
+              digest.update(b"\\0")
+          value = digest.hexdigest()
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"hash={value}\\n")
+          print(f"Android instrumentation cache identity: {value} ({len(selected)} tracked inputs)")
+          PY
       - name: Cache Android 11 instrumentation Gradle intermediates
         id: android-instrumentation-build-cache
         uses: actions/cache@v6.1.0
@@ -1622,7 +1647,7 @@ jobs:
             clients/flutter/build/app/intermediates
             clients/flutter/packages/pocketlink_saf/android/build/intermediates
             clients/flutter/packages/pocketlink_saf/android/build/generated
-          key: ${{ runner.os }}-android11-instrumentation-build-v1-flutter3.50.3-api30-agp9.5.3-gradle9.9.4-${{ hashFiles('.github/workflows/flutter.yml', 'clients/flutter/lib/**', 'clients/flutter/pubspec.yaml', 'clients/flutter/pubspec.lock', 'clients/flutter/tool/ci/android_emulator_preflight.sh', 'clients/flutter/packages/**/pubspec.yaml', 'clients/flutter/packages/**/android/build.gradle', 'clients/flutter/packages/**/android/src/**', 'clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
+          key: ${{ runner.os }}-android11-instrumentation-build-v1-flutter3.50.3-api30-agp9.5.3-gradle9.9.4-${{ steps.android-instrumentation-build-key.outputs.hash }}
       - name: Report Android 11 instrumentation build cache status
         if: always()
         env:
