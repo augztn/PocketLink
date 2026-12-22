@@ -12,6 +12,7 @@ import 'hosting_api_models.dart';
 import '../logging/app_logger.dart';
 
 export 'server_api_models.dart';
+export 'hosting_api_models.dart';
 part 'server_api_transport.dart';
 part 'server_api_hosting.dart';
 
