@@ -1597,8 +1597,12 @@ jobs:
               if not line.strip().startswith("android.builtInKotlin=")
           ]
           lines.append("android.builtInKotlin=true")
+          for setting in ("org.gradle.parallel=true", "org.gradle.caching=true"):
+              key = setting.split("=", 1)[0] + "="
+              lines = [line for line in lines if not line.strip().startswith(key)]
+              lines.append(setting)
           properties.write_text("\n".join(lines) + "\n")
-          print("Enabled AGP built-in Kotlin; retaining the default Gradle execution strategy for instrumentation")
+          print("Enabled parallel Gradle project execution and build caching for instrumentation")
           PY
       - run: flutter pub get --enforce-lockfile
       - name: Enable KVM for hardware-accelerated Android emulator
