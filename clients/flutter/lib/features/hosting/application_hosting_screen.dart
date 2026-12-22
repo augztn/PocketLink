@@ -1,0 +1,239 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:dio/dio.dart';
+import '../../core/network/server_api.dart';
+
+class ApplicationHostingScreen extends StatefulWidget {
+  const ApplicationHostingScreen({required this.api, super.key});
+  final ServerApi api;
+  @override
+  State<ApplicationHostingScreen> createState() => _ApplicationHostingScreenState();
+}
+
+class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
+  List<HostedApplication> _apps = const [];
+  bool _loading = true, _creating = false;
+  String? _error;
+
+  @override
+  void initState() { super.initState(); _refresh(); }
+
+  Future<void> _refresh() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final result = await widget.api.listHostedApplications();
+      if (mounted) setState(() => _apps = result);
+    } on DioException catch (e) {
+      if (mounted) setState(() => _error = _message(e));
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _message(DioException e) {
+    final data = e.response?.data;
+    if (data is Map && data['detail'] is String) return data['detail'] as String;
+    return e.message ?? 'Hosting request failed.';
+  }
+
+  void _toast(String value) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(value)));
+
+  Future<void> _create() async {
+    final draft = await showDialog<_HostingDraft>(
+      context: context, builder: (_) => const _CreateHostingDraftDialog());
+    if (draft == null || !mounted) return;
+    setState(() => _creating = true);
+    try {
+      await widget.api.createHostedApplication(name: draft.name, slug: draft.slug,
+        runtime: draft.runtime, sourceType: draft.sourceType, sourceLabel: draft.label);
+      await _refresh();
+      if (mounted) _toast('Application draft created.');
+    } on DioException catch (e) {
+      if (mounted) _toast(_message(e));
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
+
+  Future<void> _delete(HostedApplication app) async {
+    final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
+      title: const Text('Delete application draft?'),
+      content: Text('Remove "${app.name}" from the registry? Source files are not deleted.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+      ],
+    ));
+    if (yes != true || !mounted) return;
+    try {
+      await widget.api.deleteHostedApplication(app.id);
+      await _refresh();
+      if (mounted) _toast('Application removed.');
+    } on DioException catch (e) {
+      if (mounted) _toast(_message(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Application Hosting'),
+        actions: [IconButton(tooltip: 'Refresh', onPressed: _loading ? null : _refresh,
+          icon: const Icon(Icons.refresh_rounded))]),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _creating ? null : _create,
+        icon: _creating ? const SizedBox(width: 18, height: 18,
+          child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_rounded),
+        label: const Text('New application')),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 100), children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: colors.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: colors.outlineVariant)),
+            child: const Text('Registry foundation: create and manage application drafts. Runtime installation, Git/ZIP acquisition, builds, process execution, domains and deployment are not available yet. Drafts do not execute code or publish applications.'),
+          ),
+          const SizedBox(height: 16),
+          if (_loading && _apps.isEmpty)
+            const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator()))
+          else if (_error != null && _apps.isEmpty)
+            _HostingEmpty(icon: Icons.cloud_off_rounded, title: 'Could not load applications',
+              message: _error!, onRetry: _refresh)
+          else if (_apps.isEmpty)
+            const _HostingEmpty(icon: Icons.rocket_launch_outlined, title: 'No applications yet',
+              message: 'Create a draft to register an application and choose its intended runtime and source type.')
+          else ...[
+            Text('APPLICATIONS · ${_apps.length}',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: colors.onSurfaceVariant, fontWeight: FontWeight.w800, letterSpacing: 1)),
+            const SizedBox(height: 8),
+            for (final app in _apps)
+              Card(margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  leading: CircleAvatar(backgroundColor: colors.primaryContainer,
+                    child: Icon(_icon(app.runtime), color: colors.onPrimaryContainer)),
+                  title: Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('${app.slug} · ${app.runtime.toUpperCase()} · ${app.sourceType.toUpperCase()}\n${app.state.toUpperCase()}'),
+                  isThreeLine: true,
+                  trailing: IconButton(tooltip: 'Delete draft',
+                    onPressed: {'draft', 'stopped', 'failed'}.contains(app.state)
+                      ? () => _delete(app) : null,
+                    icon: const Icon(Icons.delete_outline_rounded)),
+                )),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  IconData _icon(String runtime) => switch (runtime) {
+    'node' => Icons.code_rounded, 'python' => Icons.code_rounded,
+    'go' => Icons.memory_rounded, 'php' => Icons.code_rounded,
+    _ => Icons.web_rounded,
+  };
+}
+
+class _HostingDraft {
+  const _HostingDraft(this.name, this.slug, this.runtime, this.sourceType, this.label);
+  final String name, slug, runtime, sourceType;
+  final String? label;
+}
+
+class _CreateHostingDraftDialog extends StatefulWidget {
+  const _CreateHostingDraftDialog();
+  @override
+  State<_CreateHostingDraftDialog> createState() => _CreateHostingDraftDialogState();
+}
+
+class _CreateHostingDraftDialogState extends State<_CreateHostingDraftDialog> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController(), _slug = TextEditingController(), _label = TextEditingController();
+  bool _slugEdited = false;
+  String _runtime = 'static', _source = 'local';
+  @override
+  void dispose() { _name.dispose(); _slug.dispose(); _label.dispose(); super.dispose(); }
+
+  String _slugify(String value) => value.trim().toLowerCase()
+    .replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('New application draft'),
+    content: SizedBox(width: 420, child: Form(key: _form, child: SingleChildScrollView(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextFormField(controller: _name, decoration: const InputDecoration(labelText: 'Application name'),
+          onChanged: (v) { if (!_slugEdited) _slug.text = _slugify(v); },
+          validator: (v) => (v?.trim().isNotEmpty == true && v!.trim().length <= 64)
+            ? null : 'Enter a name (1–64 characters).'),
+        const SizedBox(height: 12),
+        TextFormField(controller: _slug, decoration: const InputDecoration(labelText: 'Application slug'),
+          onChanged: (_) => _slugEdited = true,
+          validator: (v) {
+            final slug = v?.trim() ?? '';
+            if (!RegExp(r'^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$').hasMatch(slug))
+              return 'Use lowercase letters, numbers and internal hyphens.';
+            if (const {'api','auth','health','login','mcp','share','static','hosting'}.contains(slug))
+              return 'This slug is reserved.';
+            return null;
+          }),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(value: _runtime,
+          decoration: const InputDecoration(labelText: 'Intended runtime'),
+          items: const [
+            DropdownMenuItem(value: 'static', child: Text('Static site')),
+            DropdownMenuItem(value: 'node', child: Text('Node.js')),
+            DropdownMenuItem(value: 'python', child: Text('Python')),
+            DropdownMenuItem(value: 'go', child: Text('Go')),
+            DropdownMenuItem(value: 'php', child: Text('PHP')),
+          ], onChanged: (v) => setState(() => _runtime = v ?? 'static')),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(value: _source,
+          decoration: const InputDecoration(labelText: 'Source type'),
+          items: const [
+            DropdownMenuItem(value: 'local', child: Text('Local project (planned)')),
+            DropdownMenuItem(value: 'git', child: Text('Git repository (planned)')),
+            DropdownMenuItem(value: 'zip', child: Text('ZIP archive (planned)')),
+          ], onChanged: (v) => setState(() => _source = v ?? 'local')),
+        const SizedBox(height: 12),
+        TextFormField(controller: _label,
+          decoration: const InputDecoration(labelText: 'Source label (optional)'),
+          maxLength: 120),
+      ]),
+    ))),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: () {
+        if (!_form.currentState!.validate()) return;
+        Navigator.pop(context, _HostingDraft(_name.text.trim(), _slug.text.trim(),
+          _runtime, _source, _label.text.trim().isEmpty ? null : _label.text.trim()));
+      }, child: const Text('Create draft')),
+    ],
+  );
+}
+
+class _HostingEmpty extends StatelessWidget {
+  const _HostingEmpty({required this.icon, required this.title, required this.message, this.onRetry});
+  final IconData icon;
+  final String title, message;
+  final VoidCallback? onRetry;
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Padding(padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 12),
+      child: Column(children: [
+        Icon(icon, size: 38, color: colors.onSurfaceVariant),
+        const SizedBox(height: 12),
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 6),
+        Text(message, textAlign: TextAlign.center,
+          style: TextStyle(color: colors.onSurfaceVariant)),
+        if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Retry')),
+      ]));
+  }
+}

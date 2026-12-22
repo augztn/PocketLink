@@ -14,6 +14,7 @@ class PocketLinkHomeDrawer extends StatelessWidget {
     required this.routeLabel,
     required this.onOpenLibrary,
     required this.onOpenFiles,
+    required this.onOpenHosting,
     required this.onConnectDrive,
     required this.onOpenTransfers,
     required this.onOpenDownloads,
@@ -26,6 +27,7 @@ class PocketLinkHomeDrawer extends StatelessWidget {
   final String routeLabel;
   final ValueChanged<String> onOpenLibrary;
   final VoidCallback onOpenFiles;
+  final VoidCallback onOpenHosting;
   final VoidCallback onConnectDrive;
   final VoidCallback onOpenTransfers;
   final VoidCallback onOpenDownloads;
@@ -225,6 +227,14 @@ class PocketLinkHomeDrawer extends StatelessWidget {
                       leading: _drawerIcon(context, Icons.folder_open_rounded),
                       title: const Text('Files'),
                       onTap: () => _closeThen(context, onOpenFiles),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      minTileHeight: 42,
+                      minVerticalPadding: 0,
+                      leading: _drawerIcon(context, Icons.rocket_launch_rounded),
+                      title: const Text('Application Hosting'),
+                      onTap: () => _closeThen(context, onOpenHosting),
                     ),
                   ],
                   ListTile(

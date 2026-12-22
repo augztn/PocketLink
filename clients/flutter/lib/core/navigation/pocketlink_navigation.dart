@@ -9,6 +9,7 @@ abstract final class PocketLinkRouteNames {
   static const settings = '/pocketlink-settings';
   static const diagnostics = '/pocketlink-diagnostics';
   static const hostSetup = '/pocketlink-host-setup';
+  static const applicationHosting = '/pocketlink-application-hosting';
   static const connection = '/pocketlink-connection';
   static const discoverPlaylists = '/pocketlink-discover-playlists';
 

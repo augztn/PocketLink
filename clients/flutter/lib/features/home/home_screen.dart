@@ -28,6 +28,7 @@ import '../settings/settings_screen.dart';
 import '../transfers/transfer_manager_screen.dart';
 import '../downloads/download_manager_service.dart';
 import '../downloads/downloads_screen.dart';
+import '../hosting/application_hosting_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({required this.api, this.serverName, this.onReturnToConnection, super.key});
@@ -592,6 +593,12 @@ class _HomeScreenState extends State<HomeScreen> {
             routeLabel: networkRouteLabel(serverHost),
             onOpenLibrary: _openMusicShortcut,
             onOpenFiles: () => _openTab(2),
+            onOpenHosting: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                settings: const RouteSettings(name: PocketLinkRouteNames.applicationHosting),
+                builder: (_) => ApplicationHostingScreen(api: widget.api),
+              ),
+            ),
             onConnectDrive: _openHostSetup,
             onOpenTransfers: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(

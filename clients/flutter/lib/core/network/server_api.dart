@@ -7,11 +7,13 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 
 import 'server_api_models.dart';
+import '../../features/hosting/hosted_application.dart';
 
 import '../logging/app_logger.dart';
 
 export 'server_api_models.dart';
 part 'server_api_transport.dart';
+part 'server_api_hosting.dart';
 
 class _CacheEntry<T> {
   const _CacheEntry(this.value, this.expiresAt);
