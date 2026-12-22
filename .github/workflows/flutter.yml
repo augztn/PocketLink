@@ -434,9 +434,9 @@ jobs:
       - name: Format
         run: cargo fmt -- --check
       - name: Test
-        run: cargo test
+        run: CMAKE_INSTALL_PREFIX=.. cargo test
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: CMAKE_INSTALL_PREFIX=.. cargo clippy --all-targets -- -D warnings
       - name: Report PAC dependency cache status
         if: always()
         env:
@@ -446,7 +446,7 @@ jobs:
           echo "PAC Android NDK cache: ${NDK_CACHE_HIT:-miss}"
           echo "PAC Cargo/target cache: ${CARGO_CACHE_HIT:-miss}"
       - name: Android ARM64 compile check
-        run: cargo ndk -t arm64-v8a -P 30 check
+        run: CMAKE_INSTALL_PREFIX=.. cargo ndk -t arm64-v8a -P 30 check
 
   analyze:
     needs: [changes, refresh-pub-dependencies]
@@ -746,7 +746,9 @@ jobs:
           export BINDGEN_EXTRA_CLANG_ARGS_armv7_linux_androideabi="--target=armv7a-linux-androideabi30 --sysroot=$NDK_SYSROOT -D__ANDROID_API__=30"
           export BINDGEN_EXTRA_CLANG_ARGS_x86_64_linux_android="--target=x86_64-linux-android30 --sysroot=$NDK_SYSROOT -D__ANDROID_API__=30"
           cd packages/pac_engine/rust
-          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 30 \
+          # cmake-rs builds in OUT_DIR/build. If CMake clears its cache during
+          # compiler re-detection, '..' keeps installation inside Cargo's OUT_DIR.
+          CMAKE_INSTALL_PREFIX=.. cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 30 \
             -o ../../pocketlink_saf/android/src/main/jniLibs \
             build --release
       # Save immediately after the expensive native build so later Cloudflared,
@@ -1342,7 +1344,8 @@ jobs:
           export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
           export BINDGEN_EXTRA_CLANG_ARGS_x86_64_linux_android="--target=x86_64-linux-android30 --sysroot=$NDK_SYSROOT -D__ANDROID_API__=30"
           cd packages/pac_engine/rust
-          cargo ndk -t x86_64 -P 30 -o ../../pocketlink_saf/android/src/main/jniLibs build --release
+          # cmake-rs builds in OUT_DIR/build; '..' survives CMake cache resets.
+          CMAKE_INSTALL_PREFIX=.. cargo ndk -t x86_64 -P 30 -o ../../pocketlink_saf/android/src/main/jniLibs build --release
       # Save the PAC cache immediately after the native build. The emulator/test
       # phase can fail independently; do not lose a successful expensive build.
       - name: Save PAC Android instrumentation build cache
