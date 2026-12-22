@@ -218,13 +218,8 @@ internal class HostingRegistry(context: Context) :
     private fun isValidId(id: String): Boolean =
         id.length == 36 && runCatching { UUID.fromString(id) }.isSuccess
 
-    private fun containsEmbeddedCredentials(value: String): Boolean {
-        val schemeEnd = value.indexOf("://")
-        if (schemeEnd < 0) return false
-        val authority = value.substring(schemeEnd + 3).substringBefore('/')
-            .substringBefore('?').substringBefore('#')
-        return value.contains('@') || value.contains('?') || value.contains('#')
-    }
+    private fun containsEmbeddedCredentials(value: String): Boolean =
+        value.contains('@') || value.contains('?') || value.contains('#')
 
     companion object {
         private const val DATABASE_NAME = "pocketlink_hosting.db"
