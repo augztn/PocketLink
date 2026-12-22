@@ -1153,14 +1153,17 @@ jobs:
         run: python3 tool/configure_android_launcher_icons.py
       - name: Run native Android unit tests
         run: cd android && ./gradlew :pocketlink_saf:testDebugUnitTest
-      # Keep native CMake outputs only for an exact source/toolchain match.
-      # No prefix restore is used: stale compiler outputs must never cross configurations.
-      - name: Cache PocketLink native CMake intermediates
+      # Persist both CMake configuration and compiled native objects. The latter
+      # live under build/intermediates/cxx, outside the package .cxx directory.
+      # Exact source/toolchain keys prevent stale objects crossing configurations.
+      - name: Cache PocketLink native release CMake outputs
         id: pocketlink-native-cmake-cache
         uses: actions/cache@v6.1.0
         with:
-          path: clients/flutter/packages/pocketlink_saf/android/.cxx
-          key: ${{ runner.os }}-pocketlink-saf-cmake-v1-ndk28.2.13676358-cmake3.22.1-${{ hashFiles('clients/flutter/packages/pocketlink_saf/android/build.gradle', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/CMakeLists.txt', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/**') }}
+          path: |
+            clients/flutter/packages/pocketlink_saf/android/.cxx
+            clients/flutter/build/pocketlink_saf/intermediates/cxx
+          key: ${{ runner.os }}-pocketlink-saf-cmake-release-v2-ndk28.2.13676358-cmake3.22.1-agp9.5.3-gradle9.9.4-${{ hashFiles('clients/flutter/pubspec.lock', 'clients/flutter/packages/pocketlink_saf/android/build.gradle', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/CMakeLists.txt', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/**') }}
       # Dart AOT/kernel outputs are reusable only when every Flutter source,
       # package, asset and build-tool input matches the current revision.
       - name: Cache Flutter Android release compilation outputs
@@ -1179,32 +1182,6 @@ jobs:
         run: |
           echo "PocketLink native CMake cache: ${NATIVE_CMAKE_CACHE_HIT:-miss}"
           echo "Flutter Android release compilation cache: ${FLUTTER_RELEASE_CACHE_HIT:-miss}"
-      # Android 11 instrumentation runs in the dedicated Ubuntu KVM job below.
-      # Emit per-task timings for the release build; this is diagnostic only and
-      # does not change task selection, outputs, or validation coverage.
-      - name: Enable Android release Gradle task timing
-        shell: bash
-        run: |
-          set -euo pipefail
-          init_dir="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
-          mkdir -p "$init_dir"
-          cat > "$init_dir/pocketlink-task-timing.gradle" <<'GRADLE'
-          import java.util.concurrent.ConcurrentHashMap
-
-          gradle.settingsEvaluated { settings -> println("POCKETLINK_GRADLE_INIT_APPLIED currentDir=${gradle.startParameter.currentDir} settingsDir=${settings.settingsDir}") }
-          def pocketLinkTaskStarts = new ConcurrentHashMap<String, Long>()
-          gradle.taskGraph.beforeTask { task ->
-              pocketLinkTaskStarts.put(task.path, System.nanoTime())
-          }
-          gradle.taskGraph.afterTask { task, state ->
-              def started = pocketLinkTaskStarts.remove(task.path)
-              if (started != null) {
-                  def elapsedMs = (System.nanoTime() - started) / 1_000_000L
-                  println("POCKETLINK_TASK_TIMING ${task.path} ${elapsedMs}ms ${state.failure == null ? 'SUCCESS' : 'FAILED'}")
-              }
-          }
-          GRADLE
-          echo "Installed temporary per-task Gradle timing init script: $init_dir/pocketlink-task-timing.gradle"
       - name: Build Android APK (retry only transient NDK setup failures)
         id: build_apk
         # APK compilation does not require a working emulator. Preserve the
@@ -1216,7 +1193,7 @@ jobs:
           for attempt in 1 2 3; do
             attempt_started=$SECONDS
             set +e
-            flutter build apk --release --no-pub --verbose 2>&1 | tee /tmp/pocketlink-apk-build.log
+            flutter build apk --release --no-pub 2>&1 | tee /tmp/pocketlink-apk-build.log
             build_status=${PIPESTATUS[0]}
             set -e
             if [ "$build_status" -eq 0 ]; then
