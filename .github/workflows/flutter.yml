@@ -1181,7 +1181,7 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.android_instrumentation == 'true'
     name: Android 11 Native HTTP Instrumentation
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     env:
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
