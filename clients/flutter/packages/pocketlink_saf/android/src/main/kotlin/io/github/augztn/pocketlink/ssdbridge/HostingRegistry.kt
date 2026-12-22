@@ -223,7 +223,7 @@ internal class HostingRegistry(context: Context) :
         if (schemeEnd < 0) return false
         val authority = value.substring(schemeEnd + 3).substringBefore('/')
             .substringBefore('?').substringBefore('#')
-        return authority.contains('@') || value.contains('?') || value.contains('#')
+        return value.contains('@') || value.contains('?') || value.contains('#')
     }
 
     companion object {
