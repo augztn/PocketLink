@@ -240,3 +240,27 @@ Creation returns `id`, the one-time `token`, `url_path` (`/share/<TOKEN>`), and 
 - Retrieve completed output using authenticated GET /api/media/transcode/jobs/<JOB_ID>/file. The endpoint supports the existing byte-range file response.
 - Resource limits: one active job; source file 1 byte–4 GiB; output up to 2 GiB; at least 2.5 GiB free cache space; 4 GiB cache ceiling; 24-hour cache expiry.
 - The conversion uses Android device codecs through AndroidX Media3 Transformer. Unsupported codecs or unavailable hardware encoders produce a failed job, not a silent fallback. This is background file conversion, not live transcoding. DLNA does not yet advertise the converted file as an alternate resource.
+
+## Application Hosting registry (initial foundation)
+
+All routes below are authenticated through the existing Host password/session verifier and remain subject to the native listener's loopback/Tailscale cleartext peer policy.
+
+The initial hosting foundation exposes application metadata management only:
+
+| Method | Path | Behavior |
+| --- | --- | --- |
+| GET | `/api/hosting/apps` | List up to 100 registered applications. Optional `limit` query parameter is clamped to 1–100. |
+| POST | `/api/hosting/apps` | Create a draft application. JSON: `name`, `slug`, `runtime`, `source_type`, optional non-secret `source_label`. |
+| GET | `/api/hosting/apps/{id}` | Retrieve one application by its generated UUID. |
+| DELETE | `/api/hosting/apps/{id}` | Delete application metadata only when its state is draft, stopped, failed or deleted. |
+
+Supported runtime identifiers are `node`, `python`, `go`, `php`, and `static`. Supported source type identifiers are `git`, `zip`, and `local`. Creating an application does not fetch source, install a runtime, execute code, or expose a network route.
+
+Application slugs are normalized to lowercase and must be 1–48 characters using letters, digits and internal hyphens. Reserved management paths are rejected. Environment-variable validation and bounded resource-policy models exist in the native domain layer, but environment secret storage and enforcement are not exposed through the API yet.
+
+Application metadata is persisted in a dedicated app-private SQLite database (`pocketlink_hosting.db`), separate from the media index database. The registry stores no Git credentials, environment values, or source URL credentials. The `source_label` field is display metadata and rejects credential-bearing URL authority values.
+
+The capability manifest advertises this limited registry as `hosting.apps` and explicitly states that runtime installation, source acquisition, builds, process execution, gateway routing and public exposure are not yet available. Clients must not infer deployment capability from the runtime identifiers accepted during draft creation.
+
+Delete returns HTTP 409 when the application is not in a deletable state. Duplicate slugs return HTTP 409. Invalid names, slugs, runtimes and source types return HTTP 400. List and detail responses use `Cache-Control: no-store` and never contain environment values or credentials.
+
