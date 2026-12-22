@@ -1613,14 +1613,17 @@ jobs:
           print("Enabled parallel Gradle project execution and build caching for instrumentation")
           PY
       - run: flutter pub get --enforce-lockfile
-      # CMake's .cxx tree contains the llama.cpp configure state and native
-      # objects. Restore only for an exact source, ABI and Android toolchain match.
-      - name: Cache Android 11 native CMake intermediates
+      # Preserve both CMake configure state and compiled objects. Gradle stores
+      # native intermediates outside .cxx; caching only .cxx forces llama.cpp
+      # to rebuild. Exact source/toolchain keys isolate Android 11 x86_64 output.
+      - name: Cache Android 11 native CMake outputs
         id: android-instrumentation-cmake-cache
         uses: actions/cache@v6.1.0
         with:
-          path: clients/flutter/packages/pocketlink_saf/android/.cxx
-          key: ${{ runner.os }}-pocketlink-saf-cmake-android11-x86_64-api30-ndk27.3.13750724-cmake3.22.1-agp9.5.3-gradle9.9.4-v1-${{ hashFiles('clients/flutter/packages/pocketlink_saf/android/build.gradle', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/CMakeLists.txt', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/**', '.github/workflows/flutter.yml') }}
+          path: |
+            clients/flutter/packages/pocketlink_saf/android/.cxx
+            clients/flutter/build/pocketlink_saf/intermediates/cxx
+          key: ${{ runner.os }}-pocketlink-saf-cmake-android11-x86_64-api30-ndk27.3.13750724-cmake3.22.1-agp9.5.3-gradle9.9.4-v2-${{ hashFiles('clients/flutter/pubspec.lock', 'clients/flutter/packages/pocketlink_saf/android/build.gradle', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/CMakeLists.txt', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/**') }}
       - name: Report Android 11 native CMake cache status
         if: always()
         env:
@@ -1635,7 +1638,7 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: clients/flutter/android/.gradle/configuration-cache
-          key: ${{ runner.os }}-android11-gradle-config-agp9.5.3-gradle9.9.4-flutter3.50.3-v1-${{ hashFiles('clients/flutter/pubspec.lock', 'clients/flutter/packages/pocketlink_saf/android/build.gradle', 'clients/flutter/packages/pocketlink_saf/android/src/main/**', '.github/workflows/flutter.yml') }}
+          key: ${{ runner.os }}-android11-gradle-config-agp9.5.3-gradle9.9.4-flutter3.50.3-v2-${{ hashFiles('clients/flutter/pubspec.lock', 'clients/flutter/packages/pocketlink_saf/android/build.gradle', 'clients/flutter/packages/pocketlink_saf/android/src/main/**') }}
       - name: Report Android 11 Gradle configuration cache status
         if: always()
         env:
