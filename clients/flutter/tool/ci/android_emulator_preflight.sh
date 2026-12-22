@@ -30,6 +30,7 @@ command -v timeout >/dev/null 2>&1 || {
   exit 1
 }
 
+health_started=$SECONDS
 healthy=false
 for ((attempt = 1; attempt <= 24; attempt++)); do
   if timeout 8s adb -s emulator-5554 shell "$health_command" > "$diagnostic_dir/device-health.txt" 2>&1; then
@@ -46,6 +47,8 @@ done
 adb devices -l > "$diagnostic_dir/adb-devices-after.txt" 2>&1 || true
 capture_device "device-properties.txt" shell getprop
 capture_device "android-services.txt" shell service list
+
+echo "::notice::Android emulator service preflight completed in $((SECONDS - health_started))s"
 
 if [[ "$healthy" != true ]]; then
   capture_device "emulator-logcat.txt" logcat -d -t 3000
@@ -95,9 +98,11 @@ PY
 }
 
 cd android
+gradle_started=$SECONDS
 if ! ./gradlew --max-workers=2 -Ppocketlink.testAbi=x86_64 \
   :pocketlink_saf:connectedDebugAndroidTest --info \
   > "$diagnostic_dir/gradle-instrumentation.log" 2>&1; then
+  echo "::error::Android instrumentation Gradle task failed after $((SECONDS - gradle_started))s"
   tail -n 160 "$diagnostic_dir/gradle-instrumentation.log"
   print_instrumentation_failures
   capture_device "emulator-logcat.txt" logcat -d -t 3000
@@ -105,3 +110,5 @@ if ! ./gradlew --max-workers=2 -Ppocketlink.testAbi=x86_64 \
   tail -n 160 "$diagnostic_dir/emulator-logcat.txt" || true
   exit 1
 fi
+
+echo "::notice::Android instrumentation Gradle task completed in $((SECONDS - gradle_started))s"
