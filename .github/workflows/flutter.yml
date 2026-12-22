@@ -1159,7 +1159,7 @@ jobs:
         id: pocketlink-native-cmake-cache
         uses: actions/cache@v6.1.0
         with:
-          path: packages/pocketlink_saf/android/.cxx
+          path: clients/flutter/packages/pocketlink_saf/android/.cxx
           key: ${{ runner.os }}-pocketlink-saf-cmake-v1-ndk28.2.13676358-cmake3.22.1-${{ hashFiles('clients/flutter/packages/pocketlink_saf/android/build.gradle', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/CMakeLists.txt', 'clients/flutter/packages/pocketlink_saf/android/src/main/cpp/**') }}
       # Dart AOT/kernel outputs are reusable only when every Flutter source,
       # package, asset and build-tool input matches the current revision.
@@ -1168,8 +1168,8 @@ jobs:
         uses: actions/cache@v6.1.0
         with:
           path: |
-            .dart_tool/flutter_build
-            build/app/intermediates/flutter/release
+            clients/flutter/.dart_tool/flutter_build
+            clients/flutter/build/app/intermediates/flutter/release
           key: ${{ runner.os }}-pocketlink-flutter-android-release-v1-flutter3.50.3-${{ hashFiles('clients/flutter/lib/**', 'clients/flutter/packages/**', 'clients/flutter/assets/**', 'clients/flutter/pubspec.yaml', 'clients/flutter/pubspec.lock', 'clients/flutter/tool/**') }}
       - name: Report Android release compilation cache status
         if: always()
