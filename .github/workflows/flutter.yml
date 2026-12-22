@@ -1625,6 +1625,21 @@ jobs:
           CMAKE_CACHE_HIT: ${{ steps.android-instrumentation-cmake-cache.outputs.cache-hit }}
         run: |
           echo "Android 11 native CMake intermediates cache: ${CMAKE_CACHE_HIT:-miss}"
+      # Gradle stores configuration-cache entries in the project-local .gradle
+      # directory, outside Gradle User Home. Persist only an exact toolchain and
+      # project-input match; Gradle still validates inputs before reusing entries.
+      - name: Cache Android 11 Gradle configuration
+        id: android-instrumentation-config-cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: clients/flutter/android/.gradle/configuration-cache
+          key: ${{ runner.os }}-android11-gradle-config-agp9.5.3-gradle9.9.4-flutter3.50.3-v1-${{ hashFiles('clients/flutter/pubspec.lock', 'clients/flutter/packages/pocketlink_saf/android/build.gradle', 'clients/flutter/packages/pocketlink_saf/android/src/main/**', '.github/workflows/flutter.yml') }}
+      - name: Report Android 11 Gradle configuration cache status
+        if: always()
+        env:
+          CONFIG_CACHE_HIT: ${{ steps.android-instrumentation-config-cache.outputs.cache-hit }}
+        run: |
+          echo "Android 11 Gradle configuration cache: ${CONFIG_CACHE_HIT:-miss}"
       - name: Enable KVM for hardware-accelerated Android emulator
         run: |
           set -euo pipefail
