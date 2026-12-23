@@ -279,6 +279,23 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     true
                 }
             }
+            "pacSetDspEqBands" -> {
+                val gains = call.argument<List<Number>>("gainsDb")?.map { it.toDouble() }
+                if (gains == null || gains.size != 10 ||
+                    gains.any { !it.isFinite() || it !in -12.0..12.0 }
+                ) {
+                    result.error(
+                        "INVALID_PAC_EQ",
+                        "PAC EQ requires 10 finite band gains between -12 and +12 dB.",
+                        null,
+                    )
+                    return
+                }
+                dispatchPacCommand(result, "PAC_EQ_FAILED", "PAC could not apply custom EQ settings.") {
+                    checkNotNull(pacSession) { "PAC playback is not active." }.setDspEqBands(gains)
+                    true
+                }
+            }
             "pacPause" -> dispatchPacCommand(result, "PAC_PAUSE_FAILED", "PAC could not pause.") {
                 pacSession?.pause()
                 true
