@@ -689,8 +689,12 @@ class PersistentAudioPlayer extends ChangeNotifier {
       final dspSettings = AppSettings.instance;
       if (!_pacIsDop && dspSettings.pacDspCustomEqEnabled) {
         await _mediaChannel.invokeMethod<void>(
-          'pacSetDspEqBands',
-          {'gainsDb': dspSettings.pacDspEqBands},
+          'pacSetDspSettings',
+          {
+            'gainsDb': dspSettings.pacDspEqBands,
+            'crossfeedMix': dspSettings.pacDspCrossfeedMix,
+            'stereoWidth': dspSettings.pacDspStereoWidth,
+          },
         );
       } else if (!_pacIsDop && dspSettings.pacDspPreset != 0) {
         await _mediaChannel.invokeMethod<void>(
@@ -805,17 +809,29 @@ class PersistentAudioPlayer extends ChangeNotifier {
     }
   }
 
-  Future<void> setPacDspEqBands(List<double> gainsDb) async {
-    await AppSettings.instance.setPacDspEqBands(gainsDb);
+  Future<void> setPacDspEqBands(
+    List<double> gainsDb, {
+    double crossfeedMix = 0.0,
+    double stereoWidth = 1.0,
+  }) async {
+    await AppSettings.instance.setPacDspEqBands(
+      gainsDb,
+      crossfeedMix: crossfeedMix,
+      stereoWidth: stereoWidth,
+    );
     if (!_pacActive || _pacIsDop) return;
     try {
       await _mediaChannel.invokeMethod<void>(
-        'pacSetDspEqBands',
-        {'gainsDb': gainsDb},
+        'pacSetDspSettings',
+        {
+          'gainsDb': gainsDb,
+          'crossfeedMix': crossfeedMix,
+          'stereoWidth': stereoWidth,
+        },
       );
     } on PlatformException catch (error) {
       AppLogger.warning(
-        'PAC custom EQ could not be applied',
+        'PAC custom DSP settings could not be applied',
         category: 'media',
         component: 'pac_engine',
         fields: {'error': error.message ?? error.code},
