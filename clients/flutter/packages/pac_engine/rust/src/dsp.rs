@@ -542,6 +542,16 @@ mod tests {
     }
 
     #[test]
+    fn custom_eq_rejects_combined_eq_and_spatial_gain_over_budget() {
+        let gains = [2.0; 6].into_iter().chain([0.0; 4]).collect::<Vec<_>>();
+        let gains: [f64; 10] = gains.try_into().unwrap();
+        assert!(matches!(
+            DspSettings::custom_eq(gains, 1.0, 1.6),
+            Err(DspError::InvalidSettings)
+        ));
+    }
+
+    #[test]
     fn custom_eq_validates_crossfeed_and_stereo_width() {
         assert!(DspSettings::custom_eq([0.0; 10], 0.5, 1.2).unwrap().is_some());
         assert!(matches!(
