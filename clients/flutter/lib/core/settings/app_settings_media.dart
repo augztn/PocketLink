@@ -1,6 +1,14 @@
 part of 'app_settings.dart';
 
 extension AppSettingsMedia on AppSettings {
+  Future<void> setPacReplayGainEnabled(bool enabled) async {
+    if (_pacReplayGainEnabled == enabled) return;
+    _pacReplayGainEnabled = enabled;
+    _notifySettingsChanged();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(AppSettings._pacReplayGainEnabledKey, enabled);
+  }
+
   Future<void> setPacDspPreset(int value) async {
     if (!const {0, 1, 2, 3}.contains(value)) {
       throw ArgumentError.value(value, 'value');
