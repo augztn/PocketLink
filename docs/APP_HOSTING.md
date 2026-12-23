@@ -349,7 +349,7 @@ Implemented foundation on `testing-ground`:
 - Capability-manifest entry that explicitly limits the advertised feature to registry operations.
 - Flutter Application Hosting screen for creating, listing and deleting draft records.
 - Bounded ZIP archive installer that extracts an untrusted static site into an immutable release directory without executing it.
-- Checksum-pinned, ABI-specific runtime-pack extraction primitive with bounded archive/expanded sizes, path-conflict and traversal rejection, app-private staging, and executable-entrypoint validation. It does not execute a pack or mark a runtime available; a trusted catalog and runtime version probe are still required.
+- Checksum-pinned, ABI-specific runtime-pack staging primitive with bounded archive/expanded sizes, path-conflict and traversal rejection, and app-private staging. Staged entrypoints are deliberately not marked executable because Android blocks direct execution from writable app-home storage. It does not execute a pack or mark a runtime available.
 - Static release asset resolver with canonical-path containment, traversal/backslash rejection, readable-file checks, and MIME mappings for common web assets.
 
 Not implemented yet: trusted runtime-pack catalog and download sources, runtime version probes, Go/Node.js/Python/PHP execution, build execution, process lifecycle, Git/local source acquisition, general-purpose reverse proxy, custom domains, HTTPS, environment secret storage, metrics, backups, workers, templates and Linux backend. ZIP static deployments are the only working deployment type. Static content is served only through the authenticated native API listener; it is not publicly exposed or independently domain-routed. The dashboard explicitly labels unavailable operations. A runtime identifier accepted on draft creation is metadata only and does not mean that runtime is installed or executable.
@@ -369,6 +369,21 @@ Current enforced limits are 32 MiB compressed archive, 128 MiB expanded content,
 The resolver is wired to authenticated GET/HEAD requests at `/api/hosting/apps/{id}/site/{path}`. The route selects the active release from the dedicated release database and serves only files that remain within that release directory. The route uses `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`. The static app itself is not a separate unauthenticated website, and no custom-domain, public-tunnel or reverse-proxy route is created.
 
 
+### Android runtime backend decision matrix
+
+The Android and Linux backends are separate execution targets. A Linux/glibc runtime archive is not an Android runtime, and an Android-compatible shared library is not a drop-in Linux executable.
+
+| Runtime | Android implementation direction | Current status and hard constraints |
+| --- | --- | --- |
+| Node.js | Investigate an Android/Bionic build embedded as APK-packaged native libraries, with a JNI lifecycle adapter and a managed event loop. | Not supported yet. Upstream Node.js documents Android as experimental. Do not ship a CLI binary extracted into app data or assume desktop npm native modules will work. |
+| Python | Embed `libpython` and the standard library as APK-packaged native libraries/assets; invoke through JNI and the Python embedding API. | Not supported yet. Python's Android documentation specifies embedded mode; there is no standalone Python executable/REPL model. Android subprocess use is officially unsupported and `multiprocessing` is unavailable. |
+| Go | Investigate a Go Android shared-library adapter (for example, a generated AAR/JNI bridge) with an explicit PocketLink server interface. | Not supported yet. `gomobile bind` creates an Android library for Go packages; it is not a generic launcher for arbitrary Go `main` programs. Build compatibility and network server lifecycle must be proven. |
+| PHP | Investigate PHP's embedded SAPI compiled for Android/Bionic and called through JNI, with a PocketLink-owned request/response bridge. | Not supported yet. PHP documents an embed SAPI, but an Android build, extension ABI, request isolation and server integration are not yet validated. |
+
+These are engineering directions, not commitments that upstream desktop distributions can be installed unchanged. Each runtime needs an ABI-specific APK-packaged native implementation, compatible dependent libraries, a verified version probe, bounded memory/CPU/request execution, cancellation and clean shutdown, plus an on-device integration test. Dynamic extensions and package installation must be constrained to compatible prebuilt artifacts; do not execute build outputs from writable app storage.
+
+On Linux, a separate backend can use native executable runtimes and OS process supervision. It still needs per-app filesystem/network boundaries, resource limits, environment-secret handling, process-group cleanup and explicit capability reporting. Do not claim container-grade isolation unless a real isolation mechanism is enabled and tested.
+
 ### Android runtime execution constraint
 
 The runtime-pack installer is a **verified staging mechanism**, not an executable runtime installer. PocketLink targets modern Android (API 30+). Android's target-SDK W^X policy prevents an app targeting API 29 or higher from directly invoking `execve()` on binaries extracted into its writable app-private home directory. Setting the POSIX executable bit does not bypass this restriction.
@@ -377,7 +392,7 @@ Consequences for the hosting roadmap:
 
 - Never advertise a staged pack as installed, runnable, or available merely because extraction and SHA-256 verification succeeded.
 - Do not lower PocketLink's target SDK or weaken its security posture to make arbitrary downloaded executables run.
-- A viable Android runtime backend must use code delivered in the APK's native-library area, or an embedded runtime invoked through JNI. Its packaging, update, ABI, linker, and lifecycle behavior must be validated on physical Android 11+ devices.
+- A viable Android runtime backend must use code delivered in the APK's native-library area, or an embedded runtime invoked through JNI. Its packaging, update, ABI, linker, and lifecycle behavior must be validated on physical Android 11+ devices; see the runtime backend decision matrix above.
 - Python's supported Android integration is embedded mode; a conventional desktop-style `python` executable cannot be assumed.
 - Runtime-specific package managers, native extensions, subprocess behavior, and app-data execution restrictions require separate compatibility tests.
 - The current app-private installer remains useful for integrity-checked staging and inspection, but it is not the final runtime installation path.
