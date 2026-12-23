@@ -83,8 +83,11 @@ internal class SystemTelemetryReader(private val context: Context) {
                 .put("available_bytes", storage?.third ?: JSONObject.NULL)
                 .put("usage_percent", storage?.fourth ?: JSONObject.NULL))
             .put("battery", JSONObject()
-                .put("percent", battery.first ?: JSONObject.NULL)
-                .put("status", battery.second))
+                .put("percent", battery.percent ?: JSONObject.NULL)
+                .put("status", battery.status)
+                .put("health", battery.health)
+                .put("temperature_celsius", battery.temperatureCelsius ?: JSONObject.NULL)
+                .put("voltage_millivolts", battery.voltageMillivolts ?: JSONObject.NULL))
     }
 
     private fun readMemory(): Quadruple<Long, Long, Long, Double>? = runCatching {
@@ -104,27 +107,21 @@ internal class SystemTelemetryReader(private val context: Context) {
         Quadruple(total, used, available, used.toDouble() * 100.0 / total)
     }.getOrNull()
 
-    private fun readBattery(): Pair<Int?, String> {
+    private fun readBattery(): BatteryTelemetry {
         val intent = try {
             context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         } catch (_: Exception) {
             null
-        } ?: return null to "unknown"
+        } ?: return BatteryTelemetry(null, "unknown", "unknown", null, null)
 
-        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
-        val percent = if (level >= 0 && scale > 0) {
-            (level * 100.0 / scale).toInt().coerceIn(0, 100)
-        } else null
-        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-        val state = when (status) {
-            BatteryManager.BATTERY_STATUS_CHARGING -> "charging"
-            BatteryManager.BATTERY_STATUS_DISCHARGING,
-            BatteryManager.BATTERY_STATUS_NOT_CHARGING,
-            BatteryManager.BATTERY_STATUS_FULL -> "not_charging"
-            else -> "unknown"
-        }
-        return percent to state
+        return parseBatteryTelemetry(
+            level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
+            scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1),
+            status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1),
+            health = intent.getIntExtra(BatteryManager.EXTRA_HEALTH, -1),
+            temperatureTenthsCelsius = intent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1),
+            voltageMillivolts = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1),
+        )
     }
 
     private data class Quadruple<A, B, C, D>(
@@ -135,6 +132,51 @@ internal class SystemTelemetryReader(private val context: Context) {
     )
 }
 
+
+
+internal data class BatteryTelemetry(
+    val percent: Int?,
+    val status: String,
+    val health: String,
+    val temperatureCelsius: Double?,
+    val voltageMillivolts: Int?,
+)
+
+internal fun parseBatteryTelemetry(
+    level: Int,
+    scale: Int,
+    status: Int,
+    health: Int,
+    temperatureTenthsCelsius: Int,
+    voltageMillivolts: Int,
+): BatteryTelemetry {
+    val percent = if (level >= 0 && scale > 0) {
+        (level * 100.0 / scale).toInt().coerceIn(0, 100)
+    } else null
+    val state = when (status) {
+        BatteryManager.BATTERY_STATUS_CHARGING -> "charging"
+        BatteryManager.BATTERY_STATUS_DISCHARGING,
+        BatteryManager.BATTERY_STATUS_NOT_CHARGING,
+        BatteryManager.BATTERY_STATUS_FULL -> "not_charging"
+        else -> "unknown"
+    }
+    val healthLabel = when (health) {
+        BatteryManager.BATTERY_HEALTH_GOOD -> "good"
+        BatteryManager.BATTERY_HEALTH_OVERHEAT -> "overheat"
+        BatteryManager.BATTERY_HEALTH_DEAD -> "dead"
+        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "over_voltage"
+        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "failure"
+        BatteryManager.BATTERY_HEALTH_COLD -> "cold"
+        else -> "unknown"
+    }
+    // Android reports tenths of a degree Celsius. Reject sentinel and implausible
+    // readings instead of displaying fabricated zeroes or corrupt sensor values.
+    val temperature = temperatureTenthsCelsius
+        .takeIf { it in -400..1_000 }
+        ?.div(10.0)
+    val voltage = voltageMillivolts.takeIf { it in 1..10_000 }
+    return BatteryTelemetry(percent, state, healthLabel, temperature, voltage)
+}
 
 internal fun calculateCpuUsagePercent(
     previousTotalTicks: Long,
