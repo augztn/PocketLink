@@ -3,10 +3,14 @@ package io.github.augztn.pocketlink.ssdbridge
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
 
 internal class HostingApiRoutes(
     private val registry: HostingRegistry,
+    private val deploymentManager: StaticSiteDeploymentManager,
     private val parseJsonBody: (NanoHTTPD.IHTTPSession) -> JSONObject?,
+    private val parseMultipartFile: (NanoHTTPD.IHTTPSession) -> Pair<String, File>?,
     private val jsonResponse: (JSONObject) -> NanoHTTPD.Response
 ) {
     fun serve(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response? {
@@ -26,8 +30,17 @@ internal class HostingApiRoutes(
                     session.method == NanoHTTPD.Method.GET -> getApp(segments[3])
                 segments.size == 4 && segments[2] == "apps" &&
                     session.method == NanoHTTPD.Method.DELETE -> deleteApp(segments[3])
+                segments.size == 5 && segments[2] == "apps" && segments[4] == "deployments" &&
+                    session.method == NanoHTTPD.Method.POST -> deployStaticSite(segments[3], session)
+                segments.size == 5 && segments[2] == "apps" && segments[4] == "deployments" &&
+                    session.method == NanoHTTPD.Method.GET -> listDeployments(segments[3])
+                segments.size >= 5 && segments[2] == "apps" && segments[4] == "site" &&
+                    (session.method == NanoHTTPD.Method.GET || session.method == NanoHTTPD.Method.HEAD) ->
+                    serveStaticAsset(segments[3], session.uri.substringAfter("/site", "").removePrefix("/"))
+                segments.size == 4 && segments[2] == "apps" && segments[3].isNotBlank() ->
+                    error(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "Unsupported application operation")
                 else -> error(
-                    if (segments.size in 3..4) NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED
+                    if (segments.size in 3..5) NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED
                     else NanoHTTPD.Response.Status.NOT_FOUND,
                     "Unsupported hosting operation"
                 )
@@ -77,8 +90,78 @@ internal class HostingApiRoutes(
         val deleted = registry.delete(id)
         if (!deleted) return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
         return jsonResponse(JSONObject().put("ok", true).put("deleted", id))
+    }
+
+    private fun deployStaticSite(id: String, session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val length = session.headers["content-length"]?.toLongOrNull()
+            ?: return error(NanoHTTPD.Response.Status.LENGTH_REQUIRED, "Content-Length is required")
+        if (length !in 1..MAX_MULTIPART_BYTES) {
+            return error(NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE, "ZIP deployment upload exceeds 32 MiB")
+        }
+        val contentType = session.headers["content-type"].orEmpty()
+        if (!contentType.startsWith("multipart/form-data", ignoreCase = true)) {
+            return error(NanoHTTPD.Response.Status.UNSUPPORTED_MEDIA_TYPE, "Upload a ZIP file as multipart form data")
+        }
+        val upload = parseMultipartFile(session)
+            ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A multipart file field is required")
+        val temporary = upload.second
+        return try {
+            if (!temporary.isFile || temporary.length() !in 1..StaticSiteArchiveInstaller.MAX_ARCHIVE_BYTES) {
+                return error(NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE, "ZIP archive exceeds the 32 MiB limit")
+            }
+            val release = deploymentManager.deploy(id, temporary)
+            jsonResponse(JSONObject()
+                .put("deployment", JSONObject()
+                    .put("id", release.id)
+                    .put("app_id", release.appId)
+                    .put("state", "active")
+                    .put("file_count", release.fileCount)
+                    .put("expanded_bytes", release.expandedBytes)
+                    .put("created_at", release.createdAt)
+                )
+            ).apply {
+                addHeader("Cache-Control", "no-store")
+                addHeader("Location", "/api/hosting/apps/$id/deployments")
+            }
+        } finally {
+            temporary.delete()
+        }
+    }
+
+    private fun listDeployments(id: String): NanoHTTPD.Response {
+        if (registry.get(id) == null) return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
+        val items = JSONArray()
+        deploymentManager.releases(id).forEach { release ->
+            items.put(JSONObject()
+                .put("id", release.id)
+                .put("app_id", release.appId)
+                .put("file_count", release.fileCount)
+                .put("expanded_bytes", release.expandedBytes)
+                .put("created_at", release.createdAt))
+        }
+        return jsonResponse(JSONObject().put("items", items).put("count", items.length()))
             .apply { addHeader("Cache-Control", "no-store") }
     }
+
+    private fun serveStaticAsset(id: String, requestPath: String): NanoHTTPD.Response {
+        val directory = deploymentManager.activeDirectory(id)
+            ?: return error(NanoHTTPD.Response.Status.NOT_FOUND, "No active static release exists")
+        val file = StaticSiteFileResolver().resolve(directory, requestPath)
+            ?: return error(NanoHTTPD.Response.Status.NOT_FOUND, "Static asset not found")
+        val response = NanoHTTPD.newFixedLengthResponse(
+            NanoHTTPD.Response.Status.OK,
+            StaticSiteFileResolver().mimeType(file),
+            FileInputStream(file),
+            file.length()
+        )
+        response.addHeader("Cache-Control", "private, no-store")
+        response.addHeader("X-Content-Type-Options", "nosniff")
+        response.addHeader("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'self'")
+        if (sessionMethodIsHead()) response.setRequestMethod(NanoHTTPD.Method.HEAD)
+        return response
+    }
+
+    private fun sessionMethodIsHead(): Boolean = false
 
     private fun HostingAppRecord.toJson() = JSONObject()
         .put("id", id)
@@ -103,5 +186,6 @@ internal class HostingApiRoutes(
 
     companion object {
         private const val BASE_PATH = "/api/hosting/"
+        private const val MAX_MULTIPART_BYTES = 33L * 1024 * 1024
     }
 }
