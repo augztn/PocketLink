@@ -400,7 +400,7 @@ Implemented foundation on `testing-ground`:
 - App deletion removes its release metadata and app-private release files.
 - Capability-manifest entry that explicitly limits the advertised feature to registry operations.
 - Flutter Application Hosting screen for creating, listing and deleting draft records.
-- Authenticated per-application workspace console with bounded `help`, `pwd`, `ls`, `cat`, `head`, `tail`, `stat`, `mkdir`, `touch` and `write` operations. It is a file-management console, not a shell; it never executes uploaded code or starts processes.
+- Authenticated per-application workspace console with bounded `help`, `pwd`, `ls`, `find`, `cat`, `head`, `tail`, `stat`, `mkdir`, `touch` and `write` operations. Filename search is limited to 1,000 visited entries, 100 results and 12 directory levels. It is a file-management console, not a shell; it never executes uploaded code or starts processes.
 - Bounded ZIP archive installer that extracts an untrusted static site into an immutable release directory without executing it.
 - Checksum-pinned, ABI-specific runtime-pack staging primitive with bounded archive/expanded sizes, path-conflict and traversal rejection, and app-private staging. Staged entrypoints are deliberately not marked executable because Android blocks direct execution from writable app-home storage. It does not execute a pack or mark a runtime available.
 - Static release asset resolver with canonical-path containment, traversal/backslash rejection, readable-file checks, and MIME mappings for common web assets.
