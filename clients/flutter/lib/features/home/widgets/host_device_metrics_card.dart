@@ -104,11 +104,28 @@ class HostDeviceMetricsCard extends StatelessWidget {
         : '';
     final batteryDetail = telemetry == null
         ? 'Battery status unavailable'
-        : switch (telemetry.batteryStatus) {
-            'charging' => 'Charging',
-            'not_charging' => 'Not charging',
-            _ => 'Status unavailable',
-          };
+        : [
+            switch (telemetry.batteryStatus) {
+              'charging' => 'Charging',
+              'not_charging' => 'Not charging',
+              _ => 'Status unavailable',
+            },
+            if (telemetry.batteryHealth != null &&
+                telemetry.batteryHealth != 'unknown')
+              'Health: ${switch (telemetry.batteryHealth) {
+                'good' => 'Good',
+                'overheat' => 'Overheating',
+                'dead' => 'Dead',
+                'over_voltage' => 'Over voltage',
+                'failure' => 'Fault',
+                'cold' => 'Cold',
+                _ => 'Unknown',
+              }}',
+            if (telemetry.batteryTemperatureCelsius != null)
+              '${telemetry.batteryTemperatureCelsius!.toStringAsFixed(1)}°C',
+            if (telemetry.batteryVoltageMillivolts != null)
+              '${(telemetry.batteryVoltageMillivolts! / 1000).toStringAsFixed(2)} V',
+          ].join(' · ');
     final deviceName = [
       telemetry?.manufacturer,
       telemetry?.deviceModel,
