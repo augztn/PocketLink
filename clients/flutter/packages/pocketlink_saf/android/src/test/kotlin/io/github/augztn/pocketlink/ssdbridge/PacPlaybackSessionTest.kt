@@ -65,34 +65,40 @@ class PacPlaybackSessionTest {
 
         session.start("test-audio")
         assertTrue(output.writeEntered.await(2, TimeUnit.SECONDS))
-        session.setDspSettings(gains, 0.25, 1.1)
+        val settings = gains + listOf(0.25, 1.1, 2.0, -1.0, 1.0, -18.0, 4.0, 3.0, 10.0, 100.0, 1.0)
+        session.setDspSettings(settings)
 
         assertEquals(gains, decoder.eqBands)
         assertEquals(0.25, decoder.crossfeedMix, 0.0)
         assertEquals(1.1, decoder.stereoWidth, 0.0)
+        assertEquals(2.0, decoder.bassDb, 0.0)
+        assertEquals(-1.0, decoder.trebleDb, 0.0)
+        assertEquals(1.0, decoder.compressorEnabled, 0.0)
+        assertEquals(-18.0, decoder.thresholdDb, 0.0)
+        assertEquals(1.0, decoder.limiterEnabled, 0.0)
         try {
-            session.setDspSettings(listOf(1.0), 0.25, 1.1)
+            session.setDspSettings(listOf(1.0))
             throw AssertionError("Expected invalid EQ shape to be rejected")
         } catch (expected: IllegalArgumentException) {
-            assertTrue(expected.message.orEmpty().contains("10 finite EQ gains"))
+            assertTrue(expected.message.orEmpty().contains("21 finite settings"))
         }
         try {
-            session.setDspSettings(List(10) { 2.0 }, 0.25, 1.1)
+            session.setDspSettings(List(21) { index -> if (index < 10) 2.0 else when (index) { 10 -> 0.25; 11 -> 1.1; 12 -> 0.0; 13 -> 0.0; 14 -> 0.0; 15 -> -12.0; 16 -> 3.0; 17 -> 6.0; 18 -> 8.0; 19 -> 120.0; else -> 0.0 } })
             throw AssertionError("Expected aggregate EQ headroom to be enforced")
         } catch (expected: IllegalArgumentException) {
-            assertTrue(expected.message.orEmpty().contains("18 dB combined EQ/spatial headroom"))
+            assertTrue(expected.message.orEmpty().contains("18 dB headroom budget"))
         }
         try {
-            session.setDspSettings(gains, 1.1, 1.0)
+            session.setDspSettings(settings.toMutableList().also { it[10] = 1.1 })
             throw AssertionError("Expected invalid crossfeed to be rejected")
         } catch (expected: IllegalArgumentException) {
-            assertTrue(expected.message.orEmpty().contains("crossfeed from 0 to 1"))
+            assertTrue(expected.message.orEmpty().contains("supported ranges"))
         }
         try {
-            session.setDspSettings(gains, 0.25, 2.0)
+            session.setDspSettings(settings.toMutableList().also { it[11] = 2.0 })
             throw AssertionError("Expected invalid stereo width to be rejected")
         } catch (expected: IllegalArgumentException) {
-            assertTrue(expected.message.orEmpty().contains("stereo width from 0 to 1.6"))
+            assertTrue(expected.message.orEmpty().contains("supported ranges"))
         }
         session.close()
     }
@@ -444,11 +450,26 @@ class PacPlaybackSessionTest {
             private set
         @Volatile var stereoWidth = 1.0
             private set
+        @Volatile var bassDb = 0.0
+            private set
+        @Volatile var trebleDb = 0.0
+            private set
+        @Volatile var compressorEnabled = 0.0
+            private set
+        @Volatile var thresholdDb = -12.0
+            private set
+        @Volatile var limiterEnabled = 0.0
+            private set
 
-        override fun setDspSettings(gainsDb: List<Double>, crossfeedMix: Double, stereoWidth: Double) {
-            eqBands = gainsDb.toList()
-            this.crossfeedMix = crossfeedMix
-            this.stereoWidth = stereoWidth
+        override fun setDspSettings(settings: List<Double>) {
+            eqBands = settings.take(10)
+            crossfeedMix = settings[10]
+            stereoWidth = settings[11]
+            bassDb = settings[12]
+            trebleDb = settings[13]
+            compressorEnabled = settings[14]
+            thresholdDb = settings[15]
+            limiterEnabled = settings[20]
         }
 
         override fun readInto(buffer: ByteBuffer): Int {
