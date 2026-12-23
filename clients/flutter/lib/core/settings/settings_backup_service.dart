@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Portable backup for non-sensitive client preferences only.
@@ -10,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class SettingsBackupService {
   SettingsBackupService._();
 
-  static const _schemaVersion = 2;
+  static const _schemaVersion = 3;
   static const _appId = 'pocketlink';
   static const _maxBackupBytes = 1024 * 1024;
 
@@ -86,6 +88,24 @@ class SettingsBackupService {
 
   static Set<String> get _allowedKeys =>
       {..._booleanKeys, ..._integerKeys, ..._numberKeys, ..._stringKeys};
+
+  static Object? _canonicalize(Object? value) {
+    if (value is Map<String, dynamic>) {
+      final keys = value.keys.toList()..sort();
+      return <String, Object?>{
+        for (final key in keys) key: _canonicalize(value[key]),
+      };
+    }
+    if (value is List) {
+      return value.map(_canonicalize).toList(growable: false);
+    }
+    return value;
+  }
+
+  static String _checksum(Map<String, dynamic> payload) {
+    final canonical = jsonEncode(_canonicalize(payload));
+    return sha256.convert(utf8.encode(canonical)).toString();
+  }
 
   static bool _isValidSetting(String key, Object? value) {
     if (_booleanKeys.contains(key)) return value is bool;
@@ -180,11 +200,15 @@ class SettingsBackupService {
       final value = preferences.get(key);
       if (value != null) settings[key] = value;
     }
-    final payload = <String, Object>{
+    final payload = <String, dynamic>{
       'app': _appId,
       'schemaVersion': _schemaVersion,
       'createdAt': DateTime.now().toUtc().toIso8601String(),
       'settings': settings,
+    };
+    payload['integrity'] = <String, String>{
+      'algorithm': 'SHA-256',
+      'digest': _checksum(payload),
     };
     final bytes = Uint8List.fromList(utf8.encode(
       const JsonEncoder.withIndent('  ').convert(payload),
@@ -206,11 +230,90 @@ class SettingsBackupService {
     if (decoded is! Map<String, dynamic> ||
         decoded['app'] != _appId ||
         decoded['schemaVersion'] is! int ||
-        !const {1, 2}.contains(decoded['schemaVersion']) ||
+        !const {1, 2, 3}.contains(decoded['schemaVersion']) ||
         decoded['createdAt'] is! String ||
         DateTime.tryParse(decoded['createdAt'] as String) == null ||
         decoded['settings'] is! Map<String, dynamic>) {
       throw const FormatException('This is not a supported PocketLink settings backup.');
+    }
+
+    final schemaVersion = decoded['schemaVersion'] as int;
+    if (schemaVersion >= 3) {
+      final integrity = decoded['integrity'];
+      if (integrity is! Map<String, dynamic> ||
+          integrity['algorithm'] != 'SHA-256' ||
+          integrity['digest'] is! String ||
+          !RegExp(r'^[0-9a-f]{64}
+    if (incoming.length > _allowedKeys.length ||
+        incoming.keys.any((key) => !_allowedKeys.contains(key))) {
+      throw const FormatException('The backup contains unsupported settings.');
+    }
+
+    for (final entry in incoming.entries) {
+      final value = entry.value;
+      if (!_isValidSetting(entry.key, value)) {
+        throw FormatException('Invalid value for ${entry.key}.');
+      }
+    }
+
+    final preferences = await SharedPreferences.getInstance();
+    final previous = <String, Object?>{
+      for (final key in _allowedKeys) key: preferences.get(key),
+    };
+
+    try {
+      for (final key in _allowedKeys) {
+        final value = incoming[key];
+        if (value == null) {
+          await preferences.remove(key);
+          continue;
+        }
+        final success = switch (value) {
+          bool v => await preferences.setBool(key, v),
+          int v => await preferences.setInt(key, v),
+          double v => await preferences.setDouble(key, v),
+          String v => await preferences.setString(key, v),
+          _ => false,
+        };
+        if (!success) throw StateError('Could not restore $key.');
+      }
+    } catch (_) {
+      for (final entry in previous.entries) {
+        final value = entry.value;
+        if (value == null) {
+          await preferences.remove(entry.key);
+        } else {
+          switch (value) {
+            case bool v:
+              await preferences.setBool(entry.key, v);
+              break;
+            case int v:
+              await preferences.setInt(entry.key, v);
+              break;
+            case double v:
+              await preferences.setDouble(entry.key, v);
+              break;
+            case String v:
+              await preferences.setString(entry.key, v);
+              break;
+            case List<String> v:
+              await preferences.setStringList(entry.key, v);
+              break;
+          }
+        }
+      }
+      rethrow;
+    }
+    return incoming.length;
+  }
+}
+).hasMatch(integrity['digest'] as String)) {
+        throw const FormatException('The settings backup has no valid integrity metadata.');
+      }
+      final payload = Map<String, dynamic>.from(decoded)..remove('integrity');
+      if (_checksum(payload) != integrity['digest']) {
+        throw const FormatException('The settings backup failed its SHA-256 integrity check.');
+      }
     }
 
     final incoming = decoded['settings'] as Map<String, dynamic>;
