@@ -690,11 +690,7 @@ class PersistentAudioPlayer extends ChangeNotifier {
       if (!_pacIsDop && dspSettings.pacDspCustomEqEnabled) {
         await _mediaChannel.invokeMethod<void>(
           'pacSetDspSettings',
-          {
-            'gainsDb': dspSettings.pacDspEqBands,
-            'crossfeedMix': dspSettings.pacDspCrossfeedMix,
-            'stereoWidth': dspSettings.pacDspStereoWidth,
-          },
+          {'settings': _pacDspNativeSettings(dspSettings)},
         );
       } else if (!_pacIsDop && dspSettings.pacDspPreset != 0) {
         await _mediaChannel.invokeMethod<void>(
@@ -809,7 +805,35 @@ class PersistentAudioPlayer extends ChangeNotifier {
     }
   }
 
+  List<double> _pacDspNativeSettings(AppSettings settings) => [
+        ...settings.pacDspEqBands,
+        settings.pacDspCrossfeedMix,
+        settings.pacDspStereoWidth,
+        settings.pacDspBassDb,
+        settings.pacDspTrebleDb,
+        settings.pacDspCompressorEnabled ? 1.0 : 0.0,
+        settings.pacDspCompressorThresholdDb,
+        settings.pacDspCompressorRatio,
+        settings.pacDspCompressorKneeDb,
+        settings.pacDspCompressorAttackMs,
+        settings.pacDspCompressorReleaseMs,
+        settings.pacDspLimiterEnabled ? 1.0 : 0.0,
+      ];
+
   Future<void> setPacDspEqBands(
+    List<double> gainsDb, {
+    double crossfeedMix = 0.0,
+    double stereoWidth = 1.0,
+    double bassDb = 0.0,
+    double trebleDb = 0.0,
+    bool compressorEnabled = false,
+    double compressorThresholdDb = -12.0,
+    double compressorRatio = 3.0,
+    double compressorKneeDb = 6.0,
+    double compressorAttackMs = 8.0,
+    double compressorReleaseMs = 120.0,
+    bool limiterEnabled = false,
+  }) async {
     List<double> gainsDb, {
     double crossfeedMix = 0.0,
     double stereoWidth = 1.0,
@@ -818,16 +842,21 @@ class PersistentAudioPlayer extends ChangeNotifier {
       gainsDb,
       crossfeedMix: crossfeedMix,
       stereoWidth: stereoWidth,
+      bassDb: bassDb,
+      trebleDb: trebleDb,
+      compressorEnabled: compressorEnabled,
+      compressorThresholdDb: compressorThresholdDb,
+      compressorRatio: compressorRatio,
+      compressorKneeDb: compressorKneeDb,
+      compressorAttackMs: compressorAttackMs,
+      compressorReleaseMs: compressorReleaseMs,
+      limiterEnabled: limiterEnabled,
     );
     if (!_pacActive || _pacIsDop) return;
     try {
       await _mediaChannel.invokeMethod<void>(
         'pacSetDspSettings',
-        {
-          'gainsDb': gainsDb,
-          'crossfeedMix': crossfeedMix,
-          'stereoWidth': stereoWidth,
-        },
+        {'settings': _pacDspNativeSettings(AppSettings.instance)},
       );
     } on PlatformException catch (error) {
       AppLogger.warning(
