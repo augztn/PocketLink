@@ -85,6 +85,79 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
     }
   }
 
+  Future<void> _history(HostedApplication app) async {
+    try {
+      final releases = await widget.api.listHostedDeployments(app.id);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('${app.name} · Deployments'),
+          content: SizedBox(
+            width: 440,
+            height: 320,
+            child: releases.isEmpty
+                ? const Center(child: Text('No deployments yet.'))
+                : ListView.separated(
+                    itemCount: releases.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final release = releases[index];
+                      final date = release.createdAt.toLocal().toString().split('.').first;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          release.active ? Icons.check_circle_rounded : Icons.history_rounded,
+                          color: release.active ? Theme.of(context).colorScheme.primary : null,
+                        ),
+                        title: Text(release.active ? 'Active release' : 'Release ${releases.length - index}'),
+                        subtitle: Text('${release.fileCount} files · ${_formatBytes(release.expandedBytes)}\\n$date'),
+                        isThreeLine: true,
+                        trailing: release.active
+                            ? const Text('ACTIVE')
+                            : TextButton(
+                                onPressed: () async {
+                                  try {
+                                    await widget.api.rollbackHostedApplication(
+                                      appId: app.id,
+                                      releaseId: release.id,
+                                    );
+                                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                                    await _refresh();
+                                    if (mounted) _toast('Release restored.');
+                                  } on DioException catch (e) {
+                                    if (mounted) _toast(_message(e));
+                                  } catch (e) {
+                                    if (mounted) _toast(e.toString());
+                                  }
+                                },
+                                child: const Text('Restore'),
+                              ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } on DioException catch (e) {
+      if (mounted) _toast(_message(e));
+    } catch (e) {
+      if (mounted) _toast(e.toString());
+    }
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '${bytes} B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
   Future<void> _delete(HostedApplication app) async {
     final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: const Text('Delete application?'),
@@ -149,6 +222,12 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
                   subtitle: Text('${app.slug} · ${app.runtime.toUpperCase()} · ${app.sourceType.toUpperCase()}\n${app.state.toUpperCase()}'),
                   isThreeLine: true,
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (app.runtime == 'static' && app.sourceType == 'zip')
+                      IconButton(
+                        tooltip: 'Deployment history',
+                        onPressed: () => _history(app),
+                        icon: const Icon(Icons.history_rounded),
+                      ),
                     if (app.runtime == 'static' && app.sourceType == 'zip')
                       IconButton(
                         tooltip: 'Deploy ZIP',
