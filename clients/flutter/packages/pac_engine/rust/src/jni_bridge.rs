@@ -756,15 +756,7 @@ impl DecoderHandle {
         self.source
             .seek_frame(frame)
             .map_err(|error| error.to_string())?;
-        let settings = self.dsp_settings;
-        self.pipeline = PcmProcessingPipeline::new_with_dsp(
-            self.plan.clone(),
-            4_096,
-            PcmDither::None,
-            0x5041_4301,
-            settings,
-        )
-        .map_err(|error| error.to_string())?;
+        self.rebuild_processing_pipeline()?;
         self.finished = false;
         Ok(())
     }
