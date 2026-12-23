@@ -4,6 +4,7 @@
 //! only the transforms declared by the plan. All scratch memory is allocated
 //! at construction; calls use caller-owned input/output buffers.
 
+use crate::dsp::{DspError, DspProcessor, DspSettings};
 use crate::format::{FormatPlan, FormatTransform, PlaybackMode};
 use crate::pcm_convert::{
     decode_interleaved, encode_interleaved, PcmConversionError, PcmDither, PcmDitherRng,
@@ -35,6 +36,7 @@ pub enum PcmPipelineError {
     Format(String),
     Conversion(PcmConversionError),
     Resampler(ResamplerError),
+    Dsp(DspError),
     SizeOverflow,
 }
 
@@ -67,12 +69,17 @@ impl fmt::Display for PcmPipelineError {
             Self::Format(message) => write!(f, "PCM format error: {message}"),
             Self::Conversion(error) => write!(f, "PCM conversion failed: {error}"),
             Self::Resampler(error) => write!(f, "resampling failed: {error}"),
+            Self::Dsp(error) => write!(f, "DSP processing failed: {error}"),
             Self::SizeOverflow => write!(f, "PAC pipeline buffer or frame count overflow"),
         }
     }
 }
 
 impl std::error::Error for PcmPipelineError {}
+
+impl From<DspError> for PcmPipelineError {
+    fn from(value: DspError) -> Self { Self::Dsp(value) }
+}
 
 impl From<PcmConversionError> for PcmPipelineError {
     fn from(value: PcmConversionError) -> Self {
@@ -110,6 +117,7 @@ pub struct PcmProcessingPipeline {
     resampler: Option<StreamingPolyphaseSincResampler>,
     dither: PcmDither,
     dither_rng: PcmDitherRng,
+    dsp: Option<DspProcessor>,
     finished: bool,
 }
 
@@ -120,10 +128,23 @@ impl PcmProcessingPipeline {
         dither: PcmDither,
         dither_seed: u64,
     ) -> Result<Self, PcmPipelineError> {
+        Self::new_with_dsp(plan, max_input_frames, dither, dither_seed, None)
+    }
+
+    pub fn new_with_dsp(
+        plan: FormatPlan,
+        max_input_frames: usize,
+        dither: PcmDither,
+        dither_seed: u64,
+        dsp_settings: Option<DspSettings>,
+    ) -> Result<Self, PcmPipelineError> {
         if !(1..=MAX_PIPELINE_INPUT_FRAMES).contains(&max_input_frames) {
             return Err(PcmPipelineError::InvalidInputCapacity(max_input_frames));
         }
         validate_plan(&plan, dither)?;
+        if plan.mode == PlaybackMode::Raw && dsp_settings.is_some_and(|settings| settings.enabled) {
+            return Err(PcmPipelineError::InvalidPlan("RAW mode cannot enable DSP"));
+        }
 
         let input_channels = plan.source_format.channels() as usize;
         let output_channels = plan.output_format.channels() as usize;
@@ -159,6 +180,8 @@ impl PcmProcessingPipeline {
             .checked_mul(output_channels)
             .ok_or(PcmPipelineError::SizeOverflow)?;
 
+        let dsp = dsp_settings.map(|settings| DspProcessor::new(settings, plan.output_format.sample_rate_hz, output_channels)).transpose()?;
+
         Ok(Self {
             plan,
             max_input_frames,
@@ -169,6 +192,7 @@ impl PcmProcessingPipeline {
             resampler,
             dither,
             dither_rng: PcmDitherRng::new(dither_seed),
+            dsp,
             finished: false,
         })
     }
@@ -285,7 +309,7 @@ impl PcmProcessingPipeline {
 
         // No transforms means byte-exact preservation. This is the RAW path
         // and also the optimal path when Adaptive finds the source supported.
-        if self.plan.preserves_source_pcm() {
+        if self.plan.preserves_source_pcm() && self.dsp.is_none() {
             output[..input.len()].copy_from_slice(input);
             self.finished = end_of_input;
             return Ok(PcmPipelineOutput {
@@ -340,6 +364,10 @@ impl PcmProcessingPipeline {
             }
             input_samples
         };
+
+        if let Some(dsp) = &mut self.dsp {
+            dsp.process(&mut self.encoded_f64[..output_samples])?;
+        }
 
         let produced_bytes = output_samples
             .checked_mul(self.plan.output_format.encoding.bytes_per_sample())
