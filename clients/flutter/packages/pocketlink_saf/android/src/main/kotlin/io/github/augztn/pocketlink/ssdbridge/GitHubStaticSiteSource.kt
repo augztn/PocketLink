@@ -145,7 +145,7 @@ internal class GitHubStaticSiteSource {
         }
     }
 
-    private fun normalizeArchive(source: File, destination: File) {
+    internal fun normalizeArchive(source: File, destination: File) {
         var rootName: String? = null
         var entriesSeen = 0
         var filesSeen = 0
