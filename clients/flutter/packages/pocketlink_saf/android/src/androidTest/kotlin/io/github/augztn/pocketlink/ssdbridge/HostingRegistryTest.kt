@@ -1,5 +1,7 @@
 package io.github.augztn.pocketlink.ssdbridge
 
+import android.content.ContentValues
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -74,6 +76,47 @@ class HostingRegistryTest {
         assertEquals(HostingWorkload.TELEGRAM_BOT, created.workloadType)
         assertEquals(HostingWorkload.TELEGRAM_BOT, registry.get(created.id)?.workloadType)
         assertEquals(HostingAppState.DRAFT, registry.get(created.id)?.state)
+    }
+
+    @Test
+    fun upgradesExistingRegistryRowsToWebWorkloadWithoutDataLoss() {
+        val databaseFile = context.getDatabasePath("pocketlink_hosting.db")
+        databaseFile.parentFile?.mkdirs()
+        SQLiteDatabase.openOrCreateDatabase(databaseFile, null).use { db ->
+            db.execSQL(
+                """
+                CREATE TABLE applications (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    name TEXT NOT NULL,
+                    slug TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                    runtime TEXT NOT NULL,
+                    source_type TEXT NOT NULL,
+                    source_label TEXT,
+                    state TEXT NOT NULL,
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX applications_updated_idx ON applications(updated_at DESC)")
+            db.insertOrThrow("applications", null, ContentValues().apply {
+                put("id", "123e4567-e89b-12d3-a456-426614174000")
+                put("name", "Existing site")
+                put("slug", "existing-site")
+                put("runtime", "static")
+                put("source_type", "local")
+                put("state", "draft")
+                put("created_at", 10L)
+                put("updated_at", 10L)
+            })
+            db.version = 1
+        }
+
+        registry = HostingRegistry(context)
+        val existing = registry.get("123e4567-e89b-12d3-a456-426614174000")
+        assertNotNull(existing)
+        assertEquals("Existing site", existing?.name)
+        assertEquals(HostingWorkload.WEB, existing?.workloadType)
     }
 
     @Test
