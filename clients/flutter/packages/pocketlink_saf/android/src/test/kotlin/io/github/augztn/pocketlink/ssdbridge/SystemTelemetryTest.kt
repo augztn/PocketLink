@@ -3,6 +3,7 @@ package io.github.augztn.pocketlink.ssdbridge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import android.os.BatteryManager
 
 class SystemTelemetryTest {
     @Test
@@ -23,4 +24,40 @@ class SystemTelemetryTest {
         assertNull(calculateCpuUsagePercent(100, 70, 90, 65))
         assertNull(calculateCpuUsagePercent(100, 70, 110, 125))
     }
+    @Test
+    fun parsesBatteryHealthTemperatureAndVoltage() {
+        val battery = parseBatteryTelemetry(
+            level = 75,
+            scale = 100,
+            status = BatteryManager.BATTERY_STATUS_CHARGING,
+            health = BatteryManager.BATTERY_HEALTH_GOOD,
+            temperatureTenthsCelsius = 365,
+            voltageMillivolts = 3_920,
+        )
+
+        assertEquals(75, battery.percent)
+        assertEquals("charging", battery.status)
+        assertEquals("good", battery.health)
+        assertEquals(36.5, battery.temperatureCelsius!!, 0.001)
+        assertEquals(3_920, battery.voltageMillivolts)
+    }
+
+    @Test
+    fun unavailableOrImplausibleBatterySensorsRemainNull() {
+        val battery = parseBatteryTelemetry(
+            level = -1,
+            scale = 0,
+            status = -1,
+            health = -1,
+            temperatureTenthsCelsius = -1,
+            voltageMillivolts = -1,
+        )
+
+        assertNull(battery.percent)
+        assertEquals("unknown", battery.status)
+        assertEquals("unknown", battery.health)
+        assertNull(battery.temperatureCelsius)
+        assertNull(battery.voltageMillivolts)
+    }
+
 }
