@@ -14,6 +14,16 @@ import java.nio.file.StandardCopyOption
  * execute uploaded application code; each supported command is implemented as
  * a bounded filesystem operation inside one application's private workspace.
  */
+internal object HostingWorkspaceConsoleOutput {
+    const val MAX_DISPLAY_LINES = 20
+
+    fun head(content: String): String =
+        content.lineSequence().take(MAX_DISPLAY_LINES).joinToString("\\n")
+
+    fun tail(content: String): String =
+        content.lineSequence().toList().takeLast(MAX_DISPLAY_LINES).joinToString("\\n")
+}
+
 internal object HostingWorkspacePathPolicy {
     fun normalizeRelativePath(rawPath: String): String {
         require(rawPath.length <= 240) { "Path is too long" }
@@ -77,6 +87,9 @@ internal class HostingTerminalApiRoutes(
                 "pwd" -> if (target == root) "/" else "/" + target.relativeTo(root).invariantSeparatorsPath
                 "ls" -> list(root, target)
                 "cat" -> readText(root, target)
+                "head" -> HostingWorkspaceConsoleOutput.head(readText(root, target))
+                "tail" -> HostingWorkspaceConsoleOutput.tail(readText(root, target))
+                "stat" -> stat(root, target)
                 "write" -> writeText(root, target, body.optString("content"))
                 "touch" -> touchFile(root, target)
                 "mkdir" -> {
@@ -136,6 +149,25 @@ internal class HostingTerminalApiRoutes(
             (if (child.isDirectory) "d " else "f ") + child.name +
                 if (child.isFile) " (" + child.length() + " bytes)" else ""
         }.ifEmpty { "(empty)" }
+    }
+
+    private fun stat(root: File, file: File): String {
+        require(file.exists()) { "Path not found" }
+        val canonical = file.canonicalFile
+        require(canonical == root || canonical.path.startsWith(root.path + File.separator)) {
+            "Path escapes the application workspace"
+        }
+        val type = when {
+            file.isDirectory -> "directory"
+            file.isFile -> "file"
+            else -> "other"
+        }
+        return buildString {
+            append("Type: ").append(type)
+            if (file.isFile) append("\\nSize: ").append(file.length()).append(" bytes")
+            append("\\nModified: ").append(file.lastModified())
+            append("\\nPath: /").append(if (file == root) "" else file.relativeTo(root).invariantSeparatorsPath)
+        }
     }
 
     private fun touchFile(root: File, file: File): String {
