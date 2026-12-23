@@ -254,7 +254,7 @@ All hosting management routes below are authenticated through the existing Host 
 | POST | `/api/hosting/apps/{id}/deployments` | Upload a static-site ZIP as multipart form data using the `file` field. |
 | GET | `/api/hosting/apps/{id}/deployments` | List retained static release metadata, including the active-release flag. |
 | GET | `/api/hosting/terminal/capabilities` | Return the host's actual workspace-console, interactive-shell, process-execution, SSH and SFTP availability. |
-| POST | `/api/hosting/apps/{id}/terminal` | Run a restricted workspace operation. JSON: `command` (`help`, `pwd`, `ls`, `cat`, `mkdir`) and optional relative `path`. This is not a shell and never executes application code. |
+| POST | `/api/hosting/apps/{id}/terminal` | Run a restricted workspace operation. JSON: `command` (`help`, `pwd`, `ls`, `cat`, `mkdir`, `touch`, `write`), optional relative `path`, and optional UTF-8 `content` for `write` (maximum 32 KiB). This is not a shell and never executes application code. |
 | POST | `/api/hosting/apps/{id}/rollback` | Activate a retained release. JSON: `release_id`. |
 | GET/HEAD | `/api/hosting/apps/{id}/site/{path}` | Serve an asset from the active static release. An empty path serves root `index.html`. |
 
