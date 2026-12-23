@@ -41,8 +41,12 @@ pub fn replay_gain_from_id3(data: &[u8]) -> Option<f64> {
     let mut album = None;
     while cursor.checked_add(10)? <= tag_end {
         let header = &data[cursor..cursor + 10];
-        if header[..4] == [0, 0, 0, 0] { break; }
-        if !header[..4].iter().all(|b| b.is_ascii_alphanumeric()) { break; }
+        if header[..4] == [0, 0, 0, 0] {
+            break;
+        }
+        if !header[..4].iter().all(|b| b.is_ascii_alphanumeric()) {
+            break;
+        }
         let frame_size = if version == 4 {
             syncsafe_u32(&header[4..8])? as usize
         } else {
@@ -95,18 +99,23 @@ fn decode_txxx(frame: &[u8]) -> Option<(String, String)> {
             } else {
                 false
             };
-            let body = if encoding == 1 && (body.starts_with(&[0xff, 0xfe]) || body.starts_with(&[0xfe, 0xff])) {
+            let body = if encoding == 1
+                && (body.starts_with(&[0xff, 0xfe]) || body.starts_with(&[0xfe, 0xff]))
+            {
                 &body[2..]
             } else {
                 body
             };
-            let units = body.chunks_exact(2).map(|pair| {
-                if little_endian {
-                    u16::from_le_bytes([pair[0], pair[1]])
-                } else {
-                    u16::from_be_bytes([pair[0], pair[1]])
-                }
-            }).collect::<Vec<_>>();
+            let units = body
+                .chunks_exact(2)
+                .map(|pair| {
+                    if little_endian {
+                        u16::from_le_bytes([pair[0], pair[1]])
+                    } else {
+                        u16::from_be_bytes([pair[0], pair[1]])
+                    }
+                })
+                .collect::<Vec<_>>();
             String::from_utf16_lossy(&units)
         }
         _ => return None,
@@ -166,7 +175,7 @@ mod tests {
     #[test]
     fn rejects_malformed_and_unsupported_id3_without_failing_audio() {
         assert_eq!(replay_gain_from_id3(b"not id3"), None);
-        let mut frames = txxx_frame("REPLAYGAIN_TRACK_GAIN", "4 dB");
+        let frames = txxx_frame("REPLAYGAIN_TRACK_GAIN", "4 dB");
         let mut unsupported = id3(frames.clone());
         unsupported[5] = 0x80;
         assert_eq!(replay_gain_from_id3(&unsupported), None);
@@ -176,7 +185,6 @@ mod tests {
         let mut truncated = id3(frames.clone());
         truncated[9] = truncated[9].saturating_add(1);
         assert_eq!(replay_gain_from_id3(&truncated), None);
-        frames.clear();
         assert_eq!(parse_replay_gain_db("12.01 dB"), None);
     }
 }
