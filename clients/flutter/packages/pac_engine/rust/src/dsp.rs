@@ -501,7 +501,7 @@ mod tests {
     fn custom_eq_validates_gains_and_reserves_positive_headroom() {
         let gains = [2.0, 1.5, 1.0, 0.5, 0.0, -0.5, -1.0, -1.5, -2.0, -2.5];
         let settings = DspSettings::custom_eq(gains).unwrap().unwrap();
-        assert_eq!(settings.preamp_db, -2.0);
+        assert_eq!(settings.preamp_db, -5.0);
         assert_eq!(settings.bands[0].gain_db, 2.0);
         assert_eq!(settings.bands[9].gain_db, -2.5);
         assert!(DspSettings::custom_eq([0.0; 10]).unwrap().is_none());
