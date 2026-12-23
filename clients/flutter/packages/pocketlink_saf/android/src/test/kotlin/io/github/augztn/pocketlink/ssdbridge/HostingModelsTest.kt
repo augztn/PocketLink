@@ -58,6 +58,15 @@ class HostingModelsTest {
     }
 
     @Test
+    fun workspaceConsoleHeadAndTailAreBoundedToTwentyLines() {
+        val content = (1..25).joinToString("\\n") { "line-$it" }
+        assertEquals((1..20).joinToString("\\n") { "line-$it" }, HostingWorkspaceConsoleOutput.head(content))
+        assertEquals((6..25).joinToString("\\n") { "line-$it" }, HostingWorkspaceConsoleOutput.tail(content))
+        assertEquals("single", HostingWorkspaceConsoleOutput.head("single"))
+        assertEquals("single", HostingWorkspaceConsoleOutput.tail("single"))
+    }
+
+    @Test
     fun workspaceConsoleRejectsAbsoluteAndTraversalPaths() {
         assertEquals("src/main.kt", HostingWorkspacePathPolicy.normalizeRelativePath("src\\main.kt"))
         assertEquals(".", HostingWorkspacePathPolicy.normalizeRelativePath("."))
