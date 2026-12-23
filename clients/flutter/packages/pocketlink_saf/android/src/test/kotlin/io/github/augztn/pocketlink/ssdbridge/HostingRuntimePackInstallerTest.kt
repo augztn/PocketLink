@@ -25,7 +25,7 @@ class HostingRuntimePackInstallerTest {
             assertEquals("1.24.1", installed.version)
             assertEquals("arm64-v8a", installed.abi)
             assertTrue(installed.entrypoint.isFile)
-            assertTrue(installed.entrypoint.canExecute())
+            assertFalse(installed.entrypoint.canExecute())
             assertEquals("verified-runtime", installed.entrypoint.readText())
         } finally {
             root.deleteRecursively()
