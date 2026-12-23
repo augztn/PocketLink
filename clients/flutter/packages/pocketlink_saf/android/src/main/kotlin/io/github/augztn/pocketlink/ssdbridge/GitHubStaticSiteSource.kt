@@ -183,7 +183,7 @@ internal class GitHubStaticSiteSource {
                         relativeParts.none { it.contains(':') }
                     ) { "GitHub archive contains an invalid deployment path" }
                     require(explicitEntries.add(relative)) { "GitHub archive contains duplicate paths" }
-                    val ancestors = relativeParts.indices.dropLast(1).map { index ->
+                    val ancestors = relativeParts.dropLast(1).indices.map { index ->
                         relativeParts.take(index + 1).joinToString("/")
                     }
                     require(ancestors.none { it in files }) {
