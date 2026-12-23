@@ -415,8 +415,10 @@ mod tests {
 
     #[test]
     fn enabled_flat_is_finite_and_near_identity() {
-        let mut settings = DspSettings::default();
-        settings.enabled = true;
+        let settings = DspSettings {
+            enabled: true,
+            ..DspSettings::default()
+        };
         let mut processor = DspProcessor::new(settings, 48_000, 2).unwrap();
         let mut samples = [0.25, -0.25, 0.5, -0.5];
         processor.process(&mut samples).unwrap();
