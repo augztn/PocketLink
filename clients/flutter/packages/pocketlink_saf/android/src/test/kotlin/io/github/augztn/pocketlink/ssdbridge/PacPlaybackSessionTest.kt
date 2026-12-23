@@ -74,7 +74,7 @@ class PacPlaybackSessionTest {
             session.setDspSettings(listOf(1.0), 0.25, 1.1)
             throw AssertionError("Expected invalid EQ shape to be rejected")
         } catch (expected: IllegalArgumentException) {
-            assertTrue(expected.message.orEmpty().contains("10 finite band gains"))
+            assertTrue(expected.message.orEmpty().contains("10 finite EQ gains"))
         }
         try {
             session.setDspSettings(List(10) { 2.0 }, 0.25, 1.1)
