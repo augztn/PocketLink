@@ -686,11 +686,16 @@ class PersistentAudioPlayer extends ChangeNotifier {
       _pacOutputEncodingLabel =
           info?['outputEncodingLabel'] as String? ?? '';
       _pacIsDop = info?['isDopCarrier'] == true;
-      final dspPreset = AppSettings.instance.pacDspPreset;
-      if (!_pacIsDop && dspPreset != 0) {
+      final dspSettings = AppSettings.instance;
+      if (!_pacIsDop && dspSettings.pacDspCustomEqEnabled) {
+        await _mediaChannel.invokeMethod<void>(
+          'pacSetDspEqBands',
+          {'gainsDb': dspSettings.pacDspEqBands},
+        );
+      } else if (!_pacIsDop && dspSettings.pacDspPreset != 0) {
         await _mediaChannel.invokeMethod<void>(
           'pacSetDspPreset',
-          {'preset': dspPreset},
+          {'preset': dspSettings.pacDspPreset},
         );
       }
       startupWatch.stop();
@@ -795,6 +800,25 @@ class PersistentAudioPlayer extends ChangeNotifier {
         category: 'media',
         component: 'pac_engine',
         fields: {'preset': preset, 'error': error.message ?? error.code},
+      );
+      rethrow;
+    }
+  }
+
+  Future<void> setPacDspEqBands(List<double> gainsDb) async {
+    await AppSettings.instance.setPacDspEqBands(gainsDb);
+    if (!_pacActive || _pacIsDop) return;
+    try {
+      await _mediaChannel.invokeMethod<void>(
+        'pacSetDspEqBands',
+        {'gainsDb': gainsDb},
+      );
+    } on PlatformException catch (error) {
+      AppLogger.warning(
+        'PAC custom EQ could not be applied',
+        category: 'media',
+        component: 'pac_engine',
+        fields: {'error': error.message ?? error.code},
       );
       rethrow;
     }
