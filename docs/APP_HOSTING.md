@@ -349,9 +349,10 @@ Implemented foundation on `testing-ground`:
 - Capability-manifest entry that explicitly limits the advertised feature to registry operations.
 - Flutter Application Hosting screen for creating, listing and deleting draft records.
 - Bounded ZIP archive installer that extracts an untrusted static site into an immutable release directory without executing it.
+- Checksum-pinned, ABI-specific runtime-pack extraction primitive with bounded archive/expanded sizes, path-conflict and traversal rejection, app-private staging, and executable-entrypoint validation. It does not execute a pack or mark a runtime available; a trusted catalog and runtime version probe are still required.
 - Static release asset resolver with canonical-path containment, traversal/backslash rejection, readable-file checks, and MIME mappings for common web assets.
 
-Not implemented yet: build execution, process lifecycle, runtime pack installation, Git/local source acquisition, general-purpose reverse proxy, custom domains, HTTPS, environment secret storage, metrics, backups, workers, templates and Linux backend. ZIP static deployments are the only working deployment type. Static content is served only through the authenticated native API listener; it is not publicly exposed or independently domain-routed. The dashboard explicitly labels unavailable operations. A runtime identifier accepted on draft creation is metadata only and does not mean that runtime is installed or executable.
+Not implemented yet: trusted runtime-pack catalog and download sources, runtime version probes, Go/Node.js/Python/PHP execution, build execution, process lifecycle, Git/local source acquisition, general-purpose reverse proxy, custom domains, HTTPS, environment secret storage, metrics, backups, workers, templates and Linux backend. ZIP static deployments are the only working deployment type. Static content is served only through the authenticated native API listener; it is not publicly exposed or independently domain-routed. The dashboard explicitly labels unavailable operations. A runtime identifier accepted on draft creation is metadata only and does not mean that runtime is installed or executable.
 
 The foundation has not been declared production-ready until native and Flutter CI checks pass. Keep the capability manifest truthful throughout delivery.
 
