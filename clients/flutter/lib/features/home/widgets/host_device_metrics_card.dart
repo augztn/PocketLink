@@ -100,7 +100,7 @@ class HostDeviceMetricsCard extends StatelessWidget {
         : '';
     final storageIsLow = telemetry?.storageAvailableBytes != null &&
         (telemetry!.storageAvailableBytes! < 1024 * 1024 * 1024 ||
-            (telemetry.storageUsagePercent ?? 0) >= 90);
+            (telemetry?.storageUsagePercent ?? 0) >= 90);
     final storageDetail = telemetry?.storageUsedBytes != null &&
             telemetry?.storageTotalBytes != null
         ? '${formatBytes(telemetry!.storageUsedBytes!)} / ${formatBytes(telemetry.storageTotalBytes!)} used${storageIsLow ? ' · Low free space' : ''}'
