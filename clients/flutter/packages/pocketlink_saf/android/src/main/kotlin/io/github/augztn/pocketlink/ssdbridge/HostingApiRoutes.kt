@@ -9,6 +9,7 @@ import java.io.FileInputStream
 internal class HostingApiRoutes(
     private val registry: HostingRegistry,
     private val deploymentManager: StaticSiteDeploymentManager,
+    private val secretStore: HostingSecretStore,
     private val parseJsonBody: (NanoHTTPD.IHTTPSession) -> JSONObject?,
     private val parseMultipartFile: (NanoHTTPD.IHTTPSession) -> Pair<String, File>?,
     private val jsonResponse: (JSONObject) -> NanoHTTPD.Response
@@ -30,6 +31,12 @@ internal class HostingApiRoutes(
                     session.method == NanoHTTPD.Method.GET -> getApp(segments[3])
                 segments.size == 4 && segments[2] == "apps" &&
                     session.method == NanoHTTPD.Method.DELETE -> deleteApp(segments[3])
+                segments.size == 5 && segments[2] == "apps" && segments[4] == "secrets" &&
+                    session.method == NanoHTTPD.Method.GET -> listSecrets(segments[3])
+                segments.size == 5 && segments[2] == "apps" && segments[4] == "secrets" &&
+                    session.method == NanoHTTPD.Method.POST -> putSecret(segments[3], session)
+                segments.size == 6 && segments[2] == "apps" && segments[4] == "secrets" &&
+                    session.method == NanoHTTPD.Method.DELETE -> deleteSecret(segments[3], segments[5])
                 segments.size == 5 && segments[2] == "apps" && segments[4] == "deployments" &&
                     session.method == NanoHTTPD.Method.POST -> deployStaticSite(segments[3], session)
                 segments.size == 5 && segments[2] == "apps" && segments[4] == "deployments" &&
@@ -102,6 +109,43 @@ internal class HostingApiRoutes(
         if (!deleted) return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
         deploymentManager.deleteAppData(id)
         return jsonResponse(JSONObject().put("ok", true).put("deleted", id))
+    }
+
+    private fun listSecrets(id: String): NanoHTTPD.Response {
+        if (registry.get(id) == null) {
+            return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
+        }
+        val names = JSONArray()
+        secretStore.names(id).forEach(names::put)
+        return jsonResponse(JSONObject().put("items", names).put("count", names.length()))
+            .apply { addHeader("Cache-Control", "no-store") }
+    }
+
+    private fun putSecret(id: String, session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        if (registry.get(id) == null) {
+            return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
+        }
+        val body = parseJsonBody(session)
+            ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A JSON secret body is required")
+        val key = body.opt("key") as? String
+            ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A secret key is required")
+        val value = body.opt("value") as? String
+            ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A secret value is required")
+        secretStore.put(id, key, value)
+        return jsonResponse(JSONObject()
+            .put("saved", true)
+            .put("key", key)
+            .put("items", JSONArray(secretStore.names(id)))
+        ).apply { addHeader("Cache-Control", "no-store") }
+    }
+
+    private fun deleteSecret(id: String, key: String): NanoHTTPD.Response {
+        if (registry.get(id) == null) {
+            return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
+        }
+        val deleted = secretStore.remove(id, key)
+        return jsonResponse(JSONObject().put("deleted", deleted).put("key", key))
+            .apply { addHeader("Cache-Control", "no-store") }
     }
 
     private fun deployStaticSite(id: String, session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
