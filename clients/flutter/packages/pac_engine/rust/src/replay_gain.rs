@@ -23,25 +23,15 @@ pub fn replay_gain_from_id3(data: &[u8]) -> Option<f64> {
     let flags = data[5];
     // Unsynchronised, compressed, or encrypted tag layouts need a full ID3
     // implementation. Skip them rather than misreading frame boundaries.
-    if flags & 0x80 != 0 || flags & 0x20 != 0 {
+    if flags & 0xe0 != 0 {
         return None;
     }
     let tag_size = syncsafe_u32(&data[6..10])? as usize;
-    let tag_end = 10usize.checked_add(tag_size)?.min(data.len());
-    if tag_end < 10 || tag_end > data.len() {
+    let tag_end = 10usize.checked_add(tag_size)?;
+    if tag_end > data.len() {
         return None;
     }
-    let mut cursor = 10usize;
-    if flags & 0x40 != 0 {
-        if cursor + 4 > tag_end { return None; }
-        let ext_size = if version == 4 {
-            syncsafe_u32(&data[cursor..cursor + 4])? as usize
-        } else {
-            u32::from_be_bytes(data[cursor..cursor + 4].try_into().ok()?) as usize
-        };
-        cursor = cursor.checked_add(ext_size)?;
-        if cursor > tag_end { return None; }
-    }
+    let cursor = 10usize;
 
     let mut track = None;
     let mut album = None;
@@ -173,6 +163,12 @@ mod tests {
         let mut unsupported = id3(frames.clone());
         unsupported[5] = 0x80;
         assert_eq!(replay_gain_from_id3(&unsupported), None);
+        let mut extended = id3(frames.clone());
+        extended[5] = 0x40;
+        assert_eq!(replay_gain_from_id3(&extended), None);
+        let mut truncated = id3(frames.clone());
+        truncated[9] = truncated[9].saturating_add(1);
+        assert_eq!(replay_gain_from_id3(&truncated), None);
         frames.clear();
         assert_eq!(parse_replay_gain_db("12.01 dB"), None);
     }
