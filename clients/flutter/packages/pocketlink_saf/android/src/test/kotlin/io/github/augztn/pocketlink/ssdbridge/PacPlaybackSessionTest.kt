@@ -65,17 +65,19 @@ class PacPlaybackSessionTest {
 
         session.start("test-audio")
         assertTrue(output.writeEntered.await(2, TimeUnit.SECONDS))
-        session.setDspEqBands(gains)
+        session.setDspSettings(gains, 0.25, 1.1)
 
         assertEquals(gains, decoder.eqBands)
+        assertEquals(0.25, decoder.crossfeedMix, 0.0)
+        assertEquals(1.1, decoder.stereoWidth, 0.0)
         try {
-            session.setDspEqBands(listOf(1.0))
+            session.setDspSettings(listOf(1.0), 0.25, 1.1)
             throw AssertionError("Expected invalid EQ shape to be rejected")
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message.orEmpty().contains("10 finite band gains"))
         }
         try {
-            session.setDspEqBands(List(10) { 2.0 })
+            session.setDspSettings(List(10) { 2.0 }, 0.25, 1.1)
             throw AssertionError("Expected aggregate EQ headroom to be enforced")
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message.orEmpty().contains("18 dB total positive boost"))
@@ -426,7 +428,16 @@ class PacPlaybackSessionTest {
             private set
 
         override fun setDspPreset(preset: Int) { dspPreset = preset }
-        override fun setDspEqBands(gainsDb: List<Double>) { eqBands = gainsDb.toList() }
+        @Volatile var crossfeedMix = 0.0
+            private set
+        @Volatile var stereoWidth = 1.0
+            private set
+
+        override fun setDspSettings(gainsDb: List<Double>, crossfeedMix: Double, stereoWidth: Double) {
+            eqBands = gainsDb.toList()
+            this.crossfeedMix = crossfeedMix
+            this.stereoWidth = stereoWidth
+        }
 
         override fun readInto(buffer: ByteBuffer): Int {
             if (blocksRead >= blocksBeforeEof) return 0
