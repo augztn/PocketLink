@@ -1191,7 +1191,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
         let raw = match settings.try_to_string(env) {
             Ok(value) => value,
             Err(error) => {
-                throw(env, format!("PAC EQ settings could not be read: {error}"));
+                throw(env, format!("PAC DSP settings could not be read: {error}"));
                 return Ok(false);
             }
         };
@@ -1199,7 +1199,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             .split(',')
             .map(str::parse::<f64>)
             .collect::<Result<Vec<_>, _>>()
-            .map_err(|_| "PAC EQ settings contain an invalid number.".to_string());
+            .map_err(|_| "PAC DSP settings contain an invalid number.".to_string());
         let values = match values {
             Ok(values) if values.len() == 21 => values,
             Ok(_) => {
@@ -1229,7 +1229,9 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
         let compressor_attack_ms = values[18];
         let compressor_release_ms = values[19];
         let limiter_enabled = values[20] == 1.0;
-        if !matches!(values[14], 0.0 | 1.0) || !matches!(values[20], 0.0 | 1.0) {
+        if (values[14] != 0.0 && values[14] != 1.0)
+            || (values[20] != 0.0 && values[20] != 1.0)
+        {
             throw(env, "PAC compressor and limiter flags must be 0 or 1.");
             return Ok(false);
         }
