@@ -69,7 +69,7 @@ impl Default for DspSettings {
 }
 
 impl DspSettings {
-    /// Builds a custom 10-band EQ with automatic positive-gain headroom.
+    /// Builds custom 10-band EQ and spatial settings with automatic headroom.
     pub fn custom_eq(
         gains_db: [f64; 10],
         crossfeed_mix: f64,
@@ -528,11 +528,19 @@ mod tests {
         assert_eq!(settings.bands[9].gain_db, -2.5);
         assert!(DspSettings::custom_eq([0.0; 10], 0.0, 1.0).unwrap().is_none());
         assert!(matches!(
-            DspSettings::custom_eq([13.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0.0, 1.0),
+            DspSettings::custom_eq(
+                [13.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                0.0,
+                1.0,
+            ),
             Err(DspError::InvalidSettings)
         ));
         assert!(matches!(
-            DspSettings::custom_eq([f64::NAN, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0.0, 1.0),
+            DspSettings::custom_eq(
+                [f64::NAN, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                0.0,
+                1.0,
+            ),
             Err(DspError::InvalidSettings)
         ));
         assert!(matches!(
@@ -543,8 +551,7 @@ mod tests {
 
     #[test]
     fn custom_eq_rejects_combined_eq_and_spatial_gain_over_budget() {
-        let gains = [2.0; 6].into_iter().chain([0.0; 4]).collect::<Vec<_>>();
-        let gains: [f64; 10] = gains.try_into().unwrap();
+        let gains = [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 0.0, 0.0, 0.0, 0.0];
         assert!(matches!(
             DspSettings::custom_eq(gains, 1.0, 1.6),
             Err(DspError::InvalidSettings)
