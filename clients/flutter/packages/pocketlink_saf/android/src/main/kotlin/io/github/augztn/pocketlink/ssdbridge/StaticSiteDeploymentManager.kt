@@ -235,11 +235,13 @@ internal class StaticSiteDeploymentManager(
             releaseStore.activate(record)
             appRegistry.transition(appId, HostingAppState.DEPLOYED)
                 ?: error("Application disappeared during deployment")
-            pruneOldReleases(appId)
         } catch (error: Exception) {
             installed.directory.deleteRecursively()
             throw error
         }
+        // Retention cleanup is post-activation maintenance. It must never delete
+        // the newly active release if pruning itself encounters an I/O/database error.
+        runCatching { pruneOldReleases(appId) }
         return record
     }
 
