@@ -39,7 +39,7 @@ pub struct SymphoniaPcmReader {
 }
 
 /// Parse ReplayGain dB values while rejecting malformed or implausible tags.
-fn parse_replay_gain_db(value: &str) -> Option<f64> {
+pub(crate) fn parse_replay_gain_db(value: &str) -> Option<f64> {
     let value = value.trim();
     let value = value
         .strip_suffix("dB")
