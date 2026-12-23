@@ -42,15 +42,29 @@ extension AppSettingsMedia on AppSettings {
         stereoWidth > 1.6 ||
         !bassDb.isFinite || bassDb < -12.0 || bassDb > 12.0 ||
         !trebleDb.isFinite || trebleDb < -12.0 || trebleDb > 12.0 ||
-        !compressorThresholdDb.isFinite || compressorThresholdDb < -60.0 || compressorThresholdDb > 0.0 ||
-        !compressorRatio.isFinite || compressorRatio < 1.0 || compressorRatio > 20.0 ||
-        !compressorKneeDb.isFinite || compressorKneeDb < 0.0 || compressorKneeDb > 24.0 ||
-        !compressorAttackMs.isFinite || compressorAttackMs < 1.0 || compressorAttackMs > 100.0 ||
-        !compressorReleaseMs.isFinite || compressorReleaseMs < 10.0 || compressorReleaseMs > 1000.0 ||
+        !compressorThresholdDb.isFinite ||
+        compressorThresholdDb < -60.0 ||
+        compressorThresholdDb > 0.0 ||
+        !compressorRatio.isFinite ||
+        compressorRatio < 1.0 ||
+        compressorRatio > 20.0 ||
+        !compressorKneeDb.isFinite ||
+        compressorKneeDb < 0.0 ||
+        compressorKneeDb > 24.0 ||
+        !compressorAttackMs.isFinite ||
+        compressorAttackMs < 1.0 ||
+        compressorAttackMs > 100.0 ||
+        !compressorReleaseMs.isFinite ||
+        compressorReleaseMs < 10.0 ||
+        compressorReleaseMs > 1000.0 ||
         _pacDspRequiredHeadroom(
-          gainsDb, crossfeedMix, stereoWidth,
-          bassDb: bassDb, trebleDb: trebleDb,
-        ) > 18.0) {
+              gainsDb,
+              crossfeedMix,
+              stereoWidth,
+              bassDb: bassDb,
+              trebleDb: trebleDb,
+            ) >
+            18.0) {
       throw ArgumentError.value(
         gainsDb,
         'gainsDb',
