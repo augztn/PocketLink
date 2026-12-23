@@ -214,15 +214,19 @@ internal class PacPlaybackSession(
         val limiterEnabled = settings[20]
         val spatialGain = (1.0 + crossfeedMix * 0.5) * maxOf(1.0, stereoWidth)
         val requiredHeadroom = gains.filter { it > 0.0 }.sum() +
-            maxOf(0.0, bassDb) + maxOf(0.0, trebleDb) +
+            maxOf(0.0, bassDb) +
+            maxOf(0.0, trebleDb) +
             20.0 * kotlin.math.log10(spatialGain)
         require(gains.all { it in -12.0..12.0 } &&
             crossfeedMix in 0.0..1.0 && stereoWidth in 0.0..1.6 &&
-            bassDb in -12.0..12.0 && trebleDb in -12.0..12.0 &&
-            (compressorEnabled == 0.0 || compressorEnabled == 1.0) && threshold in -60.0..0.0 &&
+            bassDb in -12.0..12.0 &&
+            trebleDb in -12.0..12.0 &&
+            (compressorEnabled == 0.0 || compressorEnabled == 1.0) &&
+            threshold in -60.0..0.0 &&
             ratio in 1.0..20.0 && knee in 0.0..24.0 &&
             attack in 1.0..100.0 && release in 10.0..1_000.0 &&
-            (limiterEnabled == 0.0 || limiterEnabled == 1.0) && requiredHeadroom.isFinite() &&
+            (limiterEnabled == 0.0 || limiterEnabled == 1.0) &&
+            requiredHeadroom.isFinite() &&
             requiredHeadroom <= 18.0) {
             "PAC DSP settings exceed supported ranges or the combined 18 dB headroom budget."
         }
