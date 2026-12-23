@@ -201,11 +201,14 @@ internal class PacPlaybackSession(
         crossfeedMix: Double,
         stereoWidth: Double,
     ) = synchronized(lifecycleLock) {
+        val spatialGain = (1.0 + crossfeedMix * 0.5) * maxOf(1.0, stereoWidth)
+        val requiredHeadroom = gainsDb.filter { it > 0.0 }.sum() +
+            20.0 * kotlin.math.log10(spatialGain)
         require(gainsDb.size == 10 && gainsDb.all { it.isFinite() && it in -12.0..12.0 } &&
-            gainsDb.filter { it > 0.0 }.sum() <= 18.0 &&
             crossfeedMix.isFinite() && crossfeedMix in 0.0..1.0 &&
-            stereoWidth.isFinite() && stereoWidth in 0.0..1.6) {
-            "PAC DSP requires 10 finite EQ gains between -12 and +12 dB, at most 18 dB total positive boost, crossfeed from 0 to 1, and stereo width from 0 to 1.6."
+            stereoWidth.isFinite() && stereoWidth in 0.0..1.6 &&
+            requiredHeadroom.isFinite() && requiredHeadroom <= 18.0) {
+            "PAC DSP requires 10 finite EQ gains between -12 and +12 dB, at most 18 dB combined EQ/spatial headroom, crossfeed from 0 to 1, and stereo width from 0 to 1.6."
         }
         check(state == State.PLAYING || state == State.PAUSED) {
             "PAC EQ can only change during an active playback session."
