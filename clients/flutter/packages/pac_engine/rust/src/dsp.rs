@@ -185,4 +185,17 @@ mod tests {
         processor.process(&mut samples).unwrap();
         assert!(samples.iter().all(|sample| sample.abs() <= 1.0));
     }
+    #[test] fn bass_profile_processes_a_bounded_stereo_block(){
+        let settings=DspSettings::preset(1).unwrap();
+        let mut processor=DspProcessor::new(settings,48_000,2).unwrap();
+        let mut samples=Vec::with_capacity(2048);
+        for frame in 0..1024 {
+            let value=(2.0*PI*125.0*frame as f64/48_000.0).sin()*0.25;
+            samples.extend_from_slice(&[value,value]);
+        }
+        let original=samples.clone();
+        processor.process(&mut samples).unwrap();
+        assert!(samples.iter().all(|sample| sample.is_finite() && sample.abs() <= 1.0));
+        assert!(samples.iter().zip(original).any(|(processed, source)| (processed-source).abs() > 1e-6));
+    }
 }
