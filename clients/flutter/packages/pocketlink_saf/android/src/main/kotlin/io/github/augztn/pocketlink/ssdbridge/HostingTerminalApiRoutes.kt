@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.StandardCopyOption
 
@@ -35,7 +36,7 @@ internal object HostingWorkspaceSearch {
         }
         val canonicalRoot = root.canonicalFile
         require(canonicalRoot.isDirectory) { "Workspace directory not found" }
-        val needle = query.trim().lowercase()
+        val needle = query.trim().lowercase(Locale.ROOT)
         val pending = ArrayDeque<Pair<File, Int>>()
         val visited = HashSet<String>()
         val matches = ArrayList<String>()
@@ -62,7 +63,7 @@ internal object HostingWorkspaceSearch {
                     canonicalChild.path.startsWith(canonicalRoot.path + File.separator)) {
                     "Workspace contains an unsafe symbolic link"
                 }
-                if (child.name.lowercase().contains(needle)) {
+                if (child.name.lowercase(Locale.ROOT).contains(needle)) {
                     val relative = canonicalChild.relativeTo(canonicalRoot).invariantSeparatorsPath
                     matches.add((if (canonicalChild.isDirectory) "d " else "f ") + "/" + relative)
                     if (matches.size >= MAX_RESULTS) {
