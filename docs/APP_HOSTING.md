@@ -211,7 +211,7 @@ The Android Host currently provides a restricted per-application workspace conso
 
 `POST /api/hosting/apps/{id}/terminal`
 
-Supported operations are `help`, `pwd`, `ls`, `cat`, and `mkdir`. They are implemented as bounded filesystem operations rooted at `filesDir/hosting/{appId}/workspace`; they do not invoke a shell or execute uploaded application code. Paths are relative, canonicalized, and checked against traversal and symlink escape. Text reads are capped at 32 KiB and directory listings at 200 entries. This is a workspace console, **not a general-purpose terminal** and not a build runner.
+Supported operations are `help`, `pwd`, `ls`, `cat`, `mkdir`, `touch`, and `write`. They are implemented as bounded filesystem operations rooted at `filesDir/hosting/{appId}/workspace`; they do not invoke a shell or execute uploaded application code. Paths are relative, canonicalized, and checked against traversal and symlink escape. Text reads and writes are capped at 32 KiB and directory listings at 200 entries. This is a workspace console, **not a general-purpose terminal** and not a build runner.
 
 A full interactive terminal requires a platform process adapter with argument-vector execution, explicit command policy, per-app identity, process-tree cleanup, bounded output, timeouts, and enforceable resource controls. Android must not advertise Linux/container isolation or unrestricted shell access.
 
