@@ -216,6 +216,24 @@ class HostDeviceMetricsCard extends StatelessWidget {
               _deviceDetailRow(theme, muted, Icons.phone_android_rounded,
                   deviceName, telemetry.androidVersion == null
                       ? null : 'Android ${telemetry.androidVersion}'),
+            if (telemetry.thermalStatus != null &&
+                telemetry.thermalStatus != 'unknown')
+              _deviceDetailRow(
+                theme,
+                muted,
+                Icons.thermostat_rounded,
+                'Device thermal status',
+                switch (telemetry.thermalStatus) {
+                  'none' => 'Normal',
+                  'light' => 'Light',
+                  'moderate' => 'Moderate',
+                  'severe' => 'Severe',
+                  'critical' => 'Critical',
+                  'emergency' => 'Emergency',
+                  'shutdown' => 'Shutdown',
+                  _ => 'Unknown',
+                },
+              ),
             if (cpuName != null || telemetry.cpuCores != null)
               _deviceDetailRow(
                 theme, muted, Icons.memory_rounded,
