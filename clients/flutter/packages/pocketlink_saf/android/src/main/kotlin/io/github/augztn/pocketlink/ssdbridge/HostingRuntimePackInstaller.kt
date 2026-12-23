@@ -175,7 +175,7 @@ internal class HostingRuntimePackInstaller(private val runtimeRoot: File) {
         const val MAX_PACK_EXPANDED_BYTES = 512L * 1024 * 1024
         private const val MAX_FILE_BYTES = 128L * 1024 * 1024
         private const val MAX_ENTRIES = 10_000
-                private const val COPY_BUFFER_BYTES = 32 * 1024
+        private const val COPY_BUFFER_BYTES = 32 * 1024
         private val ID = Regex("^[a-z0-9][a-z0-9._-]{0,95}$")
         private val VERSION = Regex("^[A-Za-z0-9][A-Za-z0-9.+_-]{0,63}$")
         private val SHA256 = Regex("^[A-Fa-f0-9]{64}$")
