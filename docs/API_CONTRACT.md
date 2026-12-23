@@ -252,14 +252,14 @@ All hosting management routes below are authenticated through the existing Host 
 | GET | `/api/hosting/apps/{id}` | Retrieve an application by generated UUID. |
 | DELETE | `/api/hosting/apps/{id}` | Delete a deletable app and its release files/metadata. |
 | POST | `/api/hosting/apps/{id}/deployments` | Upload a static-site ZIP as multipart form data using the `file` field. |
-| GET | `/api/hosting/apps/{id}/deployments` | List retained static release metadata. |
+| GET | `/api/hosting/apps/{id}/deployments` | List retained static release metadata, including the active-release flag. |\n| POST | `/api/hosting/apps/{id}/rollback` | Activate a retained release. JSON: `release_id`. |
 | GET/HEAD | `/api/hosting/apps/{id}/site/{path}` | Serve an asset from the active static release. An empty path serves root `index.html`. |
 
 Supported runtime identifiers are `node`, `python`, `go`, `php`, and `static`; source identifiers are `git`, `zip`, and `local`. These are registry metadata values, not runtime availability claims. Only apps with runtime `static` and source type `zip` can currently deploy.
 
 Static ZIP upload requires a positive `Content-Length` no greater than 33 MiB including multipart overhead. The extracted archive is limited to 32 MiB compressed, 128 MiB expanded, 32 MiB per file and 2,000 entries. A root `index.html` is required. Traversal, absolute paths, backslashes, NULs, duplicate entries, file/directory conflicts, overlong paths, and excessive compression ratios are rejected. The imported content is never executed.
 
-A successful deployment is extracted to an immutable app-private release directory, recorded in a dedicated SQLite release store, and selected as the active release. The application record transitions to `deployed`. Deployment history contains release ID, file count, expanded bytes and creation time; it does not expose absolute paths. Failed deployment extraction is removed. A static asset response uses an explicit MIME mapping, `Cache-Control: private, no-store`, and `X-Content-Type-Options: nosniff`.
+A successful deployment is extracted to an immutable app-private release directory, recorded in a dedicated SQLite release store, and selected as the active release. The application record transitions to `deployed`. Previous releases are retained and can be reactivated through the rollback endpoint; rollback does not rebuild source. Deployment history contains release ID, file count, expanded bytes and creation time; it does not expose absolute paths. Failed deployment extraction is removed. A static asset response uses an explicit MIME mapping, `Cache-Control: private, no-store`, and `X-Content-Type-Options: nosniff`.
 
 Static assets are served only through the authenticated native API listener. This milestone does not provide unauthenticated website hosting, custom domains, HTTPS, a reverse proxy, public tunnel exposure, Git acquisition, build pipelines, runtime execution, rollback selection, or Node.js/Python/Go/PHP deployment. Do not infer those capabilities from accepted runtime identifiers.
 
