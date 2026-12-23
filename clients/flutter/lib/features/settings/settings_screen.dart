@@ -1834,7 +1834,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const Padding(
                       padding: EdgeInsets.fromLTRB(16, 8, 16, 16),
                       child: Text(
-                        'Backups include supported app preferences only. Theme and download location stay unchanged; server profiles, credentials, storage permissions, downloads and personal files are excluded.',
+                        'Backups include supported app preferences only. New backups include a SHA-256 integrity check; this detects corruption but is not encryption. Theme and download location stay unchanged; server profiles, credentials, storage permissions, downloads and personal files are excluded.',
                       ),
                     ),
                   ]),
