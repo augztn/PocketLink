@@ -44,7 +44,7 @@ extension ServerApiHosting on ServerApi {
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/hosting/apps/$appId/terminal',
-      data: {'command': command, 'path': path},
+      data: {'command': command, 'path': path, if (content != null) 'content': content},
     );
     final output = response.data?['output'];
     if (output is! String) {
