@@ -23,6 +23,7 @@ pub mod format;
 pub mod jni_bridge;
 pub mod pcm_convert;
 pub mod pipeline;
+pub mod replay_gain;
 pub mod resampler;
 pub mod session;
 pub mod source;
