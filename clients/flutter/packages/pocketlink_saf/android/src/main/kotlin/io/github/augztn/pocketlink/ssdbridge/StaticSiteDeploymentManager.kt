@@ -118,6 +118,39 @@ internal class HostingReleaseStore(context: Context) :
     }
 
     @Synchronized
+    fun prune(appId: String, maxRetained: Int): List<HostingReleaseRecord> {
+        require(isUuid(appId))
+        require(maxRetained in 1..50)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val records = db.rawQuery(
+                "SELECT id, app_id, directory, file_count, expanded_bytes, created_at " +
+                    "FROM releases WHERE app_id=? ORDER BY created_at DESC, id DESC",
+                arrayOf(appId)
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.toRelease())
+                }
+            }
+            val activeId = db.rawQuery(
+                "SELECT release_id FROM active_releases WHERE app_id=?",
+                arrayOf(appId)
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            val retained = records.take(maxRetained).mapTo(mutableSetOf()) { it.id }
+            if (activeId != null) retained.add(activeId)
+            val removed = records.filterNot { it.id in retained }
+            removed.forEach { record ->
+                db.delete("releases", "app_id=? AND id=?", arrayOf(appId, record.id))
+            }
+            db.setTransactionSuccessful()
+            return removed
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    @Synchronized
     fun deleteApp(appId: String) {
         require(isUuid(appId))
         val db = writableDatabase
@@ -198,11 +231,23 @@ internal class StaticSiteDeploymentManager(
             releaseStore.activate(record)
             appRegistry.transition(appId, HostingAppState.DEPLOYED)
                 ?: error("Application disappeared during deployment")
+            pruneOldReleases(appId)
         } catch (error: Exception) {
             installed.directory.deleteRecursively()
             throw error
         }
         return record
+    }
+
+    private fun pruneOldReleases(appId: String) {
+        val root = File(File(context.filesDir, "hosting"), appId).canonicalFile
+        val releasesRoot = File(root, "releases").canonicalFile
+        releaseStore.prune(appId, MAX_RETAINED_RELEASES).forEach { release ->
+            val directory = File(release.directory).canonicalFile
+            if (directory.parentFile == releasesRoot && directory.name == release.id) {
+                directory.deleteRecursively()
+            }
+        }
     }
 
     fun activeDirectory(appId: String): File? {
@@ -251,4 +296,8 @@ internal class StaticSiteDeploymentManager(
     }
 
     fun close() = releaseStore.close()
+
+    companion object {
+        private const val MAX_RETAINED_RELEASES = 5
+    }
 }
