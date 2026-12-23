@@ -52,11 +52,15 @@ internal class GitHubStaticSiteSource {
         val branch = raw.trim()
         require(BRANCH.matches(branch) && !branch.contains("..") &&
             !branch.contains("//") && !branch.endsWith("/") &&
-            !branch.endsWith(".lock") && "@{" !in branch
+            !branch.endsWith(".") && "@{" !in branch &&
+            branch != "@"
         ) { "Enter a valid branch name (maximum 128 characters)" }
-        require(branch.split('/').all { it.isNotEmpty() && it != "." && it != ".." }) {
-            "The branch name contains an invalid path segment"
-        }
+        require(branch.split('/').all { part ->
+            part.isNotEmpty() && part != "." && part != ".." &&
+                !part.startsWith(".") && !part.endsWith(".") &&
+                !part.endsWith(".lock") &&
+                part.none { it.isWhitespace() || it in "~^:?*[\\\\]" || it.code < 0x20 || it.code == 0x7f }
+        }) { "The branch name contains an invalid Git reference component" }
         return branch
     }
 
