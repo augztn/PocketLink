@@ -186,9 +186,10 @@ internal class NativeApiServer(
         HostingRegistry(context)
     }
     private val hostingRegistry by hostingRegistryDelegate
-    private val hostingDeploymentManager by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+    private val hostingDeploymentManagerDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         StaticSiteDeploymentManager(context, hostingRegistry)
     }
+    private val hostingDeploymentManager by hostingDeploymentManagerDelegate
     private val hostingApiRoutes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         HostingApiRoutes(
             registry = hostingRegistry,
@@ -740,6 +741,7 @@ internal class NativeApiServer(
 
     fun closeHostingRegistry() {
         if (hostingRegistryDelegate.isInitialized()) hostingRegistry.close()
+        if (hostingDeploymentManagerDelegate.isInitialized()) hostingDeploymentManager.close()
     }
 
     fun closeMediaIndex() {
