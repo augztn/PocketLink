@@ -358,6 +358,15 @@ impl DsdPcmDecoder {
     }
 }
 
+impl DecoderSource {
+    fn replay_gain_db(&self) -> Option<f64> {
+        match self {
+            Self::Pcm(source) => source.replay_gain_db(),
+            Self::Dsd(_) | Self::Dop(_) | Self::Wavpack(_) | Self::Ape(_) => None,
+        }
+    }
+}
+
 impl PcmSource for DecoderSource {
     fn format(&self) -> PcmFormat {
         match self {
@@ -514,6 +523,8 @@ struct DecoderHandle {
     pipeline: PcmProcessingPipeline,
     input_scratch: Vec<u8>,
     dsp_settings: Option<DspSettings>,
+    replay_gain_db: Option<f64>,
+    replay_gain_enabled: bool,
     is_dop: bool,
     finished: bool,
 }
@@ -540,12 +551,15 @@ impl DecoderHandle {
             .try_reserve_exact(scratch_bytes)
             .map_err(|_| "Could not allocate bounded PAC processing scratch.".to_string())?;
         input_scratch.resize(scratch_bytes, 0);
+        let replay_gain_db = source.replay_gain_db();
         Ok(Self {
             source,
             plan,
             pipeline,
             input_scratch,
             dsp_settings: None,
+            replay_gain_db,
+            replay_gain_enabled: false,
             is_dop,
             finished: false,
         })
@@ -584,21 +598,57 @@ impl DecoderHandle {
         self.apply_dsp_settings(settings)
     }
 
+    fn set_replay_gain_enabled(&mut self, enabled: bool) -> Result<(), String> {
+        if self.is_dop && enabled {
+            return Err("ReplayGain is unavailable for DoP carrier playback.".into());
+        }
+        self.replay_gain_enabled = enabled;
+        self.rebuild_processing_pipeline()
+    }
+
     fn apply_dsp_settings(&mut self, settings: Option<DspSettings>) -> Result<(), String> {
         if self.is_dop && settings.is_some() {
             return Err("DSP is unavailable for DoP carrier playback.".into());
         }
+        self.dsp_settings = settings;
+        self.rebuild_processing_pipeline()
+    }
+
+    fn rebuild_processing_pipeline(&mut self) -> Result<(), String> {
         let source_format = self.source.format();
         let capabilities = OutputCapabilities::new(vec![source_format])
             .map_err(|error| error.to_string())?;
-        let request = if settings.is_some() {
+        let replay_gain_db = if self.replay_gain_enabled {
+            self.replay_gain_db
+        } else {
+            None
+        };
+        let effective_settings = match (self.dsp_settings, replay_gain_db) {
+            (Some(settings), Some(gain_db)) => {
+                let mut settings = settings;
+                settings.preamp_db = (settings.preamp_db + gain_db.clamp(-18.0, 12.0))
+                    .clamp(-18.0, 18.0);
+                settings.limiter_enabled |= gain_db > 0.0;
+                Some(settings)
+            }
+            (Some(settings), None) => Some(settings),
+            (None, Some(gain_db)) if gain_db.abs() > f64::EPSILON => {
+                let mut settings = DspSettings::default();
+                settings.enabled = true;
+                settings.preamp_db = gain_db.clamp(-18.0, 12.0);
+                settings.limiter_enabled = gain_db > 0.0;
+                Some(settings)
+            }
+            (None, _) => None,
+        };
+        let request = if effective_settings.is_some() {
             FormatRequest::adaptive()
         } else {
             FormatRequest::raw()
         };
         let plan = plan_output(source_format, &capabilities, request)
             .map_err(|error| error.to_string())?;
-        let dsp = settings.map(|mut settings| {
+        let dsp = effective_settings.map(|mut settings| {
             let maximum_frequency = (source_format.sample_rate_hz as f64 * 0.45).max(20.0);
             for band in &mut settings.bands {
                 band.frequency_hz = band.frequency_hz.min(maximum_frequency);
@@ -615,7 +665,6 @@ impl DecoderHandle {
         .map_err(|error| error.to_string())?;
         self.plan = plan;
         self.pipeline = pipeline;
-        self.dsp_settings = settings;
         self.finished = false;
         Ok(())
     }
@@ -1155,6 +1204,25 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             Ok(true)
         })
         .unwrap_or(false) as jboolean)
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeSetReplayGain(
+    env: EnvUnowned<'_>,
+    _this: JObject<'_>,
+    handle: jlong,
+    enabled: jboolean,
+) -> jboolean {
+    with_native_env(env, |env| {
+        if enabled != 0 && enabled != 1 {
+            throw(env, "PAC ReplayGain flag must be 0 or 1.");
+            return Ok(false);
+        }
+        Ok(with_decoder(env, handle, |decoder| {
+            decoder.set_replay_gain_enabled(enabled == 1)?;
+            Ok(true)
+        }).unwrap_or(false) as jboolean)
     })
 }
 
