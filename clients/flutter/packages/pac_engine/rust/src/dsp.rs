@@ -70,15 +70,26 @@ impl Default for DspSettings {
 
 impl DspSettings {
     /// Builds a custom 10-band EQ with automatic positive-gain headroom.
-    pub fn custom_eq(gains_db: [f64; 10]) -> Result<Option<Self>, DspError> {
+    pub fn custom_eq(
+        gains_db: [f64; 10],
+        crossfeed_mix: f64,
+        stereo_width: f64,
+    ) -> Result<Option<Self>, DspError> {
         if gains_db
             .iter()
             .any(|gain| !gain.is_finite() || !(-12.0..=12.0).contains(gain))
             || gains_db.iter().filter(|gain| **gain > 0.0).sum::<f64>() > 18.0
+            || !crossfeed_mix.is_finite()
+            || !(0.0..=1.0).contains(&crossfeed_mix)
+            || !stereo_width.is_finite()
+            || !(0.0..=1.6).contains(&stereo_width)
         {
             return Err(DspError::InvalidSettings);
         }
-        if gains_db.iter().all(|gain| gain.abs() < f64::EPSILON) {
+        if gains_db.iter().all(|gain| gain.abs() < f64::EPSILON)
+            && crossfeed_mix.abs() < f64::EPSILON
+            && (stereo_width - 1.0).abs() < f64::EPSILON
+        {
             return Ok(None);
         }
         let frequencies = [
@@ -88,6 +99,8 @@ impl DspSettings {
         let mut settings = Self {
             enabled: true,
             preamp_db: -gains_db.iter().map(|gain| (*gain).max(0.0)).sum::<f64>(),
+            crossfeed_mix,
+            stereo_width,
             ..Self::default()
         };
         for (band, (frequency_hz, gain_db)) in settings
@@ -500,21 +513,34 @@ mod tests {
     #[test]
     fn custom_eq_validates_gains_and_reserves_positive_headroom() {
         let gains = [2.0, 1.5, 1.0, 0.5, 0.0, -0.5, -1.0, -1.5, -2.0, -2.5];
-        let settings = DspSettings::custom_eq(gains).unwrap().unwrap();
+        let settings = DspSettings::custom_eq(gains, 0.0, 1.0).unwrap().unwrap();
         assert_eq!(settings.preamp_db, -5.0);
         assert_eq!(settings.bands[0].gain_db, 2.0);
         assert_eq!(settings.bands[9].gain_db, -2.5);
-        assert!(DspSettings::custom_eq([0.0; 10]).unwrap().is_none());
+        assert!(DspSettings::custom_eq([0.0; 10], 0.0, 1.0).unwrap().is_none());
         assert!(matches!(
-            DspSettings::custom_eq([13.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+            DspSettings::custom_eq([13.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0.0, 1.0),
             Err(DspError::InvalidSettings)
         ));
         assert!(matches!(
-            DspSettings::custom_eq([f64::NAN, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+            DspSettings::custom_eq([f64::NAN, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 0.0, 1.0),
             Err(DspError::InvalidSettings)
         ));
         assert!(matches!(
-            DspSettings::custom_eq([2.0; 10]),
+            DspSettings::custom_eq([2.0; 10], 0.0, 1.0),
+            Err(DspError::InvalidSettings)
+        ));
+    }
+
+    #[test]
+    fn custom_eq_validates_crossfeed_and_stereo_width() {
+        assert!(DspSettings::custom_eq([0.0; 10], 0.5, 1.2).unwrap().is_some());
+        assert!(matches!(
+            DspSettings::custom_eq([0.0; 10], 1.1, 1.0),
+            Err(DspError::InvalidSettings)
+        ));
+        assert!(matches!(
+            DspSettings::custom_eq([0.0; 10], 0.0, 2.0),
             Err(DspError::InvalidSettings)
         ));
     }
