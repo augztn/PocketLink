@@ -615,8 +615,10 @@ mod tests {
         use crate::dsp::{DspSettings, EqBand, FilterKind};
         let source = fmt(48_000, SampleEncoding::PcmS16Le);
         let plan = plan(source, source, PlaybackMode::Adaptive);
-        let mut settings = DspSettings::default();
-        settings.enabled = true;
+        let mut settings = DspSettings {
+            enabled: true,
+            ..DspSettings::default()
+        };
         settings.bands[5] = EqBand {
             frequency_hz: 1_000.0,
             gain_db: 6.0,
@@ -642,8 +644,10 @@ mod tests {
         use crate::dsp::DspSettings;
         let source = fmt(48_000, SampleEncoding::PcmS16Le);
         let plan = plan(source, source, PlaybackMode::Raw);
-        let mut settings = DspSettings::default();
-        settings.enabled = true;
+        let settings = DspSettings {
+            enabled: true,
+            ..DspSettings::default()
+        };
         assert!(matches!(
             PcmProcessingPipeline::new_with_dsp(
                 plan,
