@@ -507,6 +507,42 @@ mod tests {
     use super::*;
 
     #[test]
+    fn custom_dynamics_settings_are_validated_and_applied() {
+        let settings = DspSettings::custom(
+            [0.0; 10], 0.0, 1.0, 2.0, -1.0, true,
+            -18.0, 4.0, 6.0, 5.0, 150.0, true,
+        ).unwrap().unwrap();
+        assert_eq!(settings.bass_db, 2.0);
+        assert_eq!(settings.treble_db, -1.0);
+        assert!(settings.compressor_enabled);
+        assert!(settings.limiter_enabled);
+        assert!(settings.preamp_db < 0.0);
+
+        let mut processor = DspProcessor::new(settings, 48_000, 2).unwrap();
+        let mut samples = [2.0, -2.0];
+        processor.process(&mut samples).unwrap();
+        assert!(samples.iter().all(|sample| sample.abs() <= 1.0));
+    }
+
+    #[test]
+    fn custom_dynamics_reject_headroom_over_budget_and_bad_ranges() {
+        assert!(matches!(
+            DspSettings::custom(
+                [2.0; 10], 0.0, 1.0, 12.0, 12.0, false,
+                -12.0, 3.0, 6.0, 8.0, 120.0, false,
+            ),
+            Err(DspError::InvalidSettings)
+        ));
+        assert!(matches!(
+            DspSettings::custom(
+                [0.0; 10], 0.0, 1.0, 0.0, 0.0, true,
+                -12.0, 21.0, 6.0, 8.0, 120.0, false,
+            ),
+            Err(DspError::InvalidSettings)
+        ));
+    }
+
+    #[test]
     fn disabled_is_exact_identity() {
         let mut processor = DspProcessor::new(DspSettings::default(), 48_000, 2).unwrap();
         let mut samples = [-1.0, 0.25, 0.5, -0.5];
