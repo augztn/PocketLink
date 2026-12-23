@@ -11,7 +11,7 @@ import java.io.File
 internal class StaticSiteFileResolver {
     fun resolve(releaseDirectory: File, requestPath: String): File? {
         if (!releaseDirectory.isDirectory) return null
-        if (requestPath.length > MAX_REQUEST_PATH_CHARS || '\u0000' in requestPath || '\\' in requestPath) {
+        if (requestPath.length > MAX_REQUEST_PATH_CHARS || requestPath.startsWith("//") || '\u0000' in requestPath || '\\' in requestPath) {
             return null
         }
 
