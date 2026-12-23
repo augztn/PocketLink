@@ -252,7 +252,7 @@ All hosting management routes below are authenticated through the existing Host 
 | GET | `/api/hosting/apps/{id}` | Retrieve an application by generated UUID. |
 | DELETE | `/api/hosting/apps/{id}` | Delete a deletable app and its release files/metadata. |
 | POST | `/api/hosting/apps/{id}/deployments` | Upload a static-site ZIP as multipart form data using the `file` field. |
-| GET | `/api/hosting/apps/{id}/deployments` | List retained static release metadata, including the active-release flag. |\n| POST | `/api/hosting/apps/{id}/rollback` | Activate a retained release. JSON: `release_id`. |
+| GET | `/api/hosting/apps/{id}/deployments` | List retained static release metadata, including the active-release flag. |\n| POST | `/api/hosting/apps/{id}/terminal` | Run a restricted workspace operation. JSON: `command` (`help`, `pwd`, `ls`, `cat`, `mkdir`) and optional relative `path`. This is not a shell and never executes application code. |\n| POST | `/api/hosting/apps/{id}/rollback` | Activate a retained release. JSON: `release_id`. |
 | GET/HEAD | `/api/hosting/apps/{id}/site/{path}` | Serve an asset from the active static release. An empty path serves root `index.html`. |
 
 Supported runtime identifiers are `node`, `python`, `go`, `php`, and `static`; source identifiers are `git`, `zip`, and `local`. These are registry metadata values, not runtime availability claims. Only apps with runtime `static` and source type `zip` can currently deploy.
