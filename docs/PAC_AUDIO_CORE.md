@@ -24,10 +24,11 @@ Codec support means the source implementation exists; it does not imply every co
 
 - A bounded Rust DSP stage is available in the PAC PCM pipeline. It is opt-in and runs after source decoding and any resampling, before final PCM encoding.
 - The processing core includes 10 parametric biquad bands, low/high shelves, preamp, stereo crossfeed, mid/side width, a soft-knee compressor and an optional peak-control stage. Filter state is retained across bounded PCM blocks; processing reuses preallocated state and does not allocate in the sample loop.
-- Android can change the active PAC session between Off, Bass, Vocal and Warm profiles through the JNI control path. The selected profile is persisted by Flutter and restored on the next eligible PCM session.
+- Android can change the active PAC session between Off, Bass, Vocal and Warm profiles, or apply a custom 10-band peaking EQ (31 Hz–16 kHz, ±12 dB per band) through the JNI control path. Presets and custom gains are persisted by Flutter and restored on the next eligible PCM session.
+- Custom EQ reserves preamp headroom equal to the largest positive band gain. The filter state remains native and stateful across PCM blocks; slider updates are sent when the user releases a control rather than for every drag event.
 - DSP defaults to Off. Off retains the existing byte-exact RAW path when no format transform is required. Enabling DSP uses a processed PCM plan and necessarily changes sample values; it must not be described as bit-perfect.
 - DoP carrier sessions reject non-Off DSP settings. DoP is not decoded into ordinary PCM for this control and its carrier bytes are not modified.
-- The current Audio Lab exposes the four built-in profiles. Per-band user editing, user presets, ReplayGain, BS2B preset selection and detailed compressor/limiter controls are not yet exposed. The limiter and compressor require additional objective audio-quality validation before they should be treated as mastering-grade processors.
+- The current Audio Lab exposes the four built-in profiles and editable custom 10-band EQ. User-named presets, ReplayGain, BS2B preset selection and detailed compressor/limiter controls are not yet exposed. The limiter and compressor require additional objective audio-quality validation before they should be treated as mastering-grade processors.
 
 ### Android/JNI playback
 
