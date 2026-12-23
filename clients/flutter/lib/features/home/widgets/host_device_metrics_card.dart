@@ -98,9 +98,12 @@ class HostDeviceMetricsCard extends StatelessWidget {
             telemetry?.memoryTotalBytes != null
         ? '${formatBytes(telemetry!.memoryUsedBytes!)} / ${formatBytes(telemetry.memoryTotalBytes!)} used'
         : '';
+    final storageIsLow = telemetry?.storageAvailableBytes != null &&
+        (telemetry!.storageAvailableBytes! < 1024 * 1024 * 1024 ||
+            (telemetry.storageUsagePercent ?? 0) >= 90);
     final storageDetail = telemetry?.storageUsedBytes != null &&
             telemetry?.storageTotalBytes != null
-        ? '${formatBytes(telemetry!.storageUsedBytes!)} / ${formatBytes(telemetry.storageTotalBytes!)} used'
+        ? '${formatBytes(telemetry!.storageUsedBytes!)} / ${formatBytes(telemetry.storageTotalBytes!)} used${storageIsLow ? ' · Low free space' : ''}'
         : '';
     final batteryDetail = telemetry == null
         ? 'Battery status unavailable'
