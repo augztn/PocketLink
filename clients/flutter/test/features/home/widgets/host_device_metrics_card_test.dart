@@ -70,6 +70,7 @@ void main() {
               batteryHealth: 'good',
               batteryTemperatureCelsius: 36.5,
               batteryVoltageMillivolts: 3920,
+              thermalStatus: 'moderate',
             ),
             telemetryError: null,
             serverOnline: true,
@@ -83,6 +84,8 @@ void main() {
 
     expect(find.text('80%'), findsOneWidget);
     expect(find.text('Charging · Health: Good · 36.5°C · 3.92 V'), findsOneWidget);
+    expect(find.text('Device thermal status'), findsOneWidget);
+    expect(find.text('Moderate'), findsOneWidget);
   });
 
 }
