@@ -218,8 +218,8 @@ internal class StaticSiteDeploymentManager(
         require(app.runtime == HostingRuntime.STATIC) {
             "ZIP static deployments require the static runtime"
         }
-        require(app.sourceType == HostingSourceType.ZIP) {
-            "This application is not configured for ZIP deployments"
+        require(app.sourceType == HostingSourceType.ZIP || app.sourceType == HostingSourceType.GIT) {
+            "This application is not configured for static archive deployments"
         }
         val releaseId = UUID.randomUUID().toString()
         val installed = installer.install(archive, appId, releaseId)

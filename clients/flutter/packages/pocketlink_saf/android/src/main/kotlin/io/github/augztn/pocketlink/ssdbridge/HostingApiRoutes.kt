@@ -10,6 +10,8 @@ internal class HostingApiRoutes(
     private val registry: HostingRegistry,
     private val deploymentManager: StaticSiteDeploymentManager,
     private val secretStore: HostingSecretStore,
+    private val githubSource: GitHubStaticSiteSourceAdapter,
+    private val temporaryDirectory: File,
     private val parseJsonBody: (NanoHTTPD.IHTTPSession) -> JSONObject?,
     private val parseMultipartFile: (NanoHTTPD.IHTTPSession) -> Pair<String, File>?,
     private val jsonResponse: (JSONObject) -> NanoHTTPD.Response
@@ -37,6 +39,9 @@ internal class HostingApiRoutes(
                     session.method == NanoHTTPD.Method.POST -> putSecret(segments[3], session)
                 segments.size == 6 && segments[2] == "apps" && segments[4] == "secrets" &&
                     session.method == NanoHTTPD.Method.DELETE -> deleteSecret(segments[3], segments[5])
+                segments.size == 6 && segments[2] == "apps" && segments[4] == "deployments" &&
+                    segments[5] == "github" && session.method == NanoHTTPD.Method.POST ->
+                    deployGitHubStaticSite(segments[3], session)
                 segments.size == 5 && segments[2] == "apps" && segments[4] == "deployments" &&
                     session.method == NanoHTTPD.Method.POST -> deployStaticSite(segments[3], session)
                 segments.size == 5 && segments[2] == "apps" && segments[4] == "deployments" &&
@@ -148,6 +153,38 @@ internal class HostingApiRoutes(
         val deleted = secretStore.remove(id, key)
         return jsonResponse(JSONObject().put("deleted", deleted).put("key", key))
             .apply { addHeader("Cache-Control", "no-store") }
+    }
+
+    private fun deployGitHubStaticSite(id: String, session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val app = registry.get(id)
+            ?: return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
+        if (app.runtime != HostingRuntime.STATIC || app.sourceType != HostingSourceType.GIT) {
+            return error(NanoHTTPD.Response.Status.BAD_REQUEST, "GitHub deployments require a static Git application")
+        }
+        val body = parseJsonBody(session)
+            ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A JSON GitHub deployment request is required")
+        val repositoryUrl = body.optString("repository_url").trim()
+        val branch = body.optString("branch", "main").trim()
+        if (repositoryUrl.isBlank() || branch.isBlank()) {
+            return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A public GitHub repository URL and branch are required")
+        }
+        val archive = githubSource.downloadAndNormalize(repositoryUrl, branch, temporaryDirectory)
+        return try {
+            val release = deploymentManager.deploy(id, archive)
+            jsonResponse(JSONObject().put("deployment", JSONObject()
+                .put("id", release.id)
+                .put("app_id", release.appId)
+                .put("state", "active")
+                .put("file_count", release.fileCount)
+                .put("expanded_bytes", release.expandedBytes)
+                .put("created_at", release.createdAt)
+            )).apply {
+                addHeader("Cache-Control", "no-store")
+                addHeader("Location", "/api/hosting/apps/" + id + "/deployments")
+            }
+        } finally {
+            archive.delete()
+        }
     }
 
     private fun deployStaticSite(id: String, session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {

@@ -96,6 +96,66 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
     }
   }
 
+  Future<void> _deployGitHub(HostedApplication app) async {
+    final repository = TextEditingController(text: app.sourceLabel ?? '');
+    final branch = TextEditingController(text: 'main');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Deploy from GitHub'),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: repository,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'Public GitHub repository URL',
+                hintText: 'https://github.com/owner/repository',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: branch,
+              decoration: const InputDecoration(labelText: 'Branch', hintText: 'main'),
+            ),
+            const SizedBox(height: 8),
+            const Text('Public repositories only. The selected branch must contain a root index.html. Imported files are not executed.'),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext,
+              repository.text.trim().isNotEmpty && branch.text.trim().isNotEmpty),
+            child: const Text('Deploy'),
+          ),
+        ],
+      ),
+    );
+    final repositoryUrl = repository.text.trim();
+    final selectedBranch = branch.text.trim();
+    repository.dispose();
+    branch.dispose();
+    if (confirmed != true || !mounted) return;
+    setState(() => _deployingAppId = app.id);
+    try {
+      await widget.api.deployGitHubStaticHostedApplication(
+        appId: app.id,
+        repositoryUrl: repositoryUrl,
+        branch: selectedBranch,
+      );
+      await _refresh();
+      if (mounted) _toast('GitHub static site deployed and activated.');
+    } on DioException catch (e) {
+      if (mounted) _toast(_message(e));
+    } catch (e) {
+      if (mounted) _toast(e.toString());
+    } finally {
+      if (mounted) setState(() => _deployingAppId = null);
+    }
+  }
+
   Future<void> _history(HostedApplication app) async {
     try {
       final releases = await widget.api.listHostedDeployments(app.id);
@@ -251,7 +311,7 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
                   subtitle: Text('${app.slug} · ${app.workloadType == 'telegram_bot' ? 'TELEGRAM BOT' : 'WEB'} · ${app.runtime.toUpperCase()} · ${app.sourceType.toUpperCase()}\n${app.state.toUpperCase()}'),
                   isThreeLine: true,
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    if (app.runtime == 'static' && app.sourceType == 'zip')
+                    if (app.runtime == 'static' && {'zip', 'git'}.contains(app.sourceType))
                       IconButton(
                         tooltip: 'Deployment history',
                         onPressed: () => _history(app),
@@ -264,6 +324,14 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
                         icon: _deployingAppId == app.id
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                             : const Icon(Icons.upload_file_rounded),
+                      ),
+                    if (app.runtime == 'static' && app.sourceType == 'git')
+                      IconButton(
+                        tooltip: 'Deploy from GitHub',
+                        onPressed: _deployingAppId == app.id ? null : () => _deployGitHub(app),
+                        icon: _deployingAppId == app.id
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.cloud_download_rounded),
                       ),
                     IconButton(
                       tooltip: 'Environment secrets',

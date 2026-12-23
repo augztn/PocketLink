@@ -206,6 +206,8 @@ internal class NativeApiServer(
             registry = hostingRegistry,
             deploymentManager = hostingDeploymentManager,
             secretStore = hostingSecretStore,
+            githubSource = GitHubStaticSiteSourceAdapter(),
+            temporaryDirectory = File(context.cacheDir, "hosting-github"),
             parseJsonBody = { session -> requestBodyParser.jsonBody(session, 64L * 1024L) },
             parseMultipartFile = requestBodyParser::multipartFile,
             jsonResponse = { value -> json(value) }
@@ -1127,7 +1129,7 @@ internal class NativeApiServer(
             if (session.uri.startsWith("/api/hosting/")) {
                 if (session.method == Method.POST &&
                     session.uri.startsWith("/api/hosting/apps/") &&
-                    session.uri.endsWith("/deployments")
+                    (session.uri.endsWith("/deployments") || session.uri.endsWith("/deployments/github"))
                 ) {
                     return withUploadAdmission {
                         hostingApiRoutes.serve(session)

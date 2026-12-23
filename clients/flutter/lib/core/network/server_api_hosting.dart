@@ -109,6 +109,22 @@ extension ServerApiHosting on ServerApi {
     return HostedDeployment.fromJson(Map<String, dynamic>.from(deployment));
   }
 
+  Future<HostedDeployment> deployGitHubStaticHostedApplication({
+    required String appId,
+    required String repositoryUrl,
+    String branch = 'main',
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/hosting/apps/$appId/deployments/github',
+      data: {'repository_url': repositoryUrl.trim(), 'branch': branch.trim()},
+    );
+    final deployment = response.data?['deployment'];
+    if (deployment is! Map) {
+      throw const FormatException('Invalid GitHub deployment response from host.');
+    }
+    return HostedDeployment.fromJson(Map<String, dynamic>.from(deployment));
+  }
+
   Future<List<HostedDeployment>> listHostedDeployments(String appId) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/api/hosting/apps/$appId/deployments',

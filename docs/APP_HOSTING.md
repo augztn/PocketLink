@@ -466,3 +466,19 @@ Consequences for the hosting roadmap:
 - The current app-private installer remains useful for integrity-checked staging and inspection, but it is not the final runtime installation path.
 
 The Linux backend may use a different process-launch strategy and must be implemented and validated independently. Android and Linux runtime capability reporting must remain platform-specific.
+
+
+## 12. Implemented public GitHub static-site source (Android)
+
+The Android host now supports deployment from a **public GitHub repository** for applications created with runtime `static` and source type `git`.
+
+- Endpoint: `POST /api/hosting/apps/{id}/deployments/github`
+- JSON body: `{"repository_url":"https://github.com/owner/repository","branch":"main"}`
+- Only HTTPS `github.com` repository URLs are accepted. Credentials, custom ports, query strings, fragments, private repositories and non-GitHub hosts are rejected.
+- The downloader uses bounded connect/read timeouts, a 32 MiB compressed archive limit, a 128 MiB expanded limit, a 32 MiB per-file limit, at most 2,000 entries, and a short redirect allowlist.
+- The codeload wrapper directory is removed only after validating a single safe repository root. The existing ZIP installer then performs its own path, duplicate, size, compression-ratio and root `index.html` checks.
+- Deployment uses the existing immutable release manager, activation, retention and rollback path. Temporary archives are deleted after use.
+- Repository contents are **not executed**. This feature deploys static files only; it does not run build scripts or install dependencies.
+- UI: static Git applications expose a GitHub deployment action and share deployment history/rollback with ZIP deployments.
+
+The feature does not yet provide Git polling/webhooks, private-repository authentication, source credentials, build pipelines, or application runtime execution.
