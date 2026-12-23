@@ -400,8 +400,8 @@ Implemented foundation on `testing-ground`:
 - App deletion removes its release metadata and app-private release files.
 - Capability-manifest entry that explicitly limits the advertised feature to registry operations.
 - Flutter Application Hosting screen for creating, listing and deleting draft records.
-- Authenticated per-application workspace console with bounded `help`, `pwd`, `ls`, `find`, `cat`, `head`, `tail`, `stat`, `mkdir`, `touch` and `write` operations.
-- Per-application environment secret storage encrypted with an AES-256-GCM key held by Android Keystore. Secret files are stored under Android no-backup storage, bound to the application ID as authenticated additional data, and never returned by the API; clients receive secret names only. Values are limited by the existing environment validation policy and can be replaced or deleted. Filename search is limited to 1,000 visited entries, 100 results and 12 directory levels. It is a file-management console, not a shell; it never executes uploaded code or starts processes.
+- Authenticated per-application workspace console with bounded `help`, `pwd`, `ls`, `find`, `cat`, `head`, `tail`, `stat`, `mkdir`, `touch` and `write` operations. Filename search is limited to 1,000 visited entries, 100 results and 12 directory levels. It is a file-management console, not a shell; it never executes uploaded code or starts processes.
+- Per-application environment secret storage encrypted with an AES-256-GCM key held by Android Keystore. Secret files are stored under Android no-backup storage, bound to the application ID as authenticated additional data, and never returned by the API; clients receive secret names only. Values are limited by the existing environment validation policy and can be replaced or deleted.
 - Bounded ZIP archive installer that extracts an untrusted static site into an immutable release directory without executing it.
 - Checksum-pinned, ABI-specific runtime-pack staging primitive with bounded archive/expanded sizes, path-conflict and traversal rejection, and app-private staging. Staged entrypoints are deliberately not marked executable because Android blocks direct execution from writable app-home storage. It does not execute a pack or mark a runtime available.
 - Static release asset resolver with canonical-path containment, traversal/backslash rejection, readable-file checks, and MIME mappings for common web assets.
@@ -410,9 +410,15 @@ Not implemented yet: trusted runtime-pack catalog and download sources, runtime 
 
 The foundation has not been declared production-ready until native and Flutter CI checks pass. Keep the capability manifest truthful throughout delivery.
 
+### Environment secret storage
+
+The authenticated routes `GET /api/hosting/apps/{id}/secrets`, `POST /api/hosting/apps/{id}/secrets` and `DELETE /api/hosting/apps/{id}/secrets/{key}` manage per-application environment secrets. Reads return key names only; plaintext values are never returned to the client. Secret names and values use the shared environment validation limits (128 entries, 16,384 characters per value and 256 KiB aggregate). Updating an existing key replaces its value.
+
+On Android, values are encrypted with AES-256-GCM using a non-exportable Android Keystore key. The application ID is authenticated additional data, and encrypted files are kept in `noBackupFilesDir` so a device restore cannot silently restore ciphertext without its Keystore key. Removing an application removes its secret file. Plaintext is available only through the internal secret-store interface; no current runtime adapter consumes or injects these values yet.
+
 ### Workspace console and SSH/SFTP status
 
-The Android host exposes an authenticated workspace console at `POST /api/hosting/apps/{id}/terminal`. Each application receives an app-private workspace under `filesDir/hosting/{appId}/workspace`. The command set is deliberately allow-listed: `help`, `pwd`, `ls`, `cat`, `head`, `tail`, `stat`, `mkdir`, `touch` and `write`. Text reads and writes are limited to 32 KiB; `head` and `tail` display at most 20 lines; directory listings are limited to 200 entries. Paths are relative, canonicalized and checked against the application workspace. Symlinks resolving outside the workspace are rejected.
+The Android host exposes an authenticated workspace console at `POST /api/hosting/apps/{id}/terminal`. Each application receives an app-private workspace under `filesDir/hosting/{appId}/workspace`. The command set is deliberately allow-listed: `help`, `pwd`, `ls`, `find`, `cat`, `head`, `tail`, `stat`, `mkdir`, `touch` and `write`. Text reads and writes are limited to 32 KiB; `head` and `tail` display at most 20 lines; directory listings are limited to 200 entries. Paths are relative, canonicalized and checked against the application workspace. Symlinks resolving outside the workspace are rejected.
 
 The console does not invoke a shell, execute build scripts, run uploaded code, or provide process execution. Android capability reporting therefore returns `interactive_shell=false`, `process_execution=false`, `ssh=false` and `sftp=false`. The Flutter dashboard displays the host's reported reason when SSH is unavailable.
 
