@@ -261,6 +261,8 @@ impl DspProcessor {
             || !(0.0..=1.0).contains(&settings.crossfeed_mix)
             || !(20.0..=2_000.0).contains(&settings.crossfeed_cutoff_hz)
             || !(0.0..=1.6).contains(&settings.stereo_width)
+            || !(-60.0..=0.0).contains(&settings.compressor_threshold_db)
+            || !(0.0..=24.0).contains(&settings.compressor_knee_db)
             || !(1.0..=20.0).contains(&settings.compressor_ratio)
             || !(1.0..=100.0).contains(&settings.compressor_attack_ms)
             || !(10.0..=1_000.0).contains(&settings.compressor_release_ms)
@@ -457,6 +459,29 @@ mod tests {
             assert!(settings.preamp_db < 0.0);
             assert!(settings.bands.iter().all(|band| band.gain_db.abs() <= 2.0));
         }
+    }
+
+    #[test]
+    fn rejects_unsafe_compressor_threshold_and_knee_values() {
+        let settings = DspSettings {
+            enabled: true,
+            compressor_threshold_db: 12.0,
+            ..DspSettings::default()
+        };
+        assert!(matches!(
+            DspProcessor::new(settings, 48_000, 2),
+            Err(DspError::InvalidSettings)
+        ));
+
+        let settings = DspSettings {
+            enabled: true,
+            compressor_knee_db: 100.0,
+            ..DspSettings::default()
+        };
+        assert!(matches!(
+            DspProcessor::new(settings, 48_000, 2),
+            Err(DspError::InvalidSettings)
+        ));
     }
 
     #[test]
