@@ -82,7 +82,7 @@ extension ServerApiHosting on ServerApi {
     required String appId,
     required String key,
   }) async {
-    await _dio.delete<void>('/api/hosting/apps/$appId/secrets/$key');
+    await _dio.delete<void>('/api/hosting/apps/$appId/secrets/${Uri.encodeComponent(key)}');
   }
 
   Future<void> deleteHostedApplication(String id) async {
