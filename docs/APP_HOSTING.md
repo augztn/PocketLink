@@ -341,19 +341,22 @@ Implemented foundation on `testing-ground`:
 
 - Native runtime/source/state models and bounded environment/resource validation.
 - Persistent application metadata registry in a dedicated app-private SQLite database.
-- Authenticated list/create/detail/delete API for application drafts.
+- Authenticated list/create/detail/delete API for application records.
+- Authenticated multipart ZIP deployment for static applications, immutable release extraction, SQLite release history and active-release selection.
+- Authenticated static asset serving under `/api/hosting/apps/{id}/site/{path}` with canonical-path containment, MIME mapping, `nosniff`, private no-store caching and HEAD support.
+- App deletion removes its release metadata and app-private release files.
 - Capability-manifest entry that explicitly limits the advertised feature to registry operations.
 - Flutter Application Hosting screen for creating, listing and deleting draft records.
 - Bounded ZIP archive installer that extracts an untrusted static site into an immutable release directory without executing it.
 - Static release asset resolver with canonical-path containment, traversal/backslash rejection, readable-file checks, and MIME mappings for common web assets.
 
-Not implemented yet: authenticated ZIP deployment orchestration, deployment/release persistence, active-release selection, static HTTP serving, build execution, process lifecycle, runtime pack installation, Git/local source acquisition, application gateway, domains, HTTPS, environment secret storage, metrics, backups, workers, templates and Linux backend. The dashboard explicitly labels unavailable operations. A runtime identifier accepted on draft creation is metadata only and does not mean that runtime is installed or executable.
+Not implemented yet: build execution, process lifecycle, runtime pack installation, Git/local source acquisition, general-purpose reverse proxy, custom domains, HTTPS, environment secret storage, metrics, backups, workers, templates and Linux backend. ZIP static deployments are the only working deployment type. Static content is served only through the authenticated native API listener; it is not publicly exposed or independently domain-routed. The dashboard explicitly labels unavailable operations. A runtime identifier accepted on draft creation is metadata only and does not mean that runtime is installed or executable.
 
 The foundation has not been declared production-ready until native and Flutter CI checks pass. Keep the capability manifest truthful throughout delivery.
 
 ### Static archive installer
 
-The `StaticSiteArchiveInstaller` accepts only an archive already staged in app-private storage, extracts into a fresh per-release staging directory, verifies a root `index.html`, and atomically promotes the completed tree into an immutable release directory. It does not execute imported files or expose them through HTTP.
+The `StaticSiteArchiveInstaller` accepts only an archive already staged in app-private storage, extracts into a fresh per-release staging directory, verifies a root `index.html`, and atomically promotes the completed tree into an immutable release directory. It does not execute imported files. The authenticated deployment route accepts multipart form data with a `file` field, enforces the 32 MiB upload limit, installs the archive, persists release metadata, and selects the new release.
 
 Current enforced limits are 32 MiB compressed archive, 128 MiB expanded content, 32 MiB per file, 2,000 entries, 240 path characters, and a maximum 100:1 declared compression ratio. It rejects absolute paths, traversal segments, backslashes, NULs, drive-qualified paths, duplicate entries, file/directory path conflicts, invalid identifiers, missing root index files, and attempts to overwrite an existing release. Extraction is streamed with a fixed 32 KiB buffer and failed staging directories are removed.
 
@@ -361,4 +364,4 @@ Current enforced limits are 32 MiB compressed archive, 128 MiB expanded content,
 
 `StaticSiteFileResolver` resolves a requested asset only within a selected release directory. It rejects dot-segment traversal, backslashes, NULs, overlong paths, unreadable/missing files and canonical paths that escape the release root (including symlinks resolving outside it). It maps common HTML, CSS, JavaScript, JSON, image, font, audio and video extensions to explicit content types and defaults unknown extensions to `application/octet-stream`.
 
-The resolver is a tested filesystem primitive only. It is not yet wired to an HTTP route; no static site is publicly or privately served by this milestone. The next step is authenticated deployment orchestration and an HTTP serving path that selects only a registry-backed active release.
+The resolver is wired to authenticated GET/HEAD requests at `/api/hosting/apps/{id}/site/{path}`. The route selects the active release from the dedicated release database and serves only files that remain within that release directory. The route uses `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`. The static app itself is not a separate unauthenticated website, and no custom-domain, public-tunnel or reverse-proxy route is created.
