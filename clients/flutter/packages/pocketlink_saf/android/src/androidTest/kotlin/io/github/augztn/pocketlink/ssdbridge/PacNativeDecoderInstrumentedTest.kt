@@ -72,8 +72,10 @@ class PacNativeDecoderInstrumentedTest {
 
         try {
             PacNativeDecoder(file.absolutePath).use { decoder ->
-                decoder.setDspEqBands(
+                decoder.setDspSettings(
                     listOf(0.0, 0.0, -4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                    crossfeedMix = 0.0,
+                    stereoWidth = 1.0,
                 )
                 val processed = ByteBuffer.allocateDirect(samples.size).order(ByteOrder.LITTLE_ENDIAN)
                 assertEquals(samples.size, decoder.readInto(processed))
@@ -102,8 +104,10 @@ class PacNativeDecoderInstrumentedTest {
         try {
             PacNativeDecoder(file.absolutePath, dop = true).use { decoder ->
                 try {
-                    decoder.setDspEqBands(
+                    decoder.setDspSettings(
                         listOf(0.0, 0.0, -4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                        crossfeedMix = 0.0,
+                        stereoWidth = 1.0,
                     )
                     throw AssertionError("DoP carrier playback must reject custom EQ.")
                 } catch (expected: IllegalStateException) {
