@@ -54,6 +54,37 @@ extension ServerApiHosting on ServerApi {
     return output;
   }
 
+  Future<List<String>> listHostedSecretNames(String appId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/hosting/apps/$appId/secrets',
+      options: Options(extra: {'pocketlink.priority': 'background'}),
+    );
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<String>().toList(growable: false);
+  }
+
+  Future<List<String>> putHostedSecret({
+    required String appId,
+    required String key,
+    required String value,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/hosting/apps/$appId/secrets',
+      data: {'key': key, 'value': value},
+    );
+    final items = response.data?['items'];
+    if (items is! List) throw const FormatException('Invalid hosting secret response.');
+    return items.whereType<String>().toList(growable: false);
+  }
+
+  Future<void> deleteHostedSecret({
+    required String appId,
+    required String key,
+  }) async {
+    await _dio.delete<void>('/api/hosting/apps/$appId/secrets/$key');
+  }
+
   Future<void> deleteHostedApplication(String id) async {
     await _dio.delete<void>('/api/hosting/apps/$id');
   }
