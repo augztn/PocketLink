@@ -7,6 +7,7 @@ void main() {
       final capabilities = HostingAccessCapabilities.fromJson({
         'platform': 'android',
         'workspace_console': true,
+        'environment_secrets': true,
         'interactive_shell': false,
         'process_execution': false,
         'ssh': false,
@@ -16,6 +17,7 @@ void main() {
 
       expect(capabilities.platform, 'android');
       expect(capabilities.workspaceConsole, isTrue);
+      expect(capabilities.environmentSecrets, isTrue);
       expect(capabilities.interactiveShell, isFalse);
       expect(capabilities.processExecution, isFalse);
       expect(capabilities.ssh, isFalse);
@@ -27,6 +29,7 @@ void main() {
       final capabilities = HostingAccessCapabilities.fromJson(const {});
       expect(capabilities.platform, 'unknown');
       expect(capabilities.workspaceConsole, isFalse);
+      expect(capabilities.environmentSecrets, isFalse);
       expect(capabilities.interactiveShell, isFalse);
       expect(capabilities.processExecution, isFalse);
       expect(capabilities.ssh, isFalse);
