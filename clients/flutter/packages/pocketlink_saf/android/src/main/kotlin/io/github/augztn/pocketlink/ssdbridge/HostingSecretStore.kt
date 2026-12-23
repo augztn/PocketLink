@@ -155,7 +155,7 @@ internal class HostingSecretStore(context: Context) {
     }
 
     private fun readInt(bytes: ByteArray): Int =
-        ByteBuffer.wrap(bytes, 0, 4).int
+        ByteBuffer.wrap(bytes, 0, 4).getInt()
 
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
