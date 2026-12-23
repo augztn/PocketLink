@@ -194,7 +194,7 @@ internal class NativeApiServer(
         HostingTerminalApiRoutes(
             context = context,
             registry = hostingRegistry,
-            parseJsonBody = { session -> requestBodyParser.jsonBody(session, 8L * 1024L) },
+            parseJsonBody = { session -> requestBodyParser.jsonBody(session, 40L * 1024L) },
             jsonResponse = { value -> json(value) }
         )
     }
