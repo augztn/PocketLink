@@ -14,7 +14,7 @@ use symphonia::core::common::Tier;
 use symphonia::core::formats::probe::Hint;
 use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType};
 use symphonia::core::io::{MediaSource, MediaSourceStream};
-use symphonia::core::meta::MetadataOptions;
+use symphonia::core::meta::{MetadataOptions, StandardTag, Tag};
 use symphonia::core::units::{Time, TimeBase, Timestamp};
 use symphonia_opus::OpusDecoder;
 
@@ -27,6 +27,7 @@ pub struct SymphoniaPcmReader {
     pcm_format: PcmFormat,
     expected_channels: Channels,
     total_frames: Option<u64>,
+    replay_gain_db: Option<f64>,
     time_base: TimeBase,
     start_ts: Timestamp,
     position_frames: u64,
@@ -35,6 +36,62 @@ pub struct SymphoniaPcmReader {
     max_packet_frames: usize,
     pending_offset: usize,
     ended: bool,
+}
+
+/// Parse ReplayGain dB values while rejecting malformed or implausible tags.
+fn parse_replay_gain_db(value: &str) -> Option<f64> {
+    let value = value.trim();
+    let value = value
+        .strip_suffix("dB")
+        .or_else(|| value.strip_suffix("db"))
+        .unwrap_or(value)
+        .trim();
+    let gain = value.parse::<f64>().ok()?;
+    (gain.is_finite() && (-60.0..=12.0).contains(&gain)).then_some(gain)
+}
+
+fn replay_gain_from_tag(tag: &Tag) -> Option<(bool, f64)> {
+    let (is_track, value) = match &tag.std {
+        Some(StandardTag::ReplayGainTrackGain(value)) => (true, value.as_str()),
+        Some(StandardTag::ReplayGainAlbumGain(value)) => (false, value.as_str()),
+        _ => {
+            let key = tag.raw.key.trim().to_ascii_lowercase();
+            let is_track = matches!(
+                key.as_str(),
+                "replaygain_track_gain" | "replay_gain_track_gain"
+            );
+            let is_album = matches!(
+                key.as_str(),
+                "replaygain_album_gain" | "replay_gain_album_gain"
+            );
+            if !is_track && !is_album {
+                return None;
+            }
+            let value = tag.raw.value.to_string();
+            return parse_replay_gain_db(&value).map(|gain| (is_track, gain));
+        }
+    };
+    parse_replay_gain_db(value).map(|gain| (is_track, gain))
+}
+
+fn replay_gain_from_revision(
+    revision: &symphonia::core::meta::MetadataRevision,
+) -> Option<f64> {
+    let tags = revision
+        .media
+        .tags
+        .iter()
+        .chain(revision.per_track.iter().flat_map(|track| track.metadata.tags.iter()));
+    let mut album_gain = None;
+    for tag in tags {
+        if let Some((is_track, gain)) = replay_gain_from_tag(tag) {
+            if is_track {
+                return Some(gain);
+            }
+            album_gain.get_or_insert(gain);
+        }
+    }
+    album_gain
 }
 
 fn channel_layout_for(channels: &Channels) -> Result<ChannelLayout, String> {
@@ -85,6 +142,11 @@ impl SymphoniaPcmReader {
                 MetadataOptions::default(),
             )
             .map_err(|error| format!("container probe failed: {error}"))?;
+
+        let replay_gain_db = format_reader
+            .metadata()
+            .current()
+            .and_then(replay_gain_from_revision);
 
         let track = format_reader
             .default_track(TrackType::Audio)
@@ -152,6 +214,7 @@ impl SymphoniaPcmReader {
             pcm_format,
             expected_channels,
             total_frames,
+            replay_gain_db,
             time_base,
             start_ts,
             position_frames: 0,
@@ -210,6 +273,11 @@ impl SymphoniaPcmReader {
                 return Ok(true);
             }
         }
+    }
+
+    /// Track gain takes precedence over album gain when both are tagged.
+    pub fn replay_gain_db(&self) -> Option<f64> {
+        self.replay_gain_db
     }
 
     fn frame_from_timestamp(&self, timestamp: Timestamp) -> Result<u64, PcmSourceError> {
@@ -456,5 +524,62 @@ mod channel_layout_tests {
     #[test]
     fn rejects_discrete_channel_layouts() {
         assert!(channel_layout_for(&Channels::Discrete(6)).is_err());
+    }
+}
+
+#[cfg(test)]
+mod replay_gain_tests {
+    use super::*;
+
+    #[test]
+    fn parses_replay_gain_values_with_or_without_unit() {
+        assert_eq!(parse_replay_gain_db("-7.25 dB"), Some(-7.25));
+        assert_eq!(parse_replay_gain_db(" 1.5db "), Some(1.5));
+        assert_eq!(parse_replay_gain_db("0.0"), Some(0.0));
+    }
+
+    #[test]
+    fn rejects_invalid_or_out_of_range_replay_gain_values() {
+        assert_eq!(parse_replay_gain_db("not a number"), None);
+        assert_eq!(parse_replay_gain_db("NaN"), None);
+        assert_eq!(parse_replay_gain_db("inf"), None);
+        assert_eq!(parse_replay_gain_db("12.01 dB"), None);
+        assert_eq!(parse_replay_gain_db("-60.1 dB"), None);
+    }
+
+    #[test]
+    fn prefers_track_gain_to_album_gain() {
+        let mut revision = symphonia::core::meta::MetadataBuilder::new(
+            symphonia::core::meta::MetadataInfo {
+                metadata: symphonia::core::meta::METADATA_ID_NULL,
+                short_name: "test",
+                long_name: "test",
+            },
+        );
+        revision.add_tag(Tag::new_std(
+            symphonia::core::meta::RawTag::new("REPLAYGAIN_ALBUM_GAIN", "-4.0 dB"),
+            StandardTag::ReplayGainAlbumGain(std::sync::Arc::new("-4.0 dB".to_string())),
+        ));
+        revision.add_tag(Tag::new_std(
+            symphonia::core::meta::RawTag::new("REPLAYGAIN_TRACK_GAIN", "-8.0 dB"),
+            StandardTag::ReplayGainTrackGain(std::sync::Arc::new("-8.0 dB".to_string())),
+        ));
+        assert_eq!(replay_gain_from_revision(&revision.build()), Some(-8.0));
+    }
+
+    #[test]
+    fn falls_back_to_album_gain_when_track_gain_is_missing() {
+        let mut revision = symphonia::core::meta::MetadataBuilder::new(
+            symphonia::core::meta::MetadataInfo {
+                metadata: symphonia::core::meta::METADATA_ID_NULL,
+                short_name: "test",
+                long_name: "test",
+            },
+        );
+        revision.add_tag(Tag::new_std(
+            symphonia::core::meta::RawTag::new("REPLAYGAIN_ALBUM_GAIN", "-4.0 dB"),
+            StandardTag::ReplayGainAlbumGain(std::sync::Arc::new("-4.0 dB".to_string())),
+        ));
+        assert_eq!(replay_gain_from_revision(&revision.build()), Some(-4.0));
     }
 }
