@@ -101,6 +101,7 @@ pub struct WavPcmSource<'a> {
     format: PcmFormat,
     pcm_data: &'a [u8],
     frame_count: u64,
+    replay_gain_db: Option<f64>,
 }
 
 impl<'a> WavPcmSource<'a> {
@@ -128,6 +129,7 @@ impl<'a> WavPcmSource<'a> {
         let mut cursor = RIFF_HEADER_BYTES;
         let mut format_chunk: Option<FormatChunk> = None;
         let mut data_range: Option<std::ops::Range<usize>> = None;
+        let mut replay_gain_db = None;
 
         while cursor < riff_end {
             if riff_end - cursor < CHUNK_HEADER_BYTES {
@@ -152,6 +154,11 @@ impl<'a> WavPcmSource<'a> {
                 }
                 b"data" if data_range.is_none() => {
                     data_range = Some(payload_start..payload_end);
+                }
+                b"id3 " | b"ID3 " if replay_gain_db.is_none() => {
+                    replay_gain_db = crate::replay_gain::replay_gain_from_id3(
+                        &file[payload_start..payload_end],
+                    );
                 }
                 _ => {}
             }
@@ -207,6 +214,7 @@ impl<'a> WavPcmSource<'a> {
             format: format_chunk.format,
             pcm_data,
             frame_count: (pcm_data.len() / frame_bytes) as u64,
+            replay_gain_db,
         })
     }
 
@@ -216,6 +224,10 @@ impl<'a> WavPcmSource<'a> {
 
     pub const fn frame_count(&self) -> u64 {
         self.frame_count
+    }
+
+    pub const fn replay_gain_db(&self) -> Option<f64> {
+        self.replay_gain_db
     }
 
     pub const fn pcm_data(&self) -> &'a [u8] {
@@ -240,6 +252,12 @@ impl<'a> WavPcmSource<'a> {
             source: self,
             position_frames: 0,
         }
+    }
+}
+
+impl WavPcmReader<'_> {
+    pub const fn replay_gain_db(&self) -> Option<f64> {
+        self.source.replay_gain_db()
     }
 }
 
