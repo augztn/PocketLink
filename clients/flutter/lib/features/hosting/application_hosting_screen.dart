@@ -225,7 +225,7 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
             child: Text(
               _accessCapabilities == null
                   ? 'Static ZIP website hosting is available. The workspace console is restricted to workspace file operations. Full shell execution, SSH/SFTP, runtime execution, Git builds and custom domains are not available on this host.'
-                  : 'Static ZIP website hosting is available. Workspace console: ${_accessCapabilities!.workspaceConsole ? 'restricted file operations only' : 'unavailable'}. Interactive shell: ${_accessCapabilities!.interactiveShell ? 'available' : 'unavailable'}. SSH/SFTP: ${_accessCapabilities!.ssh && _accessCapabilities!.sftp ? 'available' : 'unavailable'}.${_accessCapabilities!.sshReason == null ? '' : ' ${_accessCapabilities!.sshReason}'} Runtime execution, Git builds and custom domains are not available on this host.',
+                  : 'Static ZIP website hosting is available. Workspace console: ${_accessCapabilities!.workspaceConsole ? 'restricted file operations only' : 'unavailable'}. Encrypted environment secrets: ${_accessCapabilities!.environmentSecrets ? 'available' : 'unavailable'}. Interactive shell: ${_accessCapabilities!.interactiveShell ? 'available' : 'unavailable'}. SSH/SFTP: ${_accessCapabilities!.ssh && _accessCapabilities!.sftp ? 'available' : 'unavailable'}.${_accessCapabilities!.sshReason == null ? '' : ' ${_accessCapabilities!.sshReason}'} Runtime execution, Git builds and custom domains are not available on this host.',
             ),
           ),
           const SizedBox(height: 16),
