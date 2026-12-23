@@ -45,6 +45,14 @@ impl AudioSource<'_> {
             Self::Symphonia(_) => "Symphonia",
         }
     }
+
+    /// ReplayGain track gain, falling back to album gain, when exposed by the container.
+    pub fn replay_gain_db(&self) -> Option<f64> {
+        match self {
+            Self::Symphonia(source) => source.replay_gain_db(),
+            Self::Wav(_) | Self::Aiff(_) => None,
+        }
+    }
 }
 
 impl PcmSource for AudioSource<'_> {
