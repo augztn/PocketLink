@@ -24,6 +24,7 @@ internal interface PacPlaybackDecoder : Closeable {
     fun readInto(buffer: ByteBuffer): Int
     fun seekToFrame(frame: Long)
     fun setDspPreset(preset: Int) {}
+    fun setDspEqBands(gainsDb: List<Double>) {}
 }
 
 internal interface PacPlaybackOutput : Closeable {
@@ -192,6 +193,18 @@ internal class PacPlaybackSession(
         }
         synchronized(decoderLock) {
             checkNotNull(decoder) { "PAC decoder is not available." }.setDspPreset(preset)
+        }
+    }
+
+    fun setDspEqBands(gainsDb: List<Double>) = synchronized(lifecycleLock) {
+        require(gainsDb.size == 10 && gainsDb.all { it.isFinite() && it in -12.0..12.0 }) {
+            "PAC EQ requires 10 finite band gains between -12 and +12 dB."
+        }
+        check(state == State.PLAYING || state == State.PAUSED) {
+            "PAC EQ can only change during an active playback session."
+        }
+        synchronized(decoderLock) {
+            checkNotNull(decoder) { "PAC decoder is not available." }.setDspEqBands(gainsDb)
         }
     }
 
