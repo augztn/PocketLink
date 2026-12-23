@@ -13,6 +13,20 @@ part 'app_settings_appearance.dart';
 part 'app_settings_media.dart';
 part 'app_settings_navigation.dart';
 
+List<double>? _decodeStoredPacEqBands(String? raw) {
+  if (raw == null) return null;
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! List || decoded.length != 10 ||
+        decoded.any((value) => value is! num || !value.toDouble().isFinite || value < -12 || value > 12)) {
+      return null;
+    }
+    return decoded.map((value) => (value as num).toDouble()).toList(growable: false);
+  } on FormatException {
+    return null;
+  }
+}
+
 List<String>? _decodeStoredStringList(String? raw) {
   if (raw == null) return null;
   try {
@@ -107,6 +121,8 @@ class AppSettings extends ChangeNotifier {
   static const _audioOutputDriverKey = 'settings_audio_output_driver';
   static const _audioPlaybackRateKey = 'settings_audio_playback_rate';
   static const _pacDspPresetKey = 'settings_pac_dsp_preset';
+  static const _pacDspEqBandsKey = 'settings_pac_dsp_eq_bands';
+  static const _pacDspCustomEqEnabledKey = 'settings_pac_dsp_custom_eq_enabled';
   static const _discoverResolverProfileKey = 'settings_discover_resolver_profile';
   static const _discoverRegionKey = 'settings_discover_region';
   static const discoverRegions = <String, String>{
@@ -225,6 +241,8 @@ class AppSettings extends ChangeNotifier {
   String _audioOutputDriver = 'system';
   double _audioPlaybackRate = 1.0;
   int _pacDspPreset = 0;
+  List<double> _pacDspEqBands = List<double>.filled(10, 0.0);
+  bool _pacDspCustomEqEnabled = false;
   String _discoverResolverProfile = 'automatic';
   String _discoverRegion = 'IN';
 
@@ -310,6 +328,8 @@ class AppSettings extends ChangeNotifier {
   String get audioOutputDriver => _audioOutputDriver;
   double get audioPlaybackRate => _audioPlaybackRate;
   int get pacDspPreset => _pacDspPreset;
+  List<double> get pacDspEqBands => List.unmodifiable(_pacDspEqBands);
+  bool get pacDspCustomEqEnabled => _pacDspCustomEqEnabled;
   String get discoverResolverProfile => _discoverResolverProfile;
   String get discoverRegion => _discoverRegion;
 
@@ -437,6 +457,12 @@ class AppSettings extends ChangeNotifier {
           const {0, 1, 2, 3}.contains(preferences.getInt(_pacDspPresetKey))
               ? preferences.getInt(_pacDspPresetKey)!
               : 0;
+      _pacDspEqBands = _decodeStoredPacEqBands(
+            preferences.getString(_pacDspEqBandsKey),
+          ) ??
+          List<double>.filled(10, 0.0);
+      _pacDspCustomEqEnabled =
+          preferences.getBool(_pacDspCustomEqEnabledKey) ?? false;
       final storedAudioPlaybackRate = preferences.getDouble(_audioPlaybackRateKey) ?? 1.0;
       _audioPlaybackRate = storedAudioPlaybackRate.isFinite
           ? storedAudioPlaybackRate.clamp(0.5, 2.0).toDouble()
