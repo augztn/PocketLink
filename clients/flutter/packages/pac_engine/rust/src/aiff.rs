@@ -53,6 +53,7 @@ pub struct AiffPcmSource<'a> {
     format: PcmFormat,
     data: &'a [u8],
     frames: u64,
+    replay_gain_db: Option<f64>,
 }
 impl<'a> AiffPcmSource<'a> {
     pub fn parse(file: &'a [u8]) -> Result<Self, AiffError> {
@@ -73,6 +74,7 @@ impl<'a> AiffPcmSource<'a> {
         let mut cursor = 12usize;
         let mut common = None;
         let mut sound = None;
+        let mut replay_gain_db = None;
         while cursor < end {
             if end - cursor < 8 {
                 return Err(AiffError::Truncated("chunk header"));
@@ -114,6 +116,11 @@ impl<'a> AiffPcmSource<'a> {
                     let format = PcmFormat::new(rate, layout, encoding)
                         .map_err(AiffError::InvalidPcmFormat)?;
                     common = Some((format, frames));
+                }
+                b"ID3 " | b"id3 " if replay_gain_db.is_none() => {
+                    replay_gain_db = crate::replay_gain::replay_gain_from_id3(
+                        &file[start..finish],
+                    );
                 }
                 b"SSND" => {
                     if sound.is_some() {
@@ -163,6 +170,7 @@ impl<'a> AiffPcmSource<'a> {
             format,
             data,
             frames: declared_frames,
+            replay_gain_db,
         })
     }
     pub const fn format(&self) -> PcmFormat {
@@ -170,6 +178,10 @@ impl<'a> AiffPcmSource<'a> {
     }
     pub const fn frame_count(&self) -> u64 {
         self.frames
+    }
+
+    pub const fn replay_gain_db(&self) -> Option<f64> {
+        self.replay_gain_db
     }
     pub fn into_reader(self) -> AiffPcmReader<'a> {
         AiffPcmReader {
@@ -184,6 +196,12 @@ pub struct AiffPcmReader<'a> {
     source: AiffPcmSource<'a>,
     position: u64,
 }
+impl AiffPcmReader<'_> {
+    pub const fn replay_gain_db(&self) -> Option<f64> {
+        self.source.replay_gain_db()
+    }
+}
+
 impl PcmSource for AiffPcmReader<'_> {
     fn format(&self) -> PcmFormat {
         self.source.format
