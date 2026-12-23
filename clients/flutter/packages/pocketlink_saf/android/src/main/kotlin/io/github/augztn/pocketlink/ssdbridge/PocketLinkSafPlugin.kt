@@ -279,21 +279,26 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     true
                 }
             }
-            "pacSetDspEqBands" -> {
+            "pacSetDspSettings" -> {
                 val gains = call.argument<List<Number>>("gainsDb")?.map { it.toDouble() }
+                val crossfeedMix = call.argument<Number>("crossfeedMix")?.toDouble()
+                val stereoWidth = call.argument<Number>("stereoWidth")?.toDouble()
                 if (gains == null || gains.size != 10 ||
                     gains.any { !it.isFinite() || it !in -12.0..12.0 } ||
-                    gains.filter { it > 0.0 }.sum() > 18.0
+                    gains.filter { it > 0.0 }.sum() > 18.0 ||
+                    crossfeedMix == null || !crossfeedMix.isFinite() || crossfeedMix !in 0.0..1.0 ||
+                    stereoWidth == null || !stereoWidth.isFinite() || stereoWidth !in 0.0..1.6
                 ) {
                     result.error(
                         "INVALID_PAC_EQ",
-                        "PAC EQ requires 10 finite band gains between -12 and +12 dB and no more than 18 dB total positive boost.",
+                        "PAC DSP requires 10 valid EQ gains, crossfeed between 0 and 1, and stereo width between 0 and 1.6.",
                         null,
                     )
                     return
                 }
                 dispatchPacCommand(result, "PAC_EQ_FAILED", "PAC could not apply custom EQ settings.") {
-                    checkNotNull(pacSession) { "PAC playback is not active." }.setDspEqBands(gains)
+                    checkNotNull(pacSession) { "PAC playback is not active." }
+                        .setDspSettings(gains, crossfeedMix!!, stereoWidth!!)
                     true
                 }
             }
