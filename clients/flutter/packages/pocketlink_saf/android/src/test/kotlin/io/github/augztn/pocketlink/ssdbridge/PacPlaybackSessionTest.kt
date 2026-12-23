@@ -82,6 +82,18 @@ class PacPlaybackSessionTest {
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message.orEmpty().contains("18 dB total positive boost"))
         }
+        try {
+            session.setDspSettings(gains, 1.1, 1.0)
+            throw AssertionError("Expected invalid crossfeed to be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("crossfeed from 0 to 1"))
+        }
+        try {
+            session.setDspSettings(gains, 0.25, 2.0)
+            throw AssertionError("Expected invalid stereo width to be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("stereo width from 0 to 1.6"))
+        }
         session.close()
     }
 
