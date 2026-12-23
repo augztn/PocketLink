@@ -546,6 +546,28 @@ mod tests {
     }
 
     #[test]
+    fn crossfeed_bleeds_a_filtered_copy_into_the_opposite_channel() {
+        let settings = DspSettings::custom_eq([0.0; 10], 0.5, 1.0)
+            .unwrap()
+            .unwrap();
+        let mut processor = DspProcessor::new(settings, 48_000, 2).unwrap();
+        let mut samples = [0.5, 0.0];
+        processor.process(&mut samples).unwrap();
+        assert!(samples[1] > 0.0);
+    }
+
+    #[test]
+    fn zero_stereo_width_collapses_the_side_signal() {
+        let settings = DspSettings::custom_eq([0.0; 10], 0.0, 0.0)
+            .unwrap()
+            .unwrap();
+        let mut processor = DspProcessor::new(settings, 48_000, 2).unwrap();
+        let mut samples = [0.5, -0.5];
+        processor.process(&mut samples).unwrap();
+        assert!(samples.iter().all(|sample| sample.abs() < 1e-8));
+    }
+
+    #[test]
     fn rejects_unsafe_compressor_threshold_and_knee_values() {
         let settings = DspSettings {
             enabled: true,
