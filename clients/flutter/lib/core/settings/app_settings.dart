@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -13,13 +14,26 @@ part 'app_settings_appearance.dart';
 part 'app_settings_media.dart';
 part 'app_settings_navigation.dart';
 
+double _pacDspRequiredHeadroom(
+  List<double> gainsDb,
+  double crossfeedMix,
+  double stereoWidth,
+) {
+  final eqBoost = gainsDb.fold<double>(
+    0.0,
+    (sum, gain) => sum + (gain > 0 ? gain : 0.0),
+  );
+  final spatialGain = (1.0 + crossfeedMix * 0.5) *
+      (stereoWidth > 1.0 ? stereoWidth : 1.0);
+  return eqBoost + 20.0 * math.log(spatialGain) / math.ln10;
+}
+
 List<double>? _decodeStoredPacEqBands(String? raw) {
   if (raw == null) return null;
   try {
     final decoded = jsonDecode(raw);
     if (decoded is! List || decoded.length != 10 ||
-        decoded.any((value) => value is! num || !value.toDouble().isFinite || value < -12 || value > 12) ||
-        decoded.whereType<num>().where((gain) => gain > 0).fold<double>(0, (sum, gain) => sum + gain) > 18.0) {
+        decoded.any((value) => value is! num || !value.toDouble().isFinite || value < -12 || value > 12)) {
       return null;
     }
     return decoded.map((value) => (value as num).toDouble()).toList(growable: false);
@@ -481,6 +495,15 @@ class AppSettings extends ChangeNotifier {
       _pacDspStereoWidth = storedStereoWidth.isFinite
           ? storedStereoWidth.clamp(0.0, 1.6).toDouble()
           : 1.0;
+      if (_pacDspCustomEqEnabled &&
+          _pacDspRequiredHeadroom(
+                _pacDspEqBands,
+                _pacDspCrossfeedMix,
+                _pacDspStereoWidth,
+              ) >
+              18.0) {
+        _pacDspCustomEqEnabled = false;
+      }
       final storedAudioPlaybackRate = preferences.getDouble(_audioPlaybackRateKey) ?? 1.0;
       _audioPlaybackRate = storedAudioPlaybackRate.isFinite
           ? storedAudioPlaybackRate.clamp(0.5, 2.0).toDouble()
