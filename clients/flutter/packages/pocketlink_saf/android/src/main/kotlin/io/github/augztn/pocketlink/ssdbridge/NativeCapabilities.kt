@@ -140,6 +140,7 @@ internal object NativeCapabilities {
                 "DELETE /api/hosting/apps/{id}",
                 "POST /api/hosting/apps/{id}/deployments",
                 "GET /api/hosting/apps/{id}/deployments",
+                "POST /api/hosting/apps/{id}/rollback",
                 "GET|HEAD /api/hosting/apps/{id}/site/{path}"
             ),
             note = "Supports authenticated ZIP deployment and private static asset serving only. Imported content is never executed. Node.js, Python, Go, PHP, Git acquisition, build pipelines, custom domains, HTTPS and public ingress are not yet available."
