@@ -69,6 +69,41 @@ impl Default for DspSettings {
 }
 
 impl DspSettings {
+    /// Builds a custom 10-band EQ with automatic positive-gain headroom.
+    pub fn custom_eq(gains_db: [f64; 10]) -> Result<Option<Self>, DspError> {
+        if gains_db
+            .iter()
+            .any(|gain| !gain.is_finite() || !(-12.0..=12.0).contains(gain))
+        {
+            return Err(DspError::InvalidSettings);
+        }
+        if gains_db.iter().all(|gain| gain.abs() < f64::EPSILON) {
+            return Ok(None);
+        }
+        let frequencies = [
+            31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0,
+            16_000.0,
+        ];
+        let mut settings = Self {
+            enabled: true,
+            preamp_db: -gains_db.iter().copied().fold(0.0_f64, f64::max),
+            ..Self::default()
+        };
+        for (band, (frequency_hz, gain_db)) in settings
+            .bands
+            .iter_mut()
+            .zip(frequencies.into_iter().zip(gains_db))
+        {
+            *band = EqBand {
+                frequency_hz,
+                gain_db,
+                q: 1.0,
+                kind: FilterKind::Peaking,
+            };
+        }
+        Ok(Some(settings))
+    }
+
     /// Small, conservative built-in profiles. Zero means bypass.
     /// These are starting points, not room-correction profiles.
     pub fn preset(id: u8) -> Option<Self> {
@@ -459,6 +494,24 @@ mod tests {
             assert!(settings.preamp_db < 0.0);
             assert!(settings.bands.iter().all(|band| band.gain_db.abs() <= 2.0));
         }
+    }
+
+    #[test]
+    fn custom_eq_validates_gains_and_reserves_positive_headroom() {
+        let gains = [2.0, 1.5, 1.0, 0.5, 0.0, -0.5, -1.0, -1.5, -2.0, -2.5];
+        let settings = DspSettings::custom_eq(gains).unwrap().unwrap();
+        assert_eq!(settings.preamp_db, -2.0);
+        assert_eq!(settings.bands[0].gain_db, 2.0);
+        assert_eq!(settings.bands[9].gain_db, -2.5);
+        assert!(DspSettings::custom_eq([0.0; 10]).unwrap().is_none());
+        assert!(matches!(
+            DspSettings::custom_eq([13.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+            Err(DspError::InvalidSettings)
+        ));
+        assert!(matches!(
+            DspSettings::custom_eq([f64::NAN, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+            Err(DspError::InvalidSettings)
+        ));
     }
 
     #[test]
