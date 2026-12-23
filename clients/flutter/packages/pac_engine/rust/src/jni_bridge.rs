@@ -5,6 +5,7 @@
 
 use crate::ape_source::ApePcmSource;
 use crate::decoder::{open_audio_reader, AudioSource};
+use crate::dsp::DspSettings;
 use crate::dop_source::DopPcmSource;
 use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig};
 use crate::dsdiff_pcm::DsdiffPcmReader;
@@ -512,12 +513,15 @@ struct DecoderHandle {
     plan: FormatPlan,
     pipeline: PcmProcessingPipeline,
     input_scratch: Vec<u8>,
+    dsp_preset: u8,
+    is_dop: bool,
     finished: bool,
 }
 
 impl DecoderHandle {
     fn new(source: DecoderSource) -> Result<Self, String> {
         let source_format = source.format();
+        let is_dop = matches!(&source, DecoderSource::Dop(_));
         let capabilities =
             OutputCapabilities::new(vec![source_format]).map_err(|error| error.to_string())?;
         let plan = plan_output(source_format, &capabilities, FormatRequest::raw())
@@ -541,8 +545,39 @@ impl DecoderHandle {
             plan,
             pipeline,
             input_scratch,
+            dsp_preset: 0,
+            is_dop,
             finished: false,
         })
+    }
+
+    fn set_dsp_preset(&mut self, preset: u8) -> Result<(), String> {
+        let settings = DspSettings::preset(preset)
+            .ok_or_else(|| "PAC DSP preset must be between 0 and 3.".to_string())?;
+        if self.is_dop && preset != 0 {
+            return Err("DSP is unavailable for DoP carrier playback.".into());
+        }
+        let source_format = self.source.format();
+        let capabilities = OutputCapabilities::new(vec![source_format])
+            .map_err(|error| error.to_string())?;
+        let request = if preset == 0 { FormatRequest::raw() } else { FormatRequest::adaptive() };
+        let plan = plan_output(source_format, &capabilities, request)
+            .map_err(|error| error.to_string())?;
+        let dsp = if preset == 0 { None } else {
+            let mut settings = settings;
+            for band in &mut settings.bands {
+                band.frequency_hz = band.frequency_hz.min((source_format.sample_rate_hz as f64 * 0.45).max(20.0));
+            }
+            Some(settings)
+        };
+        let pipeline = PcmProcessingPipeline::new_with_dsp(
+            plan.clone(), 4_096, PcmDither::None, 0x5041_4301, dsp
+        ).map_err(|error| error.to_string())?;
+        self.plan = plan;
+        self.pipeline = pipeline;
+        self.dsp_preset = preset;
+        self.finished = false;
+        Ok(())
     }
 
     fn read_frames(&mut self, destination: &mut [u8]) -> Result<usize, String> {
@@ -632,9 +667,11 @@ impl DecoderHandle {
         self.source
             .seek_frame(frame)
             .map_err(|error| error.to_string())?;
-        self.pipeline =
-            PcmProcessingPipeline::new(self.plan.clone(), 4_096, PcmDither::None, 0x5041_4301)
-                .map_err(|error| error.to_string())?;
+        let settings = DspSettings::preset(self.dsp_preset)
+            .filter(|settings| settings.enabled);
+        self.pipeline = PcmProcessingPipeline::new_with_dsp(
+            self.plan.clone(), 4_096, PcmDither::None, 0x5041_4301, settings
+        ).map_err(|error| error.to_string())?;
         self.finished = false;
         Ok(())
     }
@@ -1074,6 +1111,23 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             Ok(true)
         })
         .unwrap_or(false) as jboolean)
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeSetDspPreset<'local>(
+    env: EnvUnowned<'local>,
+    _this: JObject<'local>,
+    handle: jlong,
+    preset: jint,
+) -> jboolean {
+    with_native_env(env, |env| {
+        Ok(with_decoder(env, handle, |decoder| {
+            let preset = u8::try_from(preset)
+                .map_err(|_| "PAC DSP preset must be between 0 and 3.".to_string())?;
+            decoder.set_dsp_preset(preset)?;
+            Ok(true)
+        }).unwrap_or(false) as jboolean)
     })
 }
 
