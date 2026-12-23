@@ -86,6 +86,38 @@ internal class HostingReleaseStore(context: Context) :
     )
 
     @Synchronized
+    fun get(appId: String, releaseId: String): HostingReleaseRecord? {
+        if (!isUuid(appId) || !isUuid(releaseId)) return null
+        return queryRelease(
+            "SELECT id, app_id, directory, file_count, expanded_bytes, created_at FROM releases WHERE app_id=? AND id=?",
+            arrayOf(appId, releaseId)
+        )
+    }
+
+    @Synchronized
+    fun activateExisting(appId: String, releaseId: String): HostingReleaseRecord? {
+        val record = get(appId, releaseId) ?: return null
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.insertWithOnConflict(
+                "active_releases",
+                null,
+                ContentValues().apply {
+                    put("app_id", appId)
+                    put("release_id", releaseId)
+                    put("activated_at", System.currentTimeMillis())
+                },
+                SQLiteDatabase.CONFLICT_REPLACE
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return record
+    }
+
+    @Synchronized
     fun deleteApp(appId: String) {
         require(isUuid(appId))
         val db = writableDatabase
@@ -188,6 +220,27 @@ internal class StaticSiteDeploymentManager(
 
     fun releases(appId: String): List<HostingReleaseRecord> =
         if (appRegistry.get(appId) == null) emptyList() else releaseStore.list(appId)
+
+    fun activeReleaseId(appId: String): String? = releaseStore.active(appId)?.id
+
+    fun rollback(appId: String, releaseId: String): HostingReleaseRecord {
+        val app = appRegistry.get(appId) ?: throw IllegalArgumentException("Application not found")
+        require(app.runtime == HostingRuntime.STATIC && app.state == HostingAppState.DEPLOYED) {
+            "Only deployed static applications can be rolled back"
+        }
+        val release = releaseStore.get(appId, releaseId)
+            ?: throw IllegalArgumentException("Deployment release not found")
+        val appRoot = File(File(context.filesDir, "hosting"), appId).canonicalFile
+        val directory = File(release.directory).canonicalFile
+        require(directory.isDirectory && directory.name == release.id &&
+            directory.path.startsWith(appRoot.path + File.separator)
+        ) { "Deployment release is unavailable or outside its application directory" }
+        require(File(directory, "index.html").isFile) { "Deployment release is incomplete" }
+        val activated = releaseStore.activateExisting(appId, releaseId)
+            ?: throw IllegalStateException("Deployment release could not be activated")
+        appRegistry.transition(appId, HostingAppState.DEPLOYED)
+        return activated
+    }
 
     fun deleteAppData(appId: String) {
         releaseStore.deleteApp(appId)
