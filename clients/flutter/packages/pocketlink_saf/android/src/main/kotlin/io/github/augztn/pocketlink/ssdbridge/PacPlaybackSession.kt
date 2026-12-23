@@ -24,7 +24,7 @@ internal interface PacPlaybackDecoder : Closeable {
     fun readInto(buffer: ByteBuffer): Int
     fun seekToFrame(frame: Long)
     fun setDspPreset(preset: Int) {}
-    fun setDspEqBands(gainsDb: List<Double>) {}
+    fun setDspSettings(gainsDb: List<Double>, crossfeedMix: Double, stereoWidth: Double) {}
 }
 
 internal interface PacPlaybackOutput : Closeable {
@@ -196,16 +196,23 @@ internal class PacPlaybackSession(
         }
     }
 
-    fun setDspEqBands(gainsDb: List<Double>) = synchronized(lifecycleLock) {
+    fun setDspSettings(
+        gainsDb: List<Double>,
+        crossfeedMix: Double,
+        stereoWidth: Double,
+    ) = synchronized(lifecycleLock) {
         require(gainsDb.size == 10 && gainsDb.all { it.isFinite() && it in -12.0..12.0 } &&
-            gainsDb.filter { it > 0.0 }.sum() <= 18.0) {
+            gainsDb.filter { it > 0.0 }.sum() <= 18.0 &&
+            crossfeedMix.isFinite() && crossfeedMix in 0.0..1.0 &&
+            stereoWidth.isFinite() && stereoWidth in 0.0..1.6) {
             "PAC EQ requires 10 finite band gains between -12 and +12 dB and no more than 18 dB total positive boost."
         }
         check(state == State.PLAYING || state == State.PAUSED) {
             "PAC EQ can only change during an active playback session."
         }
         synchronized(decoderLock) {
-            checkNotNull(decoder) { "PAC decoder is not available." }.setDspEqBands(gainsDb)
+            checkNotNull(decoder) { "PAC decoder is not available." }
+                .setDspSettings(gainsDb, crossfeedMix, stereoWidth)
         }
     }
 
