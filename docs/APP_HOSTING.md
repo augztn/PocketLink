@@ -367,3 +367,19 @@ Current enforced limits are 32 MiB compressed archive, 128 MiB expanded content,
 `StaticSiteFileResolver` resolves a requested asset only within a selected release directory. It rejects dot-segment traversal, backslashes, NULs, overlong paths, unreadable/missing files and canonical paths that escape the release root (including symlinks resolving outside it). It maps common HTML, CSS, JavaScript, JSON, image, font, audio and video extensions to explicit content types and defaults unknown extensions to `application/octet-stream`.
 
 The resolver is wired to authenticated GET/HEAD requests at `/api/hosting/apps/{id}/site/{path}`. The route selects the active release from the dedicated release database and serves only files that remain within that release directory. The route uses `Cache-Control: private, no-store` and `X-Content-Type-Options: nosniff`. The static app itself is not a separate unauthenticated website, and no custom-domain, public-tunnel or reverse-proxy route is created.
+
+
+### Android runtime execution constraint
+
+The runtime-pack installer is a **verified staging mechanism**, not an executable runtime installer. PocketLink targets modern Android (API 30+). Android's target-SDK W^X policy prevents an app targeting API 29 or higher from directly invoking `execve()` on binaries extracted into its writable app-private home directory. Setting the POSIX executable bit does not bypass this restriction.
+
+Consequences for the hosting roadmap:
+
+- Never advertise a staged pack as installed, runnable, or available merely because extraction and SHA-256 verification succeeded.
+- Do not lower PocketLink's target SDK or weaken its security posture to make arbitrary downloaded executables run.
+- A viable Android runtime backend must use code delivered in the APK's native-library area, or an embedded runtime invoked through JNI. Its packaging, update, ABI, linker, and lifecycle behavior must be validated on physical Android 11+ devices.
+- Python's supported Android integration is embedded mode; a conventional desktop-style `python` executable cannot be assumed.
+- Runtime-specific package managers, native extensions, subprocess behavior, and app-data execution restrictions require separate compatibility tests.
+- The current app-private installer remains useful for integrity-checked staging and inspection, but it is not the final runtime installation path.
+
+The Linux backend may use a different process-launch strategy and must be implemented and validated independently. Android and Linux runtime capability reporting must remain platform-specific.
