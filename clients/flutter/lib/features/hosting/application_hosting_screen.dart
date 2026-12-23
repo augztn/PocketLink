@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../core/network/server_api.dart';
 
 class ApplicationHostingScreen extends StatefulWidget {
@@ -12,6 +13,7 @@ class ApplicationHostingScreen extends StatefulWidget {
 class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
   List<HostedApplication> _apps = const [];
   bool _loading = true, _creating = false;
+  String? _deployingAppId;
   String? _error;
 
   @override
@@ -55,6 +57,32 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
       if (mounted) _toast(_message(e));
     } finally {
       if (mounted) setState(() => _creating = false);
+    }
+  }
+
+
+  Future<void> _deploy(HostedApplication app) async {
+    final result = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['zip'],
+      withData: false,
+    );
+    final archivePath = result?.files.single.path;
+    if (archivePath == null || archivePath.isEmpty || !mounted) return;
+    setState(() => _deployingAppId = app.id);
+    try {
+      await widget.api.deployStaticHostedApplication(
+        appId: app.id,
+        archivePath: archivePath,
+      );
+      await _refresh();
+      if (mounted) _toast('Static site deployed and activated.');
+    } on DioException catch (e) {
+      if (mounted) _toast(_message(e));
+    } catch (e) {
+      if (mounted) _toast(e.toString());
+    } finally {
+      if (mounted) setState(() => _deployingAppId = null);
     }
   }
 
@@ -121,10 +149,22 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
                   title: Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text('${app.slug} · ${app.runtime.toUpperCase()} · ${app.sourceType.toUpperCase()}\n${app.state.toUpperCase()}'),
                   isThreeLine: true,
-                  trailing: IconButton(tooltip: 'Delete draft',
-                    onPressed: {'draft', 'stopped', 'failed'}.contains(app.state)
-                      ? () => _delete(app) : null,
-                    icon: const Icon(Icons.delete_outline_rounded)),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (app.runtime == 'static' && app.sourceType == 'zip')
+                      IconButton(
+                        tooltip: 'Deploy ZIP',
+                        onPressed: _deployingAppId == app.id ? null : () => _deploy(app),
+                        icon: _deployingAppId == app.id
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.upload_file_rounded),
+                      ),
+                    IconButton(
+                      tooltip: 'Delete application',
+                      onPressed: {'draft', 'deployed', 'stopped', 'failed'}.contains(app.state)
+                          ? () => _delete(app) : null,
+                      icon: const Icon(Icons.delete_outline_rounded),
+                    ),
+                  ]),
                 )),
           ],
         ]),
