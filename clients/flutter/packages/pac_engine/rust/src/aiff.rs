@@ -334,6 +334,45 @@ mod tests {
         v
     }
     #[test]
+    fn extracts_track_replay_gain_from_id3_chunk() {
+        let mut frame_payload = vec![3];
+        frame_payload.extend_from_slice(b"REPLAYGAIN_TRACK_GAIN");
+        frame_payload.push(0);
+        frame_payload.extend_from_slice(b"-5 dB");
+        let frame_size = frame_payload.len();
+        let mut id3 = b"ID3".to_vec();
+        id3.extend_from_slice(&[4, 0, 0]);
+        let tag_size = frame_size + 10;
+        id3.extend_from_slice(&[
+            ((tag_size >> 21) & 0x7f) as u8,
+            ((tag_size >> 14) & 0x7f) as u8,
+            ((tag_size >> 7) & 0x7f) as u8,
+            (tag_size & 0x7f) as u8,
+        ]);
+        id3.extend_from_slice(b"TXXX");
+        id3.extend_from_slice(&[
+            ((frame_size >> 21) & 0x7f) as u8,
+            ((frame_size >> 14) & 0x7f) as u8,
+            ((frame_size >> 7) & 0x7f) as u8,
+            (frame_size & 0x7f) as u8,
+            0,
+            0,
+        ]);
+        id3.extend_from_slice(&frame_payload);
+
+        let mut bytes = fixture();
+        let mut chunk = b"ID3 ".to_vec();
+        chunk.extend_from_slice(&(id3.len() as u32).to_be_bytes());
+        chunk.extend_from_slice(&id3);
+        bytes.splice(12..12, chunk);
+        let form_size = (bytes.len() - 8) as u32;
+        bytes[4..8].copy_from_slice(&form_size.to_be_bytes());
+
+        let reader = AiffPcmSource::parse(&bytes).unwrap().into_reader();
+        assert_eq!(reader.replay_gain_db(), Some(-5.0));
+    }
+
+    #[test]
     fn parses_and_converts_big_endian_pcm_to_little_endian() {
         let bytes = fixture();
         let mut reader = AiffPcmSource::parse(&bytes).unwrap().into_reader();
