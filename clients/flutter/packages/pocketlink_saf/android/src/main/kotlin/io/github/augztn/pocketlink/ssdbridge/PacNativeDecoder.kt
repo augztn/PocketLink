@@ -80,6 +80,14 @@ internal class PacNativeDecoder private constructor(
     }
 
     @Synchronized
+    override fun setDspPreset(preset: Int) {
+        require(preset in 0..3) { "PAC DSP preset must be between 0 and 3." }
+        check(bridge.nativeSetDspPreset(requireOpenHandle(), preset)) {
+            "PAC could not apply the requested DSP preset."
+        }
+    }
+
+    @Synchronized
     override fun seekToFrame(frame: Long) {
         require(frame >= 0) { "PAC seek position must be non-negative." }
         check(bridge.nativeSeek(requireOpenHandle(), frame)) {
