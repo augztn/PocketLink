@@ -35,6 +35,23 @@ internal class HostingTerminalApiRoutes(
 ) {
     private val workspaceRoot = File(context.filesDir, "hosting").canonicalFile
 
+    fun serveCapabilities(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response? {
+        if (session.uri != CAPABILITIES_PATH) return null
+        if (session.method != NanoHTTPD.Method.GET) {
+            return error(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "Use GET for hosting capabilities")
+        }
+        return jsonResponse(
+            JSONObject()
+                .put("platform", "android")
+                .put("workspace_console", true)
+                .put("interactive_shell", false)
+                .put("process_execution", false)
+                .put("ssh", false)
+                .put("sftp", false)
+                .put("ssh_reason", "An Android-compatible SSH server has not passed platform validation.")
+        ).apply { addHeader("Cache-Control", "no-store") }
+    }
+
     fun serve(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response? {
         if (!session.uri.startsWith(BASE_PATH)) return null
         if (session.method != NanoHTTPD.Method.POST) {
@@ -154,6 +171,7 @@ internal class HostingTerminalApiRoutes(
 
     companion object {
         private const val BASE_PATH = "/api/hosting/apps/"
+        private const val CAPABILITIES_PATH = "/api/hosting/terminal/capabilities"
         private const val MAX_PATH_CHARS = 240
         private const val MAX_READ_BYTES = 32 * 1024L
         private const val MAX_LIST_ENTRIES = 200
