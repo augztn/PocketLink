@@ -15,9 +15,10 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
   bool _loading = true, _creating = false;
   String? _deployingAppId;
   String? _error;
+  HostingAccessCapabilities? _accessCapabilities;
 
   @override
-  void initState() { super.initState(); _refresh(); }
+  void initState() { super.initState(); _refresh(); _refreshAccessCapabilities(); }
 
   Future<void> _refresh() async {
     setState(() { _loading = true; _error = null; });
@@ -30,6 +31,15 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
       if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _refreshAccessCapabilities() async {
+    try {
+      final result = await widget.api.getHostingAccessCapabilities();
+      if (mounted) setState(() => _accessCapabilities = result);
+    } catch (_) {
+      // Older hosts may not expose the capability endpoint yet.
     }
   }
 
@@ -205,7 +215,11 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
             decoration: BoxDecoration(color: colors.surfaceContainerLow,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: colors.outlineVariant)),
-            child: const Text('Static ZIP website hosting is available now. Telegram bot projects can be registered as drafts, but bot execution, polling, webhooks and process supervision are not available yet. Node.js, Python, Go, PHP execution, Git builds, custom domains and public hosting are not available yet.'),
+            child: Text(
+              _accessCapabilities == null
+                  ? 'Static ZIP website hosting is available. The workspace console is restricted to workspace file operations. Full shell execution, SSH/SFTP, runtime execution, Git builds and custom domains are not available on this host.'
+                  : 'Static ZIP website hosting is available. Workspace console: ${_accessCapabilities!.workspaceConsole ? 'restricted file operations only' : 'unavailable'}. Interactive shell: ${_accessCapabilities!.interactiveShell ? 'available' : 'unavailable'}. SSH/SFTP: ${_accessCapabilities!.ssh && _accessCapabilities!.sftp ? 'available' : 'unavailable'}. Runtime execution, Git builds and custom domains are not available on this host.',
+            ),
           ),
           const SizedBox(height: 16),
           if (_loading && _apps.isEmpty)
