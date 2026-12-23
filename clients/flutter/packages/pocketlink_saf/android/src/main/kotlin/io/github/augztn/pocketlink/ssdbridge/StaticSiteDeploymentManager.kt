@@ -86,6 +86,20 @@ internal class HostingReleaseStore(context: Context) :
     )
 
     @Synchronized
+    fun deleteApp(appId: String) {
+        require(isUuid(appId))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.delete("active_releases", "app_id=?", arrayOf(appId))
+            db.delete("releases", "app_id=?", arrayOf(appId))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    @Synchronized
     fun list(appId: String, limit: Int = 20): List<HostingReleaseRecord> {
         require(isUuid(appId))
         return readableDatabase.rawQuery(
@@ -162,7 +176,6 @@ internal class StaticSiteDeploymentManager(
         if (app.runtime != HostingRuntime.STATIC) return null
         val release = releaseStore.active(appId) ?: return null
         val directory = File(release.directory).canonicalFile
-        val hostingRoot = File(directory, "../../../../").canonicalFile
         // The installer stores releases below filesDir/hosting/<appId>/releases.
         val expectedParent = File(File(directory, "../..").canonicalFile, "")
         if (!directory.isDirectory || directory.name != release.id ||
