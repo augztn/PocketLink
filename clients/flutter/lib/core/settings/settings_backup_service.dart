@@ -247,7 +247,6 @@ class SettingsBackupService {
       final integrity = decoded['integrity'];
       if (integrity is! Map<String, dynamic> ||
           integrity['algorithm'] != 'SHA-256' ||
-          integrity['digest'] is! String)
           integrity['digest'] is! String) {
         throw const FormatException('The settings backup has no valid integrity metadata.');
       }
