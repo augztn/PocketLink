@@ -296,6 +296,7 @@ class _WorkspaceConsoleDialog extends StatefulWidget {
 class _WorkspaceConsoleDialogState extends State<_WorkspaceConsoleDialog> {
   final _command = TextEditingController(text: 'help');
   final _path = TextEditingController(text: '.');
+  final _content = TextEditingController();
   String _output = 'Restricted workspace console. No shell commands or application code are executed.';
   bool _running = false;
 
@@ -338,7 +339,7 @@ class _WorkspaceConsoleDialogState extends State<_WorkspaceConsoleDialog> {
         children: [
           TextField(
             controller: _command,
-            decoration: const InputDecoration(labelText: 'Command (help, pwd, ls, cat, mkdir)'),
+            decoration: const InputDecoration(labelText: 'Command (help, pwd, ls, cat, mkdir, touch, write)'),
             onSubmitted: (_) => _run(),
           ),
           const SizedBox(height: 8),
@@ -346,6 +347,17 @@ class _WorkspaceConsoleDialogState extends State<_WorkspaceConsoleDialog> {
             controller: _path,
             decoration: const InputDecoration(labelText: 'Relative workspace path'),
             onSubmitted: (_) => _run(),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _content,
+            minLines: 2,
+            maxLines: 5,
+            maxLength: 32 * 1024,
+            decoration: const InputDecoration(
+              labelText: 'Text content (used by write)',
+              alignLabelWithHint: true,
+            ),
           ),
           const SizedBox(height: 12),
           Container(
