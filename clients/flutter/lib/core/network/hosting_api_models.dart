@@ -1,8 +1,10 @@
 class HostedApplication {
   const HostedApplication({required this.id, required this.name, required this.slug,
     required this.runtime, required this.sourceType, required this.state,
+    this.workloadType = 'web',
     required this.createdAt, required this.updatedAt, this.sourceLabel});
   final String id, name, slug, runtime, sourceType, state;
+  final String workloadType;
   final String? sourceLabel;
   final DateTime createdAt, updatedAt;
 
@@ -12,6 +14,7 @@ class HostedApplication {
       id: json['id'] as String, name: json['name'] as String,
       slug: json['slug'] as String, runtime: json['runtime'] as String,
       sourceType: json['source_type'] as String, state: json['state'] as String,
+      workloadType: json['workload_type'] as String? ?? 'web',
       sourceLabel: json['source_label'] as String?,
       createdAt: DateTime.fromMillisecondsSinceEpoch(time('created_at')),
       updatedAt: DateTime.fromMillisecondsSinceEpoch(time('updated_at')),
