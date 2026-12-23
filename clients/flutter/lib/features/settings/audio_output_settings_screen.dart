@@ -17,7 +17,7 @@ class AudioOutputSettingsScreen extends StatefulWidget {
 }
 
 class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
-  static const _pages = <String>['Overview', 'Output', 'Device', 'Engine', 'Diagnostics'];
+  static const _pages = <String>['Overview', 'Output', 'Device', 'Engine', 'DSP', 'Diagnostics'];
 
   AudioOutputStatus? _status;
   AudioEngineOutputStatus? _engine;
@@ -271,6 +271,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
               'Output' => _outputPage(context, status, isAndroid),
               'Device' => _devicePage(context, status),
               'Engine' => _enginePage(context),
+              'DSP' => _dspPage(context),
               'Diagnostics' => _diagnosticsPage(context, status),
               _ => _overviewPage(context, status, routeLabel, deviceTitle),
             },
@@ -841,6 +842,86 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           icon: Icons.swap_horiz_rounded,
           title: 'Automatic fallback',
           body: 'PAC is selected only for eligible local Android queues. Unsupported codecs, output failures, AAudio selection and non-local sources continue through MPV.',
+        ),
+      ],
+    );
+  }
+
+  Future<void> _applyDspPreset(int? preset) async {
+    if (preset == null) return;
+    setState(() {
+      _changingDriver = true;
+      _message = null;
+    });
+    try {
+      await PersistentAudioPlayer.instance.setPacDspPreset(preset);
+      if (!mounted) return;
+      setState(() {
+        _changingDriver = false;
+        _message = preset == 0
+            ? 'DSP disabled. PAC uses its byte-exact RAW path when no format conversion is required.'
+            : PersistentAudioPlayer.instance.isPacDopActive
+                ? 'Preset saved. DSP will apply to the next PCM session; DoP carrier playback remains unprocessed.'
+                : 'DSP preset saved and applied to the active PAC PCM session, if one is playing.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _changingDriver = false;
+        _message = 'PAC could not apply the DSP preset: ${error.toString()}';
+      });
+    }
+  }
+
+  Widget _dspPage(BuildContext context) {
+    final preset = AppSettings.instance.pacDspPreset;
+    final player = PersistentAudioPlayer.instance;
+    final presets = <(int, String, String)>[
+      (0, 'Off', 'No sample processing. Preserves source PCM bytes when the negotiated path allows it.'),
+      (1, 'Bass', 'Subtle low-frequency emphasis with a restrained high-frequency lift.'),
+      (2, 'Vocal', 'A mild presence-range emphasis for speech and vocals.'),
+      (3, 'Warm', 'A gentle midrange tilt with softer high-frequency energy.'),
+    ];
+    final selected = presets.firstWhere((item) => item.$1 == preset);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(context, 'PAC DSP Studio', 'Native processing · applied after decoding and resampling'),
+        _groupCard(context, [
+          ListTile(
+            leading: const Icon(Icons.graphic_eq_rounded),
+            title: const Text('DSP profile'),
+            subtitle: Text(selected.$3),
+            trailing: DropdownButton<int>(
+              value: preset,
+              onChanged: _changingDriver ? null : _applyDspPreset,
+              items: [
+                for (final item in presets)
+                  DropdownMenuItem<int>(
+                    value: item.$1,
+                    child: Text(item.$2),
+                  ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          _detailRow(context, 'Processing engine', 'Rust · native PAC PCM pipeline'),
+          _detailRow(context, 'Active playback', player.isPacActive ? (player.isPacDopActive ? 'DoP carrier · DSP bypassed' : 'PAC PCM session') : 'No active PAC session'),
+          _detailRow(context, 'Default profile', 'Off'),
+        ]),
+        const SizedBox(height: 14),
+        _notice(
+          context,
+          icon: Icons.info_outline_rounded,
+          title: 'Processing and bit-perfect output',
+          body: 'Any EQ or DSP changes sample values, so processed playback is not bit-perfect. Off keeps DSP out of the signal path. DoP carrier playback cannot use DSP and remains unchanged.',
+        ),
+        const SizedBox(height: 10),
+        _notice(
+          context,
+          icon: Icons.tune_rounded,
+          title: 'Current profile scope',
+          body: 'These are conservative built-in profiles. Per-band EQ editing, crossfeed, compressor controls, limiter controls and output capability evidence are not exposed yet.',
         ),
       ],
     );
