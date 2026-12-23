@@ -362,7 +362,8 @@ impl DecoderSource {
     fn replay_gain_db(&self) -> Option<f64> {
         match self {
             Self::Pcm(source) => source.replay_gain_db(),
-            Self::Dsd(_) | Self::Dop(_) | Self::Wavpack(_) | Self::Ape(_) => None,
+            Self::Wavpack(source) => source.replay_gain_db(),
+            Self::Dsd(_) | Self::Dop(_) | Self::Ape(_) => None,
         }
     }
 }
