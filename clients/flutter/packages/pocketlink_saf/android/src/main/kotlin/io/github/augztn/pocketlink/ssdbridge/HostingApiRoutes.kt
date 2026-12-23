@@ -10,7 +10,7 @@ internal class HostingApiRoutes(
     private val registry: HostingRegistry,
     private val deploymentManager: StaticSiteDeploymentManager,
     private val secretStore: HostingSecretStore,
-    private val githubSource: GitHubStaticSiteSourceAdapter,
+    private val githubSource: GitHubStaticSiteSource,
     private val temporaryDirectory: File,
     private val parseJsonBody: (NanoHTTPD.IHTTPSession) -> JSONObject?,
     private val parseMultipartFile: (NanoHTTPD.IHTTPSession) -> Pair<String, File>?,

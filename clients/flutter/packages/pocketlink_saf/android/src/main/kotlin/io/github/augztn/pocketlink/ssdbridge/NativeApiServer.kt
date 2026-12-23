@@ -206,7 +206,7 @@ internal class NativeApiServer(
             registry = hostingRegistry,
             deploymentManager = hostingDeploymentManager,
             secretStore = hostingSecretStore,
-            githubSource = GitHubStaticSiteSourceAdapter(),
+            githubSource = GitHubStaticSiteSource(),
             temporaryDirectory = File(context.cacheDir, "hosting-github"),
             parseJsonBody = { session -> requestBodyParser.jsonBody(session, 64L * 1024L) },
             parseMultipartFile = requestBodyParser::multipartFile,

@@ -15,7 +15,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /** Downloads public GitHub source archives without executing repository content. */
-internal object GitHubStaticSiteSource {
+internal class GitHubStaticSiteSource {
     data class Repository(val owner: String, val name: String)
 
     private val OWNER_OR_REPO = Regex("^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")
