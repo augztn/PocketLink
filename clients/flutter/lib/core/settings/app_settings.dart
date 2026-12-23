@@ -17,15 +17,20 @@ part 'app_settings_navigation.dart';
 double _pacDspRequiredHeadroom(
   List<double> gainsDb,
   double crossfeedMix,
-  double stereoWidth,
-) {
+  double stereoWidth, {
+  double bassDb = 0.0,
+  double trebleDb = 0.0,
+}) {
   final eqBoost = gainsDb.fold<double>(
     0.0,
     (sum, gain) => sum + (gain > 0 ? gain : 0.0),
   );
   final spatialGain =
       (1.0 + crossfeedMix * 0.5) * (stereoWidth > 1.0 ? stereoWidth : 1.0);
-  return eqBoost + 20.0 * math.log(spatialGain) / math.ln10;
+  return eqBoost +
+      (bassDb > 0 ? bassDb : 0.0) +
+      (trebleDb > 0 ? trebleDb : 0.0) +
+      20.0 * math.log(spatialGain) / math.ln10;
 }
 
 List<double>? _decodeStoredPacEqBands(String? raw) {
@@ -149,6 +154,15 @@ class AppSettings extends ChangeNotifier {
   static const _pacDspCustomEqEnabledKey = 'settings_pac_dsp_custom_eq_enabled';
   static const _pacDspCrossfeedMixKey = 'settings_pac_dsp_crossfeed_mix';
   static const _pacDspStereoWidthKey = 'settings_pac_dsp_stereo_width';
+  static const _pacDspBassKey = 'settings_pac_dsp_bass_db';
+  static const _pacDspTrebleKey = 'settings_pac_dsp_treble_db';
+  static const _pacDspCompressorEnabledKey = 'settings_pac_dsp_compressor_enabled';
+  static const _pacDspCompressorThresholdKey = 'settings_pac_dsp_compressor_threshold_db';
+  static const _pacDspCompressorRatioKey = 'settings_pac_dsp_compressor_ratio';
+  static const _pacDspCompressorKneeKey = 'settings_pac_dsp_compressor_knee_db';
+  static const _pacDspCompressorAttackKey = 'settings_pac_dsp_compressor_attack_ms';
+  static const _pacDspCompressorReleaseKey = 'settings_pac_dsp_compressor_release_ms';
+  static const _pacDspLimiterEnabledKey = 'settings_pac_dsp_limiter_enabled';
   static const _discoverResolverProfileKey = 'settings_discover_resolver_profile';
   static const _discoverRegionKey = 'settings_discover_region';
   static const discoverRegions = <String, String>{
@@ -271,6 +285,15 @@ class AppSettings extends ChangeNotifier {
   bool _pacDspCustomEqEnabled = false;
   double _pacDspCrossfeedMix = 0.0;
   double _pacDspStereoWidth = 1.0;
+  double _pacDspBassDb = 0.0;
+  double _pacDspTrebleDb = 0.0;
+  bool _pacDspCompressorEnabled = false;
+  double _pacDspCompressorThresholdDb = -12.0;
+  double _pacDspCompressorRatio = 3.0;
+  double _pacDspCompressorKneeDb = 6.0;
+  double _pacDspCompressorAttackMs = 8.0;
+  double _pacDspCompressorReleaseMs = 120.0;
+  bool _pacDspLimiterEnabled = false;
   String _discoverResolverProfile = 'automatic';
   String _discoverRegion = 'IN';
 
@@ -360,6 +383,15 @@ class AppSettings extends ChangeNotifier {
   bool get pacDspCustomEqEnabled => _pacDspCustomEqEnabled;
   double get pacDspCrossfeedMix => _pacDspCrossfeedMix;
   double get pacDspStereoWidth => _pacDspStereoWidth;
+  double get pacDspBassDb => _pacDspBassDb;
+  double get pacDspTrebleDb => _pacDspTrebleDb;
+  bool get pacDspCompressorEnabled => _pacDspCompressorEnabled;
+  double get pacDspCompressorThresholdDb => _pacDspCompressorThresholdDb;
+  double get pacDspCompressorRatio => _pacDspCompressorRatio;
+  double get pacDspCompressorKneeDb => _pacDspCompressorKneeDb;
+  double get pacDspCompressorAttackMs => _pacDspCompressorAttackMs;
+  double get pacDspCompressorReleaseMs => _pacDspCompressorReleaseMs;
+  bool get pacDspLimiterEnabled => _pacDspLimiterEnabled;
   String get discoverResolverProfile => _discoverResolverProfile;
   String get discoverRegion => _discoverRegion;
 
@@ -505,11 +537,36 @@ class AppSettings extends ChangeNotifier {
       _pacDspStereoWidth = storedStereoWidth.isFinite
           ? storedStereoWidth.clamp(0.0, 1.6).toDouble()
           : 1.0;
+      _pacDspBassDb = (preferences.getDouble(_pacDspBassKey) ?? 0.0)
+          .clamp(-12.0, 12.0).toDouble();
+      _pacDspTrebleDb = (preferences.getDouble(_pacDspTrebleKey) ?? 0.0)
+          .clamp(-12.0, 12.0).toDouble();
+      _pacDspCompressorEnabled =
+          preferences.getBool(_pacDspCompressorEnabledKey) ?? false;
+      _pacDspCompressorThresholdDb =
+          (preferences.getDouble(_pacDspCompressorThresholdKey) ?? -12.0)
+              .clamp(-60.0, 0.0).toDouble();
+      _pacDspCompressorRatio =
+          (preferences.getDouble(_pacDspCompressorRatioKey) ?? 3.0)
+              .clamp(1.0, 20.0).toDouble();
+      _pacDspCompressorKneeDb =
+          (preferences.getDouble(_pacDspCompressorKneeKey) ?? 6.0)
+              .clamp(0.0, 24.0).toDouble();
+      _pacDspCompressorAttackMs =
+          (preferences.getDouble(_pacDspCompressorAttackKey) ?? 8.0)
+              .clamp(1.0, 100.0).toDouble();
+      _pacDspCompressorReleaseMs =
+          (preferences.getDouble(_pacDspCompressorReleaseKey) ?? 120.0)
+              .clamp(10.0, 1000.0).toDouble();
+      _pacDspLimiterEnabled =
+          preferences.getBool(_pacDspLimiterEnabledKey) ?? false;
       if (_pacDspCustomEqEnabled &&
           _pacDspRequiredHeadroom(
                 _pacDspEqBands,
                 _pacDspCrossfeedMix,
                 _pacDspStereoWidth,
+                bassDb: _pacDspBassDb,
+                trebleDb: _pacDspTrebleDb,
               ) >
               18.0) {
         _pacDspCustomEqEnabled = false;
