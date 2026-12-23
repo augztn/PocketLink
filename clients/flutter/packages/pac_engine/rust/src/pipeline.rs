@@ -144,12 +144,8 @@ impl PcmProcessingPipeline {
             return Err(PcmPipelineError::InvalidInputCapacity(max_input_frames));
         }
         validate_plan(&plan, dither)?;
-        if plan.mode == PlaybackMode::Raw
-            && dsp_settings.is_some_and(|settings| settings.enabled)
-        {
-            return Err(PcmPipelineError::InvalidPlan(
-                "RAW mode cannot enable DSP",
-            ));
+        if plan.mode == PlaybackMode::Raw && dsp_settings.is_some_and(|settings| settings.enabled) {
+            return Err(PcmPipelineError::InvalidPlan("RAW mode cannot enable DSP"));
         }
 
         let input_channels = plan.source_format.channels() as usize;
@@ -189,11 +185,7 @@ impl PcmProcessingPipeline {
         let dsp = dsp_settings
             .filter(|settings| settings.enabled)
             .map(|settings| {
-                DspProcessor::new(
-                    settings,
-                    plan.output_format.sample_rate_hz,
-                    output_channels,
-                )
+                DspProcessor::new(settings, plan.output_format.sample_rate_hz, output_channels)
             })
             .transpose()?;
 
@@ -625,14 +617,9 @@ mod tests {
             q: 1.0,
             kind: FilterKind::Peaking,
         };
-        let mut pipeline = PcmProcessingPipeline::new_with_dsp(
-            plan,
-            8,
-            PcmDither::None,
-            1,
-            Some(settings),
-        )
-        .unwrap();
+        let mut pipeline =
+            PcmProcessingPipeline::new_with_dsp(plan, 8, PcmDither::None, 1, Some(settings))
+                .unwrap();
         let input = [0x00, 0x20, 0x00, 0x20];
         let mut output = [0u8; 4];
         pipeline.process(&input, &mut output, true).unwrap();
@@ -649,13 +636,7 @@ mod tests {
             ..DspSettings::default()
         };
         assert!(matches!(
-            PcmProcessingPipeline::new_with_dsp(
-                plan,
-                8,
-                PcmDither::None,
-                1,
-                Some(settings),
-            ),
+            PcmProcessingPipeline::new_with_dsp(plan, 8, PcmDither::None, 1, Some(settings),),
             Err(PcmPipelineError::InvalidPlan(_))
         ));
     }

@@ -5,7 +5,7 @@
 
 use crate::ape_source::ApePcmSource;
 use crate::decoder::{open_audio_reader, AudioSource};
-use crate::dsp::DspSettings;
+
 use crate::dop_source::DopPcmSource;
 use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig};
 use crate::dsdiff_pcm::DsdiffPcmReader;
@@ -615,9 +615,17 @@ impl DecoderHandle {
             return Err("DSP is unavailable for DoP carrier playback.".into());
         }
         let settings = DspSettings::custom(
-            gains_db, crossfeed_mix, stereo_width, bass_db, treble_db,
-            compressor_enabled, compressor_threshold_db, compressor_ratio,
-            compressor_knee_db, compressor_attack_ms, compressor_release_ms,
+            gains_db,
+            crossfeed_mix,
+            stereo_width,
+            bass_db,
+            treble_db,
+            compressor_enabled,
+            compressor_threshold_db,
+            compressor_ratio,
+            compressor_knee_db,
+            compressor_attack_ms,
+            compressor_release_ms,
             limiter_enabled,
         ).map_err(|error| error.to_string())?;
         self.apply_dsp_settings(settings)
@@ -646,8 +654,8 @@ impl DecoderHandle {
 
     fn rebuild_processing_pipeline(&mut self) -> Result<(), String> {
         let source_format = self.source.format();
-        let capabilities = OutputCapabilities::new(vec![source_format])
-            .map_err(|error| error.to_string())?;
+        let capabilities =
+            OutputCapabilities::new(vec![source_format]).map_err(|error| error.to_string())?;
         let replay_gain_db = if self.replay_gain_enabled {
             self.replay_gain_db
         } else {
@@ -1223,7 +1231,8 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
         Ok(with_decoder(env, handle, |decoder| {
             decoder.set_replay_gain_enabled(enabled)?;
             Ok(true)
-        }).unwrap_or(false) as jboolean)
+        })
+        .unwrap_or(false) as jboolean)
     })
 }
 
@@ -1298,17 +1307,23 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
         let compressor_attack_ms = values[18];
         let compressor_release_ms = values[19];
         let limiter_enabled = values[20] == 1.0;
-        if (values[14] != 0.0 && values[14] != 1.0)
-            || (values[20] != 0.0 && values[20] != 1.0)
-        {
+        if (values[14] != 0.0 && values[14] != 1.0) || (values[20] != 0.0 && values[20] != 1.0) {
             throw(env, "PAC compressor and limiter flags must be 0 or 1.");
             return Ok(false);
         }
         Ok(with_decoder(env, handle, |decoder| {
             decoder.set_dsp_settings(
-                gains, crossfeed_mix, stereo_width, bass_db, treble_db,
-                compressor_enabled, compressor_threshold_db, compressor_ratio,
-                compressor_knee_db, compressor_attack_ms, compressor_release_ms,
+                gains,
+                crossfeed_mix,
+                stereo_width,
+                bass_db,
+                treble_db,
+                compressor_enabled,
+                compressor_threshold_db,
+                compressor_ratio,
+                compressor_knee_db,
+                compressor_attack_ms,
+                compressor_release_ms,
                 limiter_enabled,
             )?;
             Ok(true)

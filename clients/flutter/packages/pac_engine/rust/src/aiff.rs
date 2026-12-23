@@ -118,9 +118,7 @@ impl<'a> AiffPcmSource<'a> {
                     common = Some((format, frames));
                 }
                 b"ID3 " | b"id3 " if replay_gain_db.is_none() => {
-                    replay_gain_db = crate::replay_gain::replay_gain_from_id3(
-                        &file[start..finish],
-                    );
+                    replay_gain_db = crate::replay_gain::replay_gain_from_id3(&file[start..finish]);
                 }
                 b"SSND" => {
                     if sound.is_some() {

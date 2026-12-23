@@ -113,10 +113,7 @@ impl DspSettings {
             return Err(DspError::InvalidSettings);
         }
         let spatial_gain = (1.0 + crossfeed_mix * 0.5) * stereo_width.max(1.0);
-        let required_headroom = gains_db
-            .iter()
-            .map(|gain| (*gain).max(0.0))
-            .sum::<f64>()
+        let required_headroom = gains_db.iter().map(|gain| (*gain).max(0.0)).sum::<f64>()
             + bass_db.max(0.0)
             + treble_db.max(0.0)
             + 20.0 * spatial_gain.log10();
@@ -134,8 +131,7 @@ impl DspSettings {
             return Ok(None);
         }
         let frequencies = [
-            31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0,
-            16_000.0,
+            31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0, 16_000.0,
         ];
         let mut settings = Self {
             enabled: true,
@@ -158,7 +154,12 @@ impl DspSettings {
             .iter_mut()
             .zip(frequencies.into_iter().zip(gains_db))
         {
-            *band = EqBand { frequency_hz, gain_db, q: 1.0, kind: FilterKind::Peaking };
+            *band = EqBand {
+                frequency_hz,
+                gain_db,
+                q: 1.0,
+                kind: FilterKind::Peaking,
+            };
         }
         Ok(Some(settings))
     }
@@ -211,8 +212,7 @@ impl DspSettings {
             _ => return None,
         };
         let frequencies = [
-            31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0,
-            16_000.0,
+            31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0, 16_000.0,
         ];
         for (band, (frequency_hz, gain_db)) in settings
             .bands
@@ -280,24 +280,18 @@ impl Biquad {
                 let beta = 2.0 * amplitude.sqrt() * alpha;
                 if kind == FilterKind::LowShelf {
                     (
-                        amplitude
-                            * ((amplitude + 1.0) - (amplitude - 1.0) * cosine + beta),
-                        2.0 * amplitude
-                            * ((amplitude - 1.0) - (amplitude + 1.0) * cosine),
-                        amplitude
-                            * ((amplitude + 1.0) - (amplitude - 1.0) * cosine - beta),
+                        amplitude * ((amplitude + 1.0) - (amplitude - 1.0) * cosine + beta),
+                        2.0 * amplitude * ((amplitude - 1.0) - (amplitude + 1.0) * cosine),
+                        amplitude * ((amplitude + 1.0) - (amplitude - 1.0) * cosine - beta),
                         (amplitude + 1.0) + (amplitude - 1.0) * cosine + beta,
                         -2.0 * ((amplitude - 1.0) + (amplitude + 1.0) * cosine),
                         (amplitude + 1.0) + (amplitude - 1.0) * cosine - beta,
                     )
                 } else {
                     (
-                        amplitude
-                            * ((amplitude + 1.0) + (amplitude - 1.0) * cosine + beta),
-                        -2.0 * amplitude
-                            * ((amplitude - 1.0) + (amplitude + 1.0) * cosine),
-                        amplitude
-                            * ((amplitude + 1.0) + (amplitude - 1.0) * cosine - beta),
+                        amplitude * ((amplitude + 1.0) + (amplitude - 1.0) * cosine + beta),
+                        -2.0 * amplitude * ((amplitude - 1.0) + (amplitude + 1.0) * cosine),
+                        amplitude * ((amplitude + 1.0) + (amplitude - 1.0) * cosine - beta),
                         (amplitude + 1.0) - (amplitude - 1.0) * cosine + beta,
                         2.0 * ((amplitude - 1.0) - (amplitude + 1.0) * cosine),
                         (amplitude + 1.0) - (amplitude - 1.0) * cosine - beta,
@@ -407,8 +401,7 @@ impl DspProcessor {
                 if !band.frequency_hz.is_finite()
                     || !band.gain_db.is_finite()
                     || !band.q.is_finite()
-                    || !(20.0..=(sample_rate * 0.49).min(20_000.0))
-                        .contains(&band.frequency_hz)
+                    || !(20.0..=(sample_rate * 0.49).min(20_000.0)).contains(&band.frequency_hz)
                     || band.gain_db.abs() > 12.0
                     || !(0.3..=10.0).contains(&band.q)
                 {
@@ -447,10 +440,10 @@ impl DspProcessor {
         let preamp = 10.0_f64.powf(self.settings.preamp_db / 20.0);
         let crossfeed_alpha =
             1.0 - (-2.0 * PI * self.settings.crossfeed_cutoff_hz / self.sample_rate).exp();
-        let attack = 1.0
-            - (-1.0 / (self.settings.compressor_attack_ms * self.sample_rate / 1_000.0)).exp();
-        let release = 1.0
-            - (-1.0 / (self.settings.compressor_release_ms * self.sample_rate / 1_000.0)).exp();
+        let attack =
+            1.0 - (-1.0 / (self.settings.compressor_attack_ms * self.sample_rate / 1_000.0)).exp();
+        let release =
+            1.0 - (-1.0 / (self.settings.compressor_release_ms * self.sample_rate / 1_000.0)).exp();
 
         for frame in samples.chunks_exact_mut(self.channels) {
             for (channel, sample) in frame.iter_mut().enumerate() {
@@ -509,8 +502,8 @@ impl DspProcessor {
                 for sample in frame.iter_mut() {
                     let magnitude = sample.abs();
                     if magnitude > 0.85 {
-                        *sample = sample.signum()
-                            * (0.85 + 0.15 * ((magnitude - 0.85) / 0.15).tanh());
+                        *sample =
+                            sample.signum() * (0.85 + 0.15 * ((magnitude - 0.85) / 0.15).tanh());
                     }
                 }
             }
@@ -526,9 +519,10 @@ mod tests {
     #[test]
     fn custom_dynamics_settings_are_validated_and_applied() {
         let settings = DspSettings::custom(
-            [0.0; 10], 0.0, 1.0, 2.0, -1.0, true,
-            -18.0, 4.0, 6.0, 5.0, 150.0, true,
-        ).unwrap().unwrap();
+            [0.0; 10], 0.0, 1.0, 2.0, -1.0, true, -18.0, 4.0, 6.0, 5.0, 150.0, true,
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(settings.bass_db, 2.0);
         assert_eq!(settings.treble_db, -1.0);
         assert!(settings.compressor_enabled);
@@ -545,15 +539,13 @@ mod tests {
     fn custom_dynamics_reject_headroom_over_budget_and_bad_ranges() {
         assert!(matches!(
             DspSettings::custom(
-                [2.0; 10], 0.0, 1.0, 12.0, 12.0, false,
-                -12.0, 3.0, 6.0, 8.0, 120.0, false,
+                [2.0; 10], 0.0, 1.0, 12.0, 12.0, false, -12.0, 3.0, 6.0, 8.0, 120.0, false,
             ),
             Err(DspError::InvalidSettings)
         ));
         assert!(matches!(
             DspSettings::custom(
-                [0.0; 10], 0.0, 1.0, 0.0, 0.0, true,
-                -12.0, 21.0, 6.0, 8.0, 120.0, false,
+                [0.0; 10], 0.0, 1.0, 0.0, 0.0, true, -12.0, 21.0, 6.0, 8.0, 120.0, false,
             ),
             Err(DspError::InvalidSettings)
         ));
@@ -585,10 +577,7 @@ mod tests {
     #[test]
     fn rejects_non_frame_aligned_and_invalid_settings() {
         let mut processor = DspProcessor::new(DspSettings::default(), 48_000, 2).unwrap();
-        assert_eq!(
-            processor.process(&mut [0.0]),
-            Err(DspError::InvalidFormat)
-        );
+        assert_eq!(processor.process(&mut [0.0]), Err(DspError::InvalidFormat));
 
         let settings = DspSettings {
             enabled: true,
@@ -620,7 +609,9 @@ mod tests {
         assert_eq!(settings.preamp_db, -5.0);
         assert_eq!(settings.bands[0].gain_db, 2.0);
         assert_eq!(settings.bands[9].gain_db, -2.5);
-        assert!(DspSettings::custom_eq([0.0; 10], 0.0, 1.0).unwrap().is_none());
+        assert!(DspSettings::custom_eq([0.0; 10], 0.0, 1.0)
+            .unwrap()
+            .is_none());
         assert!(matches!(
             DspSettings::custom_eq(
                 [13.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
@@ -654,7 +645,9 @@ mod tests {
 
     #[test]
     fn custom_eq_validates_crossfeed_and_stereo_width() {
-        assert!(DspSettings::custom_eq([0.0; 10], 0.5, 1.2).unwrap().is_some());
+        assert!(DspSettings::custom_eq([0.0; 10], 0.5, 1.2)
+            .unwrap()
+            .is_some());
         assert!(matches!(
             DspSettings::custom_eq([0.0; 10], 1.1, 1.0),
             Err(DspError::InvalidSettings)

@@ -156,9 +156,8 @@ impl<'a> WavPcmSource<'a> {
                     data_range = Some(payload_start..payload_end);
                 }
                 b"id3 " | b"ID3 " if replay_gain_db.is_none() => {
-                    replay_gain_db = crate::replay_gain::replay_gain_from_id3(
-                        &file[payload_start..payload_end],
-                    );
+                    replay_gain_db =
+                        crate::replay_gain::replay_gain_from_id3(&file[payload_start..payload_end]);
                 }
                 _ => {}
             }

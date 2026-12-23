@@ -67,14 +67,13 @@ fn replay_gain_from_tag(tag: &Tag) -> Option<(bool, f64)> {
     parse_replay_gain_db(value).map(|gain| (is_track, gain))
 }
 
-fn replay_gain_from_revision(
-    revision: &symphonia::core::meta::MetadataRevision,
-) -> Option<f64> {
-    let tags = revision
-        .media
-        .tags
-        .iter()
-        .chain(revision.per_track.iter().flat_map(|track| track.metadata.tags.iter()));
+fn replay_gain_from_revision(revision: &symphonia::core::meta::MetadataRevision) -> Option<f64> {
+    let tags = revision.media.tags.iter().chain(
+        revision
+            .per_track
+            .iter()
+            .flat_map(|track| track.metadata.tags.iter()),
+    );
     let mut album_gain = None;
     for tag in tags {
         if let Some((is_track, gain)) = replay_gain_from_tag(tag) {
@@ -542,13 +541,12 @@ mod replay_gain_tests {
 
     #[test]
     fn prefers_track_gain_to_album_gain() {
-        let mut revision = symphonia::core::meta::MetadataBuilder::new(
-            symphonia::core::meta::MetadataInfo {
+        let mut revision =
+            symphonia::core::meta::MetadataBuilder::new(symphonia::core::meta::MetadataInfo {
                 metadata: symphonia::core::meta::METADATA_ID_NULL,
                 short_name: "test",
                 long_name: "test",
-            },
-        );
+            });
         revision.add_tag(Tag::new_std(
             symphonia::core::meta::RawTag::new("REPLAYGAIN_ALBUM_GAIN", "-4.0 dB"),
             StandardTag::ReplayGainAlbumGain(std::sync::Arc::new("-4.0 dB".to_string())),
@@ -562,13 +560,12 @@ mod replay_gain_tests {
 
     #[test]
     fn falls_back_to_album_gain_when_track_gain_is_missing() {
-        let mut revision = symphonia::core::meta::MetadataBuilder::new(
-            symphonia::core::meta::MetadataInfo {
+        let mut revision =
+            symphonia::core::meta::MetadataBuilder::new(symphonia::core::meta::MetadataInfo {
                 metadata: symphonia::core::meta::METADATA_ID_NULL,
                 short_name: "test",
                 long_name: "test",
-            },
-        );
+            });
         revision.add_tag(Tag::new_std(
             symphonia::core::meta::RawTag::new("REPLAYGAIN_ALBUM_GAIN", "-4.0 dB"),
             StandardTag::ReplayGainAlbumGain(std::sync::Arc::new("-4.0 dB".to_string())),

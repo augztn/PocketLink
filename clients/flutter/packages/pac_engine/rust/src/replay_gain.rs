@@ -54,7 +54,9 @@ pub fn replay_gain_from_id3(data: &[u8]) -> Option<f64> {
         };
         let frame_start = cursor + 10;
         let frame_end = frame_start.checked_add(frame_size)?;
-        if frame_end > tag_end { break; }
+        if frame_end > tag_end {
+            break;
+        }
         let frame_flags = u16::from_be_bytes([header[8], header[9]]);
         if &header[..4] == b"TXXX" && frame_flags == 0 && frame_size > 1 {
             if let Some((description, value)) = decode_txxx(&data[frame_start..frame_end]) {
@@ -91,7 +93,10 @@ fn decode_txxx(frame: &[u8]) -> Option<(String, String)> {
     let encoding = *frame.first()?;
     let body = &frame[1..];
     let text = match encoding {
-        0 => body.iter().map(|byte| char::from(*byte)).collect::<String>(),
+        0 => body
+            .iter()
+            .map(|byte| char::from(*byte))
+            .collect::<String>(),
         3 => String::from_utf8_lossy(body).into_owned(),
         1 | 2 => {
             let little_endian = if encoding == 1 {

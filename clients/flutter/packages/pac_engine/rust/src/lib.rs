@@ -9,7 +9,7 @@
 pub mod aiff;
 pub mod ape_source;
 pub mod decoder;
-pub mod dsp;
+
 pub mod dop;
 pub mod dop_source;
 pub mod dsd_container;
