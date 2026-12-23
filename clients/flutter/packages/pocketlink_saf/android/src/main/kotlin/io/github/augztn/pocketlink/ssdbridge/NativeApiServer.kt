@@ -1109,6 +1109,15 @@ internal class NativeApiServer(
                 return json(job).apply { addHeader("Cache-Control", "no-store") }
             }
             if (session.uri.startsWith("/api/hosting/")) {
+                if (session.method == Method.POST &&
+                    session.uri.startsWith("/api/hosting/apps/") &&
+                    session.uri.endsWith("/deployments")
+                ) {
+                    return withUploadAdmission {
+                        hostingApiRoutes.serve(session)
+                            ?: jsonError(Response.Status.NOT_FOUND, "Hosting deployment route not found")
+                    }
+                }
                 hostingApiRoutes.serve(session)?.let { return it }
             }
             serverDownloadRoutes.serve(session)?.let { return it }
