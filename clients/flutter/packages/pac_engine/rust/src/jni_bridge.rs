@@ -668,7 +668,13 @@ impl DecoderHandle {
             .seek_frame(frame)
             .map_err(|error| error.to_string())?;
         let settings = DspSettings::preset(self.dsp_preset)
-            .filter(|settings| settings.enabled);
+            .filter(|settings| settings.enabled)
+            .map(|mut settings| {
+                for band in &mut settings.bands {
+                    band.frequency_hz = band.frequency_hz.min((self.source.format().sample_rate_hz as f64 * 0.45).max(20.0));
+                }
+                settings
+            });
         self.pipeline = PcmProcessingPipeline::new_with_dsp(
             self.plan.clone(), 4_096, PcmDither::None, 0x5041_4301, settings
         ).map_err(|error| error.to_string())?;
