@@ -708,6 +708,41 @@ mod tests {
     }
 
     #[test]
+    fn extracts_track_replay_gain_from_id3_chunk() {
+        let mut frame_payload = vec![3];
+        frame_payload.extend_from_slice(b"REPLAYGAIN_TRACK_GAIN");
+        frame_payload.push(0);
+        frame_payload.extend_from_slice(b"-4.5 dB");
+        let size = frame_payload.len();
+        let mut id3 = b"ID3".to_vec();
+        id3.extend_from_slice(&[4, 0, 0]);
+        id3.extend_from_slice(&[
+            ((size >> 21) & 0x7f) as u8,
+            ((size >> 14) & 0x7f) as u8,
+            ((size >> 7) & 0x7f) as u8,
+            (size & 0x7f) as u8,
+        ]);
+        id3.extend_from_slice(b"TXXX");
+        id3.extend_from_slice(&[
+            ((size >> 21) & 0x7f) as u8,
+            ((size >> 14) & 0x7f) as u8,
+            ((size >> 7) & 0x7f) as u8,
+            (size & 0x7f) as u8,
+            0,
+            0,
+        ]);
+        id3.extend_from_slice(&frame_payload);
+
+        let file = wave(&[
+            chunk(b"fmt ", &pcm_fmt(1, 44_100, 16)),
+            chunk(b"id3 ", &id3),
+            chunk(b"data", &[0, 0]),
+        ]);
+        let reader = WavPcmSource::parse(&file).unwrap().into_reader();
+        assert_eq!(reader.replay_gain_db(), Some(-4.5));
+    }
+
+    #[test]
     fn parses_classic_24_bit_stereo_and_borrows_data() {
         let fmt = chunk(b"fmt ", &pcm_fmt(2, 96_000, 24));
         let samples = vec![0x5a; 6 * 100];
