@@ -197,8 +197,9 @@ internal class PacPlaybackSession(
     }
 
     fun setDspEqBands(gainsDb: List<Double>) = synchronized(lifecycleLock) {
-        require(gainsDb.size == 10 && gainsDb.all { it.isFinite() && it in -12.0..12.0 }) {
-            "PAC EQ requires 10 finite band gains between -12 and +12 dB."
+        require(gainsDb.size == 10 && gainsDb.all { it.isFinite() && it in -12.0..12.0 } &&
+            gainsDb.filter { it > 0.0 }.sum() <= 18.0) {
+            "PAC EQ requires 10 finite band gains between -12 and +12 dB and no more than 18 dB total positive boost."
         }
         check(state == State.PLAYING || state == State.PAUSED) {
             "PAC EQ can only change during an active playback session."
