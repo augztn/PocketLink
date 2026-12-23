@@ -20,6 +20,15 @@ PAC is the native decoding and output path for eligible local audio queues on An
 
 Codec support means the source implementation exists; it does not imply every codec profile, channel layout, sample depth or damaged-file variant has been validated. The Android DSD PCM bridge currently accepts mono and stereo; multichannel WavPack integer PCM is supported for 5.1 and 7.1 output. CI downloads the CC0 synthetic DST feature corpus, extracts stereo and six-channel compressed DSDIFF tracks, and creates independent uncompressed DSDIFF references with the GPL-2.0-or-later pysacd utility in a temporary test-only virtual environment. PAC decodes every DST frame and compares the resulting PCM sample-for-sample with the independent DSD reference; embedded DSTC CRCs are also checked wherever the extracted track contains them. The GPL utility is not a Cargo dependency, is not linked or packaged, and is not used at runtime. These are synthetic conformance signals, not recordings from a commercial disc.
 
+### Native DSP processing
+
+- A bounded Rust DSP stage is available in the PAC PCM pipeline. It is opt-in and runs after source decoding and any resampling, before final PCM encoding.
+- The processing core includes 10 parametric biquad bands, low/high shelves, preamp, stereo crossfeed, mid/side width, a soft-knee compressor and an optional peak-control stage. Filter state is retained across bounded PCM blocks; processing reuses preallocated state and does not allocate in the sample loop.
+- Android can change the active PAC session between Off, Bass, Vocal and Warm profiles through the JNI control path. The selected profile is persisted by Flutter and restored on the next eligible PCM session.
+- DSP defaults to Off. Off retains the existing byte-exact RAW path when no format transform is required. Enabling DSP uses a processed PCM plan and necessarily changes sample values; it must not be described as bit-perfect.
+- DoP carrier sessions reject non-Off DSP settings. DoP is not decoded into ordinary PCM for this control and its carrier bytes are not modified.
+- The current Audio Lab exposes the four built-in profiles. Per-band user editing, user presets, ReplayGain, BS2B preset selection and detailed compressor/limiter controls are not yet exposed. The limiter and compressor require additional objective audio-quality validation before they should be treated as mastering-grade processors.
+
 ### Android/JNI playback
 
 - JNI opens local paths and seekable SAF file descriptors. Native code owns file I/O and decoding.
