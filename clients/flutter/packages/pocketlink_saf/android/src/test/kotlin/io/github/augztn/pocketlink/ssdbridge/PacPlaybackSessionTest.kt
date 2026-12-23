@@ -100,6 +100,12 @@ class PacPlaybackSessionTest {
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message.orEmpty().contains("supported ranges"))
         }
+        try {
+            session.setDspSettings(settings.toMutableList().also { it[14] = 0.5 })
+            throw AssertionError("Expected non-boolean compressor flag to be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("supported ranges"))
+        }
         session.close()
     }
 
