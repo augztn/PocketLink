@@ -173,6 +173,7 @@ internal class HostingRegistry(context: Context) :
         val current = get(id) ?: return false
         require(current.state in setOf(
             HostingAppState.DRAFT,
+            HostingAppState.DEPLOYED,
             HostingAppState.STOPPED,
             HostingAppState.FAILED,
             HostingAppState.DELETED
