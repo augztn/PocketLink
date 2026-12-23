@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import android.os.BatteryManager
+import android.os.PowerManager
 
 class SystemTelemetryTest {
     @Test
@@ -24,6 +25,16 @@ class SystemTelemetryTest {
         assertNull(calculateCpuUsagePercent(100, 70, 90, 65))
         assertNull(calculateCpuUsagePercent(100, 70, 110, 125))
     }
+    @Test
+    fun mapsAndroidThermalStatusWithoutGuessingUnknownValues() {
+        assertEquals("none", thermalStatusLabel(PowerManager.THERMAL_STATUS_NONE))
+        assertEquals("moderate", thermalStatusLabel(PowerManager.THERMAL_STATUS_MODERATE))
+        assertEquals("critical", thermalStatusLabel(PowerManager.THERMAL_STATUS_CRITICAL))
+        assertEquals("shutdown", thermalStatusLabel(PowerManager.THERMAL_STATUS_SHUTDOWN))
+        assertEquals("unknown", thermalStatusLabel(null))
+        assertEquals("unknown", thermalStatusLabel(99))
+    }
+
     @Test
     fun parsesBatteryHealthTemperatureAndVoltage() {
         val battery = parseBatteryTelemetry(
