@@ -152,5 +152,6 @@ private class PacNativeBridge {
     external fun nativeHasKnownDuration(handle: Long): Boolean
     external fun nativeRead(handle: Long, buffer: ByteBuffer, maxBytes: Int): Int
     external fun nativeSeek(handle: Long, frame: Long): Boolean
+    external fun nativeSetDspPreset(handle: Long, preset: Int): Boolean
     external fun nativeClose(handle: Long)
 }
