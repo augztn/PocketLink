@@ -137,9 +137,13 @@ internal class HostingReleaseStore(context: Context) :
                 "SELECT release_id FROM active_releases WHERE app_id=?",
                 arrayOf(appId)
             ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-            val retained = records.take(maxRetained).mapTo(mutableSetOf()) { it.id }
-            if (activeId != null) retained.add(activeId)
-            val removed = records.filterNot { it.id in retained }
+            val retained = records.take(maxRetained).mapTo(mutableListOf()) { it.id }
+            if (activeId != null && activeId !in retained && records.any { it.id == activeId }) {
+                if (retained.isNotEmpty()) retained.removeAt(retained.lastIndex)
+                retained.add(activeId)
+            }
+            val retainedIds = retained.toSet()
+            val removed = records.filterNot { it.id in retainedIds }
             removed.forEach { record ->
                 db.delete("releases", "app_id=? AND id=?", arrayOf(appId, record.id))
             }
