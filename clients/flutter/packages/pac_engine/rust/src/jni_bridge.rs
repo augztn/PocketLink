@@ -562,12 +562,25 @@ impl DecoderHandle {
         gains_db: [f64; 10],
         crossfeed_mix: f64,
         stereo_width: f64,
+        bass_db: f64,
+        treble_db: f64,
+        compressor_enabled: bool,
+        compressor_threshold_db: f64,
+        compressor_ratio: f64,
+        compressor_knee_db: f64,
+        compressor_attack_ms: f64,
+        compressor_release_ms: f64,
+        limiter_enabled: bool,
     ) -> Result<(), String> {
         if self.is_dop {
             return Err("DSP is unavailable for DoP carrier playback.".into());
         }
-        let settings = DspSettings::custom_eq(gains_db, crossfeed_mix, stereo_width)
-            .map_err(|error| error.to_string())?;
+        let settings = DspSettings::custom(
+            gains_db, crossfeed_mix, stereo_width, bass_db, treble_db,
+            compressor_enabled, compressor_threshold_db, compressor_ratio,
+            compressor_knee_db, compressor_attack_ms, compressor_release_ms,
+            limiter_enabled,
+        ).map_err(|error| error.to_string())?;
         self.apply_dsp_settings(settings)
     }
 
@@ -1188,9 +1201,9 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             .collect::<Result<Vec<_>, _>>()
             .map_err(|_| "PAC EQ settings contain an invalid number.".to_string());
         let values = match values {
-            Ok(values) if values.len() == 12 => values,
+            Ok(values) if values.len() == 21 => values,
             Ok(_) => {
-                throw(env, "PAC DSP requires 12 numeric settings.");
+                throw(env, "PAC DSP requires 21 numeric settings.");
                 return Ok(false);
             }
             Err(error) => {
@@ -1207,8 +1220,26 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
         };
         let crossfeed_mix = values[10];
         let stereo_width = values[11];
+        let bass_db = values[12];
+        let treble_db = values[13];
+        let compressor_enabled = values[14] == 1.0;
+        let compressor_threshold_db = values[15];
+        let compressor_ratio = values[16];
+        let compressor_knee_db = values[17];
+        let compressor_attack_ms = values[18];
+        let compressor_release_ms = values[19];
+        let limiter_enabled = values[20] == 1.0;
+        if !matches!(values[14], 0.0 | 1.0) || !matches!(values[20], 0.0 | 1.0) {
+            throw(env, "PAC compressor and limiter flags must be 0 or 1.");
+            return Ok(false);
+        }
         Ok(with_decoder(env, handle, |decoder| {
-            decoder.set_dsp_settings(gains, crossfeed_mix, stereo_width)?;
+            decoder.set_dsp_settings(
+                gains, crossfeed_mix, stereo_width, bass_db, treble_db,
+                compressor_enabled, compressor_threshold_db, compressor_ratio,
+                compressor_knee_db, compressor_attack_ms, compressor_release_ms,
+                limiter_enabled,
+            )?;
             Ok(true)
         })
         .unwrap_or(false) as jboolean)
