@@ -886,6 +886,16 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     }
   }
 
+  Future<void> _resetDsp() async {
+    await _applyDspEqBands(
+      List<double>.filled(10, 0.0),
+      crossfeedMix: 0.0,
+      stereoWidth: 1.0,
+    );
+    if (!mounted) return;
+    await _applyDspPreset(0);
+  }
+
   Future<void> _applyDspEqBands(
     List<double> gainsDb, {
     double? crossfeedMix,
@@ -972,7 +982,10 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
               value: preset,
               onChanged: _changingDsp ? null : _applyDspPreset,
               items: [
-                for (final item in [...presets, (4, 'Custom EQ', 'Custom 10-band equalizer')])
+                for (final item in [
+                  ...presets,
+                  (4, 'Custom EQ', 'Custom 10-band equalizer'),
+                ])
                   DropdownMenuItem<int>(
                     value: item.$1,
                     child: Text(item.$2),
@@ -1004,11 +1017,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
                 TextButton.icon(
                   onPressed: _changingDsp
                       ? null
-                      : () => _applyDspEqBands(
-                          List<double>.filled(10, 0.0),
-                          crossfeedMix: 0.0,
-                          stereoWidth: 1.0,
-                        ),
+                      : _resetDsp,
                   icon: const Icon(Icons.restart_alt_rounded, size: 18),
                   label: const Text('Reset'),
                 ),
@@ -1023,7 +1032,10 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
                   SizedBox(
                     width: 54,
                     child: Text(
-                      const ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'][index],
+                      const [
+                        '31', '62', '125', '250', '500',
+                        '1k', '2k', '4k', '8k', '16k',
+                      ][index],
                       style: Theme.of(context).textTheme.labelMedium,
                     ),
                   ),
