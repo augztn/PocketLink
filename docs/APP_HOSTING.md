@@ -344,6 +344,7 @@ Implemented foundation on `testing-ground`:
 - Authenticated list/create/detail/delete API for application records.
 - Authenticated multipart ZIP deployment for static applications, immutable release extraction, SQLite release history and active-release selection.
 - Authenticated static asset serving under `/api/hosting/apps/{id}/site/{path}` with canonical-path containment, MIME mapping, `nosniff`, private no-store caching and HEAD support.
+- Retained release history with active-release indicators and authenticated rollback to a previously installed release.
 - App deletion removes its release metadata and app-private release files.
 - Capability-manifest entry that explicitly limits the advertised feature to registry operations.
 - Flutter Application Hosting screen for creating, listing and deleting draft records.
