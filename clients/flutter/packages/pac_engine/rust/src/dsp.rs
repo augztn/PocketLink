@@ -34,6 +34,32 @@ pub struct DspSettings {
     pub compressor_release_ms: f64,
     pub limiter_enabled: bool,
 }
+impl DspSettings {
+    /// Small, conservative built-in profiles. 0 means bypass; 1–3 are
+    /// deliberately subtle starting points, not claims of room correction.
+    pub fn preset(id: u8) -> Option<Self> {
+        let mut settings = Self::default();
+        if id == 0 { return Some(settings); }
+        settings.enabled = true;
+        let gains: [f64; 10] = match id {
+            1 => [2.0, 1.5, 1.0, 0.5, 0.0, 0.0, 0.0, 0.5, 1.0, 1.5],
+            2 => [0.0, -0.5, -0.5, 0.0, 0.5, 1.0, 1.0, 0.5, 0.0, -0.5],
+            3 => [-1.0, -0.5, 0.0, 0.5, 1.0, 1.0, 0.5, 0.0, -0.5, -1.0],
+            _ => return None,
+        };
+        let frequencies = [31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0, 16_000.0];
+        for index in 0..10 {
+            settings.bands[index] = EqBand {
+                frequency_hz: frequencies[index],
+                gain_db: gains[index],
+                q: 1.0,
+                kind: FilterKind::Peaking,
+            };
+        }
+        Some(settings)
+    }
+}
+
 impl Default for DspSettings {
     fn default() -> Self {
         Self { enabled: false, bands: [EqBand::FLAT; 10], preamp_db: 0.0, bass_db: 0.0,
