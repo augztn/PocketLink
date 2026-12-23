@@ -205,6 +205,28 @@ The process manager must:
 
 A resource limit that Android cannot enforce must be labelled advisory, not presented as hard isolation.
 
+## 8A. Workspace console, terminal and SSH
+
+The Android Host currently provides a restricted per-application workspace console at:
+
+`POST /api/hosting/apps/{id}/terminal`
+
+Supported operations are `help`, `pwd`, `ls`, `cat`, and `mkdir`. They are implemented as bounded filesystem operations rooted at `filesDir/hosting/{appId}/workspace`; they do not invoke a shell or execute uploaded application code. Paths are relative, canonicalized, and checked against traversal and symlink escape. Text reads are capped at 32 KiB and directory listings at 200 entries. This is a workspace console, **not a general-purpose terminal** and not a build runner.
+
+A full interactive terminal requires a platform process adapter with argument-vector execution, explicit command policy, per-app identity, process-tree cleanup, bounded output, timeouts, and enforceable resource controls. Android must not advertise Linux/container isolation or unrestricted shell access.
+
+SSH/SFTP is not yet implemented. Do not reserve or expose an SSH port until a real SSH server backend is integrated and tested. Acceptance requirements:
+
+- SSH listener is separate from HTTP 8000 and WebDAV 8081, disabled by default.
+- Public-key authentication only; private keys never leave the client and key material is stored encrypted at rest.
+- Key add/list/revoke operations, per-app or per-host authorization scopes, and auditable authentication events.
+- SFTP is rooted in an explicitly selected app workspace; no host filesystem traversal or symlink escape.
+- Connection and idle-session limits, clean shutdown, process/session tracking, and bounded transfer concurrency.
+- Optional Tailscale-only binding/policy; no Cloudflare Quick Tunnel exposure.
+- Linux backend first, after a Linux host service and process isolation exist. Android SSH server support is a separate feasibility and lifecycle gate.
+
+Do not label SSH/SFTP as available in UI, capability manifests, or docs until these acceptance tests pass on the target platform.
+
 ## 9. Application gateway, domains and HTTPS
 
 The gateway is separate from the management API listener and routes only to registered application ports bound to loopback. It must not proxy arbitrary user-supplied destinations.
