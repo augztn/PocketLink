@@ -48,7 +48,7 @@ internal class NativeFileResponseOperations(
         }
         val response: NanoHTTPD.Response
         if (range.isNullOrBlank()) {
-            response = NanoHTTPD.newFixedLengthResponse(
+            response = DisconnectSafeResponse.fixedLength(
                 NanoHTTPD.Response.Status.OK,
                 mime,
                 BufferedInputStream(FileInputStream(file), STREAM_BUFFER_SIZE),
@@ -66,7 +66,7 @@ internal class NativeFileResponseOperations(
                 input.close()
                 return error(NanoHTTPD.Response.Status.RANGE_NOT_SATISFIABLE, "Could not seek to byte range")
             }
-            response = NanoHTTPD.newFixedLengthResponse(
+            response = DisconnectSafeResponse.fixedLength(
                 NanoHTTPD.Response.Status.PARTIAL_CONTENT,
                 mime,
                 BufferedInputStream(input, STREAM_BUFFER_SIZE),
@@ -131,9 +131,9 @@ internal class NativeFileResponseOperations(
                 ?: return notFound("Cannot open file")
             val buffered = BufferedInputStream(input, STREAM_BUFFER_SIZE)
             if (length > 0L) {
-                NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, mime, buffered, length)
+                DisconnectSafeResponse.fixedLength(NanoHTTPD.Response.Status.OK, mime, buffered, length)
             } else {
-                NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, mime, buffered)
+                DisconnectSafeResponse.chunked(NanoHTTPD.Response.Status.OK, mime, buffered)
             }
         } else {
             if (length <= 0L) {
@@ -151,7 +151,7 @@ internal class NativeFileResponseOperations(
                     NanoHTTPD.Response.Status.RANGE_NOT_SATISFIABLE,
                     "Could not seek to byte range"
                 )
-            NanoHTTPD.newFixedLengthResponse(
+            DisconnectSafeResponse.fixedLength(
                 NanoHTTPD.Response.Status.PARTIAL_CONTENT,
                 mime,
                 input,
