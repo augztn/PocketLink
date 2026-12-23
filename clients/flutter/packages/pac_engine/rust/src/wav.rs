@@ -716,11 +716,12 @@ mod tests {
         let size = frame_payload.len();
         let mut id3 = b"ID3".to_vec();
         id3.extend_from_slice(&[4, 0, 0]);
+        let tag_size = size + 10;
         id3.extend_from_slice(&[
-            ((size >> 21) & 0x7f) as u8,
-            ((size >> 14) & 0x7f) as u8,
-            ((size >> 7) & 0x7f) as u8,
-            (size & 0x7f) as u8,
+            ((tag_size >> 21) & 0x7f) as u8,
+            ((tag_size >> 14) & 0x7f) as u8,
+            ((tag_size >> 7) & 0x7f) as u8,
+            (tag_size & 0x7f) as u8,
         ]);
         id3.extend_from_slice(b"TXXX");
         id3.extend_from_slice(&[
