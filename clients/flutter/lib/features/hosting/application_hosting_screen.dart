@@ -50,7 +50,8 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
     setState(() => _creating = true);
     try {
       await widget.api.createHostedApplication(name: draft.name, slug: draft.slug,
-        runtime: draft.runtime, sourceType: draft.sourceType, sourceLabel: draft.label);
+        runtime: draft.runtime, sourceType: draft.sourceType, sourceLabel: draft.label,
+        workloadType: draft.workloadType);
       await _refresh();
       if (mounted) _toast('Application draft created.');
     } on DioException catch (e) {
@@ -197,7 +198,7 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
             decoration: BoxDecoration(color: colors.surfaceContainerLow,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: colors.outlineVariant)),
-            child: const Text('Static ZIP hosting is available now. Create a Static site with ZIP archive as its source, upload a ZIP containing a root index.html, Deployment history and rollback are available through the authenticated hosting API. Node.js, Python, Go, PHP, Git builds, custom domains and public hosting are not available yet.'),
+            child: const Text('Static ZIP website hosting is available now. Telegram bot projects can be registered as drafts, but bot execution, polling, webhooks and process supervision are not available yet. Node.js, Python, Go, PHP execution, Git builds, custom domains and public hosting are not available yet.'),
           ),
           const SizedBox(height: 16),
           if (_loading && _apps.isEmpty)
@@ -258,8 +259,8 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
 }
 
 class _HostingDraft {
-  const _HostingDraft(this.name, this.slug, this.runtime, this.sourceType, this.label);
-  final String name, slug, runtime, sourceType;
+  const _HostingDraft(this.name, this.slug, this.runtime, this.sourceType, this.label, this.workloadType);
+  final String name, slug, runtime, sourceType, workloadType;
   final String? label;
 }
 
@@ -273,7 +274,7 @@ class _CreateHostingDraftDialogState extends State<_CreateHostingDraftDialog> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController(), _slug = TextEditingController(), _label = TextEditingController();
   bool _slugEdited = false;
-  String _runtime = 'static', _source = 'local';
+  String _runtime = 'static', _source = 'local', _workloadType = 'web';
   @override
   void dispose() { _name.dispose(); _slug.dispose(); _label.dispose(); super.dispose(); }
 
@@ -300,6 +301,13 @@ class _CreateHostingDraftDialogState extends State<_CreateHostingDraftDialog> {
               return 'This slug is reserved.';
             return null;
           }),
+        const SizedBox(height: 12),
+        DropdownButtonFormField<String>(value: _workloadType,
+          decoration: const InputDecoration(labelText: 'Application type'),
+          items: const [
+            DropdownMenuItem(value: 'web', child: Text('Website / Web application')),
+            DropdownMenuItem(value: 'telegram_bot', child: Text('Telegram bot (runtime planned)')),
+          ], onChanged: (v) => setState(() => _workloadType = v ?? 'web')),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(value: _runtime,
           decoration: const InputDecoration(labelText: 'Intended runtime'),
@@ -329,7 +337,8 @@ class _CreateHostingDraftDialogState extends State<_CreateHostingDraftDialog> {
       FilledButton(onPressed: () {
         if (!_form.currentState!.validate()) return;
         Navigator.pop(context, _HostingDraft(_name.text.trim(), _slug.text.trim(),
-          _runtime, _source, _label.text.trim().isEmpty ? null : _label.text.trim()));
+          _runtime, _source, _label.text.trim().isEmpty ? null : _label.text.trim(),
+          _workloadType));
       }, child: const Text('Create draft')),
     ],
   );
