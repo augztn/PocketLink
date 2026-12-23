@@ -268,6 +268,17 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 result.success(true)
             }
             "pacStart" -> handlePacStart(call, result)
+            "pacSetDspPreset" -> {
+                val preset = call.argument<Number>("preset")?.toInt()
+                if (preset == null || preset !in 0..3) {
+                    result.error("INVALID_PAC_DSP_PRESET", "PAC DSP preset must be between 0 and 3.", null)
+                    return
+                }
+                dispatchPacCommand(result, "PAC_DSP_FAILED", "PAC could not apply DSP settings.") {
+                    checkNotNull(pacSession) { "PAC playback is not active." }.setDspPreset(preset)
+                    true
+                }
+            }
             "pacPause" -> dispatchPacCommand(result, "PAC_PAUSE_FAILED", "PAC could not pause.") {
                 pacSession?.pause()
                 true
