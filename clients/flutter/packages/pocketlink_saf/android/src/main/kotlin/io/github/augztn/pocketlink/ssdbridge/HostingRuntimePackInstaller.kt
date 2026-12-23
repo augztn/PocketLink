@@ -10,11 +10,14 @@ import java.util.UUID
 import java.util.zip.ZipFile
 
 /**
- * Installs a checksum-pinned runtime archive into app-private storage.
+ * Stages a checksum-pinned runtime archive in app-private storage.
  *
+ * Android 10+ blocks direct exec() of files in an app's writable home directory
+ * for apps targeting API 29+. This staging directory is therefore not an
+ * executable runtime location. A platform-specific launcher must package native
+ * code in the APK or use an embedded runtime before a pack can become available.
  * The pack specification must come from PocketLink's trusted, versioned catalog.
- * This installer does not execute archive contents; callers must perform a
- * runtime-specific version probe before marking a pack available.
+ * This installer never executes archive contents or marks a runtime available.
  */
 internal class HostingRuntimePackInstaller(private val runtimeRoot: File) {
     data class PackSpec(
@@ -136,9 +139,8 @@ internal class HostingRuntimePackInstaller(private val runtimeRoot: File) {
             require(executable.path.startsWith(staging.path + File.separator) && executable.isFile) {
                 "Runtime archive does not contain its declared entrypoint"
             }
-            require(executable.setExecutable(true, true) && executable.canExecute()) {
-                "Runtime entrypoint could not be marked executable"
-            }
+            // Do not chmod an app-private staged file and imply it is runnable.
+            // Android's target-SDK W^X policy blocks direct exec() from this location.
             java.nio.file.Files.move(
                 staging.toPath(),
                 destination.toPath(),
