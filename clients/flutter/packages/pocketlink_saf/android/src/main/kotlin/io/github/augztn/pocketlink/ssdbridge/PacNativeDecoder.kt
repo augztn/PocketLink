@@ -88,13 +88,19 @@ internal class PacNativeDecoder private constructor(
     }
 
     @Synchronized
-    override fun setDspEqBands(gainsDb: List<Double>) {
+    override fun setDspSettings(
+        gainsDb: List<Double>,
+        crossfeedMix: Double,
+        stereoWidth: Double,
+    ) {
         require(gainsDb.size == 10 && gainsDb.all { it.isFinite() && it in -12.0..12.0 } &&
-            gainsDb.filter { it > 0.0 }.sum() <= 18.0) {
+            gainsDb.filter { it > 0.0 }.sum() <= 18.0 &&
+            crossfeedMix.isFinite() && crossfeedMix in 0.0..1.0 &&
+            stereoWidth.isFinite() && stereoWidth in 0.0..1.6) {
             "PAC EQ requires 10 finite band gains between -12 and +12 dB and no more than 18 dB total positive boost."
         }
-        val encoded = gainsDb.joinToString(",") { it.toString() }
-        check(bridge.nativeSetDspEqBands(requireOpenHandle(), encoded)) {
+        val encoded = (gainsDb + crossfeedMix + stereoWidth).joinToString(",") { it.toString() }
+        check(bridge.nativeSetDspSettings(requireOpenHandle(), encoded)) {
             "PAC could not apply the custom EQ settings."
         }
     }
@@ -173,6 +179,6 @@ private class PacNativeBridge {
     external fun nativeRead(handle: Long, buffer: ByteBuffer, maxBytes: Int): Int
     external fun nativeSeek(handle: Long, frame: Long): Boolean
     external fun nativeSetDspPreset(handle: Long, preset: Int): Boolean
-    external fun nativeSetDspEqBands(handle: Long, gainsDb: String): Boolean
+    external fun nativeSetDspSettings(handle: Long, settings: String): Boolean
     external fun nativeClose(handle: Long)
 }
