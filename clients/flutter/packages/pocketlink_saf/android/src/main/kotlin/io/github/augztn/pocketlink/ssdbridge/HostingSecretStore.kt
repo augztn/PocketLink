@@ -76,7 +76,7 @@ internal class HostingSecretStore(context: Context) {
         cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(GCM_TAG_BITS, iv))
         cipher.updateAAD(appId.toByteArray(StandardCharsets.UTF_8))
         val plaintext = cipher.doFinal(ciphertext)
-        require(plaintext.size <= HostingValidation.MAX_ENVIRONMENT_TOTAL_BYTES) {
+        require(plaintext.size <= MAX_SERIALIZED_BYTES) {
             "Stored environment secrets exceed the size limit"
         }
         val json = JSONObject(String(plaintext, StandardCharsets.UTF_8))
@@ -95,7 +95,7 @@ internal class HostingSecretStore(context: Context) {
         val json = JSONObject()
         values.toSortedMap().forEach { (key, value) -> json.put(key, value) }
         val plaintext = json.toString().toByteArray(StandardCharsets.UTF_8)
-        require(plaintext.size <= HostingValidation.MAX_ENVIRONMENT_TOTAL_BYTES + 4096) {
+        require(plaintext.size <= MAX_SERIALIZED_BYTES) {
             "Environment configuration is too large"
         }
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -167,7 +167,9 @@ internal class HostingSecretStore(context: Context) {
         private const val GCM_IV_BYTES = 12
         private const val HEADER_BYTES = 4 + GCM_IV_BYTES
         private const val MIN_FILE_BYTES = (HEADER_BYTES + GCM_TAG_BYTES).toLong()
+        private const val MAX_SERIALIZED_BYTES =
+            HostingValidation.MAX_ENVIRONMENT_TOTAL_BYTES * 6 + 4096
         private const val MAX_FILE_BYTES =
-            (HostingValidation.MAX_ENVIRONMENT_TOTAL_BYTES + 8192).toLong()
+            (MAX_SERIALIZED_BYTES + HEADER_BYTES + GCM_TAG_BYTES).toLong()
     }
 }
