@@ -69,27 +69,51 @@ impl Default for DspSettings {
 }
 
 impl DspSettings {
-    /// Builds custom 10-band EQ and spatial settings with automatic headroom.
-    pub fn custom_eq(
+    /// Builds custom DSP settings with bounded EQ, spatial and dynamics controls.
+    #[allow(clippy::too_many_arguments)]
+    pub fn custom(
         gains_db: [f64; 10],
         crossfeed_mix: f64,
         stereo_width: f64,
+        bass_db: f64,
+        treble_db: f64,
+        compressor_enabled: bool,
+        compressor_threshold_db: f64,
+        compressor_ratio: f64,
+        compressor_knee_db: f64,
+        compressor_attack_ms: f64,
+        compressor_release_ms: f64,
+        limiter_enabled: bool,
     ) -> Result<Option<Self>, DspError> {
-        if gains_db
-            .iter()
-            .any(|gain| !gain.is_finite() || !(-12.0..=12.0).contains(gain))
-            || !crossfeed_mix.is_finite()
+        let values = [
+            crossfeed_mix,
+            stereo_width,
+            bass_db,
+            treble_db,
+            compressor_threshold_db,
+            compressor_ratio,
+            compressor_knee_db,
+            compressor_attack_ms,
+            compressor_release_ms,
+        ];
+        if gains_db.iter().any(|gain| !gain.is_finite() || !(-12.0..=12.0).contains(gain))
+            || values.iter().any(|value| !value.is_finite())
             || !(0.0..=1.0).contains(&crossfeed_mix)
-            || !stereo_width.is_finite()
             || !(0.0..=1.6).contains(&stereo_width)
+            || !(-12.0..=12.0).contains(&bass_db)
+            || !(-12.0..=12.0).contains(&treble_db)
+            || !(-60.0..=0.0).contains(&compressor_threshold_db)
+            || !(1.0..=20.0).contains(&compressor_ratio)
+            || !(0.0..=24.0).contains(&compressor_knee_db)
+            || !(1.0..=100.0).contains(&compressor_attack_ms)
+            || !(10.0..=1_000.0).contains(&compressor_release_ms)
         {
             return Err(DspError::InvalidSettings);
         }
         let spatial_gain = (1.0 + crossfeed_mix * 0.5) * stereo_width.max(1.0);
-        let required_headroom = gains_db
-            .iter()
-            .map(|gain| (*gain).max(0.0))
-            .sum::<f64>()
+        let required_headroom = gains_db.iter().map(|gain| gain.max(0.0)).sum::<f64>()
+            + bass_db.max(0.0)
+            + treble_db.max(0.0)
             + 20.0 * spatial_gain.log10();
         if required_headroom > 18.0 {
             return Err(DspError::InvalidSettings);
@@ -97,6 +121,10 @@ impl DspSettings {
         if gains_db.iter().all(|gain| gain.abs() < f64::EPSILON)
             && crossfeed_mix.abs() < f64::EPSILON
             && (stereo_width - 1.0).abs() < f64::EPSILON
+            && bass_db.abs() < f64::EPSILON
+            && treble_db.abs() < f64::EPSILON
+            && !compressor_enabled
+            && !limiter_enabled
         {
             return Ok(None);
         }
@@ -107,23 +135,37 @@ impl DspSettings {
         let mut settings = Self {
             enabled: true,
             preamp_db: -required_headroom,
+            bass_db,
+            treble_db,
             crossfeed_mix,
             stereo_width,
+            compressor_enabled,
+            compressor_threshold_db,
+            compressor_ratio,
+            compressor_knee_db,
+            compressor_attack_ms,
+            compressor_release_ms,
+            limiter_enabled,
             ..Self::default()
         };
-        for (band, (frequency_hz, gain_db)) in settings
-            .bands
-            .iter_mut()
+        for (band, (frequency_hz, gain_db)) in settings.bands.iter_mut()
             .zip(frequencies.into_iter().zip(gains_db))
         {
-            *band = EqBand {
-                frequency_hz,
-                gain_db,
-                q: 1.0,
-                kind: FilterKind::Peaking,
-            };
+            *band = EqBand { frequency_hz, gain_db, q: 1.0, kind: FilterKind::Peaking };
         }
         Ok(Some(settings))
+    }
+
+    /// Builds custom 10-band EQ and spatial settings with automatic headroom.
+    pub fn custom_eq(
+        gains_db: [f64; 10],
+        crossfeed_mix: f64,
+        stereo_width: f64,
+    ) -> Result<Option<Self>, DspError> {
+        Self::custom(
+            gains_db, crossfeed_mix, stereo_width, 0.0, 0.0, false,
+            -12.0, 3.0, 6.0, 8.0, 120.0, false,
+        )
     }
 
     /// Small, conservative built-in profiles. Zero means bypass.
