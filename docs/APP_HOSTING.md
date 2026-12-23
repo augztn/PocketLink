@@ -400,6 +400,7 @@ Implemented foundation on `testing-ground`:
 - App deletion removes its release metadata and app-private release files.
 - Capability-manifest entry that explicitly limits the advertised feature to registry operations.
 - Flutter Application Hosting screen for creating, listing and deleting draft records.
+- Authenticated per-application workspace console with bounded `help`, `pwd`, `ls`, `cat`, `head`, `tail`, `stat`, `mkdir`, `touch` and `write` operations. It is a file-management console, not a shell; it never executes uploaded code or starts processes.
 - Bounded ZIP archive installer that extracts an untrusted static site into an immutable release directory without executing it.
 - Checksum-pinned, ABI-specific runtime-pack staging primitive with bounded archive/expanded sizes, path-conflict and traversal rejection, and app-private staging. Staged entrypoints are deliberately not marked executable because Android blocks direct execution from writable app-home storage. It does not execute a pack or mark a runtime available.
 - Static release asset resolver with canonical-path containment, traversal/backslash rejection, readable-file checks, and MIME mappings for common web assets.
@@ -407,6 +408,14 @@ Implemented foundation on `testing-ground`:
 Not implemented yet: trusted runtime-pack catalog and download sources, runtime version probes, Go/Node.js/Python/PHP execution, build execution, process lifecycle, Git/local source acquisition, general-purpose reverse proxy, custom domains, HTTPS, environment secret storage, metrics, backups, workers, templates and Linux backend. ZIP static deployments are the only working deployment type. Static content is served only through the authenticated native API listener; it is not publicly exposed or independently domain-routed. The dashboard explicitly labels unavailable operations. A runtime identifier accepted on draft creation is metadata only and does not mean that runtime is installed or executable.
 
 The foundation has not been declared production-ready until native and Flutter CI checks pass. Keep the capability manifest truthful throughout delivery.
+
+### Workspace console and SSH/SFTP status
+
+The Android host exposes an authenticated workspace console at `POST /api/hosting/apps/{id}/terminal`. Each application receives an app-private workspace under `filesDir/hosting/{appId}/workspace`. The command set is deliberately allow-listed: `help`, `pwd`, `ls`, `cat`, `head`, `tail`, `stat`, `mkdir`, `touch` and `write`. Text reads and writes are limited to 32 KiB; `head` and `tail` display at most 20 lines; directory listings are limited to 200 entries. Paths are relative, canonicalized and checked against the application workspace. Symlinks resolving outside the workspace are rejected.
+
+The console does not invoke a shell, execute build scripts, run uploaded code, or provide process execution. Android capability reporting therefore returns `interactive_shell=false`, `process_execution=false`, `ssh=false` and `sftp=false`. The Flutter dashboard displays the host's reported reason when SSH is unavailable.
+
+SSH/SFTP is not implemented on Android or Linux yet. Do not enable an SSH daemon or advertise SFTP until the backend has a tested per-application OS identity or equivalent enforceable filesystem sandbox, public-key authentication, key revocation, bounded sessions, audit logging, shutdown handling and workspace-rooted SFTP. A chroot directory alone is not sufficient unless its ownership and privilege boundary are actually enforced. Any future Linux implementation must be independently validated; Android's embedded console is not a substitute for an SSH server.
 
 ### Static archive installer
 
