@@ -62,12 +62,11 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
 
 
   Future<void> _deploy(HostedApplication app) async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['zip'],
-      withData: false,
     );
-    final archivePath = result?.files.single.path;
+    final archivePath = result?.path;
     if (archivePath == null || archivePath.isEmpty || !mounted) return;
     setState(() => _deployingAppId = app.id);
     try {
