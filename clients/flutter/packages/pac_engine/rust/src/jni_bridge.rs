@@ -557,12 +557,18 @@ impl DecoderHandle {
         self.apply_dsp_settings(settings.enabled.then_some(settings))
     }
 
-    fn set_dsp_eq_bands(&mut self, gains_db: [f64; 10]) -> Result<(), String> {
+    fn set_dsp_settings(
+        &mut self,
+        gains_db: [f64; 10],
+        crossfeed_mix: f64,
+        stereo_width: f64,
+    ) -> Result<(), String> {
         if self.is_dop {
             return Err("DSP is unavailable for DoP carrier playback.".into());
         }
         let settings =
-            DspSettings::custom_eq(gains_db).map_err(|error| error.to_string())?;
+            DspSettings::custom_eq(gains_db, crossfeed_mix, stereo_width)
+                .map_err(|error| error.to_string())?;
         self.apply_dsp_settings(settings)
     }
 
@@ -1161,16 +1167,16 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 }
 
 #[no_mangle]
-pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeSetDspEqBands<
+pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeSetDspSettings<
     'local,
 >(
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
-    bands: JString<'local>,
+    settings: JString<'local>,
 ) -> jboolean {
     with_native_env(env, |env| {
-        let raw = match bands.try_to_string(env) {
+        let raw = match settings.try_to_string(env) {
             Ok(value) => value,
             Err(error) => {
                 throw(env, format!("PAC EQ settings could not be read: {error}"));
@@ -1182,17 +1188,28 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             .map(str::parse::<f64>)
             .collect::<Result<Vec<_>, _>>()
             .map_err(|_| "PAC EQ settings contain an invalid number.".to_string());
-        let gains: [f64; 10] = match values.and_then(|values| {
-            values.try_into().map_err(|_| "PAC EQ requires exactly 10 band gains.".to_string())
-        }) {
-            Ok(gains) => gains,
+        let values = match values {
+            Ok(values) if values.len() == 12 => values,
+            Ok(_) => {
+                throw(env, "PAC DSP requires 12 numeric settings.");
+                return Ok(false);
+            }
             Err(error) => {
                 throw(env, error);
                 return Ok(false);
             }
         };
+        let gains: [f64; 10] = match values[..10].try_into() {
+            Ok(gains) => gains,
+            Err(_) => {
+                throw(env, "PAC EQ requires exactly 10 band gains.");
+                return Ok(false);
+            }
+        };
+        let crossfeed_mix = values[10];
+        let stereo_width = values[11];
         Ok(with_decoder(env, handle, |decoder| {
-            decoder.set_dsp_eq_bands(gains)?;
+            decoder.set_dsp_settings(gains, crossfeed_mix, stereo_width)?;
             Ok(true)
         })
         .unwrap_or(false) as jboolean)
