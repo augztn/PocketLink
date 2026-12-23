@@ -42,9 +42,9 @@ impl DspSettings {
         if id == 0 { return Some(settings); }
         settings.enabled = true;
         let gains: [f64; 10] = match id {
-            1 => [2.0, 1.5, 1.0, 0.5, 0.0, 0.0, 0.0, 0.5, 1.0, 1.5],
-            2 => [0.0, -0.5, -0.5, 0.0, 0.5, 1.0, 1.0, 0.5, 0.0, -0.5],
-            3 => [-1.0, -0.5, 0.0, 0.5, 1.0, 1.0, 0.5, 0.0, -0.5, -1.0],
+            1 => { settings.preamp_db = -2.0; [2.0, 1.5, 1.0, 0.5, 0.0, 0.0, 0.0, 0.5, 1.0, 1.5] },
+            2 => { settings.preamp_db = -1.5; [0.0, -0.5, -0.5, 0.0, 0.5, 1.0, 1.0, 0.5, 0.0, -0.5] },
+            3 => { settings.preamp_db = -1.5; [-1.0, -0.5, 0.0, 0.5, 1.0, 1.0, 0.5, 0.0, -0.5, -1.0] },
             _ => return None,
         };
         let frequencies = [31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0, 16_000.0];
@@ -168,4 +168,21 @@ mod tests {
     #[test] fn disabled_is_exact_identity(){let mut p=DspProcessor::new(DspSettings::default(),48_000,2).unwrap();let mut x=[-1.0,0.25,0.5,-0.5];p.process(&mut x).unwrap();assert_eq!(x,[-1.0,0.25,0.5,-0.5]);}
     #[test] fn enabled_flat_is_finite_and_near_identity(){let mut s=DspSettings::default();s.enabled=true;let mut p=DspProcessor::new(s,48_000,2).unwrap();let mut x=[0.25,-0.25,0.5,-0.5];p.process(&mut x).unwrap();assert!(x.iter().all(|v|v.is_finite()));for (a,b) in x.iter().zip([0.25,-0.25,0.5,-0.5]){assert!((a-b).abs()<1e-8);}}
     #[test] fn rejects_non_frame_aligned_and_invalid_settings(){let mut p=DspProcessor::new(DspSettings::default(),48_000,2).unwrap();assert_eq!(p.process(&mut [0.0]),Err(DspError::InvalidFormat));let mut s=DspSettings::default();s.enabled=true;s.stereo_width=9.0;assert!(matches!(DspProcessor::new(s,48_000,2),Err(DspError::InvalidSettings)));}
+    #[test] fn built_in_profiles_are_bounded_and_include_headroom(){
+        assert!(DspSettings::preset(4).is_none());
+        assert!(!DspSettings::preset(0).unwrap().enabled);
+        for id in 1..=3 {
+            let settings=DspSettings::preset(id).unwrap();
+            assert!(settings.enabled);
+            assert!(settings.preamp_db < 0.0);
+            assert!(settings.bands.iter().all(|band| band.gain_db.abs() <= 2.0));
+        }
+    }
+    #[test] fn limiter_bounds_large_peaks(){
+        let mut settings=DspSettings::default(); settings.enabled=true; settings.limiter_enabled=true;
+        let mut processor=DspProcessor::new(settings,48_000,2).unwrap();
+        let mut samples=[2.0,-2.0];
+        processor.process(&mut samples).unwrap();
+        assert!(samples.iter().all(|sample| sample.abs() <= 1.0));
+    }
 }
