@@ -164,6 +164,8 @@ internal class StaticSiteDeploymentManager(
         )
         try {
             releaseStore.activate(record)
+            appRegistry.transition(appId, HostingAppState.DEPLOYED)
+                ?: error("Application disappeared during deployment")
         } catch (error: Exception) {
             installed.directory.deleteRecursively()
             throw error
