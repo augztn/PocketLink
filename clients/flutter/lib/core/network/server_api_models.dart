@@ -167,6 +167,9 @@ class HostSystemTelemetry {
     required this.storageUsagePercent,
     required this.batteryPercent,
     required this.batteryStatus,
+    this.batteryHealth,
+    this.batteryTemperatureCelsius,
+    this.batteryVoltageMillivolts,
   });
 
   final int? sampledAtMs;
@@ -187,6 +190,9 @@ class HostSystemTelemetry {
   final double? storageUsagePercent;
   final int? batteryPercent;
   final String batteryStatus;
+  final String? batteryHealth;
+  final double? batteryTemperatureCelsius;
+  final int? batteryVoltageMillivolts;
 
   bool get isCharging => batteryStatus == 'charging';
 
@@ -230,6 +236,9 @@ class HostSystemTelemetry {
       storageUsagePercent: decimal(storage['usage_percent']),
       batteryPercent: integer(battery['percent']),
       batteryStatus: string(battery['status']) ?? 'unknown',
+      batteryHealth: string(battery['health']),
+      batteryTemperatureCelsius: decimal(battery['temperature_celsius']),
+      batteryVoltageMillivolts: integer(battery['voltage_millivolts']),
     );
   }
 }
