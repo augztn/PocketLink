@@ -108,6 +108,7 @@ internal class HostingApiRoutes(
         val deleted = registry.delete(id)
         if (!deleted) return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
         deploymentManager.deleteAppData(id)
+        secretStore.deleteApp(id)
         return jsonResponse(JSONObject().put("ok", true).put("deleted", id))
     }
 
@@ -116,7 +117,7 @@ internal class HostingApiRoutes(
             return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
         }
         val names = JSONArray()
-        secretStore.names(id).forEach(names::put)
+        secretStore.names(id).forEach { names.put(it) }
         return jsonResponse(JSONObject().put("items", names).put("count", names.length()))
             .apply { addHeader("Cache-Control", "no-store") }
     }
