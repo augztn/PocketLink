@@ -560,19 +560,31 @@ impl DecoderHandle {
         let source_format = self.source.format();
         let capabilities = OutputCapabilities::new(vec![source_format])
             .map_err(|error| error.to_string())?;
-        let request = if preset == 0 { FormatRequest::raw() } else { FormatRequest::adaptive() };
+        let request = if preset == 0 {
+            FormatRequest::raw()
+        } else {
+            FormatRequest::adaptive()
+        };
         let plan = plan_output(source_format, &capabilities, request)
             .map_err(|error| error.to_string())?;
-        let dsp = if preset == 0 { None } else {
+        let dsp = if preset == 0 {
+            None
+        } else {
             let mut settings = settings;
+            let maximum_frequency = (source_format.sample_rate_hz as f64 * 0.45).max(20.0);
             for band in &mut settings.bands {
-                band.frequency_hz = band.frequency_hz.min((source_format.sample_rate_hz as f64 * 0.45).max(20.0));
+                band.frequency_hz = band.frequency_hz.min(maximum_frequency);
             }
             Some(settings)
         };
         let pipeline = PcmProcessingPipeline::new_with_dsp(
-            plan.clone(), 4_096, PcmDither::None, 0x5041_4301, dsp
-        ).map_err(|error| error.to_string())?;
+            plan.clone(),
+            4_096,
+            PcmDither::None,
+            0x5041_4301,
+            dsp,
+        )
+        .map_err(|error| error.to_string())?;
         self.plan = plan;
         self.pipeline = pipeline;
         self.dsp_preset = preset;
@@ -671,13 +683,20 @@ impl DecoderHandle {
             .filter(|settings| settings.enabled)
             .map(|mut settings| {
                 for band in &mut settings.bands {
-                    band.frequency_hz = band.frequency_hz.min((self.source.format().sample_rate_hz as f64 * 0.45).max(20.0));
+                    let maximum_frequency =
+                        (self.source.format().sample_rate_hz as f64 * 0.45).max(20.0);
+                    band.frequency_hz = band.frequency_hz.min(maximum_frequency);
                 }
                 settings
             });
         self.pipeline = PcmProcessingPipeline::new_with_dsp(
-            self.plan.clone(), 4_096, PcmDither::None, 0x5041_4301, settings
-        ).map_err(|error| error.to_string())?;
+            self.plan.clone(),
+            4_096,
+            PcmDither::None,
+            0x5041_4301,
+            settings,
+        )
+        .map_err(|error| error.to_string())?;
         self.finished = false;
         Ok(())
     }
@@ -1121,7 +1140,9 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
 }
 
 #[no_mangle]
-pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeSetDspPreset<'local>(
+pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeSetDspPreset<
+    'local,
+>(
     env: EnvUnowned<'local>,
     _this: JObject<'local>,
     handle: jlong,
@@ -1133,7 +1154,8 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
                 .map_err(|_| "PAC DSP preset must be between 0 and 3.".to_string())?;
             decoder.set_dsp_preset(preset)?;
             Ok(true)
-        }).unwrap_or(false) as jboolean)
+        })
+        .unwrap_or(false) as jboolean)
     })
 }
 
