@@ -18,3 +18,35 @@ class HostedApplication {
     );
   }
 }
+
+
+class HostedDeployment {
+  const HostedDeployment({
+    required this.id,
+    required this.appId,
+    required this.fileCount,
+    required this.expandedBytes,
+    required this.createdAt,
+    this.active = false,
+    this.rolledBack = false,
+  });
+
+  final String id, appId;
+  final int fileCount;
+  final int expandedBytes;
+  final DateTime createdAt;
+  final bool active, rolledBack;
+
+  factory HostedDeployment.fromJson(Map<String, dynamic> json) {
+    int number(String key) => json[key] is num ? (json[key] as num).toInt() : 0;
+    return HostedDeployment(
+      id: json['id'] as String,
+      appId: json['app_id'] as String,
+      fileCount: number('file_count'),
+      expandedBytes: number('expanded_bytes'),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(number('created_at')),
+      active: json['active'] == true || json['state'] == 'active',
+      rolledBack: json['rolled_back'] == true,
+    );
+  }
+}
