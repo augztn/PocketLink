@@ -34,6 +34,8 @@ internal class HostingApiRoutes(
                     session.method == NanoHTTPD.Method.POST -> deployStaticSite(segments[3], session)
                 segments.size == 5 && segments[2] == "apps" && segments[4] == "deployments" &&
                     session.method == NanoHTTPD.Method.GET -> listDeployments(segments[3])
+                segments.size == 5 && segments[2] == "apps" && segments[4] == "rollback" &&
+                    session.method == NanoHTTPD.Method.POST -> rollbackStaticSite(segments[3], session)
                 segments.size >= 5 && segments[2] == "apps" && segments[4] == "site" &&
                     (session.method == NanoHTTPD.Method.GET || session.method == NanoHTTPD.Method.HEAD) ->
                     serveStaticAsset(segments[3], session.uri.substringAfter("/site", "").removePrefix("/"), session.method)
@@ -132,16 +134,35 @@ internal class HostingApiRoutes(
     private fun listDeployments(id: String): NanoHTTPD.Response {
         if (registry.get(id) == null) return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
         val items = JSONArray()
+        val activeReleaseId = deploymentManager.activeReleaseId(id)
         deploymentManager.releases(id).forEach { release ->
             items.put(JSONObject()
                 .put("id", release.id)
                 .put("app_id", release.appId)
+                .put("active", release.id == activeReleaseId)
                 .put("file_count", release.fileCount)
                 .put("expanded_bytes", release.expandedBytes)
                 .put("created_at", release.createdAt))
         }
         return jsonResponse(JSONObject().put("items", items).put("count", items.length()))
             .apply { addHeader("Cache-Control", "no-store") }
+    }
+
+    private fun rollbackStaticSite(id: String, session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val body = parseJsonBody(session)
+            ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A JSON rollback request is required")
+        val releaseId = body.optString("release_id").trim()
+        if (releaseId.isBlank()) {
+            return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A release_id is required")
+        }
+        val release = deploymentManager.rollback(id, releaseId)
+        return jsonResponse(JSONObject().put("deployment", JSONObject()
+            .put("id", release.id)
+            .put("app_id", release.appId)
+            .put("state", "active")
+            .put("rolled_back", true)
+            .put("created_at", release.createdAt)
+        )).apply { addHeader("Cache-Control", "no-store") }
     }
 
     private fun serveStaticAsset(id: String, requestPath: String, method: NanoHTTPD.Method): NanoHTTPD.Response {
