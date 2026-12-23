@@ -24,7 +24,7 @@ internal interface PacPlaybackDecoder : Closeable {
     fun readInto(buffer: ByteBuffer): Int
     fun seekToFrame(frame: Long)
     fun setDspPreset(preset: Int) {}
-    fun setDspSettings(gainsDb: List<Double>, crossfeedMix: Double, stereoWidth: Double) {}
+    fun setDspSettings(settings: List<Double>) {}
 }
 
 internal interface PacPlaybackOutput : Closeable {
@@ -196,26 +196,41 @@ internal class PacPlaybackSession(
         }
     }
 
-    fun setDspSettings(
-        gainsDb: List<Double>,
-        crossfeedMix: Double,
-        stereoWidth: Double,
-    ) = synchronized(lifecycleLock) {
+    fun setDspSettings(settings: List<Double>) = synchronized(lifecycleLock) {
+        require(settings.size == 21 && settings.all { it.isFinite() }) {
+            "PAC DSP requires 21 finite settings."
+        }
+        val gains = settings.take(10)
+        val crossfeedMix = settings[10]
+        val stereoWidth = settings[11]
+        val bassDb = settings[12]
+        val trebleDb = settings[13]
+        val compressorEnabled = settings[14]
+        val threshold = settings[15]
+        val ratio = settings[16]
+        val knee = settings[17]
+        val attack = settings[18]
+        val release = settings[19]
+        val limiterEnabled = settings[20]
         val spatialGain = (1.0 + crossfeedMix * 0.5) * maxOf(1.0, stereoWidth)
-        val requiredHeadroom = gainsDb.filter { it > 0.0 }.sum() +
+        val requiredHeadroom = gains.filter { it > 0.0 }.sum() +
+            maxOf(0.0, bassDb) + maxOf(0.0, trebleDb) +
             20.0 * kotlin.math.log10(spatialGain)
-        require(gainsDb.size == 10 && gainsDb.all { it.isFinite() && it in -12.0..12.0 } &&
-            crossfeedMix.isFinite() && crossfeedMix in 0.0..1.0 &&
-            stereoWidth.isFinite() && stereoWidth in 0.0..1.6 &&
-            requiredHeadroom.isFinite() && requiredHeadroom <= 18.0) {
-            "PAC DSP requires 10 finite EQ gains between -12 and +12 dB, at most 18 dB combined EQ/spatial headroom, crossfeed from 0 to 1, and stereo width from 0 to 1.6."
+        require(gains.all { it in -12.0..12.0 } &&
+            crossfeedMix in 0.0..1.0 && stereoWidth in 0.0..1.6 &&
+            bassDb in -12.0..12.0 && trebleDb in -12.0..12.0 &&
+            compressorEnabled in 0.0..1.0 && threshold in -60.0..0.0 &&
+            ratio in 1.0..20.0 && knee in 0.0..24.0 &&
+            attack in 1.0..100.0 && release in 10.0..1_000.0 &&
+            limiterEnabled in 0.0..1.0 && requiredHeadroom.isFinite() &&
+            requiredHeadroom <= 18.0) {
+            "PAC DSP settings exceed supported ranges or the combined 18 dB headroom budget."
         }
         check(state == State.PLAYING || state == State.PAUSED) {
-            "PAC EQ can only change during an active playback session."
+            "PAC DSP can only change during an active playback session."
         }
         synchronized(decoderLock) {
-            checkNotNull(decoder) { "PAC decoder is not available." }
-                .setDspSettings(gainsDb, crossfeedMix, stereoWidth)
+            checkNotNull(decoder) { "PAC decoder is not available." }.setDspSettings(settings)
         }
     }
 
