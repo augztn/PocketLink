@@ -59,6 +59,10 @@ void main() {
         settings.setPacDspEqBands([13, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
         throwsArgumentError,
       );
+      await expectLater(
+        settings.setPacDspEqBands(List<double>.filled(10, 2.0)),
+        throwsArgumentError,
+      );
       await settings.setPacDspPreset(0);
       expect(settings.pacDspCustomEqEnabled, isFalse);
     });
