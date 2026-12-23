@@ -1033,7 +1033,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
             child: Text(
-              '31 Hz – 16 kHz · ±12 dB · changes apply when you release a slider.',
+              '31 Hz – 16 kHz · ±12 dB per band · +18 dB total boost budget for headroom. Changes apply on release.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
