@@ -253,7 +253,8 @@ All hosting management routes below are authenticated through the existing Host 
 | DELETE | `/api/hosting/apps/{id}` | Delete a deletable app and its release files/metadata. |
 | POST | `/api/hosting/apps/{id}/deployments` | Upload a static-site ZIP as multipart form data using the `file` field. |
 | GET | `/api/hosting/apps/{id}/deployments` | List retained static release metadata, including the active-release flag. |
-| GET | `/api/hosting/terminal/capabilities` | Return the host's actual workspace-console, interactive-shell, process-execution, SSH and SFTP availability. |\n| POST | `/api/hosting/apps/{id}/terminal` | Run a restricted workspace operation. JSON: `command` (`help`, `pwd`, `ls`, `cat`, `mkdir`) and optional relative `path`. This is not a shell and never executes application code. |
+| GET | `/api/hosting/terminal/capabilities` | Return the host's actual workspace-console, interactive-shell, process-execution, SSH and SFTP availability. |
+| POST | `/api/hosting/apps/{id}/terminal` | Run a restricted workspace operation. JSON: `command` (`help`, `pwd`, `ls`, `cat`, `mkdir`) and optional relative `path`. This is not a shell and never executes application code. |
 | POST | `/api/hosting/apps/{id}/rollback` | Activate a retained release. JSON: `release_id`. |
 | GET/HEAD | `/api/hosting/apps/{id}/site/{path}` | Serve an asset from the active static release. An empty path serves root `index.html`. |
 
