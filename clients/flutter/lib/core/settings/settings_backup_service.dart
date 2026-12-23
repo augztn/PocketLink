@@ -107,6 +107,11 @@ class SettingsBackupService {
     return sha256.convert(utf8.encode(canonical)).toString();
   }
 
+  static bool _isSha256Digest(String value) =>
+      value.length == 64 &&
+      value.codeUnits.every((unit) =>
+          (unit >= 48 && unit <= 57) || (unit >= 97 && unit <= 102));
+
   static bool _isValidSetting(String key, Object? value) {
     if (_booleanKeys.contains(key)) return value is bool;
     if (key == 'settings_download_concurrency') return value is int && const {1, 2, 3, 5}.contains(value);
@@ -243,7 +248,20 @@ class SettingsBackupService {
       if (integrity is! Map<String, dynamic> ||
           integrity['algorithm'] != 'SHA-256' ||
           integrity['digest'] is! String ||
-          !RegExp(r'^[0-9a-f]{64}
+          integrity['digest'] is! String) {
+        throw const FormatException('The settings backup has no valid integrity metadata.');
+      }
+      final digest = integrity['digest'] as String;
+      if (!_isSha256Digest(digest)) {
+        throw const FormatException('The settings backup has no valid integrity metadata.');
+      }
+      final payload = Map<String, dynamic>.from(decoded)..remove('integrity');
+      if (_checksum(payload) != digest) {
+        throw const FormatException('The settings backup failed its SHA-256 integrity check.');
+      }
+    }
+
+    final incoming = decoded['settings'] as Map<String, dynamic>;
     if (incoming.length > _allowedKeys.length ||
         incoming.keys.any((key) => !_allowedKeys.contains(key))) {
       throw const FormatException('The backup contains unsupported settings.');
