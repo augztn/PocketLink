@@ -75,7 +75,7 @@ class PacNativeDecoderInstrumentedTest {
                 decoder.setDspSettings(
                     listOf(
                         0.0, 0.0, -4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-                        0.0, 1.0, 0.0, 0.0, 0.0, -12.0, 3.0, 6.0, 8.0, 120.0, 0.0,
+                        0.0, 1.0, 2.0, -1.0, 1.0, -18.0, 4.0, 10.0, 5.0, 150.0, 1.0,
                     ),
                 )
                 val processed = ByteBuffer.allocateDirect(samples.size).order(ByteOrder.LITTLE_ENDIAN)
