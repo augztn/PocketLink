@@ -220,7 +220,7 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
                   leading: CircleAvatar(backgroundColor: colors.primaryContainer,
                     child: Icon(_icon(app.runtime), color: colors.onPrimaryContainer)),
                   title: Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${app.slug} · ${app.runtime.toUpperCase()} · ${app.sourceType.toUpperCase()}\n${app.state.toUpperCase()}'),
+                  subtitle: Text('${app.slug} · ${app.workloadType == 'telegram_bot' ? 'TELEGRAM BOT' : 'WEB'} · ${app.runtime.toUpperCase()} · ${app.sourceType.toUpperCase()}\\n${app.state.toUpperCase()}'),
                   isThreeLine: true,
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (app.runtime == 'static' && app.sourceType == 'zip')
