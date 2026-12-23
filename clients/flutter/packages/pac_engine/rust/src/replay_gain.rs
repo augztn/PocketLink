@@ -19,6 +19,10 @@ pub fn replay_gain_from_id3(data: &[u8]) -> Option<f64> {
     if data.len() < 10 || &data[..3] != b"ID3" || !matches!(data[3], 3 | 4) {
         return None;
     }
+    const MAX_ID3_METADATA_BYTES: usize = 1024 * 1024;
+    if data.len() > MAX_ID3_METADATA_BYTES {
+        return None;
+    }
     let version = data[3];
     let flags = data[5];
     // Unsynchronised, compressed, or encrypted tag layouts need a full ID3
@@ -31,7 +35,7 @@ pub fn replay_gain_from_id3(data: &[u8]) -> Option<f64> {
     if tag_end > data.len() {
         return None;
     }
-    let cursor = 10usize;
+    let mut cursor = 10usize;
 
     let mut track = None;
     let mut album = None;
