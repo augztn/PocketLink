@@ -547,23 +547,28 @@ class AppSettings extends ChangeNotifier {
           : 0.0;
       _pacDspCompressorEnabled =
           preferences.getBool(_pacDspCompressorEnabledKey) ?? false;
-      final storedCompressorThresholdDb = preferences.getDouble(_pacDspCompressorThresholdKey) ?? -12.0;
+      final storedCompressorThresholdDb =
+          preferences.getDouble(_pacDspCompressorThresholdKey) ?? -12.0;
       _pacDspCompressorThresholdDb = storedCompressorThresholdDb.isFinite
           ? storedCompressorThresholdDb.clamp(-60.0, 0.0).toDouble()
           : -12.0;
-      final storedCompressorRatio = preferences.getDouble(_pacDspCompressorRatioKey) ?? 3.0;
+      final storedCompressorRatio =
+          preferences.getDouble(_pacDspCompressorRatioKey) ?? 3.0;
       _pacDspCompressorRatio = storedCompressorRatio.isFinite
           ? storedCompressorRatio.clamp(1.0, 20.0).toDouble()
           : 3.0;
-      final storedCompressorKneeDb = preferences.getDouble(_pacDspCompressorKneeKey) ?? 6.0;
+      final storedCompressorKneeDb =
+          preferences.getDouble(_pacDspCompressorKneeKey) ?? 6.0;
       _pacDspCompressorKneeDb = storedCompressorKneeDb.isFinite
           ? storedCompressorKneeDb.clamp(0.0, 24.0).toDouble()
           : 6.0;
-      final storedCompressorAttackMs = preferences.getDouble(_pacDspCompressorAttackKey) ?? 8.0;
+      final storedCompressorAttackMs =
+          preferences.getDouble(_pacDspCompressorAttackKey) ?? 8.0;
       _pacDspCompressorAttackMs = storedCompressorAttackMs.isFinite
           ? storedCompressorAttackMs.clamp(1.0, 100.0).toDouble()
           : 8.0;
-      final storedCompressorReleaseMs = preferences.getDouble(_pacDspCompressorReleaseKey) ?? 120.0;
+      final storedCompressorReleaseMs =
+          preferences.getDouble(_pacDspCompressorReleaseKey) ?? 120.0;
       _pacDspCompressorReleaseMs = storedCompressorReleaseMs.isFinite
           ? storedCompressorReleaseMs.clamp(10.0, 1000.0).toDouble()
           : 120.0;
