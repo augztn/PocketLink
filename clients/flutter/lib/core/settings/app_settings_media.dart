@@ -20,6 +20,15 @@ extension AppSettingsMedia on AppSettings {
     List<double> gainsDb, {
     double crossfeedMix = 0.0,
     double stereoWidth = 1.0,
+    double bassDb = 0.0,
+    double trebleDb = 0.0,
+    bool compressorEnabled = false,
+    double compressorThresholdDb = -12.0,
+    double compressorRatio = 3.0,
+    double compressorKneeDb = 6.0,
+    double compressorAttackMs = 8.0,
+    double compressorReleaseMs = 120.0,
+    bool limiterEnabled = false,
   }) async {
     if (gainsDb.length != 10 ||
         gainsDb.any(
@@ -31,7 +40,17 @@ extension AppSettingsMedia on AppSettings {
         !stereoWidth.isFinite ||
         stereoWidth < 0.0 ||
         stereoWidth > 1.6 ||
-        _pacDspRequiredHeadroom(gainsDb, crossfeedMix, stereoWidth) > 18.0) {
+        !bassDb.isFinite || bassDb < -12.0 || bassDb > 12.0 ||
+        !trebleDb.isFinite || trebleDb < -12.0 || trebleDb > 12.0 ||
+        !compressorThresholdDb.isFinite || compressorThresholdDb < -60.0 || compressorThresholdDb > 0.0 ||
+        !compressorRatio.isFinite || compressorRatio < 1.0 || compressorRatio > 20.0 ||
+        !compressorKneeDb.isFinite || compressorKneeDb < 0.0 || compressorKneeDb > 24.0 ||
+        !compressorAttackMs.isFinite || compressorAttackMs < 1.0 || compressorAttackMs > 100.0 ||
+        !compressorReleaseMs.isFinite || compressorReleaseMs < 10.0 || compressorReleaseMs > 1000.0 ||
+        _pacDspRequiredHeadroom(
+          gainsDb, crossfeedMix, stereoWidth,
+          bassDb: bassDb, trebleDb: trebleDb,
+        ) > 18.0) {
       throw ArgumentError.value(
         gainsDb,
         'gainsDb',
@@ -42,6 +61,14 @@ extension AppSettingsMedia on AppSettings {
     if (_pacDspCustomEqEnabled &&
         _pacDspCrossfeedMix == crossfeedMix &&
         _pacDspStereoWidth == stereoWidth &&
+        _pacDspBassDb == bassDb && _pacDspTrebleDb == trebleDb &&
+        _pacDspCompressorEnabled == compressorEnabled &&
+        _pacDspCompressorThresholdDb == compressorThresholdDb &&
+        _pacDspCompressorRatio == compressorRatio &&
+        _pacDspCompressorKneeDb == compressorKneeDb &&
+        _pacDspCompressorAttackMs == compressorAttackMs &&
+        _pacDspCompressorReleaseMs == compressorReleaseMs &&
+        _pacDspLimiterEnabled == limiterEnabled &&
         values.asMap().entries.every(
           (entry) => entry.value == _pacDspEqBands[entry.key],
         )) {
@@ -51,6 +78,15 @@ extension AppSettingsMedia on AppSettings {
     _pacDspCustomEqEnabled = true;
     _pacDspCrossfeedMix = crossfeedMix;
     _pacDspStereoWidth = stereoWidth;
+    _pacDspBassDb = bassDb;
+    _pacDspTrebleDb = trebleDb;
+    _pacDspCompressorEnabled = compressorEnabled;
+    _pacDspCompressorThresholdDb = compressorThresholdDb;
+    _pacDspCompressorRatio = compressorRatio;
+    _pacDspCompressorKneeDb = compressorKneeDb;
+    _pacDspCompressorAttackMs = compressorAttackMs;
+    _pacDspCompressorReleaseMs = compressorReleaseMs;
+    _pacDspLimiterEnabled = limiterEnabled;
     _notifySettingsChanged();
     final preferences = await SharedPreferences.getInstance();
     await Future.wait([
@@ -58,6 +94,15 @@ extension AppSettingsMedia on AppSettings {
       preferences.setBool(AppSettings._pacDspCustomEqEnabledKey, true),
       preferences.setDouble(AppSettings._pacDspCrossfeedMixKey, crossfeedMix),
       preferences.setDouble(AppSettings._pacDspStereoWidthKey, stereoWidth),
+      preferences.setDouble(AppSettings._pacDspBassKey, bassDb),
+      preferences.setDouble(AppSettings._pacDspTrebleKey, trebleDb),
+      preferences.setBool(AppSettings._pacDspCompressorEnabledKey, compressorEnabled),
+      preferences.setDouble(AppSettings._pacDspCompressorThresholdKey, compressorThresholdDb),
+      preferences.setDouble(AppSettings._pacDspCompressorRatioKey, compressorRatio),
+      preferences.setDouble(AppSettings._pacDspCompressorKneeKey, compressorKneeDb),
+      preferences.setDouble(AppSettings._pacDspCompressorAttackKey, compressorAttackMs),
+      preferences.setDouble(AppSettings._pacDspCompressorReleaseKey, compressorReleaseMs),
+      preferences.setBool(AppSettings._pacDspLimiterEnabledKey, limiterEnabled),
     ]);
   }
 
