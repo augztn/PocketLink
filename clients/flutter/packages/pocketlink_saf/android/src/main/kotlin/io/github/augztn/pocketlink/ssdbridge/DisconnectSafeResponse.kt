@@ -16,15 +16,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class DisconnectSafeResponse private constructor(
     status: NanoHTTPD.Response.IStatus,
     mimeType: String?,
-    source: InputStream?,
+    private val stream: CloseOnceInputStream?,
     contentLength: Long
 ) : NanoHTTPD.Response(
     status,
     mimeType,
-    source?.let(::CloseOnceInputStream),
+    stream,
     contentLength
 ) {
-    private val stream = data as? CloseOnceInputStream
     @Volatile private var peerDisconnected = false
 
     public override fun send(outputStream: OutputStream) {
@@ -55,7 +54,7 @@ internal class DisconnectSafeResponse private constructor(
             source: InputStream?,
             contentLength: Long
         ): DisconnectSafeResponse =
-            DisconnectSafeResponse(status, mimeType, source, contentLength)
+            DisconnectSafeResponse(status, mimeType, source?.let(::CloseOnceInputStream), contentLength)
 
         fun fixedLength(
             status: NanoHTTPD.Response.IStatus,
@@ -80,7 +79,7 @@ internal class DisconnectSafeResponse private constructor(
             mimeType: String?,
             source: InputStream?
         ): DisconnectSafeResponse =
-            DisconnectSafeResponse(status, mimeType, source, -1L)
+            DisconnectSafeResponse(status, mimeType, source?.let(::CloseOnceInputStream), -1L)
     }
 }
 
@@ -91,11 +90,23 @@ internal class CloseOnceInputStream(
 
     fun abort() = close()
 
-    override fun read(): Int =
-        if (closed.get()) -1 else source.read()
+    override fun read(): Int {
+        if (closed.get()) return -1
+        return try {
+            source.read()
+        } catch (error: IOException) {
+            if (closed.get()) -1 else throw error
+        }
+    }
 
-    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
-        if (closed.get()) -1 else source.read(buffer, offset, length)
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (closed.get()) return -1
+        return try {
+            source.read(buffer, offset, length)
+        } catch (error: IOException) {
+            if (closed.get()) -1 else throw error
+        }
+    }
 
     override fun available(): Int =
         if (closed.get()) 0 else runCatching { source.available() }.getOrDefault(0)
