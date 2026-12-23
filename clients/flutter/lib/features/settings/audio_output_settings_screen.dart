@@ -24,6 +24,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   bool _loading = true;
   bool _requesting = false;
   bool _changingDriver = false;
+  bool _changingDsp = false;
   double _songRate = 1.0;
   bool _changingSongRate = false;
   String? _message;
@@ -850,14 +851,14 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   Future<void> _applyDspPreset(int? preset) async {
     if (preset == null) return;
     setState(() {
-      _changingDriver = true;
+      _changingDsp = true;
       _message = null;
     });
     try {
       await PersistentAudioPlayer.instance.setPacDspPreset(preset);
       if (!mounted) return;
       setState(() {
-        _changingDriver = false;
+        _changingDsp = false;
         _message = preset == 0
             ? 'DSP disabled. PAC uses its byte-exact RAW path when no format conversion is required.'
             : PersistentAudioPlayer.instance.isPacDopActive
@@ -867,7 +868,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _changingDriver = false;
+        _changingDsp = false;
         _message = 'PAC could not apply the DSP preset: ${error.toString()}';
       });
     }
@@ -894,7 +895,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
             subtitle: Text(selected.$3),
             trailing: DropdownButton<int>(
               value: preset,
-              onChanged: _changingDriver ? null : _applyDspPreset,
+              onChanged: _changingDsp ? null : _applyDspPreset,
               items: [
                 for (final item in presets)
                   DropdownMenuItem<int>(
