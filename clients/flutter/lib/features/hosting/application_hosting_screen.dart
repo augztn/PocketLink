@@ -267,7 +267,8 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
                       ),
                     IconButton(
                       tooltip: 'Environment secrets',
-                      onPressed: () => _secrets(app),
+                      onPressed: _accessCapabilities?.environmentSecrets == true
+                          ? () => _secrets(app) : null,
                       icon: const Icon(Icons.key_rounded),
                     ),
                     IconButton(
