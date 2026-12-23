@@ -513,7 +513,7 @@ struct DecoderHandle {
     plan: FormatPlan,
     pipeline: PcmProcessingPipeline,
     input_scratch: Vec<u8>,
-    dsp_preset: u8,
+    dsp_settings: Option<DspSettings>,
     is_dop: bool,
     finished: bool,
 }
@@ -545,7 +545,7 @@ impl DecoderHandle {
             plan,
             pipeline,
             input_scratch,
-            dsp_preset: 0,
+            dsp_settings: None,
             is_dop,
             finished: false,
         })
@@ -554,29 +554,57 @@ impl DecoderHandle {
     fn set_dsp_preset(&mut self, preset: u8) -> Result<(), String> {
         let settings = DspSettings::preset(preset)
             .ok_or_else(|| "PAC DSP preset must be between 0 and 3.".to_string())?;
-        if self.is_dop && preset != 0 {
+        self.apply_dsp_settings(settings.enabled.then_some(settings))
+    }
+
+    fn set_dsp_eq_bands(&mut self, gains_db: [f64; 10]) -> Result<(), String> {
+        if self.is_dop {
+            return Err("DSP is unavailable for DoP carrier playback.".into());
+        }
+        if gains_db.iter().any(|gain| !gain.is_finite() || !(-12.0..=12.0).contains(gain)) {
+            return Err("PAC EQ gains must be finite values between -12 and +12 dB.".into());
+        }
+        if gains_db.iter().all(|gain| gain.abs() < f64::EPSILON) {
+            return self.apply_dsp_settings(None);
+        }
+        let frequencies = [31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0, 16_000.0];
+        let mut settings = DspSettings {
+            enabled: true,
+            preamp_db: -gains_db.iter().copied().fold(0.0_f64, f64::max),
+            ..DspSettings::default()
+        };
+        for (band, (frequency_hz, gain_db)) in settings
+            .bands
+            .iter_mut()
+            .zip(frequencies.into_iter().zip(gains_db))
+        {
+            band.frequency_hz = frequency_hz;
+            band.gain_db = gain_db;
+        }
+        self.apply_dsp_settings(Some(settings))
+    }
+
+    fn apply_dsp_settings(&mut self, settings: Option<DspSettings>) -> Result<(), String> {
+        if self.is_dop && settings.is_some() {
             return Err("DSP is unavailable for DoP carrier playback.".into());
         }
         let source_format = self.source.format();
         let capabilities = OutputCapabilities::new(vec![source_format])
             .map_err(|error| error.to_string())?;
-        let request = if preset == 0 {
-            FormatRequest::raw()
-        } else {
+        let request = if settings.is_some() {
             FormatRequest::adaptive()
+        } else {
+            FormatRequest::raw()
         };
         let plan = plan_output(source_format, &capabilities, request)
             .map_err(|error| error.to_string())?;
-        let dsp = if preset == 0 {
-            None
-        } else {
-            let mut settings = settings;
+        let dsp = settings.map(|mut settings| {
             let maximum_frequency = (source_format.sample_rate_hz as f64 * 0.45).max(20.0);
             for band in &mut settings.bands {
                 band.frequency_hz = band.frequency_hz.min(maximum_frequency);
             }
-            Some(settings)
-        };
+            settings
+        });
         let pipeline = PcmProcessingPipeline::new_with_dsp(
             plan.clone(),
             4_096,
@@ -587,7 +615,7 @@ impl DecoderHandle {
         .map_err(|error| error.to_string())?;
         self.plan = plan;
         self.pipeline = pipeline;
-        self.dsp_preset = preset;
+        self.dsp_settings = settings;
         self.finished = false;
         Ok(())
     }
@@ -679,16 +707,7 @@ impl DecoderHandle {
         self.source
             .seek_frame(frame)
             .map_err(|error| error.to_string())?;
-        let settings = DspSettings::preset(self.dsp_preset)
-            .filter(|settings| settings.enabled)
-            .map(|mut settings| {
-                for band in &mut settings.bands {
-                    let maximum_frequency =
-                        (self.source.format().sample_rate_hz as f64 * 0.45).max(20.0);
-                    band.frequency_hz = band.frequency_hz.min(maximum_frequency);
-                }
-                settings
-            });
+        let settings = self.dsp_settings;
         self.pipeline = PcmProcessingPipeline::new_with_dsp(
             self.plan.clone(),
             4_096,
@@ -1153,6 +1172,45 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
             let preset = u8::try_from(preset)
                 .map_err(|_| "PAC DSP preset must be between 0 and 3.".to_string())?;
             decoder.set_dsp_preset(preset)?;
+            Ok(true)
+        })
+        .unwrap_or(false) as jboolean)
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridge_nativeSetDspEqBands<
+    'local,
+>(
+    env: EnvUnowned<'local>,
+    _this: JObject<'local>,
+    handle: jlong,
+    bands: JString<'local>,
+) -> jboolean {
+    with_native_env(env, |env| {
+        let raw = match bands.try_to_string(env) {
+            Ok(value) => value,
+            Err(error) => {
+                throw(env, format!("PAC EQ settings could not be read: {error}"));
+                return Ok(false);
+            }
+        };
+        let values = raw
+            .split(',')
+            .map(str::parse::<f64>)
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|_| "PAC EQ settings contain an invalid number.".to_string());
+        let gains: [f64; 10] = match values.and_then(|values| {
+            values.try_into().map_err(|_| "PAC EQ requires exactly 10 band gains.".to_string())
+        }) {
+            Ok(gains) => gains,
+            Err(error) => {
+                throw(env, error);
+                return Ok(false);
+            }
+        };
+        Ok(with_decoder(env, handle, |decoder| {
+            decoder.set_dsp_eq_bands(gains)?;
             Ok(true)
         })
         .unwrap_or(false) as jboolean)
