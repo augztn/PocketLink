@@ -170,6 +170,7 @@ class HostSystemTelemetry {
     this.batteryHealth,
     this.batteryTemperatureCelsius,
     this.batteryVoltageMillivolts,
+    this.thermalStatus,
   });
 
   final int? sampledAtMs;
@@ -193,6 +194,7 @@ class HostSystemTelemetry {
   final String? batteryHealth;
   final double? batteryTemperatureCelsius;
   final int? batteryVoltageMillivolts;
+  final String? thermalStatus;
 
   bool get isCharging => batteryStatus == 'charging';
 
@@ -216,6 +218,7 @@ class HostSystemTelemetry {
     final memory = section('memory');
     final storage = section('storage');
     final battery = section('battery');
+    final thermal = section('thermal');
 
     return HostSystemTelemetry(
       sampledAtMs: integer(json['sampled_at_ms']),
@@ -239,6 +242,7 @@ class HostSystemTelemetry {
       batteryHealth: string(battery['health']),
       batteryTemperatureCelsius: decimal(battery['temperature_celsius']),
       batteryVoltageMillivolts: integer(battery['voltage_millivolts']),
+      thermalStatus: string(thermal['status']),
     );
   }
 }
