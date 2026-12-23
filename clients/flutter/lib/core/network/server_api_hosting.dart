@@ -41,6 +41,7 @@ extension ServerApiHosting on ServerApi {
     required String appId,
     required String command,
     String path = '.',
+    String? content,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/api/hosting/apps/$appId/terminal',
