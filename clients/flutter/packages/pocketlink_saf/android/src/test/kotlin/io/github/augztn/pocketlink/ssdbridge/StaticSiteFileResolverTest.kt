@@ -27,6 +27,7 @@ class StaticSiteFileResolverTest {
     fun rejectsTraversalBackslashesAndMalformedPaths() {
         val root = Files.createTempDirectory("hosting-static-paths").toFile()
         File(root, "index.html").writeText("home")
+        File(root, "double").writeText("must not be reached")
         val resolver = StaticSiteFileResolver()
 
         listOf("../secret", "/%2e%2e/secret", "/a/../secret", "/assets\\secret", "//double").forEach {
