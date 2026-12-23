@@ -1,6 +1,17 @@
 part of 'app_settings.dart';
 
 extension AppSettingsMedia on AppSettings {
+  Future<void> setPacDspPreset(int value) async {
+    if (!const {0, 1, 2, 3}.contains(value)) {
+      throw ArgumentError.value(value, 'value');
+    }
+    if (_pacDspPreset == value) return;
+    _pacDspPreset = value;
+    _notifySettingsChanged();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setInt(AppSettings._pacDspPresetKey, value);
+  }
+
   Future<void> setAudioOutputDriver(String value) async {
     if (!const {'system', 'aaudio'}.contains(value)) {
       throw ArgumentError.value(value, 'value');
