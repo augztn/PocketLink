@@ -3,6 +3,7 @@ package io.github.augztn.pocketlink.ssdbridge
 import android.content.Context
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.charset.StandardCharsets
 
@@ -123,7 +124,21 @@ internal class HostingTerminalApiRoutes(
             "File escapes the application workspace"
         }
         require(file.length() <= MAX_READ_BYTES) { "File exceeds the 32 KiB console read limit" }
-        val bytes = file.readBytes()
+        val bytes = file.inputStream().use { input ->
+            ByteArrayOutputStream().use { output ->
+                val buffer = ByteArray(8 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (count == 0) continue
+                    require(output.size().toLong() + count <= MAX_READ_BYTES) {
+                        "File exceeds the 32 KiB console read limit"
+                    }
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+        }
         require(bytes.none { it == 0.toByte() }) { "Binary files cannot be displayed in the console" }
         return String(bytes, StandardCharsets.UTF_8)
     }
