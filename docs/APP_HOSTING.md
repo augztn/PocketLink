@@ -349,11 +349,27 @@ A runtime is complete only when a real sample application builds or imports, sta
 
 A milestone is complete only when its tests pass, its API contract and capability manifest are synchronized, documentation is updated, and existing PocketLink regression checks pass. The complete feature is not complete until every required runtime and deployment workflow above passes these gates.
 
+## Telegram bot workload
+
+Telegram bots are a first-class workload type, distinct from websites. The application registry stores `workload_type=telegram_bot` separately from the selected language runtime. Existing records migrate additively to `workload_type=web`; no application records are dropped.
+
+The intended bot deployment modes are:
+
+- **Long polling:** the bot initiates outbound requests to Telegram and receives updates without an inbound public endpoint. This is the preferred first mode for private PocketLink hosts.
+- **Webhook:** Telegram sends updates to a verified HTTPS endpoint. This requires a working public ingress route, secret-token validation, request-size/rate limits and webhook lifecycle management.
+
+A bot runtime is not available merely because a draft is labelled Telegram bot or a language runtime is selected. Execution requires a proven runtime adapter, per-app process supervision, crash recovery, bounded logs, secret storage for bot tokens, persistent app data, graceful shutdown and host lifecycle handling. Bot tokens must be write-only secrets, never source labels, ordinary environment echoes or logs.
+
+The first bot milestone should be Python long-polling on a validated host backend, followed by Node.js and webhook support only after the runtime and ingress layers pass their own security and availability gates. Android must not promise 24/7 operation: foreground-service, Doze, OEM background limits, force-stop and reboot recovery must be explicit in status. Linux process supervision is a separate backend.
+
+Current implementation: the workload type can be selected and persisted on an application draft. No Telegram API client, bot process, polling loop, webhook endpoint, runtime execution or secret management is implemented yet.
+
 ## 16. Current implementation status
 
 Implemented foundation on `testing-ground`:
 
-- Native runtime/source/state models and bounded environment/resource validation.
+- Native runtime/source/state/workload models and bounded environment/resource validation.
+- Persistent web/Telegram-bot workload metadata, including an additive schema migration that defaults existing applications to web.
 - Persistent application metadata registry in a dedicated app-private SQLite database.
 - Authenticated list/create/detail/delete API for application records.
 - Authenticated multipart ZIP deployment for static applications, immutable release extraction, SQLite release history and active-release selection.
