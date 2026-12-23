@@ -43,7 +43,9 @@ List<double>? _decodeStoredPacEqBands(String? raw) {
         )) {
       return null;
     }
-    return decoded.map((value) => (value as num).toDouble()).toList(growable: false);
+    return decoded
+        .map((value) => (value as num).toDouble())
+        .toList(growable: false);
   } on FormatException {
     return null;
   }
