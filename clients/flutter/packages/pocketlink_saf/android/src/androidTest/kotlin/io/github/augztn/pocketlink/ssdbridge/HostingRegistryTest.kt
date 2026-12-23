@@ -30,7 +30,7 @@ class HostingRegistryTest {
     @Test
     fun encryptsHostingSecretsAndNeverReturnsPlaintextInTheNameList() {
         val appId = "123e4567-e89b-12d3-a456-426614174001"
-        val appDirectory = java.io.File(context.filesDir, "hosting/$appId")
+        val appDirectory = java.io.File(context.noBackupFilesDir, "hosting-secrets/$appId")
         appDirectory.deleteRecursively()
         try {
             val store = HostingSecretStore(context)
