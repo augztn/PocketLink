@@ -88,6 +88,17 @@ internal class PacNativeDecoder private constructor(
     }
 
     @Synchronized
+    override fun setDspEqBands(gainsDb: List<Double>) {
+        require(gainsDb.size == 10 && gainsDb.all { it.isFinite() && it in -12.0..12.0 }) {
+            "PAC EQ requires 10 finite band gains between -12 and +12 dB."
+        }
+        val encoded = gainsDb.joinToString(",") { it.toString() }
+        check(bridge.nativeSetDspEqBands(requireOpenHandle(), encoded)) {
+            "PAC could not apply the custom EQ settings."
+        }
+    }
+
+    @Synchronized
     override fun seekToFrame(frame: Long) {
         require(frame >= 0) { "PAC seek position must be non-negative." }
         check(bridge.nativeSeek(requireOpenHandle(), frame)) {
@@ -161,5 +172,6 @@ private class PacNativeBridge {
     external fun nativeRead(handle: Long, buffer: ByteBuffer, maxBytes: Int): Int
     external fun nativeSeek(handle: Long, frame: Long): Boolean
     external fun nativeSetDspPreset(handle: Long, preset: Int): Boolean
+    external fun nativeSetDspEqBands(handle: Long, gainsDb: String): Boolean
     external fun nativeClose(handle: Long)
 }
