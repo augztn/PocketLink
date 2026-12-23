@@ -190,6 +190,9 @@ internal class NativeApiServer(
         StaticSiteDeploymentManager(context, hostingRegistry)
     }
     private val hostingDeploymentManager by hostingDeploymentManagerDelegate
+    private val hostingSecretStore by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        HostingSecretStore(context)
+    }
     private val hostingTerminalRoutes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         HostingTerminalApiRoutes(
             context = context,
@@ -202,6 +205,7 @@ internal class NativeApiServer(
         HostingApiRoutes(
             registry = hostingRegistry,
             deploymentManager = hostingDeploymentManager,
+            secretStore = hostingSecretStore,
             parseJsonBody = { session -> requestBodyParser.jsonBody(session, 64L * 1024L) },
             parseMultipartFile = requestBodyParser::multipartFile,
             jsonResponse = { value -> json(value) }
