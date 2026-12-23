@@ -111,7 +111,7 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
                           color: release.active ? Theme.of(context).colorScheme.primary : null,
                         ),
                         title: Text(release.active ? 'Active release' : 'Release ${releases.length - index}'),
-                        subtitle: Text('${release.fileCount} files · ${_formatBytes(release.expandedBytes)}\\n$date'),
+                        subtitle: Text('${release.fileCount} files · ${_formatBytes(release.expandedBytes)}\n$date'),
                         isThreeLine: true,
                         trailing: release.active
                             ? const Text('ACTIVE')
