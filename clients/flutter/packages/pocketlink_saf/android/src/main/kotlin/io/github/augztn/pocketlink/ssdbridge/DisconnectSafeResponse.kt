@@ -100,6 +100,7 @@ internal class CloseOnceInputStream(
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
         if (closed.get()) return -1
         return try {
             source.read(buffer, offset, length)
