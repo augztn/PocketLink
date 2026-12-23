@@ -185,7 +185,7 @@ private fun validateRuntimePackRelativePath(value: String): String {
     require(value.isNotEmpty() && value.length <= 512) {
         "Runtime archive path is invalid or too long"
     }
-    require('\u0000' !in value && '\\\\' !in value && !value.startsWith('/')) {
+    require('\u0000' !in value && '\\' !in value && !value.startsWith('/')) {
         "Runtime archive contains an unsafe path"
     }
     val parts = value.split('/')
