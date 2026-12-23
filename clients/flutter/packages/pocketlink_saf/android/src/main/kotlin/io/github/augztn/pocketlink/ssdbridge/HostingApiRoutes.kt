@@ -63,7 +63,10 @@ internal class HostingApiRoutes(
             error(NanoHTTPD.Response.Status.BAD_REQUEST, error.message ?: "Invalid hosting request")
         } catch (error: java.io.IOException) {
             NanoHTTPD.newFixedLengthResponse(
-                "502 Bad Gateway",
+                object : NanoHTTPD.Response.IStatus {
+                    override fun getRequestStatus(): Int = 502
+                    override fun getDescription(): String = "502 Bad Gateway"
+                },
                 "application/json; charset=utf-8",
                 JSONObject().put(
                     "detail",
