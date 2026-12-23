@@ -80,6 +80,13 @@ internal class PacNativeDecoder private constructor(
     }
 
     @Synchronized
+    override fun setReplayGainEnabled(enabled: Boolean) {
+        check(bridge.nativeSetReplayGain(requireOpenHandle(), enabled)) {
+            "PAC could not apply ReplayGain."
+        }
+    }
+
+    @Synchronized
     override fun setDspPreset(preset: Int) {
         require(preset in 0..3) { "PAC DSP preset must be between 0 and 3." }
         check(bridge.nativeSetDspPreset(requireOpenHandle(), preset)) {
@@ -172,6 +179,7 @@ private class PacNativeBridge {
     external fun nativeRead(handle: Long, buffer: ByteBuffer, maxBytes: Int): Int
     external fun nativeSeek(handle: Long, frame: Long): Boolean
     external fun nativeSetDspPreset(handle: Long, preset: Int): Boolean
+    external fun nativeSetReplayGain(handle: Long, enabled: Boolean): Boolean
     external fun nativeSetDspSettings(handle: Long, settings: String): Boolean
     external fun nativeClose(handle: Long)
 }
