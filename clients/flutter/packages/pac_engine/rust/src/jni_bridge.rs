@@ -626,8 +626,13 @@ impl DecoderHandle {
         if self.is_dop && enabled {
             return Err("ReplayGain is unavailable for DoP carrier playback.".into());
         }
+        let previous = self.replay_gain_enabled;
         self.replay_gain_enabled = enabled;
-        self.rebuild_processing_pipeline()
+        if let Err(error) = self.rebuild_processing_pipeline() {
+            self.replay_gain_enabled = previous;
+            return Err(error);
+        }
+        Ok(())
     }
 
     fn apply_dsp_settings(&mut self, settings: Option<DspSettings>) -> Result<(), String> {
