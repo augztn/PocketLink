@@ -686,6 +686,13 @@ class PersistentAudioPlayer extends ChangeNotifier {
       _pacOutputEncodingLabel =
           info?['outputEncodingLabel'] as String? ?? '';
       _pacIsDop = info?['isDopCarrier'] == true;
+      final dspPreset = AppSettings.instance.pacDspPreset;
+      if (!_pacIsDop && dspPreset != 0) {
+        await _mediaChannel.invokeMethod<void>(
+          'pacSetDspPreset',
+          {'preset': dspPreset},
+        );
+      }
       startupWatch.stop();
       AppLogger.event(
         'pac.startup.completed',
@@ -771,6 +778,25 @@ class PersistentAudioPlayer extends ChangeNotifier {
     await player.setAudioDriver('null');
     if (forceRestart || !_pacActive) {
       await _startPacForCurrentItem(force: forceRestart);
+    }
+  }
+
+  Future<void> setPacDspPreset(int preset) async {
+    await AppSettings.instance.setPacDspPreset(preset);
+    if (!_pacActive || _pacIsDop) return;
+    try {
+      await _mediaChannel.invokeMethod<void>(
+        'pacSetDspPreset',
+        {'preset': preset},
+      );
+    } on PlatformException catch (error) {
+      AppLogger.warning(
+        'PAC DSP preset could not be applied',
+        category: 'media',
+        component: 'pac_engine',
+        fields: {'preset': preset, 'error': error.message ?? error.code},
+      );
+      rethrow;
     }
   }
 
