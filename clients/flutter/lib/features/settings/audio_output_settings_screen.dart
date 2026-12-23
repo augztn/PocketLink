@@ -1098,6 +1098,34 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
         ]),
         const SizedBox(height: 12),
         _groupCard(context, [
+          SwitchListTile(
+            title: const Text('ReplayGain'),
+            subtitle: const Text(
+              'Normalize tagged tracks. Track gain takes priority; album gain is the fallback. Positive gain uses sample-peak soft control.',
+            ),
+            value: settings.pacReplayGainEnabled,
+            onChanged: _changingDsp
+                ? null
+                : (enabled) async {
+                    try {
+                      await player.setPacReplayGainEnabled(enabled);
+                      if (!mounted) return;
+                      setState(() {
+                        _message = enabled
+                            ? 'ReplayGain enabled for tagged PAC PCM tracks.'
+                            : 'ReplayGain disabled.';
+                      });
+                    } catch (error) {
+                      if (!mounted) return;
+                      setState(() {
+                        _message = 'PAC ReplayGain could not be changed: $error';
+                      });
+                    }
+                  },
+          ),
+        ]),
+        const SizedBox(height: 12),
+        _groupCard(context, [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
             child: Row(
