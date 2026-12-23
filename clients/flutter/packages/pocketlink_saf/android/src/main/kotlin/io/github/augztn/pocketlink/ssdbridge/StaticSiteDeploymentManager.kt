@@ -241,8 +241,47 @@ internal class StaticSiteDeploymentManager(
         }
         // Retention cleanup is post-activation maintenance. It must never delete
         // the newly active release if pruning itself encounters an I/O/database error.
-        runCatching { pruneOldReleases(appId) }
+        runCatching {
+            pruneOldReleases(appId)
+            reconcileOrphanedReleases(appId)
+        }
         return record
+    }
+
+    /**
+     * Removes abandoned UUID release directories that have no registry record.
+     * Only direct, canonical children of this app's releases directory are eligible.
+     */
+    internal fun reconcileOrphanedReleases(appId: String): Int {
+        require(appRegistry.get(appId) != null) { "Application not found" }
+        val hostingRoot = File(context.filesDir, "hosting").canonicalFile
+        val appRoot = File(hostingRoot, appId).canonicalFile
+        require(appRoot.parentFile == hostingRoot && appRoot.name == appId)
+        val releasesRoot = File(appRoot, "releases").canonicalFile
+        require(releasesRoot.parentFile == appRoot && releasesRoot.name == "releases")
+        if (!releasesRoot.isDirectory) return 0
+
+        val registeredPaths = releaseStore.list(appId, 50)
+            .mapNotNull { release ->
+                val directory = File(release.directory).canonicalFile
+                directory.takeIf {
+                    it.parentFile == releasesRoot && it.name == release.id
+                }?.path
+            }.toSet()
+
+        var removed = 0
+        releasesRoot.listFiles()?.forEach { candidate ->
+            val directory = candidate.canonicalFile
+            val isReleaseId = directory.name.length == 36 &&
+                runCatching { UUID.fromString(directory.name) }.isSuccess
+            if (directory.parentFile == releasesRoot && directory.isDirectory &&
+                isReleaseId && directory.path !in registeredPaths &&
+                directory.deleteRecursively()
+            ) {
+                removed += 1
+            }
+        }
+        return removed
     }
 
     private fun pruneOldReleases(appId: String) {
