@@ -1227,14 +1227,21 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           const Divider(height: 1),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Text('Tone shelves', style: Theme.of(context).textTheme.titleSmall),
+            child: Text(
+              'Tone shelves',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
           ),
-          _dspSliderRow(context, 'Bass shelf', _bassDbDraft, -12, 12, ' dB',
-              (v) => setState(() => _bassDbDraft = v),
-              (_) => _applyDspEqBands(_eqBandsDraft, bassDb: _bassDbDraft)),
-          _dspSliderRow(context, 'Treble shelf', _trebleDbDraft, -12, 12, ' dB',
-              (v) => setState(() => _trebleDbDraft = v),
-              (_) => _applyDspEqBands(_eqBandsDraft, trebleDb: _trebleDbDraft)),
+          _dspSliderRow(
+            context, 'Bass shelf', _bassDbDraft, -12, 12, ' dB',
+            (v) => setState(() => _bassDbDraft = v),
+            (_) => _applyDspEqBands(_eqBandsDraft, bassDb: _bassDbDraft),
+          ),
+          _dspSliderRow(
+            context, 'Treble shelf', _trebleDbDraft, -12, 12, ' dB',
+            (v) => setState(() => _trebleDbDraft = v),
+            (_) => _applyDspEqBands(_eqBandsDraft, trebleDb: _trebleDbDraft),
+          ),
           const Divider(height: 1),
           SwitchListTile(
             title: const Text('Compressor'),
@@ -1245,21 +1252,46 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
               _applyDspEqBands(_eqBandsDraft, compressorEnabled: v);
             },
           ),
-          _dspSliderRow(context, 'Threshold', _compressorThresholdDraft, -60, 0, ' dB',
-              (v) => setState(() => _compressorThresholdDraft = v),
-              (_) => _applyDspEqBands(_eqBandsDraft, compressorThresholdDb: _compressorThresholdDraft)),
-          _dspSliderRow(context, 'Ratio', _compressorRatioDraft, 1, 20, ':1',
-              (v) => setState(() => _compressorRatioDraft = v),
-              (_) => _applyDspEqBands(_eqBandsDraft, compressorRatio: _compressorRatioDraft)),
-          _dspSliderRow(context, 'Knee', _compressorKneeDraft, 0, 24, ' dB',
-              (v) => setState(() => _compressorKneeDraft = v),
-              (_) => _applyDspEqBands(_eqBandsDraft, compressorKneeDb: _compressorKneeDraft)),
-          _dspSliderRow(context, 'Attack', _compressorAttackDraft, 1, 100, ' ms',
-              (v) => setState(() => _compressorAttackDraft = v),
-              (_) => _applyDspEqBands(_eqBandsDraft, compressorAttackMs: _compressorAttackDraft)),
-          _dspSliderRow(context, 'Release', _compressorReleaseDraft, 10, 1000, ' ms',
-              (v) => setState(() => _compressorReleaseDraft = v),
-              (_) => _applyDspEqBands(_eqBandsDraft, compressorReleaseMs: _compressorReleaseDraft)),
+          _dspSliderRow(
+            context, 'Threshold', _compressorThresholdDraft, -60, 0, ' dB',
+            (v) => setState(() => _compressorThresholdDraft = v),
+            (_) => _applyDspEqBands(
+              _eqBandsDraft,
+              compressorThresholdDb: _compressorThresholdDraft,
+            ),
+          ),
+          _dspSliderRow(
+            context, 'Ratio', _compressorRatioDraft, 1, 20, ':1',
+            (v) => setState(() => _compressorRatioDraft = v),
+            (_) => _applyDspEqBands(
+              _eqBandsDraft,
+              compressorRatio: _compressorRatioDraft,
+            ),
+          ),
+          _dspSliderRow(
+            context, 'Knee', _compressorKneeDraft, 0, 24, ' dB',
+            (v) => setState(() => _compressorKneeDraft = v),
+            (_) => _applyDspEqBands(
+              _eqBandsDraft,
+              compressorKneeDb: _compressorKneeDraft,
+            ),
+          ),
+          _dspSliderRow(
+            context, 'Attack', _compressorAttackDraft, 1, 100, ' ms',
+            (v) => setState(() => _compressorAttackDraft = v),
+            (_) => _applyDspEqBands(
+              _eqBandsDraft,
+              compressorAttackMs: _compressorAttackDraft,
+            ),
+          ),
+          _dspSliderRow(
+            context, 'Release', _compressorReleaseDraft, 10, 1000, ' ms',
+            (v) => setState(() => _compressorReleaseDraft = v),
+            (_) => _applyDspEqBands(
+              _eqBandsDraft,
+              compressorReleaseMs: _compressorReleaseDraft,
+            ),
+          ),
           SwitchListTile(
             title: const Text('Soft peak control'),
             subtitle: const Text('Gentle saturation stage; not a true-peak limiter'),
