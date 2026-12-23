@@ -39,7 +39,13 @@ class GitHubStaticSiteSourceTest {
     @Test
     fun branchValidationAllowsNestedBranchesAndRejectsTraversal() {
         assertEquals("feature/site", source.validateBranch(" feature/site "))
-        listOf("", "../main", "main/../secret", "main//other", "/main", "main/", "x".repeat(129), "main.lock")
+        listOf(
+            "", "../main", "main/../secret", "main//other", "/main", "main/",
+            "x".repeat(129), "main.lock", ".hidden", "feature/.hidden",
+            "feature/name.", "feature/name.lock", "feature/name with spaces",
+            "feature/name~test", "feature/name^test", "feature/name:test",
+            "feature/name?test", "feature/name*test", "feature/name[test"
+        )
             .forEach { value ->
                 assertFalse(value, runCatching { source.validateBranch(value) }.isSuccess)
             }
