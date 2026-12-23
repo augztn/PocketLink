@@ -590,7 +590,7 @@ internal class NativeApiServer(
             runCatching { input.close() }
             return jsonError(Response.Status.INTERNAL_ERROR, error.message ?: "Could not start local AI generation")
         }
-        return newChunkedResponse(
+        return DisconnectSafeResponse.chunked(
             Response.Status.OK,
             "text/event-stream; charset=utf-8",
             input
@@ -1453,9 +1453,9 @@ internal class NativeApiServer(
             }
         }
         val response = if (length >= 0) {
-            newFixedLengthResponse(status, body.contentType()?.toString() ?: mimeType, input, length)
+            DisconnectSafeResponse.fixedLength(status, body.contentType()?.toString() ?: mimeType, input, length)
         } else {
-            newChunkedResponse(status, body.contentType()?.toString() ?: mimeType, input)
+            DisconnectSafeResponse.chunked(status, body.contentType()?.toString() ?: mimeType, input)
         }
         response.addHeader("Accept-Ranges", "bytes")
         upstream.header("Content-Range")?.let { response.addHeader("Content-Range", it) }
