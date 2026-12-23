@@ -304,6 +304,7 @@ class _WorkspaceConsoleDialogState extends State<_WorkspaceConsoleDialog> {
   void dispose() {
     _command.dispose();
     _path.dispose();
+    _content.dispose();
     super.dispose();
   }
 
@@ -316,6 +317,7 @@ class _WorkspaceConsoleDialogState extends State<_WorkspaceConsoleDialog> {
         appId: widget.app.id,
         command: command,
         path: _path.text.trim().isEmpty ? '.' : _path.text.trim(),
+        content: command == 'write' ? _content.text : null,
       );
       if (mounted) setState(() => _output = output);
     } on DioException catch (error) {
