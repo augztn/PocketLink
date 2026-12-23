@@ -241,26 +241,32 @@ Creation returns `id`, the one-time `token`, `url_path` (`/share/<TOKEN>`), and 
 - Resource limits: one active job; source file 1 byte–4 GiB; output up to 2 GiB; at least 2.5 GiB free cache space; 4 GiB cache ceiling; 24-hour cache expiry.
 - The conversion uses Android device codecs through AndroidX Media3 Transformer. Unsupported codecs or unavailable hardware encoders produce a failed job, not a silent fallback. This is background file conversion, not live transcoding. DLNA does not yet advertise the converted file as an alternate resource.
 
-## Application Hosting registry (initial foundation)
+## Application Hosting (Android static-site deployment milestone)
 
-All routes below are authenticated through the existing Host password/session verifier and remain subject to the native listener's loopback/Tailscale cleartext peer policy.
-
-The initial hosting foundation exposes application metadata management only:
+All hosting management routes below are authenticated through the existing Host password/session verifier and remain subject to the native listener's loopback/Tailscale cleartext peer policy. No hosting route bypasses the existing authentication boundary.
 
 | Method | Path | Behavior |
 | --- | --- | --- |
-| GET | `/api/hosting/apps` | List up to 100 registered applications. Optional `limit` query parameter is clamped to 1–100. |
-| POST | `/api/hosting/apps` | Create a draft application. JSON: `name`, `slug`, `runtime`, `source_type`, optional non-secret `source_label`. |
-| GET | `/api/hosting/apps/{id}` | Retrieve one application by its generated UUID. |
-| DELETE | `/api/hosting/apps/{id}` | Delete application metadata only when its state is draft, stopped, failed or deleted. |
+| GET | `/api/hosting/apps` | List up to 100 registered applications. Optional `limit` is clamped to 1–100. |
+| POST | `/api/hosting/apps` | Create an application draft. JSON: `name`, `slug`, `runtime`, `source_type`, optional non-secret `source_label`. |
+| GET | `/api/hosting/apps/{id}` | Retrieve an application by generated UUID. |
+| DELETE | `/api/hosting/apps/{id}` | Delete a deletable app and its release files/metadata. |
+| POST | `/api/hosting/apps/{id}/deployments` | Upload a static-site ZIP as multipart form data using the `file` field. |
+| GET | `/api/hosting/apps/{id}/deployments` | List retained static release metadata. |
+| GET/HEAD | `/api/hosting/apps/{id}/site/{path}` | Serve an asset from the active static release. An empty path serves root `index.html`. |
 
-Supported runtime identifiers are `node`, `python`, `go`, `php`, and `static`. Supported source type identifiers are `git`, `zip`, and `local`. Creating an application does not fetch source, install a runtime, execute code, or expose a network route.
+Supported runtime identifiers are `node`, `python`, `go`, `php`, and `static`; source identifiers are `git`, `zip`, and `local`. These are registry metadata values, not runtime availability claims. Only apps with runtime `static` and source type `zip` can currently deploy.
 
-Application slugs are normalized to lowercase and must be 1–48 characters using letters, digits and internal hyphens. Reserved management paths are rejected. Environment-variable validation and bounded resource-policy models exist in the native domain layer, but environment secret storage and enforcement are not exposed through the API yet.
+Static ZIP upload requires a positive `Content-Length` no greater than 33 MiB including multipart overhead. The extracted archive is limited to 32 MiB compressed, 128 MiB expanded, 32 MiB per file and 2,000 entries. A root `index.html` is required. Traversal, absolute paths, backslashes, NULs, duplicate entries, file/directory conflicts, overlong paths, and excessive compression ratios are rejected. The imported content is never executed.
 
-Application metadata is persisted in a dedicated app-private SQLite database (`pocketlink_hosting.db`), separate from the media index database. The registry stores no Git credentials, environment values, or source URL credentials. The `source_label` field is display metadata and rejects credential-bearing URL authority values.
+A successful deployment is extracted to an immutable app-private release directory, recorded in a dedicated SQLite release store, and selected as the active release. The application record transitions to `deployed`. Deployment history contains release ID, file count, expanded bytes and creation time; it does not expose absolute paths. Failed deployment extraction is removed. A static asset response uses an explicit MIME mapping, `Cache-Control: private, no-store`, and `X-Content-Type-Options: nosniff`.
 
-The capability manifest advertises this limited registry as `hosting.apps` and explicitly states that runtime installation, source acquisition, builds, process execution, gateway routing and public exposure are not yet available. Clients must not infer deployment capability from the runtime identifiers accepted during draft creation.
+Static assets are served only through the authenticated native API listener. This milestone does not provide unauthenticated website hosting, custom domains, HTTPS, a reverse proxy, public tunnel exposure, Git acquisition, build pipelines, runtime execution, rollback selection, or Node.js/Python/Go/PHP deployment. Do not infer those capabilities from accepted runtime identifiers.
 
-Delete returns HTTP 409 when the application is not in a deletable state. Duplicate slugs return HTTP 409. Invalid names, slugs, runtimes and source types return HTTP 400. List and detail responses use `Cache-Control: no-store` and never contain environment values or credentials.
+Application slugs are normalized to lowercase and must be 1–48 characters using letters, digits and internal hyphens. Reserved management paths are rejected. Environment validation and resource-policy models exist in the native domain layer, but environment secret storage and enforcement are not exposed through the API yet.
 
+Application metadata is persisted in `pocketlink_hosting.db`; static release metadata is persisted separately in `pocketlink_hosting_releases.db`. Both databases are app-private and separate from the media index. The registry stores no Git credentials, environment values or source URL credentials. The `source_label` field is display metadata and rejects credential-bearing URL authority values.
+
+The capability manifest advertises the implemented registry, ZIP deployment, deployment listing and authenticated static asset routes. It explicitly states that non-static runtimes, Git acquisition, builds, process execution, domains, HTTPS and public ingress are unavailable.
+
+Duplicate slugs return HTTP 409. Invalid names, slugs, runtimes and source types return HTTP 400. Missing apps/releases/assets return HTTP 404. Unsupported runtime/source combinations are rejected. List and detail responses use `Cache-Control: no-store` and never contain environment values, credentials or private filesystem paths.
