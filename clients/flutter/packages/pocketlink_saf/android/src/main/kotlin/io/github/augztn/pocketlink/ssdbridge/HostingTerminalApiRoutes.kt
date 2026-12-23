@@ -107,7 +107,7 @@ internal class HostingTerminalApiRoutes(
         require(directory.isDirectory) { "Directory not found" }
         val children = directory.listFiles()?.sortedBy { it.name } ?: emptyList()
         require(children.size <= MAX_LIST_ENTRIES) { "Directory contains too many entries to display" }
-        return children.joinToString("\\n") { child ->
+        return children.joinToString("\n") { child ->
             val safe = child.canonicalFile
             require(safe == root || safe.path.startsWith(root.path + File.separator)) {
                 "Workspace contains an unsafe symbolic link"
@@ -157,11 +157,11 @@ internal class HostingTerminalApiRoutes(
         private const val MAX_PATH_CHARS = 240
         private const val MAX_READ_BYTES = 32 * 1024L
         private const val MAX_LIST_ENTRIES = 200
-        private const val HELP = "PocketLink workspace console (restricted; no shell execution)\\n" +
-            "help                 Show commands\\n" +
-            "pwd                  Show workspace path\\n" +
-            "ls [path]            List a workspace directory\\n" +
-            "cat path             Read a UTF-8 text file (max 32 KiB)\\n" +
+        private const val HELP = "PocketLink workspace console (restricted; no shell execution)\n" +
+            "help                 Show commands\n" +
+            "pwd                  Show workspace path\n" +
+            "ls [path]            List a workspace directory\n" +
+            "cat path             Read a UTF-8 text file (max 32 KiB)\n" +
             "mkdir path           Create a directory"
     }
 }
