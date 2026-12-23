@@ -78,7 +78,9 @@ impl fmt::Display for PcmPipelineError {
 impl std::error::Error for PcmPipelineError {}
 
 impl From<DspError> for PcmPipelineError {
-    fn from(value: DspError) -> Self { Self::Dsp(value) }
+    fn from(value: DspError) -> Self {
+        Self::Dsp(value)
+    }
 }
 
 impl From<PcmConversionError> for PcmPipelineError {
@@ -142,8 +144,12 @@ impl PcmProcessingPipeline {
             return Err(PcmPipelineError::InvalidInputCapacity(max_input_frames));
         }
         validate_plan(&plan, dither)?;
-        if plan.mode == PlaybackMode::Raw && dsp_settings.is_some_and(|settings| settings.enabled) {
-            return Err(PcmPipelineError::InvalidPlan("RAW mode cannot enable DSP"));
+        if plan.mode == PlaybackMode::Raw
+            && dsp_settings.is_some_and(|settings| settings.enabled)
+        {
+            return Err(PcmPipelineError::InvalidPlan(
+                "RAW mode cannot enable DSP",
+            ));
         }
 
         let input_channels = plan.source_format.channels() as usize;
@@ -180,7 +186,16 @@ impl PcmProcessingPipeline {
             .checked_mul(output_channels)
             .ok_or(PcmPipelineError::SizeOverflow)?;
 
-        let dsp = dsp_settings.filter(|settings| settings.enabled).map(|settings| DspProcessor::new(settings, plan.output_format.sample_rate_hz, output_channels)).transpose()?;
+        let dsp = dsp_settings
+            .filter(|settings| settings.enabled)
+            .map(|settings| {
+                DspProcessor::new(
+                    settings,
+                    plan.output_format.sample_rate_hz,
+                    output_channels,
+                )
+            })
+            .transpose()?;
 
         Ok(Self {
             plan,
@@ -602,8 +617,20 @@ mod tests {
         let plan = plan(source, source, PlaybackMode::Adaptive);
         let mut settings = DspSettings::default();
         settings.enabled = true;
-        settings.bands[5] = EqBand { frequency_hz: 1000.0, gain_db: 6.0, q: 1.0, kind: FilterKind::Peaking };
-        let mut pipeline = PcmProcessingPipeline::new_with_dsp(plan, 8, PcmDither::None, 1, Some(settings)).unwrap();
+        settings.bands[5] = EqBand {
+            frequency_hz: 1_000.0,
+            gain_db: 6.0,
+            q: 1.0,
+            kind: FilterKind::Peaking,
+        };
+        let mut pipeline = PcmProcessingPipeline::new_with_dsp(
+            plan,
+            8,
+            PcmDither::None,
+            1,
+            Some(settings),
+        )
+        .unwrap();
         let input = [0x00, 0x20, 0x00, 0x20];
         let mut output = [0u8; 4];
         pipeline.process(&input, &mut output, true).unwrap();
@@ -618,7 +645,13 @@ mod tests {
         let mut settings = DspSettings::default();
         settings.enabled = true;
         assert!(matches!(
-            PcmProcessingPipeline::new_with_dsp(plan, 8, PcmDither::None, 1, Some(settings)),
+            PcmProcessingPipeline::new_with_dsp(
+                plan,
+                8,
+                PcmDither::None,
+                1,
+                Some(settings),
+            ),
             Err(PcmPipelineError::InvalidPlan(_))
         ));
     }
