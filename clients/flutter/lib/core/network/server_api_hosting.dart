@@ -29,3 +29,51 @@ extension ServerApiHosting on ServerApi {
     await _dio.delete<void>('/api/hosting/apps/$id');
   }
 }
+
+
+  Future<HostedDeployment> deployStaticHostedApplication({
+    required String appId,
+    required String archivePath,
+  }) async {
+    final filename = archivePath.split(RegExp(r'[/\\\\]')).last;
+    final form = FormData.fromMap({
+      'file': await MultipartFile.fromFile(archivePath, filename: filename),
+    });
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/hosting/apps/$appId/deployments',
+      data: form,
+      options: Options(contentType: Headers.multipartFormDataContentType),
+    );
+    final deployment = response.data?['deployment'];
+    if (deployment is! Map) {
+      throw const FormatException('Invalid deployment response from host.');
+    }
+    return HostedDeployment.fromJson(Map<String, dynamic>.from(deployment));
+  }
+
+  Future<List<HostedDeployment>> listHostedDeployments(String appId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/hosting/apps/$appId/deployments',
+      options: Options(extra: {'pocketlink.priority': 'background'}),
+    );
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => HostedDeployment.fromJson(Map<String, dynamic>.from(item)))
+        .toList(growable: false);
+  }
+
+  Future<HostedDeployment> rollbackHostedApplication({
+    required String appId,
+    required String releaseId,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/hosting/apps/$appId/rollback',
+      data: {'release_id': releaseId},
+    );
+    final deployment = response.data?['deployment'];
+    if (deployment is! Map) {
+      throw const FormatException('Invalid rollback response from host.');
+    }
+    return HostedDeployment.fromJson(Map<String, dynamic>.from(deployment));
+  }
