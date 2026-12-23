@@ -28,8 +28,6 @@ extension ServerApiHosting on ServerApi {
   Future<void> deleteHostedApplication(String id) async {
     await _dio.delete<void>('/api/hosting/apps/$id');
   }
-}
-
 
   Future<HostedDeployment> deployStaticHostedApplication({
     required String appId,
@@ -77,3 +75,4 @@ extension ServerApiHosting on ServerApi {
     }
     return HostedDeployment.fromJson(Map<String, dynamic>.from(deployment));
   }
+}
