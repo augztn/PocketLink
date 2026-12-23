@@ -80,7 +80,7 @@ class PacPlaybackSessionTest {
             session.setDspSettings(List(10) { 2.0 }, 0.25, 1.1)
             throw AssertionError("Expected aggregate EQ headroom to be enforced")
         } catch (expected: IllegalArgumentException) {
-            assertTrue(expected.message.orEmpty().contains("18 dB total positive boost"))
+            assertTrue(expected.message.orEmpty().contains("18 dB combined EQ/spatial headroom"))
         }
         try {
             session.setDspSettings(gains, 1.1, 1.0)
