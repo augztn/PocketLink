@@ -57,6 +57,27 @@ class PacPlaybackSessionTest {
     }
 
     @Test
+    fun appliesCustomEqBandsThroughTheActiveDecoder() {
+        val output = RecordingOutput().apply { blockWrites = true }
+        val decoder = RecordingDecoder(blocksBeforeEof = 10)
+        val session = PacPlaybackSession(output = output, decoderFactory = { decoder })
+        val gains = listOf(2.0, 1.5, 1.0, 0.5, 0.0, -0.5, -1.0, -1.5, -2.0, -2.5)
+
+        session.start("test-audio")
+        assertTrue(output.writeEntered.await(2, TimeUnit.SECONDS))
+        session.setDspEqBands(gains)
+
+        assertEquals(gains, decoder.eqBands)
+        try {
+            session.setDspEqBands(listOf(1.0))
+            throw AssertionError("Expected invalid EQ shape to be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("10 finite band gains"))
+        }
+        session.close()
+    }
+
+    @Test
     fun rendersPcmUntilEndOfStreamAndReleasesResources() {
         val output = RecordingOutput()
         val decoder = RecordingDecoder(blocksBeforeEof = 2)
@@ -395,8 +416,11 @@ class PacPlaybackSessionTest {
             private set
         @Volatile var dspPreset = 0
             private set
+        @Volatile var eqBands: List<Double> = emptyList()
+            private set
 
         override fun setDspPreset(preset: Int) { dspPreset = preset }
+        override fun setDspEqBands(gainsDb: List<Double>) { eqBands = gainsDb.toList() }
 
         override fun readInto(buffer: ByteBuffer): Int {
             if (blocksRead >= blocksBeforeEof) return 0
