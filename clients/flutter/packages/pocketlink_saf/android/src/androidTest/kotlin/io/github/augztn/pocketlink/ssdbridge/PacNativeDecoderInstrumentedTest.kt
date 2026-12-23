@@ -106,9 +106,10 @@ class PacNativeDecoderInstrumentedTest {
             PacNativeDecoder(file.absolutePath, dop = true).use { decoder ->
                 try {
                     decoder.setDspSettings(
-                        listOf(0.0, 0.0, -4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
-                        crossfeedMix = 0.0,
-                        stereoWidth = 1.0,
+                        listOf(
+                            0.0, 0.0, -4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                            0.0, 1.0, 0.0, 0.0, 0.0, -12.0, 3.0, 6.0, 8.0, 120.0, 0.0,
+                        ),
                     )
                     throw AssertionError("DoP carrier playback must reject custom EQ.")
                 } catch (expected: IllegalStateException) {
