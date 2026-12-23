@@ -857,11 +857,12 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     try {
       await PersistentAudioPlayer.instance.setPacDspPreset(preset);
       if (!mounted) return;
+      final dopActive = PersistentAudioPlayer.instance.isPacDopActive;
       setState(() {
         _changingDsp = false;
         _message = preset == 0
             ? 'DSP disabled. PAC uses its byte-exact RAW path when no format conversion is required.'
-            : PersistentAudioPlayer.instance.isPacDopActive
+            : dopActive
                 ? 'Preset saved. DSP will apply to the next PCM session; DoP carrier playback remains unprocessed.'
                 : 'DSP preset saved and applied to the active PAC PCM session, if one is playing.';
       });
@@ -878,16 +879,34 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     final preset = AppSettings.instance.pacDspPreset;
     final player = PersistentAudioPlayer.instance;
     final presets = <(int, String, String)>[
-      (0, 'Off', 'No sample processing. Preserves source PCM bytes when the negotiated path allows it.'),
-      (1, 'Bass', 'Subtle low-frequency emphasis with a restrained high-frequency lift.'),
+      (
+        0,
+        'Off',
+        'No sample processing. Preserves source PCM bytes when the negotiated path allows it.',
+      ),
+      (
+        1,
+        'Bass',
+        'Subtle low-frequency emphasis with a restrained high-frequency lift.',
+      ),
       (2, 'Vocal', 'A mild presence-range emphasis for speech and vocals.'),
       (3, 'Warm', 'A gentle midrange tilt with softer high-frequency energy.'),
     ];
     final selected = presets.firstWhere((item) => item.$1 == preset);
+    final activePlayback = !player.isPacActive
+        ? 'No active PAC session'
+        : player.isPacDopActive
+            ? 'DoP carrier · DSP bypassed'
+            : 'PAC PCM session';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionTitle(context, 'PAC DSP Studio', 'Native processing · applied after decoding and resampling'),
+        _sectionTitle(
+          context,
+          'PAC DSP Studio',
+          'Native processing · applied after decoding and resampling',
+        ),
         _groupCard(context, [
           ListTile(
             leading: const Icon(Icons.graphic_eq_rounded),
@@ -906,8 +925,12 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
             ),
           ),
           const Divider(height: 1),
-          _detailRow(context, 'Processing engine', 'Rust · native PAC PCM pipeline'),
-          _detailRow(context, 'Active playback', player.isPacActive ? (player.isPacDopActive ? 'DoP carrier · DSP bypassed' : 'PAC PCM session') : 'No active PAC session'),
+          _detailRow(
+            context,
+            'Processing engine',
+            'Rust · native PAC PCM pipeline',
+          ),
+          _detailRow(context, 'Active playback', activePlayback),
           _detailRow(context, 'Default profile', 'Off'),
         ]),
         const SizedBox(height: 14),
@@ -915,14 +938,16 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           context,
           icon: Icons.info_outline_rounded,
           title: 'Processing and bit-perfect output',
-          body: 'Any EQ or DSP changes sample values, so processed playback is not bit-perfect. Off keeps DSP out of the signal path. DoP carrier playback cannot use DSP and remains unchanged.',
+          body:
+              'Any EQ or DSP changes sample values, so processed playback is not bit-perfect. Off keeps DSP out of the signal path. DoP carrier playback cannot use DSP and remains unchanged.',
         ),
         const SizedBox(height: 10),
         _notice(
           context,
           icon: Icons.tune_rounded,
           title: 'Current profile scope',
-          body: 'These are conservative built-in profiles. Per-band EQ editing, crossfeed, compressor controls, limiter controls and output capability evidence are not exposed yet.',
+          body:
+              'These are conservative built-in profiles. Per-band EQ editing, crossfeed, compressor controls, limiter controls and output capability evidence are not exposed yet.',
         ),
       ],
     );
