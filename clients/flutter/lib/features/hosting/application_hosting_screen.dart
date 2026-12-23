@@ -159,6 +159,13 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 
+  Future<void> _terminal(HostedApplication app) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _WorkspaceConsoleDialog(api: widget.api, app: app),
+    );
+  }
+
   Future<void> _delete(HostedApplication app) async {
     final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: const Text('Delete application?'),
@@ -238,6 +245,11 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
                             : const Icon(Icons.upload_file_rounded),
                       ),
                     IconButton(
+                      tooltip: 'Workspace console',
+                      onPressed: () => _terminal(app),
+                      icon: const Icon(Icons.terminal_rounded),
+                    ),
+                    IconButton(
                       tooltip: 'Delete application',
                       onPressed: {'draft', 'deployed', 'stopped', 'failed'}.contains(app.state)
                           ? () => _delete(app) : null,
@@ -256,6 +268,97 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
     'go' => Icons.memory_rounded, 'php' => Icons.code_rounded,
     _ => Icons.web_rounded,
   };
+}
+
+class _WorkspaceConsoleDialog extends StatefulWidget {
+  const _WorkspaceConsoleDialog({required this.api, required this.app});
+  final ServerApi api;
+  final HostedApplication app;
+
+  @override
+  State<_WorkspaceConsoleDialog> createState() => _WorkspaceConsoleDialogState();
+}
+
+class _WorkspaceConsoleDialogState extends State<_WorkspaceConsoleDialog> {
+  final _command = TextEditingController(text: 'help');
+  final _path = TextEditingController(text: '.');
+  String _output = 'Restricted workspace console. No shell commands or application code are executed.';
+  bool _running = false;
+
+  @override
+  void dispose() {
+    _command.dispose();
+    _path.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run() async {
+    final command = _command.text.trim();
+    if (command.isEmpty || _running) return;
+    setState(() => _running = true);
+    try {
+      final output = await widget.api.runHostedWorkspaceCommand(
+        appId: widget.app.id,
+        command: command,
+        path: _path.text.trim().isEmpty ? '.' : _path.text.trim(),
+      );
+      if (mounted) setState(() => _output = output);
+    } on DioException catch (error) {
+      final data = error.response?.data;
+      if (mounted) setState(() => _output =
+        data is Map && data['detail'] is String ? data['detail'] as String : error.message ?? 'Console request failed.');
+    } catch (error) {
+      if (mounted) setState(() => _output = error.toString());
+    } finally {
+      if (mounted) setState(() => _running = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('${widget.app.name} · Workspace'),
+    content: SizedBox(
+      width: 520,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _command,
+            decoration: const InputDecoration(labelText: 'Command (help, pwd, ls, cat, mkdir)'),
+            onSubmitted: (_) => _run(),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _path,
+            decoration: const InputDecoration(labelText: 'Relative workspace path'),
+            onSubmitted: (_) => _run(),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(maxHeight: 220, minHeight: 100),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: SingleChildScrollView(
+              child: SelectableText(_output, style: const TextStyle(fontFamily: 'monospace')),
+            ),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+      FilledButton(
+        onPressed: _running ? null : _run,
+        child: _running
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Text('Run'),
+      ),
+    ],
+  );
 }
 
 class _HostingDraft {
