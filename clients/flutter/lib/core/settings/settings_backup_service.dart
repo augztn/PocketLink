@@ -247,7 +247,7 @@ class SettingsBackupService {
       final integrity = decoded['integrity'];
       if (integrity is! Map<String, dynamic> ||
           integrity['algorithm'] != 'SHA-256' ||
-          integrity['digest'] is! String ||
+          integrity['digest'] is! String)
           integrity['digest'] is! String) {
         throw const FormatException('The settings backup has no valid integrity metadata.');
       }
@@ -257,79 +257,6 @@ class SettingsBackupService {
       }
       final payload = Map<String, dynamic>.from(decoded)..remove('integrity');
       if (_checksum(payload) != digest) {
-        throw const FormatException('The settings backup failed its SHA-256 integrity check.');
-      }
-    }
-
-    final incoming = decoded['settings'] as Map<String, dynamic>;
-    if (incoming.length > _allowedKeys.length ||
-        incoming.keys.any((key) => !_allowedKeys.contains(key))) {
-      throw const FormatException('The backup contains unsupported settings.');
-    }
-
-    for (final entry in incoming.entries) {
-      final value = entry.value;
-      if (!_isValidSetting(entry.key, value)) {
-        throw FormatException('Invalid value for ${entry.key}.');
-      }
-    }
-
-    final preferences = await SharedPreferences.getInstance();
-    final previous = <String, Object?>{
-      for (final key in _allowedKeys) key: preferences.get(key),
-    };
-
-    try {
-      for (final key in _allowedKeys) {
-        final value = incoming[key];
-        if (value == null) {
-          await preferences.remove(key);
-          continue;
-        }
-        final success = switch (value) {
-          bool v => await preferences.setBool(key, v),
-          int v => await preferences.setInt(key, v),
-          double v => await preferences.setDouble(key, v),
-          String v => await preferences.setString(key, v),
-          _ => false,
-        };
-        if (!success) throw StateError('Could not restore $key.');
-      }
-    } catch (_) {
-      for (final entry in previous.entries) {
-        final value = entry.value;
-        if (value == null) {
-          await preferences.remove(entry.key);
-        } else {
-          switch (value) {
-            case bool v:
-              await preferences.setBool(entry.key, v);
-              break;
-            case int v:
-              await preferences.setInt(entry.key, v);
-              break;
-            case double v:
-              await preferences.setDouble(entry.key, v);
-              break;
-            case String v:
-              await preferences.setString(entry.key, v);
-              break;
-            case List<String> v:
-              await preferences.setStringList(entry.key, v);
-              break;
-          }
-        }
-      }
-      rethrow;
-    }
-    return incoming.length;
-  }
-}
-).hasMatch(integrity['digest'] as String)) {
-        throw const FormatException('The settings backup has no valid integrity metadata.');
-      }
-      final payload = Map<String, dynamic>.from(decoded)..remove('integrity');
-      if (_checksum(payload) != integrity['digest']) {
         throw const FormatException('The settings backup failed its SHA-256 integrity check.');
       }
     }
