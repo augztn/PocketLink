@@ -88,8 +88,8 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
 
   Future<void> _delete(HostedApplication app) async {
     final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      title: const Text('Delete application draft?'),
-      content: Text('Remove "${app.name}" from the registry? Source files are not deleted.'),
+      title: const Text('Delete application?'),
+      content: Text('Remove "${app.name}" and its hosted releases?'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
@@ -125,7 +125,7 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
             decoration: BoxDecoration(color: colors.surfaceContainerLow,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: colors.outlineVariant)),
-            child: const Text('Static ZIP hosting is available now. Create a Static site with ZIP archive as its source, upload a ZIP containing a root index.html, then manage deployment history and rollback. Node.js, Python, Go, PHP, Git builds, custom domains and public hosting are not available yet.'),
+            child: const Text('Static ZIP hosting is available now. Create a Static site with ZIP archive as its source, upload a ZIP containing a root index.html, Deployment history and rollback are available through the authenticated hosting API. Node.js, Python, Go, PHP, Git builds, custom domains and public hosting are not available yet.'),
           ),
           const SizedBox(height: 16),
           if (_loading && _apps.isEmpty)
