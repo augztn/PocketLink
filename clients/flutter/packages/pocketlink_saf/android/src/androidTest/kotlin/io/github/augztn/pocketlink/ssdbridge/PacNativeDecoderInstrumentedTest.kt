@@ -33,6 +33,9 @@ class PacNativeDecoderInstrumentedTest {
                 assertEquals(2, decoder.encodingCode)
                 assertTrue(decoder.hasKnownDuration)
                 assertEquals(2L, decoder.durationFrames)
+                // WAV fixture has no ReplayGain tags; enabling the option must
+                // preserve the RAW byte-exact path.
+                decoder.setReplayGainEnabled(true)
 
                 val pcm = ByteBuffer.allocateDirect(32).order(ByteOrder.LITTLE_ENDIAN)
                 assertEquals(8, decoder.readInto(pcm))
@@ -104,6 +107,12 @@ class PacNativeDecoderInstrumentedTest {
 
         try {
             PacNativeDecoder(file.absolutePath, dop = true).use { decoder ->
+                try {
+                    decoder.setReplayGainEnabled(true)
+                    throw AssertionError("DoP carrier playback must reject ReplayGain.")
+                } catch (expected: IllegalStateException) {
+                    assertTrue(expected.message.orEmpty().contains("could not apply"))
+                }
                 try {
                     decoder.setDspSettings(
                         listOf(
