@@ -161,8 +161,6 @@ internal class HostingApiRoutes(
         return response
     }
 
-    private fun sessionMethodIsHead(): Boolean = false
-
     private fun HostingAppRecord.toJson() = JSONObject()
         .put("id", id)
         .put("name", name)
