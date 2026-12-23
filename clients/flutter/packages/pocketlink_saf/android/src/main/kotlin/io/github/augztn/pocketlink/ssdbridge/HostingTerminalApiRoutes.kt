@@ -1,0 +1,143 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import android.content.Context
+import fi.iki.elonen.NanoHTTPD
+import org.json.JSONObject
+import java.io.File
+import java.nio.charset.StandardCharsets
+
+/**
+ * Restricted workspace console. This deliberately does not invoke a shell or
+ * execute uploaded application code; each supported command is implemented as
+ * a bounded filesystem operation inside one application's private workspace.
+ */
+internal class HostingTerminalApiRoutes(
+    context: Context,
+    private val registry: HostingRegistry,
+    private val parseJsonBody: (NanoHTTPD.IHTTPSession) -> JSONObject?,
+    private val jsonResponse: (JSONObject) -> NanoHTTPD.Response
+) {
+    private val workspaceRoot = File(context.filesDir, "hosting").canonicalFile
+
+    fun serve(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response? {
+        if (!session.uri.startsWith(BASE_PATH)) return null
+        if (session.method != NanoHTTPD.Method.POST) {
+            return error(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "Use POST for workspace console commands")
+        }
+        val appId = session.uri.removePrefix(BASE_PATH).substringBefore('/')
+        if (appId.isBlank() || appId.contains('/')) {
+            return error(NanoHTTPD.Response.Status.BAD_REQUEST, "An application ID is required")
+        }
+        val app = registry.get(appId)
+            ?: return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
+        val body = parseJsonBody(session)
+            ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A JSON command request is required")
+        val command = body.optString("command").trim()
+        val argument = body.optString("path", ".")
+        return try {
+            val root = workspaceFor(app.id)
+            val target = resolve(root, argument)
+            val output = when (command) {
+                "help" -> HELP
+                "pwd" -> if (target == root) "/" else "/" + target.relativeTo(root).invariantSeparatorsPath
+                "ls" -> list(root, target)
+                "cat" -> readText(root, target)
+                "mkdir" -> {
+                    require(target != root) { "The workspace root already exists" }
+                    require(!target.exists()) { "The path already exists" }
+                    require(target.mkdirs()) { "Could not create the directory" }
+                    "Created /" + target.relativeTo(root).invariantSeparatorsPath
+                }
+                else -> throw IllegalArgumentException("Unsupported command. Run 'help' for the allowed commands.")
+            }
+            NativeDiagnostics.record(
+                level = "INFO", category = "hosting", component = "workspace_console",
+                message = "Workspace console command completed",
+                fields = mapOf("app_id" to app.id, "command" to command)
+            )
+            jsonResponse(JSONObject().put("ok", true).put("command", command).put("output", output))
+                .apply { addHeader("Cache-Control", "no-store") }
+        } catch (error: IllegalArgumentException) {
+            error(NanoHTTPD.Response.Status.BAD_REQUEST, error.message ?: "Invalid workspace command")
+        } catch (_: Exception) {
+            error(NanoHTTPD.Response.Status.INTERNAL_ERROR, "Workspace command could not be completed")
+        }
+    }
+
+    private fun workspaceFor(appId: String): File {
+        val appDirectory = File(workspaceRoot, appId).canonicalFile
+        require(appDirectory.parentFile == workspaceRoot && appDirectory.name == appId) {
+            "Invalid application workspace"
+        }
+        val workspace = File(appDirectory, "workspace")
+        if (!workspace.exists()) require(workspace.mkdirs()) { "Could not initialize workspace" }
+        val canonical = workspace.canonicalFile
+        require(canonical.parentFile == appDirectory && canonical.isDirectory) {
+            "Workspace path is not a safe directory"
+        }
+        return canonical
+    }
+
+    private fun resolve(root: File, rawPath: String): File {
+        require(rawPath.length <= MAX_PATH_CHARS) { "Path is too long" }
+        require(!rawPath.contains('\\u0000') && !rawPath.startsWith("/") &&
+            !rawPath.startsWith("\\\\") && !Regex("^[A-Za-z]:").containsMatchIn(rawPath)) {
+            "Use a relative workspace path"
+        }
+        val segments = rawPath.replace('\\\\', '/').split('/')
+        require(segments.none { it == ".." }) { "Parent-directory traversal is not allowed" }
+        val candidate = File(root, rawPath).canonicalFile
+        require(candidate == root || candidate.path.startsWith(root.path + File.separator)) {
+            "Path escapes the application workspace"
+        }
+        return candidate
+    }
+
+    private fun list(root: File, directory: File): String {
+        require(directory.isDirectory) { "Directory not found" }
+        val children = directory.listFiles()?.sortedBy { it.name } ?: emptyList()
+        require(children.size <= MAX_LIST_ENTRIES) { "Directory contains too many entries to display" }
+        return children.joinToString("\\n") { child ->
+            val safe = child.canonicalFile
+            require(safe == root || safe.path.startsWith(root.path + File.separator)) {
+                "Workspace contains an unsafe symbolic link"
+            }
+            (if (child.isDirectory) "d " else "f ") + child.name +
+                if (child.isFile) " (" + child.length() + " bytes)" else ""
+        }.ifEmpty { "(empty)" }
+    }
+
+    private fun readText(root: File, file: File): String {
+        require(file.isFile) { "File not found" }
+        val canonical = file.canonicalFile
+        require(canonical == root || canonical.path.startsWith(root.path + File.separator)) {
+            "File escapes the application workspace"
+        }
+        require(file.length() <= MAX_READ_BYTES) { "File exceeds the 32 KiB console read limit" }
+        val bytes = file.readBytes()
+        require(bytes.none { it == 0.toByte() }) { "Binary files cannot be displayed in the console" }
+        return String(bytes, StandardCharsets.UTF_8)
+    }
+
+    private fun error(status: NanoHTTPD.Response.Status, message: String) =
+        NanoHTTPD.newFixedLengthResponse(
+            status, "application/json; charset=utf-8",
+            JSONObject().put("detail", message).toString()
+        ).apply {
+            addHeader("Cache-Control", "no-store")
+            addHeader("X-Content-Type-Options", "nosniff")
+        }
+
+    companion object {
+        private const val BASE_PATH = "/api/hosting/apps/"
+        private const val MAX_PATH_CHARS = 240
+        private const val MAX_READ_BYTES = 32 * 1024L
+        private const val MAX_LIST_ENTRIES = 200
+        private const val HELP = "PocketLink workspace console (restricted; no shell execution)\\n" +
+            "help                 Show commands\\n" +
+            "pwd                  Show workspace path\\n" +
+            "ls [path]            List a workspace directory\\n" +
+            "cat path             Read a UTF-8 text file (max 32 KiB)\\n" +
+            "mkdir path           Create a directory"
+    }
+}
