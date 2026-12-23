@@ -18,11 +18,12 @@ extension AppSettingsMedia on AppSettings {
 
   Future<void> setPacDspEqBands(List<double> gainsDb) async {
     if (gainsDb.length != 10 ||
-        gainsDb.any((gain) => !gain.isFinite || gain < -12.0 || gain > 12.0)) {
+        gainsDb.any((gain) => !gain.isFinite || gain < -12.0 || gain > 12.0) ||
+        gainsDb.where((gain) => gain > 0).fold<double>(0, (sum, gain) => sum + gain) > 18.0) {
       throw ArgumentError.value(
         gainsDb,
         'gainsDb',
-        'PAC EQ requires 10 finite gains between -12 and +12 dB.',
+        'PAC EQ requires 10 finite gains between -12 and +12 dB and no more than 18 dB total positive boost.',
       );
     }
     final values = List<double>.unmodifiable(gainsDb);
