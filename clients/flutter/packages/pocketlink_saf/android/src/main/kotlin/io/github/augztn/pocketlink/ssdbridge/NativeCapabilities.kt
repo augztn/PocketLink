@@ -139,11 +139,15 @@ internal object NativeCapabilities {
                 "GET /api/hosting/apps/{id}",
                 "DELETE /api/hosting/apps/{id}",
                 "POST /api/hosting/apps/{id}/deployments",
+                "POST /api/hosting/apps/{id}/deployments/github",
                 "GET /api/hosting/apps/{id}/deployments",
                 "POST /api/hosting/apps/{id}/rollback",
+                "GET /api/hosting/apps/{id}/secrets",
+                "POST /api/hosting/apps/{id}/secrets",
+                "DELETE /api/hosting/apps/{id}/secrets/{key}",
                 "GET|HEAD /api/hosting/apps/{id}/site/{path}"
             ),
-            note = "Supports authenticated ZIP deployment and private static asset serving only. Imported content is never executed. Node.js, Python, Go, PHP, Git acquisition, build pipelines, custom domains, HTTPS and public ingress are not yet available."
+            note = "Supports authenticated ZIP and public GitHub source-archive deployments, encrypted per-app environment secrets, and private static asset serving. GitHub deployments require a public repository and root index.html; imported content is never executed. Node.js, Python, Go, PHP runtime execution, build pipelines, custom domains, HTTPS and public ingress are not yet available."
         )
         capability(
             capabilities,
