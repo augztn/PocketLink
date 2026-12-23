@@ -48,11 +48,29 @@ impl<R: Read + Seek> WavpackRead for PacWavpackReader<R> {
 
 /// Sequential WavPack source. Integer PCM is preserved exactly in S32LE;
 /// WavPack DSD bytes are decoded natively and converted by PAC's streaming FIR.
+fn replay_gain_from_tags(tags: &[(String, String)]) -> Option<f64> {
+    let mut track_gain = None;
+    let mut album_gain = None;
+    for (key, value) in tags {
+        let normalized = key.trim().to_ascii_lowercase();
+        let target = match normalized.as_str() {
+            "replaygain_track_gain" | "replay_gain_track_gain" => &mut track_gain,
+            "replaygain_album_gain" | "replay_gain_album_gain" => &mut album_gain,
+            _ => continue,
+        };
+        if target.is_none() {
+            *target = crate::symphonia_source::parse_replay_gain_db(value);
+        }
+    }
+    track_gain.or(album_gain)
+}
+
 pub struct WavpackPcmSource {
     reader: WavpackReader,
     format: PcmFormat,
     total_frames: Option<u64>,
     position_frames: u64,
+    replay_gain_db: Option<f64>,
     channels: usize,
     bits_per_sample: u8,
     scratch: Vec<i32>,
@@ -81,10 +99,18 @@ impl WavpackPcmSource {
         let mut reader = if is_dsd {
             WavpackReader::with_reader(input).dsd_native().build()
         } else {
-            WavpackReader::with_reader(input).build()
+            WavpackReader::with_reader(input).tags().build()
         }
         .map_err(|error| format!("could not open WavPack source: {error}"))?;
 
+        let replay_gain_db = if is_dsd {
+            None
+        } else {
+            let tags = reader
+                .get_text_tag_items()
+                .map_err(|error| format!("could not read WavPack metadata tags: {error}"))?;
+            replay_gain_from_tags(&tags)
+        };
         let mode = reader.get_mode().map_err(|error| error.to_string())?;
         if mode & WAVPACK_MODE_FLOAT != 0 {
             return Err(
@@ -248,6 +274,7 @@ impl WavpackPcmSource {
             format,
             total_frames,
             position_frames: 0,
+            replay_gain_db,
             channels,
             bits_per_sample: u8::try_from(bits_per_sample)
                 .map_err(|_| "WavPack bit depth is out of range.")?,
@@ -263,6 +290,10 @@ impl WavpackPcmSource {
             dsd_eof: false,
             dsd_flushed: false,
         })
+    }
+
+    pub fn replay_gain_db(&self) -> Option<f64> {
+        self.replay_gain_db
     }
 
     /// Consume this already-open DSD-flagged WavPack stream as native DSD bytes.
@@ -950,5 +981,38 @@ mod tests {
         let mut source = WavpackPcmSource::open(Cursor::new(bytes)).unwrap();
         assert!(source.read_frames(&mut [0; 7]).is_err());
         assert!(source.seek_frame(3).is_err());
+    }
+}
+
+#[cfg(test)]
+mod replay_gain_tests {
+    use super::*;
+
+    #[test]
+    fn track_gain_precedes_album_gain_and_keys_are_case_insensitive() {
+        let tags = vec![
+            ("ReplayGain_Album_Gain".into(), "-7.0 dB".into()),
+            ("REPLAYGAIN_TRACK_GAIN".into(), "-3.5 dB".into()),
+        ];
+        assert_eq!(replay_gain_from_tags(&tags), Some(-3.5));
+    }
+
+    #[test]
+    fn album_gain_is_fallback_and_invalid_track_tag_does_not_mask_it() {
+        let tags = vec![
+            ("replaygain_track_gain".into(), "not-a-number".into()),
+            ("replaygain_album_gain".into(), "-8 dB".into()),
+        ];
+        assert_eq!(replay_gain_from_tags(&tags), Some(-8.0));
+    }
+
+    #[test]
+    fn malformed_or_unrelated_tags_are_ignored() {
+        let tags = vec![
+            ("artist".into(), "PocketLink".into()),
+            ("replaygain_track_gain".into(), "NaN".into()),
+            ("replaygain_album_gain".into(), "99 dB".into()),
+        ];
+        assert_eq!(replay_gain_from_tags(&tags), None);
     }
 }
