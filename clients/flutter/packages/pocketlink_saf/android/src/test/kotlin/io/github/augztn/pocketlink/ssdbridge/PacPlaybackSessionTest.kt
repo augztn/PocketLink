@@ -74,6 +74,12 @@ class PacPlaybackSessionTest {
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message.orEmpty().contains("10 finite band gains"))
         }
+        try {
+            session.setDspEqBands(List(10) { 2.0 })
+            throw AssertionError("Expected aggregate EQ headroom to be enforced")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("18 dB total positive boost"))
+        }
         session.close()
     }
 
