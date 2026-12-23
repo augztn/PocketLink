@@ -698,6 +698,12 @@ class PersistentAudioPlayer extends ChangeNotifier {
           {'preset': dspSettings.pacDspPreset},
         );
       }
+      if (!_pacIsDop && dspSettings.pacReplayGainEnabled) {
+        await _mediaChannel.invokeMethod<void>(
+          'pacSetReplayGain',
+          {'enabled': true},
+        );
+      }
       startupWatch.stop();
       AppLogger.event(
         'pac.startup.completed',
@@ -783,6 +789,25 @@ class PersistentAudioPlayer extends ChangeNotifier {
     await player.setAudioDriver('null');
     if (forceRestart || !_pacActive) {
       await _startPacForCurrentItem(force: forceRestart);
+    }
+  }
+
+  Future<void> setPacReplayGainEnabled(bool enabled) async {
+    await AppSettings.instance.setPacReplayGainEnabled(enabled);
+    if (!_pacActive || _pacIsDop) return;
+    try {
+      await _mediaChannel.invokeMethod<void>(
+        'pacSetReplayGain',
+        {'enabled': enabled},
+      );
+    } on PlatformException catch (error) {
+      AppLogger.warning(
+        'PAC ReplayGain could not be applied',
+        category: 'media',
+        component: 'pac_engine',
+        fields: {'enabled': enabled, 'error': error.message ?? error.code},
+      );
+      rethrow;
     }
   }
 
