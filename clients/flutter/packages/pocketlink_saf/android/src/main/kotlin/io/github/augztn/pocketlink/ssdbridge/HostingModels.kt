@@ -17,6 +17,7 @@ internal enum class HostingRuntime(val wireValue: String) {
 
 internal enum class HostingAppState(val wireValue: String) {
     DRAFT("draft"),
+    DEPLOYED("deployed"),
     QUEUED("queued"),
     ACQUIRING("acquiring"),
     BUILDING("building"),
@@ -36,7 +37,8 @@ internal enum class HostingAppState(val wireValue: String) {
 
     companion object {
         private val TRANSITIONS = mapOf(
-            DRAFT to setOf(QUEUED, DELETING),
+            DRAFT to setOf(QUEUED, DEPLOYED, DELETING),
+            DEPLOYED to setOf(DEPLOYED, DELETING),
             QUEUED to setOf(ACQUIRING, FAILED, STOPPED, DELETING),
             ACQUIRING to setOf(BUILDING, FAILED, STOPPED, DELETING),
             BUILDING to setOf(BUILT, FAILED, STOPPED, DELETING),
