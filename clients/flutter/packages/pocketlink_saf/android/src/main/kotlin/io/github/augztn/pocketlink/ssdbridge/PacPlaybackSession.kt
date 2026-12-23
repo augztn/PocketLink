@@ -25,6 +25,7 @@ internal interface PacPlaybackDecoder : Closeable {
     fun seekToFrame(frame: Long)
     fun setDspPreset(preset: Int) {}
     fun setDspSettings(settings: List<Double>) {}
+    fun setReplayGainEnabled(enabled: Boolean) {}
 }
 
 internal interface PacPlaybackOutput : Closeable {
@@ -183,6 +184,19 @@ internal class PacPlaybackSession(
             output.play()
             state = State.PLAYING
             synchronized(monitor) { monitor.notifyAll() }
+        }
+    }
+
+    fun setReplayGainEnabled(enabled: Boolean) = synchronized(lifecycleLock) {
+        if (enabled) {
+            check(state == State.PLAYING || state == State.PAUSED) {
+                "PAC ReplayGain can only change during an active playback session."
+            }
+            check(!isDopCarrier) { "ReplayGain is unavailable for DoP carrier playback." }
+        }
+        synchronized(decoderLock) {
+            checkNotNull(decoder) { "PAC decoder is not available." }
+                .setReplayGainEnabled(enabled)
         }
     }
 
