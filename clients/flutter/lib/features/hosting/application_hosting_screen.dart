@@ -176,6 +176,13 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
     );
   }
 
+  Future<void> _secrets(HostedApplication app) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _HostingSecretsDialog(api: widget.api, app: app),
+    );
+  }
+
   Future<void> _delete(HostedApplication app) async {
     final yes = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       title: const Text('Delete application?'),
@@ -259,6 +266,11 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
                             : const Icon(Icons.upload_file_rounded),
                       ),
                     IconButton(
+                      tooltip: 'Environment secrets',
+                      onPressed: () => _secrets(app),
+                      icon: const Icon(Icons.key_rounded),
+                    ),
+                    IconButton(
                       tooltip: 'Workspace console',
                       onPressed: () => _terminal(app),
                       icon: const Icon(Icons.terminal_rounded),
@@ -282,6 +294,157 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
     'go' => Icons.memory_rounded, 'php' => Icons.code_rounded,
     _ => Icons.web_rounded,
   };
+}
+
+class _HostingSecretsDialog extends StatefulWidget {
+  const _HostingSecretsDialog({required this.api, required this.app});
+  final ServerApi api;
+  final HostedApplication app;
+
+  @override
+  State<_HostingSecretsDialog> createState() => _HostingSecretsDialogState();
+}
+
+class _HostingSecretsDialogState extends State<_HostingSecretsDialog> {
+  final _key = TextEditingController();
+  final _value = TextEditingController();
+  List<String> _names = const [];
+  String? _error;
+  bool _loading = true, _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _key.dispose();
+    _value.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final names = await widget.api.listHostedSecretNames(widget.app.id);
+      if (mounted) setState(() { _names = names; _error = null; _loading = false; });
+    } catch (error) {
+      if (mounted) setState(() { _error = error.toString(); _loading = false; });
+    }
+  }
+
+  Future<void> _save() async {
+    final key = _key.text.trim();
+    if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]{0,127}$').hasMatch(key)) {
+      setState(() => _error = 'Use a valid environment variable name.');
+      return;
+    }
+    if (_value.text.isEmpty || _saving) return;
+    setState(() { _saving = true; _error = null; });
+    try {
+      final names = await widget.api.putHostedSecret(
+        appId: widget.app.id, key: key, value: _value.text,
+      );
+      if (mounted) setState(() {
+        _names = names;
+        _key.clear();
+        _value.clear();
+      });
+    } on DioException catch (error) {
+      final data = error.response?.data;
+      if (mounted) setState(() => _error =
+        data is Map && data['detail'] is String ? data['detail'] as String : error.message ?? 'Could not save secret.');
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _remove(String key) async {
+    try {
+      await widget.api.deleteHostedSecret(appId: widget.app.id, key: key);
+      await _load();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('${widget.app.name} · Secrets'),
+    content: SizedBox(
+      width: 440,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Secret values are encrypted with Android Keystore. Existing values are never returned or displayed. Saving an existing name replaces its value.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _key,
+            textCapitalization: TextCapitalization.none,
+            autocorrect: false,
+            decoration: const InputDecoration(labelText: 'Environment variable name'),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _value,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: const InputDecoration(labelText: 'Secret value'),
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton(
+              onPressed: _saving ? null : _save,
+              child: _saving
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Save secret'),
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ],
+          const Divider(height: 20),
+          Align(alignment: Alignment.centerLeft, child: Text('STORED KEYS · ${_names.length}')),
+          const SizedBox(height: 4),
+          if (_loading)
+            const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())
+          else if (_names.isEmpty)
+            const Padding(padding: EdgeInsets.all(8), child: Text('No secrets stored.'))
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 180),
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final name in _names)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.key_outlined),
+                      title: Text(name),
+                      trailing: IconButton(
+                        tooltip: 'Delete secret',
+                        onPressed: () => _remove(name),
+                        icon: const Icon(Icons.delete_outline_rounded),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+      if (!_loading) TextButton(onPressed: _load, child: const Text('Refresh')),
+    ],
+  );
 }
 
 class _WorkspaceConsoleDialog extends StatefulWidget {
