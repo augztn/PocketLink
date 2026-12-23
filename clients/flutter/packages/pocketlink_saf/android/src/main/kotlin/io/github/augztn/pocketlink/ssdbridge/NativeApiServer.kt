@@ -190,6 +190,14 @@ internal class NativeApiServer(
         StaticSiteDeploymentManager(context, hostingRegistry)
     }
     private val hostingDeploymentManager by hostingDeploymentManagerDelegate
+    private val hostingTerminalRoutes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        HostingTerminalApiRoutes(
+            context = context,
+            registry = hostingRegistry,
+            parseJsonBody = { session -> requestBodyParser.jsonBody(session, 8L * 1024L) },
+            jsonResponse = { value -> json(value) }
+        )
+    }
     private val hostingApiRoutes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         HostingApiRoutes(
             registry = hostingRegistry,
@@ -1107,6 +1115,9 @@ internal class NativeApiServer(
                     return bad(error.message ?: "A valid HTTPS GGUF download request is required")
                 }
                 return json(job).apply { addHeader("Cache-Control", "no-store") }
+            }
+            if (session.uri.matches(Regex("^/api/hosting/apps/[^/]+/terminal$"))) {
+                hostingTerminalRoutes.serve(session)?.let { return it }
             }
             if (session.uri.startsWith("/api/hosting/")) {
                 if (session.method == Method.POST &&
