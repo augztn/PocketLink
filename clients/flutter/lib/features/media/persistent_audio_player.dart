@@ -834,10 +834,6 @@ class PersistentAudioPlayer extends ChangeNotifier {
     double compressorReleaseMs = 120.0,
     bool limiterEnabled = false,
   }) async {
-    List<double> gainsDb, {
-    double crossfeedMix = 0.0,
-    double stereoWidth = 1.0,
-  }) async {
     await AppSettings.instance.setPacDspEqBands(
       gainsDb,
       crossfeedMix: crossfeedMix,
