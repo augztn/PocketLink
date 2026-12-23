@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:dio/dio.dart';
-import 'package:file_picker/file_picker.dart';
 import '../../core/network/server_api.dart';
 
 class ApplicationHostingScreen extends StatefulWidget {
