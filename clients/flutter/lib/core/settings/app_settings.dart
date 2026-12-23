@@ -124,6 +124,8 @@ class AppSettings extends ChangeNotifier {
   static const _pacDspPresetKey = 'settings_pac_dsp_preset';
   static const _pacDspEqBandsKey = 'settings_pac_dsp_eq_bands';
   static const _pacDspCustomEqEnabledKey = 'settings_pac_dsp_custom_eq_enabled';
+  static const _pacDspCrossfeedMixKey = 'settings_pac_dsp_crossfeed_mix';
+  static const _pacDspStereoWidthKey = 'settings_pac_dsp_stereo_width';
   static const _discoverResolverProfileKey = 'settings_discover_resolver_profile';
   static const _discoverRegionKey = 'settings_discover_region';
   static const discoverRegions = <String, String>{
@@ -244,6 +246,8 @@ class AppSettings extends ChangeNotifier {
   int _pacDspPreset = 0;
   List<double> _pacDspEqBands = List<double>.filled(10, 0.0);
   bool _pacDspCustomEqEnabled = false;
+  double _pacDspCrossfeedMix = 0.0;
+  double _pacDspStereoWidth = 1.0;
   String _discoverResolverProfile = 'automatic';
   String _discoverRegion = 'IN';
 
@@ -331,6 +335,8 @@ class AppSettings extends ChangeNotifier {
   int get pacDspPreset => _pacDspPreset;
   List<double> get pacDspEqBands => List.unmodifiable(_pacDspEqBands);
   bool get pacDspCustomEqEnabled => _pacDspCustomEqEnabled;
+  double get pacDspCrossfeedMix => _pacDspCrossfeedMix;
+  double get pacDspStereoWidth => _pacDspStereoWidth;
   String get discoverResolverProfile => _discoverResolverProfile;
   String get discoverRegion => _discoverRegion;
 
@@ -465,6 +471,16 @@ class AppSettings extends ChangeNotifier {
           storedPacEqBands ?? List<double>.filled(10, 0.0);
       _pacDspCustomEqEnabled = storedPacEqBands != null &&
           (preferences.getBool(_pacDspCustomEqEnabledKey) ?? false);
+      final storedCrossfeedMix =
+          preferences.getDouble(_pacDspCrossfeedMixKey) ?? 0.0;
+      _pacDspCrossfeedMix = storedCrossfeedMix.isFinite
+          ? storedCrossfeedMix.clamp(0.0, 1.0).toDouble()
+          : 0.0;
+      final storedStereoWidth =
+          preferences.getDouble(_pacDspStereoWidthKey) ?? 1.0;
+      _pacDspStereoWidth = storedStereoWidth.isFinite
+          ? storedStereoWidth.clamp(0.0, 1.6).toDouble()
+          : 1.0;
       final storedAudioPlaybackRate = preferences.getDouble(_audioPlaybackRateKey) ?? 1.0;
       _audioPlaybackRate = storedAudioPlaybackRate.isFinite
           ? storedAudioPlaybackRate.clamp(0.5, 2.0).toDouble()
