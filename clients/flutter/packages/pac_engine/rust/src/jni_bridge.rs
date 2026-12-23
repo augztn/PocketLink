@@ -1220,12 +1220,8 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_PacNativeBridg
     enabled: jboolean,
 ) -> jboolean {
     with_native_env(env, |env| {
-        if enabled != 0 && enabled != 1 {
-            throw(env, "PAC ReplayGain flag must be 0 or 1.");
-            return Ok(false);
-        }
         Ok(with_decoder(env, handle, |decoder| {
-            decoder.set_replay_gain_enabled(enabled == 1)?;
+            decoder.set_replay_gain_enabled(enabled)?;
             Ok(true)
         }).unwrap_or(false) as jboolean)
     })

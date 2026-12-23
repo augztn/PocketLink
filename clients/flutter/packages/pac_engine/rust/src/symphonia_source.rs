@@ -127,7 +127,7 @@ fn channel_layout_for(channels: &Channels) -> Result<ChannelLayout, String> {
 impl SymphoniaPcmReader {
     pub fn open<R: MediaSource + 'static>(source: R) -> Result<Self, String> {
         let stream = MediaSourceStream::new(Box::new(source), Default::default());
-        let format_reader = symphonia::default::get_probe()
+        let mut format_reader = symphonia::default::get_probe()
             .probe(
                 &Hint::new(),
                 stream,
