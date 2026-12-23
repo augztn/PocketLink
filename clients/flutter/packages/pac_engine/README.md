@@ -13,7 +13,7 @@ PAC is PocketLink's native audio path for eligible local Android music queues. F
 - Specialized RIFF/WAVE PCM reader and seekable reader for S16, packed S24 and S32 integer PCM, with structural validation.
 - Specialized AIFF integer PCM reader.
 - Symphonia 0.6.1 decoder adapter for enabled AAC-LC, ADPCM, ALAC, FLAC, MP3, PCM and Vorbis codec families and enabled WAV, AIFF, OGG and ISO/MP4 containers. Opus uses the separate Symphonia Opus adapter; WavPack uses the BSD-licensed native libwavpack adapter.
-- Symphonia adapter accepts positioned mono/stereo, emits S32LE PCM, and treats missing duration metadata as unknown. Integer samples are extended to 32-bit; floating samples are quantized.
+- Symphonia adapter accepts positioned mono/stereo, emits S32LE PCM, and treats missing duration metadata as unknown. Integer samples are extended to 32-bit; floating samples are quantized. PAC also reads bounded ReplayGain track/album gain tags from Symphonia metadata (track gain takes precedence).
 - Capability-based RAW, Adaptive and Custom format planning. RAW rejects conversion; Adaptive preserves the source format when supported and otherwise makes conversions explicit; Custom requires explicit permission for each conversion.
 - Integer PCM decode/encode conversion, saturation and clipping reporting, and opt-in deterministic TPDF dither.
 - Stateful bounded polyphase sinc resampling with chunk continuity, anti-alias cutoff for downsampling, and end-of-stream tail draining.
@@ -35,6 +35,7 @@ PAC is PocketLink's native audio path for eligible local Android music queues. F
 
 PAC is integrated into production playback for eligible Android local music queues, but it is not yet a complete replacement for MPV. Remaining work:
 
+- ReplayGain tag extraction is available on the Rust Symphonia source, but gain is not yet exposed through the Android session controls or applied during playback. Specialized WAV/AIFF, APE, WavPack and DSD readers do not currently expose ReplayGain tags.
 - The JNI decoder handle executes the Rust `PcmProcessingPipeline` with a RAW-preserving format plan. Adaptive/Custom conversion is not yet connected to Android output capability negotiation or user settings.
 - The Rust SPSC producer-worker scheduler remains a tested primitive. The production Kotlin session currently uses one bounded worker for decoder reads and non-blocking AudioTrack writes.
 - DSF and uncompressed DSDIFF/DFF DSD-to-PCM support FIR-reconstructed seeking. DSDIFF DST seeking is supported by replaying compressed frames from the beginning to reconstruct decoder and FIR state, so seek latency grows with the target position. WavPack DSD/DoP streams remain sequential. Multichannel DSD output remains unsupported by the current Android session. Multichannel WavPack integer PCM is supported by the production Android session for 5.1 and 7.1 layouts.
