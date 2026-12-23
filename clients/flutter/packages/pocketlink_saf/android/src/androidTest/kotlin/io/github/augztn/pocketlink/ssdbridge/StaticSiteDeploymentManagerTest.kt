@@ -118,6 +118,37 @@ class StaticSiteDeploymentManagerTest {
     }
 
     @Test
+    fun reconciliationRemovesOnlyUnregisteredReleaseDirectories() {
+        val app = registry.create(
+            name = "Recovery Demo",
+            slug = "recovery-demo",
+            runtime = HostingRuntime.STATIC,
+            sourceType = HostingSourceType.ZIP
+        )
+        val archive = File(context.cacheDir, "hosting-recovery-${UUID.randomUUID()}.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("index.html"))
+            zip.write("<h1>active</h1>".toByteArray())
+            zip.closeEntry()
+        }
+        try {
+            val active = manager.deploy(app.id, archive)
+            val releasesRoot = File(manager.activeDirectory(app.id)!!.parentFile, "")
+            val orphan = File(releasesRoot, UUID.randomUUID().toString())
+            assertTrue(orphan.mkdirs())
+            File(orphan, "partial.txt").writeText("interrupted deployment")
+
+            assertEquals(1, manager.reconcileOrphanedReleases(app.id))
+            assertTrue(!orphan.exists())
+            assertTrue(manager.activeDirectory(app.id)!!.isDirectory)
+            assertEquals(active.id, manager.activeDirectory(app.id)!!.name)
+            assertEquals(1, manager.releases(app.id).size)
+        } finally {
+            archive.delete()
+        }
+    }
+
+    @Test
     fun rejectsNonZipAndNonStaticApplications() {
         val gitApp = registry.create(
             name = "Git Static",
