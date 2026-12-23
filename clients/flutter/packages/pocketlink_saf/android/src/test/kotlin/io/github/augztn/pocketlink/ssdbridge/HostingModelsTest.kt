@@ -69,6 +69,12 @@ class HostingModelsTest {
             assertTrue(matches.contains("Server.kt"))
             assertFalse(matches.contains("README.md"))
             assertEquals("(no matches)", HostingWorkspaceSearch.find(root, "missing"))
+            repeat(105) { index ->
+                java.io.File(root, "match-$index.txt").writeText("x")
+            }
+            val bounded = HostingWorkspaceSearch.find(root, "match-")
+            assertEquals(101, bounded.lineSequence().count())
+            assertTrue(bounded.contains("search limit reached"))
             assertFalse(runCatching { HostingWorkspaceSearch.find(root, "../") }.isSuccess)
             assertFalse(runCatching { HostingWorkspaceSearch.find(root, "x".repeat(129)) }.isSuccess)
         } finally {
