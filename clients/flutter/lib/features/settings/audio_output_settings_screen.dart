@@ -894,7 +894,9 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
         _changingDsp = false;
         _message = PersistentAudioPlayer.instance.isPacDopActive
             ? 'Custom EQ saved. DoP carrier playback remains unprocessed.'
-            : 'Custom EQ saved and applied to PAC PCM playback.';
+            : PersistentAudioPlayer.instance.isPacActive
+                ? 'Custom EQ saved and applied to PAC PCM playback.'
+                : 'Custom EQ saved. It will apply to the next eligible PAC PCM session.';
       });
     } catch (error) {
       if (!mounted) return;
@@ -1006,7 +1008,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
                       min: -12,
                       max: 12,
                       divisions: 48,
-                      value: _eqBandsDraft[index].clamp(-12.0, 12.0),
+                      value: _eqBandsDraft[index].clamp(-12.0, 12.0).toDouble(),
                       onChanged: _changingDsp
                           ? null
                           : (value) => setState(() {
@@ -1050,7 +1052,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           icon: Icons.tune_rounded,
           title: 'Current profile scope',
           body:
-              'These are conservative built-in profiles. Per-band EQ editing, crossfeed, compressor controls, limiter controls and output capability evidence are not exposed yet.',
+              'The custom 10-band EQ is editable and saved. Crossfeed controls, user-named presets, ReplayGain and detailed compressor/limiter controls are not exposed yet.',
         ),
       ],
     );
