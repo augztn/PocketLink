@@ -26,6 +26,8 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   bool _changingDriver = false;
   bool _changingDsp = false;
   List<double> _eqBandsDraft = List<double>.of(AppSettings.instance.pacDspEqBands);
+  double _crossfeedMixDraft = AppSettings.instance.pacDspCrossfeedMix;
+  double _stereoWidthDraft = AppSettings.instance.pacDspStereoWidth;
   double _songRate = 1.0;
   bool _changingSongRate = false;
   String? _message;
@@ -852,7 +854,11 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   Future<void> _applyDspPreset(int? preset) async {
     if (preset == null) return;
     if (preset == 4) {
-      await _applyDspEqBands(AppSettings.instance.pacDspEqBands);
+      await _applyDspEqBands(
+        AppSettings.instance.pacDspEqBands,
+        crossfeedMix: AppSettings.instance.pacDspCrossfeedMix,
+        stereoWidth: AppSettings.instance.pacDspStereoWidth,
+      );
       return;
     }
     setState(() {
@@ -880,15 +886,27 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     }
   }
 
-  Future<void> _applyDspEqBands(List<double> gainsDb) async {
+  Future<void> _applyDspEqBands(
+    List<double> gainsDb, {
+    double? crossfeedMix,
+    double? stereoWidth,
+  }) async {
     if (_changingDsp) return;
+    final mix = crossfeedMix ?? _crossfeedMixDraft;
+    final width = stereoWidth ?? _stereoWidthDraft;
     setState(() {
       _changingDsp = true;
       _eqBandsDraft = List<double>.of(gainsDb);
+      _crossfeedMixDraft = mix;
+      _stereoWidthDraft = width;
       _message = null;
     });
     try {
-      await PersistentAudioPlayer.instance.setPacDspEqBands(gainsDb);
+      await PersistentAudioPlayer.instance.setPacDspEqBands(
+        gainsDb,
+        crossfeedMix: mix,
+        stereoWidth: width,
+      );
       if (!mounted) return;
       setState(() {
         _changingDsp = false;
@@ -903,7 +921,9 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       setState(() {
         _changingDsp = false;
         _eqBandsDraft = List<double>.of(AppSettings.instance.pacDspEqBands);
-        _message = 'PAC could not apply custom EQ: ${error.toString()}';
+        _crossfeedMixDraft = AppSettings.instance.pacDspCrossfeedMix;
+        _stereoWidthDraft = AppSettings.instance.pacDspStereoWidth;
+        _message = 'PAC could not apply custom DSP settings: ${error.toString()}';
       });
     }
   }
@@ -984,7 +1004,11 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
                 TextButton.icon(
                   onPressed: _changingDsp
                       ? null
-                      : () => _applyDspEqBands(List<double>.filled(10, 0.0)),
+                      : () => _applyDspEqBands(
+                          List<double>.filled(10, 0.0),
+                          crossfeedMix: 0.0,
+                          stereoWidth: 1.0,
+                        ),
                   icon: const Icon(Icons.restart_alt_rounded, size: 18),
                   label: const Text('Reset'),
                 ),
@@ -1037,6 +1061,63 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(
+              children: [
+                const Expanded(child: Text('Headphone crossfeed')),
+                Text('${(_crossfeedMixDraft * 100).round()}%'),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Slider(
+              min: 0,
+              max: 1,
+              divisions: 20,
+              value: _crossfeedMixDraft,
+              onChanged: _changingDsp
+                  ? null
+                  : (value) => setState(() => _crossfeedMixDraft = value),
+              onChangeEnd: _changingDsp
+                  ? null
+                  : (_) => _applyDspEqBands(
+                        _eqBandsDraft,
+                        crossfeedMix: _crossfeedMixDraft,
+                        stereoWidth: _stereoWidthDraft,
+                      ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Row(
+              children: [
+                const Expanded(child: Text('Stereo width')),
+                Text('${(_stereoWidthDraft * 100).round()}%'),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Slider(
+              min: 0,
+              max: 1.6,
+              divisions: 32,
+              value: _stereoWidthDraft,
+              onChanged: _changingDsp
+                  ? null
+                  : (value) => setState(() => _stereoWidthDraft = value),
+              onChangeEnd: _changingDsp
+                  ? null
+                  : (_) => _applyDspEqBands(
+                        _eqBandsDraft,
+                        crossfeedMix: _crossfeedMixDraft,
+                        stereoWidth: _stereoWidthDraft,
+                      ),
+            ),
+          ),
         ]),
         const SizedBox(height: 14),
         _notice(
@@ -1052,7 +1133,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           icon: Icons.tune_rounded,
           title: 'Current profile scope',
           body:
-              'The custom 10-band EQ is editable and saved. Crossfeed controls, user-named presets, ReplayGain and detailed compressor/limiter controls are not exposed yet.',
+              'Custom EQ, headphone crossfeed and stereo width are editable and saved. User-named presets, ReplayGain and detailed compressor/limiter controls are not exposed yet.',
         ),
       ],
     );
