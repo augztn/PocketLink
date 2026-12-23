@@ -36,7 +36,7 @@ internal class HostingApiRoutes(
                     session.method == NanoHTTPD.Method.GET -> listDeployments(segments[3])
                 segments.size >= 5 && segments[2] == "apps" && segments[4] == "site" &&
                     (session.method == NanoHTTPD.Method.GET || session.method == NanoHTTPD.Method.HEAD) ->
-                    serveStaticAsset(segments[3], session.uri.substringAfter("/site", "").removePrefix("/"))
+                    serveStaticAsset(segments[3], session.uri.substringAfter("/site", "").removePrefix("/"), session.method)
                 segments.size == 4 && segments[2] == "apps" && segments[3].isNotBlank() ->
                     error(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "Unsupported application operation")
                 else -> error(
@@ -143,7 +143,7 @@ internal class HostingApiRoutes(
             .apply { addHeader("Cache-Control", "no-store") }
     }
 
-    private fun serveStaticAsset(id: String, requestPath: String): NanoHTTPD.Response {
+    private fun serveStaticAsset(id: String, requestPath: String, method: NanoHTTPD.Method): NanoHTTPD.Response {
         val directory = deploymentManager.activeDirectory(id)
             ?: return error(NanoHTTPD.Response.Status.NOT_FOUND, "No active static release exists")
         val file = StaticSiteFileResolver().resolve(directory, requestPath)
@@ -157,7 +157,7 @@ internal class HostingApiRoutes(
         response.addHeader("Cache-Control", "private, no-store")
         response.addHeader("X-Content-Type-Options", "nosniff")
         response.addHeader("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'self'")
-        if (sessionMethodIsHead()) response.setRequestMethod(NanoHTTPD.Method.HEAD)
+        if (method == NanoHTTPD.Method.HEAD) response.setRequestMethod(NanoHTTPD.Method.HEAD)
         return response
     }
 
