@@ -92,6 +92,32 @@ class StaticSiteDeploymentManagerTest {
     }
 
     @Test
+    fun retainsAtMostFiveReleasesIncludingTheActiveRollbackTarget() {
+        val app = registry.create(
+            name = "Retention Demo",
+            slug = "retention-demo",
+            runtime = HostingRuntime.STATIC,
+            sourceType = HostingSourceType.ZIP
+        )
+        val archive = File(context.cacheDir, "hosting-retention-${UUID.randomUUID()}.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("index.html"))
+            zip.write("<h1>retention</h1>".toByteArray())
+            zip.closeEntry()
+        }
+        try {
+            repeat(7) { manager.deploy(app.id, archive) }
+            val releases = manager.releases(app.id)
+            val activeId = manager.activeDirectory(app.id)?.name
+            assertEquals(5, releases.size)
+            assertNotNull(activeId)
+            assertTrue(releases.any { it.id == activeId })
+        } finally {
+            archive.delete()
+        }
+    }
+
+    @Test
     fun rejectsNonZipAndNonStaticApplications() {
         val gitApp = registry.create(
             name = "Git Static",
