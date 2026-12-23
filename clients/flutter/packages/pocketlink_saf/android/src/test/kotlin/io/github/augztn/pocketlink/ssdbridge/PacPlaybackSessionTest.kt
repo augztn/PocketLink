@@ -83,7 +83,25 @@ class PacPlaybackSessionTest {
             assertTrue(expected.message.orEmpty().contains("21 finite settings"))
         }
         try {
-            session.setDspSettings(List(21) { index -> if (index < 10) 2.0 else when (index) { 10 -> 0.25; 11 -> 1.1; 12 -> 0.0; 13 -> 0.0; 14 -> 0.0; 15 -> -12.0; 16 -> 3.0; 17 -> 6.0; 18 -> 8.0; 19 -> 120.0; else -> 0.0 } })
+            session.setDspSettings(
+                List(21) { index ->
+                    if (index < 10) {
+                        2.0
+                    } else {
+                        when (index) {
+                            10 -> 0.25
+                            11 -> 1.1
+                            12, 13, 14 -> 0.0
+                            15 -> -12.0
+                            16 -> 3.0
+                            17 -> 6.0
+                            18 -> 8.0
+                            19 -> 120.0
+                            else -> 0.0
+                        }
+                    }
+                }
+            )
             throw AssertionError("Expected aggregate EQ headroom to be enforced")
         } catch (expected: IllegalArgumentException) {
             assertTrue(expected.message.orEmpty().contains("18 dB headroom budget"))
