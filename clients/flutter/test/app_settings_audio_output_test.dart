@@ -32,16 +32,30 @@ void main() {
       expect(preferences.getInt('settings_pac_dsp_preset'), 2);
 
       await expectLater(settings.setPacDspPreset(9), throwsArgumentError);
+      await expectLater(
+        settings.setPacDspEqBands(gains, crossfeedMix: 1.1),
+        throwsArgumentError,
+      );
+      await expectLater(
+        settings.setPacDspEqBands(gains, stereoWidth: 2.0),
+        throwsArgumentError,
+      );
       await settings.setPacDspPreset(0);
     });
 
     test('persists validated custom PAC EQ bands', () async {
       final settings = AppSettings.instance;
       final gains = <double>[2, 1.5, 1, 0.5, 0, -0.5, -1, -1.5, -2, -2.5];
-      await settings.setPacDspEqBands(gains);
+      await settings.setPacDspEqBands(
+        gains,
+        crossfeedMix: 0.25,
+        stereoWidth: 1.2,
+      );
 
       expect(settings.pacDspCustomEqEnabled, isTrue);
       expect(settings.pacDspEqBands, gains);
+      expect(settings.pacDspCrossfeedMix, 0.25);
+      expect(settings.pacDspStereoWidth, 1.2);
       final preferences = await SharedPreferences.getInstance();
       expect(
         preferences.getString('settings_pac_dsp_eq_bands'),
@@ -51,6 +65,8 @@ void main() {
         preferences.getBool('settings_pac_dsp_custom_eq_enabled'),
         isTrue,
       );
+      expect(preferences.getDouble('settings_pac_dsp_crossfeed_mix'), 0.25);
+      expect(preferences.getDouble('settings_pac_dsp_stereo_width'), 1.2);
       await expectLater(
         settings.setPacDspEqBands(List<double>.filled(9, 0)),
         throwsArgumentError,
