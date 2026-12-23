@@ -118,6 +118,26 @@ void main() {
       expect(settings.pacDspCustomEqEnabled, isFalse);
     });
 
+    test('persists the PAC ReplayGain preference', () async {
+      final settings = AppSettings.instance;
+      expect(settings.pacReplayGainEnabled, isFalse);
+      await settings.setPacReplayGainEnabled(true);
+      expect(settings.pacReplayGainEnabled, isTrue);
+
+      final preferences = await SharedPreferences.getInstance();
+      expect(
+        preferences.getBool('settings_pac_replay_gain_enabled'),
+        isTrue,
+      );
+
+      await settings.setPacReplayGainEnabled(false);
+      expect(settings.pacReplayGainEnabled, isFalse);
+      expect(
+        preferences.getBool('settings_pac_replay_gain_enabled'),
+        isFalse,
+      );
+    });
+
     test('rejects unsupported output modes', () async {
       await expectLater(
         AppSettings.instance.setAudioOutputDriver('direct_usb'),
