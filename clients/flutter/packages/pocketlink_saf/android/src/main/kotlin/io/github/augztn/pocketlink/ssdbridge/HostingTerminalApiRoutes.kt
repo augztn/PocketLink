@@ -75,6 +75,8 @@ internal class HostingTerminalApiRoutes(
                 "pwd" -> if (target == root) "/" else "/" + target.relativeTo(root).invariantSeparatorsPath
                 "ls" -> list(root, target)
                 "cat" -> readText(root, target)
+                "write" -> writeText(root, target, body.optString("content"))
+                "touch" -> touchFile(root, target)
                 "mkdir" -> {
                     require(target != root) { "The workspace root already exists" }
                     require(!target.exists()) { "The path already exists" }
@@ -134,6 +136,40 @@ internal class HostingTerminalApiRoutes(
         }.ifEmpty { "(empty)" }
     }
 
+    private fun touchFile(root: File, file: File): String {
+        require(file != root) { "Choose a file path inside the workspace" }
+        val parent = file.parentFile?.canonicalFile
+            ?: throw IllegalArgumentException("A parent directory is required")
+        require(parent == root || parent.path.startsWith(root.path + File.separator)) {
+            "File parent escapes the application workspace"
+        }
+        require(parent.isDirectory) { "Parent directory not found" }
+        require(!file.exists()) { "The path already exists" }
+        require(file.createNewFile()) { "Could not create file" }
+        return "Created /" + file.relativeTo(root).invariantSeparatorsPath
+    }
+
+    private fun writeText(root: File, file: File, content: String): String {
+        require(file != root && !file.isDirectory) { "Choose a file path inside the workspace" }
+        val bytes = content.toByteArray(StandardCharsets.UTF_8)
+        require(bytes.size <= MAX_READ_BYTES) { "Text content exceeds the 32 KiB write limit" }
+        require(bytes.none { it == 0.toByte() }) { "NUL bytes are not allowed in text files" }
+        val parent = file.parentFile?.canonicalFile
+            ?: throw IllegalArgumentException("A parent directory is required")
+        require(parent == root || parent.path.startsWith(root.path + File.separator)) {
+            "File parent escapes the application workspace"
+        }
+        require(parent.isDirectory) { "Parent directory not found" }
+        if (file.exists()) {
+            val canonical = file.canonicalFile
+            require(canonical == root || canonical.path.startsWith(root.path + File.separator)) {
+                "File escapes the application workspace"
+            }
+        }
+        file.outputStream().use { it.write(bytes) }
+        return "Wrote ${bytes.size} bytes to /" + file.relativeTo(root).invariantSeparatorsPath
+    }
+
     private fun readText(root: File, file: File): String {
         require(file.isFile) { "File not found" }
         val canonical = file.canonicalFile
@@ -180,6 +216,6 @@ internal class HostingTerminalApiRoutes(
             "pwd                  Show workspace path\n" +
             "ls [path]            List a workspace directory\n" +
             "cat path             Read a UTF-8 text file (max 32 KiB)\n" +
-            "mkdir path           Create a directory"
+            "mkdir path           Create a directory\\n" +\n            "touch path           Create an empty file\\n" +\n            "write path           Write UTF-8 text from the content field (max 32 KiB)"
     }
 }
