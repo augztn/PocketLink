@@ -75,8 +75,17 @@ internal class HostingApiRoutes(
             ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A supported runtime is required")
         val sourceType = HostingSourceType.fromWire(body.optString("source_type"))
             ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A supported source_type is required")
+        val workloadType = HostingWorkload.fromWire(body.optString("workload_type", "web"))
+            ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A supported workload_type is required")
         val sourceLabel = body.optString("source_label").takeIf { body.has("source_label") && it.isNotBlank() }
-        val record = registry.create(name, slug, runtime, sourceType, sourceLabel)
+        val record = registry.create(
+            name = name,
+            slug = slug,
+            runtime = runtime,
+            sourceType = sourceType,
+            workloadType = workloadType,
+            sourceLabel = sourceLabel
+        )
         return jsonResponse(JSONObject().put("app", record.toJson()))
             .apply { addHeader("Cache-Control", "no-store") }
     }
@@ -187,6 +196,7 @@ internal class HostingApiRoutes(
         .put("name", name)
         .put("slug", slug)
         .put("runtime", runtime.wireValue)
+        .put("workload_type", workloadType.wireValue)
         .put("source_type", sourceType.wireValue)
         .put("source_label", sourceLabel ?: JSONObject.NULL)
         .put("state", state.wireValue)
