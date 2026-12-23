@@ -72,12 +72,13 @@ impl DspSettings {
     /// Small, conservative built-in profiles. Zero means bypass.
     /// These are starting points, not room-correction profiles.
     pub fn preset(id: u8) -> Option<Self> {
-        let mut settings = Self::default();
         if id == 0 {
-            return Some(settings);
+            return Some(Self::default());
         }
-
-        settings.enabled = true;
+        let mut settings = Self {
+            enabled: true,
+            ..Self::default()
+        };
         let gains: [f64; 10] = match id {
             1 => {
                 settings.preamp_db = -2.0;
@@ -97,10 +98,14 @@ impl DspSettings {
             31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0,
             16_000.0,
         ];
-        for index in 0..10 {
-            settings.bands[index] = EqBand {
-                frequency_hz: frequencies[index],
-                gain_db: gains[index],
+        for (band, (frequency_hz, gain_db)) in settings
+            .bands
+            .iter_mut()
+            .zip(frequencies.into_iter().zip(gains))
+        {
+            *band = EqBand {
+                frequency_hz,
+                gain_db,
                 q: 1.0,
                 kind: FilterKind::Peaking,
             };
@@ -333,8 +338,8 @@ impl DspProcessor {
             for (channel, sample) in frame.iter_mut().enumerate() {
                 let filter_base = channel * 12;
                 let mut value = *sample * preamp;
-                for filter_index in 0..12 {
-                    value = self.filters[filter_base + filter_index].run(value);
+                for filter in &mut self.filters[filter_base..filter_base + 12] {
+                    value = filter.run(value);
                 }
                 *sample = value;
             }
@@ -429,9 +434,11 @@ mod tests {
             Err(DspError::InvalidFormat)
         );
 
-        let mut settings = DspSettings::default();
-        settings.enabled = true;
-        settings.stereo_width = 9.0;
+        let settings = DspSettings {
+            enabled: true,
+            stereo_width: 9.0,
+            ..DspSettings::default()
+        };
         assert!(matches!(
             DspProcessor::new(settings, 48_000, 2),
             Err(DspError::InvalidSettings)
@@ -452,9 +459,11 @@ mod tests {
 
     #[test]
     fn limiter_bounds_large_peaks() {
-        let mut settings = DspSettings::default();
-        settings.enabled = true;
-        settings.limiter_enabled = true;
+        let settings = DspSettings {
+            enabled: true,
+            limiter_enabled: true,
+            ..DspSettings::default()
+        };
         let mut processor = DspProcessor::new(settings, 48_000, 2).unwrap();
         let mut samples = [2.0, -2.0];
         processor.process(&mut samples).unwrap();
