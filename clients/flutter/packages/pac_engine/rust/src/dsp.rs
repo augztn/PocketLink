@@ -78,12 +78,21 @@ impl DspSettings {
         if gains_db
             .iter()
             .any(|gain| !gain.is_finite() || !(-12.0..=12.0).contains(gain))
-            || gains_db.iter().filter(|gain| **gain > 0.0).sum::<f64>() > 18.0
             || !crossfeed_mix.is_finite()
             || !(0.0..=1.0).contains(&crossfeed_mix)
             || !stereo_width.is_finite()
             || !(0.0..=1.6).contains(&stereo_width)
         {
+            return Err(DspError::InvalidSettings);
+        }
+        let spatial_gain =
+            (1.0 + crossfeed_mix * 0.5) * stereo_width.max(1.0);
+        let required_headroom = gains_db
+            .iter()
+            .map(|gain| (*gain).max(0.0))
+            .sum::<f64>()
+            + 20.0 * spatial_gain.log10();
+        if required_headroom > 18.0 {
             return Err(DspError::InvalidSettings);
         }
         if gains_db.iter().all(|gain| gain.abs() < f64::EPSILON)
@@ -98,7 +107,7 @@ impl DspSettings {
         ];
         let mut settings = Self {
             enabled: true,
-            preamp_db: -gains_db.iter().map(|gain| (*gain).max(0.0)).sum::<f64>(),
+            preamp_db: -required_headroom,
             crossfeed_mix,
             stereo_width,
             ..Self::default()
