@@ -43,6 +43,44 @@ void main() {
 
     expect(find.text('Could not read host device health.'), findsOneWidget);
   });
+  testWidgets('warns when host storage is nearly full', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HostDeviceMetricsCard(
+            telemetry: const HostSystemTelemetry(
+              sampledAtMs: 1,
+              manufacturer: 'Example',
+              deviceModel: 'Device',
+              androidVersion: '17',
+              cpuModel: null,
+              cpuCores: 8,
+              cpuUsagePercent: null,
+              cpuUsageStatus: 'sampling',
+              memoryTotalBytes: null,
+              memoryUsedBytes: null,
+              memoryAvailableBytes: null,
+              memoryUsagePercent: null,
+              storageTotalBytes: 32 * 1024 * 1024 * 1024,
+              storageUsedBytes: 31 * 1024 * 1024 * 1024,
+              storageAvailableBytes: 512 * 1024 * 1024,
+              storageUsagePercent: 98.4,
+              batteryPercent: null,
+              batteryStatus: 'unknown',
+            ),
+            telemetryError: null,
+            serverOnline: true,
+            volumes: const [],
+            cardDecoration: const BoxDecoration(),
+            formatBytes: (bytes) => '${(bytes / (1024 * 1024)).round()} MiB',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.textContaining('Low free space'), findsOneWidget);
+  });
+
   testWidgets('shows battery health, temperature and voltage when available', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
