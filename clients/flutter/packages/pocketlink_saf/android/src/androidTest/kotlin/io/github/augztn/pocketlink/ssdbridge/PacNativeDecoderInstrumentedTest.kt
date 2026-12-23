@@ -9,6 +9,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,6 +49,66 @@ class PacNativeDecoderInstrumentedTest {
                     lastFrame
                 )
                 assertEquals(0, decoder.readInto(pcm))
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun appliesCustomEqThroughJniAndRebuildsItsStateAfterSeek() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(context.cacheDir, "pac-native-custom-eq-test.wav")
+        val source = ByteBuffer.allocate(1024 * 4).order(ByteOrder.LITTLE_ENDIAN)
+        repeat(1024) { frame ->
+            val sample = (kotlin.math.sin(2.0 * Math.PI * 125.0 * frame / 48_000.0) * 12_000)
+                .toInt()
+                .toShort()
+            source.putShort(sample)
+            source.putShort(sample)
+        }
+        val samples = source.array()
+        file.writeBytes(pcmWav(samples))
+
+        try {
+            PacNativeDecoder(file.absolutePath).use { decoder ->
+                decoder.setDspEqBands(
+                    listOf(0.0, 0.0, -4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                )
+                val processed = ByteBuffer.allocateDirect(samples.size).order(ByteOrder.LITTLE_ENDIAN)
+                assertEquals(samples.size, decoder.readInto(processed))
+                val firstPass = ByteArray(samples.size)
+                processed.get(firstPass)
+                assertFalse(firstPass.contentEquals(samples))
+
+                decoder.seekToFrame(0)
+                val afterSeek = ByteBuffer.allocateDirect(samples.size).order(ByteOrder.LITTLE_ENDIAN)
+                assertEquals(samples.size, decoder.readInto(afterSeek))
+                val secondPass = ByteArray(samples.size)
+                afterSeek.get(secondPass)
+                assertArrayEquals(firstPass, secondPass)
+            }
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun rejectsCustomEqForDoPCarrierWithoutChangingCarrierBytes() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(context.cacheDir, "pac-native-dop-eq-test.dsf")
+        file.writeBytes(dsfFixture())
+
+        try {
+            PacNativeDecoder(file.absolutePath, dop = true).use { decoder ->
+                try {
+                    decoder.setDspEqBands(
+                        listOf(0.0, 0.0, -4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                    )
+                    throw AssertionError("DoP carrier playback must reject custom EQ.")
+                } catch (expected: IllegalStateException) {
+                    assertTrue(expected.message.orEmpty().contains("could not apply"))
+                }
             }
         } finally {
             file.delete()
