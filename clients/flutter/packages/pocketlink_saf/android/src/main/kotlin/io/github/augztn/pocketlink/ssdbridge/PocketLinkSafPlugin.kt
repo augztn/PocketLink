@@ -268,6 +268,18 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 result.success(true)
             }
             "pacStart" -> handlePacStart(call, result)
+            "pacSetReplayGain" -> {
+                val enabled = call.argument<Boolean>("enabled")
+                if (enabled == null) {
+                    result.error("PAC_REPLAYGAIN_INVALID", "A ReplayGain enabled flag is required.", null)
+                    return
+                }
+                dispatchPacCommand(result, "PAC_REPLAYGAIN_FAILED", "PAC could not apply ReplayGain.") {
+                    checkNotNull(pacSession) { "PAC playback is not active." }
+                        .setReplayGainEnabled(enabled)
+                    true
+                }
+            }
             "pacSetDspPreset" -> {
                 val preset = call.argument<Number>("preset")?.toInt()
                 if (preset == null || preset !in 0..3) {
