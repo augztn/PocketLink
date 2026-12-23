@@ -59,7 +59,7 @@ fn replay_gain_from_tags(tags: &[(String, String)]) -> Option<f64> {
             _ => continue,
         };
         if target.is_none() {
-            *target = crate::symphonia_source::parse_replay_gain_db(value);
+            *target = crate::replay_gain::parse_replay_gain_db(value);
         }
     }
     track_gain.or(album_gain)
@@ -106,9 +106,7 @@ impl WavpackPcmSource {
         let replay_gain_db = if is_dsd {
             None
         } else {
-            let tags = reader
-                .get_text_tag_items()
-                .map_err(|error| format!("could not read WavPack metadata tags: {error}"))?;
+            let tags = reader.get_text_tag_items().unwrap_or_default();
             replay_gain_from_tags(&tags)
         };
         let mode = reader.get_mode().map_err(|error| error.to_string())?;
