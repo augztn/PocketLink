@@ -561,27 +561,9 @@ impl DecoderHandle {
         if self.is_dop {
             return Err("DSP is unavailable for DoP carrier playback.".into());
         }
-        if gains_db.iter().any(|gain| !gain.is_finite() || !(-12.0..=12.0).contains(gain)) {
-            return Err("PAC EQ gains must be finite values between -12 and +12 dB.".into());
-        }
-        if gains_db.iter().all(|gain| gain.abs() < f64::EPSILON) {
-            return self.apply_dsp_settings(None);
-        }
-        let frequencies = [31.0, 62.0, 125.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 8_000.0, 16_000.0];
-        let mut settings = DspSettings {
-            enabled: true,
-            preamp_db: -gains_db.iter().copied().fold(0.0_f64, f64::max),
-            ..DspSettings::default()
-        };
-        for (band, (frequency_hz, gain_db)) in settings
-            .bands
-            .iter_mut()
-            .zip(frequencies.into_iter().zip(gains_db))
-        {
-            band.frequency_hz = frequency_hz;
-            band.gain_db = gain_db;
-        }
-        self.apply_dsp_settings(Some(settings))
+        let settings =
+            DspSettings::custom_eq(gains_db).map_err(|error| error.to_string())?;
+        self.apply_dsp_settings(settings)
     }
 
     fn apply_dsp_settings(&mut self, settings: Option<DspSettings>) -> Result<(), String> {
