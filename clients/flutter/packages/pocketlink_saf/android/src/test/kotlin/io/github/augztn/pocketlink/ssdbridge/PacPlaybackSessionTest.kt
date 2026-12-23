@@ -43,6 +43,20 @@ class PacPlaybackSessionTest {
     }
 
     @Test
+    fun appliesDspPresetThroughTheActiveDecoder() {
+        val output = RecordingOutput().apply { blockWrites = true }
+        val decoder = RecordingDecoder(blocksBeforeEof = 10)
+        val session = PacPlaybackSession(output = output, decoderFactory = { decoder })
+
+        session.start("test-audio")
+        assertTrue(output.writeEntered.await(2, TimeUnit.SECONDS))
+        session.setDspPreset(2)
+
+        assertEquals(2, decoder.dspPreset)
+        session.close()
+    }
+
+    @Test
     fun rendersPcmUntilEndOfStreamAndReleasesResources() {
         val output = RecordingOutput()
         val decoder = RecordingDecoder(blocksBeforeEof = 2)
@@ -379,6 +393,10 @@ class PacPlaybackSessionTest {
             private set
         @Volatile var closed = false
             private set
+        @Volatile var dspPreset = 0
+            private set
+
+        override fun setDspPreset(preset: Int) { dspPreset = preset }
 
         override fun readInto(buffer: ByteBuffer): Int {
             if (blocksRead >= blocksBeforeEof) return 0
