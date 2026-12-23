@@ -35,6 +35,34 @@ void main() {
       await settings.setPacDspPreset(0);
     });
 
+    test('persists validated custom PAC EQ bands', () async {
+      final settings = AppSettings.instance;
+      final gains = <double>[2, 1.5, 1, 0.5, 0, -0.5, -1, -1.5, -2, -2.5];
+      await settings.setPacDspEqBands(gains);
+
+      expect(settings.pacDspCustomEqEnabled, isTrue);
+      expect(settings.pacDspEqBands, gains);
+      final preferences = await SharedPreferences.getInstance();
+      expect(
+        preferences.getString('settings_pac_dsp_eq_bands'),
+        '[2.0,1.5,1.0,0.5,0.0,-0.5,-1.0,-1.5,-2.0,-2.5]',
+      );
+      expect(
+        preferences.getBool('settings_pac_dsp_custom_eq_enabled'),
+        isTrue,
+      );
+      await expectLater(
+        settings.setPacDspEqBands(List<double>.filled(9, 0)),
+        throwsArgumentError,
+      );
+      await expectLater(
+        settings.setPacDspEqBands([13, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+        throwsArgumentError,
+      );
+      await settings.setPacDspPreset(0);
+      expect(settings.pacDspCustomEqEnabled, isFalse);
+    });
+
     test('rejects unsupported output modes', () async {
       await expectLater(
         AppSettings.instance.setAudioOutputDriver('direct_usb'),
