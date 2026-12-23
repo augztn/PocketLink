@@ -25,6 +25,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   bool _requesting = false;
   bool _changingDriver = false;
   bool _changingDsp = false;
+  List<double> _eqBandsDraft = List<double>.of(AppSettings.instance.pacDspEqBands);
   double _songRate = 1.0;
   bool _changingSongRate = false;
   String? _message;
@@ -850,6 +851,10 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
 
   Future<void> _applyDspPreset(int? preset) async {
     if (preset == null) return;
+    if (preset == 4) {
+      await _applyDspEqBands(AppSettings.instance.pacDspEqBands);
+      return;
+    }
     setState(() {
       _changingDsp = true;
       _message = null;
@@ -875,8 +880,35 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     }
   }
 
+  Future<void> _applyDspEqBands(List<double> gainsDb) async {
+    if (_changingDsp) return;
+    setState(() {
+      _changingDsp = true;
+      _eqBandsDraft = List<double>.of(gainsDb);
+      _message = null;
+    });
+    try {
+      await PersistentAudioPlayer.instance.setPacDspEqBands(gainsDb);
+      if (!mounted) return;
+      setState(() {
+        _changingDsp = false;
+        _message = PersistentAudioPlayer.instance.isPacDopActive
+            ? 'Custom EQ saved. DoP carrier playback remains unprocessed.'
+            : 'Custom EQ saved and applied to PAC PCM playback.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _changingDsp = false;
+        _eqBandsDraft = List<double>.of(AppSettings.instance.pacDspEqBands);
+        _message = 'PAC could not apply custom EQ: ${error.toString()}';
+      });
+    }
+  }
+
   Widget _dspPage(BuildContext context) {
-    final preset = AppSettings.instance.pacDspPreset;
+    final settings = AppSettings.instance;
+    final preset = settings.pacDspCustomEqEnabled ? 4 : settings.pacDspPreset;
     final player = PersistentAudioPlayer.instance;
     final presets = <(int, String, String)>[
       (
@@ -892,7 +924,9 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       (2, 'Vocal', 'A mild presence-range emphasis for speech and vocals.'),
       (3, 'Warm', 'A gentle midrange tilt with softer high-frequency energy.'),
     ];
-    final selected = presets.firstWhere((item) => item.$1 == preset);
+    final selected = preset == 4
+        ? (4, 'Custom EQ', 'Your saved 10-band equalizer curve.')
+        : presets.firstWhere((item) => item.$1 == preset);
     final activePlayback = !player.isPacActive
         ? 'No active PAC session'
         : player.isPacDopActive
@@ -916,7 +950,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
               value: preset,
               onChanged: _changingDsp ? null : _applyDspPreset,
               items: [
-                for (final item in presets)
+                for (final item in [...presets, (4, 'Custom EQ', 'Custom 10-band equalizer')])
                   DropdownMenuItem<int>(
                     value: item.$1,
                     child: Text(item.$2),
@@ -932,6 +966,75 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           ),
           _detailRow(context, 'Active playback', activePlayback),
           _detailRow(context, 'Default profile', 'Off'),
+        ]),
+        const SizedBox(height: 12),
+        _groupCard(context, [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    '10-band equalizer',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: _changingDsp
+                      ? null
+                      : () => _applyDspEqBands(List<double>.filled(10, 0.0)),
+                  icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                  label: const Text('Reset'),
+                ),
+              ],
+            ),
+          ),
+          for (var index = 0; index < 10; index++)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 54,
+                    child: Text(
+                      const ['31', '62', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'][index],
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                  ),
+                  Expanded(
+                    child: Slider(
+                      min: -12,
+                      max: 12,
+                      divisions: 48,
+                      value: _eqBandsDraft[index].clamp(-12.0, 12.0),
+                      onChanged: _changingDsp
+                          ? null
+                          : (value) => setState(() {
+                                _eqBandsDraft[index] = value;
+                              }),
+                      onChangeEnd: _changingDsp
+                          ? null
+                          : (_) => _applyDspEqBands(_eqBandsDraft),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 48,
+                    child: Text(
+                      '${_eqBandsDraft[index] >= 0 ? '+' : ''}${_eqBandsDraft[index].toStringAsFixed(1)}',
+                      textAlign: TextAlign.end,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+            child: Text(
+              '31 Hz – 16 kHz · ±12 dB · changes apply when you release a slider.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         ]),
         const SizedBox(height: 14),
         _notice(
