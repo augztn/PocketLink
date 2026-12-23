@@ -51,10 +51,21 @@ internal object HostingWorkspaceSearch {
                 "Workspace contains an unsafe symbolic link"
             }
             if (!visited.add(canonicalDirectory.path)) continue
-            val children = canonicalDirectory.listFiles()?.sortedBy { it.name } ?: emptyList()
+            val remaining = MAX_VISITED_ENTRIES - visitedCount
+            val children = ArrayList<File>(minOf(remaining + 1, 64))
+            var directoryHasMore = false
+            java.nio.file.Files.newDirectoryStream(canonicalDirectory.toPath()).use { stream ->
+                for (entry in stream) {
+                    if (children.size > remaining) {
+                        directoryHasMore = true
+                        break
+                    }
+                    children.add(entry.toFile())
+                }
+            }
+            children.sortBy { it.name }
             for (child in children) {
-                visitedCount++
-                if (visitedCount > MAX_VISITED_ENTRIES) {
+                if (++visitedCount > MAX_VISITED_ENTRIES) {
                     truncated = true
                     break
                 }
@@ -67,14 +78,19 @@ internal object HostingWorkspaceSearch {
                     val relative = canonicalChild.relativeTo(canonicalRoot).invariantSeparatorsPath
                     matches.add((if (canonicalChild.isDirectory) "d " else "f ") + "/" + relative)
                     if (matches.size >= MAX_RESULTS) {
-                        truncated = pending.isNotEmpty() || children.lastOrNull() != child
+                        truncated = pending.isNotEmpty() || directoryHasMore || children.lastOrNull() != child
                         break
                     }
                 }
-                if (canonicalChild.isDirectory && depth < MAX_DEPTH && canonicalChild.path !in visited) {
-                    pending.add(canonicalChild to depth + 1)
+                if (canonicalChild.isDirectory) {
+                    if (depth < MAX_DEPTH && canonicalChild.path !in visited) {
+                        pending.add(canonicalChild to depth + 1)
+                    } else if (depth >= MAX_DEPTH) {
+                        truncated = true
+                    }
                 }
             }
+            if (directoryHasMore) truncated = true
             if (truncated) break
         }
         val output = matches.ifEmpty { listOf("(no matches)") }.toMutableList()
