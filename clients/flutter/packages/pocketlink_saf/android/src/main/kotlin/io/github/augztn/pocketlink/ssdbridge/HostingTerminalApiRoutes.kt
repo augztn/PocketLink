@@ -14,7 +14,7 @@ import java.nio.charset.StandardCharsets
 internal object HostingWorkspacePathPolicy {
     fun normalizeRelativePath(rawPath: String): String {
         require(rawPath.length <= 240) { "Path is too long" }
-        require(!rawPath.contains('\\u0000') && !rawPath.startsWith("/") &&
+        require(!rawPath.contains('\u0000') && !rawPath.startsWith("/") &&
             !rawPath.startsWith("\\\\") && !Regex("^[A-Za-z]:").containsMatchIn(rawPath)) {
             "Use a relative workspace path"
         }
