@@ -69,6 +69,9 @@ class HostingModelsTest {
         assertFalse(runCatching {
             HostingWorkspacePathPolicy.normalizeRelativePath("x".repeat(241))
         }.isSuccess)
+        assertFalse(runCatching {
+            HostingWorkspacePathPolicy.normalizeRelativePath("bad\u0000name")
+        }.isSuccess)
     }
 
     @Test
