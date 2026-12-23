@@ -65,6 +65,24 @@ class StaticSiteDeploymentManagerTest {
             assertEquals("<h1>hello</h1>", StaticSiteFileResolver().resolve(root!!, "/")?.readText())
             assertEquals("console.log('ok')", StaticSiteFileResolver().resolve(root, "/assets/app.js")?.readText())
             assertNull(StaticSiteFileResolver().resolve(root, "/../../private"))
+
+            val secondArchive = File(context.cacheDir, "hosting-second-${UUID.randomUUID()}.zip")
+            try {
+                ZipOutputStream(secondArchive.outputStream()).use { zip ->
+                    zip.putNextEntry(ZipEntry("index.html"))
+                    zip.write("<h1>second</h1>".toByteArray())
+                    zip.closeEntry()
+                }
+                val secondRelease = manager.deploy(app.id, secondArchive)
+                assertEquals(secondRelease.id, manager.activeDirectory(app.id)?.name)
+                assertEquals(2, manager.releases(app.id).size)
+                val restored = manager.rollback(app.id, release.id)
+                assertEquals(release.id, restored.id)
+                assertEquals(release.id, manager.activeDirectory(app.id)?.name)
+            } finally {
+                secondArchive.delete()
+            }
+
             assertTrue(registry.delete(app.id))
             manager.deleteAppData(app.id)
             assertNull(manager.activeDirectory(app.id))
