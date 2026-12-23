@@ -138,7 +138,7 @@ internal class HostingReleaseStore(context: Context) :
 
 /** ZIP deployment and active static-release lookup; imported files are never executed. */
 internal class StaticSiteDeploymentManager(
-    context: Context,
+    private val context: Context,
     private val appRegistry: HostingRegistry
 ) {
     private val releaseStore = HostingReleaseStore(context)
