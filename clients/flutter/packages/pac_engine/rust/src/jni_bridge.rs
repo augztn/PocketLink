@@ -629,7 +629,7 @@ impl DecoderHandle {
             compressor_release_ms,
             limiter_enabled,
         )
-        .map_err(|error| error.to_string())?
+        .map_err(|error| error.to_string())?;
         self.apply_dsp_settings(settings)
     }
 
