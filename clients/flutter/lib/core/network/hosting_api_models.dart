@@ -27,6 +27,7 @@ class HostingAccessCapabilities {
   const HostingAccessCapabilities({
     required this.platform,
     required this.workspaceConsole,
+    required this.environmentSecrets,
     required this.interactiveShell,
     required this.processExecution,
     required this.ssh,
@@ -35,13 +36,14 @@ class HostingAccessCapabilities {
   });
 
   final String platform;
-  final bool workspaceConsole, interactiveShell, processExecution, ssh, sftp;
+  final bool workspaceConsole, environmentSecrets, interactiveShell, processExecution, ssh, sftp;
   final String? sshReason;
 
   factory HostingAccessCapabilities.fromJson(Map<String, dynamic> json) =>
       HostingAccessCapabilities(
         platform: json['platform'] as String? ?? 'unknown',
         workspaceConsole: json['workspace_console'] == true,
+        environmentSecrets: json['environment_secrets'] == true,
         interactiveShell: json['interactive_shell'] == true,
         processExecution: json['process_execution'] == true,
         ssh: json['ssh'] == true,
