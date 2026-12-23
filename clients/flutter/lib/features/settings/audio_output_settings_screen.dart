@@ -28,6 +28,13 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   List<double> _eqBandsDraft = List<double>.of(AppSettings.instance.pacDspEqBands);
   double _crossfeedMixDraft = AppSettings.instance.pacDspCrossfeedMix;
   double _stereoWidthDraft = AppSettings.instance.pacDspStereoWidth;
+  double _bassDbDraft = AppSettings.instance.pacDspBassDb;
+  double _trebleDbDraft = AppSettings.instance.pacDspTrebleDb;
+  bool _compressorEnabledDraft = AppSettings.instance.pacDspCompressorEnabled;
+  double _compressorThresholdDraft = AppSettings.instance.pacDspCompressorThresholdDb;
+  double _compressorRatioDraft = AppSettings.instance.pacDspCompressorRatio;
+  double _compressorKneeDraft = AppSettings.instance.pacDspCompressorKneeDb;
+  bool _limiterEnabledDraft = AppSettings.instance.pacDspLimiterEnabled;
   double _songRate = 1.0;
   bool _changingSongRate = false;
   String? _message;
@@ -891,6 +898,13 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       List<double>.filled(10, 0.0),
       crossfeedMix: 0.0,
       stereoWidth: 1.0,
+      bassDb: 0.0,
+      trebleDb: 0.0,
+      compressorEnabled: false,
+      compressorThresholdDb: -12.0,
+      compressorRatio: 3.0,
+      compressorKneeDb: 6.0,
+      limiterEnabled: false,
     );
     if (!mounted) return;
     await _applyDspPreset(0);
@@ -900,15 +914,36 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     List<double> gainsDb, {
     double? crossfeedMix,
     double? stereoWidth,
+    double? bassDb,
+    double? trebleDb,
+    bool? compressorEnabled,
+    double? compressorThresholdDb,
+    double? compressorRatio,
+    double? compressorKneeDb,
+    bool? limiterEnabled,
   }) async {
     if (_changingDsp) return;
     final mix = crossfeedMix ?? _crossfeedMixDraft;
     final width = stereoWidth ?? _stereoWidthDraft;
+    final bass = bassDb ?? _bassDbDraft;
+    final treble = trebleDb ?? _trebleDbDraft;
+    final compressor = compressorEnabled ?? _compressorEnabledDraft;
+    final threshold = compressorThresholdDb ?? _compressorThresholdDraft;
+    final ratio = compressorRatio ?? _compressorRatioDraft;
+    final knee = compressorKneeDb ?? _compressorKneeDraft;
+    final limiter = limiterEnabled ?? _limiterEnabledDraft;
     setState(() {
       _changingDsp = true;
       _eqBandsDraft = List<double>.of(gainsDb);
       _crossfeedMixDraft = mix;
       _stereoWidthDraft = width;
+      _bassDbDraft = bass;
+      _trebleDbDraft = treble;
+      _compressorEnabledDraft = compressor;
+      _compressorThresholdDraft = threshold;
+      _compressorRatioDraft = ratio;
+      _compressorKneeDraft = knee;
+      _limiterEnabledDraft = limiter;
       _message = null;
     });
     try {
@@ -916,6 +951,13 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
         gainsDb,
         crossfeedMix: mix,
         stereoWidth: width,
+        bassDb: bass,
+        trebleDb: treble,
+        compressorEnabled: compressor,
+        compressorThresholdDb: threshold,
+        compressorRatio: ratio,
+        compressorKneeDb: knee,
+        limiterEnabled: limiter,
       );
       if (!mounted) return;
       setState(() {
@@ -933,9 +975,47 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
         _eqBandsDraft = List<double>.of(AppSettings.instance.pacDspEqBands);
         _crossfeedMixDraft = AppSettings.instance.pacDspCrossfeedMix;
         _stereoWidthDraft = AppSettings.instance.pacDspStereoWidth;
+        _bassDbDraft = AppSettings.instance.pacDspBassDb;
+        _trebleDbDraft = AppSettings.instance.pacDspTrebleDb;
+        _compressorEnabledDraft = AppSettings.instance.pacDspCompressorEnabled;
+        _compressorThresholdDraft = AppSettings.instance.pacDspCompressorThresholdDb;
+        _compressorRatioDraft = AppSettings.instance.pacDspCompressorRatio;
+        _compressorKneeDraft = AppSettings.instance.pacDspCompressorKneeDb;
+        _limiterEnabledDraft = AppSettings.instance.pacDspLimiterEnabled;
         _message = 'PAC could not apply custom DSP settings: ${error.toString()}';
       });
     }
+  }
+
+  Widget _dspSliderRow(
+    BuildContext context,
+    String label,
+    double value,
+    double min,
+    double max,
+    String suffix,
+    ValueChanged<double> onChanged,
+    ValueChanged<double> onChangeEnd,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(child: Text(label)),
+            Text('${value.toStringAsFixed(1)}$suffix'),
+          ]),
+          Slider(
+            min: min,
+            max: max,
+            value: value.clamp(min, max).toDouble(),
+            onChanged: _changingDsp ? null : onChanged,
+            onChangeEnd: _changingDsp ? null : onChangeEnd,
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _dspPage(BuildContext context) {
@@ -957,7 +1037,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       (3, 'Warm', 'A gentle midrange tilt with softer high-frequency energy.'),
     ];
     final selected = preset == 4
-        ? (4, 'Custom EQ', 'Your saved 10-band equalizer curve.')
+        ? (4, 'Custom DSP', 'Your saved EQ, spatial and dynamics settings.')
         : presets.firstWhere((item) => item.$1 == preset);
     final activePlayback = !player.isPacActive
         ? 'No active PAC session'
@@ -984,7 +1064,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
               items: [
                 for (final item in [
                   ...presets,
-                  (4, 'Custom EQ', 'Custom 10-band equalizer'),
+                  (4, 'Custom DSP', 'Custom equalizer, spatial and dynamics processing'),
                 ])
                   DropdownMenuItem<int>(
                     value: item.$1,
@@ -1130,6 +1210,45 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
                       ),
             ),
           ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Text('Tone shelves', style: Theme.of(context).textTheme.titleSmall),
+          ),
+          _dspSliderRow(context, 'Bass shelf', _bassDbDraft, -12, 12, ' dB',
+              (v) => setState(() => _bassDbDraft = v),
+              (_) => _applyDspEqBands(_eqBandsDraft, bassDb: _bassDbDraft)),
+          _dspSliderRow(context, 'Treble shelf', _trebleDbDraft, -12, 12, ' dB',
+              (v) => setState(() => _trebleDbDraft = v),
+              (_) => _applyDspEqBands(_eqBandsDraft, trebleDb: _trebleDbDraft)),
+          const Divider(height: 1),
+          SwitchListTile(
+            title: const Text('Compressor'),
+            subtitle: const Text('Soft-knee dynamic-range control'),
+            value: _compressorEnabledDraft,
+            onChanged: _changingDsp ? null : (v) {
+              setState(() => _compressorEnabledDraft = v);
+              _applyDspEqBands(_eqBandsDraft, compressorEnabled: v);
+            },
+          ),
+          _dspSliderRow(context, 'Threshold', _compressorThresholdDraft, -60, 0, ' dB',
+              (v) => setState(() => _compressorThresholdDraft = v),
+              (_) => _applyDspEqBands(_eqBandsDraft, compressorThresholdDb: _compressorThresholdDraft)),
+          _dspSliderRow(context, 'Ratio', _compressorRatioDraft, 1, 20, ':1',
+              (v) => setState(() => _compressorRatioDraft = v),
+              (_) => _applyDspEqBands(_eqBandsDraft, compressorRatio: _compressorRatioDraft)),
+          _dspSliderRow(context, 'Knee', _compressorKneeDraft, 0, 24, ' dB',
+              (v) => setState(() => _compressorKneeDraft = v),
+              (_) => _applyDspEqBands(_eqBandsDraft, compressorKneeDb: _compressorKneeDraft)),
+          SwitchListTile(
+            title: const Text('Soft peak control'),
+            subtitle: const Text('Gentle saturation stage; not a true-peak limiter'),
+            value: _limiterEnabledDraft,
+            onChanged: _changingDsp ? null : (v) {
+              setState(() => _limiterEnabledDraft = v);
+              _applyDspEqBands(_eqBandsDraft, limiterEnabled: v);
+            },
+          ),
         ]),
         const SizedBox(height: 14),
         _notice(
@@ -1137,7 +1256,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           icon: Icons.info_outline_rounded,
           title: 'Processing and bit-perfect output',
           body:
-              'Any EQ or DSP changes sample values, so processed playback is not bit-perfect. Off keeps DSP out of the signal path. DoP carrier playback cannot use DSP and remains unchanged.',
+              'Any EQ, spatial, tone or dynamics processing changes sample values, so processed playback is not bit-perfect. Off keeps DSP out of the signal path. DoP carrier playback cannot use DSP and remains unchanged.',
         ),
         const SizedBox(height: 10),
         _notice(
