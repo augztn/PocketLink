@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:pocketlink_client/features/home/widgets/host_device_metrics_card.dart';
+import 'package:pocketlink_client/core/network/server_api.dart';
 
 void main() {
   Widget buildSubject({
@@ -42,4 +43,46 @@ void main() {
 
     expect(find.text('Could not read host device health.'), findsOneWidget);
   });
+  testWidgets('shows battery health, temperature and voltage when available', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HostDeviceMetricsCard(
+            telemetry: const HostSystemTelemetry(
+              sampledAtMs: 1,
+              manufacturer: 'Example',
+              deviceModel: 'Device',
+              androidVersion: '17',
+              cpuModel: null,
+              cpuCores: 8,
+              cpuUsagePercent: null,
+              cpuUsageStatus: 'sampling',
+              memoryTotalBytes: null,
+              memoryUsedBytes: null,
+              memoryAvailableBytes: null,
+              memoryUsagePercent: null,
+              storageTotalBytes: null,
+              storageUsedBytes: null,
+              storageAvailableBytes: null,
+              storageUsagePercent: null,
+              batteryPercent: 80,
+              batteryStatus: 'charging',
+              batteryHealth: 'good',
+              batteryTemperatureCelsius: 36.5,
+              batteryVoltageMillivolts: 3920,
+            ),
+            telemetryError: null,
+            serverOnline: true,
+            volumes: const [],
+            cardDecoration: const BoxDecoration(),
+            formatBytes: (bytes) => '$bytes B',
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('80%'), findsOneWidget);
+    expect(find.text('Charging · Health: Good · 36.5°C · 3.92 V'), findsOneWidget);
+  });
+
 }
