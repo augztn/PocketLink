@@ -1101,7 +1101,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           SwitchListTile(
             title: const Text('ReplayGain'),
             subtitle: const Text(
-              'Normalize tagged tracks. Track gain takes priority; album gain is the fallback. Positive gain uses sample-peak soft control.',
+              'Normalize tagged tracks. Track gain takes priority; album gain is the fallback. Positive gain uses sample-peak soft control; DoP is always bypassed.',
             ),
             value: settings.pacReplayGainEnabled,
             onChanged: _changingDsp
