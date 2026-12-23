@@ -165,4 +165,23 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('schema version 3 export imports with a verified checksum', () async {
+    final bytes = await SettingsBackupService.exportBackup();
+    final payload = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+    final reordered = <String, dynamic>{
+      'settings': payload['settings'],
+      'createdAt': payload['createdAt'],
+      'schemaVersion': payload['schemaVersion'],
+      'app': payload['app'],
+      'integrity': payload['integrity'],
+    };
+
+    final restored = await SettingsBackupService.importBackup(
+      Uint8List.fromList(utf8.encode(jsonEncode(reordered))),
+    );
+
+    expect(restored, greaterThan(0));
+  });
+
 }
