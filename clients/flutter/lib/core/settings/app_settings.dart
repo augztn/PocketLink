@@ -18,7 +18,8 @@ List<double>? _decodeStoredPacEqBands(String? raw) {
   try {
     final decoded = jsonDecode(raw);
     if (decoded is! List || decoded.length != 10 ||
-        decoded.any((value) => value is! num || !value.toDouble().isFinite || value < -12 || value > 12)) {
+        decoded.any((value) => value is! num || !value.toDouble().isFinite || value < -12 || value > 12) ||
+        decoded.whereType<num>().where((gain) => gain > 0).fold<double>(0, (sum, gain) => sum + gain) > 18.0) {
       return null;
     }
     return decoded.map((value) => (value as num).toDouble()).toList(growable: false);
@@ -457,12 +458,13 @@ class AppSettings extends ChangeNotifier {
           const {0, 1, 2, 3}.contains(preferences.getInt(_pacDspPresetKey))
               ? preferences.getInt(_pacDspPresetKey)!
               : 0;
-      _pacDspEqBands = _decodeStoredPacEqBands(
-            preferences.getString(_pacDspEqBandsKey),
-          ) ??
-          List<double>.filled(10, 0.0);
-      _pacDspCustomEqEnabled =
-          preferences.getBool(_pacDspCustomEqEnabledKey) ?? false;
+      final storedPacEqBands = _decodeStoredPacEqBands(
+        preferences.getString(_pacDspEqBandsKey),
+      );
+      _pacDspEqBands =
+          storedPacEqBands ?? List<double>.filled(10, 0.0);
+      _pacDspCustomEqEnabled = storedPacEqBands != null &&
+          (preferences.getBool(_pacDspCustomEqEnabledKey) ?? false);
       final storedAudioPlaybackRate = preferences.getDouble(_audioPlaybackRateKey) ?? 1.0;
       _audioPlaybackRate = storedAudioPlaybackRate.isFinite
           ? storedAudioPlaybackRate.clamp(0.5, 2.0).toDouble()
