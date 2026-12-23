@@ -27,6 +27,22 @@ extension ServerApiHosting on ServerApi {
     return HostedApplication.fromJson(Map<String, dynamic>.from(app));
   }
 
+  Future<String> runHostedWorkspaceCommand({
+    required String appId,
+    required String command,
+    String path = '.',
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/hosting/apps/$appId/terminal',
+      data: {'command': command, 'path': path},
+    );
+    final output = response.data?['output'];
+    if (output is! String) {
+      throw const FormatException('Invalid workspace console response from host.');
+    }
+    return output;
+  }
+
   Future<void> deleteHostedApplication(String id) async {
     await _dio.delete<void>('/api/hosting/apps/$id');
   }
