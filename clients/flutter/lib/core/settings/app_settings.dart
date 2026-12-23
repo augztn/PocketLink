@@ -106,6 +106,7 @@ class AppSettings extends ChangeNotifier {
   static const _discoverAudioQualityKey = 'settings_discover_audio_quality';
   static const _audioOutputDriverKey = 'settings_audio_output_driver';
   static const _audioPlaybackRateKey = 'settings_audio_playback_rate';
+  static const _pacDspPresetKey = 'settings_pac_dsp_preset';
   static const _discoverResolverProfileKey = 'settings_discover_resolver_profile';
   static const _discoverRegionKey = 'settings_discover_region';
   static const discoverRegions = <String, String>{
@@ -223,6 +224,7 @@ class AppSettings extends ChangeNotifier {
   String _discoverAudioQuality = 'best_available';
   String _audioOutputDriver = 'system';
   double _audioPlaybackRate = 1.0;
+  int _pacDspPreset = 0;
   String _discoverResolverProfile = 'automatic';
   String _discoverRegion = 'IN';
 
@@ -307,6 +309,7 @@ class AppSettings extends ChangeNotifier {
   String get discoverAudioQuality => _discoverAudioQuality;
   String get audioOutputDriver => _audioOutputDriver;
   double get audioPlaybackRate => _audioPlaybackRate;
+  int get pacDspPreset => _pacDspPreset;
   String get discoverResolverProfile => _discoverResolverProfile;
   String get discoverRegion => _discoverRegion;
 
@@ -430,6 +433,9 @@ class AppSettings extends ChangeNotifier {
           .contains(preferences.getString(_audioOutputDriverKey))
           ? preferences.getString(_audioOutputDriverKey)!
           : 'system';
+      _pacDspPreset = const {0, 1, 2, 3}.contains(preferences.getInt(_pacDspPresetKey))
+          ? preferences.getInt(_pacDspPresetKey)!
+          : 0;
       final storedAudioPlaybackRate = preferences.getDouble(_audioPlaybackRateKey) ?? 1.0;
       _audioPlaybackRate = storedAudioPlaybackRate.isFinite
           ? storedAudioPlaybackRate.clamp(0.5, 2.0).toDouble()
