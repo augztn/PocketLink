@@ -13,7 +13,7 @@ import org.junit.Test
 class HostingRuntimePackInstallerTest {
     @Test
     fun installsOnlyChecksumPinnedPackForMatchingAbi() {
-        val root = createTempDir(prefix = "hosting-runtime-")
+        val root = kotlin.io.path.createTempDirectory("hosting-runtime-").toFile()
         val archive = File(root, "go-pack.zip")
         try {
             writeArchive(archive, "bin/go", "verified-runtime")
@@ -34,7 +34,7 @@ class HostingRuntimePackInstallerTest {
 
     @Test
     fun rejectsChecksumMismatchAndAbiMismatchBeforeExtraction() {
-        val root = createTempDir(prefix = "hosting-runtime-")
+        val root = kotlin.io.path.createTempDirectory("hosting-runtime-").toFile()
         val archive = File(root, "go-pack.zip")
         try {
             writeArchive(archive, "bin/go", "verified-runtime")
@@ -54,7 +54,7 @@ class HostingRuntimePackInstallerTest {
 
     @Test
     fun rejectsTraversalAndCleansStagingDirectory() {
-        val root = createTempDir(prefix = "hosting-runtime-")
+        val root = kotlin.io.path.createTempDirectory("hosting-runtime-").toFile()
         val archive = File(root, "unsafe.zip")
         try {
             ZipOutputStream(archive.outputStream()).use { zip ->
