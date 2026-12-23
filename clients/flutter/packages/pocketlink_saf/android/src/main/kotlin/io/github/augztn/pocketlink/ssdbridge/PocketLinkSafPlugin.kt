@@ -280,31 +280,13 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 }
             }
             "pacSetDspSettings" -> {
-                val gains = call.argument<List<Number>>("gainsDb")?.map { it.toDouble() }
-                val crossfeedMix = call.argument<Number>("crossfeedMix")?.toDouble()
-                val stereoWidth = call.argument<Number>("stereoWidth")?.toDouble()
-                val requiredHeadroom = if (crossfeedMix != null && stereoWidth != null && gains != null) {
-                    gains.filter { it > 0.0 }.sum() +
-                        20.0 * kotlin.math.log10((1.0 + crossfeedMix * 0.5) * maxOf(1.0, stereoWidth))
-                } else {
-                    Double.POSITIVE_INFINITY
-                }
-                if (gains == null || gains.size != 10 ||
-                    gains.any { !it.isFinite() || it !in -12.0..12.0 } ||
-                    crossfeedMix == null || !crossfeedMix.isFinite() || crossfeedMix !in 0.0..1.0 ||
-                    stereoWidth == null || !stereoWidth.isFinite() || stereoWidth !in 0.0..1.6 ||
-                    !requiredHeadroom.isFinite() || requiredHeadroom > 18.0
-                ) {
-                    result.error(
-                        "INVALID_PAC_EQ",
-                        "PAC DSP settings exceed the safe EQ/spatial headroom budget or contain unsupported values.",
-                        null,
-                    )
+                val values = call.argument<List<Number>>("settings")?.map { it.toDouble() }
+                if (values == null || values.size != 21 || values.any { !it.isFinite() }) {
+                    result.error("PAC_DSP_INVALID", "PAC DSP requires 21 finite settings.", null)
                     return
                 }
-                dispatchPacCommand(result, "PAC_EQ_FAILED", "PAC could not apply custom EQ settings.") {
-                    checkNotNull(pacSession) { "PAC playback is not active." }
-                        .setDspSettings(gains, crossfeedMix!!, stereoWidth!!)
+                dispatchPacCommand(result, "PAC_DSP_FAILED", "PAC could not apply custom DSP settings.") {
+                    checkNotNull(pacSession) { "PAC playback is not active." }.setDspSettings(values)
                     true
                 }
             }
