@@ -58,6 +58,25 @@ class HostingModelsTest {
     }
 
     @Test
+    fun workspaceSearchFindsNamesAndBoundsTraversal() {
+        val root = java.nio.file.Files.createTempDirectory("pocketlink-hosting-search").toFile()
+        try {
+            val nested = java.io.File(root, "src/main")
+            assertTrue(nested.mkdirs())
+            java.io.File(root, "README.md").writeText("docs")
+            java.io.File(nested, "Server.kt").writeText("class Server")
+            val matches = HostingWorkspaceSearch.find(root, "server")
+            assertTrue(matches.contains("Server.kt"))
+            assertFalse(matches.contains("README.md"))
+            assertEquals("(no matches)", HostingWorkspaceSearch.find(root, "missing"))
+            assertFalse(runCatching { HostingWorkspaceSearch.find(root, "../") }.isSuccess)
+            assertFalse(runCatching { HostingWorkspaceSearch.find(root, "x".repeat(129)) }.isSuccess)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun workspaceConsoleHeadAndTailAreBoundedToTwentyLines() {
         val content = (1..25).joinToString("\n") { "line-$it" }
         assertEquals((1..20).joinToString("\n") { "line-$it" }, HostingWorkspaceConsoleOutput.head(content))
