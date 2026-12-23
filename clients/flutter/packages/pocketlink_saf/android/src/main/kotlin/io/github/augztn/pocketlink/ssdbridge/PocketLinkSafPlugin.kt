@@ -282,11 +282,12 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             "pacSetDspEqBands" -> {
                 val gains = call.argument<List<Number>>("gainsDb")?.map { it.toDouble() }
                 if (gains == null || gains.size != 10 ||
-                    gains.any { !it.isFinite() || it !in -12.0..12.0 }
+                    gains.any { !it.isFinite() || it !in -12.0..12.0 } ||
+                    gains.filter { it > 0.0 }.sum() > 18.0
                 ) {
                     result.error(
                         "INVALID_PAC_EQ",
-                        "PAC EQ requires 10 finite band gains between -12 and +12 dB.",
+                        "PAC EQ requires 10 finite band gains between -12 and +12 dB and no more than 18 dB total positive boost.",
                         null,
                     )
                     return
