@@ -40,14 +40,7 @@ pub struct SymphoniaPcmReader {
 
 /// Parse ReplayGain dB values while rejecting malformed or implausible tags.
 pub(crate) fn parse_replay_gain_db(value: &str) -> Option<f64> {
-    let value = value.trim();
-    let value = value
-        .strip_suffix("dB")
-        .or_else(|| value.strip_suffix("db"))
-        .unwrap_or(value)
-        .trim();
-    let gain = value.parse::<f64>().ok()?;
-    (gain.is_finite() && (-60.0..=12.0).contains(&gain)).then_some(gain)
+    crate::replay_gain::parse_replay_gain_db(value)
 }
 
 fn replay_gain_from_tag(tag: &Tag) -> Option<(bool, f64)> {
