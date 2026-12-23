@@ -210,13 +210,15 @@ internal class GitHubStaticSiteSource {
     private fun encodeSegment(value: String): String =
         URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
-    const val MAX_ARCHIVE_BYTES = 32L * 1024 * 1024
-    private const val MAX_EXPANDED_BYTES = 128L * 1024 * 1024
-    private const val MAX_FILE_BYTES = 32L * 1024 * 1024
-    private const val MAX_ENTRIES = 2_000
-    private const val MAX_PATH_CHARS = 240
-    private const val COPY_BUFFER_BYTES = 32 * 1024
-    private const val CONNECT_TIMEOUT_MS = 10_000
-    private const val READ_TIMEOUT_MS = 45_000
-    private const val MAX_REDIRECTS = 3
+    companion object {
+        const val MAX_ARCHIVE_BYTES = 32L * 1024 * 1024
+        private const val MAX_EXPANDED_BYTES = 128L * 1024 * 1024
+        private const val MAX_FILE_BYTES = 32L * 1024 * 1024
+        private const val MAX_ENTRIES = 2_000
+        private const val MAX_PATH_CHARS = 240
+        private const val COPY_BUFFER_BYTES = 32 * 1024
+        private const val CONNECT_TIMEOUT_MS = 10_000
+        private const val READ_TIMEOUT_MS = 45_000
+        private const val MAX_REDIRECTS = 3
+    }
 }
