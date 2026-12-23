@@ -150,7 +150,8 @@ internal class GitHubStaticSiteSource {
         var entriesSeen = 0
         var filesSeen = 0
         var expandedBytes = 0L
-        val paths = HashSet<String>()
+        val explicitEntries = HashSet<String>()
+        val files = HashSet<String>()
 
         ZipInputStream(BufferedInputStream(FileInputStream(source))).use { input ->
             ZipOutputStream(BufferedOutputStream(FileOutputStream(destination))).use { output ->
@@ -164,7 +165,7 @@ internal class GitHubStaticSiteSource {
                     ) { "GitHub archive contains an unsafe path" }
                     val path = raw.removeSuffix("/")
                     val parts = path.split('/')
-                    require(parts.size >= 1 && parts.all { it.isNotEmpty() && it != "." && it != ".." }) {
+                    require(parts.all { it.isNotEmpty() && it != "." && it != ".." }) {
                         "GitHub archive contains an unsafe path segment"
                     }
                     val root = rootName ?: parts.first().also { rootName = it }
@@ -181,23 +182,37 @@ internal class GitHubStaticSiteSource {
                     require(relative.length <= MAX_PATH_CHARS &&
                         relativeParts.none { it.contains(':') }
                     ) { "GitHub archive contains an invalid deployment path" }
-                    val outputName = relative + if (entry.isDirectory) "/" else ""
-                    require(paths.add(outputName)) { "GitHub archive contains duplicate paths" }
-                    output.putNextEntry(ZipEntry(outputName))
-                    if (!entry.isDirectory) {
-                        filesSeen++
-                        var fileBytes = 0L
-                        val buffer = ByteArray(COPY_BUFFER_BYTES)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            fileBytes += read
-                            expandedBytes += read
-                            require(fileBytes <= MAX_FILE_BYTES && expandedBytes <= MAX_EXPANDED_BYTES) {
-                                "GitHub source expands beyond the deployment limits"
-                            }
-                            output.write(buffer, 0, read)
+                    require(explicitEntries.add(relative)) { "GitHub archive contains duplicate paths" }
+                    val ancestors = relativeParts.indices.dropLast(1).map { index ->
+                        relativeParts.take(index + 1).joinToString("/")
+                    }
+                    require(ancestors.none { it in files }) {
+                        "GitHub archive contains a file/directory path conflict"
+                    }
+                    if (entry.isDirectory) {
+                        require(relative !in files) {
+                            "GitHub archive contains a file/directory path conflict"
                         }
+                        input.closeEntry()
+                        continue
+                    }
+                    require(files.none { it.startsWith("$relative/") }) {
+                        "GitHub archive contains a file/directory path conflict"
+                    }
+                    files.add(relative)
+                    output.putNextEntry(ZipEntry(relative))
+                    filesSeen++
+                    var fileBytes = 0L
+                    val buffer = ByteArray(COPY_BUFFER_BYTES)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        fileBytes += read
+                        expandedBytes += read
+                        require(fileBytes <= MAX_FILE_BYTES && expandedBytes <= MAX_EXPANDED_BYTES) {
+                            "GitHub source expands beyond the deployment limits"
+                        }
+                        output.write(buffer, 0, read)
                     }
                     output.closeEntry()
                     input.closeEntry()
