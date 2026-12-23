@@ -137,9 +137,12 @@ internal object NativeCapabilities {
                 "GET /api/hosting/apps",
                 "POST /api/hosting/apps",
                 "GET /api/hosting/apps/{id}",
-                "DELETE /api/hosting/apps/{id}"
+                "DELETE /api/hosting/apps/{id}",
+                "POST /api/hosting/apps/{id}/deployments",
+                "GET /api/hosting/apps/{id}/deployments",
+                "GET|HEAD /api/hosting/apps/{id}/site/{path}"
             ),
-            note = "Creates and manages application metadata only. Runtime installation, source acquisition, builds, process execution, gateway routing and public exposure are not yet available."
+            note = "Supports authenticated ZIP deployment and private static asset serving only. Imported content is never executed. Node.js, Python, Go, PHP, Git acquisition, build pipelines, custom domains, HTTPS and public ingress are not yet available."
         )
         capability(
             capabilities,
