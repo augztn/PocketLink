@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
 import '../../core/network/server_api.dart';
 
 class ApplicationHostingScreen extends StatefulWidget {
@@ -97,7 +98,7 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
             decoration: BoxDecoration(color: colors.surfaceContainerLow,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: colors.outlineVariant)),
-            child: const Text('Registry foundation: create and manage application drafts. Runtime installation, Git/ZIP acquisition, builds, process execution, domains and deployment are not available yet. Drafts do not execute code or publish applications.'),
+            child: const Text('Static ZIP hosting is available now. Create a Static site with ZIP archive as its source, upload a ZIP containing a root index.html, then manage deployment history and rollback. Node.js, Python, Go, PHP, Git builds, custom domains and public hosting are not available yet.'),
           ),
           const SizedBox(height: 16),
           if (_loading && _apps.isEmpty)
@@ -198,7 +199,7 @@ class _CreateHostingDraftDialogState extends State<_CreateHostingDraftDialog> {
           items: const [
             DropdownMenuItem(value: 'local', child: Text('Local project (planned)')),
             DropdownMenuItem(value: 'git', child: Text('Git repository (planned)')),
-            DropdownMenuItem(value: 'zip', child: Text('ZIP archive (planned)')),
+            DropdownMenuItem(value: 'zip', child: Text('ZIP archive')),
           ], onChanged: (v) => setState(() => _source = v ?? 'local')),
         const SizedBox(height: 12),
         TextFormField(controller: _label,
