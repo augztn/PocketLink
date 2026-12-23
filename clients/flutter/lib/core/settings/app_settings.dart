@@ -433,9 +433,10 @@ class AppSettings extends ChangeNotifier {
           .contains(preferences.getString(_audioOutputDriverKey))
           ? preferences.getString(_audioOutputDriverKey)!
           : 'system';
-      _pacDspPreset = const {0, 1, 2, 3}.contains(preferences.getInt(_pacDspPresetKey))
-          ? preferences.getInt(_pacDspPresetKey)!
-          : 0;
+      _pacDspPreset =
+          const {0, 1, 2, 3}.contains(preferences.getInt(_pacDspPresetKey))
+              ? preferences.getInt(_pacDspPresetKey)!
+              : 0;
       final storedAudioPlaybackRate = preferences.getDouble(_audioPlaybackRateKey) ?? 1.0;
       _audioPlaybackRate = storedAudioPlaybackRate.isFinite
           ? storedAudioPlaybackRate.clamp(0.5, 2.0).toDouble()
