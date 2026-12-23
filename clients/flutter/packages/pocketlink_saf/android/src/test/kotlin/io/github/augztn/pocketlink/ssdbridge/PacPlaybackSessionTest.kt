@@ -128,6 +128,38 @@ class PacPlaybackSessionTest {
     }
 
     @Test
+    fun appliesReplayGainToggleToActivePcmDecoder() {
+        val output = RecordingOutput().apply { blockWrites = true }
+        val decoder = RecordingDecoder(blocksBeforeEof = 10)
+        val session = PacPlaybackSession(output = output, decoderFactory = { decoder })
+
+        session.start("test-audio")
+        assertTrue(output.writeEntered.await(2, TimeUnit.SECONDS))
+        session.setReplayGainEnabled(true)
+        assertTrue(decoder.replayGainEnabled)
+        session.setReplayGainEnabled(false)
+        assertFalse(decoder.replayGainEnabled)
+        session.close()
+    }
+
+    @Test
+    fun rejectsReplayGainForDoPCarrierPlayback() {
+        val output = RecordingOutput().apply { blockWrites = true }
+        val decoder = RecordingDecoder(blocksBeforeEof = 10, dop = true)
+        val session = PacPlaybackSession(output = output, decoderFactory = { decoder })
+
+        session.start("test-dop")
+        assertTrue(output.writeEntered.await(2, TimeUnit.SECONDS))
+        try {
+            session.setReplayGainEnabled(true)
+            throw AssertionError("DoP carrier playback must reject ReplayGain.")
+        } catch (expected: IllegalStateException) {
+            assertTrue(expected.message.orEmpty().contains("DoP carrier"))
+        }
+        session.close()
+    }
+
+    @Test
     fun rendersPcmUntilEndOfStreamAndReleasesResources() {
         val output = RecordingOutput()
         val decoder = RecordingDecoder(blocksBeforeEof = 2)
@@ -456,6 +488,7 @@ class PacPlaybackSessionTest {
     private class RecordingDecoder(
         private val blocksBeforeEof: Int,
         override val encodingCode: Int = 4,
+        override val isDopCarrier: Boolean = false,
     ) : PacPlaybackDecoder {
         override val sampleRateHz = 48_000
         override val channelCount = 2
@@ -466,6 +499,11 @@ class PacPlaybackSessionTest {
             private set
         @Volatile var dspPreset = 0
             private set
+        @Volatile var replayGainEnabled = false
+            private set
+        override fun setReplayGainEnabled(enabled: Boolean) {
+            replayGainEnabled = enabled
+        }
         @Volatile var eqBands: List<Double> = emptyList()
             private set
 
