@@ -96,7 +96,9 @@ impl DspSettings {
             compressor_attack_ms,
             compressor_release_ms,
         ];
-        if gains_db.iter().any(|gain| !gain.is_finite() || !(-12.0..=12.0).contains(gain))
+        if gains_db
+            .iter()
+            .any(|gain| !gain.is_finite() || !(-12.0..=12.0).contains(gain))
             || values.iter().any(|value| !value.is_finite())
             || !(0.0..=1.0).contains(&crossfeed_mix)
             || !(0.0..=1.6).contains(&stereo_width)
@@ -111,7 +113,10 @@ impl DspSettings {
             return Err(DspError::InvalidSettings);
         }
         let spatial_gain = (1.0 + crossfeed_mix * 0.5) * stereo_width.max(1.0);
-        let required_headroom = gains_db.iter().map(|gain| gain.max(0.0)).sum::<f64>()
+        let required_headroom = gains_db
+            .iter()
+            .map(|gain| (*gain).max(0.0))
+            .sum::<f64>()
             + bass_db.max(0.0)
             + treble_db.max(0.0)
             + 20.0 * spatial_gain.log10();
@@ -148,7 +153,9 @@ impl DspSettings {
             limiter_enabled,
             ..Self::default()
         };
-        for (band, (frequency_hz, gain_db)) in settings.bands.iter_mut()
+        for (band, (frequency_hz, gain_db)) in settings
+            .bands
+            .iter_mut()
             .zip(frequencies.into_iter().zip(gains_db))
         {
             *band = EqBand { frequency_hz, gain_db, q: 1.0, kind: FilterKind::Peaking };
@@ -163,8 +170,18 @@ impl DspSettings {
         stereo_width: f64,
     ) -> Result<Option<Self>, DspError> {
         Self::custom(
-            gains_db, crossfeed_mix, stereo_width, 0.0, 0.0, false,
-            -12.0, 3.0, 6.0, 8.0, 120.0, false,
+            gains_db,
+            crossfeed_mix,
+            stereo_width,
+            0.0,
+            0.0,
+            false,
+            -12.0,
+            3.0,
+            6.0,
+            8.0,
+            120.0,
+            false,
         )
     }
 
