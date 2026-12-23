@@ -24,6 +24,64 @@ internal object HostingWorkspaceConsoleOutput {
         content.lineSequence().toList().takeLast(MAX_DISPLAY_LINES).joinToString("\n")
 }
 
+internal object HostingWorkspaceSearch {
+    const val MAX_VISITED_ENTRIES = 1_000
+    const val MAX_RESULTS = 100
+    const val MAX_DEPTH = 12
+
+    fun find(root: File, query: String): String {
+        require(query.isNotBlank() && query.length <= 128 && !query.contains('\u0000')) {
+            "Enter a filename fragment (1–128 characters)"
+        }
+        val canonicalRoot = root.canonicalFile
+        require(canonicalRoot.isDirectory) { "Workspace directory not found" }
+        val needle = query.trim().lowercase()
+        val pending = ArrayDeque<Pair<File, Int>>()
+        val visited = HashSet<String>()
+        val matches = ArrayList<String>()
+        pending.add(canonicalRoot to 0)
+        var visitedCount = 0
+        var truncated = false
+        while (pending.isNotEmpty()) {
+            val (directory, depth) = pending.removeFirst()
+            val canonicalDirectory = directory.canonicalFile
+            require(canonicalDirectory == canonicalRoot ||
+                canonicalDirectory.path.startsWith(canonicalRoot.path + File.separator)) {
+                "Workspace contains an unsafe symbolic link"
+            }
+            if (!visited.add(canonicalDirectory.path)) continue
+            val children = canonicalDirectory.listFiles()?.sortedBy { it.name } ?: emptyList()
+            for (child in children) {
+                visitedCount++
+                if (visitedCount > MAX_VISITED_ENTRIES) {
+                    truncated = true
+                    break
+                }
+                val canonicalChild = child.canonicalFile
+                require(canonicalChild == canonicalRoot ||
+                    canonicalChild.path.startsWith(canonicalRoot.path + File.separator)) {
+                    "Workspace contains an unsafe symbolic link"
+                }
+                if (child.name.lowercase().contains(needle)) {
+                    val relative = canonicalChild.relativeTo(canonicalRoot).invariantSeparatorsPath
+                    matches.add((if (canonicalChild.isDirectory) "d " else "f ") + "/" + relative)
+                    if (matches.size >= MAX_RESULTS) {
+                        truncated = pending.isNotEmpty() || children.lastOrNull() != child
+                        break
+                    }
+                }
+                if (canonicalChild.isDirectory && depth < MAX_DEPTH && canonicalChild.path !in visited) {
+                    pending.add(canonicalChild to depth + 1)
+                }
+            }
+            if (truncated) break
+        }
+        val output = matches.ifEmpty { listOf("(no matches)") }.toMutableList()
+        if (truncated) output.add("… search limit reached; narrow the filename fragment")
+        return output.joinToString("\n")
+    }
+}
+
 internal object HostingWorkspacePathPolicy {
     fun normalizeRelativePath(rawPath: String): String {
         require(rawPath.length <= 240) { "Path is too long" }
@@ -86,6 +144,7 @@ internal class HostingTerminalApiRoutes(
                 "help" -> HELP
                 "pwd" -> if (target == root) "/" else "/" + target.relativeTo(root).invariantSeparatorsPath
                 "ls" -> list(root, target)
+                "find" -> HostingWorkspaceSearch.find(root, argument)
                 "cat" -> readText(root, target)
                 "head" -> HostingWorkspaceConsoleOutput.head(readText(root, target))
                 "tail" -> HostingWorkspaceConsoleOutput.tail(readText(root, target))
@@ -266,6 +325,7 @@ internal class HostingTerminalApiRoutes(
             "help                 Show commands\n" +
             "pwd                  Show workspace path\n" +
             "ls [path]            List a workspace directory\n" +
+            "find fragment        Search workspace filenames (bounded)\n" +
             "cat path             Read a UTF-8 text file (max 32 KiB)\n" +
             "head path            Show the first 20 lines\n" +
             "tail path            Show the last 20 lines\n" +
