@@ -59,9 +59,9 @@ class HostingModelsTest {
 
     @Test
     fun workspaceConsoleRejectsAbsoluteAndTraversalPaths() {
-        assertEquals("src/main.kt", HostingWorkspacePathPolicy.normalizeRelativePath("src\\\\main.kt"))
+        assertEquals("src/main.kt", HostingWorkspacePathPolicy.normalizeRelativePath("src\\main.kt"))
         assertEquals(".", HostingWorkspacePathPolicy.normalizeRelativePath("."))
-        listOf("../secret", "src/../../secret", "/etc/passwd", "C:\\\\Windows", "\\\\\\\\server\\\\share").forEach { path ->
+        listOf("../secret", "src/../../secret", "/etc/passwd", "C:\\Windows", "\\\\server\\share").forEach { path ->
             assertFalse("Expected path to be rejected: $path", runCatching {
                 HostingWorkspacePathPolicy.normalizeRelativePath(path)
             }.isSuccess)
