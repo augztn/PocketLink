@@ -61,6 +61,11 @@ internal class HostingApiRoutes(
             }
         } catch (error: IllegalArgumentException) {
             error(NanoHTTPD.Response.Status.BAD_REQUEST, error.message ?: "Invalid hosting request")
+        } catch (error: java.io.IOException) {
+            error(
+                NanoHTTPD.Response.Status.BAD_GATEWAY,
+                error.message?.takeIf { it.isNotBlank() } ?: "The upstream deployment source could not be reached"
+            )
         } catch (error: android.database.sqlite.SQLiteConstraintException) {
             error(NanoHTTPD.Response.Status.CONFLICT, "An application with this slug already exists")
         } catch (error: IllegalStateException) {
