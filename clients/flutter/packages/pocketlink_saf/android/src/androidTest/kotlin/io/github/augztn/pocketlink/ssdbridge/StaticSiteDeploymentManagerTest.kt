@@ -1,0 +1,103 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import androidx.test.platform.app.InstrumentationRegistry
+import java.io.File
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+class StaticSiteDeploymentManagerTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private lateinit var registry: HostingRegistry
+    private lateinit var manager: StaticSiteDeploymentManager
+    private val hostingRoot get() = File(context.filesDir, "hosting")
+
+    @Before
+    fun setUp() {
+        context.deleteDatabase("pocketlink_hosting.db")
+        context.deleteDatabase("pocketlink_hosting_releases.db")
+        hostingRoot.deleteRecursively()
+        registry = HostingRegistry(context)
+        manager = StaticSiteDeploymentManager(context, registry)
+    }
+
+    @After
+    fun tearDown() {
+        manager.close()
+        registry.close()
+        context.deleteDatabase("pocketlink_hosting.db")
+        context.deleteDatabase("pocketlink_hosting_releases.db")
+        hostingRoot.deleteRecursively()
+    }
+
+    @Test
+    fun deploysZipPersistsActiveReleaseAndServesOnlyReleaseAssets() {
+        val app = registry.create(
+            name = "Static Demo",
+            slug = "static-demo",
+            runtime = HostingRuntime.STATIC,
+            sourceType = HostingSourceType.ZIP
+        )
+        val archive = File(context.cacheDir, "hosting-${UUID.randomUUID()}.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("index.html"))
+            zip.write("<h1>hello</h1>".toByteArray())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry("assets/app.js"))
+            zip.write("console.log('ok')".toByteArray())
+            zip.closeEntry()
+        }
+
+        try {
+            val release = manager.deploy(app.id, archive)
+            assertEquals(HostingAppState.DEPLOYED, registry.get(app.id)?.state)
+            assertEquals(release.id, manager.activeDirectory(app.id)?.name)
+            assertEquals(1, manager.releases(app.id).size)
+            val root = manager.activeDirectory(app.id)
+            assertNotNull(root)
+            assertEquals("<h1>hello</h1>", StaticSiteFileResolver().resolve(root!!, "/")?.readText())
+            assertEquals("console.log('ok')", StaticSiteFileResolver().resolve(root, "/assets/app.js")?.readText())
+            assertNull(StaticSiteFileResolver().resolve(root, "/../../private"))
+            assertTrue(registry.delete(app.id))
+            manager.deleteAppData(app.id)
+            assertNull(manager.activeDirectory(app.id))
+        } finally {
+            archive.delete()
+        }
+    }
+
+    @Test
+    fun rejectsNonZipAndNonStaticApplications() {
+        val gitApp = registry.create(
+            name = "Git Static",
+            slug = "git-static",
+            runtime = HostingRuntime.STATIC,
+            sourceType = HostingSourceType.GIT
+        )
+        val nodeApp = registry.create(
+            name = "Node Zip",
+            slug = "node-zip",
+            runtime = HostingRuntime.NODE,
+            sourceType = HostingSourceType.ZIP
+        )
+        val archive = File(context.cacheDir, "hosting-empty-${UUID.randomUUID()}.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("index.html"))
+            zip.write("ok".toByteArray())
+            zip.closeEntry()
+        }
+        try {
+            assertTrue(runCatching { manager.deploy(gitApp.id, archive) }.isFailure)
+            assertTrue(runCatching { manager.deploy(nodeApp.id, archive) }.isFailure)
+        } finally {
+            archive.delete()
+        }
+    }
+}
