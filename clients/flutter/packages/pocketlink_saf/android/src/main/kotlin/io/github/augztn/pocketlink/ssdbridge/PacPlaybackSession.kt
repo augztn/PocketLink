@@ -23,6 +23,7 @@ internal interface PacPlaybackDecoder : Closeable {
     val hasKnownDuration: Boolean get() = false
     fun readInto(buffer: ByteBuffer): Int
     fun seekToFrame(frame: Long)
+    fun setDspPreset(preset: Int) {}
 }
 
 internal interface PacPlaybackOutput : Closeable {
@@ -182,6 +183,14 @@ internal class PacPlaybackSession(
             state = State.PLAYING
             synchronized(monitor) { monitor.notifyAll() }
         }
+    }
+
+    fun setDspPreset(preset: Int) = synchronized(decoderLock) {
+        require(preset in 0..3) { "PAC DSP preset must be between 0 and 3." }
+        check(state == State.PLAYING || state == State.PAUSED) {
+            "PAC DSP can only change during an active playback session."
+        }
+        checkNotNull(decoder) { "PAC decoder is not available." }.setDspPreset(preset)
     }
 
     fun resume() = synchronized(lifecycleLock) {
