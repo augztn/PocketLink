@@ -144,6 +144,20 @@ For Android, validate at minimum `arm64-v8a`; other ABIs are advertised only aft
 
 Linux backend acceptance includes process isolation, resource controls, filesystem restrictions, network policy, and safe cleanup. It is a later platform backend, not a claim that the Android backend has container-grade isolation.
 
+### Linux host prerequisite (not yet implemented)
+
+The current Linux Flutter target is a client/plugin target, not an equivalent native host service. Its `pocketlink_saf` Linux plugin currently implements launcher-icon updates; it does not provide the authenticated HTTP host, hosting registry, release store, or Android `NativeApiServer` equivalent. The current hosting registry and static deployment manager depend on Android `Context`, Android SQLite APIs, and app-private Android storage.
+
+Therefore, Linux application execution must not be added as a disconnected process-launch helper. The required order is:
+
+1. Port or implement a Linux-native host service with the existing authenticated API contract, peer/network policy, durable app/release registry, and lifecycle ownership.
+2. Integrate that service with the Flutter Linux application and AppImage lifecycle without changing the Android host.
+3. Add a Linux `PlatformHostAdapter` backed by a bounded process supervisor. Launch commands as argument vectors (never shell-interpolated strings), isolate per-app workspaces, bound logs and process counts, enforce timeouts/resource limits, and reliably terminate process trees.
+4. Validate runtime binaries against the actual target OS/architecture and AppImage packaging model. A runtime is unavailable until its version probe and sample HTTP application pass automated tests on the supported Linux target.
+5. Keep application ingress loopback/private and authenticated until filesystem, process, and network isolation have been demonstrated. Do not expose untrusted applications through Cloudflare, Tailscale, or custom domains before that gate passes.
+
+The Android implementation must remain independent: Android's W^X and embedded-runtime constraints do not become permission to execute staged files, and Linux process execution must not be reused on Android.
+
 ## 7. Source acquisition and build pipeline
 
 Supported source types:
