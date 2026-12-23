@@ -180,7 +180,7 @@ impl PcmProcessingPipeline {
             .checked_mul(output_channels)
             .ok_or(PcmPipelineError::SizeOverflow)?;
 
-        let dsp = dsp_settings.map(|settings| DspProcessor::new(settings, plan.output_format.sample_rate_hz, output_channels)).transpose()?;
+        let dsp = dsp_settings.filter(|settings| settings.enabled).map(|settings| DspProcessor::new(settings, plan.output_format.sample_rate_hz, output_channels)).transpose()?;
 
         Ok(Self {
             plan,
