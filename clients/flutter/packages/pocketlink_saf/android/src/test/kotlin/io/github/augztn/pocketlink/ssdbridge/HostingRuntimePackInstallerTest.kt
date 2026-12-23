@@ -12,7 +12,7 @@ import org.junit.Test
 
 class HostingRuntimePackInstallerTest {
     @Test
-    fun installsOnlyChecksumPinnedPackForMatchingAbi() {
+    fun stagesChecksumPinnedPackWithoutGrantingExecutionPermission() {
         val root = kotlin.io.path.createTempDirectory("hosting-runtime-").toFile()
         val archive = File(root, "go-pack.zip")
         try {
