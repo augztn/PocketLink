@@ -87,7 +87,7 @@ impl DspSettings {
         ];
         let mut settings = Self {
             enabled: true,
-            preamp_db: -gains_db.iter().map(|gain| gain.max(0.0)).sum::<f64>(),
+            preamp_db: -gains_db.iter().map(|gain| (*gain).max(0.0)).sum::<f64>(),
             ..Self::default()
         };
         for (band, (frequency_hz, gain_db)) in settings
