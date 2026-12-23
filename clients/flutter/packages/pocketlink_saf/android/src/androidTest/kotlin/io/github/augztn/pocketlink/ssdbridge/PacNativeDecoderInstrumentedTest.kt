@@ -73,9 +73,10 @@ class PacNativeDecoderInstrumentedTest {
         try {
             PacNativeDecoder(file.absolutePath).use { decoder ->
                 decoder.setDspSettings(
-                    listOf(0.0, 0.0, -4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
-                    crossfeedMix = 0.0,
-                    stereoWidth = 1.0,
+                    listOf(
+                        0.0, 0.0, -4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                        0.0, 1.0, 0.0, 0.0, 0.0, -12.0, 3.0, 6.0, 8.0, 120.0, 0.0,
+                    ),
                 )
                 val processed = ByteBuffer.allocateDirect(samples.size).order(ByteOrder.LITTLE_ENDIAN)
                 assertEquals(samples.size, decoder.readInto(processed))
