@@ -34,6 +34,8 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
   double _compressorThresholdDraft = AppSettings.instance.pacDspCompressorThresholdDb;
   double _compressorRatioDraft = AppSettings.instance.pacDspCompressorRatio;
   double _compressorKneeDraft = AppSettings.instance.pacDspCompressorKneeDb;
+  double _compressorAttackDraft = AppSettings.instance.pacDspCompressorAttackMs;
+  double _compressorReleaseDraft = AppSettings.instance.pacDspCompressorReleaseMs;
   bool _limiterEnabledDraft = AppSettings.instance.pacDspLimiterEnabled;
   double _songRate = 1.0;
   bool _changingSongRate = false;
@@ -904,6 +906,8 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       compressorThresholdDb: -12.0,
       compressorRatio: 3.0,
       compressorKneeDb: 6.0,
+      compressorAttackMs: 8.0,
+      compressorReleaseMs: 120.0,
       limiterEnabled: false,
     );
     if (!mounted) return;
@@ -920,6 +924,8 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     double? compressorThresholdDb,
     double? compressorRatio,
     double? compressorKneeDb,
+    double? compressorAttackMs,
+    double? compressorReleaseMs,
     bool? limiterEnabled,
   }) async {
     if (_changingDsp) return;
@@ -931,6 +937,8 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
     final threshold = compressorThresholdDb ?? _compressorThresholdDraft;
     final ratio = compressorRatio ?? _compressorRatioDraft;
     final knee = compressorKneeDb ?? _compressorKneeDraft;
+    final attack = compressorAttackMs ?? _compressorAttackDraft;
+    final release = compressorReleaseMs ?? _compressorReleaseDraft;
     final limiter = limiterEnabled ?? _limiterEnabledDraft;
     setState(() {
       _changingDsp = true;
@@ -943,6 +951,8 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
       _compressorThresholdDraft = threshold;
       _compressorRatioDraft = ratio;
       _compressorKneeDraft = knee;
+      _compressorAttackDraft = attack;
+      _compressorReleaseDraft = release;
       _limiterEnabledDraft = limiter;
       _message = null;
     });
@@ -957,16 +967,18 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
         compressorThresholdDb: threshold,
         compressorRatio: ratio,
         compressorKneeDb: knee,
+        compressorAttackMs: attack,
+        compressorReleaseMs: release,
         limiterEnabled: limiter,
       );
       if (!mounted) return;
       setState(() {
         _changingDsp = false;
         _message = PersistentAudioPlayer.instance.isPacDopActive
-            ? 'Custom EQ saved. DoP carrier playback remains unprocessed.'
+            ? 'Custom DSP saved. DoP carrier playback remains unprocessed.'
             : PersistentAudioPlayer.instance.isPacActive
-                ? 'Custom EQ saved and applied to PAC PCM playback.'
-                : 'Custom EQ saved. It will apply to the next eligible PAC PCM session.';
+                ? 'Custom DSP saved and applied to PAC PCM playback.'
+                : 'Custom DSP saved. It will apply to the next eligible PAC PCM session.';
       });
     } catch (error) {
       if (!mounted) return;
@@ -981,6 +993,8 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
         _compressorThresholdDraft = AppSettings.instance.pacDspCompressorThresholdDb;
         _compressorRatioDraft = AppSettings.instance.pacDspCompressorRatio;
         _compressorKneeDraft = AppSettings.instance.pacDspCompressorKneeDb;
+        _compressorAttackDraft = AppSettings.instance.pacDspCompressorAttackMs;
+        _compressorReleaseDraft = AppSettings.instance.pacDspCompressorReleaseMs;
         _limiterEnabledDraft = AppSettings.instance.pacDspLimiterEnabled;
         _message = 'PAC could not apply custom DSP settings: ${error.toString()}';
       });
@@ -1240,6 +1254,12 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           _dspSliderRow(context, 'Knee', _compressorKneeDraft, 0, 24, ' dB',
               (v) => setState(() => _compressorKneeDraft = v),
               (_) => _applyDspEqBands(_eqBandsDraft, compressorKneeDb: _compressorKneeDraft)),
+          _dspSliderRow(context, 'Attack', _compressorAttackDraft, 1, 100, ' ms',
+              (v) => setState(() => _compressorAttackDraft = v),
+              (_) => _applyDspEqBands(_eqBandsDraft, compressorAttackMs: _compressorAttackDraft)),
+          _dspSliderRow(context, 'Release', _compressorReleaseDraft, 10, 1000, ' ms',
+              (v) => setState(() => _compressorReleaseDraft = v),
+              (_) => _applyDspEqBands(_eqBandsDraft, compressorReleaseMs: _compressorReleaseDraft)),
           SwitchListTile(
             title: const Text('Soft peak control'),
             subtitle: const Text('Gentle saturation stage; not a true-peak limiter'),
@@ -1264,7 +1284,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           icon: Icons.tune_rounded,
           title: 'Current profile scope',
           body:
-              'Custom EQ, headphone crossfeed and stereo width are editable and saved. User-named presets, ReplayGain and detailed compressor/limiter controls are not exposed yet.',
+              'Custom EQ, tone shelves, crossfeed, stereo width, compressor and soft peak control are editable. ReplayGain metadata and user-named presets are not exposed yet.',
         ),
       ],
     );
