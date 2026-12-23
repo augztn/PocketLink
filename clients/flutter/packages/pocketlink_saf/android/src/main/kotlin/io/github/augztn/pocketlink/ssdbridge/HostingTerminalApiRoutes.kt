@@ -18,10 +18,10 @@ internal object HostingWorkspaceConsoleOutput {
     const val MAX_DISPLAY_LINES = 20
 
     fun head(content: String): String =
-        content.lineSequence().take(MAX_DISPLAY_LINES).joinToString("\\n")
+        content.lineSequence().take(MAX_DISPLAY_LINES).joinToString("\n")
 
     fun tail(content: String): String =
-        content.lineSequence().toList().takeLast(MAX_DISPLAY_LINES).joinToString("\\n")
+        content.lineSequence().toList().takeLast(MAX_DISPLAY_LINES).joinToString("\n")
 }
 
 internal object HostingWorkspacePathPolicy {
@@ -164,9 +164,9 @@ internal class HostingTerminalApiRoutes(
         }
         return buildString {
             append("Type: ").append(type)
-            if (file.isFile) append("\\nSize: ").append(file.length()).append(" bytes")
-            append("\\nModified: ").append(file.lastModified())
-            append("\\nPath: /").append(if (file == root) "" else file.relativeTo(root).invariantSeparatorsPath)
+            if (file.isFile) append("\nSize: ").append(file.length()).append(" bytes")
+            append("\nModified: ").append(file.lastModified())
+            append("\nPath: /").append(if (file == root) "" else file.relativeTo(root).invariantSeparatorsPath)
         }
     }
 
@@ -267,6 +267,9 @@ internal class HostingTerminalApiRoutes(
             "pwd                  Show workspace path\n" +
             "ls [path]            List a workspace directory\n" +
             "cat path             Read a UTF-8 text file (max 32 KiB)\n" +
+            "head path            Show the first 20 lines\n" +
+            "tail path            Show the last 20 lines\n" +
+            "stat path            Show file metadata\n" +
             "mkdir path           Create a directory\n" +
             "touch path           Create an empty file\n" +
             "write path           Write UTF-8 text from the content field (max 32 KiB)"
