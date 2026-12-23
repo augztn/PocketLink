@@ -574,6 +574,8 @@ class AppSettings extends ChangeNotifier {
           : 120.0;
       _pacDspLimiterEnabled =
           preferences.getBool(_pacDspLimiterEnabledKey) ?? false;
+      _pacReplayGainEnabled =
+          preferences.getBool(_pacReplayGainEnabledKey) ?? false;
       if (_pacDspCustomEqEnabled &&
           _pacDspRequiredHeadroom(
                 _pacDspEqBands,
