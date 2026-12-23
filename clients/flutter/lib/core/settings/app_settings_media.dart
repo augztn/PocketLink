@@ -16,28 +16,40 @@ extension AppSettingsMedia on AppSettings {
     ]);
   }
 
-  Future<void> setPacDspEqBands(List<double> gainsDb) async {
+  Future<void> setPacDspEqBands(
+    List<double> gainsDb, {
+    double crossfeedMix = 0.0,
+    double stereoWidth = 1.0,
+  }) async {
     if (gainsDb.length != 10 ||
         gainsDb.any((gain) => !gain.isFinite || gain < -12.0 || gain > 12.0) ||
-        gainsDb.where((gain) => gain > 0).fold<double>(0, (sum, gain) => sum + gain) > 18.0) {
+        gainsDb.where((gain) => gain > 0).fold<double>(0, (sum, gain) => sum + gain) > 18.0 ||
+        !crossfeedMix.isFinite || crossfeedMix < 0.0 || crossfeedMix > 1.0 ||
+        !stereoWidth.isFinite || stereoWidth < 0.0 || stereoWidth > 1.6) {
       throw ArgumentError.value(
         gainsDb,
         'gainsDb',
-        'PAC EQ requires 10 finite gains between -12 and +12 dB and no more than 18 dB total positive boost.',
+        'PAC DSP settings require 10 valid EQ gains, crossfeed from 0 to 1, and stereo width from 0 to 1.6.',
       );
     }
     final values = List<double>.unmodifiable(gainsDb);
     if (_pacDspCustomEqEnabled &&
+        _pacDspCrossfeedMix == crossfeedMix &&
+        _pacDspStereoWidth == stereoWidth &&
         values.asMap().entries.every((entry) => entry.value == _pacDspEqBands[entry.key])) {
       return;
     }
     _pacDspEqBands = values;
     _pacDspCustomEqEnabled = true;
+    _pacDspCrossfeedMix = crossfeedMix;
+    _pacDspStereoWidth = stereoWidth;
     _notifySettingsChanged();
     final preferences = await SharedPreferences.getInstance();
     await Future.wait([
       preferences.setString(AppSettings._pacDspEqBandsKey, jsonEncode(values)),
       preferences.setBool(AppSettings._pacDspCustomEqEnabledKey, true),
+      preferences.setDouble(AppSettings._pacDspCrossfeedMixKey, crossfeedMix),
+      preferences.setDouble(AppSettings._pacDspStereoWidthKey, stereoWidth),
     ]);
   }
 
