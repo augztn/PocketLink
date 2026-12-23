@@ -24,7 +24,7 @@ import javax.crypto.spec.GCMParameterSpec
  * only to trusted in-process runtime adapters.
  */
 internal class HostingSecretStore(context: Context) {
-    private val root = File(context.filesDir, "hosting").canonicalFile
+    private val root = File(context.noBackupFilesDir, "hosting-secrets").canonicalFile
 
     @Synchronized
     fun names(appId: String): List<String> = read(appId).keys.sorted()
@@ -39,6 +39,13 @@ internal class HostingSecretStore(context: Context) {
         values[key] = value
         val validated = HostingValidation.environment(values)
         write(appId, validated)
+    }
+
+    @Synchronized
+    fun deleteApp(appId: String) {
+        val file = secretFile(appId)
+        Files.deleteIfExists(file.toPath())
+        file.parentFile?.delete()
     }
 
     @Synchronized
