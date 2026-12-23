@@ -1,0 +1,176 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+import java.io.File
+import java.util.UUID
+
+internal data class HostingReleaseRecord(
+    val id: String,
+    val appId: String,
+    val directory: String,
+    val fileCount: Int,
+    val expandedBytes: Long,
+    val createdAt: Long
+)
+
+internal class HostingReleaseStore(context: Context) :
+    SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION) {
+
+    override fun onCreate(db: SQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE releases (
+                id TEXT PRIMARY KEY NOT NULL,
+                app_id TEXT NOT NULL,
+                directory TEXT NOT NULL,
+                file_count INTEGER NOT NULL,
+                expanded_bytes INTEGER NOT NULL,
+                created_at INTEGER NOT NULL,
+                UNIQUE(app_id, id)
+            )
+            """.trimIndent()
+        )
+        db.execSQL("CREATE INDEX releases_app_created_idx ON releases(app_id, created_at DESC)")
+        db.execSQL(
+            """
+            CREATE TABLE active_releases (
+                app_id TEXT PRIMARY KEY NOT NULL,
+                release_id TEXT NOT NULL,
+                activated_at INTEGER NOT NULL,
+                FOREIGN KEY(app_id, release_id) REFERENCES releases(app_id, id)
+            )
+            """.trimIndent()
+        )
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+
+    @Synchronized
+    fun activate(record: HostingReleaseRecord) {
+        require(isUuid(record.appId) && isUuid(record.id))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.insertOrThrow("releases", null, ContentValues().apply {
+                put("id", record.id)
+                put("app_id", record.appId)
+                put("directory", record.directory)
+                put("file_count", record.fileCount)
+                put("expanded_bytes", record.expandedBytes)
+                put("created_at", record.createdAt)
+            })
+            db.insertWithOnConflict(
+                "active_releases",
+                null,
+                ContentValues().apply {
+                    put("app_id", record.appId)
+                    put("release_id", record.id)
+                    put("activated_at", System.currentTimeMillis())
+                },
+                SQLiteDatabase.CONFLICT_REPLACE
+            )
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    @Synchronized
+    fun active(appId: String): HostingReleaseRecord? = queryRelease(
+        "SELECT r.id, r.app_id, r.directory, r.file_count, r.expanded_bytes, r.created_at " +
+            "FROM releases r JOIN active_releases a ON a.app_id=r.app_id AND a.release_id=r.id WHERE r.app_id=?",
+        arrayOf(appId)
+    )
+
+    @Synchronized
+    fun list(appId: String, limit: Int = 20): List<HostingReleaseRecord> {
+        require(isUuid(appId))
+        return readableDatabase.rawQuery(
+            "SELECT id, app_id, directory, file_count, expanded_bytes, created_at FROM releases " +
+                "WHERE app_id=? ORDER BY created_at DESC LIMIT ?",
+            arrayOf(appId, limit.coerceIn(1, 50).toString())
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(cursor.toRelease())
+            }
+        }
+    }
+
+    private fun queryRelease(sql: String, args: Array<String>): HostingReleaseRecord? =
+        readableDatabase.rawQuery(sql, args).use { cursor ->
+            if (cursor.moveToFirst()) cursor.toRelease() else null
+        }
+
+    private fun android.database.Cursor.toRelease() = HostingReleaseRecord(
+        id = getString(0),
+        appId = getString(1),
+        directory = getString(2),
+        fileCount = getInt(3),
+        expandedBytes = getLong(4),
+        createdAt = getLong(5)
+    )
+
+    private fun isUuid(value: String): Boolean =
+        value.length == 36 && runCatching { UUID.fromString(value) }.isSuccess
+
+    companion object {
+        private const val DATABASE_NAME = "pocketlink_hosting_releases.db"
+        private const val DATABASE_VERSION = 1
+    }
+}
+
+/** ZIP deployment and active static-release lookup; imported files are never executed. */
+internal class StaticSiteDeploymentManager(
+    context: Context,
+    private val appRegistry: HostingRegistry
+) {
+    private val releaseStore = HostingReleaseStore(context)
+    private val installer = StaticSiteArchiveInstaller(File(context.filesDir, "hosting"))
+
+    fun deploy(appId: String, archive: File): HostingReleaseRecord {
+        val app = appRegistry.get(appId) ?: throw IllegalArgumentException("Application not found")
+        require(app.runtime == HostingRuntime.STATIC) {
+            "ZIP static deployments require the static runtime"
+        }
+        require(app.sourceType == HostingSourceType.ZIP) {
+            "This application is not configured for ZIP deployments"
+        }
+        val releaseId = UUID.randomUUID().toString()
+        val installed = installer.install(archive, appId, releaseId)
+        val record = HostingReleaseRecord(
+            id = installed.releaseId,
+            appId = installed.appId,
+            directory = installed.directory.absolutePath,
+            fileCount = installed.fileCount,
+            expandedBytes = installed.expandedBytes,
+            createdAt = System.currentTimeMillis()
+        )
+        try {
+            releaseStore.activate(record)
+        } catch (error: Exception) {
+            installed.directory.deleteRecursively()
+            throw error
+        }
+        return record
+    }
+
+    fun activeDirectory(appId: String): File? {
+        val app = appRegistry.get(appId) ?: return null
+        if (app.runtime != HostingRuntime.STATIC) return null
+        val release = releaseStore.active(appId) ?: return null
+        val directory = File(release.directory).canonicalFile
+        val hostingRoot = File(directory, "../../../../").canonicalFile
+        // The installer stores releases below filesDir/hosting/<appId>/releases.
+        val expectedParent = File(File(directory, "../..").canonicalFile, "")
+        if (!directory.isDirectory || directory.name != release.id ||
+            expectedParent.name != appId || !directory.path.startsWith(expectedParent.canonicalPath + File.separator)
+        ) return null
+        return directory
+    }
+
+    fun releases(appId: String): List<HostingReleaseRecord> =
+        if (appRegistry.get(appId) == null) emptyList() else releaseStore.list(appId)
+}
