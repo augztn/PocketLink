@@ -2,6 +2,16 @@ package io.github.augztn.pocketlink.ssdbridge
 
 import java.util.Locale
 
+internal enum class HostingWorkload(val wireValue: String) {
+    WEB("web"),
+    TELEGRAM_BOT("telegram_bot");
+
+    companion object {
+        fun fromWire(value: String): HostingWorkload? =
+            entries.firstOrNull { it.wireValue == value.trim().lowercase(Locale.ROOT) }
+    }
+}
+
 internal enum class HostingRuntime(val wireValue: String) {
     NODE("node"),
     PYTHON("python"),
