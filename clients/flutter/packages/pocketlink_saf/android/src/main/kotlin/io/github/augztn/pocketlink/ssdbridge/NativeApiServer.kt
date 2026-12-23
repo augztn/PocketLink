@@ -1116,6 +1116,7 @@ internal class NativeApiServer(
                 }
                 return json(job).apply { addHeader("Cache-Control", "no-store") }
             }
+            hostingTerminalRoutes.serveCapabilities(session)?.let { return it }
             if (session.uri.matches(Regex("^/api/hosting/apps/[^/]+/terminal$"))) {
                 hostingTerminalRoutes.serve(session)?.let { return it }
             }
