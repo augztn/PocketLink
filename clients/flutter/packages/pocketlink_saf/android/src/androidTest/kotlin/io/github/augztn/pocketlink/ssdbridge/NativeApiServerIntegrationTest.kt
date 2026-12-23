@@ -441,6 +441,7 @@ class NativeApiServerIntegrationTest {
             listOf(
                 "\"device\"", "\"cpu\"", "\"memory\"", "\"storage\"", "\"battery\"",
                 "\"health\"", "\"temperature_celsius\"", "\"voltage_millivolts\"",
+                "\"thermal\"", "\"status\"",
             ).forEach { key ->
                 assertTrue("Missing telemetry field $key", telemetry.second.contains(key))
             }
