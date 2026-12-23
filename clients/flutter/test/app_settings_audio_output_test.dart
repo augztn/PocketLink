@@ -32,14 +32,6 @@ void main() {
       expect(preferences.getInt('settings_pac_dsp_preset'), 2);
 
       await expectLater(settings.setPacDspPreset(9), throwsArgumentError);
-      await expectLater(
-        settings.setPacDspEqBands(gains, crossfeedMix: 1.1),
-        throwsArgumentError,
-      );
-      await expectLater(
-        settings.setPacDspEqBands(gains, stereoWidth: 2.0),
-        throwsArgumentError,
-      );
       await settings.setPacDspPreset(0);
     });
 
@@ -77,6 +69,14 @@ void main() {
       );
       await expectLater(
         settings.setPacDspEqBands(List<double>.filled(10, 2.0)),
+        throwsArgumentError,
+      );
+      await expectLater(
+        settings.setPacDspEqBands(gains, crossfeedMix: 1.1),
+        throwsArgumentError,
+      );
+      await expectLater(
+        settings.setPacDspEqBands(gains, stereoWidth: 2.0),
         throwsArgumentError,
       );
       await settings.setPacDspPreset(0);
