@@ -35,7 +35,7 @@ internal class HostingRuntimePackInstaller(private val runtimeRoot: File) {
             require(SHA256.matches(sha256)) { "A pinned SHA-256 digest is required" }
             require(maxArchiveBytes in 1..MAX_PACK_ARCHIVE_BYTES) { "Invalid runtime archive limit" }
             require(maxExpandedBytes in 1..MAX_PACK_EXPANDED_BYTES) { "Invalid runtime expansion limit" }
-            validateRelativePath(entrypoint)
+            validateRuntimePackRelativePath(entrypoint)
         }
     }
 
@@ -78,7 +78,7 @@ internal class HostingRuntimePackInstaller(private val runtimeRoot: File) {
                 while (entries.hasMoreElements()) {
                     val entry = entries.nextElement()
                     require(++count <= MAX_ENTRIES) { "Runtime archive contains too many entries" }
-                    val relative = validateRelativePath(entry.name.removeSuffix("/"))
+                    val relative = validateRuntimePackRelativePath(entry.name.removeSuffix("/"))
                     require(seen.add(relative)) { "Runtime archive contains duplicate paths" }
                     val parts = relative.split('/')
                     for (index in 1 until parts.size) {
@@ -168,21 +168,6 @@ internal class HostingRuntimePackInstaller(private val runtimeRoot: File) {
         return digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
     }
 
-    private fun validateRelativePath(value: String): String {
-        require(value.isNotEmpty() && value.length <= MAX_PATH_CHARS) {
-            "Runtime archive path is invalid or too long"
-        }
-        require('\u0000' !in value && '\\\\' !in value && !value.startsWith('/')) {
-            "Runtime archive contains an unsafe path"
-        }
-        val parts = value.split('/')
-        require(parts.all { it.isNotEmpty() && it != "." && it != ".." }) {
-            "Runtime archive contains an unsafe path segment"
-        }
-        require(!parts.first().contains(':')) { "Runtime archive contains a drive-qualified path" }
-        return parts.joinToString("/")
-    }
-
     companion object {
         const val MAX_PACK_ARCHIVE_BYTES = 512L * 1024 * 1024
         const val MAX_PACK_EXPANDED_BYTES = 1024L * 1024 * 1024
@@ -195,4 +180,19 @@ internal class HostingRuntimePackInstaller(private val runtimeRoot: File) {
         private val SHA256 = Regex("^[A-Fa-f0-9]{64}$")
         private val SUPPORTED_ABIS = setOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
     }
+}
+
+private fun validateRuntimePackRelativePath(value: String): String {
+    require(value.isNotEmpty() && value.length <= 512) {
+        "Runtime archive path is invalid or too long"
+    }
+    require('\u0000' !in value && '\\\\' !in value && !value.startsWith('/')) {
+        "Runtime archive contains an unsafe path"
+    }
+    val parts = value.split('/')
+    require(parts.all { it.isNotEmpty() && it != "." && it != ".." }) {
+        "Runtime archive contains an unsafe path segment"
+    }
+    require(!parts.first().contains(':')) { "Runtime archive contains a drive-qualified path" }
+    return parts.joinToString("/")
 }
