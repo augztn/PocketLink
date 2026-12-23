@@ -517,6 +517,30 @@ fn open_dop_decoder<R: MediaSource + 'static>(mut reader: R) -> Result<DecoderSo
     }
 }
 
+fn effective_dsp_settings(
+    settings: Option<DspSettings>,
+    replay_gain_db: Option<f64>,
+) -> Option<DspSettings> {
+    match (settings, replay_gain_db) {
+        (Some(settings), Some(gain_db)) => {
+            let mut settings = settings;
+            settings.preamp_db =
+                (settings.preamp_db + gain_db.clamp(-18.0, 12.0)).clamp(-18.0, 18.0);
+            settings.limiter_enabled |= gain_db > 0.0;
+            Some(settings)
+        }
+        (Some(settings), None) => Some(settings),
+        (None, Some(gain_db)) if gain_db.abs() > f64::EPSILON => {
+            let mut settings = DspSettings::default();
+            settings.enabled = true;
+            settings.preamp_db = gain_db.clamp(-18.0, 12.0);
+            settings.limiter_enabled = gain_db > 0.0;
+            Some(settings)
+        }
+        (None, _) => None,
+    }
+}
+
 struct DecoderHandle {
     source: DecoderSource,
     plan: FormatPlan,
@@ -623,24 +647,7 @@ impl DecoderHandle {
         } else {
             None
         };
-        let effective_settings = match (self.dsp_settings, replay_gain_db) {
-            (Some(settings), Some(gain_db)) => {
-                let mut settings = settings;
-                settings.preamp_db = (settings.preamp_db + gain_db.clamp(-18.0, 12.0))
-                    .clamp(-18.0, 18.0);
-                settings.limiter_enabled |= gain_db > 0.0;
-                Some(settings)
-            }
-            (Some(settings), None) => Some(settings),
-            (None, Some(gain_db)) if gain_db.abs() > f64::EPSILON => {
-                let mut settings = DspSettings::default();
-                settings.enabled = true;
-                settings.preamp_db = gain_db.clamp(-18.0, 12.0);
-                settings.limiter_enabled = gain_db > 0.0;
-                Some(settings)
-            }
-            (None, _) => None,
-        };
+        let effective_settings = effective_dsp_settings(self.dsp_settings, replay_gain_db);
         let request = if effective_settings.is_some() {
             FormatRequest::adaptive()
         } else {
@@ -1691,5 +1698,48 @@ mod fd_source_tests {
         assert_eq!(contents, b"3456789");
         drop(source);
         std::fs::remove_file(path).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod replay_gain_pipeline_tests {
+    use super::*;
+
+    #[test]
+    fn replay_gain_without_custom_dsp_uses_pcm_processing() {
+        let settings = effective_dsp_settings(None, Some(-6.0)).unwrap();
+        assert!(settings.enabled);
+        assert_eq!(settings.preamp_db, -6.0);
+        assert!(!settings.limiter_enabled);
+    }
+
+    #[test]
+    fn positive_replay_gain_enables_sample_peak_soft_control() {
+        let settings = effective_dsp_settings(None, Some(4.0)).unwrap();
+        assert!(settings.enabled);
+        assert_eq!(settings.preamp_db, 4.0);
+        assert!(settings.limiter_enabled);
+    }
+
+    #[test]
+    fn replay_gain_composes_with_user_dsp_and_respects_preamp_bounds() {
+        let mut base = DspSettings::default();
+        base.enabled = true;
+        base.preamp_db = -4.0;
+        let settings = effective_dsp_settings(Some(base), Some(3.0)).unwrap();
+        assert_eq!(settings.preamp_db, -1.0);
+        assert!(settings.limiter_enabled);
+
+        let settings = effective_dsp_settings(Some(base), Some(12.0)).unwrap();
+        assert_eq!(settings.preamp_db, 8.0);
+    }
+
+    #[test]
+    fn replay_gain_disabled_preserves_user_dsp_and_no_tag_keeps_raw_path() {
+        let mut base = DspSettings::default();
+        base.enabled = true;
+        base.preamp_db = -2.0;
+        assert_eq!(effective_dsp_settings(Some(base), None), Some(base));
+        assert!(effective_dsp_settings(None, None).is_none());
     }
 }
