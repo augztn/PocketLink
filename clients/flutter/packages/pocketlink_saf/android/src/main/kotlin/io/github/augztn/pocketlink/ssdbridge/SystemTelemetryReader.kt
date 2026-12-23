@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.PowerManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
@@ -88,6 +89,8 @@ internal class SystemTelemetryReader(private val context: Context) {
                 .put("health", battery.health)
                 .put("temperature_celsius", battery.temperatureCelsius ?: JSONObject.NULL)
                 .put("voltage_millivolts", battery.voltageMillivolts ?: JSONObject.NULL))
+            .put("thermal", JSONObject()
+                .put("status", readThermalStatus()))
     }
 
     private fun readMemory(): Quadruple<Long, Long, Long, Double>? = runCatching {
@@ -106,6 +109,12 @@ internal class SystemTelemetryReader(private val context: Context) {
         val used = total - available
         Quadruple(total, used, available, used.toDouble() * 100.0 / total)
     }.getOrNull()
+
+    private fun readThermalStatus(): String {
+        val manager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            ?: return "unknown"
+        return thermalStatusLabel(runCatching { manager.currentThermalStatus }.getOrNull())
+    }
 
     private fun readBattery(): BatteryTelemetry {
         val intent = try {
@@ -133,6 +142,17 @@ internal class SystemTelemetryReader(private val context: Context) {
 }
 
 
+
+internal fun thermalStatusLabel(status: Int?): String = when (status) {
+    PowerManager.THERMAL_STATUS_NONE -> "none"
+    PowerManager.THERMAL_STATUS_LIGHT -> "light"
+    PowerManager.THERMAL_STATUS_MODERATE -> "moderate"
+    PowerManager.THERMAL_STATUS_SEVERE -> "severe"
+    PowerManager.THERMAL_STATUS_CRITICAL -> "critical"
+    PowerManager.THERMAL_STATUS_EMERGENCY -> "emergency"
+    PowerManager.THERMAL_STATUS_SHUTDOWN -> "shutdown"
+    else -> "unknown"
+}
 
 internal data class BatteryTelemetry(
     val percent: Int?,
