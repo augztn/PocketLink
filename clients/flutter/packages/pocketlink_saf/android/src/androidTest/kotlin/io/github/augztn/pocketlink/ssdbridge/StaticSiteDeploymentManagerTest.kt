@@ -149,7 +149,7 @@ class StaticSiteDeploymentManagerTest {
     }
 
     @Test
-    fun rejectsNonZipAndNonStaticApplications() {
+    fun acceptsGitStaticArchiveAndRejectsNonStaticApplications() {
         val gitApp = registry.create(
             name = "Git Static",
             slug = "git-static",
@@ -169,7 +169,8 @@ class StaticSiteDeploymentManagerTest {
             zip.closeEntry()
         }
         try {
-            assertTrue(runCatching { manager.deploy(gitApp.id, archive) }.isFailure)
+            val gitRelease = manager.deploy(gitApp.id, archive)
+            assertEquals(gitRelease.id, manager.activeDirectory(gitApp.id)?.name)
             assertTrue(runCatching { manager.deploy(nodeApp.id, archive) }.isFailure)
         } finally {
             archive.delete()
