@@ -27,6 +27,16 @@ extension ServerApiHosting on ServerApi {
     return HostedApplication.fromJson(Map<String, dynamic>.from(app));
   }
 
+  Future<HostingAccessCapabilities> getHostingAccessCapabilities() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/hosting/terminal/capabilities',
+      options: Options(extra: {'pocketlink.priority': 'background'}),
+    );
+    final data = response.data;
+    if (data == null) throw const FormatException('Invalid hosting capabilities response.');
+    return HostingAccessCapabilities.fromJson(data);
+  }
+
   Future<String> runHostedWorkspaceCommand({
     required String appId,
     required String command,
