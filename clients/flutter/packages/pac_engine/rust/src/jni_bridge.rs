@@ -5,6 +5,7 @@
 
 use crate::ape_source::ApePcmSource;
 use crate::decoder::{open_audio_reader, AudioSource};
+use crate::dsp::DspSettings;
 
 use crate::dop_source::DopPcmSource;
 use crate::dsd_pcm::{DsdPcmBuffer, DsdPcmConfig};
@@ -627,7 +628,8 @@ impl DecoderHandle {
             compressor_attack_ms,
             compressor_release_ms,
             limiter_enabled,
-        ).map_err(|error| error.to_string())?;
+        )
+        .map_err(|error| error.to_string())?
         self.apply_dsp_settings(settings)
     }
 

@@ -640,5 +640,4 @@ mod tests {
             Err(PcmPipelineError::InvalidPlan(_))
         ));
     }
-
 }
