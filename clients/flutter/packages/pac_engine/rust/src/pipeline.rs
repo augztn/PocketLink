@@ -595,4 +595,32 @@ mod tests {
         let plan = plan(source, target, PlaybackMode::Adaptive);
         assert!(PcmProcessingPipeline::new(plan, 8, PcmDither::Tpdf, 0).is_ok());
     }
+    #[test]
+    fn dsp_is_applied_only_when_explicitly_enabled_on_processed_plan() {
+        use crate::dsp::{DspSettings, EqBand, FilterKind};
+        let source = fmt(48_000, SampleEncoding::PcmS16Le);
+        let plan = plan(source, source, PlaybackMode::Adaptive);
+        let mut settings = DspSettings::default();
+        settings.enabled = true;
+        settings.bands[5] = EqBand { frequency_hz: 1000.0, gain_db: 6.0, q: 1.0, kind: FilterKind::Peaking };
+        let mut pipeline = PcmProcessingPipeline::new_with_dsp(plan, 8, PcmDither::None, 1, Some(settings)).unwrap();
+        let input = [0x00, 0x20, 0x00, 0x20];
+        let mut output = [0u8; 4];
+        pipeline.process(&input, &mut output, true).unwrap();
+        assert_ne!(output, input);
+    }
+
+    #[test]
+    fn raw_plan_rejects_enabled_dsp() {
+        use crate::dsp::DspSettings;
+        let source = fmt(48_000, SampleEncoding::PcmS16Le);
+        let plan = plan(source, source, PlaybackMode::Raw);
+        let mut settings = DspSettings::default();
+        settings.enabled = true;
+        assert!(matches!(
+            PcmProcessingPipeline::new_with_dsp(plan, 8, PcmDither::None, 1, Some(settings)),
+            Err(PcmPipelineError::InvalidPlan(_))
+        ));
+    }
+
 }
