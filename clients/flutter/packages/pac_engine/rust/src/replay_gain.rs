@@ -55,12 +55,14 @@ pub fn replay_gain_from_id3(data: &[u8]) -> Option<f64> {
         if &header[..4] == b"TXXX" && frame_flags == 0 && frame_size > 1 {
             if let Some((description, value)) = decode_txxx(&data[frame_start..frame_end]) {
                 let target = match description.trim().to_ascii_lowercase().as_str() {
-                    "replaygain_track_gain" | "replay_gain_track_gain" => &mut track,
-                    "replaygain_album_gain" | "replay_gain_album_gain" => &mut album,
-                    _ => continue,
+                    "replaygain_track_gain" | "replay_gain_track_gain" => Some(&mut track),
+                    "replaygain_album_gain" | "replay_gain_album_gain" => Some(&mut album),
+                    _ => None,
                 };
-                if target.is_none() {
-                    *target = parse_replay_gain_db(&value);
+                if let Some(target) = target {
+                    if target.is_none() {
+                        *target = parse_replay_gain_db(&value);
+                    }
                 }
             }
         }
@@ -148,7 +150,8 @@ mod tests {
 
     #[test]
     fn parses_track_gain_before_album_gain() {
-        let mut frames = txxx_frame("REPLAYGAIN_ALBUM_GAIN", "-8 dB");
+        let mut frames = txxx_frame("ARTIST", "PocketLink");
+        frames.extend(txxx_frame("REPLAYGAIN_ALBUM_GAIN", "-8 dB"));
         frames.extend(txxx_frame("REPLAYGAIN_TRACK_GAIN", "-3.25 dB"));
         assert_eq!(replay_gain_from_id3(&id3(frames)), Some(-3.25));
     }
