@@ -6,6 +6,8 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.StandardCopyOption
 
 /**
  * Restricted workspace console. This deliberately does not invoke a shell or
@@ -166,7 +168,24 @@ internal class HostingTerminalApiRoutes(
                 "File escapes the application workspace"
             }
         }
-        file.outputStream().use { it.write(bytes) }
+        val temporary = File.createTempFile("pl-write-", ".tmp", parent)
+        try {
+            temporary.outputStream().use { it.write(bytes) }
+            try {
+                java.nio.file.Files.move(
+                    temporary.toPath(), file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                java.nio.file.Files.move(
+                    temporary.toPath(), file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING
+                )
+            }
+        } finally {
+            temporary.delete()
+        }
         return "Wrote ${bytes.size} bytes to /" + file.relativeTo(root).invariantSeparatorsPath
     }
 
