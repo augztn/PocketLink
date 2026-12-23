@@ -216,6 +216,8 @@ internal class HostingTerminalApiRoutes(
             "pwd                  Show workspace path\n" +
             "ls [path]            List a workspace directory\n" +
             "cat path             Read a UTF-8 text file (max 32 KiB)\n" +
-            "mkdir path           Create a directory\\n" +\n            "touch path           Create an empty file\\n" +\n            "write path           Write UTF-8 text from the content field (max 32 KiB)"
+            "mkdir path           Create a directory\n" +
+            "touch path           Create an empty file\n" +
+            "write path           Write UTF-8 text from the content field (max 32 KiB)"
     }
 }
