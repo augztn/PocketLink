@@ -133,10 +133,11 @@ internal class HostingApiRoutes(
         val value = body.opt("value") as? String
             ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A secret value is required")
         secretStore.put(id, key, value)
+        val names = JSONArray().apply { secretStore.names(id).forEach { put(it) } }
         return jsonResponse(JSONObject()
             .put("saved", true)
             .put("key", key)
-            .put("items", JSONArray(secretStore.names(id)))
+            .put("items", names)
         ).apply { addHeader("Cache-Control", "no-store") }
     }
 
