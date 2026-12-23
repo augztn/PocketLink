@@ -44,7 +44,7 @@ impl Default for DspSettings {
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DspError { InvalidFormat, InvalidSettings }
 impl std::fmt::Display for DspError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
