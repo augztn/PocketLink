@@ -188,4 +188,14 @@ internal class StaticSiteDeploymentManager(
 
     fun releases(appId: String): List<HostingReleaseRecord> =
         if (appRegistry.get(appId) == null) emptyList() else releaseStore.list(appId)
+
+    fun deleteAppData(appId: String) {
+        releaseStore.deleteApp(appId)
+        val root = File(context.filesDir, "hosting").canonicalFile
+        val appRoot = File(root, appId).canonicalFile
+        require(appRoot.path.startsWith(root.path + File.separator))
+        appRoot.deleteRecursively()
+    }
+
+    fun close() = releaseStore.close()
 }
