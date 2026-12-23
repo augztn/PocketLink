@@ -31,7 +31,8 @@ internal object HostingWorkspaceSearch {
     const val MAX_DEPTH = 12
 
     fun find(root: File, query: String): String {
-        require(query.isNotBlank() && query.length <= 128 && !query.contains('\u0000')) {
+        require(query.isNotBlank() && query.length <= 128 &&
+            !query.contains('\u0000') && !query.contains('/') && !query.contains('\\\\')) {
             "Enter a filename fragment (1–128 characters)"
         }
         val canonicalRoot = root.canonicalFile
