@@ -62,6 +62,21 @@ class HostingRegistryTest {
     }
 
     @Test
+    fun persistsTelegramBotWorkloadWithoutImplyingRuntimeAvailability() {
+        val created = registry.create(
+            name = "Telegram Assistant",
+            slug = "telegram-assistant",
+            runtime = HostingRuntime.PYTHON,
+            sourceType = HostingSourceType.GIT,
+            workloadType = HostingWorkload.TELEGRAM_BOT,
+            sourceLabel = "private bot repository"
+        )
+        assertEquals(HostingWorkload.TELEGRAM_BOT, created.workloadType)
+        assertEquals(HostingWorkload.TELEGRAM_BOT, registry.get(created.id)?.workloadType)
+        assertEquals(HostingAppState.DRAFT, registry.get(created.id)?.state)
+    }
+
+    @Test
     fun rejectsDuplicateSlugsAndCredentialBearingSourceLabels() {
         registry.create(
             name = "First",
