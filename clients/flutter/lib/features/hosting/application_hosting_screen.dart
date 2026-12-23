@@ -341,13 +341,13 @@ class _WorkspaceConsoleDialogState extends State<_WorkspaceConsoleDialog> {
         children: [
           TextField(
             controller: _command,
-            decoration: const InputDecoration(labelText: 'Command (help, pwd, ls, cat, head, tail, stat, mkdir, touch, write)'),
+            decoration: const InputDecoration(labelText: 'Command (help, pwd, ls, find, cat, head, tail, stat, mkdir, touch, write)'),
             onSubmitted: (_) => _run(),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _path,
-            decoration: const InputDecoration(labelText: 'Relative workspace path'),
+            decoration: const InputDecoration(labelText: 'Relative path or filename fragment for find'),
             onSubmitted: (_) => _run(),
           ),
           const SizedBox(height: 8),
