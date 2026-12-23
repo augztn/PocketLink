@@ -1057,7 +1057,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
             child: Text(
-              '31 Hz – 16 kHz · ±12 dB per band · +18 dB total boost budget for headroom. Changes apply on release.',
+              '31 Hz – 16 kHz · ±12 dB per band · 18 dB combined EQ/spatial headroom budget. Changes apply on release.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
