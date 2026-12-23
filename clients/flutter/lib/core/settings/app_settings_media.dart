@@ -22,9 +22,15 @@ extension AppSettingsMedia on AppSettings {
     double stereoWidth = 1.0,
   }) async {
     if (gainsDb.length != 10 ||
-        gainsDb.any((gain) => !gain.isFinite || gain < -12.0 || gain > 12.0) ||
-        !crossfeedMix.isFinite || crossfeedMix < 0.0 || crossfeedMix > 1.0 ||
-        !stereoWidth.isFinite || stereoWidth < 0.0 || stereoWidth > 1.6 ||
+        gainsDb.any(
+          (gain) => !gain.isFinite || gain < -12.0 || gain > 12.0,
+        ) ||
+        !crossfeedMix.isFinite ||
+        crossfeedMix < 0.0 ||
+        crossfeedMix > 1.0 ||
+        !stereoWidth.isFinite ||
+        stereoWidth < 0.0 ||
+        stereoWidth > 1.6 ||
         _pacDspRequiredHeadroom(gainsDb, crossfeedMix, stereoWidth) > 18.0) {
       throw ArgumentError.value(
         gainsDb,
@@ -36,7 +42,9 @@ extension AppSettingsMedia on AppSettings {
     if (_pacDspCustomEqEnabled &&
         _pacDspCrossfeedMix == crossfeedMix &&
         _pacDspStereoWidth == stereoWidth &&
-        values.asMap().entries.every((entry) => entry.value == _pacDspEqBands[entry.key])) {
+        values.asMap().entries.every(
+          (entry) => entry.value == _pacDspEqBands[entry.key],
+        )) {
       return;
     }
     _pacDspEqBands = values;
