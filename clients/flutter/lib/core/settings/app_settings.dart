@@ -537,27 +537,36 @@ class AppSettings extends ChangeNotifier {
       _pacDspStereoWidth = storedStereoWidth.isFinite
           ? storedStereoWidth.clamp(0.0, 1.6).toDouble()
           : 1.0;
-      _pacDspBassDb = (preferences.getDouble(_pacDspBassKey) ?? 0.0)
-          .clamp(-12.0, 12.0).toDouble();
-      _pacDspTrebleDb = (preferences.getDouble(_pacDspTrebleKey) ?? 0.0)
-          .clamp(-12.0, 12.0).toDouble();
+      final storedBassDb = preferences.getDouble(_pacDspBassKey) ?? 0.0;
+      _pacDspBassDb = storedBassDb.isFinite
+          ? storedBassDb.clamp(-12.0, 12.0).toDouble()
+          : 0.0;
+      final storedTrebleDb = preferences.getDouble(_pacDspTrebleKey) ?? 0.0;
+      _pacDspTrebleDb = storedTrebleDb.isFinite
+          ? storedTrebleDb.clamp(-12.0, 12.0).toDouble()
+          : 0.0;
       _pacDspCompressorEnabled =
           preferences.getBool(_pacDspCompressorEnabledKey) ?? false;
-      _pacDspCompressorThresholdDb =
-          (preferences.getDouble(_pacDspCompressorThresholdKey) ?? -12.0)
-              .clamp(-60.0, 0.0).toDouble();
-      _pacDspCompressorRatio =
-          (preferences.getDouble(_pacDspCompressorRatioKey) ?? 3.0)
-              .clamp(1.0, 20.0).toDouble();
-      _pacDspCompressorKneeDb =
-          (preferences.getDouble(_pacDspCompressorKneeKey) ?? 6.0)
-              .clamp(0.0, 24.0).toDouble();
-      _pacDspCompressorAttackMs =
-          (preferences.getDouble(_pacDspCompressorAttackKey) ?? 8.0)
-              .clamp(1.0, 100.0).toDouble();
-      _pacDspCompressorReleaseMs =
-          (preferences.getDouble(_pacDspCompressorReleaseKey) ?? 120.0)
-              .clamp(10.0, 1000.0).toDouble();
+      final storedCompressorThresholdDb = preferences.getDouble(_pacDspCompressorThresholdKey) ?? -12.0;
+      _pacDspCompressorThresholdDb = storedCompressorThresholdDb.isFinite
+          ? storedCompressorThresholdDb.clamp(-60.0, 0.0).toDouble()
+          : -12.0;
+      final storedCompressorRatio = preferences.getDouble(_pacDspCompressorRatioKey) ?? 3.0;
+      _pacDspCompressorRatio = storedCompressorRatio.isFinite
+          ? storedCompressorRatio.clamp(1.0, 20.0).toDouble()
+          : 3.0;
+      final storedCompressorKneeDb = preferences.getDouble(_pacDspCompressorKneeKey) ?? 6.0;
+      _pacDspCompressorKneeDb = storedCompressorKneeDb.isFinite
+          ? storedCompressorKneeDb.clamp(0.0, 24.0).toDouble()
+          : 6.0;
+      final storedCompressorAttackMs = preferences.getDouble(_pacDspCompressorAttackKey) ?? 8.0;
+      _pacDspCompressorAttackMs = storedCompressorAttackMs.isFinite
+          ? storedCompressorAttackMs.clamp(1.0, 100.0).toDouble()
+          : 8.0;
+      final storedCompressorReleaseMs = preferences.getDouble(_pacDspCompressorReleaseKey) ?? 120.0;
+      _pacDspCompressorReleaseMs = storedCompressorReleaseMs.isFinite
+          ? storedCompressorReleaseMs.clamp(10.0, 1000.0).toDouble()
+          : 120.0;
       _pacDspLimiterEnabled =
           preferences.getBool(_pacDspLimiterEnabledKey) ?? false;
       if (_pacDspCustomEqEnabled &&
