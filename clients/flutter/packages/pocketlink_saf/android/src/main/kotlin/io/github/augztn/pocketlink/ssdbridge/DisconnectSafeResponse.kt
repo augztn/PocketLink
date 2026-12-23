@@ -40,8 +40,10 @@ internal class DisconnectSafeResponse private constructor(
                 peerDisconnected = true
                 closeConnection(true)
                 setKeepAlive(false)
-                stream?.close()
             }
+            // NanoHTTPD logs and swallows body-read IOExceptions before reaching its
+            // normal close path, so release the source on every response exit.
+            stream?.close()
         }
     }
 
