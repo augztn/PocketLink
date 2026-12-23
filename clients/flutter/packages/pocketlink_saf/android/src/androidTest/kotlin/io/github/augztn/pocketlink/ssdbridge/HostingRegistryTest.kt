@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -24,6 +25,31 @@ class HostingRegistryTest {
     fun tearDown() {
         registry.close()
         context.deleteDatabase("pocketlink_hosting.db")
+    }
+
+    @Test
+    fun encryptsHostingSecretsAndNeverReturnsPlaintextInTheNameList() {
+        val appId = "123e4567-e89b-12d3-a456-426614174001"
+        val appDirectory = java.io.File(context.filesDir, "hosting/$appId")
+        appDirectory.deleteRecursively()
+        try {
+            val store = HostingSecretStore(context)
+            store.put(appId, "BOT_TOKEN", "test-secret-value")
+            assertEquals(listOf("BOT_TOKEN"), store.names(appId))
+            assertEquals("test-secret-value", store.value(appId, "BOT_TOKEN"))
+
+            val encryptedFile = java.io.File(appDirectory, "secrets.enc")
+            val ciphertext = encryptedFile.readBytes().toString(Charsets.ISO_8859_1)
+            assertFalse(ciphertext.contains("test-secret-value"))
+
+            val reopened = HostingSecretStore(context)
+            assertEquals("test-secret-value", reopened.value(appId, "BOT_TOKEN"))
+            assertTrue(reopened.remove(appId, "BOT_TOKEN"))
+            assertEquals(emptyList<String>(), reopened.names(appId))
+            assertFalse(runCatching { reopened.put(appId, "BAD-KEY", "value") }.isSuccess)
+        } finally {
+            appDirectory.deleteRecursively()
+        }
     }
 
     @Test
