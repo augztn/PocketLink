@@ -566,9 +566,8 @@ impl DecoderHandle {
         if self.is_dop {
             return Err("DSP is unavailable for DoP carrier playback.".into());
         }
-        let settings =
-            DspSettings::custom_eq(gains_db, crossfeed_mix, stereo_width)
-                .map_err(|error| error.to_string())?;
+        let settings = DspSettings::custom_eq(gains_db, crossfeed_mix, stereo_width)
+            .map_err(|error| error.to_string())?;
         self.apply_dsp_settings(settings)
     }
 
