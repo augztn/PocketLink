@@ -11,6 +11,21 @@ import java.nio.charset.StandardCharsets
  * execute uploaded application code; each supported command is implemented as
  * a bounded filesystem operation inside one application's private workspace.
  */
+internal object HostingWorkspacePathPolicy {
+    fun normalizeRelativePath(rawPath: String): String {
+        require(rawPath.length <= 240) { "Path is too long" }
+        require(!rawPath.contains('\\u0000') && !rawPath.startsWith("/") &&
+            !rawPath.startsWith("\\\\") && !Regex("^[A-Za-z]:").containsMatchIn(rawPath)) {
+            "Use a relative workspace path"
+        }
+        val normalized = rawPath.replace('\\\\', '/')
+        require(normalized.split('/').none { it == ".." }) {
+            "Parent-directory traversal is not allowed"
+        }
+        return normalized
+    }
+}
+
 internal class HostingTerminalApiRoutes(
     context: Context,
     private val registry: HostingRegistry,
@@ -79,14 +94,8 @@ internal class HostingTerminalApiRoutes(
     }
 
     private fun resolve(root: File, rawPath: String): File {
-        require(rawPath.length <= MAX_PATH_CHARS) { "Path is too long" }
-        require(!rawPath.contains('\\u0000') && !rawPath.startsWith("/") &&
-            !rawPath.startsWith("\\\\") && !Regex("^[A-Za-z]:").containsMatchIn(rawPath)) {
-            "Use a relative workspace path"
-        }
-        val segments = rawPath.replace('\\\\', '/').split('/')
-        require(segments.none { it == ".." }) { "Parent-directory traversal is not allowed" }
-        val candidate = File(root, rawPath).canonicalFile
+        val normalized = HostingWorkspacePathPolicy.normalizeRelativePath(rawPath)
+        val candidate = File(root, normalized).canonicalFile
         require(candidate == root || candidate.path.startsWith(root.path + File.separator)) {
             "Path escapes the application workspace"
         }
