@@ -19,7 +19,7 @@ internal object HostingWorkspacePathPolicy {
             !rawPath.startsWith("\\\\") && !Regex("^[A-Za-z]:").containsMatchIn(rawPath)) {
             "Use a relative workspace path"
         }
-        val normalized = rawPath.replace('\\\\', '/')
+        val normalized = rawPath.replace('\\', '/')
         require(normalized.split('/').none { it == ".." }) {
             "Parent-directory traversal is not allowed"
         }
