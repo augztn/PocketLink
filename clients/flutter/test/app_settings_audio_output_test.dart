@@ -42,12 +42,30 @@ void main() {
         gains,
         crossfeedMix: 0.25,
         stereoWidth: 1.2,
+        bassDb: 2.0,
+        trebleDb: -1.0,
+        compressorEnabled: true,
+        compressorThresholdDb: -18.0,
+        compressorRatio: 4.0,
+        compressorKneeDb: 10.0,
+        compressorAttackMs: 5.0,
+        compressorReleaseMs: 150.0,
+        limiterEnabled: true,
       );
 
       expect(settings.pacDspCustomEqEnabled, isTrue);
       expect(settings.pacDspEqBands, gains);
       expect(settings.pacDspCrossfeedMix, 0.25);
       expect(settings.pacDspStereoWidth, 1.2);
+      expect(settings.pacDspBassDb, 2.0);
+      expect(settings.pacDspTrebleDb, -1.0);
+      expect(settings.pacDspCompressorEnabled, isTrue);
+      expect(settings.pacDspCompressorThresholdDb, -18.0);
+      expect(settings.pacDspCompressorRatio, 4.0);
+      expect(settings.pacDspCompressorKneeDb, 10.0);
+      expect(settings.pacDspCompressorAttackMs, 5.0);
+      expect(settings.pacDspCompressorReleaseMs, 150.0);
+      expect(settings.pacDspLimiterEnabled, isTrue);
       final preferences = await SharedPreferences.getInstance();
       expect(
         preferences.getString('settings_pac_dsp_eq_bands'),
@@ -59,6 +77,15 @@ void main() {
       );
       expect(preferences.getDouble('settings_pac_dsp_crossfeed_mix'), 0.25);
       expect(preferences.getDouble('settings_pac_dsp_stereo_width'), 1.2);
+      expect(preferences.getDouble('settings_pac_dsp_bass_db'), 2.0);
+      expect(preferences.getDouble('settings_pac_dsp_treble_db'), -1.0);
+      expect(preferences.getBool('settings_pac_dsp_compressor_enabled'), isTrue);
+      expect(preferences.getDouble('settings_pac_dsp_compressor_threshold_db'), -18.0);
+      expect(preferences.getDouble('settings_pac_dsp_compressor_ratio'), 4.0);
+      expect(preferences.getDouble('settings_pac_dsp_compressor_knee_db'), 10.0);
+      expect(preferences.getDouble('settings_pac_dsp_compressor_attack_ms'), 5.0);
+      expect(preferences.getDouble('settings_pac_dsp_compressor_release_ms'), 150.0);
+      expect(preferences.getBool('settings_pac_dsp_limiter_enabled'), isTrue);
       await expectLater(
         settings.setPacDspEqBands(List<double>.filled(9, 0)),
         throwsArgumentError,
@@ -77,6 +104,14 @@ void main() {
       );
       await expectLater(
         settings.setPacDspEqBands(gains, stereoWidth: 2.0),
+        throwsArgumentError,
+      );
+      await expectLater(
+        settings.setPacDspEqBands(gains, compressorRatio: 25.0),
+        throwsArgumentError,
+      );
+      await expectLater(
+        settings.setPacDspEqBands(gains, bassDb: 12.0, trebleDb: 12.0),
         throwsArgumentError,
       );
       await settings.setPacDspPreset(0);
