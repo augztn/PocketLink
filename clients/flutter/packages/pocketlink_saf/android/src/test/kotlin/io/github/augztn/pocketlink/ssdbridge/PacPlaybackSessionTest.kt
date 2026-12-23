@@ -145,7 +145,7 @@ class PacPlaybackSessionTest {
     @Test
     fun rejectsReplayGainForDoPCarrierPlayback() {
         val output = RecordingOutput().apply { blockWrites = true }
-        val decoder = RecordingDecoder(blocksBeforeEof = 10, dop = true)
+        val decoder = RecordingDecoder(blocksBeforeEof = 10, isDopCarrier = true)
         val session = PacPlaybackSession(output = output, decoderFactory = { decoder })
 
         session.start("test-dop")
