@@ -15,9 +15,11 @@ extension ServerApiHosting on ServerApi {
   Future<HostedApplication> createHostedApplication({
     required String name, required String slug, required String runtime,
     required String sourceType, String? sourceLabel,
+    String workloadType = 'web',
   }) async {
     final response = await _dio.post<Map<String, dynamic>>('/api/hosting/apps', data: {
       'name': name, 'slug': slug, 'runtime': runtime, 'source_type': sourceType,
+      'workload_type': workloadType,
       if (sourceLabel != null && sourceLabel.trim().isNotEmpty) 'source_label': sourceLabel.trim(),
     });
     final app = response.data?['app'];
