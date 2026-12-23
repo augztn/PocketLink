@@ -22,6 +22,7 @@ internal data class HostingAppRecord(
     val name: String,
     val slug: String,
     val runtime: HostingRuntime,
+    val workloadType: HostingWorkload,
     val sourceType: HostingSourceType,
     val sourceLabel: String?,
     val state: HostingAppState,
@@ -53,6 +54,9 @@ internal class HostingRegistry(context: Context) :
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // Hosting schema migrations are additive. Never drop application records.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE applications ADD COLUMN workload_type TEXT NOT NULL DEFAULT 'web'")
+        }
     }
 
     @Synchronized
@@ -61,6 +65,7 @@ internal class HostingRegistry(context: Context) :
         slug: String,
         runtime: HostingRuntime,
         sourceType: HostingSourceType,
+        workloadType: HostingWorkload = HostingWorkload.WEB,
         sourceLabel: String? = null,
         now: Long = System.currentTimeMillis()
     ): HostingAppRecord {
@@ -82,6 +87,7 @@ internal class HostingRegistry(context: Context) :
             name = cleanName,
             slug = cleanSlug,
             runtime = runtime,
+            workloadType = workloadType,
             sourceType = sourceType,
             sourceLabel = cleanSourceLabel,
             state = HostingAppState.DRAFT,
@@ -189,6 +195,7 @@ internal class HostingRegistry(context: Context) :
         put("slug", slug)
         put("runtime", runtime.wireValue)
         put("source_type", sourceType.wireValue)
+        put("workload_type", workloadType.wireValue)
         put("source_label", sourceLabel)
         put("state", state.wireValue)
         put("created_at", createdAt)
@@ -200,6 +207,8 @@ internal class HostingRegistry(context: Context) :
             ?: error("Stored hosting runtime is invalid")
         val sourceType = HostingSourceType.fromWire(getString(getColumnIndexOrThrow("source_type")))
             ?: error("Stored hosting source type is invalid")
+        val workloadType = HostingWorkload.fromWire(getString(getColumnIndexOrThrow("workload_type")))
+            ?: error("Stored hosting workload type is invalid")
         val state = HostingAppState.values().firstOrNull {
             it.wireValue == getString(getColumnIndexOrThrow("state"))
         } ?: error("Stored hosting state is invalid")
@@ -208,6 +217,7 @@ internal class HostingRegistry(context: Context) :
             name = getString(getColumnIndexOrThrow("name")),
             slug = getString(getColumnIndexOrThrow("slug")),
             runtime = runtime,
+            workloadType = workloadType,
             sourceType = sourceType,
             sourceLabel = getString(getColumnIndexOrThrow("source_label")),
             state = state,
@@ -224,14 +234,14 @@ internal class HostingRegistry(context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "pocketlink_hosting.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
         private const val TABLE_APPLICATIONS = "applications"
         private const val MAX_NAME_LENGTH = 64
         private const val MAX_SOURCE_LABEL_LENGTH = 512
         private const val DEFAULT_LIST_LIMIT = 50
         private const val MAX_LIST_LIMIT = 100
         private val COLUMNS = arrayOf(
-            "id", "name", "slug", "runtime", "source_type",
+            "id", "name", "slug", "runtime", "source_type", "workload_type",
             "source_label", "state", "created_at", "updated_at"
         )
     }
