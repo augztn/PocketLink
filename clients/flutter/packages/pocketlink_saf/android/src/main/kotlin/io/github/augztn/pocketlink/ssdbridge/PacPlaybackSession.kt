@@ -185,12 +185,14 @@ internal class PacPlaybackSession(
         }
     }
 
-    fun setDspPreset(preset: Int) = synchronized(decoderLock) {
+    fun setDspPreset(preset: Int) = synchronized(lifecycleLock) {
         require(preset in 0..3) { "PAC DSP preset must be between 0 and 3." }
         check(state == State.PLAYING || state == State.PAUSED) {
             "PAC DSP can only change during an active playback session."
         }
-        checkNotNull(decoder) { "PAC decoder is not available." }.setDspPreset(preset)
+        synchronized(decoderLock) {
+            checkNotNull(decoder) { "PAC decoder is not available." }.setDspPreset(preset)
+        }
     }
 
     fun resume() = synchronized(lifecycleLock) {
