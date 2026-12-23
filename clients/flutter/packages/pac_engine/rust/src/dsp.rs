@@ -85,8 +85,7 @@ impl DspSettings {
         {
             return Err(DspError::InvalidSettings);
         }
-        let spatial_gain =
-            (1.0 + crossfeed_mix * 0.5) * stereo_width.max(1.0);
+        let spatial_gain = (1.0 + crossfeed_mix * 0.5) * stereo_width.max(1.0);
         let required_headroom = gains_db
             .iter()
             .map(|gain| (*gain).max(0.0))
