@@ -97,7 +97,7 @@ internal class PacNativeDecoder private constructor(
             gainsDb.filter { it > 0.0 }.sum() <= 18.0 &&
             crossfeedMix.isFinite() && crossfeedMix in 0.0..1.0 &&
             stereoWidth.isFinite() && stereoWidth in 0.0..1.6) {
-            "PAC EQ requires 10 finite band gains between -12 and +12 dB and no more than 18 dB total positive boost."
+            "PAC DSP requires 10 finite EQ gains between -12 and +12 dB, at most 18 dB total positive boost, crossfeed from 0 to 1, and stereo width from 0 to 1.6."
         }
         val encoded = (gainsDb + crossfeedMix + stereoWidth).joinToString(",") { it.toString() }
         check(bridge.nativeSetDspSettings(requireOpenHandle(), encoded)) {
