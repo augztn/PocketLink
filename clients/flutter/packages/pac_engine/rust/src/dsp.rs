@@ -74,6 +74,7 @@ impl DspSettings {
         if gains_db
             .iter()
             .any(|gain| !gain.is_finite() || !(-12.0..=12.0).contains(gain))
+            || gains_db.iter().filter(|gain| **gain > 0.0).sum::<f64>() > 18.0
         {
             return Err(DspError::InvalidSettings);
         }
@@ -86,7 +87,7 @@ impl DspSettings {
         ];
         let mut settings = Self {
             enabled: true,
-            preamp_db: -gains_db.iter().copied().fold(0.0_f64, f64::max),
+            preamp_db: -gains_db.iter().map(|gain| gain.max(0.0)).sum::<f64>(),
             ..Self::default()
         };
         for (band, (frequency_hz, gain_db)) in settings
@@ -510,6 +511,10 @@ mod tests {
         ));
         assert!(matches!(
             DspSettings::custom_eq([f64::NAN, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+            Err(DspError::InvalidSettings)
+        ));
+        assert!(matches!(
+            DspSettings::custom_eq([2.0; 10]),
             Err(DspError::InvalidSettings)
         ));
     }
