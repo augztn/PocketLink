@@ -131,6 +131,7 @@ internal class HostingTerminalApiRoutes(
             JSONObject()
                 .put("platform", "android")
                 .put("workspace_console", true)
+                .put("environment_secrets", true)
                 .put("interactive_shell", false)
                 .put("process_execution", false)
                 .put("ssh", false)
