@@ -5,11 +5,39 @@ extension AppSettingsMedia on AppSettings {
     if (!const {0, 1, 2, 3}.contains(value)) {
       throw ArgumentError.value(value, 'value');
     }
-    if (_pacDspPreset == value) return;
+    if (_pacDspPreset == value && !_pacDspCustomEqEnabled) return;
     _pacDspPreset = value;
+    _pacDspCustomEqEnabled = false;
     _notifySettingsChanged();
     final preferences = await SharedPreferences.getInstance();
-    await preferences.setInt(AppSettings._pacDspPresetKey, value);
+    await Future.wait([
+      preferences.setInt(AppSettings._pacDspPresetKey, value),
+      preferences.setBool(AppSettings._pacDspCustomEqEnabledKey, false),
+    ]);
+  }
+
+  Future<void> setPacDspEqBands(List<double> gainsDb) async {
+    if (gainsDb.length != 10 ||
+        gainsDb.any((gain) => !gain.isFinite || gain < -12.0 || gain > 12.0)) {
+      throw ArgumentError.value(
+        gainsDb,
+        'gainsDb',
+        'PAC EQ requires 10 finite gains between -12 and +12 dB.',
+      );
+    }
+    final values = List<double>.unmodifiable(gainsDb);
+    if (_pacDspCustomEqEnabled &&
+        values.asMap().entries.every((entry) => entry.value == _pacDspEqBands[entry.key])) {
+      return;
+    }
+    _pacDspEqBands = values;
+    _pacDspCustomEqEnabled = true;
+    _notifySettingsChanged();
+    final preferences = await SharedPreferences.getInstance();
+    await Future.wait([
+      preferences.setString(AppSettings._pacDspEqBandsKey, jsonEncode(values)),
+      preferences.setBool(AppSettings._pacDspCustomEqEnabledKey, true),
+    ]);
   }
 
   Future<void> setAudioOutputDriver(String value) async {
