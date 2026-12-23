@@ -23,13 +23,13 @@ extension AppSettingsMedia on AppSettings {
   }) async {
     if (gainsDb.length != 10 ||
         gainsDb.any((gain) => !gain.isFinite || gain < -12.0 || gain > 12.0) ||
-        gainsDb.where((gain) => gain > 0).fold<double>(0, (sum, gain) => sum + gain) > 18.0 ||
         !crossfeedMix.isFinite || crossfeedMix < 0.0 || crossfeedMix > 1.0 ||
-        !stereoWidth.isFinite || stereoWidth < 0.0 || stereoWidth > 1.6) {
+        !stereoWidth.isFinite || stereoWidth < 0.0 || stereoWidth > 1.6 ||
+        _pacDspRequiredHeadroom(gainsDb, crossfeedMix, stereoWidth) > 18.0) {
       throw ArgumentError.value(
         gainsDb,
         'gainsDb',
-        'PAC DSP settings require 10 valid EQ gains, crossfeed from 0 to 1, and stereo width from 0 to 1.6.',
+        'PAC DSP settings exceed the safe EQ and spatial headroom budget or contain values outside their supported ranges.',
       );
     }
     final values = List<double>.unmodifiable(gainsDb);
