@@ -89,6 +89,7 @@ internal class HostingApiRoutes(
     private fun deleteApp(id: String): NanoHTTPD.Response {
         val deleted = registry.delete(id)
         if (!deleted) return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
+        deploymentManager.deleteAppData(id)
         return jsonResponse(JSONObject().put("ok", true).put("deleted", id))
     }
 
@@ -156,7 +157,6 @@ internal class HostingApiRoutes(
         )
         response.addHeader("Cache-Control", "private, no-store")
         response.addHeader("X-Content-Type-Options", "nosniff")
-        response.addHeader("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'self'")
         if (method == NanoHTTPD.Method.HEAD) response.setRequestMethod(NanoHTTPD.Method.HEAD)
         return response
     }
