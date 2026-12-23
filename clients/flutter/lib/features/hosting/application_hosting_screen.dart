@@ -218,7 +218,7 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
             child: Text(
               _accessCapabilities == null
                   ? 'Static ZIP website hosting is available. The workspace console is restricted to workspace file operations. Full shell execution, SSH/SFTP, runtime execution, Git builds and custom domains are not available on this host.'
-                  : 'Static ZIP website hosting is available. Workspace console: ${_accessCapabilities!.workspaceConsole ? 'restricted file operations only' : 'unavailable'}. Interactive shell: ${_accessCapabilities!.interactiveShell ? 'available' : 'unavailable'}. SSH/SFTP: ${_accessCapabilities!.ssh && _accessCapabilities!.sftp ? 'available' : 'unavailable'}. Runtime execution, Git builds and custom domains are not available on this host.',
+                  : 'Static ZIP website hosting is available. Workspace console: ${_accessCapabilities!.workspaceConsole ? 'restricted file operations only' : 'unavailable'}. Interactive shell: ${_accessCapabilities!.interactiveShell ? 'available' : 'unavailable'}. SSH/SFTP: ${_accessCapabilities!.ssh && _accessCapabilities!.sftp ? 'available' : 'unavailable'}.${_accessCapabilities!.sshReason == null ? '' : ' ${_accessCapabilities!.sshReason}'} Runtime execution, Git builds and custom domains are not available on this host.',
             ),
           ),
           const SizedBox(height: 16),
@@ -341,7 +341,7 @@ class _WorkspaceConsoleDialogState extends State<_WorkspaceConsoleDialog> {
         children: [
           TextField(
             controller: _command,
-            decoration: const InputDecoration(labelText: 'Command (help, pwd, ls, cat, mkdir, touch, write)'),
+            decoration: const InputDecoration(labelText: 'Command (help, pwd, ls, cat, head, tail, stat, mkdir, touch, write)'),
             onSubmitted: (_) => _run(),
           ),
           const SizedBox(height: 8),
