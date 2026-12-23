@@ -42,6 +42,7 @@ internal class HostingRegistry(context: Context) :
                 slug TEXT NOT NULL COLLATE NOCASE UNIQUE,
                 runtime TEXT NOT NULL,
                 source_type TEXT NOT NULL,
+                workload_type TEXT NOT NULL DEFAULT 'web',
                 source_label TEXT,
                 state TEXT NOT NULL,
                 created_at INTEGER NOT NULL,
