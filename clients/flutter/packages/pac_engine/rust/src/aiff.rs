@@ -364,6 +364,9 @@ mod tests {
         let mut chunk = b"ID3 ".to_vec();
         chunk.extend_from_slice(&(id3.len() as u32).to_be_bytes());
         chunk.extend_from_slice(&id3);
+        if id3.len() % 2 == 1 {
+            chunk.push(0);
+        }
         bytes.splice(12..12, chunk);
         let form_size = (bytes.len() - 8) as u32;
         bytes[4..8].copy_from_slice(&form_size.to_be_bytes());
