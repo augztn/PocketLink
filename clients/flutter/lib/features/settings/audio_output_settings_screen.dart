@@ -1284,7 +1284,7 @@ class _AudioOutputSettingsScreenState extends State<AudioOutputSettingsScreen> {
           icon: Icons.tune_rounded,
           title: 'Current profile scope',
           body:
-              'Custom EQ, tone shelves, crossfeed, stereo width, compressor and soft peak control are editable. ReplayGain metadata and user-named presets are not exposed yet.',
+              'EQ, tone shelves, crossfeed, stereo width, compressor and soft peak control are editable. ReplayGain metadata and user-named presets are not exposed yet.',
         ),
       ],
     );
