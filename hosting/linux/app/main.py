@@ -104,6 +104,19 @@ def create(body:AppDraft):
 @app.get("/api/apps",dependencies=[Depends(auth)])
 def list_apps():
  with database() as c: return {"items":[dict(r) for r in c.execute("SELECT * FROM apps ORDER BY created DESC")]}
+@app.delete("/api/apps/{aid}",dependencies=[Depends(auth)])
+def delete_app(aid:str):
+ with database() as c:
+  row=c.execute("SELECT id FROM apps WHERE id=?",(aid,)).fetchone()
+  if not row: raise HTTPException(404,"Application not found")
+  c.execute("DELETE FROM releases WHERE app_id=?",(aid,))
+  c.execute("DELETE FROM apps WHERE id=?",(aid,))
+ for category in ("apps","sites"):
+  base=(ROOT/category).resolve()
+  target=(base/aid).resolve()
+  if base not in target.parents: raise HTTPException(400,"Invalid application storage path")
+  if target.exists(): shutil.rmtree(target)
+ return {"deleted":True,"app_id":aid}
 def extract(upload:UploadFile,dest:Path,strip_github_root:bool=False):
  stage=dest.parent/(".stage-"+uuid.uuid4().hex); stage.mkdir(parents=True); count=total=0; seen=set(); files_seen=set(); dirs_seen=set(); github_root=None
  try:
