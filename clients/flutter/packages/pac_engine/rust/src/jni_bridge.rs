@@ -714,66 +714,71 @@ impl DecoderHandle {
             return Ok(0);
         }
 
-        // Bound each decoder read by the output buffer after accounting for
-        // resampling expansion and any FIR history released by this call.
-        // required_output_capacity is a read-only preflight, so binary search
-        // does not consume decoder or pipeline state.
-        let maximum_input_frames = (self.input_scratch.len() / input_frame_bytes).min(4_096);
-        let mut low = 0usize;
-        let mut high = maximum_input_frames;
-        while low < high {
-            let candidate = low + (high - low).div_ceil(2);
-            let candidate_bytes = candidate
+        loop {
+            // A short decoder read can produce no output while the limiter
+            // fills its lookahead. Keep reading rather than exposing false EOF.
+            let maximum_input_frames = (self.input_scratch.len() / input_frame_bytes).min(4_096);
+            let mut low = 0usize;
+            let mut high = maximum_input_frames;
+            while low < high {
+                let candidate = low + (high - low).div_ceil(2);
+                let candidate_bytes = candidate
+                    .checked_mul(input_frame_bytes)
+                    .ok_or_else(|| "PAC processing input size overflow.".to_string())?;
+                let required = self
+                    .pipeline
+                    .required_output_capacity(candidate_bytes)
+                    .map_err(|error| error.to_string())?;
+                if required <= destination.len() {
+                    low = candidate;
+                } else {
+                    high = candidate - 1;
+                }
+            }
+
+            if low == 0 {
+                return Err(
+                    "PAC output buffer is too small for one negotiated PCM input chunk.".into(),
+                );
+            }
+            let requested_bytes = low
                 .checked_mul(input_frame_bytes)
                 .ok_or_else(|| "PAC processing input size overflow.".to_string())?;
-            let required = self
-                .pipeline
-                .required_output_capacity(candidate_bytes)
+            let frames = self
+                .source
+                .read_frames(&mut self.input_scratch[..requested_bytes])
                 .map_err(|error| error.to_string())?;
-            if required <= destination.len() {
-                low = candidate;
-            } else {
-                high = candidate - 1;
+
+            if frames == 0 {
+                let result = self
+                    .pipeline
+                    .process(&[], destination, true)
+                    .map_err(|error| error.to_string())?;
+                self.finished = result.finished;
+                if result.produced_output_frames > 0 || self.finished {
+                    return Ok(result.produced_output_frames);
+                }
+                continue;
             }
-        }
 
-        if low == 0 {
-            return Err(
-                "PAC output buffer is too small for one negotiated PCM input chunk.".into(),
-            );
-        }
-        let requested_bytes = low
-            .checked_mul(input_frame_bytes)
-            .ok_or_else(|| "PAC processing input size overflow.".to_string())?;
-        let frames = self
-            .source
-            .read_frames(&mut self.input_scratch[..requested_bytes])
-            .map_err(|error| error.to_string())?;
-
-        if frames == 0 {
+            let input_bytes = frames
+                .checked_mul(input_frame_bytes)
+                .ok_or_else(|| "PAC processing byte count overflow.".to_string())?;
+            let end_of_input = self.source.has_known_duration()
+                && self.source.position_frames() >= self.source.total_frames();
             let result = self
                 .pipeline
-                .process(&[], destination, true)
+                .process(
+                    &self.input_scratch[..input_bytes],
+                    destination,
+                    end_of_input,
+                )
                 .map_err(|error| error.to_string())?;
             self.finished = result.finished;
-            return Ok(result.produced_output_frames);
+            if result.produced_output_frames > 0 || self.finished {
+                return Ok(result.produced_output_frames);
+            }
         }
-
-        let input_bytes = frames
-            .checked_mul(input_frame_bytes)
-            .ok_or_else(|| "PAC processing byte count overflow.".to_string())?;
-        let end_of_input = self.source.has_known_duration()
-            && self.source.position_frames() >= self.source.total_frames();
-        let result = self
-            .pipeline
-            .process(
-                &self.input_scratch[..input_bytes],
-                destination,
-                end_of_input,
-            )
-            .map_err(|error| error.to_string())?;
-        self.finished = result.finished;
-        Ok(result.produced_output_frames)
     }
 
     fn seek_frame(&mut self, frame: u64) -> Result<(), String> {
