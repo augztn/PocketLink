@@ -85,7 +85,9 @@ impl std::fmt::Display for TruePeakError {
             Self::InvalidChannelCount => {
                 write!(f, "true-peak detector channel count must be in 1..=8")
             }
-            Self::InvalidSampleRate => write!(f, "true-peak sample rate must be in 8,000..=384,000 Hz"),
+            Self::InvalidSampleRate => {
+                write!(f, "true-peak sample rate must be in 8,000..=384,000 Hz")
+            }
             Self::InvalidCapacity => write!(f, "true-peak limiter input capacity must be nonzero"),
             Self::InvalidFrameAlignment => write!(f, "true-peak input is not frame-aligned"),
             Self::NonFiniteSample => write!(f, "true-peak input contains a non-finite sample"),
