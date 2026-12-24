@@ -1,5 +1,6 @@
 from __future__ import annotations
-import hmac, os, re, shutil, sqlite3, time, uuid, zipfile
+import hmac, io, os, re, shutil, sqlite3, time, uuid, zipfile, urllib.request
+from urllib.parse import quote, urlparse
 from pathlib import Path
 from contextlib import contextmanager
 from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File
@@ -36,6 +37,9 @@ class AppDraft(BaseModel):
  slug:str=Field(min_length=1,max_length=48)
  kind:str="website"
  runtime:str="static"
+class GitHubDeploy(BaseModel):
+ repository_url:str=Field(min_length=1,max_length=300)
+ branch:str=Field(default="main",min_length=1,max_length=128)
 @app.get("/health")
 def health(): return {"status":"ok","service":"pocketlink-hosting-agent"}
 @app.post("/api/apps",dependencies=[Depends(auth)])
@@ -52,13 +56,19 @@ def create(body:AppDraft):
 @app.get("/api/apps",dependencies=[Depends(auth)])
 def list_apps():
  with database() as c: return {"items":[dict(r) for r in c.execute("SELECT * FROM apps ORDER BY created DESC")]}
-def extract(upload:UploadFile,dest:Path):
- stage=dest.parent/(".stage-"+uuid.uuid4().hex); stage.mkdir(parents=True); count=total=0; seen=set()
+def extract(upload:UploadFile,dest:Path,strip_github_root:bool=False):
+ stage=dest.parent/(".stage-"+uuid.uuid4().hex); stage.mkdir(parents=True); count=total=0; seen=set(); github_root=None
  try:
   with zipfile.ZipFile(upload.file) as z:
    for item in z.infolist():
-    count+=1; name=item.filename.replace("\\","/"); p=Path(name); canonical=str(p)
-    if not p.parts: raise HTTPException(400,"Empty archive path")
+    count+=1; name=item.filename.replace("\\","/"); p=Path(name)
+    if strip_github_root:
+     if len(p.parts)<2: continue
+     if github_root is None: github_root=p.parts[0]
+     if p.parts[0]!=github_root: raise HTTPException(400,"Invalid GitHub archive root")
+     name="/".join(p.parts[1:]); p=Path(name)
+    canonical=p.as_posix()
+    if not p.parts: continue
     if canonical in seen: raise HTTPException(400,"Duplicate archive path")
     seen.add(canonical)
     if item.flag_bits & 0x1: raise HTTPException(400,"Encrypted archive entries are not supported")
@@ -100,6 +110,46 @@ def deploy(aid:str,file:UploadFile=File(...)):
   old=c.execute("SELECT id FROM releases WHERE app_id=? ORDER BY created DESC LIMIT -1 OFFSET 5",(aid,)).fetchall()
   for r in old: shutil.rmtree(root/r["id"],ignore_errors=True); c.execute("DELETE FROM releases WHERE id=?",(r["id"],))
  return {"deployment":{"id":rid,"app_id":aid,"file_count":count,"expanded_bytes":size,"active":True}}
+def fetch_github_archive(repository_url:str,branch:str)->bytes:
+ parsed=urlparse(repository_url)
+ match=re.fullmatch(r"/([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})/?",parsed.path)
+ if parsed.scheme!="https" or parsed.hostname!="github.com" or parsed.port not in (None,443) or parsed.username or parsed.password or parsed.query or parsed.fragment or not match:
+  raise HTTPException(400,"Use a public https://github.com/owner/repository URL")
+ if branch in {".",".."} or not re.fullmatch(r"[A-Za-z0-9._/-]{1,128}",branch) or ".." in branch.split("/"):
+  raise HTTPException(400,"Invalid Git branch name")
+ owner,repo=match.groups()
+ url=f"https://github.com/{owner}/{repo}/archive/refs/heads/{quote(branch,safe='')}.zip"
+ request=urllib.request.Request(url,headers={"User-Agent":"PocketLink-Hosting/1.0","Accept":"application/vnd.github+json"})
+ try:
+  with urllib.request.urlopen(request,timeout=20) as response:
+   final=urlparse(response.geturl())
+   if final.scheme!="https" or final.hostname not in {"github.com","codeload.github.com"}:
+    raise HTTPException(400,"GitHub archive redirected to an unsupported host")
+   payload=response.read(64*1024*1024+1)
+ except HTTPException: raise
+ except Exception as error: raise HTTPException(502,"Could not download the public GitHub branch") from error
+ if not payload or len(payload)>64*1024*1024: raise HTTPException(413,"GitHub archive exceeds the 64 MiB download limit")
+ return payload
+
+@app.post("/api/apps/{aid}/deploy/github",dependencies=[Depends(auth)])
+def deploy_github(aid:str,body:GitHubDeploy):
+ with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
+ if not row: raise HTTPException(404,"Application not found")
+ if row["kind"]!="website" or row["runtime"]!="static": raise HTTPException(400,"GitHub deploy only supports static websites")
+ payload=fetch_github_archive(body.repository_url,body.branch)
+ upload=UploadFile(filename="github.zip",file=io.BytesIO(payload))
+ root=ROOT/"sites"/aid; root.mkdir(parents=True,exist_ok=True); rid=uuid.uuid4().hex
+ count,size=extract(upload,root/rid,strip_github_root=True)
+ with database() as c:
+  c.execute("UPDATE releases SET active=0 WHERE app_id=?",(aid,))
+  c.execute("INSERT INTO releases VALUES(?,?,?,?,?,1)",(rid,aid,int(time.time()),count,size))
+  c.execute("UPDATE apps SET state='active',release=? WHERE id=?",(rid,aid))
+  old=c.execute("SELECT id FROM releases WHERE app_id=? ORDER BY created DESC LIMIT -1 OFFSET 5",(aid,)).fetchall()
+  for release in old:
+   shutil.rmtree(root/release["id"],ignore_errors=True)
+   c.execute("DELETE FROM releases WHERE id=?",(release["id"],))
+ return {"deployment":{"id":rid,"app_id":aid,"file_count":count,"expanded_bytes":size,"active":True}}
+
 @app.get("/api/apps/{aid}/deployments",dependencies=[Depends(auth)])
 def history(aid:str):
  with database() as c: return {"items":[dict(r) for r in c.execute("SELECT * FROM releases WHERE app_id=? ORDER BY created DESC",(aid,))]}
