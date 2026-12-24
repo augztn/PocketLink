@@ -150,6 +150,15 @@ def test_github_static_deployment_strips_repository_root(client, monkeypatch):
     assert client.get("/sites/git-site/assets/app.js").text == "console.log('ok')"
 
 
+def test_github_redirect_handler_blocks_untrusted_redirect_hosts():
+    handler = main.GitHubRedirectHandler()
+    request = main.urllib.request.Request("https://github.com/example/site/archive.zip")
+    with pytest.raises(HTTPException, match="unsupported host"):
+        handler.redirect_request(
+            request, None, 302, "Found", {}, "https://127.0.0.1/private"
+        )
+
+
 def test_github_source_validation_rejects_invalid_port_and_branch():
     with pytest.raises(HTTPException, match="Invalid GitHub repository URL"):
         main.fetch_github_archive("https://github.com:invalid/example/site", "main")
