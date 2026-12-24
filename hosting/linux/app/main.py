@@ -215,7 +215,11 @@ def serve(slug:str,path:str=""):
  if not target.is_file(): target=base/"404.html"
  if not target.is_file(): raise HTTPException(404,"Not found")
  from fastapi.responses import FileResponse
- return FileResponse(target)
+ response=FileResponse(target)
+ response.headers["X-Content-Type-Options"]="nosniff"
+ response.headers["Referrer-Policy"]="strict-origin-when-cross-origin"
+ response.headers["Permissions-Policy"]="camera=(), microphone=(), geolocation=()"
+ return response
 @app.post("/api/apps/{aid}/start",dependencies=[Depends(auth)])
 def start(aid:str):
  with database() as c: r=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
