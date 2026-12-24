@@ -61,19 +61,21 @@ def extract(upload:UploadFile,dest:Path,strip_github_root:bool=False):
  try:
   with zipfile.ZipFile(upload.file) as z:
    for item in z.infolist():
-    count+=1; name=item.filename.replace("\\","/"); p=Path(name)
+    count+=1; raw_name=item.filename.replace("\\","/"); raw_path=Path(raw_name)
+    if not raw_path.parts: raise HTTPException(400,"Empty archive path")
+    if raw_path.is_absolute() or any(x in ("..","") for x in raw_path.parts) or "\\" in item.filename: raise HTTPException(400,"Unsafe archive path")
+    name=raw_name; p=raw_path
     if strip_github_root:
-     if len(p.parts)<2: continue
-     if github_root is None: github_root=p.parts[0]
-     if p.parts[0]!=github_root: raise HTTPException(400,"Invalid GitHub archive root")
-     name="/".join(p.parts[1:]); p=Path(name)
+     if len(raw_path.parts)<2: continue
+     if github_root is None: github_root=raw_path.parts[0]
+     if raw_path.parts[0]!=github_root: raise HTTPException(400,"Invalid GitHub archive root")
+     name="/".join(raw_path.parts[1:]); p=Path(name)
     canonical=p.as_posix()
     if not p.parts: continue
     if canonical in seen: raise HTTPException(400,"Duplicate archive path")
     seen.add(canonical)
     if item.flag_bits & 0x1: raise HTTPException(400,"Encrypted archive entries are not supported")
     if count>MAX_FILES: raise HTTPException(413,"Archive has too many entries")
-    if p.is_absolute() or any(x in ("..","") for x in p.parts) or "\\" in item.filename: raise HTTPException(400,"Unsafe archive path")
     if ((item.external_attr>>16)&0o170000)==0o120000: raise HTTPException(400,"Archive symlinks are forbidden")
     if item.file_size<0 or total+item.file_size>MAX_BYTES: raise HTTPException(413,"Archive expands beyond size limit")
     target=(stage/name).resolve()
