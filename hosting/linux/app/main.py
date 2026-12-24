@@ -42,6 +42,20 @@ class GitHubDeploy(BaseModel):
  branch:str=Field(default="main",min_length=1,max_length=128)
 @app.get("/health")
 def health(): return {"status":"ok","service":"pocketlink-hosting-agent"}
+@app.get("/api/capabilities",dependencies=[Depends(auth)])
+def capabilities():
+ return {
+  "platform":"linux",
+  "static_websites":True,
+  "zip_deployment":True,
+  "public_github_deployment":True,
+  "node_runtime":False,
+  "python_runtime":False,
+  "telegram_bots":False,
+  "custom_domains":False,
+  "automatic_https":False,
+  "dynamic_runtime_reason":"A separately isolated rootless workload runner is not installed."
+ }
 @app.post("/api/apps",dependencies=[Depends(auth)])
 def create(body:AppDraft):
  if not SLUG.fullmatch(body.slug) or body.slug in RESERVED: raise HTTPException(400,"Invalid or reserved slug")
