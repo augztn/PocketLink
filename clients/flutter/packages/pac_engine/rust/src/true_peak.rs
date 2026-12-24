@@ -10,18 +10,63 @@ const TAPS: usize = 12;
 
 // Annex 2, Table 2 coefficients: rows are FIR taps, columns are phases.
 const COEFFICIENTS: [[f64; PHASES]; TAPS] = [
-    [0.0017089843750, -0.0291748046875, -0.0189208984375, -0.0083007812500],
-    [0.0109863281250, 0.0292968750000, 0.0330810546875, 0.0148925781250],
-    [-0.0196533203125, -0.0517578125, -0.0582275390625, -0.0266113281250],
+    [
+        0.0017089843750,
+        -0.0291748046875,
+        -0.0189208984375,
+        -0.0083007812500,
+    ],
+    [
+        0.0109863281250,
+        0.0292968750000,
+        0.0330810546875,
+        0.0148925781250,
+    ],
+    [
+        -0.0196533203125,
+        -0.0517578125,
+        -0.0582275390625,
+        -0.0266113281250,
+    ],
     [0.033203125, 0.089111328125, 0.1015625, 0.047607421875],
-    [-0.0594482421875, -0.16650390625, -0.2003173828125, -0.102294921875],
-    [0.1373291015625, 0.465087890625, 0.77978515625, 0.97216796875],
-    [0.97216796875, 0.77978515625, 0.465087890625, 0.1373291015625],
-    [-0.102294921875, -0.2003173828125, -0.16650390625, -0.0594482421875],
+    [
+        -0.0594482421875,
+        -0.16650390625,
+        -0.2003173828125,
+        -0.102294921875,
+    ],
+    [
+        0.1373291015625,
+        0.465087890625,
+        0.77978515625,
+        0.97216796875,
+    ],
+    [
+        0.97216796875,
+        0.77978515625,
+        0.465087890625,
+        0.1373291015625,
+    ],
+    [
+        -0.102294921875,
+        -0.2003173828125,
+        -0.16650390625,
+        -0.0594482421875,
+    ],
     [0.047607421875, 0.1015625, 0.089111328125, 0.033203125],
-    [-0.026611328125, -0.0582275390625, -0.0517578125, -0.0196533203125],
+    [
+        -0.026611328125,
+        -0.0582275390625,
+        -0.0517578125,
+        -0.0196533203125,
+    ],
     [0.014892578125, 0.0330810546875, 0.029296875, 0.010986328125],
-    [-0.00830078125, -0.0189208984375, -0.0291748046875, 0.001708984375],
+    [
+        -0.00830078125,
+        -0.0189208984375,
+        -0.0291748046875,
+        0.001708984375,
+    ],
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,7 +79,9 @@ pub enum TruePeakError {
 impl std::fmt::Display for TruePeakError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::InvalidChannelCount => write!(f, "true-peak detector channel count must be in 1..=8"),
+            Self::InvalidChannelCount => {
+                write!(f, "true-peak detector channel count must be in 1..=8")
+            }
             Self::InvalidFrameAlignment => write!(f, "true-peak input is not frame-aligned"),
             Self::NonFiniteSample => write!(f, "true-peak input contains a non-finite sample"),
         }
@@ -113,10 +160,19 @@ mod tests {
 
     #[test]
     fn rejects_invalid_channels_alignment_and_non_finite_input() {
-        assert!(matches!(TruePeakDetector::new(0), Err(TruePeakError::InvalidChannelCount)));
+        assert!(matches!(
+            TruePeakDetector::new(0),
+            Err(TruePeakError::InvalidChannelCount)
+        ));
         let mut detector = TruePeakDetector::new(2).unwrap();
-        assert_eq!(detector.process(&[0.0]), Err(TruePeakError::InvalidFrameAlignment));
-        assert_eq!(detector.process(&[f64::NAN, 0.0]), Err(TruePeakError::NonFiniteSample));
+        assert_eq!(
+            detector.process(&[0.0]),
+            Err(TruePeakError::InvalidFrameAlignment)
+        );
+        assert_eq!(
+            detector.process(&[f64::NAN, 0.0]),
+            Err(TruePeakError::NonFiniteSample)
+        );
     }
 
     #[test]
