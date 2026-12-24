@@ -356,11 +356,7 @@ impl PcmProcessingPipeline {
         if self.finished || (self.input_finished && !input.is_empty()) {
             return Err(PcmPipelineError::AlreadyFinished);
         }
-        let required_output_bytes = if end_of_input && self.limiter.is_some() {
-            0
-        } else {
-            self.required_output_capacity(input.len())?
-        };
+        let required_output_bytes = self.required_output_capacity(input.len())?;
         if output.len() < required_output_bytes {
             return Err(PcmPipelineError::OutputBufferTooSmall {
                 required_bytes: required_output_bytes,
@@ -575,7 +571,7 @@ mod tests {
         let mut first_output = vec![0u8; 4 * source.bytes_per_frame().unwrap()];
         let first = pipeline.process(&input, &mut first_output, true).unwrap();
         assert_eq!(first.consumed_input_frames, 16);
-        assert_eq!(first.produced_output_frames, 4);
+        assert_eq!(first.produced_output_frames, 0);
         assert!(!first.finished);
 
         let mut final_output = vec![0u8; 12 * source.bytes_per_frame().unwrap()];
@@ -584,7 +580,12 @@ mod tests {
             .unwrap();
         assert_eq!(final_chunk.produced_output_frames, 12);
         assert_eq!(final_chunk.produced_output_bytes, final_output.len());
-        assert!(final_chunk.finished);
+        assert!(!final_chunk.finished);
+
+        let mut last_output = vec![0u8; 4 * source.bytes_per_frame().unwrap()];
+        let last_chunk = pipeline.process(&[], &mut last_output, true).unwrap();
+        assert_eq!(last_chunk.produced_output_frames, 4);
+        assert!(last_chunk.finished);
         assert!(pipeline.is_finished());
     }
 
