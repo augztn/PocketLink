@@ -199,8 +199,7 @@ impl TruePeakLimiter {
             channels,
             lookahead_frames,
             ceiling: 10.0_f64.powf(-1.0 / 20.0),
-            release_coefficient: 1.0
-                - (-1.0 / (release_seconds * f64::from(sample_rate_hz))).exp(),
+            release_coefficient: 1.0 - (-1.0 / (release_seconds * f64::from(sample_rate_hz))).exp(),
             detector: TruePeakDetector::new(channels)?,
             delayed_samples: VecDeque::with_capacity(capacity_samples),
             maximum_peaks: VecDeque::with_capacity(capacity_frames),
@@ -292,9 +291,7 @@ impl TruePeakLimiter {
         }
 
         if end_of_input && input.is_empty() {
-            while self.pending_frames() > 0
-                && produced_frames < output.len() / self.channels
-            {
+            while self.pending_frames() > 0 && produced_frames < output.len() / self.channels {
                 self.emit_oldest(output, produced_frames);
                 produced_frames += 1;
             }
@@ -346,9 +343,7 @@ mod tests {
         let frequency = 0.25_f64;
         let phase = std::f64::consts::FRAC_PI_4;
         let input: Vec<f64> = (0..1_024)
-            .map(|index| {
-                (std::f64::consts::TAU * frequency * index as f64 + phase).sin()
-            })
+            .map(|index| (std::f64::consts::TAU * frequency * index as f64 + phase).sin())
             .collect();
         let mut reference = TruePeakDetector::new(1).unwrap();
         let input_peak = reference.process(&input).unwrap();
@@ -358,9 +353,7 @@ mod tests {
         let mut limiter = TruePeakLimiter::new(1, sample_rate, input.len()).unwrap();
         let mut output = vec![0.0; input.len()];
         let first = limiter.process(&input, &mut output, false).unwrap();
-        let final_count = limiter
-            .process(&[], &mut output[first..], true)
-            .unwrap();
+        let final_count = limiter.process(&[], &mut output[first..], true).unwrap();
         assert_eq!(first + final_count, input.len());
 
         let mut measured = TruePeakDetector::new(1).unwrap();
@@ -386,7 +379,9 @@ mod tests {
 
         let mut chunked = TruePeakLimiter::new(2, 8_000, 16).unwrap();
         let mut chunked_output = [0.0; 12];
-        let first = chunked.process(&input[..4], &mut chunked_output, false).unwrap();
+        let first = chunked
+            .process(&input[..4], &mut chunked_output, false)
+            .unwrap();
         let second = chunked
             .process(&input[4..], &mut chunked_output[first * 2..], true)
             .unwrap();
@@ -402,13 +397,12 @@ mod tests {
         assert_eq!(chunked.pending_frames(), 0);
         let mut reset_output = [0.0; 4];
         assert_eq!(
-            chunked.process(&[0.1, -0.1], &mut reset_output, true).unwrap(),
+            chunked
+                .process(&[0.1, -0.1], &mut reset_output, true)
+                .unwrap(),
             0
         );
-        assert_eq!(
-            chunked.process(&[], &mut reset_output, true).unwrap(),
-            1
-        );
+        assert_eq!(chunked.process(&[], &mut reset_output, true).unwrap(), 1);
     }
 
     #[test]
