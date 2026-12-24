@@ -748,6 +748,9 @@ impl DecoderHandle {
             }
 
             if low == 0 {
+                if written_frames > 0 {
+                    break;
+                }
                 return Err(
                     "PAC output buffer is too small for one negotiated PCM input chunk.".into(),
                 );
