@@ -157,7 +157,7 @@ def test_github_deployment_rejects_non_github_source(client, monkeypatch):
         json={"name": "Git Site", "slug": "git-site", "kind": "website", "runtime": "static"},
     )
     app_id = created.json()["app"]["id"]
-    monkeypatch.setattr(main, "fetch_github_archive", lambda *args: pytest.fail("must not fetch"))
+    monkeypatch.setattr(main.urllib.request, "urlopen", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("must not fetch")) )
     response = client.post(
         f"/api/apps/{app_id}/deploy/github",
         headers=headers(),
