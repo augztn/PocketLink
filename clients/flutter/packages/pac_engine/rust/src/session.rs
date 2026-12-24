@@ -202,7 +202,7 @@ impl<S: PcmSource> PcmProcessingWorker<S> {
                 && self.source.position_frames() >= self.source.total_frames())
         {
             self.source_eof = true;
-            if self.producer.available_bytes() < self.pipeline.required_output_capacity(0)? {
+            if self.producer.available_bytes() < self.pipeline.max_output_capacity_bytes(0)? {
                 return Ok(PcmWorkerOutcome::Backpressure);
             }
             let result = self.pipeline.process(&[], &mut self.output, true)?;
