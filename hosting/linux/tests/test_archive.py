@@ -324,3 +324,31 @@ def test_github_deployment_rejects_traversal_in_archive_root(client, monkeypatch
     )
     assert response.status_code == 400
     assert not list((main.ROOT / "sites" / app_id).glob("*/index.html"))
+
+
+def test_missing_site_asset_uses_custom_404_with_not_found_status(client):
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Docs", "slug": "docs", "kind": "website", "runtime": "static"},
+    )
+    app_id = created.json()["app"]["id"]
+    response = client.post(
+        f"/api/apps/{app_id}/deploy",
+        headers=headers(),
+        files={
+            "file": (
+                "site.zip",
+                archive([
+                    ("index.html", "home"),
+                    ("404.html", "custom not found"),
+                ]),
+                "application/zip",
+            )
+        },
+    )
+    assert response.status_code == 200, response.text
+
+    missing = client.get("/sites/docs/missing.css")
+    assert missing.status_code == 404
+    assert missing.text == "custom not found"
