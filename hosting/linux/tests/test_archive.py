@@ -63,6 +63,18 @@ def test_reject_normalized_duplicate_archive_paths(tmp_path):
         )
 
 
+@pytest.mark.parametrize(
+    "entries",
+    [
+        [("bundle", "file"), ("bundle/app.js", "child")],
+        [("bundle/app.js", "child"), ("bundle", "file")],
+    ],
+)
+def test_reject_file_directory_conflicts(tmp_path, entries):
+    with pytest.raises(HTTPException, match="conflicts"):
+        main.extract(Upload(archive(entries)), tmp_path / "release")
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "ROOT", tmp_path)
@@ -100,6 +112,22 @@ def test_capability_manifest_is_authenticated_and_does_not_overclaim(client):
     assert data["node_runtime"] is False
     assert data["python_runtime"] is False
     assert data["telegram_bots"] is False
+
+
+def test_static_deploy_rejects_oversized_compressed_upload(client, monkeypatch):
+    monkeypatch.setattr(main, "MAX_UPLOAD_BYTES", 10)
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Docs", "slug": "docs", "kind": "website", "runtime": "static"},
+    )
+    app_id = created.json()["app"]["id"]
+    response = client.post(
+        f"/api/apps/{app_id}/deploy",
+        headers=headers(),
+        files={"file": ("site.zip", b"x" * 11, "application/zip")},
+    )
+    assert response.status_code == 413
 
 
 def test_static_deploy_and_rollback(client):
