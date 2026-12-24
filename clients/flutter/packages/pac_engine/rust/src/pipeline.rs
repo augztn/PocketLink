@@ -566,9 +566,7 @@ mod tests {
         assert!(!first.finished);
 
         let mut final_output = vec![0u8; 12 * source.bytes_per_frame().unwrap()];
-        let final_chunk = pipeline
-            .process(&[], &mut final_output, true)
-            .unwrap();
+        let final_chunk = pipeline.process(&[], &mut final_output, true).unwrap();
         assert_eq!(final_chunk.produced_output_frames, 12);
         assert_eq!(final_chunk.produced_output_bytes, final_output.len());
         assert!(!final_chunk.finished);
