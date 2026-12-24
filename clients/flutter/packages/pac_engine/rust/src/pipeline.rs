@@ -213,16 +213,7 @@ impl PcmProcessingPipeline {
             .ok_or(PcmPipelineError::SizeOverflow)?;
 
         let dsp = dsp_settings
-            .filter(|settings| {
-                settings.enabled
-                    && (settings.preamp_db != 0.0
-                        || settings.bass_db != 0.0
-                        || settings.treble_db != 0.0
-                        || settings.crossfeed_mix != 0.0
-                        || settings.stereo_width != 1.0
-                        || settings.compressor_enabled
-                        || settings.bands.iter().any(|band| band.gain_db != 0.0))
-            })
+            .filter(|settings| settings.enabled)
             .map(|settings| {
                 DspProcessor::new(settings, plan.output_format.sample_rate_hz, output_channels)
             })
