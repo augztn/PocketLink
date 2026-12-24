@@ -261,10 +261,11 @@ def serve(slug:str,path:str=""):
  base=(ROOT/"sites"/r["id"]/r["release"]).resolve(); target=(base/(path or "index.html")).resolve()
  if base not in target.parents and target!=base: raise HTTPException(404,"Not found")
  if target.is_dir(): target=target/"index.html"
- if not target.is_file(): target=base/"404.html"
+ missing=not target.is_file()
+ if missing: target=base/"404.html"
  if not target.is_file(): raise HTTPException(404,"Not found")
  from fastapi.responses import FileResponse
- response=FileResponse(target)
+ response=FileResponse(target,status_code=404 if missing else 200)
  response.headers["X-Content-Type-Options"]="nosniff"
  response.headers["Referrer-Policy"]="strict-origin-when-cross-origin"
  response.headers["Permissions-Policy"]="camera=(), microphone=(), geolocation=()"
