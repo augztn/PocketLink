@@ -498,15 +498,6 @@ impl DspProcessor {
                 }
             }
 
-            if self.settings.limiter_enabled {
-                for sample in frame.iter_mut() {
-                    let magnitude = sample.abs();
-                    if magnitude > 0.85 {
-                        *sample =
-                            sample.signum() * (0.85 + 0.15 * ((magnitude - 0.85) / 0.15).tanh());
-                    }
-                }
-            }
         }
         Ok(())
     }
