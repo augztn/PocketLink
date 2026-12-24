@@ -131,6 +131,7 @@ pub struct PcmProcessingPipeline {
     dsp: Option<DspProcessor>,
     limiter: Option<TruePeakLimiter>,
     limited_f64: Vec<f64>,
+    input_finished: bool,
     finished: bool,
 }
 
@@ -240,6 +241,7 @@ impl PcmProcessingPipeline {
             dsp,
             limiter,
             limited_f64: vec![0.0; encoded_samples],
+            input_finished: false,
             finished: false,
         })
     }
@@ -347,7 +349,7 @@ impl PcmProcessingPipeline {
         output: &mut [u8],
         end_of_input: bool,
     ) -> Result<PcmPipelineOutput, PcmPipelineError> {
-        if self.finished {
+        if self.finished || (self.input_finished && !input.is_empty()) {
             return Err(PcmPipelineError::AlreadyFinished);
         }
         let required_output_bytes = self.required_output_capacity(input.len())?;
@@ -380,44 +382,50 @@ impl PcmProcessingPipeline {
         }
 
         let channels = self.plan.source_format.channels() as usize;
-        let input_samples = input_frames
-            .checked_mul(channels)
-            .ok_or(PcmPipelineError::SizeOverflow)?;
-        decode_interleaved(
-            input,
-            self.plan.source_format.encoding,
-            &mut self.decoded_f64[..input_samples],
-        )?;
-
-        let mut upstream_finished = end_of_input;
-        let output_samples = if let Some(stream) = &mut self.resampler {
-            for (target, source) in self.resample_input_f32[..input_samples]
-                .iter_mut()
-                .zip(self.decoded_f64[..input_samples].iter())
-            {
-                *target = *source as f32;
-            }
-            let result = stream.process_interleaved(
-                &self.resample_input_f32[..input_samples],
-                &mut self.resample_output_f32,
-                end_of_input,
-            )?;
-            let produced_samples = result
-                .produced_output_frames
+        let mut upstream_finished = self.input_finished;
+        let output_samples = if self.input_finished {
+            0
+        } else {
+            let input_samples = input_frames
                 .checked_mul(channels)
                 .ok_or(PcmPipelineError::SizeOverflow)?;
-            for (target, source) in self.encoded_f64[..produced_samples]
-                .iter_mut()
-                .zip(self.resample_output_f32[..produced_samples].iter())
-            {
-                *target = *source as f64;
+            decode_interleaved(
+                input,
+                self.plan.source_format.encoding,
+                &mut self.decoded_f64[..input_samples],
+            )?;
+
+            if let Some(stream) = &mut self.resampler {
+                for (target, source) in self.resample_input_f32[..input_samples]
+                    .iter_mut()
+                    .zip(self.decoded_f64[..input_samples].iter())
+                {
+                    *target = *source as f32;
+                }
+                let result = stream.process_interleaved(
+                    &self.resample_input_f32[..input_samples],
+                    &mut self.resample_output_f32,
+                    end_of_input,
+                )?;
+                let produced_samples = result
+                    .produced_output_frames
+                    .checked_mul(channels)
+                    .ok_or(PcmPipelineError::SizeOverflow)?;
+                for (target, source) in self.encoded_f64[..produced_samples]
+                    .iter_mut()
+                    .zip(self.resample_output_f32[..produced_samples].iter())
+                {
+                    *target = *source as f64;
+                }
+                upstream_finished = result.finished;
+                produced_samples
+            } else {
+                self.encoded_f64[..input_samples].copy_from_slice(&self.decoded_f64[..input_samples]);
+                upstream_finished = end_of_input;
+                input_samples
             }
-            upstream_finished = result.finished;
-            produced_samples
-        } else {
-            self.encoded_f64[..input_samples].copy_from_slice(&self.decoded_f64[..input_samples]);
-            input_samples
         };
+        self.input_finished = upstream_finished;
 
         if let Some(dsp) = &mut self.dsp {
             dsp.process(&mut self.encoded_f64[..output_samples])?;
@@ -425,9 +433,19 @@ impl PcmProcessingPipeline {
 
         let (samples_to_encode, samples_to_encode_len) =
             if let Some(limiter) = &mut self.limiter {
+                let output_frame_bytes = self
+                    .plan
+                    .output_format
+                    .bytes_per_frame()
+                    .map_err(|error| PcmPipelineError::Format(error.to_string()))?;
+                let output_capacity_frames = output.len() / output_frame_bytes;
+                let output_capacity_samples = output_capacity_frames
+                    .min(self.limited_f64.len() / channels)
+                    .checked_mul(channels)
+                    .ok_or(PcmPipelineError::SizeOverflow)?;
                 let produced_frames = limiter.process(
                     &self.encoded_f64[..output_samples],
-                    &mut self.limited_f64,
+                    &mut self.limited_f64[..output_capacity_samples],
                     upstream_finished,
                 )?;
                 let produced_samples = produced_frames
