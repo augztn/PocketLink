@@ -154,9 +154,204 @@ impl TruePeakDetector {
     }
 }
 
+
+use std::collections::VecDeque;
+
+/// Stereo-linked, bounded lookahead limiter. The detector and delay queues
+/// are allocated at construction; processing does not allocate.
+pub struct TruePeakLimiter {
+    channels: usize,
+    lookahead_frames: usize,
+    ceiling: f64,
+    release_coefficient: f64,
+    detector: TruePeakDetector,
+    delayed_samples: VecDeque<f64>,
+    maximum_peaks: VecDeque<(u64, f64)>,
+    next_frame: u64,
+    output_frame: u64,
+    gain: f64,
+}
+
+impl TruePeakLimiter {
+    pub fn new(
+        channels: usize,
+        sample_rate_hz: u32,
+        max_input_frames: usize,
+    ) -> Result<Self, TruePeakError> {
+        if !(8_000..=384_000).contains(&sample_rate_hz) || max_input_frames == 0 {
+            return Err(TruePeakError::InvalidChannelCount);
+        }
+        let lookahead_frames = (sample_rate_hz as usize * 5).div_ceil(1_000).max(1);
+        let capacity_frames = lookahead_frames
+            .checked_add(max_input_frames)
+            .ok_or(TruePeakError::InvalidFrameAlignment)?;
+        let capacity_samples = capacity_frames
+            .checked_mul(channels)
+            .ok_or(TruePeakError::InvalidFrameAlignment)?;
+        let release_seconds = 0.050_f64;
+        Ok(Self {
+            channels,
+            lookahead_frames,
+            ceiling: 10.0_f64.powf(-1.0 / 20.0),
+            release_coefficient: 1.0
+                - (-1.0 / (release_seconds * f64::from(sample_rate_hz))).exp(),
+            detector: TruePeakDetector::new(channels)?,
+            delayed_samples: VecDeque::with_capacity(capacity_samples),
+            maximum_peaks: VecDeque::with_capacity(capacity_frames),
+            next_frame: 0,
+            output_frame: 0,
+            gain: 1.0,
+        })
+    }
+
+    pub const fn lookahead_frames(&self) -> usize {
+        self.lookahead_frames
+    }
+
+    pub fn pending_frames(&self) -> usize {
+        self.delayed_samples.len() / self.channels
+    }
+
+    fn emit_oldest(&mut self, output: &mut [f64], output_frames: usize) {
+        let peak = self.maximum_peaks.front().map_or(0.0, |entry| entry.1);
+        let target_gain = if peak > self.ceiling {
+            self.ceiling / peak
+        } else {
+            1.0
+        };
+        if target_gain < self.gain {
+            self.gain = target_gain;
+        } else {
+            self.gain += self.release_coefficient * (target_gain - self.gain);
+        }
+
+        let offset = output_frames * self.channels;
+        for channel in 0..self.channels {
+            output[offset + channel] = self.delayed_samples.pop_front().unwrap_or(0.0) * self.gain;
+        }
+
+        while self
+            .maximum_peaks
+            .front()
+            .is_some_and(|entry| entry.0 <= self.output_frame)
+        {
+            self.maximum_peaks.pop_front();
+        }
+        self.output_frame = self.output_frame.wrapping_add(1);
+    }
+
+    /// Processes frames and returns the number of frames emitted. Non-final
+    /// calls retain the configured lookahead; a final call drains every frame.
+    pub fn process(
+        &mut self,
+        input: &[f64],
+        output: &mut [f64],
+        end_of_input: bool,
+    ) -> Result<usize, TruePeakError> {
+        if input.len() % self.channels != 0 || output.len() % self.channels != 0 {
+            return Err(TruePeakError::InvalidFrameAlignment);
+        }
+        if input.iter().any(|sample| !sample.is_finite()) {
+            return Err(TruePeakError::NonFiniteSample);
+        }
+        let input_frames = input.len() / self.channels;
+        let maximum_output_frames = self
+            .pending_frames()
+            .checked_add(input_frames)
+            .ok_or(TruePeakError::InvalidFrameAlignment)?;
+        if output.len() / self.channels < maximum_output_frames {
+            return Err(TruePeakError::InvalidFrameAlignment);
+        }
+
+        let mut produced_frames = 0;
+        for frame in input.chunks_exact(self.channels) {
+            let peak = self.detector.process_frame(frame)?;
+            while self
+                .maximum_peaks
+                .back()
+                .is_some_and(|entry| entry.1 <= peak)
+            {
+                self.maximum_peaks.pop_back();
+            }
+            self.maximum_peaks.push_back((self.next_frame, peak));
+            self.delayed_samples.extend(frame.iter().copied());
+            self.next_frame = self.next_frame.wrapping_add(1);
+
+            if self.pending_frames() > self.lookahead_frames {
+                self.emit_oldest(output, produced_frames);
+                produced_frames += 1;
+            }
+        }
+
+        if end_of_input {
+            while self.pending_frames() > 0 {
+                self.emit_oldest(output, produced_frames);
+                produced_frames += 1;
+            }
+        }
+        Ok(produced_frames)
+    }
+
+    pub fn reset(&mut self) {
+        self.detector.reset();
+        self.delayed_samples.clear();
+        self.maximum_peaks.clear();
+        self.next_frame = 0;
+        self.output_frame = 0;
+        self.gain = 1.0;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limiter_looks_ahead_links_channels_and_drains_exactly_once() {
+        let mut limiter = TruePeakLimiter::new(2, 1_000, 8).unwrap();
+        assert_eq!(limiter.lookahead_frames(), 5);
+        let input = [0.25, -0.25, 2.0, -1.0, 0.5, -0.5];
+        let mut output = [0.0; 6];
+        let produced = limiter.process(&input, &mut output, false).unwrap();
+        assert_eq!(produced, 0);
+        assert_eq!(limiter.pending_frames(), 3);
+
+        let produced = limiter.process(&[], &mut output, true).unwrap();
+        assert_eq!(produced, 3);
+        assert!(output[..produced * 2].iter().all(|sample| sample.is_finite()));
+        assert!((output[2] / output[3] - 2.0).abs() < 1e-9);
+        assert_eq!(limiter.pending_frames(), 0);
+        assert_eq!(limiter.process(&[], &mut output, true).unwrap(), 0);
+    }
+
+    #[test]
+    fn limiter_is_chunk_boundary_invariant_and_resettable() {
+        let input = [
+            0.1, -0.1, 0.2, -0.2, 1.8, -1.8, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5,
+        ];
+        let mut whole = TruePeakLimiter::new(2, 8_000, 16).unwrap();
+        let mut whole_output = [0.0; 12];
+        let whole_count = whole.process(&input, &mut whole_output, true).unwrap();
+
+        let mut chunked = TruePeakLimiter::new(2, 8_000, 16).unwrap();
+        let mut chunked_output = [0.0; 12];
+        let first = chunked.process(&input[..4], &mut chunked_output, false).unwrap();
+        let second = chunked
+            .process(&input[4..], &mut chunked_output[first * 2..], true)
+            .unwrap();
+        assert_eq!(whole_count, first + second);
+        for index in 0..whole_count * 2 {
+            assert!((whole_output[index] - chunked_output[index]).abs() < 1e-12);
+        }
+
+        chunked.reset();
+        assert_eq!(chunked.pending_frames(), 0);
+        let mut reset_output = [0.0; 4];
+        assert_eq!(
+            chunked.process(&[0.1, -0.1], &mut reset_output, true).unwrap(),
+            1
+        );
+    }
 
     #[test]
     fn rejects_invalid_channels_alignment_and_non_finite_input() {
