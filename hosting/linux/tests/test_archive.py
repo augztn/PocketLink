@@ -200,6 +200,14 @@ def test_github_redirect_handler_blocks_untrusted_redirect_hosts():
         handler.redirect_request(
             request, None, 302, "Found", {}, "https://127.0.0.1/private"
         )
+    with pytest.raises(HTTPException, match="unsupported host"):
+        handler.redirect_request(
+            request, None, 302, "Found", {}, "https://github.com:8443/private"
+        )
+    with pytest.raises(HTTPException, match="unsupported host"):
+        handler.redirect_request(
+            request, None, 302, "Found", {}, "https://attacker@github.com/private"
+        )
 
 
 def test_github_source_validation_rejects_invalid_port_and_branch():
