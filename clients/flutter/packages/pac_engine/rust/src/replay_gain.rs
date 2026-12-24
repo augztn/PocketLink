@@ -13,8 +13,19 @@ pub fn parse_replay_gain_db(value: &str) -> Option<f64> {
     (gain.is_finite() && (-60.0..=12.0).contains(&gain)).then_some(gain)
 }
 
-/// Read ReplayGain TXXX frames from an ID3v2.3/v2.4 chunk. Unsupported ID3
-/// features are ignored; malformed metadata never invalidates the audio stream.
+/// Apply a conservative sample-peak ceiling. This is not true-peak limiting.
+pub fn cap_replay_gain_db(gain_db: f64, peak: Option<f64>) -> f64 {
+    if gain_db <= 0.0 { return gain_db; }
+    let ceiling = peak
+        .filter(|value| value.is_finite() && *value > 0.0 && *value <= 4.0)
+        .map(|value| -20.0 * value.log10() - 1.0)
+        .unwrap_or(0.0);
+    gain_db.min(ceiling)
+}
+
+/// Read paired ReplayGain gain/peak TXXX frames from an ID3v2.3/v2.4 chunk.
+/// A track gain is paired only with track peak; album is a fallback pair.
+/// Malformed metadata never invalidates the audio stream.
 pub fn replay_gain_from_id3(data: &[u8]) -> Option<f64> {
     if data.len() < 10 || &data[..3] != b"ID3" || !matches!(data[3], 3 | 4) {
         return None;
@@ -39,6 +50,8 @@ pub fn replay_gain_from_id3(data: &[u8]) -> Option<f64> {
 
     let mut track = None;
     let mut album = None;
+    let mut track_peak = None;
+    let mut album_peak = None;
     while cursor.checked_add(10)? <= tag_end {
         let header = &data[cursor..cursor + 10];
         if header[..4] == [0, 0, 0, 0] {
@@ -61,20 +74,29 @@ pub fn replay_gain_from_id3(data: &[u8]) -> Option<f64> {
         if &header[..4] == b"TXXX" && frame_flags == 0 && frame_size > 1 {
             if let Some((description, value)) = decode_txxx(&data[frame_start..frame_end]) {
                 let target = match description.trim().to_ascii_lowercase().as_str() {
-                    "replaygain_track_gain" | "replay_gain_track_gain" => Some(&mut track),
-                    "replaygain_album_gain" | "replay_gain_album_gain" => Some(&mut album),
+                    "replaygain_track_gain" | "replay_gain_track_gain" => Some((&mut track, false)),
+                    "replaygain_album_gain" | "replay_gain_album_gain" => Some((&mut album, false)),
+                    "replaygain_track_peak" | "replay_gain_track_peak" => Some((&mut track_peak, true)),
+                    "replaygain_album_peak" | "replay_gain_album_peak" => Some((&mut album_peak, true)),
                     _ => None,
                 };
-                if let Some(target) = target {
+                if let Some((target, is_peak)) = target {
                     if target.is_none() {
-                        *target = parse_replay_gain_db(&value);
+                        *target = if is_peak { parse_replay_gain_peak(&value) } else { parse_replay_gain_db(&value) };
                     }
                 }
             }
         }
         cursor = frame_end;
     }
-    track.or(album)
+    if let Some(gain) = track { Some(cap_replay_gain_db(gain, track_peak)) }
+    else { album.map(|gain| cap_replay_gain_db(gain, album_peak)) }
+}
+
+/// ReplayGain sample-peak values are linear amplitudes, not dB.
+pub fn parse_replay_gain_peak(value: &str) -> Option<f64> {
+    let peak = value.trim().parse::<f64>().ok()?;
+    (peak.is_finite() && peak > 0.0 && peak <= 4.0).then_some(peak)
 }
 
 fn syncsafe_u32(bytes: &[u8]) -> Option<u32> {
