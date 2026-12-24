@@ -308,18 +308,24 @@ mod tests {
 
     #[test]
     fn limiter_looks_ahead_links_channels_and_drains_exactly_once() {
-        let mut limiter = TruePeakLimiter::new(2, 1_000, 8).unwrap();
-        assert_eq!(limiter.lookahead_frames(), 5);
-        let input = [0.25, -0.25, 2.0, -1.0, 0.5, -0.5];
-        let mut output = [0.0; 6];
+        let mut limiter = TruePeakLimiter::new(2, 8_000, 64).unwrap();
+        assert_eq!(limiter.lookahead_frames(), 40);
+        let mut input = vec![0.0; 41 * 2];
+        input[0] = 0.25;
+        input[1] = -0.25;
+        input[80] = 2.0;
+        input[81] = -1.0;
+        let mut output = vec![0.0; input.len()];
         let produced = limiter.process(&input, &mut output, false).unwrap();
-        assert_eq!(produced, 0);
-        assert_eq!(limiter.pending_frames(), 3);
+        assert_eq!(produced, 1);
+        assert_eq!(limiter.pending_frames(), 40);
 
-        let produced = limiter.process(&[], &mut output, true).unwrap();
-        assert_eq!(produced, 3);
-        assert!(output[..produced * 2].iter().all(|sample| sample.is_finite()));
-        assert!((output[2] / output[3] - 2.0).abs() < 1e-9);
+        let drained = limiter
+            .process(&[], &mut output[produced * 2..], true)
+            .unwrap();
+        assert_eq!(produced + drained, 41);
+        assert!(output.iter().all(|sample| sample.is_finite()));
+        assert!((output[80] / output[81] + 2.0).abs() < 1e-9);
         assert_eq!(limiter.pending_frames(), 0);
         assert_eq!(limiter.process(&[], &mut output, true).unwrap(), 0);
     }
