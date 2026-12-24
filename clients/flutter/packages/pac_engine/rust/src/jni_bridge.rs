@@ -551,6 +551,7 @@ struct DecoderHandle {
     replay_gain_db: Option<f64>,
     replay_gain_enabled: bool,
     is_dop: bool,
+    is_dsd: bool,
     finished: bool,
 }
 
@@ -558,6 +559,7 @@ impl DecoderHandle {
     fn new(source: DecoderSource) -> Result<Self, String> {
         let source_format = source.format();
         let is_dop = matches!(&source, DecoderSource::Dop(_));
+        let is_dsd = matches!(&source, DecoderSource::Dsd(_));
         let capabilities =
             OutputCapabilities::new(vec![source_format]).map_err(|error| error.to_string())?;
         let plan = plan_output(source_format, &capabilities, FormatRequest::raw())
@@ -586,6 +588,7 @@ impl DecoderHandle {
             replay_gain_db,
             replay_gain_enabled: false,
             is_dop,
+            is_dsd,
             finished: false,
         })
     }
@@ -613,8 +616,8 @@ impl DecoderHandle {
         compressor_release_ms: f64,
         limiter_enabled: bool,
     ) -> Result<(), String> {
-        if self.is_dop {
-            return Err("DSP is unavailable for DoP carrier playback.".into());
+        if self.is_dop || self.is_dsd {
+            return Err("DSP is unavailable for DSD/DoP playback.".into());
         }
         let settings = DspSettings::custom(
             gains_db,
@@ -635,8 +638,8 @@ impl DecoderHandle {
     }
 
     fn set_replay_gain_enabled(&mut self, enabled: bool) -> Result<(), String> {
-        if self.is_dop && enabled {
-            return Err("ReplayGain is unavailable for DoP carrier playback.".into());
+        if (self.is_dop || self.is_dsd) && enabled {
+            return Err("ReplayGain is unavailable for DSD/DoP playback.".into());
         }
         let previous = self.replay_gain_enabled;
         self.replay_gain_enabled = enabled;
@@ -648,8 +651,8 @@ impl DecoderHandle {
     }
 
     fn apply_dsp_settings(&mut self, settings: Option<DspSettings>) -> Result<(), String> {
-        if self.is_dop && settings.is_some() {
-            return Err("DSP is unavailable for DoP carrier playback.".into());
+        if (self.is_dop || self.is_dsd) && settings.is_some() {
+            return Err("DSP is unavailable for DSD/DoP playback.".into());
         }
         self.dsp_settings = settings;
         self.rebuild_processing_pipeline()
