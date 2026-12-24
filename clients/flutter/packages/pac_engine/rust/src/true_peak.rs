@@ -126,6 +126,20 @@ mod tests {
     }
 
     #[test]
+    fn per_frame_detection_matches_block_detection() {
+        let samples = [0.2, -0.3, 0.4, -0.5, 0.6, -0.7];
+        let mut block_detector = TruePeakDetector::new(2).unwrap();
+        let block_peak = block_detector.process(&samples).unwrap();
+
+        let mut frame_detector = TruePeakDetector::new(2).unwrap();
+        let mut frame_peak = 0.0_f64;
+        for frame in samples.chunks_exact(2) {
+            frame_peak = frame_peak.max(frame_detector.process_frame(frame).unwrap());
+        }
+        assert!((block_peak - frame_peak).abs() < 1e-12);
+    }
+
+    #[test]
     fn reset_removes_pre_seek_filter_history() {
         let mut detector = TruePeakDetector::new(1).unwrap();
         let _ = detector.process(&[1.0; TAPS]).unwrap();
