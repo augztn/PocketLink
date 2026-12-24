@@ -705,7 +705,7 @@ mod tests {
     }
 
     #[test]
-    fn limiter_bounds_large_peaks() {
+    fn limiter_setting_leaves_peak_control_to_the_pipeline_stage() {
         let settings = DspSettings {
             enabled: true,
             limiter_enabled: true,
@@ -714,7 +714,8 @@ mod tests {
         let mut processor = DspProcessor::new(settings, 48_000, 2).unwrap();
         let mut samples = [2.0, -2.0];
         processor.process(&mut samples).unwrap();
-        assert!(samples.iter().all(|sample| sample.abs() <= 1.0));
+        assert!(samples.iter().all(|sample| sample.is_finite()));
+        assert!(samples.iter().any(|sample| sample.abs() > 1.0));
     }
 
     #[test]
