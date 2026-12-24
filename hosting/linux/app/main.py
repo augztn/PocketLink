@@ -114,8 +114,10 @@ def deploy(aid:str,file:UploadFile=File(...)):
  return {"deployment":{"id":rid,"app_id":aid,"file_count":count,"expanded_bytes":size,"active":True}}
 def fetch_github_archive(repository_url:str,branch:str)->bytes:
  parsed=urlparse(repository_url)
+ try: port=parsed.port
+ except ValueError: raise HTTPException(400,"Invalid GitHub repository URL")
  match=re.fullmatch(r"/([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})/?",parsed.path)
- if parsed.scheme!="https" or parsed.hostname!="github.com" or parsed.port not in (None,443) or parsed.username or parsed.password or parsed.query or parsed.fragment or not match:
+ if parsed.scheme!="https" or parsed.hostname!="github.com" or port not in (None,443) or parsed.username or parsed.password or parsed.query or parsed.fragment or not match:
   raise HTTPException(400,"Use a public https://github.com/owner/repository URL")
  if branch in {".",".."} or not re.fullmatch(r"[A-Za-z0-9._/-]{1,128}",branch) or ".." in branch.split("/"):
   raise HTTPException(400,"Invalid Git branch name")
@@ -127,11 +129,20 @@ def fetch_github_archive(repository_url:str,branch:str)->bytes:
    final=urlparse(response.geturl())
    if final.scheme!="https" or final.hostname not in {"github.com","codeload.github.com"}:
     raise HTTPException(400,"GitHub archive redirected to an unsupported host")
-   payload=response.read(64*1024*1024+1)
+   declared=response.headers.get("Content-Length")
+   if declared and int(declared)>64*1024*1024:
+    raise HTTPException(413,"GitHub archive exceeds the 64 MiB download limit")
+   payload=bytearray()
+   while True:
+    chunk=response.read(1024*1024)
+    if not chunk: break
+    payload.extend(chunk)
+    if len(payload)>64*1024*1024:
+     raise HTTPException(413,"GitHub archive exceeds the 64 MiB download limit")
  except HTTPException: raise
  except Exception as error: raise HTTPException(502,"Could not download the public GitHub branch") from error
- if not payload or len(payload)>64*1024*1024: raise HTTPException(413,"GitHub archive exceeds the 64 MiB download limit")
- return payload
+ if not payload: raise HTTPException(400,"GitHub returned an empty archive")
+ return bytes(payload)
 
 @app.post("/api/apps/{aid}/deploy/github",dependencies=[Depends(auth)])
 def deploy_github(aid:str,body:GitHubDeploy):
