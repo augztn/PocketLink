@@ -717,9 +717,17 @@ impl DecoderHandle {
             return Ok(0);
         }
 
-        loop {
+        let mut written_frames = 0usize;
+        let maximum_output_frames = destination.len() / output_frame_bytes;
+        while written_frames < maximum_output_frames && !self.finished {
+            let written_bytes = written_frames
+                .checked_mul(output_frame_bytes)
+                .ok_or_else(|| "PAC output offset overflow.".to_string())?;
+            let remaining_output = &mut destination[written_bytes..];
+
             // A short decoder read can produce no output while the limiter
-            // fills its lookahead. Keep reading rather than exposing false EOF.
+            // fills its lookahead. Keep reading until this caller's buffer is
+            // full or the upstream source and limiter have both drained.
             let maximum_input_frames = (self.input_scratch.len() / input_frame_bytes).min(4_096);
             let mut low = 0usize;
             let mut high = maximum_input_frames;
@@ -732,7 +740,7 @@ impl DecoderHandle {
                     .pipeline
                     .required_output_capacity(candidate_bytes)
                     .map_err(|error| error.to_string())?;
-                if required <= destination.len() {
+                if required <= remaining_output.len() {
                     low = candidate;
                 } else {
                     high = candidate - 1;
@@ -752,36 +760,34 @@ impl DecoderHandle {
                 .read_frames(&mut self.input_scratch[..requested_bytes])
                 .map_err(|error| error.to_string())?;
 
-            if frames == 0 {
-                let result = self
-                    .pipeline
-                    .process(&[], destination, true)
-                    .map_err(|error| error.to_string())?;
-                self.finished = result.finished;
-                if result.produced_output_frames > 0 || self.finished {
-                    return Ok(result.produced_output_frames);
-                }
-                continue;
-            }
+            let result = if frames == 0 {
+                self.pipeline
+                    .process(&[], remaining_output, true)
+                    .map_err(|error| error.to_string())?
+            } else {
+                let input_bytes = frames
+                    .checked_mul(input_frame_bytes)
+                    .ok_or_else(|| "PAC processing byte count overflow.".to_string())?;
+                let end_of_input = self.source.has_known_duration()
+                    && self.source.position_frames() >= self.source.total_frames();
+                self.pipeline
+                    .process(
+                        &self.input_scratch[..input_bytes],
+                        remaining_output,
+                        end_of_input,
+                    )
+                    .map_err(|error| error.to_string())?
+            };
 
-            let input_bytes = frames
-                .checked_mul(input_frame_bytes)
-                .ok_or_else(|| "PAC processing byte count overflow.".to_string())?;
-            let end_of_input = self.source.has_known_duration()
-                && self.source.position_frames() >= self.source.total_frames();
-            let result = self
-                .pipeline
-                .process(
-                    &self.input_scratch[..input_bytes],
-                    destination,
-                    end_of_input,
-                )
-                .map_err(|error| error.to_string())?;
             self.finished = result.finished;
-            if result.produced_output_frames > 0 || self.finished {
-                return Ok(result.produced_output_frames);
+            written_frames = written_frames
+                .checked_add(result.produced_output_frames)
+                .ok_or_else(|| "PAC output frame count overflow.".to_string())?;
+            if result.produced_output_frames == 0 && self.finished {
+                break;
             }
         }
+        Ok(written_frames)
     }
 
     fn seek_frame(&mut self, frame: u64) -> Result<(), String> {
