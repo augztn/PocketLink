@@ -60,33 +60,41 @@ impl TruePeakDetector {
         })
     }
 
-    /// Returns the maximum absolute sample/inter-sample estimate in this block.
-    /// State is retained across calls so arbitrary chunk boundaries are safe.
-    pub fn process(&mut self, interleaved: &[f64]) -> Result<f64, TruePeakError> {
-        if interleaved.len() % self.channels != 0 {
+    /// Processes one interleaved frame and returns its sample/inter-sample peak.
+    pub fn process_frame(&mut self, frame: &[f64]) -> Result<f64, TruePeakError> {
+        if frame.len() != self.channels {
             return Err(TruePeakError::InvalidFrameAlignment);
         }
-        if interleaved.iter().any(|sample| !sample.is_finite()) {
+        if frame.iter().any(|sample| !sample.is_finite()) {
             return Err(TruePeakError::NonFiniteSample);
         }
 
         let mut peak = 0.0_f64;
-        for frame in interleaved.chunks_exact(self.channels) {
-            for (channel, &sample) in frame.iter().enumerate() {
-                let history = &mut self.history[channel];
-                history.copy_within(1..TAPS, 0);
-                history[TAPS - 1] = sample;
-                peak = peak.max(sample.abs());
-
-                for phase in 0..PHASES {
-                    let interpolated = history
-                        .iter()
-                        .zip(COEFFICIENTS.iter())
-                        .map(|(value, coefficients)| value * coefficients[phase])
-                        .sum::<f64>();
-                    peak = peak.max(interpolated.abs());
-                }
+        for (channel, &sample) in frame.iter().enumerate() {
+            let history = &mut self.history[channel];
+            history.copy_within(1..TAPS, 0);
+            history[TAPS - 1] = sample;
+            peak = peak.max(sample.abs());
+            for phase in 0..PHASES {
+                let interpolated = history
+                    .iter()
+                    .zip(COEFFICIENTS.iter())
+                    .map(|(value, coefficients)| value * coefficients[phase])
+                    .sum::<f64>();
+                peak = peak.max(interpolated.abs());
             }
+        }
+        Ok(peak)
+    }
+
+    /// Returns the maximum peak across a block; state spans arbitrary chunks.
+    pub fn process(&mut self, interleaved: &[f64]) -> Result<f64, TruePeakError> {
+        if interleaved.len() % self.channels != 0 {
+            return Err(TruePeakError::InvalidFrameAlignment);
+        }
+        let mut peak = 0.0_f64;
+        for frame in interleaved.chunks_exact(self.channels) {
+            peak = peak.max(self.process_frame(frame)?);
         }
         Ok(peak)
     }
