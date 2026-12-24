@@ -52,11 +52,14 @@ def create(body:AppDraft):
 def list_apps():
  with database() as c: return {"items":[dict(r) for r in c.execute("SELECT * FROM apps ORDER BY created DESC")]}
 def extract(upload:UploadFile,dest:Path):
- stage=dest.parent/(".stage-"+uuid.uuid4().hex); stage.mkdir(parents=True); count=total=0
+ stage=dest.parent/(".stage-"+uuid.uuid4().hex); stage.mkdir(parents=True); count=total=0; seen=set()
  try:
   with zipfile.ZipFile(upload.file) as z:
    for item in z.infolist():
     count+=1; name=item.filename.replace("\\","/"); p=Path(name)
+    if name in seen: raise HTTPException(400,"Duplicate archive path")
+    seen.add(name)
+    if item.flag_bits & 0x1: raise HTTPException(400,"Encrypted archive entries are not supported")
     if count>MAX_FILES: raise HTTPException(413,"Archive has too many entries")
     if p.is_absolute() or any(x in ("..","") for x in p.parts) or "\\" in item.filename: raise HTTPException(400,"Unsafe archive path")
     if ((item.external_attr>>16)&0o170000)==0o120000: raise HTTPException(400,"Archive symlinks are forbidden")
