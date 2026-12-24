@@ -356,7 +356,11 @@ impl PcmProcessingPipeline {
         if self.finished || (self.input_finished && !input.is_empty()) {
             return Err(PcmPipelineError::AlreadyFinished);
         }
-        let required_output_bytes = self.required_output_capacity(input.len())?;
+        let required_output_bytes = if end_of_input && self.limiter.is_some() {
+            0
+        } else {
+            self.required_output_capacity(input.len())?
+        };
         if output.len() < required_output_bytes {
             return Err(PcmPipelineError::OutputBufferTooSmall {
                 required_bytes: required_output_bytes,
