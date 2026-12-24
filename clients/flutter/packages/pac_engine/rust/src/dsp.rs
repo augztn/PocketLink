@@ -505,7 +505,6 @@ impl DspProcessor {
                     *sample *= gain;
                 }
             }
-
         }
         Ok(())
     }
