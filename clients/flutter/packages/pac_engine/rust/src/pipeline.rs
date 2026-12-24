@@ -554,6 +554,37 @@ mod tests {
     }
 
     #[test]
+    fn true_peak_pipeline_buffers_lookahead_and_drains_in_bounded_chunks() {
+        use crate::dsp::DspSettings;
+
+        let source = fmt(48_000, SampleEncoding::PcmS16Le);
+        let plan = plan(source, source, PlaybackMode::Adaptive);
+        let settings = DspSettings {
+            enabled: true,
+            limiter_enabled: true,
+            ..DspSettings::default()
+        };
+        let mut pipeline =
+            PcmProcessingPipeline::new_with_dsp(plan, 64, PcmDither::None, 1, Some(settings))
+                .unwrap();
+        let input = vec![0u8; 16 * source.bytes_per_frame().unwrap()];
+        let mut first_output = vec![0u8; 4 * source.bytes_per_frame().unwrap()];
+        let first = pipeline.process(&input, &mut first_output, true).unwrap();
+        assert_eq!(first.consumed_input_frames, 16);
+        assert_eq!(first.produced_output_frames, 4);
+        assert!(!first.finished);
+
+        let mut final_output = vec![0u8; 12 * source.bytes_per_frame().unwrap()];
+        let final_chunk = pipeline
+            .process(&[], &mut final_output, true)
+            .unwrap();
+        assert_eq!(final_chunk.produced_output_frames, 12);
+        assert_eq!(final_chunk.produced_output_bytes, final_output.len());
+        assert!(final_chunk.finished);
+        assert!(pipeline.is_finished());
+    }
+
+    #[test]
     fn raw_pipeline_copies_original_bytes_exactly() {
         let source = fmt(48_000, SampleEncoding::PcmS32Le);
         let plan = plan(source, source, PlaybackMode::Raw);
