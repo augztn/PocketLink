@@ -76,8 +76,7 @@ fn replay_gain_from_revision(revision: &symphonia::core::meta::MetadataRevision)
             .iter()
             .flat_map(|track| track.metadata.tags.iter()),
     );
-    let (mut track_gain, mut album_gain, mut track_peak, mut album_peak) =
-        (None, None, None, None);
+    let (mut track_gain, mut album_gain, mut track_peak, mut album_peak) = (None, None, None, None);
     for tag in tags {
         if let Some((is_track, is_peak, value)) = replay_gain_from_tag(tag) {
             let target = match (is_track, is_peak) {
