@@ -112,6 +112,13 @@ def deploy(aid:str,file:UploadFile=File(...)):
   old=c.execute("SELECT id FROM releases WHERE app_id=? ORDER BY created DESC LIMIT -1 OFFSET 5",(aid,)).fetchall()
   for r in old: shutil.rmtree(root/r["id"],ignore_errors=True); c.execute("DELETE FROM releases WHERE id=?",(r["id"],))
  return {"deployment":{"id":rid,"app_id":aid,"file_count":count,"expanded_bytes":size,"active":True}}
+class GitHubRedirectHandler(urllib.request.HTTPRedirectHandler):
+ def redirect_request(self,request,fp,code,message,headers,new_url):
+  target=urlparse(new_url)
+  if target.scheme!="https" or target.hostname not in {"github.com","codeload.github.com"}:
+   raise HTTPException(400,"GitHub archive redirected to an unsupported host")
+  return super().redirect_request(request,fp,code,message,headers,new_url)
+
 def fetch_github_archive(repository_url:str,branch:str)->bytes:
  parsed=urlparse(repository_url)
  try: port=parsed.port
@@ -125,7 +132,7 @@ def fetch_github_archive(repository_url:str,branch:str)->bytes:
  url=f"https://github.com/{owner}/{repo}/archive/refs/heads/{quote(branch,safe='')}.zip"
  request=urllib.request.Request(url,headers={"User-Agent":"PocketLink-Hosting/1.0","Accept":"application/vnd.github+json"})
  try:
-  with urllib.request.urlopen(request,timeout=20) as response:
+  with urllib.request.build_opener(GitHubRedirectHandler()).open(request,timeout=20) as response:
    final=urlparse(response.geturl())
    if final.scheme!="https" or final.hostname not in {"github.com","codeload.github.com"}:
     raise HTTPException(400,"GitHub archive redirected to an unsupported host")
