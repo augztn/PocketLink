@@ -55,6 +55,14 @@ def test_reject_duplicate_archive_paths(tmp_path):
         )
 
 
+def test_reject_normalized_duplicate_archive_paths(tmp_path):
+    with pytest.raises(HTTPException, match="Duplicate archive path"):
+        main.extract(
+            Upload(archive([("assets//app.js", "first"), ("assets/app.js", "second")])),
+            tmp_path / "release",
+        )
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "ROOT", tmp_path)
