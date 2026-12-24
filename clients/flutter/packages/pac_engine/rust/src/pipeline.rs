@@ -203,7 +203,11 @@ impl PcmProcessingPipeline {
             })
             .transpose()?;
         let maximum_encoded_frames = max_output_frames
-            .checked_add(limiter.as_ref().map_or(0, TruePeakLimiter::lookahead_frames))
+            .checked_add(
+                limiter
+                    .as_ref()
+                    .map_or(0, TruePeakLimiter::lookahead_frames),
+            )
             .ok_or(PcmPipelineError::SizeOverflow)?;
         let resample_samples = max_output_frames
             .checked_mul(output_channels)
@@ -324,7 +328,11 @@ impl PcmProcessingPipeline {
             frames
         };
         let output_frames = output_frames
-            .checked_add(self.limiter.as_ref().map_or(0, TruePeakLimiter::lookahead_frames))
+            .checked_add(
+                self.limiter
+                    .as_ref()
+                    .map_or(0, TruePeakLimiter::lookahead_frames),
+            )
             .ok_or(PcmPipelineError::SizeOverflow)?;
         output_frames
             .checked_mul(
@@ -415,7 +423,8 @@ impl PcmProcessingPipeline {
                 upstream_finished = result.finished;
                 produced_samples
             } else {
-                self.encoded_f64[..input_samples].copy_from_slice(&self.decoded_f64[..input_samples]);
+                self.encoded_f64[..input_samples]
+                    .copy_from_slice(&self.decoded_f64[..input_samples]);
                 upstream_finished = end_of_input;
                 input_samples
             }
@@ -426,8 +435,7 @@ impl PcmProcessingPipeline {
             dsp.process(&mut self.encoded_f64[..output_samples])?;
         }
 
-        let (samples_to_encode, samples_to_encode_len) =
-            if let Some(limiter) = &mut self.limiter {
+        let (samples_to_encode, samples_to_encode_len) = if let Some(limiter) = &mut self.limiter {
                 let output_frame_bytes = self
                     .plan
                     .output_format
