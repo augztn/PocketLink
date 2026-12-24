@@ -51,20 +51,31 @@ impl<R: Read + Seek> WavpackRead for PacWavpackReader<R> {
 fn replay_gain_from_tags(tags: &[(String, String)]) -> Option<f64> {
     let mut track_gain = None;
     let mut album_gain = None;
+    let mut track_peak = None;
+    let mut album_peak = None;
     for (key, value) in tags {
         let normalized = key.trim().to_ascii_lowercase();
         let target = match normalized.as_str() {
             "replaygain_track_gain" | "replay_gain_track_gain" => &mut track_gain,
             "replaygain_album_gain" | "replay_gain_album_gain" => &mut album_gain,
+            "replaygain_track_peak" | "replay_gain_track_peak" => &mut track_peak,
+            "replaygain_album_peak" | "replay_gain_album_peak" => &mut album_peak,
             _ => continue,
         };
         if target.is_none() {
-            *target = crate::replay_gain::parse_replay_gain_db(value);
+            *target = if normalized.ends_with("_peak") {
+                crate::replay_gain::parse_replay_gain_peak(value)
+            } else {
+                crate::replay_gain::parse_replay_gain_db(value)
+            };
         }
     }
-    track_gain.or(album_gain)
+    if let Some(gain) = track_gain {
+        Some(crate::replay_gain::cap_replay_gain_db(gain, track_peak))
+    } else {
+        album_gain.map(|gain| crate::replay_gain::cap_replay_gain_db(gain, album_peak))
+    }
 }
-
 pub struct WavpackPcmSource {
     reader: WavpackReader,
     format: PcmFormat,
