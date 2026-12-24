@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name = "pocketlink-relay"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "POCKETLINK_RELAY"
+class_name = "PocketLinkRelay"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["PocketLinkRelay"]
+
+[vars]
+# Never put TUNNEL_SECRET here. Set it with: npx wrangler secret put TUNNEL_SECRET

@@ -1,0 +1,278 @@
+package io.github.augztn.pocketlink.ssdbridge
+
+import fi.iki.elonen.NanoHTTPD
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.lang.reflect.Proxy
+import java.nio.file.Files
+
+class NativeWebDavRoutesTest {
+    @Test
+    fun disabledWebDavDoesNotExposeFiles() {
+        val root = Files.createTempDirectory("pocketlink-webdav").toFile()
+        try {
+            File(root, "private.txt").writeText("secret")
+            val routes = routes(root, enabled = false)
+
+            val response = routes.serve(session("/dav/private.txt", NanoHTTPD.Method.GET))
+
+            assertEquals(404, response?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun propfindListsDirectoryAndEscapesXmlNames() {
+        val root = Files.createTempDirectory("pocketlink-webdav").toFile()
+        try {
+            File(root, "A&B.txt").writeText("hello")
+            val routes = routes(root, enabled = true)
+
+            val response = routes.serve(
+                session("/dav/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "1"))
+            ) ?: error("WebDAV route did not handle PROPFIND")
+            val body = response.data.bufferedReader().use { it.readText() }
+
+            assertEquals(207, response.status.requestStatus)
+            assertTrue(body.contains("A&amp;B.txt"))
+            assertTrue(body.contains("<D:collection/>"))
+            assertTrue(Regex("""<D:getetag>W/"[0-9a-f]+-[0-9a-f]+"</D:getetag>""").containsMatchIn(body))
+            assertFalse(body.contains("hello"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun readMethodsAreForbiddenWhenReadPermissionIsDisabled() {
+        val root = Files.createTempDirectory("pocketlink-webdav-read-disabled").toFile()
+        try {
+            File(root, "private.txt").writeText("secret")
+            val routes = routes(root, enabled = true, readEnabled = false)
+            assertEquals(403, routes.serve(session("/dav/private.txt", NanoHTTPD.Method.GET))?.status?.requestStatus)
+            assertEquals(403, routes.serve(session("/dav/", NanoHTTPD.Method.PROPFIND))?.status?.requestStatus)
+            assertEquals(200, routes.serve(session("/dav/", NanoHTTPD.Method.OPTIONS))?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun matchingIfNoneMatchReturnsNotModifiedWithoutStreamingFile() {
+        val root = Files.createTempDirectory("pocketlink-webdav-etag").toFile()
+        try {
+            val file = File(root, "track.flac").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+            val tag = webDavEntityTag(file.length(), file.lastModified())
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(
+                session("/dav/track.flac", NanoHTTPD.Method.GET, mapOf("if-none-match" to tag))
+            ) ?: error("WebDAV route did not handle conditional GET")
+            assertEquals(304, response.status.requestStatus)
+            assertEquals(0, response.data.readBytes().size)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun matchingIfModifiedSinceReturnsNotModified() {
+        val root = Files.createTempDirectory("pocketlink-webdav-modified-since").toFile()
+        try {
+            val file = File(root, "track.flac").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(
+                session(
+                    "/dav/track.flac",
+                    NanoHTTPD.Method.GET,
+                    mapOf("if-modified-since" to webDavHttpDate(file.lastModified() + 5_000L))
+                )
+            ) ?: error("WebDAV route did not handle conditional GET")
+            assertEquals(304, response.status.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun ifNoneMatchTakesPrecedenceOverIfModifiedSince() {
+        val root = Files.createTempDirectory("pocketlink-webdav-validator").toFile()
+        try {
+            File(root, "track.flac").writeBytes(byteArrayOf(1, 2, 3, 4))
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(
+                session(
+                    "/dav/track.flac",
+                    NanoHTTPD.Method.GET,
+                    mapOf(
+                        "if-none-match" to "W/\"stale\"",
+                        "if-modified-since" to "Wed, 21 Oct 2099 07:28:00 GMT"
+                    )
+                )
+            ) ?: error("WebDAV route did not handle conditional GET")
+            assertEquals(200, response.status.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun writeMethodsAreRejected() {
+        val root = Files.createTempDirectory("pocketlink-webdav").toFile()
+        try {
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(session("/dav/new.txt", NanoHTTPD.Method.PUT))
+
+            assertEquals(405, response?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun getStreamsOriginalFileContents() {
+        val root = Files.createTempDirectory("pocketlink-webdav").toFile()
+        try {
+            File(root, "track.flac").writeBytes(byteArrayOf(0, 1, 2, 3, 4))
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(session("/dav/track.flac", NanoHTTPD.Method.GET))
+                ?: error("WebDAV route did not handle GET")
+
+            assertEquals(200, response.status.requestStatus)
+            assertTrue(response.data.readBytes().contentEquals(byteArrayOf(0, 1, 2, 3, 4)))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun encodedFileNamesResolveForPlaybackWithoutChangingLiteralPlus() {
+        val root = Files.createTempDirectory("pocketlink-webdav-encoded").toFile()
+        try {
+            val name = "Artist + Live #1 & More.flac"
+            File(root, name).writeText("audio bytes")
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(
+                session("/dav/Artist%20%2B%20Live%20%231%20%26%20More.flac", NanoHTTPD.Method.GET)
+            ) ?: error("WebDAV route did not handle encoded GET")
+
+            assertEquals(200, response.status.requestStatus)
+            assertEquals("audio bytes", response.data.bufferedReader().use { it.readText() })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun encodedPathSeparatorsAndTraversalRemainRejected() {
+        val root = Files.createTempDirectory("pocketlink-webdav-encoded-traversal").toFile()
+        try {
+            val routes = routes(root, enabled = true)
+            assertEquals(
+                400,
+                routes.serve(session("/dav/%2e%2e/outside.txt", NanoHTTPD.Method.GET))?.status?.requestStatus
+            )
+            assertEquals(
+                400,
+                routes.serve(session("/dav/sub%2Foutside.txt", NanoHTTPD.Method.GET))?.status?.requestStatus
+            )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun directoryListingStopsAtTheConfiguredEntryLimit() {
+        val root = Files.createTempDirectory("pocketlink-webdav-large").toFile()
+        try {
+            repeat(2_001) { index ->
+                check(File(root, "entry-$index.txt").createNewFile())
+            }
+            val routes = routes(root, enabled = true)
+
+            val response = routes.serve(
+                session("/dav/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "1"))
+            )
+
+            assertEquals(413, response?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun parentTraversalIsRejected() {
+        val root = Files.createTempDirectory("pocketlink-webdav").toFile()
+        try {
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(session("/dav/../outside.txt", NanoHTTPD.Method.GET))
+
+            assertEquals(400, response?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun depthInfinityIsRejected() {
+        val root = Files.createTempDirectory("pocketlink-webdav").toFile()
+        try {
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(
+                session("/dav/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "infinity"))
+            )
+
+            assertEquals(403, response?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private fun routes(root: File, enabled: Boolean, readEnabled: Boolean = true): NativeWebDavRoutes {
+        val canonicalRoot = root.canonicalFile
+        return NativeWebDavRoutes(
+            isEnabled = { enabled },
+            isReadEnabled = { readEnabled },
+            resolveInternal = { relative ->
+                if (relative.isBlank()) canonicalRoot
+                else {
+                    val target = File(canonicalRoot, relative).canonicalFile
+                    target.takeIf {
+                        it.path.startsWith(canonicalRoot.path + File.separator)
+                    }
+                }
+            },
+            internalRoot = { canonicalRoot },
+            fileResponse = { file, _ ->
+                NanoHTTPD.newFixedLengthResponse(
+                    NanoHTTPD.Response.Status.OK,
+                    "application/octet-stream",
+                    file.readText()
+                )
+            },
+            mimeFor = { "application/octet-stream" }
+        )
+    }
+
+    private fun session(
+        uri: String,
+        httpMethod: NanoHTTPD.Method,
+        headers: Map<String, String> = emptyMap()
+    ): NanoHTTPD.IHTTPSession =
+        Proxy.newProxyInstance(
+            NanoHTTPD.IHTTPSession::class.java.classLoader,
+            arrayOf(NanoHTTPD.IHTTPSession::class.java)
+        ) { _, method, _ ->
+            when (method.name) {
+                "getUri" -> uri
+                "getMethod" -> httpMethod
+                "getHeaders" -> headers
+                "getRemoteIpAddress" -> "127.0.0.1"
+                "toString" -> "WebDavTestSession($uri)"
+                else -> null
+            }
+        } as NanoHTTPD.IHTTPSession
+}
