@@ -278,7 +278,9 @@ impl PcmProcessingPipeline {
                 maximum: self.max_input_frames,
             });
         }
-        let output_frames = if let Some(stream) = &self.resampler {
+        let output_frames = if self.input_finished {
+            0
+        } else if let Some(stream) = &self.resampler {
             stream.output_capacity_for_next_call(input_frames)?
         } else {
             input_frames
@@ -323,7 +325,9 @@ impl PcmProcessingPipeline {
                 maximum: self.max_input_frames,
             });
         }
-        let output_frames = if let Some(stream) = &self.resampler {
+        let output_frames = if self.input_finished {
+            0
+        } else if let Some(stream) = &self.resampler {
             stream.max_output_capacity_for_chunk(frames)?
         } else {
             frames
