@@ -436,32 +436,32 @@ impl PcmProcessingPipeline {
         }
 
         let (samples_to_encode, samples_to_encode_len) = if let Some(limiter) = &mut self.limiter {
-                let output_frame_bytes = self
-                    .plan
-                    .output_format
-                    .bytes_per_frame()
-                    .map_err(|error| PcmPipelineError::Format(error.to_string()))?;
-                let output_capacity_frames = output.len() / output_frame_bytes;
-                let output_capacity_samples = output_capacity_frames
-                    .min(self.limited_f64.len() / channels)
-                    .checked_mul(channels)
-                    .ok_or(PcmPipelineError::SizeOverflow)?;
-                let produced_frames = limiter.process(
-                    &self.encoded_f64[..output_samples],
-                    &mut self.limited_f64[..output_capacity_samples],
-                    upstream_finished,
-                )?;
-                let produced_samples = produced_frames
-                    .checked_mul(channels)
-                    .ok_or(PcmPipelineError::SizeOverflow)?;
-                if upstream_finished && limiter.pending_frames() == 0 {
-                    self.finished = true;
-                }
-                (&self.limited_f64[..produced_samples], produced_samples)
-            } else {
-                self.finished = upstream_finished;
-                (&self.encoded_f64[..output_samples], output_samples)
-            };
+            let output_frame_bytes = self
+                .plan
+                .output_format
+                .bytes_per_frame()
+                .map_err(|error| PcmPipelineError::Format(error.to_string()))?;
+            let output_capacity_frames = output.len() / output_frame_bytes;
+            let output_capacity_samples = output_capacity_frames
+                .min(self.limited_f64.len() / channels)
+                .checked_mul(channels)
+                .ok_or(PcmPipelineError::SizeOverflow)?;
+            let produced_frames = limiter.process(
+                &self.encoded_f64[..output_samples],
+                &mut self.limited_f64[..output_capacity_samples],
+                upstream_finished,
+            )?;
+            let produced_samples = produced_frames
+                .checked_mul(channels)
+                .ok_or(PcmPipelineError::SizeOverflow)?;
+            if upstream_finished && limiter.pending_frames() == 0 {
+                self.finished = true;
+            }
+            (&self.limited_f64[..produced_samples], produced_samples)
+        } else {
+            self.finished = upstream_finished;
+            (&self.encoded_f64[..output_samples], output_samples)
+        };
 
         let produced_bytes = samples_to_encode_len
             .checked_mul(self.plan.output_format.encoding.bytes_per_sample())
