@@ -281,9 +281,14 @@ impl PcmProcessingPipeline {
         } else {
             input_frames
         };
-        let output_frames = output_frames
-            .checked_add(self.limiter.as_ref().map_or(0, TruePeakLimiter::pending_frames))
-            .ok_or(PcmPipelineError::SizeOverflow)?;
+        let output_frames = if let Some(limiter) = &self.limiter {
+            output_frames
+                .checked_add(limiter.pending_frames())
+                .ok_or(PcmPipelineError::SizeOverflow)?
+                .saturating_sub(limiter.lookahead_frames())
+        } else {
+            output_frames
+        };
         output_frames
             .checked_mul(
                 self.plan
