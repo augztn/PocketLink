@@ -16,7 +16,7 @@ Requirements: Linux x86_64/ARM64 and Docker Compose v2.
 
 All /api routes require `Authorization: Bearer TOKEN`. GET /api/capabilities returns the authenticated feature manifest; it advertises static hosting and public GitHub deployment, and explicitly reports dynamic runtimes, Telegram bots, custom domains and automatic HTTPS as unavailable. POST /api/apps creates an app record. POST /api/apps/{id}/deploy accepts a static-site ZIP containing root index.html. POST /api/apps/{id}/deploy/github accepts a public GitHub repository URL and branch, downloads its archive over HTTPS, strips the repository root directory, and deploys the root index.html. Private repositories and credentials are not supported. GET /api/apps lists apps. GET /api/apps/{id}/deployments lists releases. POST /api/apps/{id}/rollback with a release_id restores a retained release. Static sites are served at /sites/{slug}/. Five releases are retained.
 
-ZIP extraction rejects traversal paths and symlinks and limits expansion to 512 MiB and 10,000 entries.
+ZIP uploads are limited to 64 MiB; extraction rejects traversal paths, symlinks, duplicate paths and file/directory conflicts, and limits expansion to 512 MiB and 10,000 entries.
 
 ## Runtime status and security boundary
 
