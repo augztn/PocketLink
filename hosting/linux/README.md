@@ -14,12 +14,12 @@ Requirements: Linux x86_64/ARM64 and Docker Compose v2.
 
 ## API
 
-All /api routes require `Authorization: Bearer TOKEN`. POST /api/apps creates an app record. POST /api/apps/{id}/deploy accepts a static-site ZIP containing root index.html. GET /api/apps lists apps. GET /api/apps/{id}/deployments lists releases. POST /api/apps/{id}/rollback with a release_id restores a retained release. Static sites are served at /sites/{slug}/. Five releases are retained.
+All /api routes require `Authorization: Bearer TOKEN`. POST /api/apps creates an app record. POST /api/apps/{id}/deploy accepts a static-site ZIP containing root index.html. POST /api/apps/{id}/deploy/github accepts a public GitHub repository URL and branch, downloads its archive over HTTPS, strips the repository root directory, and deploys the root index.html. Private repositories and credentials are not supported. GET /api/apps lists apps. GET /api/apps/{id}/deployments lists releases. POST /api/apps/{id}/rollback with a release_id restores a retained release. Static sites are served at /sites/{slug}/. Five releases are retained.
 
 ZIP extraction rejects traversal paths and symlinks and limits expansion to 512 MiB and 10,000 entries.
 
 ## Runtime status and security boundary
 
-This version deploys and serves static websites only. Telegram bot records and Node/Python runtime metadata may be created, but /start intentionally returns HTTP 501. No user-supplied code is executed. Do not represent this as Telegram bot hosting, dynamic website hosting, custom-domain management, or automatic HTTPS. Those require a separate rootless workload runner, runtime lifecycle supervision, log collection, per-workload CPU/memory/PID/network controls and a TLS reverse-proxy integration.
+This version deploys and serves static websites only, from ZIP uploads or public GitHub branches. Telegram bot records and Node/Python runtime metadata may be created, but /start intentionally returns HTTP 501. No user-supplied code is executed. Do not represent this as Telegram bot hosting, dynamic website hosting, custom-domain management, or automatic HTTPS. Those require a separate rootless workload runner, runtime lifecycle supervision, log collection, per-workload CPU/memory/PID/network controls and a TLS reverse-proxy integration.
 
 Keep the control plane private. Do not publish port 8090 directly or expose it through a public tunnel without TLS and access controls. Back up the named Docker volume.
