@@ -28,6 +28,7 @@ pub mod replay_gain;
 pub mod resampler;
 pub mod session;
 pub mod source;
+pub mod true_peak;
 pub mod symphonia_source;
 pub mod wav;
 pub mod wavpack_source;
