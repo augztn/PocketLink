@@ -230,8 +230,7 @@ mod tests {
 
                 let mut measured = 0.0_f64;
                 for index in 0..128 {
-                    let sample =
-                        (std::f64::consts::TAU * frequency * index as f64 + phase).sin();
+                    let sample = (std::f64::consts::TAU * frequency * index as f64 + phase).sin();
                     measured = measured.max(detector.process_frame(&[sample]).unwrap());
                 }
 
