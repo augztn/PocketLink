@@ -140,7 +140,10 @@ def test_static_deploy_and_rollback(client):
     app_id = created.json()["app"]["id"]
 
     first = deploy(client, app_id, "release one")
-    assert client.get("/sites/docs/").text == "release one"
+    first_response = client.get("/sites/docs/")
+    assert first_response.text == "release one"
+    assert first_response.headers["x-content-type-options"] == "nosniff"
+    assert first_response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
 
     second = deploy(client, app_id, "release two")
     assert client.get("/sites/docs/").text == "release two"
