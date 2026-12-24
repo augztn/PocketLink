@@ -11,6 +11,40 @@ MAX_BYTES=512*1024*1024; MAX_FILES=10000; MAX_UPLOAD_BYTES=64*1024*1024
 SLUG=re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$")
 RESERVED={"api","auth","health","login","mcp","share","static","hosting"}
 app=FastAPI(title="PocketLink Hosting Agent",version="1.0.0")
+
+class DeploymentBodyLimit:
+ def __init__(self,app,limit:int):
+  self.app=app; self.limit=limit
+ async def __call__(self,scope,receive,send):
+  if scope["type"]!="http" or scope.get("method")!="POST" or not re.fullmatch(r"/api/apps/[^/]+/deploy(?:/github)?",scope.get("path","")):
+   await self.app(scope,receive,send); return
+  headers={key.lower():value for key,value in scope.get("headers",[])}
+  declared=headers.get(b"content-length")
+  if declared:
+   try: too_large=int(declared)>self.limit
+   except ValueError: too_large=True
+   if too_large:
+    body=b'{"detail":"Deployment request exceeds the 65 MiB request limit"}'
+    await send({"type":"http.response.start","status":413,"headers":[(b"content-type",b"application/json"),(b"content-length",str(len(body)).encode())]})
+    await send({"type":"http.response.body","body":body})
+    return
+  received=0
+  async def limited_receive():
+   nonlocal received
+   message=await receive()
+   if message["type"]=="http.request":
+    received+=len(message.get("body",b""))
+    if received>self.limit:
+     raise HTTPException(413,"Deployment request exceeds the 65 MiB request limit")
+   return message
+  try: await self.app(scope,limited_receive,send)
+  except HTTPException as error:
+   if error.status_code!=413: raise
+   body=b'{"detail":"Deployment request exceeds the 65 MiB request limit"}'
+   await send({"type":"http.response.start","status":413,"headers":[(b"content-type",b"application/json"),(b"content-length",str(len(body)).encode())]})
+   await send({"type":"http.response.body","body":body})
+
+app.add_middleware(DeploymentBodyLimit,limit=65*1024*1024)
 @contextmanager
 def database():
  ROOT.mkdir(parents=True,exist_ok=True); DB.parent.mkdir(parents=True,exist_ok=True)
