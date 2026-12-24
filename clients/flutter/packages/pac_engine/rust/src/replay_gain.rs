@@ -214,4 +214,36 @@ mod tests {
         assert_eq!(replay_gain_from_id3(&truncated), None);
         assert_eq!(parse_replay_gain_db("12.01 dB"), None);
     }
+    #[test]
+    fn positive_gain_is_capped_by_matching_sample_peak_with_one_db_margin() {
+        let mut frames = txxx_frame("REPLAYGAIN_ALBUM_GAIN", "8 dB");
+        frames.extend(txxx_frame("REPLAYGAIN_ALBUM_PEAK", "2.0"));
+        assert!((replay_gain_from_id3(&id3(frames)).unwrap() - (-7.020599913)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn track_gain_never_uses_album_peak_and_missing_peak_caps_positive_gain_at_zero() {
+        let mut frames = txxx_frame("REPLAYGAIN_ALBUM_PEAK", "0.5");
+        frames.extend(txxx_frame("REPLAYGAIN_ALBUM_GAIN", "6 dB"));
+        frames.extend(txxx_frame("REPLAYGAIN_TRACK_GAIN", "4 dB"));
+        assert_eq!(replay_gain_from_id3(&id3(frames)), Some(0.0));
+    }
+
+    #[test]
+    fn invalid_peak_is_ignored_and_negative_gain_is_preserved() {
+        let mut frames = txxx_frame("REPLAYGAIN_TRACK_GAIN", "-5 dB");
+        frames.extend(txxx_frame("REPLAYGAIN_TRACK_PEAK", "NaN"));
+        assert_eq!(replay_gain_from_id3(&id3(frames)), Some(-5.0));
+        assert_eq!(parse_replay_gain_peak("0"), None);
+        assert_eq!(parse_replay_gain_peak("4.01"), None);
+        assert_eq!(parse_replay_gain_peak("inf"), None);
+    }
+
+    #[test]
+    fn positive_gain_without_peak_is_safely_limited_to_zero() {
+        let frames = txxx_frame("REPLAYGAIN_TRACK_GAIN", "5 dB");
+        assert_eq!(replay_gain_from_id3(&id3(frames)), Some(0.0));
+        assert_eq!(cap_replay_gain_db(5.0, Some(0.5)), 5.0_f64.min(-20.0 * 0.5_f64.log10() - 1.0));
+    }
+
 }
