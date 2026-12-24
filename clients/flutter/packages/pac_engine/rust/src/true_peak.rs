@@ -259,7 +259,12 @@ impl TruePeakLimiter {
             .pending_frames()
             .checked_add(input_frames)
             .ok_or(TruePeakError::InvalidFrameAlignment)?;
-        if output.len() / self.channels < maximum_output_frames {
+        let required_output_frames = if end_of_input {
+            0
+        } else {
+            maximum_output_frames.saturating_sub(self.lookahead_frames)
+        };
+        if output.len() / self.channels < required_output_frames {
             return Err(TruePeakError::InvalidFrameAlignment);
         }
 
@@ -284,7 +289,9 @@ impl TruePeakLimiter {
         }
 
         if end_of_input {
-            while self.pending_frames() > 0 {
+            while self.pending_frames() > 0
+                && produced_frames < output.len() / self.channels
+            {
                 self.emit_oldest(output, produced_frames);
                 produced_frames += 1;
             }
