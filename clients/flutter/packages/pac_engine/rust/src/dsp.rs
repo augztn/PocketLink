@@ -523,7 +523,10 @@ mod tests {
         let mut processor = DspProcessor::new(settings, 48_000, 2).unwrap();
         let mut samples = [2.0, -2.0];
         processor.process(&mut samples).unwrap();
-        assert!(samples.iter().all(|sample| sample.abs() <= 1.0));
+        assert!(samples.iter().all(|sample| sample.is_finite()));
+        // Limiting is owned by the lookahead pipeline stage, not this
+        // frame-preserving DSP processor.
+        assert!(samples.iter().any(|sample| sample.abs() > 1.0));
     }
 
     #[test]
