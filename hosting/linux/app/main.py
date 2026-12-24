@@ -58,7 +58,8 @@ def extract(upload:UploadFile,dest:Path):
   with zipfile.ZipFile(upload.file) as z:
    for item in z.infolist():
     count+=1; name=item.filename.replace("\\","/"); p=Path(name); canonical=str(p)
-    if not p.parts or canonical in seen: raise HTTPException(400,"Duplicate or empty archive path")
+    if not p.parts: raise HTTPException(400,"Empty archive path")
+    if canonical in seen: raise HTTPException(400,"Duplicate archive path")
     seen.add(canonical)
     if item.flag_bits & 0x1: raise HTTPException(400,"Encrypted archive entries are not supported")
     if count>MAX_FILES: raise HTTPException(413,"Archive has too many entries")
