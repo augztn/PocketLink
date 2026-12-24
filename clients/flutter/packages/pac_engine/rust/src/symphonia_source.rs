@@ -43,28 +43,30 @@ pub(crate) fn parse_replay_gain_db(value: &str) -> Option<f64> {
     crate::replay_gain::parse_replay_gain_db(value)
 }
 
-fn replay_gain_from_tag(tag: &Tag) -> Option<(bool, f64)> {
-    let (is_track, value) = match &tag.std {
-        Some(StandardTag::ReplayGainTrackGain(value)) => (true, value.as_str()),
-        Some(StandardTag::ReplayGainAlbumGain(value)) => (false, value.as_str()),
-        _ => {
-            let key = tag.raw.key.trim().to_ascii_lowercase();
-            let is_track = matches!(
-                key.as_str(),
-                "replaygain_track_gain" | "replay_gain_track_gain"
-            );
-            let is_album = matches!(
-                key.as_str(),
-                "replaygain_album_gain" | "replay_gain_album_gain"
-            );
-            if !is_track && !is_album {
-                return None;
-            }
-            let value = tag.raw.value.to_string();
-            return parse_replay_gain_db(&value).map(|gain| (is_track, gain));
-        }
+fn replay_gain_from_tag(tag: &Tag) -> Option<(bool, bool, f64)> {
+    let key = tag.raw.key.trim().to_ascii_lowercase();
+    let (is_track, is_peak) = match &tag.std {
+        Some(StandardTag::ReplayGainTrackGain(_)) => (true, false),
+        Some(StandardTag::ReplayGainAlbumGain(_)) => (false, false),
+        _ => match key.as_str() {
+            "replaygain_track_gain" | "replay_gain_track_gain" => (true, false),
+            "replaygain_album_gain" | "replay_gain_album_gain" => (false, false),
+            "replaygain_track_peak" | "replay_gain_track_peak" => (true, true),
+            "replaygain_album_peak" | "replay_gain_album_peak" => (false, true),
+            _ => return None,
+        },
     };
-    parse_replay_gain_db(value).map(|gain| (is_track, gain))
+    let value = match &tag.std {
+        Some(StandardTag::ReplayGainTrackGain(value)) if !is_peak => value.to_string(),
+        Some(StandardTag::ReplayGainAlbumGain(value)) if !is_peak => value.to_string(),
+        _ => tag.raw.value.to_string(),
+    };
+    let parsed = if is_peak {
+        crate::replay_gain::parse_replay_gain_peak(&value)
+    } else {
+        parse_replay_gain_db(&value)
+    }?;
+    Some((is_track, is_peak, parsed))
 }
 
 fn replay_gain_from_revision(revision: &symphonia::core::meta::MetadataRevision) -> Option<f64> {
@@ -74,16 +76,26 @@ fn replay_gain_from_revision(revision: &symphonia::core::meta::MetadataRevision)
             .iter()
             .flat_map(|track| track.metadata.tags.iter()),
     );
-    let mut album_gain = None;
+    let (mut track_gain, mut album_gain, mut track_peak, mut album_peak) =
+        (None, None, None, None);
     for tag in tags {
-        if let Some((is_track, gain)) = replay_gain_from_tag(tag) {
-            if is_track {
-                return Some(gain);
+        if let Some((is_track, is_peak, value)) = replay_gain_from_tag(tag) {
+            let target = match (is_track, is_peak) {
+                (true, false) => &mut track_gain,
+                (false, false) => &mut album_gain,
+                (true, true) => &mut track_peak,
+                (false, true) => &mut album_peak,
+            };
+            if target.is_none() {
+                *target = Some(value);
             }
-            album_gain.get_or_insert(gain);
         }
     }
-    album_gain
+    if let Some(gain) = track_gain {
+        Some(crate::replay_gain::cap_replay_gain_db(gain, track_peak))
+    } else {
+        album_gain.map(|gain| crate::replay_gain::cap_replay_gain_db(gain, album_peak))
+    }
 }
 
 fn channel_layout_for(channels: &Channels) -> Result<ChannelLayout, String> {
