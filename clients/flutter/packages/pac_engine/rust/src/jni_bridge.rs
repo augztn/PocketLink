@@ -1743,9 +1743,11 @@ mod replay_gain_pipeline_tests {
 
     #[test]
     fn replay_gain_composes_with_user_dsp_and_respects_preamp_bounds() {
-        let mut base = DspSettings::default();
-        base.enabled = true;
-        base.preamp_db = -4.0;
+        let base = DspSettings {
+            enabled: true,
+            preamp_db: -4.0,
+            ..DspSettings::default()
+        };
         let settings = effective_dsp_settings(Some(base), Some(3.0)).unwrap();
         assert_eq!(settings.preamp_db, -1.0);
         assert!(settings.limiter_enabled);
@@ -1756,9 +1758,11 @@ mod replay_gain_pipeline_tests {
 
     #[test]
     fn replay_gain_disabled_preserves_user_dsp_and_no_tag_keeps_raw_path() {
-        let mut base = DspSettings::default();
-        base.enabled = true;
-        base.preamp_db = -2.0;
+        let base = DspSettings {
+            enabled: true,
+            preamp_db: -2.0,
+            ..DspSettings::default()
+        };
         assert_eq!(effective_dsp_settings(Some(base), None), Some(base));
         assert!(effective_dsp_settings(None, None).is_none());
     }
