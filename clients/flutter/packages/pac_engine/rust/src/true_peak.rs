@@ -94,6 +94,7 @@ impl std::error::Error for TruePeakError {}
 pub struct TruePeakDetector {
     channels: usize,
     history: Vec<[f64; TAPS]>,
+    initialized: bool,
 }
 
 impl TruePeakDetector {
@@ -104,6 +105,7 @@ impl TruePeakDetector {
         Ok(Self {
             channels,
             history: vec![[0.0; TAPS]; channels],
+            initialized: false,
         })
     }
 
@@ -114,6 +116,13 @@ impl TruePeakDetector {
         }
         if frame.iter().any(|sample| !sample.is_finite()) {
             return Err(TruePeakError::NonFiniteSample);
+        }
+
+        if !self.initialized {
+            for (history, &sample) in self.history.iter_mut().zip(frame) {
+                history.fill(sample);
+            }
+            self.initialized = true;
         }
 
         let mut peak = 0.0_f64;
@@ -151,6 +160,7 @@ impl TruePeakDetector {
         for channel in &mut self.history {
             channel.fill(0.0);
         }
+        self.initialized = false;
     }
 }
 
