@@ -1024,4 +1024,21 @@ mod replay_gain_tests {
         ];
         assert_eq!(replay_gain_from_tags(&tags), None);
     }
+    #[test]
+    fn wavpack_peak_metadata_is_paired_with_selected_gain() {
+        let tags = vec![
+            ("REPLAYGAIN_ALBUM_GAIN".into(), "8 dB".into()),
+            ("REPLAYGAIN_ALBUM_PEAK".into(), "2.0".into()),
+            ("REPLAYGAIN_TRACK_GAIN".into(), "4 dB".into()),
+        ];
+        assert_eq!(replay_gain_from_tags(&tags), Some(0.0));
+
+        let album_only = vec![
+            ("REPLAYGAIN_ALBUM_GAIN".into(), "4 dB".into()),
+            ("REPLAYGAIN_ALBUM_PEAK".into(), "0.5".into()),
+        ];
+        let expected = -20.0 * 0.5_f64.log10() - 1.0;
+        assert!((replay_gain_from_tags(&album_only).unwrap() - expected).abs() < 1e-9);
+    }
+
 }
