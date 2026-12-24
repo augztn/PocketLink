@@ -15,7 +15,9 @@ pub fn parse_replay_gain_db(value: &str) -> Option<f64> {
 
 /// Apply a conservative sample-peak ceiling. This is not true-peak limiting.
 pub fn cap_replay_gain_db(gain_db: f64, peak: Option<f64>) -> f64 {
-    if gain_db <= 0.0 { return gain_db; }
+    if gain_db <= 0.0 {
+        return gain_db;
+    }
     let ceiling = peak
         .filter(|value| value.is_finite() && *value > 0.0 && *value <= 4.0)
         .map(|value| -20.0 * value.log10() - 1.0)
@@ -76,21 +78,32 @@ pub fn replay_gain_from_id3(data: &[u8]) -> Option<f64> {
                 let target = match description.trim().to_ascii_lowercase().as_str() {
                     "replaygain_track_gain" | "replay_gain_track_gain" => Some((&mut track, false)),
                     "replaygain_album_gain" | "replay_gain_album_gain" => Some((&mut album, false)),
-                    "replaygain_track_peak" | "replay_gain_track_peak" => Some((&mut track_peak, true)),
-                    "replaygain_album_peak" | "replay_gain_album_peak" => Some((&mut album_peak, true)),
+                    "replaygain_track_peak" | "replay_gain_track_peak" => {
+                        Some((&mut track_peak, true))
+                    }
+                    "replaygain_album_peak" | "replay_gain_album_peak" => {
+                        Some((&mut album_peak, true))
+                    }
                     _ => None,
                 };
                 if let Some((target, is_peak)) = target {
                     if target.is_none() {
-                        *target = if is_peak { parse_replay_gain_peak(&value) } else { parse_replay_gain_db(&value) };
+                        *target = if is_peak {
+                            parse_replay_gain_peak(&value)
+                        } else {
+                            parse_replay_gain_db(&value)
+                        };
                     }
                 }
             }
         }
         cursor = frame_end;
     }
-    if let Some(gain) = track { Some(cap_replay_gain_db(gain, track_peak)) }
-    else { album.map(|gain| cap_replay_gain_db(gain, album_peak)) }
+    if let Some(gain) = track {
+        Some(cap_replay_gain_db(gain, track_peak))
+    } else {
+        album.map(|gain| cap_replay_gain_db(gain, album_peak))
+    }
 }
 
 /// ReplayGain sample-peak values are linear amplitudes, not dB.
@@ -243,7 +256,10 @@ mod tests {
     fn positive_gain_without_peak_is_safely_limited_to_zero() {
         let frames = txxx_frame("REPLAYGAIN_TRACK_GAIN", "5 dB");
         assert_eq!(replay_gain_from_id3(&id3(frames)), Some(0.0));
-        assert_eq!(cap_replay_gain_db(5.0, Some(0.5)), 5.0_f64.min(-20.0 * 0.5_f64.log10() - 1.0));
+        assert_eq!(
+            cap_replay_gain_db(5.0, Some(0.5)),
+            5.0_f64.min(-20.0 * 0.5_f64.log10() - 1.0)
+        );
     }
 
     #[test]
@@ -253,5 +269,4 @@ mod tests {
         }
         assert_eq!(cap_replay_gain_db(-3.0, None), -3.0);
     }
-
 }
