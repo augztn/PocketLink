@@ -125,3 +125,42 @@ def test_dynamic_runtime_is_not_executed(client):
     app_id = created.json()["app"]["id"]
     response = client.post(f"/api/apps/{app_id}/start", headers=headers())
     assert response.status_code == 501
+
+
+def test_github_static_deployment_strips_repository_root(client, monkeypatch):
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Git Site", "slug": "git-site", "kind": "website", "runtime": "static"},
+    )
+    assert created.status_code == 200, created.text
+    app_id = created.json()["app"]["id"]
+    payload = archive([
+        ("sample-repo-main/index.html", "<h1>GitHub release</h1>"),
+        ("sample-repo-main/assets/app.js", "console.log('ok')"),
+    ])
+    monkeypatch.setattr(main, "fetch_github_archive", lambda url, branch: payload)
+    response = client.post(
+        f"/api/apps/{app_id}/deploy/github",
+        headers=headers(),
+        json={"repository_url": "https://github.com/example/sample-repo", "branch": "main"},
+    )
+    assert response.status_code == 200, response.text
+    assert client.get("/sites/git-site/").text == "<h1>GitHub release</h1>"
+    assert client.get("/sites/git-site/assets/app.js").text == "console.log('ok')"
+
+
+def test_github_deployment_rejects_non_github_source(client, monkeypatch):
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Git Site", "slug": "git-site", "kind": "website", "runtime": "static"},
+    )
+    app_id = created.json()["app"]["id"]
+    monkeypatch.setattr(main, "fetch_github_archive", lambda *args: pytest.fail("must not fetch"))
+    response = client.post(
+        f"/api/apps/{app_id}/deploy/github",
+        headers=headers(),
+        json={"repository_url": "https://attacker.example/example/site", "branch": "main"},
+    )
+    assert response.status_code == 400
