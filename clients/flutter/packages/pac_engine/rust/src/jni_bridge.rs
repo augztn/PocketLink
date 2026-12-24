@@ -532,14 +532,12 @@ fn effective_dsp_settings(
             Some(settings)
         }
         (Some(settings), None) => Some(settings),
-        (None, Some(gain_db)) if gain_db.abs() > f64::EPSILON => {
-            Some(DspSettings {
-                enabled: true,
-                preamp_db: gain_db.clamp(-18.0, 12.0),
-                limiter_enabled: gain_db > 0.0,
-                ..DspSettings::default()
-            })
-        }
+        (None, Some(gain_db)) if gain_db.abs() > f64::EPSILON => Some(DspSettings {
+            enabled: true,
+            preamp_db: gain_db.clamp(-18.0, 12.0),
+            limiter_enabled: gain_db > 0.0,
+            ..DspSettings::default()
+        }),
         (None, _) => None,
     }
 }
