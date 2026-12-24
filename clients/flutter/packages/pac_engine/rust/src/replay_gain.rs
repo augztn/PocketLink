@@ -246,4 +246,12 @@ mod tests {
         assert_eq!(cap_replay_gain_db(5.0, Some(0.5)), 5.0_f64.min(-20.0 * 0.5_f64.log10() - 1.0));
     }
 
+    #[test]
+    fn invalid_peak_never_allows_positive_replay_gain() {
+        for peak in [None, Some(0.0), Some(-1.0), Some(f64::NAN), Some(4.01)] {
+            assert_eq!(cap_replay_gain_db(3.0, peak), 0.0);
+        }
+        assert_eq!(cap_replay_gain_db(-3.0, None), -3.0);
+    }
+
 }
