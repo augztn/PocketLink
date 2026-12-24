@@ -1,6 +1,7 @@
 from __future__ import annotations
 import hmac, os, re, shutil, sqlite3, time, uuid, zipfile
 from pathlib import Path
+from contextlib import contextmanager
 from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File
 from pydantic import BaseModel, Field
 ROOT=Path(os.getenv("POCKETLINK_HOSTING_DATA","/srv/data")).resolve()
