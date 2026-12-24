@@ -261,6 +261,7 @@ def test_github_static_deployment_strips_repository_root(client, monkeypatch):
         json={"repository_url": "https://github.com/example/sample-repo", "branch": "main"},
     )
     assert response.status_code == 200, response.text
+    assert response.json()["deployment"]["site_path"] == "/sites/git-site/"
     assert client.get("/sites/git-site/").text == "<h1>GitHub release</h1>"
     assert client.get("/sites/git-site/assets/app.js").text == "console.log('ok')"
 
@@ -348,6 +349,7 @@ def test_missing_site_asset_uses_custom_404_with_not_found_status(client):
         },
     )
     assert response.status_code == 200, response.text
+    assert response.json()["deployment"]["site_path"] == "/sites/docs/"
 
     missing = client.get("/sites/docs/missing.css")
     assert missing.status_code == 404
