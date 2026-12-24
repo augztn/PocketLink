@@ -212,6 +212,48 @@ mod tests {
     }
 
     #[test]
+    fn phase_swept_sines_track_high_resolution_peak_within_tolerance() {
+        // Exercise steady-state FIR behavior. Pre-roll supplies the periodic
+        // signal history so this test measures interpolation, not stream edges.
+        let frequencies = [0.05_f64, 0.10, 0.20, 0.25, 0.30, 0.40, 0.45, 0.49];
+        let minimum_ratio = 10.0_f64.powf(-0.10 / 20.0);
+        let maximum_ratio = 10.0_f64.powf(0.25 / 20.0);
+
+        for frequency in frequencies {
+            for phase_index in 0..32 {
+                let phase = std::f64::consts::TAU * phase_index as f64 / 32.0;
+                let mut detector = TruePeakDetector::new(1).unwrap();
+                for (index, slot) in detector.history[0].iter_mut().enumerate() {
+                    let sample_index = index as f64 - TAPS as f64;
+                    *slot = (std::f64::consts::TAU * frequency * sample_index + phase).sin();
+                }
+
+                let mut measured = 0.0_f64;
+                for index in 0..128 {
+                    let sample = (std::f64::consts::TAU * frequency * index as f64 + phase).sin();
+                    measured = measured.max(detector.process_frame(&[sample]).unwrap());
+                }
+
+                assert!(
+                    measured >= minimum_ratio && measured <= maximum_ratio,
+                    "frequency={frequency}, phase={phase}, measured={measured}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn startup_and_reset_use_zero_history_boundary() {
+        let mut detector = TruePeakDetector::new(1).unwrap();
+        let startup_peak = detector.process(&[0.5; 64]).unwrap();
+        assert!(startup_peak > 0.5, "startup transient should be measured");
+
+        detector.reset();
+        let reset_peak = detector.process(&[0.5; 64]).unwrap();
+        assert!((startup_peak - reset_peak).abs() < 1e-12);
+    }
+
+    #[test]
     fn constant_signal_has_bounded_filter_response() {
         let mut detector = TruePeakDetector::new(1).unwrap();
         // A steady-state DC test must not include the finite-stream startup
