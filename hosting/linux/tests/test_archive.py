@@ -207,6 +207,29 @@ def test_static_deploy_and_rollback(client):
     assert second != first
 
 
+def test_delete_application_removes_releases_and_site_files(client):
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Docs", "slug": "docs", "kind": "website", "runtime": "static"},
+    )
+    app_id = created.json()["app"]["id"]
+    deploy(client, app_id, "delete me")
+    assert (main.ROOT / "sites" / app_id).exists()
+
+    response = client.delete(f"/api/apps/{app_id}", headers=headers())
+    assert response.status_code == 200
+    assert response.json() == {"deleted": True, "app_id": app_id}
+    assert not (main.ROOT / "sites" / app_id).exists()
+    assert client.get("/api/apps", headers=headers()).json()["items"] == []
+    assert client.get("/sites/docs/").status_code == 404
+    assert client.delete(f"/api/apps/{app_id}", headers=headers()).status_code == 404
+
+
+def test_delete_application_requires_authentication(client):
+    assert client.delete("/api/apps/missing").status_code == 401
+
+
 def test_dynamic_runtime_is_not_executed(client):
     created = client.post(
         "/api/apps",
