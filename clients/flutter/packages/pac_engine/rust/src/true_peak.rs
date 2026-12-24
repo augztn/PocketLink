@@ -341,6 +341,37 @@ mod tests {
     }
 
     #[test]
+    fn limiter_controls_phase_swept_inter_sample_peaks() {
+        let sample_rate = 48_000;
+        let frequency = 0.25_f64;
+        let phase = std::f64::consts::FRAC_PI_4;
+        let input: Vec<f64> = (0..1_024)
+            .map(|index| {
+                (std::f64::consts::TAU * frequency * index as f64 + phase).sin()
+            })
+            .collect();
+        let mut reference = TruePeakDetector::new(1).unwrap();
+        let input_peak = reference.process(&input).unwrap();
+        let ceiling = 10.0_f64.powf(-1.0 / 20.0);
+        assert!(input_peak > ceiling);
+
+        let mut limiter = TruePeakLimiter::new(1, sample_rate, input.len()).unwrap();
+        let mut output = vec![0.0; input.len()];
+        let first = limiter.process(&input, &mut output, false).unwrap();
+        let final_count = limiter
+            .process(&[], &mut output[first..], true)
+            .unwrap();
+        assert_eq!(first + final_count, input.len());
+
+        let mut measured = TruePeakDetector::new(1).unwrap();
+        let output_peak = measured.process(&output).unwrap();
+        assert!(
+            output_peak <= ceiling * 1.01,
+            "limited peak {output_peak} exceeds ceiling {ceiling}"
+        );
+    }
+
+    #[test]
     fn limiter_is_chunk_boundary_invariant_and_resettable() {
         let input = [
             0.1, -0.1, 0.2, -0.2, 1.8, -1.8, 0.3, -0.3, 0.4, -0.4, 0.5, -0.5,
