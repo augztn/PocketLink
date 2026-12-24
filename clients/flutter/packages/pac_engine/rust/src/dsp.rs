@@ -433,7 +433,15 @@ impl DspProcessor {
         if samples.len() % self.channels != 0 || samples.iter().any(|sample| !sample.is_finite()) {
             return Err(DspError::InvalidFormat);
         }
-        if !self.settings.enabled {
+        if !self.settings.enabled
+            || (self.settings.preamp_db == 0.0
+                && self.settings.bass_db == 0.0
+                && self.settings.treble_db == 0.0
+                && self.settings.crossfeed_mix == 0.0
+                && self.settings.stereo_width == 1.0
+                && !self.settings.compressor_enabled
+                && self.settings.bands.iter().all(|band| band.gain_db == 0.0))
+        {
             return Ok(());
         }
 
