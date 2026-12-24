@@ -1034,7 +1034,7 @@ mod replay_gain_tests {
         assert_eq!(replay_gain_from_tags(&tags), Some(0.0));
 
         let album_only = vec![
-            ("REPLAYGAIN_ALBUM_GAIN".into(), "4 dB".into()),
+            ("REPLAYGAIN_ALBUM_GAIN".into(), "8 dB".into()),
             ("REPLAYGAIN_ALBUM_PEAK".into(), "0.5".into()),
         ];
         let expected = -20.0 * 0.5_f64.log10() - 1.0;
