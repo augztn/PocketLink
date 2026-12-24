@@ -1040,5 +1040,4 @@ mod replay_gain_tests {
         let expected = -20.0 * 0.5_f64.log10() - 1.0;
         assert!((replay_gain_from_tags(&album_only).unwrap() - expected).abs() < 1e-9);
     }
-
 }
