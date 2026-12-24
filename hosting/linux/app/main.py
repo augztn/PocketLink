@@ -7,7 +7,7 @@ from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File
 from pydantic import BaseModel, Field
 ROOT=Path(os.getenv("POCKETLINK_HOSTING_DATA","/srv/data")).resolve()
 DB=ROOT/"state"/"hosting.sqlite3"; TOKEN=os.getenv("POCKETLINK_HOSTING_TOKEN","")
-MAX_BYTES=512*1024*1024; MAX_FILES=10000
+MAX_BYTES=512*1024*1024; MAX_FILES=10000; MAX_UPLOAD_BYTES=64*1024*1024
 SLUG=re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$")
 RESERVED={"api","auth","health","login","mcp","share","static","hosting"}
 app=FastAPI(title="PocketLink Hosting Agent",version="1.0.0")
@@ -71,7 +71,7 @@ def create(body:AppDraft):
 def list_apps():
  with database() as c: return {"items":[dict(r) for r in c.execute("SELECT * FROM apps ORDER BY created DESC")]}
 def extract(upload:UploadFile,dest:Path,strip_github_root:bool=False):
- stage=dest.parent/(".stage-"+uuid.uuid4().hex); stage.mkdir(parents=True); count=total=0; seen=set(); github_root=None
+ stage=dest.parent/(".stage-"+uuid.uuid4().hex); stage.mkdir(parents=True); count=total=0; seen=set(); files_seen=set(); dirs_seen=set(); github_root=None
  try:
   with zipfile.ZipFile(upload.file) as z:
    for item in z.infolist():
@@ -87,7 +87,14 @@ def extract(upload:UploadFile,dest:Path,strip_github_root:bool=False):
     canonical=p.as_posix()
     if not p.parts: continue
     if canonical in seen: raise HTTPException(400,"Duplicate archive path")
+    parents={Path(canonical).parents}
+    if any(parent.as_posix() in files_seen for parent in Path(canonical).parents if parent.as_posix()!="."):
+     raise HTTPException(400,"Archive file conflicts with a parent directory")
+    if not item.is_dir() and canonical in dirs_seen:
+     raise HTTPException(400,"Archive file conflicts with a directory")
     seen.add(canonical)
+    if item.is_dir(): dirs_seen.add(canonical)
+    else: files_seen.add(canonical)
     if item.flag_bits & 0x1: raise HTTPException(400,"Encrypted archive entries are not supported")
     if count>MAX_FILES: raise HTTPException(413,"Archive has too many entries")
     if ((item.external_attr>>16)&0o170000)==0o120000: raise HTTPException(400,"Archive symlinks are forbidden")
@@ -117,6 +124,8 @@ def deploy(aid:str,file:UploadFile=File(...)):
  if not row: raise HTTPException(404,"Application not found")
  if row["kind"]!="website" or row["runtime"]!="static": raise HTTPException(400,"Static deploy endpoint only supports static websites")
  if not file.filename or not file.filename.lower().endswith(".zip"): raise HTTPException(400,"Upload a ZIP archive")
+ file.file.seek(0,os.SEEK_END); upload_size=file.file.tell(); file.file.seek(0)
+ if upload_size>MAX_UPLOAD_BYTES: raise HTTPException(413,"ZIP upload exceeds the 64 MiB limit")
  root=ROOT/"sites"/aid; root.mkdir(parents=True,exist_ok=True); rid=uuid.uuid4().hex
  count,size=extract(file,root/rid)
  with database() as c:
