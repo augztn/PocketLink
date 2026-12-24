@@ -1,0 +1,25 @@
+# PocketLink Linux Hosting Agent
+
+A standalone Linux control plane for authenticated static website deployment. It runs as an unprivileged container and binds to loopback only. Put a TLS reverse proxy or private VPN in front of it.
+
+## Install
+
+Requirements: Linux x86_64/ARM64 and Docker Compose v2.
+
+1. Copy .env.example to .env.
+2. Generate a long random token, for example: `openssl rand -hex 32`.
+3. Put that value in POCKETLINK_HOSTING_TOKEN and set file permissions to 600.
+4. Run `docker compose up -d --build`.
+5. Verify `curl http://127.0.0.1:8090/health`.
+
+## API
+
+All /api routes require `Authorization: Bearer TOKEN`. POST /api/apps creates an app record. POST /api/apps/{id}/deploy accepts a static-site ZIP containing root index.html. GET /api/apps lists apps. GET /api/apps/{id}/deployments lists releases. POST /api/apps/{id}/rollback with a release_id restores a retained release. Static sites are served at /sites/{slug}/. Five releases are retained.
+
+ZIP extraction rejects traversal paths and symlinks and limits expansion to 512 MiB and 10,000 entries.
+
+## Runtime status and security boundary
+
+This version deploys and serves static websites only. Telegram bot records and Node/Python runtime metadata may be created, but /start intentionally returns HTTP 501. No user-supplied code is executed. Do not represent this as Telegram bot hosting, dynamic website hosting, custom-domain management, or automatic HTTPS. Those require a separate rootless workload runner, runtime lifecycle supervision, log collection, per-workload CPU/memory/PID/network controls and a TLS reverse-proxy integration.
+
+Keep the control plane private. Do not publish port 8090 directly or expose it through a public tunnel without TLS and access controls. Back up the named Docker volume.
