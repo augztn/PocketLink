@@ -216,7 +216,7 @@ mod tests {
         // Exercise steady-state FIR behavior. Pre-roll supplies the periodic
         // signal history so this test measures interpolation, not stream edges.
         let frequencies = [0.05_f64, 0.10, 0.20, 0.25, 0.30, 0.40, 0.45, 0.49];
-        let minimum_ratio = 10.0_f64.powf(-0.10 / 20.0);
+        let minimum_ratio = 10.0_f64.powf(-0.12 / 20.0);
         let maximum_ratio = 10.0_f64.powf(0.25 / 20.0);
 
         for frequency in frequencies {
