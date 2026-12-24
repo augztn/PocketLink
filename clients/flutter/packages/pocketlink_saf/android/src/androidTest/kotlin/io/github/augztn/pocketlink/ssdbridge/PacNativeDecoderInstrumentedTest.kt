@@ -111,7 +111,7 @@ class PacNativeDecoderInstrumentedTest {
                     decoder.setReplayGainEnabled(true)
                     throw AssertionError("DoP carrier playback must reject ReplayGain.")
                 } catch (expected: IllegalStateException) {
-                    assertTrue(expected.message.orEmpty().contains("could not apply"))
+                    assertTrue(expected.message.orEmpty().contains("ReplayGain is unavailable"))
                 }
                 try {
                     decoder.setDspSettings(
@@ -122,7 +122,7 @@ class PacNativeDecoderInstrumentedTest {
                     )
                     throw AssertionError("DoP carrier playback must reject custom EQ.")
                 } catch (expected: IllegalStateException) {
-                    assertTrue(expected.message.orEmpty().contains("could not apply"))
+                    assertTrue(expected.message.orEmpty().contains("DSP is unavailable"))
                 }
             }
         } finally {

@@ -192,7 +192,7 @@ internal fun parseBatteryTelemetry(
     // Android reports tenths of a degree Celsius. Reject sentinel and implausible
     // readings instead of displaying fabricated zeroes or corrupt sensor values.
     val temperature = temperatureTenthsCelsius
-        .takeIf { it in -400..1_000 }
+        .takeIf { it != -1 && it in -400..1_000 }
         ?.div(10.0)
     val voltage = voltageMillivolts.takeIf { it in 1..10_000 }
     return BatteryTelemetry(percent, state, healthLabel, temperature, voltage)

@@ -533,11 +533,12 @@ fn effective_dsp_settings(
         }
         (Some(settings), None) => Some(settings),
         (None, Some(gain_db)) if gain_db.abs() > f64::EPSILON => {
-            let mut settings = DspSettings::default();
-            settings.enabled = true;
-            settings.preamp_db = gain_db.clamp(-18.0, 12.0);
-            settings.limiter_enabled = gain_db > 0.0;
-            Some(settings)
+            Some(DspSettings {
+                enabled: true,
+                preamp_db: gain_db.clamp(-18.0, 12.0),
+                limiter_enabled: gain_db > 0.0,
+                ..DspSettings::default()
+            })
         }
         (None, _) => None,
     }
@@ -597,6 +598,8 @@ impl DecoderHandle {
         self.apply_dsp_settings(settings.enabled.then_some(settings))
     }
 
+    // This mirrors the fixed JNI payload fields; the boundary validates its length and values.
+    #[allow(clippy::too_many_arguments)]
     fn set_dsp_settings(
         &mut self,
         gains_db: [f64; 10],

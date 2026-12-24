@@ -149,6 +149,7 @@ class AppSettings extends ChangeNotifier {
   static const _discoverAudioQualityKey = 'settings_discover_audio_quality';
   static const _audioOutputDriverKey = 'settings_audio_output_driver';
   static const _audioPlaybackRateKey = 'settings_audio_playback_rate';
+  static const _pacReplayGainEnabledKey = 'settings_pac_replay_gain_enabled';
   static const _pacDspPresetKey = 'settings_pac_dsp_preset';
   static const _pacDspEqBandsKey = 'settings_pac_dsp_eq_bands';
   static const _pacDspCustomEqEnabledKey = 'settings_pac_dsp_custom_eq_enabled';
@@ -280,6 +281,7 @@ class AppSettings extends ChangeNotifier {
   String _discoverAudioQuality = 'best_available';
   String _audioOutputDriver = 'system';
   double _audioPlaybackRate = 1.0;
+  bool _pacReplayGainEnabled = false;
   int _pacDspPreset = 0;
   List<double> _pacDspEqBands = List<double>.filled(10, 0.0);
   bool _pacDspCustomEqEnabled = false;
@@ -378,6 +380,7 @@ class AppSettings extends ChangeNotifier {
   String get discoverAudioQuality => _discoverAudioQuality;
   String get audioOutputDriver => _audioOutputDriver;
   double get audioPlaybackRate => _audioPlaybackRate;
+  bool get pacReplayGainEnabled => _pacReplayGainEnabled;
   int get pacDspPreset => _pacDspPreset;
   List<double> get pacDspEqBands => List.unmodifiable(_pacDspEqBands);
   bool get pacDspCustomEqEnabled => _pacDspCustomEqEnabled;
