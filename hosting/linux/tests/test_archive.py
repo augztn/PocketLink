@@ -1,3 +1,4 @@
+import asyncio
 import io
 import zipfile
 
@@ -19,6 +20,54 @@ def archive(entries):
         for name, value in entries:
             bundle.writestr(name, value)
     return stream.getvalue()
+
+
+
+def test_deployment_body_limit_rejects_oversized_content_length():
+    called = False
+    sent = []
+
+    async def downstream(scope, receive, send):
+        nonlocal called
+        called = True
+
+    async def receive():
+        return {"type": "http.request", "body": b"x", "more_body": False}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/api/apps/abc/deploy",
+        "headers": [(b"content-length", b"11")],
+    }
+    asyncio.run(main.DeploymentBodyLimit(downstream, 10)(scope, receive, send))
+    assert called is False
+    assert sent[0]["status"] == 413
+
+
+def test_deployment_body_limit_rejects_chunked_oversize():
+    sent = []
+
+    async def downstream(scope, receive, send):
+        await receive()
+
+    async def receive():
+        return {"type": "http.request", "body": b"x" * 11, "more_body": True}
+
+    async def send(message):
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/api/apps/abc/deploy",
+        "headers": [],
+    }
+    asyncio.run(main.DeploymentBodyLimit(downstream, 10)(scope, receive, send))
+    assert sent[0]["status"] == 413
 
 
 def test_extract(tmp_path):
