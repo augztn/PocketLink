@@ -159,7 +159,6 @@ impl TruePeakDetector {
     }
 }
 
-
 /// Stereo-linked, bounded lookahead limiter. The detector and delay queues
 /// are allocated at construction; processing does not allocate.
 pub struct TruePeakLimiter {
