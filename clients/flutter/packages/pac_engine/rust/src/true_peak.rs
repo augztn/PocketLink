@@ -1,9 +1,10 @@
-//! Bounded ITU-R BS.1770-5 Annex 2 true-peak detector primitives.
+//! ITU-R BS.1770-5 Annex 2 true-peak detection and bounded lookahead limiting.
 //!
-//! This module measures inter-sample peaks using the recommendation's
-//! 4-phase, 48th-order interpolation filter. It deliberately does not apply
-//! gain: a lookahead limiter must own buffering, EOF draining and channel
-//! linking at the PCM pipeline boundary.
+//! The detector measures inter-sample peaks with the recommendation's 4-phase,
+//! 48th-order interpolation filter. The limiter applies stereo-linked gain with
+//! preallocated lookahead and explicit final-empty-input draining.
+
+use std::collections::VecDeque;
 
 const PHASES: usize = 4;
 const TAPS: usize = 12;
@@ -72,6 +73,8 @@ const COEFFICIENTS: [[f64; PHASES]; TAPS] = [
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TruePeakError {
     InvalidChannelCount,
+    InvalidSampleRate,
+    InvalidCapacity,
     InvalidFrameAlignment,
     NonFiniteSample,
 }
@@ -82,6 +85,8 @@ impl std::fmt::Display for TruePeakError {
             Self::InvalidChannelCount => {
                 write!(f, "true-peak detector channel count must be in 1..=8")
             }
+            Self::InvalidSampleRate => write!(f, "true-peak sample rate must be in 8,000..=384,000 Hz"),
+            Self::InvalidCapacity => write!(f, "true-peak limiter input capacity must be nonzero"),
             Self::InvalidFrameAlignment => write!(f, "true-peak input is not frame-aligned"),
             Self::NonFiniteSample => write!(f, "true-peak input contains a non-finite sample"),
         }
@@ -155,8 +160,6 @@ impl TruePeakDetector {
 }
 
 
-use std::collections::VecDeque;
-
 /// Stereo-linked, bounded lookahead limiter. The detector and delay queues
 /// are allocated at construction; processing does not allocate.
 pub struct TruePeakLimiter {
@@ -178,8 +181,11 @@ impl TruePeakLimiter {
         sample_rate_hz: u32,
         max_input_frames: usize,
     ) -> Result<Self, TruePeakError> {
-        if !(8_000..=384_000).contains(&sample_rate_hz) || max_input_frames == 0 {
-            return Err(TruePeakError::InvalidChannelCount);
+        if !(8_000..=384_000).contains(&sample_rate_hz) {
+            return Err(TruePeakError::InvalidSampleRate);
+        }
+        if max_input_frames == 0 {
+            return Err(TruePeakError::InvalidCapacity);
         }
         let lookahead_frames = (sample_rate_hz as usize * 5).div_ceil(1_000).max(1);
         let capacity_frames = lookahead_frames
@@ -240,8 +246,9 @@ impl TruePeakLimiter {
         self.output_frame = self.output_frame.wrapping_add(1);
     }
 
-    /// Processes frames and returns the number of frames emitted. Non-final
-    /// calls retain the configured lookahead; a final call drains every frame.
+    /// Processes frames and returns the number emitted. A final non-empty call
+    /// marks upstream EOF but retains the lookahead; a subsequent final empty
+    /// call drains pending frames, possibly across multiple bounded calls.
     pub fn process(
         &mut self,
         input: &[f64],
@@ -340,7 +347,11 @@ mod tests {
         ];
         let mut whole = TruePeakLimiter::new(2, 8_000, 16).unwrap();
         let mut whole_output = [0.0; 12];
-        let whole_count = whole.process(&input, &mut whole_output, true).unwrap();
+        let buffered = whole.process(&input, &mut whole_output, true).unwrap();
+        let whole_count = buffered
+            + whole
+                .process(&[], &mut whole_output[buffered * 2..], true)
+                .unwrap();
 
         let mut chunked = TruePeakLimiter::new(2, 8_000, 16).unwrap();
         let mut chunked_output = [0.0; 12];
@@ -348,7 +359,10 @@ mod tests {
         let second = chunked
             .process(&input[4..], &mut chunked_output[first * 2..], true)
             .unwrap();
-        assert_eq!(whole_count, first + second);
+        let third = chunked
+            .process(&[], &mut chunked_output[(first + second) * 2..], true)
+            .unwrap();
+        assert_eq!(whole_count, first + second + third);
         for index in 0..whole_count * 2 {
             assert!((whole_output[index] - chunked_output[index]).abs() < 1e-12);
         }
@@ -358,6 +372,10 @@ mod tests {
         let mut reset_output = [0.0; 4];
         assert_eq!(
             chunked.process(&[0.1, -0.1], &mut reset_output, true).unwrap(),
+            0
+        );
+        assert_eq!(
+            chunked.process(&[], &mut reset_output, true).unwrap(),
             1
         );
     }
