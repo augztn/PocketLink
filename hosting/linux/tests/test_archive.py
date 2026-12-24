@@ -90,6 +90,18 @@ def test_api_requires_bearer_token(client):
     assert client.get("/api/apps").status_code == 401
 
 
+def test_capability_manifest_is_authenticated_and_does_not_overclaim(client):
+    assert client.get("/api/capabilities").status_code == 401
+    response = client.get("/api/capabilities", headers=headers())
+    assert response.status_code == 200
+    data = response.json()
+    assert data["static_websites"] is True
+    assert data["public_github_deployment"] is True
+    assert data["node_runtime"] is False
+    assert data["python_runtime"] is False
+    assert data["telegram_bots"] is False
+
+
 def test_static_deploy_and_rollback(client):
     created = client.post(
         "/api/apps",
