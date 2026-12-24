@@ -139,7 +139,9 @@ def deploy(aid:str,file:UploadFile=File(...)):
 class GitHubRedirectHandler(urllib.request.HTTPRedirectHandler):
  def redirect_request(self,request,fp,code,message,headers,new_url):
   target=urlparse(new_url)
-  if target.scheme!="https" or target.hostname not in {"github.com","codeload.github.com"}:
+  try: port=target.port
+  except ValueError: raise HTTPException(400,"GitHub archive redirected to an invalid URL")
+  if target.scheme!="https" or target.hostname not in {"github.com","codeload.github.com"} or port not in (None,443) or target.username or target.password:
    raise HTTPException(400,"GitHub archive redirected to an unsupported host")
   return super().redirect_request(request,fp,code,message,headers,new_url)
 
