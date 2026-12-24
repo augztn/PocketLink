@@ -57,20 +57,27 @@ def extract(upload:UploadFile,dest:Path):
  try:
   with zipfile.ZipFile(upload.file) as z:
    for item in z.infolist():
-    count+=1; name=item.filename.replace("\\","/"); p=Path(name)
-    if name in seen: raise HTTPException(400,"Duplicate archive path")
-    seen.add(name)
+    count+=1; name=item.filename.replace("\\","/"); p=Path(name); canonical=str(p)
+    if not p.parts or canonical in seen: raise HTTPException(400,"Duplicate or empty archive path")
+    seen.add(canonical)
     if item.flag_bits & 0x1: raise HTTPException(400,"Encrypted archive entries are not supported")
     if count>MAX_FILES: raise HTTPException(413,"Archive has too many entries")
     if p.is_absolute() or any(x in ("..","") for x in p.parts) or "\\" in item.filename: raise HTTPException(400,"Unsafe archive path")
     if ((item.external_attr>>16)&0o170000)==0o120000: raise HTTPException(400,"Archive symlinks are forbidden")
-    total+=max(item.file_size,0)
-    if total>MAX_BYTES: raise HTTPException(413,"Archive expands beyond size limit")
+    if item.file_size<0 or total+item.file_size>MAX_BYTES: raise HTTPException(413,"Archive expands beyond size limit")
     target=(stage/name).resolve()
     if stage.resolve() not in target.parents and target!=stage.resolve(): raise HTTPException(400,"Archive path escapes deployment root")
     if item.is_dir(): target.mkdir(parents=True,exist_ok=True); continue
     target.parent.mkdir(parents=True,exist_ok=True)
-    with z.open(item) as src,target.open("wb") as out: shutil.copyfileobj(src,out,1024*1024)
+    written=0
+    with z.open(item) as src,target.open("wb") as out:
+     while True:
+      chunk=src.read(1024*1024)
+      if not chunk: break
+      written+=len(chunk); total+=len(chunk)
+      if total>MAX_BYTES: raise HTTPException(413,"Archive expands beyond size limit")
+      out.write(chunk)
+    if written!=item.file_size: raise HTTPException(400,"Archive entry size mismatch")
   if not (stage/"index.html").is_file(): raise HTTPException(400,"Static site ZIP requires root index.html")
   if dest.exists(): shutil.rmtree(dest)
   os.replace(stage,dest); return count,total
