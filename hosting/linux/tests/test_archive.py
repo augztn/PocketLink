@@ -164,3 +164,24 @@ def test_github_deployment_rejects_non_github_source(client, monkeypatch):
         json={"repository_url": "https://attacker.example/example/site", "branch": "main"},
     )
     assert response.status_code == 400
+
+
+def test_github_deployment_rejects_traversal_in_archive_root(client, monkeypatch):
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Git Site", "slug": "git-site", "kind": "website", "runtime": "static"},
+    )
+    app_id = created.json()["app"]["id"]
+    monkeypatch.setattr(
+        main,
+        "fetch_github_archive",
+        lambda *args: archive([("../escape/index.html", "bad")]),
+    )
+    response = client.post(
+        f"/api/apps/{app_id}/deploy/github",
+        headers=headers(),
+        json={"repository_url": "https://github.com/example/site", "branch": "main"},
+    )
+    assert response.status_code == 400
+    assert not list((main.ROOT / "sites" / app_id).glob("*/index.html"))
