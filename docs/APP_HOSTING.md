@@ -482,3 +482,21 @@ The Android host now supports deployment from a **public GitHub repository** for
 - UI: static Git applications expose a GitHub deployment action and share deployment history/rollback with ZIP deployments.
 
 The feature does not yet provide Git polling/webhooks, private-repository authentication, source credentials, build pipelines, or application runtime execution.
+
+
+## Linux hosting agent progress (separate backend)
+
+A standalone Linux static-hosting control plane now exists under `hosting/linux/`. It is deliberately separate from the Android-native host and is not yet connected to the Flutter dashboard.
+
+Implemented and CI-validated on `testing-ground`:
+
+- Docker Compose deployment of an unprivileged FastAPI service, with a read-only container filesystem, dropped Linux capabilities, no-new-privileges, PID limit, loopback-only API binding, and a persistent named data volume.
+- Bearer-token-protected app registry, capability manifest, ZIP static deployment, public GitHub branch deployment, deployment history, rollback, and static asset serving.
+- Public GitHub archive acquisition restricted to HTTPS GitHub/codeload redirects, with a 64 MiB download limit.
+- ZIP uploads limited to 64 MiB; extraction streamed with a 512 MiB expanded-size limit and 10,000-entry limit. Traversal, symlinks, encrypted entries, duplicate paths, file/directory conflicts and malformed archives are rejected.
+- Static responses add `nosniff`, referrer-policy and permissions-policy headers.
+- Focused pytest coverage, Python compilation and Docker image build run in the dedicated Linux Hosting Agent workflow.
+
+The Linux agent's capability manifest currently reports Node.js, Python, Telegram bots, custom domains and automatic HTTPS as unavailable. It does not execute uploaded code. The Flutter dashboard currently speaks to the Android host API; it does not yet manage this standalone Linux agent.
+
+Remaining Linux work includes a separately isolated rootless workload runner, Node/Python build and process lifecycle, Telegram long-polling and secret injection, bounded logs/restarts, reverse-proxy/domain/HTTPS integration, authenticated client transport and production deployment/restore validation. Do not treat the Linux static agent as completion of the full hosting target.
