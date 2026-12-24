@@ -182,7 +182,7 @@ def deploy(aid:str,file:UploadFile=File(...)):
   c.execute("UPDATE apps SET state='active',release=? WHERE id=?",(rid,aid))
   old=c.execute("SELECT id FROM releases WHERE app_id=? ORDER BY created DESC LIMIT -1 OFFSET 5",(aid,)).fetchall()
   for r in old: shutil.rmtree(root/r["id"],ignore_errors=True); c.execute("DELETE FROM releases WHERE id=?",(r["id"],))
- return {"deployment":{"id":rid,"app_id":aid,"site_path":f"/sites/{row["slug"]}/","file_count":count,"expanded_bytes":size,"active":True}}
+ return {"deployment":{"id":rid,"app_id":aid,"site_path":"/sites/"+row["slug"]+"/","file_count":count,"expanded_bytes":size,"active":True}}
 class GitHubRedirectHandler(urllib.request.HTTPRedirectHandler):
  def redirect_request(self,request,fp,code,message,headers,new_url):
   target=urlparse(new_url)
@@ -241,7 +241,7 @@ def deploy_github(aid:str,body:GitHubDeploy):
   for release in old:
    shutil.rmtree(root/release["id"],ignore_errors=True)
    c.execute("DELETE FROM releases WHERE id=?",(release["id"],))
- return {"deployment":{"id":rid,"app_id":aid,"file_count":count,"expanded_bytes":size,"active":True}}
+ return {"deployment":{"id":rid,"app_id":aid,"site_path":"/sites/"+row["slug"]+"/","file_count":count,"expanded_bytes":size,"active":True}}
 
 @app.get("/api/apps/{aid}/deployments",dependencies=[Depends(auth)])
 def history(aid:str):
