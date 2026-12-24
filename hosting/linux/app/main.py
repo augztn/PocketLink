@@ -87,7 +87,8 @@ def extract(upload:UploadFile,dest:Path,strip_github_root:bool=False):
     canonical=p.as_posix()
     if not p.parts: continue
     if canonical in seen: raise HTTPException(400,"Duplicate archive path")
-    parents={Path(canonical).parents}
+    for parent in Path(canonical).parents:
+     if parent.as_posix()!=".": dirs_seen.add(parent.as_posix())
     if any(parent.as_posix() in files_seen for parent in Path(canonical).parents if parent.as_posix()!="."):
      raise HTTPException(400,"Archive file conflicts with a parent directory")
     if not item.is_dir() and canonical in dirs_seen:
