@@ -609,6 +609,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                   _api.sftpStatus(config),
                   _api.sftpUsers(config),
                 ]);
+                if (!dialogContext.mounted) return;
                 updateDialog(() {
                   status = values[0] as Map<String, dynamic>;
                   users = values[1] as List<Map<String, dynamic>>;
@@ -786,6 +787,11 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                       'sftp://${(status['host'] as String? ?? '').isEmpty ? "your-host-or-tailscale-ip" : status['host']}:${status['port'] ?? 8022}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
+                    if (status['error'] is String && (status['error'] as String).isNotEmpty)
+                      Text(
+                        status['error'] as String,
+                        style: TextStyle(color: Theme.of(context).colorScheme.error),
+                      ),
                     if (status['host_key_fingerprint'] is String)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
