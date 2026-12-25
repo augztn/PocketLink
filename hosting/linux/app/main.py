@@ -430,7 +430,7 @@ def workload_row(aid:str):
 def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
  if not row: raise HTTPException(404,"Application not found")
- if row["runtime"] not in {"node","python","go","php"}: raise HTTPException(400,"Source deployment requires Node.js, Python, Go, PHP, Bun or Deno.")
+ if row["runtime"] not in {"node","python","go","php","bun","deno"}: raise HTTPException(400,"Source deployment requires Node.js, Python, Go, PHP, Bun or Deno.")
  if not file.filename or not file.filename.lower().endswith(".zip"): raise HTTPException(400,"Upload a ZIP source archive.")
  file.file.seek(0,os.SEEK_END); size=file.file.tell(); file.file.seek(0)
  if size>MAX_UPLOAD_BYTES: raise HTTPException(413,"Source ZIP exceeds the 64 MiB limit.")
@@ -497,7 +497,7 @@ def status(aid:str):
 def deploy_source_github(aid:str,body:GitHubDeploy):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
  if not row: raise HTTPException(404,"Application not found")
- if row["runtime"] not in {"node","python","go","php"}: raise HTTPException(400,"Source deployment requires Node.js, Python, Go or PHP.")
+ if row["runtime"] not in {"node","python","go","php","bun","deno"}: raise HTTPException(400,"Source deployment requires Node.js, Python, Go or PHP.")
  payload=fetch_github_archive(body.repository_url,body.branch)
  upload=UploadFile(filename="source.zip",file=io.BytesIO(payload))
  return deploy_source(aid,upload,True)
