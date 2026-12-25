@@ -135,9 +135,12 @@ def test_deno_start_uses_image_entrypoint_and_cached_permissions(tmp_path, monke
     monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or ("127.0.0.1:43210" if args[0] == "port" else "container"))
     monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
     monkeypatch.setattr(runner, "available", lambda: True)
+    ready = []
+    monkeypatch.setattr(runner, "_wait_for_http", lambda port: ready.append(port))
     runner.start("a" * 32, "deno", "website", source, {})
     command = next(args for args in calls if args[0] == "run")
     assert command[-6:] == ["run", "--cached-only", "--allow-net", "--allow-env", "--allow-read=/workspace", "main.ts"]
+    assert ready == [43210]
 
 
 def test_node_pipeline_manifest_runs_allowlisted_steps_in_order(tmp_path, monkeypatch):
@@ -197,3 +200,26 @@ def test_go_pipeline_can_run_tests_before_compilation(tmp_path, monkeypatch):
     runner.build("a" * 32, "go", "website", source)
     command = str(calls[-1])
     assert command.index("go test ./...") < command.index("CGO_ENABLED=0 go build")
+
+
+def test_http_health_check_accepts_application_404(tmp_path, monkeypatch):
+    import urllib.error
+    import app.runner as runner_module
+
+    runner = WorkloadRunner(tmp_path)
+    def not_found(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
+    monkeypatch.setattr(runner_module.urllib.request, "urlopen", not_found)
+    runner._wait_for_http(12345, timeout=0.1)
+
+
+def test_http_health_check_retries_server_errors_until_timeout(tmp_path, monkeypatch):
+    import urllib.error
+    import app.runner as runner_module
+
+    runner = WorkloadRunner(tmp_path)
+    def unavailable(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 503, "Unavailable", {}, None)
+    monkeypatch.setattr(runner_module.urllib.request, "urlopen", unavailable)
+    with pytest.raises(RunnerError, match="HTTP 503"):
+        runner._wait_for_http(12345, timeout=0.01)

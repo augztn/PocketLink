@@ -35,7 +35,7 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 | Bun and Deno | HomeDroid | Implemented in Linux agent; host validation pending | Validate pinned images, dependency cache, build/start and bot examples on a real host |
 | GitHub push webhook | HomeDroid | Implemented for configured public repositories; SQLite-backed single-process worker | Dedicated Caddy webhook-only hostname and single-worker deployment requirement |
 | Configurable build pipelines | HomeDroid | Versioned `.pocketlink/pipeline.json` with runtime-specific allow-listed install/test/build/compile/cache operations; arbitrary shell rejected | Add cancellation and persistent build logs; host-test each pipeline |
-| Release history and rollback | HomeDroid-style hosting | Static and dynamic history/rollback APIs; last 10 dynamic source snapshots retained and prior active release restored when new startup fails | Add persistent build logs, health-gated promotion and host recovery tests |
+| Release history and rollback | HomeDroid-style hosting | Static and dynamic history/rollback APIs; last 10 dynamic source snapshots retained and prior active release restored when new startup fails | Add persistent build logs and host recovery tests; HTTP readiness checks now gate dynamic promotion |
 | Domain routing and HTTPS | HomeDroid | Caddy integration exists but live DNS/ACME validation is outstanding | Add domain ownership verification, safe reload and certificate failure reporting |
 | Flutter dashboard to Linux agent | PocketLink integration requirement | Integrated: secure endpoint/token pairing, capability-aware app creation, ZIP deployments, lifecycle/log controls and GitHub webhook setup | Validate remote access through private HTTPS ingress and test on a real Linux host |
 | SSH/SFTP | HomeDroid | Missing | Implement restricted per-app SFTP only after enforceable identity/filesystem isolation and audit controls |
@@ -71,7 +71,7 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 2. Node/Bun dependency install, optional tests/build and production pruning; Go test/compile; Python dependency install/bytecode validation; Deno dependency cache/tests; and PHP entrypoint validation are implemented as named operations.
 3. Bound duration, memory, CPU, PIDs, output size and artifact size; support cancellation and cleanup.
 4. Pipeline configuration is versioned and validated; persistent build logs, source commit, runtime image digest and detailed build status remain outstanding.
-5. Promote only after the replacement process starts successfully. The previous dynamic release remains active until startup succeeds and is restarted if replacement startup fails; application health checks are still outstanding.
+5. Promote only after the replacement process starts successfully. The previous dynamic release remains active until startup succeeds and is restarted if replacement startup fails; HTTP readiness checks are implemented for website workloads; deeper custom health probes and host recovery tests remain outstanding.
 6. Roll back by selecting a previously verified release, not by rebuilding untrusted source.
 
 **Acceptance:** failed builds do not replace the active release; cancellation removes temporary containers/files; logs are bounded and redact configured secrets; release metadata survives agent restart.

@@ -1,5 +1,7 @@
 from __future__ import annotations
-import json, os, re, shutil, subprocess, uuid
+import json, os, re, shutil, subprocess, time, uuid
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 class RunnerError(RuntimeError):
@@ -237,7 +239,36 @@ class WorkloadRunner:
                 self._call(["rm", "-f", name], check=False)
                 raise RunnerError("Podman did not publish the website port on loopback.")
             port = int(match.group(1))
+            try:
+                self._wait_for_http(port)
+            except RunnerError:
+                self._call(["rm", "-f", name], check=False)
+                raise
         return {"container": name, "port": port}
+
+    def _wait_for_http(self, port: int, timeout: float = 20.0) -> None:
+        deadline = time.monotonic() + timeout
+        last_error = "no response"
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/",
+            headers={"User-Agent": "PocketLink-Hosting-Health/1"},
+        )
+        while time.monotonic() < deadline:
+            try:
+                with urllib.request.urlopen(request, timeout=1.0) as response:
+                    if response.status < 500:
+                        return
+                    last_error = "HTTP " + str(response.status)
+            except urllib.error.HTTPError as error:
+                if error.code < 500:
+                    return
+                last_error = "HTTP " + str(error.code)
+            except (urllib.error.URLError, TimeoutError, OSError) as error:
+                last_error = str(error)
+            time.sleep(0.25)
+        raise RunnerError(
+            f"Website did not become ready on 127.0.0.1:{port} within {timeout:g}s: {last_error}"
+        )
 
     def stop(self, app_id: str) -> None:
         self._call(["stop", "--time", "10", "pocketlink-" + app_id], timeout=30, check=False)
@@ -246,7 +277,16 @@ class WorkloadRunner:
         self._call(["rm", "-f", "pocketlink-" + app_id], timeout=30, check=False)
 
     def restart(self, app_id: str) -> None:
-        self._call(["restart", "--time", "10", "pocketlink-" + app_id], timeout=30)
+        name = "pocketlink-" + app_id
+        self._call(["restart", "--time", "10", name], timeout=30)
+        mapping = self._call(["port", name, "8080/tcp"], check=False)
+        match = re.search(r"127\.0\.0\.1:(\d+)", mapping)
+        if match:
+            try:
+                self._wait_for_http(int(match.group(1)))
+            except RunnerError:
+                self.stop(app_id)
+                raise
 
     def status(self, app_id: str) -> dict:
         raw = self._call(["inspect", "--format", "json", "pocketlink-" + app_id], check=False)
