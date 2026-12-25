@@ -500,3 +500,10 @@ Implemented and CI-validated on `testing-ground`:
 The Linux agent's capability manifest currently reports Node.js, Python, Telegram bots, custom domains and automatic HTTPS as unavailable. It does not execute uploaded code. The Flutter dashboard currently speaks to the Android host API; it does not yet manage this standalone Linux agent.
 
 Remaining Linux work includes a separately isolated rootless workload runner, Node/Python build and process lifecycle, Telegram long-polling and secret injection, bounded logs/restarts, reverse-proxy/domain/HTTPS integration, authenticated client transport and production deployment/restore validation. Do not treat the Linux static agent as completion of the full hosting target.
+
+
+### Linux agent write-only secret storage
+
+The standalone Linux hosting agent now supports authenticated per-application secret storage. POST /api/apps/{id}/secrets creates or replaces an environment secret, GET /api/apps/{id}/secrets returns names only, and DELETE /api/apps/{id}/secrets/{name} removes a secret. Values are encrypted with Fernet using the externally configured POCKETLINK_HOSTING_SECRET_KEY; ciphertext is stored in the agent's SQLite database. The encryption key is never stored in that database or returned by an API. Secret names follow the environment-variable naming convention, and limits are 128 entries, 16 KiB per value and 256 KiB aggregate plaintext per application. App deletion removes associated secret rows. The capability manifest exposes write_only_secrets only when a valid encryption key is configured.
+
+This is a credential-storage primitive, not runtime secret injection. The agent does not currently launch a bot or web process, and the token cannot be consumed by a workload until a separately isolated runner with a narrow secret-delivery interface is installed. Back up the encryption key separately from the data volume; loss of the key makes existing secrets unrecoverable. Rotate the key only with a deliberate decrypt-and-reencrypt migration.

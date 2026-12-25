@@ -521,3 +521,149 @@ def test_deployment_commit_rejects_application_deleted_before_recording(client):
     assert error.value.status_code == 404
     assert not (site_root / release_id).exists()
     assert client.get(f"/api/apps/{app_id}/deployments", headers=headers()).status_code == 404
+
+
+def test_secret_store_is_write_only_and_encrypted(client, monkeypatch):
+    from cryptography.fernet import Fernet
+
+    key = Fernet.generate_key().decode("ascii")
+    monkeypatch.setattr(main, "SECRET_KEY", key)
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Bot", "slug": "bot-secrets", "kind": "telegram_bot", "runtime": "python"},
+    )
+    assert created.status_code == 200, created.text
+    app_id = created.json()["app"]["id"]
+
+    stored = client.post(
+        f"/api/apps/{app_id}/secrets",
+        headers=headers(),
+        json={"name": "TELEGRAM_BOT_TOKEN", "value": "123456:private-token"},
+    )
+    assert stored.status_code == 200, stored.text
+    assert stored.json() == {"stored": True, "name": "TELEGRAM_BOT_TOKEN"}
+
+    listed = client.get(f"/api/apps/{app_id}/secrets", headers=headers())
+    assert listed.status_code == 200
+    assert listed.json() == {"items": [{"name": "TELEGRAM_BOT_TOKEN"}]}
+    assert "123456:private-token" not in listed.text
+
+    with main.database() as connection:
+        row = connection.execute(
+            "SELECT ciphertext FROM app_secrets WHERE app_id=? AND name=?",
+            (app_id, "TELEGRAM_BOT_TOKEN"),
+        ).fetchone()
+    assert row["ciphertext"] != "123456:private-token"
+    assert Fernet(key.encode("ascii")).decrypt(row["ciphertext"].encode("ascii")) == b"123456:private-token"
+
+    deleted = client.delete(
+        f"/api/apps/{app_id}/secrets/TELEGRAM_BOT_TOKEN",
+        headers=headers(),
+    )
+    assert deleted.status_code == 200
+    assert client.get(f"/api/apps/{app_id}/secrets", headers=headers()).json() == {"items": []}
+
+
+def test_secret_store_fails_closed_without_encryption_key(client, monkeypatch):
+    monkeypatch.setattr(main, "SECRET_KEY", "")
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Bot", "slug": "bot-no-key", "kind": "telegram_bot", "runtime": "python"},
+    )
+    app_id = created.json()["app"]["id"]
+    response = client.post(
+        f"/api/apps/{app_id}/secrets",
+        headers=headers(),
+        json={"name": "TELEGRAM_BOT_TOKEN", "value": "private-token"},
+    )
+    assert response.status_code == 503
+    assert client.get("/api/capabilities", headers=headers()).json()["write_only_secrets"] is False
+
+
+def test_secret_store_rejects_invalid_key_and_invalid_names(client, monkeypatch):
+    monkeypatch.setattr(main, "SECRET_KEY", "not-a-fernet-key")
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Bot", "slug": "bot-invalid-key", "kind": "telegram_bot", "runtime": "python"},
+    )
+    app_id = created.json()["app"]["id"]
+    invalid_key = client.post(
+        f"/api/apps/{app_id}/secrets",
+        headers=headers(),
+        json={"name": "TOKEN", "value": "private-token"},
+    )
+    assert invalid_key.status_code == 503
+
+    from cryptography.fernet import Fernet
+    monkeypatch.setattr(main, "SECRET_KEY", Fernet.generate_key().decode("ascii"))
+    for name in ("lowercase", "1TOKEN", "TOKEN-WITH-DASH"):
+        response = client.post(
+            f"/api/apps/{app_id}/secrets",
+            headers=headers(),
+            json={"name": name, "value": "private-token"},
+        )
+        assert response.status_code == 422
+
+
+def test_secret_store_enforces_per_value_and_aggregate_limits(client, monkeypatch):
+    from cryptography.fernet import Fernet
+    monkeypatch.setattr(main, "SECRET_KEY", Fernet.generate_key().decode("ascii"))
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Bot", "slug": "bot-secret-limits", "kind": "telegram_bot", "runtime": "python"},
+    )
+    app_id = created.json()["app"]["id"]
+    oversized_value = client.post(
+        f"/api/apps/{app_id}/secrets",
+        headers=headers(),
+        json={"name": "LARGE", "value": "x" * (main.MAX_SECRET_VALUE_BYTES + 1)},
+    )
+    assert oversized_value.status_code == 422
+
+    monkeypatch.setattr(main, "MAX_SECRET_TOTAL_BYTES", 8)
+    response = client.post(
+        f"/api/apps/{app_id}/secrets",
+        headers=headers(),
+        json={"name": "TOKEN", "value": "123456789"},
+    )
+    assert response.status_code == 413
+
+
+def test_deleting_application_also_deletes_secrets(client, monkeypatch):
+    from cryptography.fernet import Fernet
+    monkeypatch.setattr(main, "SECRET_KEY", Fernet.generate_key().decode("ascii"))
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Bot", "slug": "bot-secret-delete", "kind": "telegram_bot", "runtime": "python"},
+    )
+    app_id = created.json()["app"]["id"]
+    assert client.post(
+        f"/api/apps/{app_id}/secrets",
+        headers=headers(),
+        json={"name": "TOKEN", "value": "private-token"},
+    ).status_code == 200
+    assert client.delete(f"/api/apps/{app_id}", headers=headers()).status_code == 200
+    with main.database() as connection:
+        assert connection.execute(
+            "SELECT 1 FROM app_secrets WHERE app_id=?", (app_id,)
+        ).fetchone() is None
+
+
+def test_secret_routes_require_authentication(client):
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Bot", "slug": "bot-secret-auth", "kind": "telegram_bot", "runtime": "python"},
+    )
+    app_id = created.json()["app"]["id"]
+    assert client.get(f"/api/apps/{app_id}/secrets").status_code == 401
+    assert client.post(
+        f"/api/apps/{app_id}/secrets",
+        json={"name": "TOKEN", "value": "private-token"},
+    ).status_code == 401
+    assert client.delete(f"/api/apps/{app_id}/secrets/TOKEN").status_code == 401

@@ -5,6 +5,7 @@ services:
     environment:
       POCKETLINK_HOSTING_TOKEN: ${POCKETLINK_HOSTING_TOKEN:?Set API token}
       POCKETLINK_HOSTING_DATA: /srv/data
+      POCKETLINK_HOSTING_SECRET_KEY: ${POCKETLINK_HOSTING_SECRET_KEY:?Set encryption key}
     volumes:
       - hosting-data:/srv/data
     ports:

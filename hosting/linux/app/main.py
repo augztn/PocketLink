@@ -5,8 +5,11 @@ from pathlib import Path
 from contextlib import contextmanager
 from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File
 from pydantic import BaseModel, Field
+from cryptography.fernet import Fernet, InvalidToken
 ROOT=Path(os.getenv("POCKETLINK_HOSTING_DATA","/srv/data")).resolve()
 DB=ROOT/"state"/"hosting.sqlite3"; TOKEN=os.getenv("POCKETLINK_HOSTING_TOKEN","")
+SECRET_KEY=os.getenv("POCKETLINK_HOSTING_SECRET_KEY","")
+MAX_SECRET_COUNT=128; MAX_SECRET_VALUE_BYTES=16*1024; MAX_SECRET_TOTAL_BYTES=256*1024
 MAX_BYTES=512*1024*1024; MAX_FILES=10000; MAX_UPLOAD_BYTES=64*1024*1024
 SLUG=re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$")
 RESERVED={"api","auth","health","login","mcp","share","static","hosting"}
@@ -53,6 +56,7 @@ def database():
   c.execute("PRAGMA foreign_keys=ON")
   c.execute("CREATE TABLE IF NOT EXISTS apps(id TEXT PRIMARY KEY,name TEXT NOT NULL,slug TEXT UNIQUE NOT NULL,kind TEXT NOT NULL,runtime TEXT NOT NULL,state TEXT NOT NULL,created INTEGER NOT NULL,release TEXT)")
   c.execute("CREATE TABLE IF NOT EXISTS releases(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,created INTEGER NOT NULL,files INTEGER NOT NULL,bytes INTEGER NOT NULL,active INTEGER NOT NULL)")
+  c.execute("CREATE TABLE IF NOT EXISTS app_secrets(app_id TEXT NOT NULL,name TEXT NOT NULL,ciphertext TEXT NOT NULL,updated INTEGER NOT NULL,PRIMARY KEY(app_id,name))")
   c.commit()
   yield c
   c.commit()
@@ -80,6 +84,24 @@ class GitHubDeploy(BaseModel):
  branch:str=Field(default="main",min_length=1,max_length=128)
 class RollbackRequest(BaseModel):
  release_id:str=Field(min_length=32,max_length=32,pattern=r"^[a-f0-9]{32}$")
+class SecretBody(BaseModel):
+ name:str=Field(min_length=1,max_length=128,pattern=r"^[A-Z_][A-Z0-9_]*$")
+ value:str=Field(min_length=1,max_length=MAX_SECRET_VALUE_BYTES)
+
+def secret_cipher()->Fernet:
+ if not SECRET_KEY:
+  raise HTTPException(503,"Write-only secret storage is not configured; set POCKETLINK_HOSTING_SECRET_KEY")
+ try:
+  return Fernet(SECRET_KEY.encode("ascii"))
+ except (ValueError,UnicodeEncodeError):
+  raise HTTPException(503,"POCKETLINK_HOSTING_SECRET_KEY is invalid; generate it with Fernet.generate_key()")
+
+def secret_store_ready()->bool:
+ try:
+  secret_cipher()
+  return True
+ except HTTPException:
+  return False
 @app.get("/health")
 def health(): return {"status":"ok","service":"pocketlink-hosting-agent"}
 @app.get("/api/capabilities",dependencies=[Depends(auth)])
@@ -89,6 +111,7 @@ def capabilities():
   "static_websites":True,
   "zip_deployment":True,
   "public_github_deployment":True,
+  "write_only_secrets":secret_store_ready(),
   "node_runtime":False,
   "python_runtime":False,
   "telegram_bots":False,
@@ -114,6 +137,52 @@ def create(body:AppDraft):
   shutil.rmtree(app_dir,ignore_errors=True)
   raise
  return {"app":{"id":aid,"name":body.name,"slug":body.slug,"kind":body.kind,"runtime":body.runtime,"state":"draft"}}
+@app.get("/api/apps/{aid}/secrets",dependencies=[Depends(auth)])
+def list_secrets(aid:str):
+ with database() as c:
+  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
+   raise HTTPException(404,"Application not found")
+  rows=c.execute("SELECT name FROM app_secrets WHERE app_id=? ORDER BY name",(aid,)).fetchall()
+ return {"items":[{"name":row["name"]} for row in rows]}
+
+@app.post("/api/apps/{aid}/secrets",dependencies=[Depends(auth)])
+def put_secret(aid:str,body:SecretBody):
+ cipher=secret_cipher()
+ plaintext=body.value.encode("utf-8")
+ if len(plaintext)>MAX_SECRET_VALUE_BYTES:
+  raise HTTPException(413,"Secret value exceeds the 16 KiB limit")
+ encrypted=cipher.encrypt(plaintext).decode("ascii")
+ with database() as c:
+  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
+   raise HTTPException(404,"Application not found")
+  rows=c.execute("SELECT name,ciphertext FROM app_secrets WHERE app_id=?",(aid,)).fetchall()
+  current={row["name"]:row["ciphertext"] for row in rows}
+  if body.name not in current and len(current)>=MAX_SECRET_COUNT:
+   raise HTTPException(413,"An application can store at most 128 secrets")
+  total=0
+  try:
+   for name,value in current.items():
+    if name!=body.name:
+     total+=len(cipher.decrypt(value.encode("ascii")))
+  except (InvalidToken,ValueError,UnicodeEncodeError) as error:
+   raise HTTPException(503,"Stored secret could not be decrypted; check the configured encryption key") from error
+  if total+len(plaintext)>MAX_SECRET_TOTAL_BYTES:
+   raise HTTPException(413,"Application secrets exceed the 256 KiB aggregate limit")
+  c.execute("INSERT INTO app_secrets(app_id,name,ciphertext,updated) VALUES(?,?,?,?) ON CONFLICT(app_id,name) DO UPDATE SET ciphertext=excluded.ciphertext,updated=excluded.updated",(aid,body.name,encrypted,int(time.time())))
+ return {"stored":True,"name":body.name}
+
+@app.delete("/api/apps/{aid}/secrets/{name}",dependencies=[Depends(auth)])
+def delete_secret(aid:str,name:str):
+ if not re.fullmatch(r"[A-Z_][A-Z0-9_]{0,127}",name):
+  raise HTTPException(400,"Invalid secret name")
+ with database() as c:
+  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
+   raise HTTPException(404,"Application not found")
+  deleted=c.execute("DELETE FROM app_secrets WHERE app_id=? AND name=?",(aid,name))
+  if deleted.rowcount!=1:
+   raise HTTPException(404,"Secret not found")
+ return {"deleted":True,"name":name}
+
 @app.get("/api/apps",dependencies=[Depends(auth)])
 def list_apps():
  with database() as c: return {"items":[dict(r) for r in c.execute("SELECT * FROM apps ORDER BY created DESC")]}
@@ -137,6 +206,7 @@ def delete_app(aid:str):
    if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
     raise HTTPException(404,"Application not found")
    c.execute("DELETE FROM releases WHERE app_id=?",(aid,))
+   c.execute("DELETE FROM app_secrets WHERE app_id=?",(aid,))
    c.execute("DELETE FROM apps WHERE id=?",(aid,))
  except Exception:
   for target,tombstone in reversed(staged):
