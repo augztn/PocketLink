@@ -6,7 +6,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.security.SecureRandom
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Revocable, per-device API credentials. Only SHA-256 digests are persisted;
