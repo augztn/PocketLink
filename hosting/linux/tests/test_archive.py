@@ -233,6 +233,12 @@ def test_rollback_rejects_malformed_release_identifiers(client):
         assert response.status_code == 422, response.text
 
 
+def test_deployment_history_returns_404_for_unknown_application(client):
+    response = client.get("/api/apps/missing/deployments", headers=headers())
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Application not found"
+
+
 def test_delete_application_removes_releases_and_site_files(client):
     created = client.post(
         "/api/apps",
