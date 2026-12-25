@@ -195,11 +195,12 @@ def list_apps():
 @app.delete("/api/apps/{aid}",dependencies=[Depends(auth)])
 def delete_app(aid:str):
  with database() as c:
-  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
-   raise HTTPException(404,"Application not found")
+  app_row=c.execute("SELECT runtime FROM apps WHERE id=?",(aid,)).fetchone()
+ if not app_row: raise HTTPException(404,"Application not found")
  staged=[]
- try: runner.remove(aid)
- except RunnerError: pass
+ if app_row["runtime"]!="static":
+  try: runner.remove(aid)
+  except RunnerError as error: raise HTTPException(503,"Cannot safely delete a running workload while the rootless runner is unavailable.") from error
  try:
   for category in ("apps","sites","workloads"):
    base=(ROOT/category).resolve()

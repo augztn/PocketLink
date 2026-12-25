@@ -667,3 +667,21 @@ def test_secret_routes_require_authentication(client):
         json={"name": "TOKEN", "value": "private-token"},
     ).status_code == 401
     assert client.delete(f"/api/apps/{app_id}/secrets/TOKEN").status_code == 401
+
+
+def test_dynamic_app_delete_fails_closed_when_runner_is_unavailable(client, monkeypatch):
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Bot", "slug": "bot", "kind": "telegram_bot", "runtime": "python"},
+    )
+    app_id = created.json()["app"]["id"]
+
+    def unavailable(_app_id):
+        raise main.RunnerError("runner unavailable")
+
+    monkeypatch.setattr(main.runner, "remove", unavailable)
+    response = client.delete(f"/api/apps/{app_id}", headers=headers())
+    assert response.status_code == 503
+    assert client.get("/api/apps", headers=headers()).json()["items"][0]["id"] == app_id
+    assert (main.ROOT / "apps" / app_id).is_dir()
