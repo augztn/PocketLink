@@ -1,0 +1,120 @@
+# PocketLink Reference Adaptation Backlog
+
+**Status:** Tracked implementation backlog; not a claim that the listed work is complete.
+**Working branch:** `testing-ground`
+**References reviewed:** [PlinkNext](https://github.com/nightx24/PlinkNext) and [HomeDroid](https://github.com/sudiptacmd/homedroid).
+
+This backlog records ideas and capabilities worth adapting to PocketLink. It does not authorize copying source code, replacing existing PocketLink services, or changing protected branches. Adapt behavior to PocketLink's architecture and preserve its existing host, media, network, and authentication paths.
+
+## Compatibility invariants
+
+- Keep the existing PocketLink native HTTP/API service on port `8000`.
+- Keep the standalone Linux Hosting Agent separate on port `8090`.
+- Do not replace WebDAV, DLNA, media indexing/playback, Tailscale, Cloudflare, MCP, or Local AI implementations with reference-project code.
+- Keep Android and Linux as separate execution backends. Linux binaries and containers are not Android runtime packs.
+- Android baseline remains Android 11 or newer. Do not weaken Android executable-memory or app sandbox protections to enable runtime execution.
+- Keep capability responses truthful. A draft's runtime label is not proof that a runtime can build or execute.
+- Keep deployments private until an explicit domain/ingress configuration is saved.
+- Never expose plaintext secrets through list, detail, log, or diagnostics endpoints.
+
+## Adaptation matrix
+
+| Capability | Reference value | PocketLink status | Next action |
+|---|---|---|---|
+| Host dashboard and module navigation | PlinkNext | Existing PocketLink host UI; adaptation should be selective | Reconcile module navigation only where a concrete usability gap exists |
+| Cloudflare tunnel and pairing diagnostics | PlinkNext | Existing PocketLink Cloudflare/Tailscale paths | Improve diagnostics and state reporting without replacing tunnel services |
+| WebDAV and media metadata | PlinkNext | Existing PocketLink WebDAV/media services | Validate client interoperability and metadata correctness |
+| Backup scheduling and archive validation | PlinkNext | Not confirmed complete in this hosting slice | Design backup/restore for hosting data and encryption keys |
+| Static ZIP deployment | HomeDroid-style hosting | Implemented on Linux agent | Retain tests and immutable release/rollback semantics |
+| Public GitHub deployment | HomeDroid-style hosting | Implemented for public repositories | Add signed push webhook and branch-pinned auto-deploy |
+| Node.js workloads | HomeDroid-style hosting | Implemented on Linux rootless Podman | Validate on a real supported Linux host |
+| Python workloads | HomeDroid-style hosting | Implemented on Linux rootless Podman | Validate wheels, startup, shutdown and bot examples on host |
+| Telegram bot workload metadata/execution | Both concepts, distinct purposes | Linux agent can supervise user-supplied Node/Python bot source; it does not generate bot logic | Add explicit polling/webhook examples and operational health checks |
+| Go runtime | HomeDroid | Missing | Add a pinned Go builder/runtime image, source contract and tests |
+| PHP runtime | HomeDroid | Missing | Add pinned PHP CLI/FPM image, document web entrypoint contract and tests |
+| Bun and Deno | HomeDroid | Missing | Evaluate after Go/PHP; publish separate capability flags and compatibility tests |
+| GitHub push webhook | HomeDroid | Missing | HMAC-SHA256 signature validation, delivery deduplication, event/ref/repository validation |
+| Configurable build pipelines | HomeDroid | Partial: runtime-specific fixed build commands only | Add declarative, allow-listed pipeline steps, bounded execution, cancellation and logs |
+| Release history and rollback | HomeDroid-style hosting | Static release history/rollback exists; dynamic deployment history is basic | Unify immutable release metadata and safe rollback semantics |
+| Domain routing and HTTPS | HomeDroid | Caddy integration exists but live DNS/ACME validation is outstanding | Add domain ownership verification, safe reload and certificate failure reporting |
+| Flutter dashboard to Linux agent | PocketLink integration requirement | Incomplete | Add typed transport, explicit agent pairing/authentication and capability-aware UI |
+| SSH/SFTP | HomeDroid | Missing | Implement restricted per-app SFTP only after enforceable identity/filesystem isolation and audit controls |
+| Private GitHub repositories | HomeDroid-style deployment | Missing | Add narrowly scoped credentials with encrypted storage and redacted diagnostics |
+| Production host operations | PocketLink deployment requirement | Not performed | Run host-level Podman, cgroup, DNS, Caddy, TLS, backup and recovery acceptance tests |
+
+## Ordered implementation plan and acceptance gates
+
+### P0 — Deployment integrity and source automation
+
+1. Add GitHub webhook registration with a one-time generated signing secret stored in the existing encrypted secret store.
+2. Validate `X-Hub-Signature-256` against the exact raw request body using constant-time comparison.
+3. Accept only push events for the configured repository and branch. Reject malformed payloads, tag refs, unexpected repositories and unsupported events.
+4. Deduplicate `X-GitHub-Delivery` identifiers with bounded retention so GitHub retries cannot create duplicate deployments.
+5. Queue deployment work rather than running builds inside the webhook request. Return promptly and expose deployment state/logs through authenticated management APIs.
+6. Keep public GitHub archive acquisition restricted to HTTPS GitHub/codeload hosts and bounded downloads.
+
+**Acceptance:** invalid signatures never trigger network fetch/build; wrong branch/repository never deploy; duplicate delivery IDs are idempotent; worker failures remain visible; no secret appears in API responses or logs.
+
+### P1 — Runtime expansion on Linux
+
+1. Add Go with a pinned builder image and a small, explicit source contract (for example, `go.mod` plus a documented web entrypoint).
+2. Add PHP with a pinned CLI/FPM image and explicit document-root/entrypoint contract.
+3. Evaluate Bun and Deno separately; do not infer support from Node.js compatibility.
+4. Keep build and runtime images distinct where practical. Pin major/minor versions and allow controlled upgrades.
+5. Add runtime-specific capability fields. A runtime is available only when its image can be pulled and the runner can execute its validated contract.
+
+**Acceptance:** each runtime has build validation, sample workload tests, bounded resources, clean stop/restart, bounded logs, secret injection tests and an explicit unsupported-feature list. No runtime is advertised merely because its image name is configured.
+
+### P2 — Build pipeline and release model
+
+1. Replace hard-coded build branching with a versioned, allow-listed pipeline description.
+2. Support only named operations (dependency install, compile/build, artifact selection and start); never accept arbitrary host shell commands.
+3. Bound duration, memory, CPU, PIDs, output size and artifact size; support cancellation and cleanup.
+4. Persist pipeline version, source commit, runtime image digest, build status, timestamps and redacted logs.
+5. Promote only a successful immutable artifact. Preserve the previous active release until health checks pass.
+6. Roll back by selecting a previously verified release, not by rebuilding untrusted source.
+
+**Acceptance:** failed builds do not replace the active release; cancellation removes temporary containers/files; logs are bounded and redact configured secrets; release metadata survives agent restart.
+
+### P3 — Flutter integration and domain lifecycle
+
+1. Add a typed Flutter client for the separate Linux agent; do not route Linux-agent traffic through the Android port-8000 service as if it were the same API.
+2. Pair an agent explicitly and store its endpoint/token using the existing secure credential patterns.
+3. Render capabilities from the agent response; hide or disable unsupported runtime/actions with a reason.
+4. Add domain ownership verification before Caddy routing; validate hostnames and prevent conflicting app/domain mappings.
+5. Write Caddy configuration atomically, validate it before reload, and report reload/certificate errors.
+6. Keep Caddy ingress on 80/443 and the management agent private on 8090.
+
+**Acceptance:** dashboard can list/create/deploy/control apps on a paired agent; token rotation/revocation works; domain ownership is proven; failed Caddy validation leaves the last valid config active.
+
+### P4 — Restricted SSH/SFTP
+
+Do not implement unrestricted SSH or a general host shell. First establish per-application OS identities or an equivalently enforceable isolation boundary. Then implement public-key-only authentication, key revocation, app-rooted SFTP, bounded sessions, connection limits, audit events, idle timeouts and shutdown cleanup.
+
+**Acceptance:** traversal and symlink escape tests pass; a user cannot read another app or host files; revoked keys fail immediately; no shell/port-forwarding/tunnelling capability is granted; audit logs contain no private key material.
+
+### P5 — PocketLink host/media adaptations
+
+1. Improve Cloudflare/Tailscale connection diagnostics using existing service state.
+2. Validate WebDAV behavior against Android file managers, VLC/Kodi/Jellyfin, desktop clients and Smart TVs.
+3. Improve media metadata/indexing only where tests show a concrete compatibility gap.
+4. Add hosting-aware backup/restore with explicit handling for the encrypted secret key and Caddy certificate state.
+5. Keep media, networking and hosting service lifecycles independent so a hosting failure cannot prevent port 8000 or file/media services from starting.
+
+## Licensing and provenance
+
+- HomeDroid declares GPL-3.0. Any direct code adaptation must comply with its license and applicable distribution obligations.
+- The PlinkNext repository did not expose a license in the reviewed root listing. Public visibility alone does not grant permission to copy its source.
+- Prefer independent implementations based on documented behavior and PocketLink's existing interfaces unless source licensing and provenance have been verified.
+- Credit the reference projects in documentation where their ideas materially informed an implementation. Do not copy project branding, assets or code without the required rights.
+
+## Completion tracking
+
+Update this document when a feature is implemented and tested. Use these statuses consistently:
+
+- **Implemented:** code exists and focused automated tests pass.
+- **Integrated:** the real PocketLink UI/API path is connected and tested.
+- **Host-validated:** exercised on a supported real Linux host with the required OS services.
+- **Production-ready:** operational, security, backup/restore and failure-recovery acceptance gates pass.
+
+A feature must not be marked complete solely because its API model, UI label, Docker image, or documentation exists.

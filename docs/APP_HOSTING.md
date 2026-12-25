@@ -503,3 +503,7 @@ Host setup is intentionally explicit. The agent requires a dedicated unprivilege
 Current runtime contract: Node.js source must include `package.json` with `scripts.start`; Python websites must include `main.py`; Python bots use `bot.py` or `main.py`. Web processes must bind `0.0.0.0:$PORT` (8080). Telegram bot code must implement its own Telegram polling or webhook behavior and read its token from an environment variable. The platform supervises the process; it does not generate bot logic.
 
 Known remaining work: Go/PHP runtimes, private GitHub authentication, a Flutter dashboard transport to this standalone Linux agent, and end-to-end validation on a real Linux host with rootless Podman, public DNS and ACME reachability. This code has not yet been validated against the user's production host. Do not claim production deployment or complete cross-platform hosting until those checks pass.
+
+## Reference-project adaptation backlog
+
+See [Reference Adaptation Backlog](REFERENCE_ADAPTATION_BACKLOG.md) for the tracked PlinkNext/HomeDroid feature matrix, implementation priorities, acceptance gates, compatibility invariants and licensing constraints.
