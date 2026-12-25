@@ -2,4 +2,4 @@ fastapi==0.115.12
 uvicorn[standard]==0.34.2
 python-multipart==0.0.20
 cryptography==44.0.3
-asyncssh==2.25.0
+asyncssh==2.24.2
