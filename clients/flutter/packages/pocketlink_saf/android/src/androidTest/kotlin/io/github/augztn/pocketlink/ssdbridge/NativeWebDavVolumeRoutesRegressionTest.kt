@@ -49,7 +49,7 @@ class NativeWebDavVolumeRoutesRegressionTest {
             assertEquals(
                 400,
                 routes(root).serve(
-                    session("/dav-volumes/not-a-volume/", NanoHTTPD.Method.PROPFIND)
+                    session("/dav-volumes/not-a-volume/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "0"))
                 )?.status?.requestStatus
             )
             assertEquals(
