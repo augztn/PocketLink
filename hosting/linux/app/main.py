@@ -389,16 +389,56 @@ def deploy_github(aid:str,body:GitHubDeploy):
 @app.get("/api/apps/{aid}/deployments",dependencies=[Depends(auth)])
 def history(aid:str):
  with database() as c:
-  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone(): raise HTTPException(404,"Application not found")
-  return {"items":[dict(r) for r in c.execute("SELECT * FROM releases WHERE app_id=? ORDER BY created DESC",(aid,))]}
+  application=c.execute("SELECT runtime FROM apps WHERE id=?",(aid,)).fetchone()
+  if not application: raise HTTPException(404,"Application not found")
+  if application["runtime"]=="static":
+   items=[dict(r) for r in c.execute("SELECT * FROM releases WHERE app_id=? ORDER BY created DESC",(aid,))]
+  else:
+   items=[dict(r) for r in c.execute("SELECT id,app_id,created,runtime,state,container_name,port,active FROM workload_deployments WHERE app_id=? ORDER BY created DESC",(aid,))]
+  return {"items":items}
 @app.post("/api/apps/{aid}/rollback",dependencies=[Depends(auth)])
 def rollback(aid:str,body:RollbackRequest):
  rid=body.release_id
  with database() as c:
-  r=c.execute("SELECT * FROM releases WHERE id=? AND app_id=?",(rid,aid)).fetchone()
-  if not r or not (ROOT/"sites"/aid/rid/"index.html").is_file(): raise HTTPException(404,"Release not found")
-  c.execute("UPDATE releases SET active=0 WHERE app_id=?",(aid,)); c.execute("UPDATE releases SET active=1 WHERE id=?",(rid,)); c.execute("UPDATE apps SET release=?,state='active' WHERE id=?",(rid,aid))
- return {"deployment":dict(r)|{"active":True}}
+  application=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
+  if not application: raise HTTPException(404,"Application not found")
+  runtime=application["runtime"]
+  kind=application["kind"]
+  if runtime!="static":
+   deployment=c.execute("SELECT * FROM workload_deployments WHERE id=? AND app_id=?",(rid,aid)).fetchone()
+   if not deployment: raise HTTPException(404,"Workload release not found")
+   source=(ROOT/deployment["source_path"]).resolve()
+   if ROOT not in source.parents or not source.is_dir(): raise HTTPException(404,"Workload release source is missing")
+   source_path=deployment["source_path"]
+  else:
+   deployment=c.execute("SELECT * FROM releases WHERE id=? AND app_id=?",(rid,aid)).fetchone()
+   if not deployment or not (ROOT/"sites"/aid/rid/"index.html").is_file():
+    raise HTTPException(404,"Release not found")
+   source=None
+ if runtime!="static":
+  try:
+   result=runner.start(aid,runtime,kind,source,app_secrets(aid))
+  except RunnerError as error:
+   with database() as c: c.execute("UPDATE apps SET state='failed' WHERE id=?",(aid,))
+   raise HTTPException(503,str(error)) from error
+  with database() as c:
+   c.execute("UPDATE workload_deployments SET active=0 WHERE app_id=?",(aid,))
+   c.execute("UPDATE workload_deployments SET active=1,state='running',container_name=?,port=? WHERE id=?",
+             (result["container"],result["port"],rid))
+   c.execute("UPDATE apps SET release=?,state='running' WHERE id=?",(rid,aid))
+   domain=c.execute("SELECT 1 FROM app_domains WHERE app_id=?",(aid,)).fetchone() if CADDY_ENABLED else None
+  restored={"id":rid,"app_id":aid,"runtime":runtime,"state":"running","container_name":result["container"],
+            "port":result["port"],"active":True,"source_path":source_path}
+ else:
+  with database() as c:
+   c.execute("UPDATE releases SET active=0 WHERE app_id=?",(aid,))
+   c.execute("UPDATE releases SET active=1 WHERE id=?",(rid,))
+   c.execute("UPDATE apps SET release=?,state='active' WHERE id=?",(rid,aid))
+  restored=dict(deployment)|{"active":True}
+  domain=None
+ if domain:
+  rebuild_caddyfile()
+ return {"deployment":restored}
 @app.get("/sites/{slug}/{path:path}")
 def serve(slug:str,path:str=""):
  with database() as c: r=c.execute("SELECT id,release,state FROM apps WHERE slug=?",(slug,)).fetchone()
@@ -438,17 +478,60 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
  file.file.seek(0,os.SEEK_END); size=file.file.tell(); file.file.seek(0)
  if size>MAX_UPLOAD_BYTES: raise HTTPException(413,"Source ZIP exceeds the 64 MiB limit.")
  rid=uuid.uuid4().hex; source=ROOT/"workloads"/aid/rid
+ with database() as c:
+  previous=c.execute("SELECT * FROM workload_deployments WHERE app_id=? AND active=1 ORDER BY created DESC LIMIT 1",(aid,)).fetchone()
+ previous_source=None
+ if previous:
+  candidate=(ROOT/previous["source_path"]).resolve()
+  if ROOT in candidate.parents and candidate.is_dir():
+   previous_source=candidate
+ started_attempt=False
  try:
   count,expanded=extract(file,source,strip_github_root=strip_github_root,require_index=False)
   runner.build(aid,row["runtime"],row["kind"],source)
-  with database() as c:
-   c.execute("UPDATE workload_deployments SET active=0 WHERE app_id=?",(aid,))
-   c.execute("INSERT INTO workload_deployments(id,app_id,created,runtime,source_path,state,active) VALUES(?,?,?,?,?,'built',1)",(rid,aid,int(time.time()),row["runtime"],str(source.relative_to(ROOT))))
-   c.execute("UPDATE apps SET state='deployed',release=? WHERE id=?",(rid,aid))
-  result=start(aid)
+  environment=app_secrets(aid)
+  started_attempt=True
+  result=runner.start(aid,row["runtime"],row["kind"],source,environment)
  except RunnerError as error:
+  recovery_error=None
+  if started_attempt and previous:
+   if previous_source is not None:
+    try:
+     runner.start(aid,row["runtime"],row["kind"],previous_source,environment)
+    except RunnerError as recovery:
+     recovery_error=recovery
+   else:
+    recovery_error=RunnerError("Previous workload source is missing; automatic recovery was not possible.")
+  if recovery_error:
+   with database() as c:
+    c.execute("UPDATE workload_deployments SET state='failed' WHERE id=?",(previous["id"],))
+    c.execute("UPDATE apps SET state='failed' WHERE id=?",(aid,))
   shutil.rmtree(source,ignore_errors=True)
-  raise HTTPException(503,str(error)) from error
+  detail=str(error)
+  if recovery_error:
+   detail += "; previous release recovery also failed: " + str(recovery_error)
+  raise HTTPException(503,detail) from error
+ except HTTPException:
+  shutil.rmtree(source,ignore_errors=True)
+  raise
+ now=int(time.time())
+ with database() as c:
+  c.execute("UPDATE workload_deployments SET active=0 WHERE app_id=?",(aid,))
+  c.execute("INSERT INTO workload_deployments(id,app_id,created,runtime,source_path,state,container_name,port,active) "
+            "VALUES(?,?,?,?,?,'running',?,?,1)",
+            (rid,aid,now,row["runtime"],str(source.relative_to(ROOT)),result["container"],result["port"]))
+  c.execute("UPDATE apps SET state='running',release=? WHERE id=?",(rid,aid))
+  stale=c.execute("SELECT id,source_path FROM workload_deployments WHERE app_id=? ORDER BY created DESC LIMIT -1 OFFSET 10",(aid,)).fetchall()
+  for item in stale:
+   c.execute("DELETE FROM workload_deployments WHERE id=? AND active=0",(item["id"],))
+ for item in stale:
+  stale_path=(ROOT/item["source_path"]).resolve()
+  if ROOT in stale_path.parents:
+   shutil.rmtree(stale_path,ignore_errors=True)
+ if CADDY_ENABLED:
+  with database() as c:
+   has_domain=c.execute("SELECT 1 FROM app_domains WHERE app_id=?",(aid,)).fetchone()
+  if has_domain: rebuild_caddyfile()
  return {"deployment":{"id":rid,"app_id":aid,"file_count":count,"expanded_bytes":expanded,"state":"running",**result}}
 
 @app.post("/api/apps/{aid}/start",dependencies=[Depends(auth)])
