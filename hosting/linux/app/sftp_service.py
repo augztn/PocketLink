@@ -67,11 +67,12 @@ class SFTPAuthServer(asyncssh.SSHServer):
         recent.append(now)
         self.auth_failures[peer_key] = recent
         if len(self.auth_failures) > 4096:
-            self.auth_failures = {
-                address: [attempt for attempt in attempts if now - attempt < 60]
-                for address, attempts in self.auth_failures.items()
-                if any(now - attempt < 60 for attempt in attempts)
-            }
+            for address, attempts in list(self.auth_failures.items()):
+                active = [attempt for attempt in attempts if now - attempt < 60]
+                if active:
+                    self.auth_failures[address] = active
+                else:
+                    self.auth_failures.pop(address, None)
         return False
 
     def session_requested(self) -> bool:
