@@ -1,10 +1,13 @@
 from __future__ import annotations
-import json, os, re, shutil, subprocess, time, uuid
+import json, os, re, shutil, subprocess, tempfile, time, uuid
 import urllib.error
 import urllib.request
 from pathlib import Path
 
 class RunnerError(RuntimeError):
+    pass
+
+class RunnerCancelled(RunnerError):
     pass
 
 class WorkloadRunner:
@@ -65,22 +68,57 @@ class WorkloadRunner:
             raise RunnerError("Workload source is outside the hosting data directory.") from error
         return str(self.host_root / relative)
 
-    def _call(self, args: list[str], timeout: int = 120, check: bool = True) -> str:
+    def _call(self, args: list[str], timeout: int = 120, check: bool = True,
+              cancel_event=None, cancel_container: str | None = None) -> str:
         if not self.available():
             raise RunnerError("Rootless Podman is unavailable. Configure the dedicated-user Podman socket and shared data path.")
         command = ["podman", "--remote", "--url", "unix://" + self.socket, *args]
         try:
-            result = subprocess.run(command, capture_output=True, text=True, timeout=timeout, check=False)
-        except subprocess.TimeoutExpired as error:
-            raise RunnerError("Container operation timed out.") from error
+            with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as stdout_file, tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as stderr_file:
+                process = subprocess.Popen(command, stdout=stdout_file, stderr=stderr_file, text=True)
+                deadline = time.monotonic() + timeout
+                while process.poll() is None:
+                    if cancel_event is not None and cancel_event.is_set():
+                        if cancel_container:
+                            try:
+                                subprocess.run(command[:4] + ["kill", cancel_container],
+                                               capture_output=True, text=True, timeout=10, check=False)
+                            except (OSError, subprocess.TimeoutExpired):
+                                pass
+                        process.terminate()
+                        try:
+                            process.wait(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait(timeout=5)
+                        raise RunnerCancelled("Build cancellation requested.")
+                    if time.monotonic() >= deadline:
+                        if cancel_container:
+                            try:
+                                subprocess.run(command[:4] + ["kill", cancel_container],
+                                               capture_output=True, text=True, timeout=10, check=False)
+                            except (OSError, subprocess.TimeoutExpired):
+                                pass
+                        process.kill()
+                        process.wait(timeout=5)
+                        raise RunnerError("Container operation timed out.")
+                    time.sleep(0.1)
+                stdout_file.seek(0)
+                stderr_file.seek(0)
+                stdout = stdout_file.read()
+                stderr = stderr_file.read()
+                if check and process.returncode:
+                    detail = (stderr or stdout).strip()[-2000:]
+                    raise RunnerError("Container operation failed: " + (detail or "Podman returned an error."))
+                return stdout.strip()
+        except RunnerCancelled:
+            raise
+        except RunnerError:
+            raise
         except OSError as error:
             raise RunnerError("Could not execute the Podman client.") from error
-        if check and result.returncode:
-            detail = (result.stderr or result.stdout).strip()[-2000:]
-            raise RunnerError("Container operation failed: " + (detail or "Podman returned an error."))
-        return result.stdout.strip()
 
-    def build(self, app_id: str, runtime: str, kind: str, source: Path) -> str:
+    def build(self, app_id: str, runtime: str, kind: str, source: Path, cancel_event=None) -> str:
         if runtime not in self.IMAGES:
             raise RunnerError("Unsupported runtime. Choose Node.js, Python, Go, PHP, Bun or Deno.")
         if runtime == "node":
@@ -176,7 +214,10 @@ class WorkloadRunner:
                     "--memory=1g", "--cpus=2", "--pids-limit=256", "--userns=keep-id", "--user=1000:1000",
                     "--cap-drop=all", "--security-opt=no-new-privileges", "--volume",
                     self._source_on_host(source) + ":/workspace:rw", "--workdir", "/workspace",
-                    "--entrypoint=sh", self.IMAGES[runtime], "-lc", command], timeout=900)
+                    "--entrypoint=sh", self.IMAGES[runtime], "-lc", command], timeout=900,
+                    cancel_event=cancel_event, cancel_container=name)
+        if cancel_event is not None and cancel_event.is_set():
+            raise RunnerCancelled("Build cancellation requested.")
         return output[-65536:]
 
     def start(self, app_id: str, runtime: str, kind: str, source: Path, secrets: dict[str, str]) -> dict:
