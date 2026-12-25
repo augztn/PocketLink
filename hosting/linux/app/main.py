@@ -137,7 +137,7 @@ def capabilities():
 @app.post("/api/apps",dependencies=[Depends(auth)])
 def create(body:AppDraft):
  if not SLUG.fullmatch(body.slug) or body.slug in RESERVED: raise HTTPException(400,"Invalid or reserved slug")
- if body.kind not in {"website","telegram_bot"} or body.runtime not in {"static","node","python","go","php","bun","deno","bun","deno"}: raise HTTPException(400,"Unsupported workload type")
+ if body.kind not in {"website","telegram_bot"} or body.runtime not in {"static","node","python","go","php","bun","deno"}: raise HTTPException(400,"Unsupported workload type")
  if body.kind=="telegram_bot" and body.runtime=="static": raise HTTPException(400,"Telegram bots require a dynamic runtime")
  aid=uuid.uuid4().hex
  app_dir=ROOT/"apps"/aid
