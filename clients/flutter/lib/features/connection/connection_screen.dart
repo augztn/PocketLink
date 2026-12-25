@@ -364,6 +364,37 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       ),
     );
     if (confirmed != true) return;
+
+    // Revoke the remote credential before deleting its local secret. If the
+    // server is offline, profile removal still succeeds and the host admin can
+    // revoke the orphaned credential later from another connected client.
+    var remoteCredentialRevoked = true;
+    final profileId = profile['id']!;
+    final deviceToken = await _storage.read(key: 'server_device_token_$profileId');
+    final savedPassword = await _storage.read(key: 'server_password_$profileId');
+    if (deviceToken != null && savedPassword != null && deviceToken.startsWith('plk_')) {
+      final credentialId = deviceToken.substring(4).split('.').first;
+      try {
+        final api = ServerApi(
+          baseUrl: profile['address']!,
+          username: profile['username'] ?? 'admin',
+          password: savedPassword,
+        );
+        try {
+          await api.revokeDeviceCredential(credentialId)
+              .timeout(const Duration(seconds: 4));
+        } finally {
+          api.close();
+        }
+      } catch (error) {
+        remoteCredentialRevoked = false;
+        await AppLogger.warning(
+          'Could not revoke the removed profile device credential on the host',
+          fields: {'error_type': error.runtimeType.toString()},
+        );
+      }
+    }
+
     _profiles.removeWhere((item) => item['id'] == profile['id']);
     await _storage.delete(key: 'server_password_${profile['id']}');
     await _storage.delete(key: 'server_device_token_${profile['id']}');
@@ -378,6 +409,13 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     await _persistProfiles();
     if (!mounted) return;
     setState(() {});
+    if (!remoteCredentialRevoked && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Server profile removed locally. Its device credential could not be revoked because the host was unreachable.'),
+        ),
+      );
+    }
   }
 
   Future<void> _openHost() async {
