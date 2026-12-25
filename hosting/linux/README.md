@@ -11,6 +11,7 @@ Requirements: Linux x86_64/ARM64 and Docker Compose v2.
 3. Put that value in POCKETLINK_HOSTING_TOKEN and set file permissions to 600.
 4. Run `docker compose up -d --build`.
 5. Verify `curl http://127.0.0.1:8090/health`.
+6. Check container readiness with `docker compose ps`; Docker marks the service unhealthy if its HTTP health probe fails.
 
 ## API
 
@@ -21,5 +22,9 @@ Deployment HTTP request bodies are capped at 65 MiB before multipart parsing, an
 ## Runtime status and security boundary
 
 This version deploys and serves static websites only, from ZIP uploads or public GitHub branches. Telegram bot records and Node/Python runtime metadata may be created, but /start intentionally returns HTTP 501. No user-supplied code is executed. Do not represent this as Telegram bot hosting, dynamic website hosting, custom-domain management, or automatic HTTPS. Those require a separate rootless workload runner, runtime lifecycle supervision, log collection, per-workload CPU/memory/PID/network controls and a TLS reverse-proxy integration.
+
+## Container hardening
+
+The container runs as UID 10001, drops Linux capabilities, enables no-new-privileges, uses a read-only root filesystem and a bounded temporary filesystem. Compose applies a 768 MiB memory limit, 1.5 CPU limit and 128-process limit. The Docker image and Compose service both define an HTTP health check. These limits apply to the hosting control plane only; they are not per-workload isolation and do not make dynamic code execution safe.
 
 Keep the control plane private. Do not publish port 8090 directly or expose it through a public tunnel without TLS and access controls. Back up the named Docker volume.
