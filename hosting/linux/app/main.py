@@ -198,10 +198,10 @@ def delete_app(aid:str):
   if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
    raise HTTPException(404,"Application not found")
  staged=[]
- try:
-  try: runner.remove(aid)
+ try: runner.remove(aid)
  except RunnerError: pass
- for category in ("apps","sites","workloads"):
+ try:
+  for category in ("apps","sites","workloads"):
    base=(ROOT/category).resolve()
    target=(base/aid).resolve()
    if base not in target.parents:
