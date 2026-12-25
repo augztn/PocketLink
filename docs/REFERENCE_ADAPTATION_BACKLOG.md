@@ -69,12 +69,12 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 
 1. A versioned `.pocketlink/pipeline.json` now selects runtime-specific allow-listed build/test operations; no arbitrary shell command is accepted.
 2. Node/Bun dependency install, optional tests/build and production pruning; Go test/compile; Python dependency install/bytecode validation; Deno dependency cache/tests; and PHP entrypoint validation are implemented as named operations.
-3. Bound duration, memory, CPU, PIDs, output size and artifact size; support cancellation and cleanup.
+3. Bound duration, memory, CPU, PIDs, output size and artifact size; build cancellation now signals the active build, kills its named rootless Podman container, records `cancelled`, and removes temporary source files. Cancellation is available only while a build is running.
 4. Pipeline configuration is versioned and validated; persistent build logs, source commit, runtime image digest and detailed build status remain outstanding.
 5. Promote only after the replacement process starts successfully. The previous dynamic release remains active until startup succeeds and is restarted if replacement startup fails; HTTP readiness checks are implemented for website workloads; deeper custom health probes and host recovery tests remain outstanding.
 6. Roll back by selecting a previously verified release, not by rebuilding untrusted source.
 
-**Acceptance:** failed builds do not replace the active release; cancellation removes temporary containers/files; logs are bounded and redact configured secrets; release metadata survives agent restart.
+**Acceptance:** failed builds do not replace the active release; cancellation removes temporary containers/files; logs are bounded and redact configured secrets; release metadata survives agent restart. Build cancellation has focused unit coverage; host-level interruption and recovery still require validation.
 
 ### P3 — Flutter integration and domain lifecycle
 
