@@ -19,7 +19,7 @@ const HOP_BY_HOP_HEADERS = new Set([
 ]);
 
 function hasCrossOriginRequest(request, requestUrl) {
-  const origin = request.headers.get("origin");
+  const origin = request.headers?.get?.("origin") ?? null;
   if (origin === null) return false;
   try {
     return new URL(origin).origin !== requestUrl.origin;
