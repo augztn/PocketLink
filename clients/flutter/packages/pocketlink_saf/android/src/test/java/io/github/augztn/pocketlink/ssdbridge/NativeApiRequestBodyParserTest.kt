@@ -68,6 +68,70 @@ class NativeApiRequestBodyParserTest {
     }
 
     @Test
+    fun multipartWithUnknownFileFieldDeletesExtractedTemporaryFile() {
+        val tempFile = java.io.File.createTempFile("pocketlink-upload-unknown", ".tmp")
+        tempFile.writeText("unclaimed payload")
+        val handler = java.lang.reflect.InvocationHandler { _, method, args ->
+            when (method.name) {
+                "getParameters" -> emptyMap<String, List<String>>()
+                "parseBody" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    (args?.getOrNull(0) as? MutableMap<String, String>)
+                        ?.put("unexpected", tempFile.absolutePath)
+                    null
+                }
+                "toString" -> "NativeApiRequestBodyParserUnknownMultipartTestSession"
+                "hashCode" -> System.identityHashCode(this)
+                "equals" -> false
+                else -> null
+            }
+        }
+        val session = Proxy.newProxyInstance(
+            NanoHTTPD.IHTTPSession::class.java.classLoader,
+            arrayOf(NanoHTTPD.IHTTPSession::class.java),
+            handler
+        ) as NanoHTTPD.IHTTPSession
+
+        assertNull(NativeApiRequestBodyParser().multipartFile(session))
+        assertFalse("Unknown multipart fields must not leave temporary files", tempFile.exists())
+    }
+
+    @Test
+    fun multipartWithMultipleFileFieldsDeletesEveryUnselectedTemporaryFile() {
+        val selected = java.io.File.createTempFile("pocketlink-upload-selected", ".tmp")
+        val extra = java.io.File.createTempFile("pocketlink-upload-extra", ".tmp")
+        selected.writeText("selected")
+        extra.writeText("unselected")
+        val handler = java.lang.reflect.InvocationHandler { _, method, args ->
+            when (method.name) {
+                "getParameters" -> mapOf("file" to listOf("track.flac"))
+                "parseBody" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val files = args?.getOrNull(0) as? MutableMap<String, String>
+                    files?.put("file", selected.absolutePath)
+                    files?.put("content", extra.absolutePath)
+                    null
+                }
+                "toString" -> "NativeApiRequestBodyParserMultipleMultipartTestSession"
+                "hashCode" -> System.identityHashCode(this)
+                "equals" -> false
+                else -> null
+            }
+        }
+        val session = Proxy.newProxyInstance(
+            NanoHTTPD.IHTTPSession::class.java.classLoader,
+            arrayOf(NanoHTTPD.IHTTPSession::class.java),
+            handler
+        ) as NanoHTTPD.IHTTPSession
+
+        val result = NativeApiRequestBodyParser().multipartFile(session)
+        assertEquals(selected.absolutePath, result?.second?.absolutePath)
+        assertTrue("The selected upload must remain available to its caller", selected.exists())
+        assertFalse("Unselected multipart files must be deleted", extra.exists())
+        selected.delete()
+    }
+
+    @Test
     fun multipartParseFailureDeletesAnyExtractedTemporaryFiles() {
         val tempFile = java.io.File.createTempFile("pocketlink-upload", ".tmp")
         tempFile.writeText("partial upload")

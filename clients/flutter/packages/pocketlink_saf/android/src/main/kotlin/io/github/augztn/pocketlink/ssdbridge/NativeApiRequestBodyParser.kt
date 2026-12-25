@@ -21,7 +21,17 @@ internal class NativeApiRequestBodyParser {
             files.values.forEach { path -> runCatching { File(path).delete() } }
             throw error
         }
-        val tempPath = files["file"] ?: files["content"] ?: return null
+        val tempPath = files["file"] ?: files["content"]
+        if (tempPath == null) {
+            files.values.distinct().forEach { path -> runCatching { File(path).delete() } }
+            return null
+        }
+        // NanoHTTPD extracts every multipart file part, not just the field we
+        // consume. Delete all unselected parts so extra/unknown fields cannot
+        // accumulate temporary files on the host.
+        files.values.asSequence().filter { it != tempPath }.distinct().forEach { path ->
+            runCatching { File(path).delete() }
+        }
         val tempFile = File(tempPath)
         val name = session.parameters["file"]?.firstOrNull()
             ?: session.parameters["filename"]?.firstOrNull()
