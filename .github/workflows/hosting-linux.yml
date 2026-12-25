@@ -30,3 +30,11 @@ jobs:
       - run: python -m compileall -q app tests
       - run: docker build -t pocketlink-hosting-agent:test .
       - run: docker build -f Dockerfile.sftp -t pocketlink-sftp-agent:test .
+      - name: Validate Linux hosting Compose configuration
+        env:
+          POCKETLINK_HOSTING_HOST_DATA: /tmp/pocketlink-hosting-data
+          POCKETLINK_HOSTING_TOKEN: 0123456789abcdef0123456789abcdef
+          POCKETLINK_HOSTING_SECRET_KEY: ci-only-placeholder
+          POCKETLINK_PODMAN_SOCKET: /tmp/podman.sock
+          PODMAN_SOCKET_GID: "1000"
+        run: docker compose -f docker-compose.yml config --quiet
