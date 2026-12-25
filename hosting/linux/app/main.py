@@ -247,7 +247,8 @@ def put_secret(aid:str,body:SecretBody):
   if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
    raise HTTPException(404,"Application not found")
   rows=c.execute("SELECT name,ciphertext FROM app_secrets WHERE app_id=?",(aid,)).fetchall()
-  current={row["name"]:row["ciphertext"] for row in rows}  if body.name not in current and len(current)>=MAX_SECRET_COUNT:
+  current={row["name"]:row["ciphertext"] for row in rows}
+  if body.name not in current and len(current)>=MAX_SECRET_COUNT:
    raise HTTPException(413,"An application can store at most 128 secrets")
   total=0
   try:
@@ -496,7 +497,8 @@ def rollback(aid:str,body:RollbackRequest):
    c.execute("UPDATE workload_deployments SET active=0 WHERE app_id=?",(aid,))
    c.execute("UPDATE workload_deployments SET active=1,state='running',container_name=?,port=? WHERE id=?",
              (result["container"],result["port"],rid))
-   c.execute("UPDATE apps SET release=?,state='running' WHERE id=?",(rid,aid))   domain=c.execute("SELECT 1 FROM app_domains WHERE app_id=?",(aid,)).fetchone() if CADDY_ENABLED else None
+   c.execute("UPDATE apps SET release=?,state='running' WHERE id=?",(rid,aid))
+   domain=c.execute("SELECT 1 FROM app_domains WHERE app_id=?",(aid,)).fetchone() if CADDY_ENABLED else None
   restored={"id":rid,"app_id":aid,"runtime":runtime,"state":"running","container_name":result["container"],
             "port":result["port"],"active":True}
  else:
@@ -746,6 +748,7 @@ def delete_domain(aid:str):
   c.execute("DELETE FROM app_domains WHERE app_id=?",(aid,))
  if CADDY_ENABLED: rebuild_caddyfile()
  return {"deleted":True}
+
 @app.post("/api/apps/{aid}/builds/{build_id}/cancel",dependencies=[Depends(auth)])
 def cancel_build(aid:str,build_id:str):
  if not re.fullmatch(r"[a-f0-9]{32}",build_id):
@@ -1028,7 +1031,8 @@ def recover_interrupted_builds() -> None:
   with database() as c:
    c.execute(
     "UPDATE build_runs SET status='failed',log=? WHERE id=? AND status IN ('building','cancelling')",
-    (message[-65536:],build_id)   )
+    (message[-65536:],build_id)
+   )
 
 
 @app.on_event("startup")
