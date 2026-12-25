@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import contextmanager
 import hashlib
 import hmac
 import os
@@ -78,8 +79,19 @@ class SFTPStore:
             "id INTEGER PRIMARY KEY CHECK(id=1), listening INTEGER NOT NULL, "
             "heartbeat INTEGER NOT NULL, error TEXT)"
         )
-        connection.commit()
         return connection
+
+    @contextmanager
+    def _database(self):
+        connection = self._connect()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
 
     def home_for(self, username: str) -> Path:
         if not USERNAME.fullmatch(username):
@@ -115,10 +127,13 @@ class SFTPStore:
         salt, password_hash = self._hash_password(password)
         home = self.home_for(username)
         now = int(time.time())
-        with self._connect() as connection:
+        with self._database() as connection:
             if connection.execute("SELECT 1 FROM sftp_users WHERE username=?", (username,)).fetchone():
                 raise SFTPUserError("SFTP username already exists", 409)
-            home.mkdir(mode=0o700, parents=False, exist_ok=False)
+            try:
+                home.mkdir(mode=0o700, parents=False, exist_ok=False)
+            except FileExistsError as error:
+                raise SFTPUserError("SFTP home already exists without an account record", 409) from error
             try:
                 connection.execute(
                     "INSERT INTO sftp_users(username,password_salt,password_hash,writable,enabled,created,updated) "
@@ -133,7 +148,7 @@ class SFTPStore:
     def get_user(self, username: str) -> dict[str, Any] | None:
         if not isinstance(username, str) or not USERNAME.fullmatch(username):
             return None
-        with self._connect() as connection:
+        with self._database() as connection:
             row = connection.execute(
                 "SELECT username,writable,enabled,created,updated FROM sftp_users WHERE username=?",
                 (username,),
@@ -147,7 +162,7 @@ class SFTPStore:
         return user
 
     def list_users(self) -> list[dict[str, Any]]:
-        with self._connect() as connection:
+        with self._database() as connection:
             rows = connection.execute(
                 "SELECT username,writable,enabled,created,updated FROM sftp_users ORDER BY username"
             ).fetchall()
@@ -166,7 +181,7 @@ class SFTPStore:
             )
             hmac.compare_digest(supplied, DUMMY_HASH)
             return False
-        with self._connect() as connection:
+        with self._database() as connection:
             row = connection.execute(
                 "SELECT password_salt,password_hash,enabled FROM sftp_users WHERE username=?",
                 (username,),
@@ -205,7 +220,7 @@ class SFTPStore:
         changes.append("updated=?")
         values.append(int(time.time()))
         values.append(username)
-        with self._connect() as connection:
+        with self._database() as connection:
             connection.execute(
                 "UPDATE sftp_users SET " + ",".join(changes) + " WHERE username=?",
                 values,
@@ -214,7 +229,7 @@ class SFTPStore:
 
     def delete_user(self, username: str) -> None:
         home = self.home_for(username)
-        with self._connect() as connection:
+        with self._database() as connection:
             deleted = connection.execute(
                 "DELETE FROM sftp_users WHERE username=?", (username,)
             )
@@ -224,7 +239,7 @@ class SFTPStore:
             shutil.rmtree(home)
 
     def set_enabled(self, enabled: bool) -> None:
-        with self._connect() as connection:
+        with self._database() as connection:
             connection.execute(
                 "INSERT INTO sftp_settings(key,value) VALUES('enabled',?) "
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -232,14 +247,14 @@ class SFTPStore:
             )
 
     def is_enabled(self) -> bool:
-        with self._connect() as connection:
+        with self._database() as connection:
             row = connection.execute(
                 "SELECT value FROM sftp_settings WHERE key='enabled'"
             ).fetchone()
         return bool(row and row["value"] == "1")
 
     def update_runtime(self, listening: bool, error: str | None = None) -> None:
-        with self._connect() as connection:
+        with self._database() as connection:
             connection.execute(
                 "INSERT INTO sftp_runtime(id,listening,heartbeat,error) VALUES(1,?,?,?) "
                 "ON CONFLICT(id) DO UPDATE SET listening=excluded.listening,"
@@ -248,7 +263,7 @@ class SFTPStore:
             )
 
     def status(self, port: int) -> dict[str, Any]:
-        with self._connect() as connection:
+        with self._database() as connection:
             row = connection.execute(
                 "SELECT listening,heartbeat,error FROM sftp_runtime WHERE id=1"
             ).fetchone()
@@ -273,10 +288,11 @@ class SFTPAuthServer(asyncssh.SSHServer):
         self.connections = connections
 
     def connection_made(self, connection: asyncssh.SSHServerConnection) -> None:
+        self.connection = connection
         self.connections.add(connection)
 
     def connection_lost(self, exc: Exception | None) -> None:
-        connection = getattr(self, "_connection", None)
+        connection = getattr(self, "connection", None)
         if connection is not None:
             self.connections.discard(connection)
 
@@ -290,6 +306,15 @@ class SFTPAuthServer(asyncssh.SSHServer):
         return self.store.verify_password(username, password)
 
     def session_requested(self) -> bool:
+        return True
+
+    def subsystem_requested(self, subsystem: str) -> bool:
+        return subsystem == "sftp"
+
+    def shell_requested(self) -> bool:
+        return False
+
+    def exec_requested(self, command: str) -> bool:
         return False
 
     def connection_requested(self, dest_host: str, dest_port: int, orig_host: str, orig_port: int) -> bool:
