@@ -37,7 +37,7 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 | Configurable build pipelines | HomeDroid | Versioned `.pocketlink/pipeline.json` with runtime-specific allow-listed install/test/build/compile/cache operations; arbitrary shell rejected | Add cancellation and persistent build logs; host-test each pipeline |
 | Release history and rollback | HomeDroid-style hosting | Static and dynamic history/rollback APIs; last 10 dynamic source snapshots retained and prior active release restored when new startup fails | Add persistent build logs, health-gated promotion and host recovery tests |
 | Domain routing and HTTPS | HomeDroid | Caddy integration exists but live DNS/ACME validation is outstanding | Add domain ownership verification, safe reload and certificate failure reporting |
-| Flutter dashboard to Linux agent | PocketLink integration requirement | Integrated: secure endpoint/token pairing, capability-aware app creation, ZIP deployments, lifecycle controls and logs | Host test against a real Linux agent; GitHub webhook configuration UI is integrated, and the dedicated public ingress needs DNS validation |
+| Flutter dashboard to Linux agent | PocketLink integration requirement | Integrated: secure endpoint/token pairing, capability-aware app creation, ZIP deployments, lifecycle/log controls and GitHub webhook setup | Validate remote access through private HTTPS ingress and test on a real Linux host |
 | SSH/SFTP | HomeDroid | Missing | Implement restricted per-app SFTP only after enforceable identity/filesystem isolation and audit controls |
 | Private GitHub repositories | HomeDroid-style deployment | Missing | Add narrowly scoped credentials with encrypted storage and redacted diagnostics |
 | Production host operations | PocketLink deployment requirement | Not performed | Run host-level Podman, cgroup, DNS, Caddy, TLS, backup and recovery acceptance tests |
@@ -50,7 +50,7 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 2. `X-Hub-Signature-256` is validated against the exact raw request body using constant-time comparison.
 3. The endpoint accepts only push events for the configured repository and branch; unexpected repositories and invalid signatures are rejected, and other branches are ignored.
 4. `X-GitHub-Delivery` identifiers are deduplicated in SQLite. Failed deliveries can be retried by GitHub using the same delivery ID.
-5. Deployment work runs as a FastAPI background task after the webhook response and delivery status is exposed through the authenticated management API. A SQLite-backed worker now claims jobs outside the request path and requeues interrupted jobs on startup. The worker is single-process and needs host-level restart/failure testing.
+5. A SQLite-backed single-process worker claims queued jobs after the webhook response, persists processing/completed/failed states, deduplicates deliveries, and requeues interrupted jobs on startup. History is bounded to 500 completed/failed deliveries per app. Validate crash recovery and GitHub retries on a real host.
 6. Keep public GitHub archive acquisition restricted to HTTPS GitHub/codeload hosts and bounded downloads.
 
 **Acceptance:** invalid signatures never trigger network fetch/build; wrong branch/repository never deploy; duplicate delivery IDs are idempotent; worker failures remain visible; no secret appears in API responses or logs.
@@ -78,12 +78,12 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 
 ### P3 — Flutter integration and domain lifecycle
 
-1. Add a typed Flutter client for the separate Linux agent; do not route Linux-agent traffic through the Android port-8000 service as if it were the same API.
-2. Pair an agent explicitly and store its endpoint/token using the existing secure credential patterns.
-3. Render capabilities from the agent response; hide or disable unsupported runtime/actions with a reason.
-4. Add domain ownership verification before Caddy routing; validate hostnames and prevent conflicting app/domain mappings.
+1. A typed Flutter client now connects to the separate Linux agent; do not route Linux-agent traffic through the Android port-8000 service as if it were the same API.
+2. Endpoint/token pairing is implemented and stores credentials with Flutter secure storage.
+3. Runtime capabilities drive app-creation choices; the UI reports connection/authentication errors and does not expose unsupported runtime choices.
+4. Caddy obtains an ACME certificate for the dedicated webhook hostname and app domains, which verifies DNS control. The webhook hostname is path-restricted and cannot collide with an app domain.
 5. Write Caddy configuration atomically, validate it before reload, and report reload/certificate errors.
-6. Keep Caddy ingress on 80/443 and the management agent private on 8090.
+6. Keep Caddy ingress on 80/443 and the management agent private on 8090. The optional `POCKETLINK_GITHUB_WEBHOOK_DOMAIN` exposes only `/webhooks/github/*`; all other paths return 404.
 
 **Acceptance:** dashboard can list/create/deploy/control apps on a paired agent; token rotation/revocation works; domain ownership is proven; failed Caddy validation leaves the last valid config active.
 
