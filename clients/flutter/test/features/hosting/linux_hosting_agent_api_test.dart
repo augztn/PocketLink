@@ -18,4 +18,16 @@ void main() {
       expect(LinuxHostingAgentApi.isValidEndpoint('https://hosting.example.com/path'), isFalse);
     });
   });
+  test('cancelBuild rejects invalid identifiers before network access', () async {
+    const config = LinuxHostingAgentConfig(
+      endpoint: 'https://hosting.example.com',
+      token: '0123456789abcdef0123456789abcdef',
+    );
+    final api = LinuxHostingAgentApi();
+
+    await expectLater(
+      api.cancelBuild(config, appId: 'invalid', buildId: 'invalid'),
+      throwsA(isA<FormatException>()),
+    );
+  });
 }
