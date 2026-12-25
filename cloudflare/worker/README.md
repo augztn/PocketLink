@@ -31,7 +31,7 @@ After deployment, copy the `workers.dev` URL printed by Wrangler into PocketLink
 - Responses are streamed in 48 KiB chunks with one-chunk-at-a-time browser-demand flow control.
 - The relay is not a file store. All data remains on the Android host.
 
-Do not expose this URL or tunnel secret publicly. The HTTPS endpoint is reachable from the internet; the PocketLink server's Basic Authentication remains required for API and file operations. Use a long, unique server password and keep the host Android device updated.
+Do not expose this URL or tunnel secret publicly. The HTTPS endpoint is reachable from the internet; the PocketLink server's Basic Authentication remains required for API and file operations. The Worker rejects cross-origin browser requests and strips the Origin header before forwarding; this is a CSRF defense, not a replacement for authentication. Use a long, unique server password and keep the host Android device updated.
 
 ## Development
 
