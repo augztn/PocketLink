@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import time
 from pathlib import Path
 from typing import Any
 
@@ -22,9 +23,15 @@ from asyncssh.constants import (
 from app.sftp_store import SFTPStore
 
 class SFTPAuthServer(asyncssh.SSHServer):
-    def __init__(self, store: SFTPStore, connections: set[Any]):
+    def __init__(
+        self,
+        store: SFTPStore,
+        connections: set[Any],
+        auth_failures: dict[str, list[float]],
+    ):
         self.store = store
         self.connections = connections
+        self.auth_failures = auth_failures
 
     def connection_made(self, connection: asyncssh.SSHServerConnection) -> None:
         self.connection = connection
@@ -42,7 +49,30 @@ class SFTPAuthServer(asyncssh.SSHServer):
         return True
 
     def validate_password(self, username: str, password: str) -> bool:
-        return self.store.verify_password(username, password)
+        connection = getattr(self, "connection", None)
+        peer = connection.get_extra_info("peername") if connection else None
+        peer_key = str(peer[0] if isinstance(peer, tuple) and peer else peer or "unknown")
+        now = time.monotonic()
+        recent = [
+            attempt for attempt in self.auth_failures.get(peer_key, [])
+            if now - attempt < 60
+        ]
+        if len(recent) >= 5:
+            self.auth_failures[peer_key] = recent
+            return False
+        valid = self.store.verify_password(username, password)
+        if valid:
+            self.auth_failures.pop(peer_key, None)
+            return True
+        recent.append(now)
+        self.auth_failures[peer_key] = recent
+        if len(self.auth_failures) > 4096:
+            self.auth_failures = {
+                address: [attempt for attempt in attempts if now - attempt < 60]
+                for address, attempts in self.auth_failures.items()
+                if any(now - attempt < 60 for attempt in attempts)
+            }
+        return False
 
     def session_requested(self) -> bool:
         return True
@@ -165,6 +195,7 @@ class RestrictedSFTPServer(asyncssh.SFTPServer):
 async def start_listener(
     store: SFTPStore,
     connections: set[Any],
+    auth_failures: dict[str, list[float]],
     host: str,
     port: int,
 ) -> tuple[asyncssh.SSHAcceptor, str]:
@@ -184,7 +215,7 @@ async def start_listener(
         except FileExistsError:
             key = asyncssh.read_private_key(str(key_path))
     listener = await asyncssh.create_server(
-        lambda: SFTPAuthServer(store, connections),
+        lambda: SFTPAuthServer(store, connections, auth_failures),
         host,
         port,
         server_host_keys=[key],
@@ -194,6 +225,8 @@ async def start_listener(
         agent_forwarding=False,
         x11_forwarding=False,
         line_editor=False,
+        max_auth_attempts=5,
+        login_timeout=30,
     )
     return listener, key.get_fingerprint()
 
@@ -205,6 +238,7 @@ async def run_sftp_service(
     poll_interval: float = 2.0,
 ) -> None:
     connections: set[Any] = set()
+    auth_failures: dict[str, list[float]] = {}
     listener: asyncssh.SSHAcceptor | None = None
     last_error: str | None = None
     fingerprint: str | None = None
@@ -219,7 +253,9 @@ async def run_sftp_service(
             enabled = store.is_enabled()
             if enabled and listener is None:
                 try:
-                    listener, fingerprint = await start_listener(store, connections, host, port)
+                    listener, fingerprint = await start_listener(
+                        store, connections, auth_failures, host, port
+                    )
                     last_error = None
                 except (OSError, asyncssh.Error, RuntimeError) as error:
                     last_error = str(error)
