@@ -106,3 +106,13 @@ def test_existing_runtime_database_is_migrated_for_host_key_fingerprint(tmp_path
             row["name"] for row in connection.execute("PRAGMA table_info(sftp_runtime)")
         }
     assert "host_key_fingerprint" in columns
+
+def test_sftp_storage_root_rejects_a_symbolic_link(tmp_path):
+    target = tmp_path / "real-sftp"
+    target.mkdir()
+    link = tmp_path / "sftp-link"
+    link.symlink_to(target, target_is_directory=True)
+
+    store = SFTPStore(link)
+    with pytest.raises(RuntimeError, match="storage root must not be a symbolic link"):
+        store.list_users()

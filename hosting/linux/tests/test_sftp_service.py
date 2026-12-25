@@ -193,3 +193,28 @@ def test_password_authentication_is_rate_limited_per_peer(tmp_path):
         assert not server.validate_password("alice", "wrong-password")
     assert not server.validate_password("alice", PASSWORD)
 
+def test_password_rate_limit_cache_is_bounded_and_evicts_oldest_peer():
+    from app.sftp_service import MAX_AUTH_FAILURE_PEERS
+
+    class RejectingStore:
+        @staticmethod
+        def verify_password(username, password):
+            return False
+
+    server = SFTPAuthServer(RejectingStore(), set(), {})
+
+    class Connection:
+        def __init__(self, address):
+            self.address = address
+
+        def get_extra_info(self, name):
+            return (self.address, 2200)
+
+    for index in range(MAX_AUTH_FAILURE_PEERS + 1):
+        address = f"192.0.{index // 256}.{index % 256}"
+        server.connection = Connection(address)
+        assert not server.validate_password("alice", "incorrect-password")
+
+    assert len(server.auth_failures) == MAX_AUTH_FAILURE_PEERS
+    assert "192.0.0.0" not in server.auth_failures
+    assert f"192.0.{MAX_AUTH_FAILURE_PEERS // 256}.{MAX_AUTH_FAILURE_PEERS % 256}" in server.auth_failures

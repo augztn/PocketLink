@@ -36,16 +36,23 @@ class SFTPStore:
     """Separate SFTP identity store and filesystem, isolated from hosting apps/secrets."""
 
     def __init__(self, root: Path):
-        self.root = Path(root).resolve()
+        # Keep the configured path lexical until the first filesystem check so a
+        # symlink at the storage-root itself cannot disappear during resolution.
+        self.root = Path(root).expanduser().absolute()
         self.users_root = self.root / "users"
         self.database_path = self.root / "sftp.sqlite3"
         self._initialized = False
         self._init_lock = threading.Lock()
 
     def _connect(self) -> sqlite3.Connection:
+        if self.root.is_symlink():
+            raise RuntimeError("SFTP storage root must not be a symbolic link")
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         if self.root.is_symlink():
             raise RuntimeError("SFTP storage root must not be a symbolic link")
+        self.root = self.root.resolve(strict=True)
+        self.users_root = self.root / "users"
+        self.database_path = self.root / "sftp.sqlite3"
         os.chmod(self.root, 0o700)
         self.users_root.mkdir(parents=True, exist_ok=True, mode=0o700)
         if self.users_root.is_symlink():

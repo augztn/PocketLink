@@ -22,6 +22,11 @@ from asyncssh.constants import (
 
 from app.sftp_store import SFTPStore
 
+AUTH_FAILURE_WINDOW_SECONDS = 60
+MAX_AUTH_FAILURES_PER_PEER = 5
+MAX_AUTH_FAILURE_PEERS = 4096
+
+
 class SFTPAuthServer(asyncssh.SSHServer):
     def __init__(
         self,
@@ -55,9 +60,12 @@ class SFTPAuthServer(asyncssh.SSHServer):
         now = time.monotonic()
         recent = [
             attempt for attempt in self.auth_failures.get(peer_key, [])
-            if now - attempt < 60
+            if now - attempt < AUTH_FAILURE_WINDOW_SECONDS
         ]
-        if len(recent) >= 5:
+        if len(recent) >= MAX_AUTH_FAILURES_PER_PEER:
+            # Keep recently active peers near the end of the insertion-ordered
+            # dictionary so bounded eviction removes the oldest activity first.
+            self.auth_failures.pop(peer_key, None)
             self.auth_failures[peer_key] = recent
             return False
         valid = self.store.verify_password(username, password)
@@ -65,14 +73,10 @@ class SFTPAuthServer(asyncssh.SSHServer):
             self.auth_failures.pop(peer_key, None)
             return True
         recent.append(now)
+        self.auth_failures.pop(peer_key, None)
         self.auth_failures[peer_key] = recent
-        if len(self.auth_failures) > 4096:
-            for address, attempts in list(self.auth_failures.items()):
-                active = [attempt for attempt in attempts if now - attempt < 60]
-                if active:
-                    self.auth_failures[address] = active
-                else:
-                    self.auth_failures.pop(address, None)
+        if len(self.auth_failures) > MAX_AUTH_FAILURE_PEERS:
+            self.auth_failures.pop(next(iter(self.auth_failures)))
         return False
 
     def session_requested(self) -> bool:
