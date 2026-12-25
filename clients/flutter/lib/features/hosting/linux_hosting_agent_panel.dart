@@ -783,9 +783,17 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'sftp://${(status['host'] as String? ?? '').isEmpty ? "your-host-or-tailscale-ip" : status['host']}: ${status['port'] ?? 8022}',
+                      'sftp://${(status['host'] as String? ?? '').isEmpty ? "your-host-or-tailscale-ip" : status['host']}:${status['port'] ?? 8022}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
+                    if (status['host_key_fingerprint'] is String)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: SelectableText(
+                          'SSH host key · ${status['host_key_fingerprint']}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
                     const SizedBox(height: 6),
                     const Text(
                       'Each account is jailed to its own folder. Shell, command execution and SSH port forwarding are disabled. New accounts are read-only.',
