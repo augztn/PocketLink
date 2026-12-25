@@ -865,3 +865,88 @@ def test_caddy_rejects_webhook_hostname_collision_with_app_domain(client, monkey
         )
     with pytest.raises(HTTPException, match="cannot also be assigned"):
         main.rebuild_caddyfile()
+
+
+def _create_python_workload(client, slug):
+    response = client.post("/api/apps", headers=headers(), json={
+        "name": "Python " + slug, "slug": slug, "kind": "website", "runtime": "python",
+    })
+    assert response.status_code == 200, response.text
+    return response.json()["app"]["id"]
+
+
+def test_dynamic_deployment_history_and_rollback_restore_previous_release(client, monkeypatch):
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setattr(main, "SECRET_KEY", Fernet.generate_key().decode())
+    app_id = _create_python_workload(client, "dynamic-history")
+    old_id, new_id = "a" * 32, "b" * 32
+    old_source = main.ROOT / "workloads" / app_id / old_id
+    new_source = main.ROOT / "workloads" / app_id / new_id
+    old_source.mkdir(parents=True)
+    new_source.mkdir(parents=True)
+    (old_source / "main.py").write_text("print('old')")
+    (new_source / "main.py").write_text("print('new')")
+    with main.database() as connection:
+        connection.execute("UPDATE apps SET state='running',release=? WHERE id=?", (new_id, app_id))
+        connection.execute(
+            "INSERT INTO workload_deployments(id,app_id,created,runtime,source_path,state,container_name,port,active) VALUES(?,?,?,?,?,'stopped','old-container',12001,0)",
+            (old_id, app_id, 1, "python", str(old_source.relative_to(main.ROOT))),
+        )
+        connection.execute(
+            "INSERT INTO workload_deployments(id,app_id,created,runtime,source_path,state,container_name,port,active) VALUES(?,?,?,?,?,'running','new-container',12002,1)",
+            (new_id, app_id, 2, "python", str(new_source.relative_to(main.ROOT))),
+        )
+    calls = []
+    monkeypatch.setattr(main.runner, "start", lambda *args: calls.append(args) or {"container": "restored-container", "port": 12003})
+    history = client.get(f"/api/apps/{app_id}/deployments", headers=headers())
+    assert history.status_code == 200
+    assert [item["id"] for item in history.json()["items"]] == [new_id, old_id]
+    assert "source_path" not in history.json()["items"][0]
+    response = client.post(f"/api/apps/{app_id}/rollback", headers=headers(), json={"release_id": old_id})
+    assert response.status_code == 200, response.text
+    assert response.json()["deployment"]["id"] == old_id
+    assert "source_path" not in response.json()["deployment"]
+    assert calls[0][3] == old_source
+    with main.database() as connection:
+        rows = connection.execute("SELECT id,active,state FROM workload_deployments WHERE app_id=?", (app_id,)).fetchall()
+        state = connection.execute("SELECT state,release FROM apps WHERE id=?", (app_id,)).fetchone()
+    assert {row["id"]: row["active"] for row in rows} == {old_id: 1, new_id: 0}
+    assert state["state"] == "running" and state["release"] == old_id
+
+
+def test_failed_new_workload_start_restores_previous_active_release(client, monkeypatch):
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setattr(main, "SECRET_KEY", Fernet.generate_key().decode())
+    app_id = _create_python_workload(client, "dynamic-recovery")
+    old_id = "c" * 32
+    old_source = main.ROOT / "workloads" / app_id / old_id
+    old_source.mkdir(parents=True)
+    (old_source / "main.py").write_text("print('old')")
+    with main.database() as connection:
+        connection.execute("UPDATE apps SET state='running',release=? WHERE id=?", (old_id, app_id))
+        connection.execute(
+            "INSERT INTO workload_deployments(id,app_id,created,runtime,source_path,state,container_name,port,active) VALUES(?,?,?,?,?,'running','old-container',12004,1)",
+            (old_id, app_id, 1, "python", str(old_source.relative_to(main.ROOT))),
+        )
+    monkeypatch.setattr(main.runner, "build", lambda *args: None)
+    calls = []
+    def start_workload(*args):
+        calls.append(args)
+        if len(calls) == 1:
+            raise main.RunnerError("simulated new release startup failure")
+        return {"container": "recovered-container", "port": 12005}
+    monkeypatch.setattr(main.runner, "start", start_workload)
+    response = client.post(
+        f"/api/apps/{app_id}/deploy/source",
+        headers=headers(),
+        files={"file": ("source.zip", archive([("main.py", "print('new')")]), "application/zip")},
+    )
+    assert response.status_code == 503
+    assert len(calls) == 2 and calls[1][3] == old_source
+    with main.database() as connection:
+        deployment = connection.execute("SELECT active,state FROM workload_deployments WHERE id=?", (old_id,)).fetchone()
+        app = connection.execute("SELECT state,release FROM apps WHERE id=?", (app_id,)).fetchone()
+    assert deployment["active"] == 1 and deployment["state"] == "running"
+    assert app["state"] == "running" and app["release"] == old_id

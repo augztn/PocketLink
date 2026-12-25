@@ -409,7 +409,6 @@ def rollback(aid:str,body:RollbackRequest):
    if not deployment: raise HTTPException(404,"Workload release not found")
    source=(ROOT/deployment["source_path"]).resolve()
    if ROOT not in source.parents or not source.is_dir(): raise HTTPException(404,"Workload release source is missing")
-   source_path=deployment["source_path"]
   else:
    deployment=c.execute("SELECT * FROM releases WHERE id=? AND app_id=?",(rid,aid)).fetchone()
    if not deployment or not (ROOT/"sites"/aid/rid/"index.html").is_file():
@@ -428,7 +427,7 @@ def rollback(aid:str,body:RollbackRequest):
    c.execute("UPDATE apps SET release=?,state='running' WHERE id=?",(rid,aid))
    domain=c.execute("SELECT 1 FROM app_domains WHERE app_id=?",(aid,)).fetchone() if CADDY_ENABLED else None
   restored={"id":rid,"app_id":aid,"runtime":runtime,"state":"running","container_name":result["container"],
-            "port":result["port"],"active":True,"source_path":source_path}
+            "port":result["port"],"active":True}
  else:
   with database() as c:
    c.execute("UPDATE releases SET active=0 WHERE app_id=?",(aid,))
