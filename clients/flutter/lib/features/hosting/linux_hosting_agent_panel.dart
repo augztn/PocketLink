@@ -163,6 +163,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     final slug = TextEditingController();
     String runtime = 'static';
     String kind = 'website';
+    bool slugEdited = false;
     final runtimes = <String>[
       'static',
       if (_capabilities['node_runtime'] == true) 'node',
@@ -183,9 +184,197 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                 controller: name,
                 decoration: const InputDecoration(labelText: 'Application name'),
                 onChanged: (value) {
-                  if (slug.text.isEmpty) {
+                  if (!slugEdited) {
                     slug.text = value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')
-                        .replaceAll(RegExp(r'^-+|-+$'), '');
+                        .replaceAll(RegExp(r'^-+|-+
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: slug,
+                decoration: const InputDecoration(labelText: 'Slug'),
+                onChanged: (_) => slugEdited = true,
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: kind,
+                decoration: const InputDecoration(labelText: 'Application type'),
+                items: const [
+                  DropdownMenuItem(value: 'website', child: Text('Website')),
+                  if (dynamicRuntimes.isNotEmpty)
+                    DropdownMenuItem(value: 'telegram_bot', child: Text('Telegram bot')),
+                ],
+                onChanged: (value) => update(() {
+                  kind = value ?? 'website';
+                  if (kind == 'telegram_bot' && runtime == 'static') runtime = dynamicRuntimes.first;
+                }),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: runtime,
+                decoration: const InputDecoration(labelText: 'Runtime'),
+                items: [
+                  for (final value in runtimes.where((item) => kind != 'telegram_bot' || item != 'static'))
+                    DropdownMenuItem(value: value, child: Text(value.toUpperCase())),
+                ],
+                onChanged: (value) => update(() => runtime = value ?? runtime),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                final appName = name.text.trim();
+                final appSlug = slug.text.trim();
+                if (appName.isEmpty || appName.length > 64 ||
+                    !RegExp(r'^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$').hasMatch(appSlug)) return;
+                Navigator.pop(dialogContext, {'name': appName, 'slug': appSlug, 'runtime': runtime, 'kind': kind});
+              },
+              child: const Text('Create'),
+            ),
+          ],
+        ),
+      ),
+    );
+    name.dispose();
+    slug.dispose();
+    if (result == null || !mounted) return;
+    try {
+      await _api.createApplication(config, name: result['name']!, slug: result['slug']!,
+          runtime: result['runtime']!, kind: result['kind']!);
+      await _refresh();
+      if (mounted) _toast('Linux application created.');
+    } catch (error) {
+      if (mounted) setState(() => _error = _message(error));
+    }
+  }
+
+  Future<void> _deploy(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    final id = app['id'] as String;
+    final selected = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['zip']);
+    final path = selected?.path;
+    if (path == null || path.isEmpty || !mounted) return;
+    setState(() => _busyApp = id);
+    try {
+      await _api.deployArchive(config, appId: id, archivePath: path, isStatic: app['runtime'] == 'static');
+      await _refresh();
+      if (mounted) _toast('Deployment built and activated.');
+    } catch (error) {
+      if (mounted) setState(() => _error = _message(error));
+    } finally {
+      if (mounted) setState(() => _busyApp = null);
+    }
+  }
+
+  Future<void> _action(Map<String, dynamic> app, String action) async {
+    final config = _config;
+    if (config == null) return;
+    final id = app['id'] as String;
+    setState(() => _busyApp = id);
+    try {
+      await _api.lifecycle(config, appId: id, action: action);
+      await _refresh();
+    } catch (error) {
+      if (mounted) setState(() => _error = _message(error));
+    } finally {
+      if (mounted) setState(() => _busyApp = null);
+    }
+  }
+
+  Future<void> _logs(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    try {
+      final value = await _api.logs(config, app['id'] as String);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('${app['name']} · Logs'),
+          content: SizedBox(
+            width: 560,
+            height: 360,
+            child: SingleChildScrollView(
+              child: SelectableText(value.isEmpty ? 'No logs available.' : value,
+                  style: const TextStyle(fontFamily: 'monospace')),
+            ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
+        ),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = _message(error));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final config = _config;
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.dns_rounded),
+            const SizedBox(width: 8),
+            Expanded(child: Text('Linux Hosting Agent', style: Theme.of(context).textTheme.titleMedium)),
+            if (config != null)
+              IconButton(tooltip: 'Refresh Linux apps', onPressed: _loading ? null : _refresh,
+                  icon: const Icon(Icons.refresh_rounded)),
+            IconButton(tooltip: config == null ? 'Connect agent' : 'Agent settings',
+                onPressed: _busy ? null : _configure, icon: const Icon(Icons.settings_ethernet_rounded)),
+          ]),
+          Text(config == null ? 'Connect a separate Linux host to deploy websites and supervised workloads.' : config.endpoint,
+              style: TextStyle(color: colors.onSurfaceVariant)),
+          if (config == null)
+            Align(alignment: Alignment.centerLeft,
+              child: TextButton.icon(onPressed: _configure, icon: const Icon(Icons.link_rounded), label: const Text('Connect agent')))
+          else ...[
+            const SizedBox(height: 8),
+            if (_error != null)
+              Text(_error!, style: TextStyle(color: colors.error)),
+            if (_loading)
+              const LinearProgressIndicator()
+            else ...[
+              Text('RUNTIMES · ${['node','python','go','php'].where((key) => _capabilities['${key}_runtime'] == true).map((e) => e.toUpperCase()).join(' · ')}',
+                  style: Theme.of(context).textTheme.labelSmall),
+              const SizedBox(height: 8),
+              Row(children: [
+                FilledButton.tonalIcon(onPressed: _create, icon: const Icon(Icons.add_rounded), label: const Text('New app')),
+                const Spacer(),
+                TextButton(onPressed: _disconnect, child: const Text('Disconnect')),
+              ]),
+              if (_apps.isEmpty)
+                const Padding(padding: EdgeInsets.all(12), child: Text('No Linux applications yet.'))
+              else
+                for (final app in _apps)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(app['kind'] == 'telegram_bot' ? Icons.smart_toy_outlined : Icons.web_rounded),
+                    title: Text(app['name'] as String? ?? 'Application'),
+                    subtitle: Text('${(app['runtime'] as String? ?? 'unknown').toUpperCase()} · ${(app['state'] as String? ?? 'unknown').toUpperCase()}'),
+                    trailing: Wrap(spacing: 0, children: [
+                      IconButton(tooltip: 'Deploy ZIP', onPressed: _busyApp == app['id'] ? null : () => _deploy(app),
+                          icon: _busyApp == app['id'] ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.upload_file_rounded)),
+                      if (app['runtime'] != 'static') ...[
+                        IconButton(tooltip: 'Start', onPressed: () => _action(app, 'start'), icon: const Icon(Icons.play_arrow_rounded)),
+                        IconButton(tooltip: 'Stop', onPressed: () => _action(app, 'stop'), icon: const Icon(Icons.stop_rounded)),
+                        IconButton(tooltip: 'Restart', onPressed: () => _action(app, 'restart'), icon: const Icon(Icons.restart_alt_rounded)),
+                        IconButton(tooltip: 'Logs', onPressed: () => _logs(app), icon: const Icon(Icons.article_outlined)),
+                      ],
+                    ]),
+                  ),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+), '');
                   }
                 },
               ),
