@@ -60,7 +60,9 @@ services:
       start_period: 10s
       retries: 3
   sftp-agent:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.sftp
     user: "1001:1001"
     restart: unless-stopped
     command: ["python", "-m", "app.sftp_server"]
