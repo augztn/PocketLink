@@ -200,9 +200,13 @@ def record_deployment(aid:str,root:Path,rid:str,count:int,size:int)->None:
  staged=[]
  try:
   with database() as c:
+   if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
+    raise HTTPException(404,"Application not found")
    c.execute("UPDATE releases SET active=0 WHERE app_id=?",(aid,))
    c.execute("INSERT INTO releases VALUES(?,?,?,?,?,1)",(rid,aid,int(time.time()),count,size))
-   c.execute("UPDATE apps SET state='active',release=? WHERE id=?",(rid,aid))
+   updated=c.execute("UPDATE apps SET state='active',release=? WHERE id=?",(rid,aid))
+   if updated.rowcount != 1:
+    raise HTTPException(404,"Application not found")
    old=c.execute("SELECT id FROM releases WHERE app_id=? ORDER BY created DESC LIMIT -1 OFFSET 5",(aid,)).fetchall()
    for release in old:
     target=root/release["id"]

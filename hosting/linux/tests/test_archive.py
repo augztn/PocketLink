@@ -497,3 +497,27 @@ def test_deployment_database_failure_preserves_previous_release(client, monkeypa
     assert client.get("/sites/docs/").text == "known-good"
     history = client.get(f"/api/apps/{app_id}/deployments", headers=headers())
     assert [item["id"] for item in history.json()["items"]] == [previous]
+
+
+
+def test_deployment_commit_rejects_application_deleted_before_recording(client):
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Docs", "slug": "docs", "kind": "website", "runtime": "static"},
+    )
+    app_id = created.json()["app"]["id"]
+    response = client.delete(f"/api/apps/{app_id}", headers=headers())
+    assert response.status_code == 200
+
+    site_root = main.ROOT / "sites" / app_id
+    release_id = "a" * 32
+    (site_root / release_id).mkdir(parents=True)
+    (site_root / release_id / "index.html").write_text("orphan")
+
+    with pytest.raises(HTTPException) as error:
+        main.record_deployment(app_id, site_root, release_id, 1, 6)
+
+    assert error.value.status_code == 404
+    assert not (site_root / release_id).exists()
+    assert client.get(f"/api/apps/{app_id}/deployments", headers=headers()).status_code == 404
