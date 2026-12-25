@@ -218,6 +218,21 @@ def test_static_deploy_and_rollback(client):
     assert second != first
 
 
+def test_rollback_rejects_malformed_release_identifiers(client):
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Docs", "slug": "docs", "kind": "website", "runtime": "static"},
+    )
+    app_id = created.json()["app"]["id"]
+
+    for payload in ({}, {"release_id": "not-a-release-id"}, {"release_id": "g" * 32}, []):
+        response = client.post(
+            f"/api/apps/{app_id}/rollback", headers=headers(), json=payload
+        )
+        assert response.status_code == 422, response.text
+
+
 def test_delete_application_removes_releases_and_site_files(client):
     created = client.post(
         "/api/apps",
