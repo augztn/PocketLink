@@ -178,6 +178,7 @@ async def start_listener(
         raise RuntimeError("SFTP host key must not be a symbolic link")
     if key_path.exists():
         key = asyncssh.read_private_key(str(key_path))
+        os.chmod(key_path, 0o600)
     else:
         key = asyncssh.generate_private_key("ssh-ed25519")
         try:
@@ -211,6 +212,12 @@ async def run_sftp_service(
     listener: asyncssh.SSHAcceptor | None = None
     last_error: str | None = None
     fingerprint: str | None = None
+    key_path = store.root / "ssh_host_ed25519_key"
+    if key_path.is_file() and not key_path.is_symlink():
+        try:
+            fingerprint = asyncssh.read_private_key(str(key_path)).get_fingerprint()
+        except (OSError, asyncssh.Error):
+            last_error = "Existing SFTP host key could not be read; replace it only after verifying client trust."
     try:
         while True:
             enabled = store.is_enabled()
