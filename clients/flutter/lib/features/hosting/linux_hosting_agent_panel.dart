@@ -342,6 +342,119 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     }
   }
 
+
+  Future<void> _manageSecrets(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    final appId = app['id'] as String;
+    final name = TextEditingController();
+    final value = TextEditingController();
+    try {
+      final initialNames = await _api.secretNames(config, appId);
+      if (!mounted) return;
+      final names = List<String>.from(initialNames);
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, updateDialog) => AlertDialog(
+            title: Text('${app['name']} · Environment secrets'),
+            content: SizedBox(
+              width: 520,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Values are encrypted at rest and never returned by the API. Restart the workload after changing a secret so the new environment is applied.'),
+                  const SizedBox(height: 12),
+                  if (names.isEmpty)
+                    const Text('No secrets configured.')
+                  else
+                    SizedBox(
+                      height: 120,
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: [
+                          for (final secretName in names)
+                            ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(secretName, style: const TextStyle(fontFamily: 'monospace')),
+                              trailing: IconButton(
+                                tooltip: 'Delete secret',
+                                icon: const Icon(Icons.delete_outline_rounded),
+                                onPressed: () async {
+                                  try {
+                                    await _api.deleteSecret(config, appId: appId, name: secretName);
+                                    updateDialog(() => names.remove(secretName));
+                                  } catch (error) {
+                                    if (mounted) setState(() => _error = _errorText(error));
+                                  }
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  const Divider(),
+                  TextField(
+                    controller: name,
+                    textCapitalization: TextCapitalization.characters,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Environment variable name',
+                      hintText: 'TELEGRAM_BOT_TOKEN',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: value,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: const InputDecoration(labelText: 'Secret value'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Done'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  try {
+                    final secretName = name.text.trim().toUpperCase();
+                    await _api.putSecret(
+                      config,
+                      appId: appId,
+                      name: secretName,
+                      value: value.text,
+                    );
+                    updateDialog(() {
+                      if (!names.contains(secretName)) names.add(secretName);
+                      names.sort();
+                      value.clear();
+                    });
+                    if (mounted) _notify('Secret saved. Restart the workload to apply it.');
+                  } catch (error) {
+                    if (mounted) setState(() => _error = _errorText(error));
+                  }
+                },
+                child: const Text('Save secret'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      name.dispose();
+      value.dispose();
+    }
+  }
+
   Future<void> _logs(Map<String, dynamic> app) async {
     final config = _config;
     if (config == null) return;
@@ -599,6 +712,11 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                                     child: CircularProgressIndicator(strokeWidth: 2),
                                   )
                                 : const Icon(Icons.upload_file_rounded),
+                          ),
+                          IconButton(
+                            tooltip: 'Manage environment secrets',
+                            onPressed: _busy ? null : () => _manageSecrets(app),
+                            icon: const Icon(Icons.key_rounded),
                           ),
                           IconButton(
                             tooltip: 'Configure GitHub push deployment',

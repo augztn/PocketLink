@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -206,5 +208,83 @@ extension LinuxHostingAgentWebhooks on LinuxHostingAgentApi {
       );
     }
     return response.data!;
+  }
+}
+
+
+extension LinuxHostingAgentSecrets on LinuxHostingAgentApi {
+  Future<List<String>> secretNames(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/secrets',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not list application secrets.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items
+        .whereType<Map>()
+        .map((item) => item['name'])
+        .whereType<String>()
+        .toList(growable: false);
+  }
+
+  Future<void> putSecret(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+    required String value,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[A-Z_][A-Z0-9_]{0,127}$').hasMatch(name)) {
+      throw const FormatException('Invalid application or secret name.');
+    }
+    if (value.isEmpty ||
+        value.contains(RegExp(r'[\r\n\x00]')) ||
+        utf8.encode(value).length > 16 * 1024) {
+      throw const FormatException('Secret values must be non-empty, single-line and no larger than 16 KiB.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/secrets',
+      data: {'name': name, 'value': value},
+    );
+    if (response.statusCode != 200 || response.data?['stored'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not save application secret.',
+      );
+    }
+  }
+
+  Future<void> deleteSecret(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[A-Z_][A-Z0-9_]{0,127}$').hasMatch(name)) {
+      throw const FormatException('Invalid application or secret name.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/secrets/$name',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not delete application secret.',
+      );
+    }
   }
 }
