@@ -760,7 +760,7 @@ def test_github_webhook_rejects_bad_signature_and_unexpected_repository(client, 
     invalid = client.post(f"/webhooks/github/{app_id}", content=payload,
                           headers={**base_headers, "X-Hub-Signature-256": "sha256=" + "0" * 64})
     assert invalid.status_code == 401
-    monkeypatch.setattr(main, "process_github_delivery", lambda *args: None)
+    monkeypatch.setattr(main, "process_github_delivery", lambda *args, **kwargs: None)
     secret = main.secret_cipher().decrypt(
         __import__("sqlite3").connect(main.DB).execute(
             "SELECT secret_ciphertext FROM app_webhooks WHERE app_id=?", (app_id,)
@@ -954,7 +954,7 @@ def test_failed_new_workload_start_restores_previous_active_release(client, monk
 
 def test_failed_source_build_persists_build_log(client, monkeypatch):
     app_id = _create_python_workload(client, "build-failure")
-    monkeypatch.setattr(main.runner, "build", lambda *args: (_ for _ in ()).throw(main.RunnerError("compiler failed")))
+    monkeypatch.setattr(main.runner, "build", lambda *args, **kwargs: (_ for _ in ()).throw(main.RunnerError("compiler failed")))
     response = client.post(
         f"/api/apps/{app_id}/deploy/source",
         headers=headers(),
@@ -972,7 +972,7 @@ def test_successful_source_build_persists_pipeline_output(client, monkeypatch):
 
     monkeypatch.setattr(main, "SECRET_KEY", Fernet.generate_key().decode())
     app_id = _create_python_workload(client, "build-success")
-    monkeypatch.setattr(main.runner, "build", lambda *args: "pipeline completed")
+    monkeypatch.setattr(main.runner, "build", lambda *args, **kwargs: "pipeline completed")
     monkeypatch.setattr(main.runner, "start", lambda *args: {"container": "test-container", "port": 12006})
     response = client.post(
         f"/api/apps/{app_id}/deploy/source",
