@@ -37,6 +37,40 @@ class NativeApiDeviceTokensTest {
     }
 
     @Test
+    fun corruptedRegistryFailsClosedWithoutOverwritingStoredData() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferences = context.getSharedPreferences("device-token-corrupted-test", 0)
+        val corrupted = "{not-valid-json"
+        preferences.edit().putString("native_api_device_tokens_v1", corrupted).commit()
+        val store = NativeApiDeviceTokens(preferences)
+
+        var issueFailed = false
+        try {
+            store.issue("Replacement")
+        } catch (_: IllegalStateException) {
+            issueFailed = true
+        }
+        assertTrue("Issuing a credential must fail for a corrupted registry", issueFailed)
+
+        var listFailed = false
+        try {
+            store.list()
+        } catch (_: IllegalStateException) {
+            listFailed = true
+        }
+        assertTrue("Listing a corrupted registry must report the integrity failure", listFailed)
+
+        var revokeFailed = false
+        try {
+            store.revoke("existing-id")
+        } catch (_: IllegalStateException) {
+            revokeFailed = true
+        }
+        assertTrue("Revoking against a corrupted registry must fail closed", revokeFailed)
+        assertEquals(corrupted, preferences.getString("native_api_device_tokens_v1", null))
+    }
+
+    @Test
     fun rejectsMalformedAndTamperedDeviceCredentials() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val preferences = context.getSharedPreferences("device-token-invalid-test", 0)

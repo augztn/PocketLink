@@ -104,8 +104,13 @@ internal class NativeApiDeviceTokens(
         val raw = preferences.getString(PREFERENCE_KEY, null) ?: return JSONArray()
         return try {
             JSONArray(raw)
-        } catch (_: Exception) {
-            JSONArray()
+        } catch (error: Exception) {
+            // Never reinterpret a damaged registry as empty: a later issue or
+            // revoke would otherwise overwrite every credential record.
+            throw IllegalStateException(
+                "The device credential registry is corrupted; refusing to modify it.",
+                error
+            )
         }
     }
 
