@@ -94,6 +94,28 @@ class NativeWebDavVolumeRoutesTest {
     }
 
     @Test
+    fun depthZeroReturnsOnlyTheRequestedSafResource() {
+        val root = Files.createTempDirectory("pocketlink-webdav-saf-depth-zero").toFile()
+        try {
+            File(root, "child.flac").writeBytes(byteArrayOf(1, 2, 3))
+            val response = routes(root).serve(
+                session(
+                    "/dav-volumes/usb1/",
+                    NanoHTTPD.Method.PROPFIND,
+                    mapOf("depth" to "0")
+                )
+            ) ?: error("SAF WebDAV route did not handle Depth 0 PROPFIND")
+            val body = response.data.bufferedReader().use { it.readText() }
+
+            assertEquals(207, response.status.requestStatus)
+            assertTrue(body.contains("/dav-volumes/usb1/"))
+            assertTrue(!body.contains("child.flac"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun missingDepthIsRejectedAsFiniteDepthPolicyRequires() {
         val root = Files.createTempDirectory("pocketlink-webdav-saf-missing-depth").toFile()
         try {
