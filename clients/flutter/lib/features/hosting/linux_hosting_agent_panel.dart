@@ -592,6 +592,318 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     }
   }
 
+  Future<void> _manageSftp() async {
+    final config = _config;
+    if (config == null) return;
+    try {
+      var status = await _api.sftpStatus(config);
+      var users = await _api.sftpUsers(config);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, updateDialog) {
+            Future<void> refresh() async {
+              try {
+                final values = await Future.wait<Object>([
+                  _api.sftpStatus(config),
+                  _api.sftpUsers(config),
+                ]);
+                updateDialog(() {
+                  status = values[0] as Map<String, dynamic>;
+                  users = values[1] as List<Map<String, dynamic>>;
+                });
+              } catch (error) {
+                if (mounted) _notify(_errorText(error));
+              }
+            }
+
+            Future<void> addUser() async {
+              final username = TextEditingController();
+              final password = TextEditingController();
+              var writable = false;
+              final draft = await showDialog<Map<String, Object?>>(
+                context: dialogContext,
+                builder: (createContext) => StatefulBuilder(
+                  builder: (createContext, updateCreate) => AlertDialog(
+                    title: const Text('Create SFTP account'),
+                    content: SizedBox(
+                      width: 420,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          TextField(
+                            controller: username,
+                            autocorrect: false,
+                            decoration: const InputDecoration(
+                              labelText: 'Username',
+                              helperText: '3–32 lowercase letters, digits, "_" or "-".',
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: password,
+                            obscureText: true,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            decoration: const InputDecoration(
+                              labelText: 'Password',
+                              helperText: 'Use at least 16 characters.',
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: writable,
+                            onChanged: (value) => updateCreate(() => writable = value),
+                            title: const Text('Allow uploads and changes'),
+                            subtitle: const Text('Off by default: read-only access.'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(createContext),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        onPressed: () {
+                          Navigator.pop(createContext, {
+                            'username': username.text.trim(),
+                            'password': password.text,
+                            'writable': writable,
+                          });
+                        },
+                        child: const Text('Create account'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+              username.dispose();
+              password.dispose();
+              if (draft == null || !dialogContext.mounted) return;
+              try {
+                final created = await _api.createSftpUser(
+                  config,
+                  username: draft['username']! as String,
+                  password: draft['password']! as String,
+                  writable: draft['writable']! as bool,
+                );
+                await refresh();
+                if (!dialogContext.mounted) return;
+                final host = (status['host'] as String? ?? '').trim();
+                final port = status['port'] ?? 8022;
+                await showDialog<void>(
+                  context: dialogContext,
+                  builder: (credentialContext) => AlertDialog(
+                    title: const Text('SFTP account created'),
+                    content: SizedBox(
+                      width: 480,
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('Copy the password now. It is not stored in readable form and cannot be retrieved later.'),
+                            const SizedBox(height: 12),
+                            const Text('SERVER'),
+                            SelectableText('sftp://${host.isEmpty ? "your-host-or-tailscale-ip" : host}:$port'),
+                            const SizedBox(height: 8),
+                            const Text('USERNAME'),
+                            SelectableText(created['username'] as String),
+                            const SizedBox(height: 8),
+                            const Text('PASSWORD'),
+                            SelectableText(draft['password']! as String),
+                            const SizedBox(height: 8),
+                            Text(
+                              created['writable'] == 1
+                                  ? 'This account can upload and modify files.'
+                                  : 'This account is read-only.',
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(credentialContext),
+                        child: const Text('Done'),
+                      ),
+                    ],
+                  ),
+                );
+              } catch (error) {
+                if (dialogContext.mounted) _notify(_errorText(error));
+              }
+            }
+
+            Future<void> removeUser(String username) async {
+              final confirmed = await showDialog<bool>(
+                context: dialogContext,
+                builder: (confirmContext) => AlertDialog(
+                  title: Text('Delete SFTP account "$username"?'),
+                  content: const Text('This revokes access and permanently deletes this account’s SFTP home directory and its files.'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(confirmContext, false),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(confirmContext, true),
+                      child: const Text('Delete account and files'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed != true) return;
+              try {
+                await _api.deleteSftpUser(config, username: username);
+                await refresh();
+              } catch (error) {
+                if (dialogContext.mounted) _notify(_errorText(error));
+              }
+            }
+
+            return AlertDialog(
+              title: const Text('Restricted SFTP service'),
+              content: SizedBox(
+                width: 560,
+                height: 440,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      status['listening'] == true
+                          ? 'Listening on port ${status['port'] ?? 8022}'
+                          : status['online'] == true
+                              ? 'Service process online · listener stopped'
+                              : 'SFTP sidecar is offline. Update the Linux Compose stack to install it.',
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'sftp://${(status['host'] as String? ?? '').isEmpty ? "your-host-or-tailscale-ip" : status['host']}: ${status['port'] ?? 8022}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Each account is jailed to its own folder. Shell, command execution and SSH port forwarding are disabled. New accounts are read-only.',
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: status['enabled'] == true,
+                      onChanged: _busy ? null : (enabled) async {
+                        try {
+                          await _api.setSftpEnabled(config, enabled: enabled);
+                          await refresh();
+                        } catch (error) {
+                          if (dialogContext.mounted) _notify(_errorText(error));
+                        }
+                      },
+                      title: const Text('Enable SFTP listener'),
+                      subtitle: const Text('Separate service on TCP port 8022.'),
+                    ),
+                    Row(
+                      children: [
+                        Text('ACCOUNTS · ${users.length}'),
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: addUser,
+                          icon: const Icon(Icons.person_add_alt_1_rounded),
+                          label: const Text('Add account'),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 1),
+                    Expanded(
+                      child: users.isEmpty
+                          ? const Center(child: Text('No SFTP accounts configured.'))
+                          : ListView(
+                              children: [
+                                for (final user in users)
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: Text(user['username'] as String? ?? 'Unknown'),
+                                    subtitle: Text(
+                                      '${user['enabled'] == 1 ? "Enabled" : "Disabled"} · ${user['writable'] == 1 ? "Read/write" : "Read-only"}',
+                                    ),
+                                    trailing: Wrap(
+                                      spacing: 0,
+                                      children: [
+                                        IconButton(
+                                          tooltip: user['enabled'] == 1
+                                              ? 'Disable account'
+                                              : 'Enable account',
+                                          onPressed: () async {
+                                            try {
+                                              await _api.updateSftpUser(
+                                                config,
+                                                username: user['username'] as String,
+                                                enabled: user['enabled'] != 1,
+                                              );
+                                              await refresh();
+                                            } catch (error) {
+                                              if (dialogContext.mounted) _notify(_errorText(error));
+                                            }
+                                          },
+                                          icon: Icon(
+                                            user['enabled'] == 1
+                                                ? Icons.lock_open_rounded
+                                                : Icons.lock_outline_rounded,
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: user['writable'] == 1
+                                              ? 'Make read-only'
+                                              : 'Allow uploads',
+                                          onPressed: () async {
+                                            try {
+                                              await _api.updateSftpUser(
+                                                config,
+                                                username: user['username'] as String,
+                                                writable: user['writable'] != 1,
+                                              );
+                                              await refresh();
+                                            } catch (error) {
+                                              if (dialogContext.mounted) _notify(_errorText(error));
+                                            }
+                                          },
+                                          icon: Icon(
+                                            user['writable'] == 1
+                                                ? Icons.edit_rounded
+                                                : Icons.visibility_rounded,
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: 'Delete account and files',
+                                          onPressed: () => removeUser(user['username'] as String),
+                                          icon: const Icon(Icons.delete_outline_rounded),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Close'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    }
+  }
+
   Future<void> _configureWebhook(Map<String, dynamic> app) async {
     final config = _config;
     if (config == null) return;
@@ -775,6 +1087,12 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                       onPressed: _busy ? null : _create,
                       icon: const Icon(Icons.add_rounded),
                       label: const Text('New app'),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _manageSftp,
+                      icon: const Icon(Icons.folder_shared_outlined),
+                      label: const Text('SFTP access'),
                     ),
                     const Spacer(),
                     TextButton(
