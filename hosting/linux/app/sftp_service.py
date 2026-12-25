@@ -226,7 +226,6 @@ async def start_listener(
         agent_forwarding=False,
         x11_forwarding=False,
         line_editor=False,
-        max_auth_attempts=5,
         login_timeout=30,
     )
     return listener, key.get_fingerprint()
