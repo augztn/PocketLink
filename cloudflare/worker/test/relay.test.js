@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PocketLinkRelay, constantTimeEqual, readLimitedBody, sanitizeForwardedHeaders } from "../src/index.js";
+import { PocketLinkRelay, constantTimeEqual, readLimitedBody, sanitizeForwardedHeaders, verifyCloudflareAccessJwt } from "../src/index.js";
+import { webcrypto } from "node:crypto";
 
 test("tunnel secret comparison requires equal non-empty values", () => {
   assert.equal(constantTimeEqual("abc123", "abc123"), true);
@@ -365,5 +366,79 @@ test("relay rejects cross-origin and opaque browser origins before forwarding", 
     else globalThis.WebSocket = previousWebSocket;
     if (previousPair === undefined) delete globalThis.WebSocketRequestResponsePair;
     else globalThis.WebSocketRequestResponsePair = previousPair;
+  }
+});
+
+
+test("browser hostname requires Cloudflare Access while native API hostname remains compatible", async () => {
+  const previousWebSocket = globalThis.WebSocket;
+  const previousPair = globalThis.WebSocketRequestResponsePair;
+  globalThis.WebSocket = { OPEN: 1 };
+  globalThis.WebSocketRequestResponsePair = class {};
+  try {
+    const relay = new PocketLinkRelay(
+      { getWebSockets: () => [], setWebSocketAutoResponse: () => {} },
+      {
+        ACCESS_HOSTNAME: "browser.example",
+        CF_ACCESS_TEAM_DOMAIN: "team.cloudflareaccess.com",
+        CF_ACCESS_AUD: "pocketlink-browser-audience",
+      },
+    );
+    const denied = await relay.fetch(new Request("https://browser.example/", {
+      headers: { "Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "navigate" },
+    }));
+    assert.equal(denied.status, 401);
+    assert.match((await denied.json()).detail, /Cloudflare Access session/);
+
+    const native = await relay.fetch(new Request("https://api.example/health"));
+    assert.equal(native.status, 503);
+    assert.match((await native.json()).detail, /host is offline/);
+  } finally {
+    if (previousWebSocket === undefined) delete globalThis.WebSocket;
+    else globalThis.WebSocket = previousWebSocket;
+    if (previousPair === undefined) delete globalThis.WebSocketRequestResponsePair;
+    else globalThis.WebSocketRequestResponsePair = previousPair;
+  }
+});
+
+test("Cloudflare Access JWT verifier checks signature, issuer, audience and expiry", async () => {
+  const pair = await webcrypto.subtle.generateKey(
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true,
+    ["sign", "verify"],
+  );
+  const jwk = await webcrypto.subtle.exportKey("jwk", pair.publicKey);
+  jwk.kid = "access-test-key";
+  jwk.use = "sig";
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ keys: [jwk] }), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+  try {
+    const env = {
+      CF_ACCESS_TEAM_DOMAIN: "team.cloudflareaccess.com",
+      CF_ACCESS_AUD: "pocketlink-browser-audience",
+    };
+    const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const header = encode({ alg: "RS256", kid: "access-test-key", typ: "JWT" });
+    const claims = encode({
+      iss: "https://team.cloudflareaccess.com",
+      aud: ["pocketlink-browser-audience"],
+      exp: Math.floor(Date.now() / 1000) + 300,
+      nbf: Math.floor(Date.now() / 1000) - 5,
+    });
+    const signingInput = header + "." + claims;
+    const signature = await webcrypto.subtle.sign(
+      "RSASSA-PKCS1-v1_5",
+      pair.privateKey,
+      new TextEncoder().encode(signingInput),
+    );
+    const token = signingInput + "." + Buffer.from(signature).toString("base64url");
+    assert.equal(await verifyCloudflareAccessJwt(token, env), true);
+    assert.equal(await verifyCloudflareAccessJwt(token, { ...env, CF_ACCESS_AUD: "wrong-audience" }), false);
+    assert.equal(await verifyCloudflareAccessJwt(token + "x", env), false);
+  } finally {
+    globalThis.fetch = previousFetch;
   }
 });
