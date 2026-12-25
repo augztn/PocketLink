@@ -883,8 +883,7 @@ internal class NativeApiServer(
         }
         // Fetch Metadata is supplied by browsers and is not emitted by native clients.
         // Reject cross-site requests before cookie or cached Basic credentials can authorize them.
-        val fetchSite = session.headers["sec-fetch-site"]?.lowercase()
-        if (fetchSite == "cross-site") {
+        if (NativeBrowserRequestPolicy.isCrossSite(session.headers)) {
             return jsonError(Response.Status.FORBIDDEN, "Cross-site browser requests are not allowed.")
         }
         val cookieHeader = session.headers["cookie"]
