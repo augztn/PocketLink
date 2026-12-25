@@ -41,7 +41,14 @@ internal class NativeApiServer(
     }
     private val requestBodyParser = NativeApiRequestBodyParser()
     private val uploadAdmissionGate = UploadAdmissionGate(maxConcurrentUploads = 2)
-    private val apiAuthentication = NativeApiAuthentication(credentials::username, credentials::verify)
+    private val apiDeviceTokens by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        NativeApiDeviceTokens(prefs)
+    }
+    private val apiAuthentication = NativeApiAuthentication(
+        credentials::username,
+        credentials::verify,
+        apiDeviceTokens::isValid
+    )
     private val apiAuthRateLimiter = PeerAuthRateLimiter()
     @Volatile private var webDavListener: NativeWebDavListener? = null
     private val browserSessions = NativeBrowserSessions()
@@ -874,6 +881,12 @@ internal class NativeApiServer(
         if ((session.uri == "/" || session.uri == "/login") && session.method == Method.GET) {
             return NativeWebUi.response()
         }
+        // Fetch Metadata is supplied by browsers and is not emitted by native clients.
+        // Reject cross-site requests before cookie or cached Basic credentials can authorize them.
+        val fetchSite = session.headers["sec-fetch-site"]?.lowercase()
+        if (fetchSite == "cross-site") {
+            return jsonError(Response.Status.FORBIDDEN, "Cross-site browser requests are not allowed.")
+        }
         val cookieHeader = session.headers["cookie"]
         if (session.uri == "/api/auth/logout" && session.method == Method.POST) {
             browserSessions.revoke(cookieHeader)
@@ -916,6 +929,29 @@ internal class NativeApiServer(
         return try {
             val query = session.parameters.mapValues { (_, values) -> values.firstOrNull().orEmpty() }
             val path = query["path"].orEmpty()
+            val deviceTokenAuthorized = apiAuthentication.isDeviceToken(session.headers)
+            if (session.uri == "/api/auth/devices") {
+                if (deviceTokenAuthorized) {
+                    return jsonError(Response.Status.FORBIDDEN, "A device credential cannot manage other device credentials.")
+                }
+                return when (session.method) {
+                    Method.GET -> json(JSONObject().put("devices", apiDeviceTokens.list()))
+                        .apply { addHeader("Cache-Control", "no-store") }
+                    Method.POST -> try {
+                        val issued = apiDeviceTokens.issue(query["label"].orEmpty())
+                        json(issued).apply { addHeader("Cache-Control", "no-store") }
+                    } catch (error: IllegalStateException) {
+                        jsonError(Response.Status.CONFLICT, error.message ?: "Could not issue a device credential")
+                    }
+                    Method.DELETE -> {
+                        val id = query["id"].orEmpty()
+                        if (id.isBlank()) bad("A device credential id is required")
+                        else json(JSONObject().put("revoked", apiDeviceTokens.revoke(id)))
+                            .apply { addHeader("Cache-Control", "no-store") }
+                    }
+                    else -> jsonError(Response.Status.METHOD_NOT_ALLOWED, "Unsupported device credential operation")
+                }
+            }
             if (session.uri == "/api/media/shares" && session.method == Method.GET) {
                 return listMediaShares()
             }
