@@ -338,3 +338,152 @@ extension LinuxHostingAgentBuilds on LinuxHostingAgentApi {
     }
   }
 }
+
+extension LinuxHostingAgentSftp on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> sftpStatus(
+    LinuxHostingAgentConfig config,
+  ) async {
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/sftp/status',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load SFTP service status.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<void> setSftpEnabled(
+    LinuxHostingAgentConfig config, {
+    required bool enabled,
+  }) async {
+    final response = await _client(config).post<Map<String, dynamic>>(
+      enabled ? 'api/sftp/enable' : 'api/sftp/disable',
+    );
+    if (response.statusCode != 200 ||
+        response.data?['enabled'] != enabled) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not update SFTP service state.',
+      );
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> sftpUsers(
+    LinuxHostingAgentConfig config,
+  ) async {
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/sftp/users',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load SFTP users.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createSftpUser(
+    LinuxHostingAgentConfig config, {
+    required String username,
+    required String password,
+    bool writable = false,
+  }) async {
+    if (!RegExp(r'^[a-z][a-z0-9_-]{2,31}$').hasMatch(username)) {
+      throw const FormatException('SFTP username must be 3–32 lowercase letters, digits, "_" or "-".');
+    }
+    if (password.runes.length < 16 || password.runes.length > 128 ||
+        password.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
+      throw const FormatException('SFTP passwords must contain 16–128 characters and no control characters.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/sftp/users',
+      data: {
+        'username': username,
+        'password': password,
+        'writable': writable,
+      },
+    );
+    if (response.statusCode != 200 || response.data?['user'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not create SFTP user.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['user'] as Map);
+  }
+
+  Future<Map<String, dynamic>> updateSftpUser(
+    LinuxHostingAgentConfig config, {
+    required String username,
+    bool? enabled,
+    bool? writable,
+    String? password,
+  }) async {
+    if (!RegExp(r'^[a-z][a-z0-9_-]{2,31}$').hasMatch(username)) {
+      throw const FormatException('Invalid SFTP username.');
+    }
+    if (enabled == null && writable == null && password == null) {
+      throw const FormatException('Provide an SFTP account setting to update.');
+    }
+    if (password != null &&
+        (password.runes.length < 16 || password.runes.length > 128 ||
+         password.contains(RegExp(r'[\x00-\x1f\x7f]')))) {
+      throw const FormatException('SFTP passwords must contain 16–128 characters and no control characters.');
+    }
+    final data = <String, dynamic>{
+      if (enabled != null) 'enabled': enabled,
+      if (writable != null) 'writable': writable,
+      if (password != null) 'password': password,
+    };
+    final response = await _client(config).patch<Map<String, dynamic>>(
+      'api/sftp/users/$username',
+      data: data,
+    );
+    if (response.statusCode != 200 || response.data?['user'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not update SFTP user.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['user'] as Map);
+  }
+
+  Future<void> deleteSftpUser(
+    LinuxHostingAgentConfig config, {
+    required String username,
+  }) async {
+    if (!RegExp(r'^[a-z][a-z0-9_-]{2,31}$').hasMatch(username)) {
+      throw const FormatException('Invalid SFTP username.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/sftp/users/$username',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not delete SFTP user.',
+      );
+    }
+  }
+}
+
