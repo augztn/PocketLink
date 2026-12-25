@@ -73,6 +73,7 @@ class _SearchScreenState extends State<SearchScreen> {
   int _directoryCursor = 0;
   bool _scanInitialized = false;
   bool _scanTruncated = false;
+  bool _indexedSearchActive = false;
 
   @override
   void initState() {
@@ -88,6 +89,8 @@ class _SearchScreenState extends State<SearchScreen> {
     AppLogger.event('screen.closed', category: 'screen', component: 'search',
       fields: {'results_count': _results.length, 'loading': _loading});
     _debounce?.cancel();
+    _scanGeneration++;
+    _indexedSearchActive = false;
     _controller.removeListener(_queryChanged);
     _controller.dispose();
     super.dispose();
@@ -145,6 +148,13 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _queryChanged() {
     _quick = null;
+    // Indexed searches are query-specific. Invalidate an in-flight request so
+    // its response cannot publish results for text the user has already changed.
+    if (_indexedSearchActive) {
+      _scanGeneration++;
+      _indexedSearchActive = false;
+      _loading = false;
+    }
     _debounce?.cancel();
     if (_controller.text.trim().isEmpty) {
       setState(() { _error = null; _loading = false; });
@@ -200,17 +210,19 @@ class _SearchScreenState extends State<SearchScreen> {
     if (_loading) return;
     final query = _controller.text.trim();
     final generation = ++_scanGeneration;
+    _indexedSearchActive = true;
     AppLogger.event('search.loading_started', category: 'search', component: 'search_screen',
       fields: {'source': 'indexed', 'refresh': refresh, 'generation': generation});
     setState(() { _loading = true; _error = null; if (refresh) _results.clear(); });
     try {
       if (refresh) await widget.api.startMediaIndexScan();
       if (_volumes.isEmpty) await _loadVolumes();
+      if (!mounted || generation != _scanGeneration) return;
       Future<MediaIndexStatus> loadAllPages() async {
         final found = <_Result>[];
         var offset = 0;
         late MediaIndexStatus status;
-        while (true) {
+        while (mounted && generation == _scanGeneration) {
           final page = await widget.api.searchIndexedFiles(query, limit: 500, offset: offset);
           status = page.status;
           found.addAll(page.items.map((item) {
@@ -236,22 +248,26 @@ class _SearchScreenState extends State<SearchScreen> {
         if (!mounted || generation != _scanGeneration) return;
         status = await loadAllPages();
       }
+      if (!mounted || generation != _scanGeneration) return;
       if ((status.state == 'failed' || status.state == 'partial') && _results.isEmpty) {
-        if (mounted) setState(() => _loading = false);
+        _indexedSearchActive = false;
+        setState(() => _loading = false);
         await _scanLegacy(refresh: true);
         return;
       }
       if (mounted && generation == _scanGeneration) {
+        _indexedSearchActive = false;
         setState(() { _scanned = status.isUsable; _loading = false; });
         AppLogger.event('search.loading_completed', category: 'search', component: 'search_screen',
           fields: {'source': 'indexed', 'results_count': _results.length, 'usable': status.isUsable});
-        if (query.isNotEmpty) _saveHistory(query);
+        if (query.isNotEmpty && query == _controller.text.trim()) _saveHistory(query);
       }
     } on DioException catch (error) {
       AppLogger.warning('Indexed search failed; using directory scan', category: 'search',
         component: 'search_screen', fields: {'failure_type': error.type.name,
           'status_code': error.response?.statusCode});
       if (generation == _scanGeneration) {
+        _indexedSearchActive = false;
         if (mounted) setState(() => _loading = false);
         await _scanLegacy(refresh: true);
       }
@@ -259,6 +275,7 @@ class _SearchScreenState extends State<SearchScreen> {
       AppLogger.warning('Indexed search failed; using directory scan', category: 'search',
         component: 'search_screen', fields: {'failure_type': error.runtimeType.toString()});
       if (generation == _scanGeneration) {
+        _indexedSearchActive = false;
         if (mounted) setState(() => _loading = false);
         await _scanLegacy(refresh: true);
       }
@@ -379,7 +396,9 @@ class _SearchScreenState extends State<SearchScreen> {
           component: 'search_screen',
           fields: {'source': 'directory_scan', 'results_count': _results.length,
             'folders_scanned': _scannedFolders, 'truncated': _scanTruncated});
-        if (!_scanTruncated && query.isNotEmpty) _saveHistory(query);
+        if (!_scanTruncated && query.isNotEmpty && query == _controller.text.trim()) {
+          _saveHistory(query);
+        }
       }
     } on DioException catch (e) {
       AppLogger.warning('Directory search failed', category: 'search',
