@@ -7,7 +7,7 @@ from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File, R
 from pydantic import BaseModel, Field
 from cryptography.fernet import Fernet, InvalidToken
 from app.runner import WorkloadRunner, RunnerError, RunnerCancelled
-from app.sftp_service import SFTPStore, SFTPUserError
+from app.sftp_store import SFTPStore, SFTPUserError
 ROOT=Path(os.getenv("POCKETLINK_HOSTING_DATA","/srv/data")).resolve()
 DB=ROOT/"state"/"hosting.sqlite3"; TOKEN=os.getenv("POCKETLINK_HOSTING_TOKEN","")
 SECRET_KEY=os.getenv("POCKETLINK_HOSTING_SECRET_KEY","")
