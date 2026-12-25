@@ -77,8 +77,15 @@ class SFTPStore:
                         connection.execute(
                             "CREATE TABLE IF NOT EXISTS sftp_runtime ("
                             "id INTEGER PRIMARY KEY CHECK(id=1), listening INTEGER NOT NULL, "
-                            "heartbeat INTEGER NOT NULL, error TEXT)"
+                            "heartbeat INTEGER NOT NULL, error TEXT, host_key_fingerprint TEXT)"
                         )
+                        runtime_columns = {
+                            row["name"] for row in connection.execute("PRAGMA table_info(sftp_runtime)")
+                        }
+                        if "host_key_fingerprint" not in runtime_columns:
+                            connection.execute(
+                                "ALTER TABLE sftp_runtime ADD COLUMN host_key_fingerprint TEXT"
+                            )
                         connection.commit()
                         self._initialized = True
             except Exception:
