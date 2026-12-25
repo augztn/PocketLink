@@ -43,7 +43,7 @@ class NativeWebDavVolumeRoutesRegressionTest {
             assertEquals(
                 404,
                 routes(root, enabled = false).serve(
-                    session("/dav-volumes/usb1/", NanoHTTPD.Method.PROPFIND)
+                    session("/dav-volumes/usb1/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "0"))
                 )?.status?.requestStatus
             )
             assertEquals(
@@ -55,7 +55,7 @@ class NativeWebDavVolumeRoutesRegressionTest {
             assertEquals(
                 404,
                 routes(root, available = false).serve(
-                    session("/dav-volumes/usb1/", NanoHTTPD.Method.PROPFIND)
+                    session("/dav-volumes/usb1/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "0"))
                 )?.status?.requestStatus
             )
 
@@ -65,7 +65,7 @@ class NativeWebDavVolumeRoutesRegressionTest {
             assertEquals(
                 404,
                 routes(root).serve(
-                    session("/dav-volumes/usb1/", NanoHTTPD.Method.PROPFIND)
+                    session("/dav-volumes/usb1/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "0"))
                 )?.status?.requestStatus
             )
         } finally {
