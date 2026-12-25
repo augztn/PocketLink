@@ -7,10 +7,12 @@ on:
       - testing-ground
     paths:
       - "cloudflare/worker/**"
+      - "server/**"
       - ".github/workflows/cloudflare-relay.yml"
   pull_request:
     paths:
       - "cloudflare/worker/**"
+      - "server/**"
       - ".github/workflows/cloudflare-relay.yml"
   workflow_dispatch:
 
