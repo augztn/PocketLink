@@ -233,3 +233,64 @@ def test_build_returns_bounded_pipeline_output(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "_call", lambda args, **kwargs: "pipeline output")
     monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
     assert runner.build("a" * 32, "node", "website", source) == "pipeline output"
+
+def test_build_forwards_cancellation_to_podman_run(tmp_path, monkeypatch):
+    import threading
+
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "package.json").write_text('{"name":"sample","scripts":{"start":"node server.js"}}')
+    runner = WorkloadRunner(tmp_path)
+    calls = []
+
+    def fake_call(args, **kwargs):
+        calls.append((args, kwargs))
+        return ""
+
+    monkeypatch.setattr(runner, "_call", fake_call)
+    monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
+    cancellation = threading.Event()
+    runner.build("a" * 32, "node", "website", source, cancel_event=cancellation)
+
+    build_call = next(kwargs for args, kwargs in calls if args[0] == "run")
+    assert build_call["cancel_event"] is cancellation
+    assert build_call["cancel_container"] == "pl-build-" + "a" * 32
+
+
+def test_runner_call_cancels_named_build_container(tmp_path, monkeypatch):
+    import threading
+    import app.runner as runner_module
+
+    runner = WorkloadRunner(tmp_path)
+    monkeypatch.setattr(runner, "available", lambda: True)
+    cancellation = threading.Event()
+    commands = []
+
+    class FakeProcess:
+        returncode = None
+        def __init__(self, *args, **kwargs):
+            self.poll_count = 0
+        def poll(self):
+            self.poll_count += 1
+            if self.poll_count == 2:
+                cancellation.set()
+            return None
+        def terminate(self):
+            self.returncode = -15
+        def wait(self, timeout=None):
+            return self.returncode
+        def kill(self):
+            self.returncode = -9
+
+    monkeypatch.setattr(runner_module.subprocess, "Popen", FakeProcess)
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        return type("Result", (), {"returncode": 0, "stdout": "", "stderr": ""})()
+    monkeypatch.setattr(runner_module.subprocess, "run", fake_run)
+
+    with pytest.raises(RunnerCancelled, match="Build cancellation requested"):
+        runner._call(["run", "--name", "pl-build-" + "a" * 32], cancel_event=cancellation,
+                     cancel_container="pl-build-" + "a" * 32)
+
+    assert commands == [["podman", "--remote", "--url", "unix:///run/podman/podman.sock",
+                         "kill", "pl-build-" + "a" * 32]]
