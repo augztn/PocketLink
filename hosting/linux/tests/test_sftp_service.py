@@ -138,6 +138,7 @@ def test_sftp_host_key_persists_and_fingerprint_is_stable(tmp_path):
 
     asyncio.run(exercise())
 
+
 def test_sidecar_enable_disable_lifecycle(tmp_path):
     async def exercise():
         store = SFTPStore(tmp_path / "sftp")
@@ -176,6 +177,7 @@ def test_sidecar_enable_disable_lifecycle(tmp_path):
                 await task
 
     asyncio.run(exercise())
+
 
 def test_password_authentication_is_rate_limited_per_peer(tmp_path):
     store = SFTPStore(tmp_path / "sftp")
