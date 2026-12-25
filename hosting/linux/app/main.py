@@ -247,8 +247,7 @@ def put_secret(aid:str,body:SecretBody):
   if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
    raise HTTPException(404,"Application not found")
   rows=c.execute("SELECT name,ciphertext FROM app_secrets WHERE app_id=?",(aid,)).fetchall()
-  current={row["name"]:row["ciphertext"] for row in rows}
-  if body.name not in current and len(current)>=MAX_SECRET_COUNT:
+  current={row["name"]:row["ciphertext"] for row in rows}  if body.name not in current and len(current)>=MAX_SECRET_COUNT:
    raise HTTPException(413,"An application can store at most 128 secrets")
   total=0
   try:
@@ -497,8 +496,7 @@ def rollback(aid:str,body:RollbackRequest):
    c.execute("UPDATE workload_deployments SET active=0 WHERE app_id=?",(aid,))
    c.execute("UPDATE workload_deployments SET active=1,state='running',container_name=?,port=? WHERE id=?",
              (result["container"],result["port"],rid))
-   c.execute("UPDATE apps SET release=?,state='running' WHERE id=?",(rid,aid))
-   domain=c.execute("SELECT 1 FROM app_domains WHERE app_id=?",(aid,)).fetchone() if CADDY_ENABLED else None
+   c.execute("UPDATE apps SET release=?,state='running' WHERE id=?",(rid,aid))   domain=c.execute("SELECT 1 FROM app_domains WHERE app_id=?",(aid,)).fetchone() if CADDY_ENABLED else None
   restored={"id":rid,"app_id":aid,"runtime":runtime,"state":"running","container_name":result["container"],
             "port":result["port"],"active":True}
  else:
@@ -748,7 +746,6 @@ def delete_domain(aid:str):
   c.execute("DELETE FROM app_domains WHERE app_id=?",(aid,))
  if CADDY_ENABLED: rebuild_caddyfile()
  return {"deleted":True}
-
 @app.post("/api/apps/{aid}/builds/{build_id}/cancel",dependencies=[Depends(auth)])
 def cancel_build(aid:str,build_id:str):
  if not re.fullmatch(r"[a-f0-9]{32}",build_id):
@@ -816,22 +813,27 @@ def configure_github_webhook(aid: str, body: GitHubWebhookConfig):
  if not _valid_github_branch(body.branch):
   raise HTTPException(400, "Invalid Git branch name")
  cipher = secret_cipher()
- with database() as c:
-  row = c.execute("SELECT kind,runtime FROM apps WHERE id=?", (aid,)).fetchone()
-  if not row:
-   raise HTTPException(404, "Application not found")
-  if row["runtime"] == "static" and row["kind"] != "website":
-   raise HTTPException(400, "Static deployments are only supported for websites")
  secret = secrets.token_urlsafe(48)
  encrypted = cipher.encrypt(secret.encode("utf-8")).decode("ascii")
  canonical_url = f"https://github.com/{owner}/{repository}"
- with database() as c:
-  c.execute(
-   "INSERT INTO app_webhooks(app_id,repository,repository_url,branch,secret_ciphertext,created,enabled) "
-   "VALUES(?,?,?,?,?,?,1) ON CONFLICT(app_id) DO UPDATE SET repository=excluded.repository,"
-   "repository_url=excluded.repository_url,branch=excluded.branch,secret_ciphertext=excluded.secret_ciphertext,"
-   "created=excluded.created,enabled=1",
-   (aid, f"{owner}/{repository}", canonical_url, body.branch, encrypted, int(time.time())))
+ with _webhook_lifecycle_lock:
+  with database() as c:
+   row = c.execute("SELECT kind,runtime FROM apps WHERE id=?", (aid,)).fetchone()
+   if not row:
+    raise HTTPException(404, "Application not found")
+   if row["runtime"] == "static" and row["kind"] != "website":
+    raise HTTPException(400, "Static deployments are only supported for websites")
+   c.execute(
+    "UPDATE webhook_deliveries SET status='cancelled',updated=?,error=? "
+    "WHERE app_id=? AND status IN ('queued','processing')",
+    (int(time.time()), "Webhook was reconfigured before deployment.", aid),
+   )
+   c.execute(
+    "INSERT INTO app_webhooks(app_id,repository,repository_url,branch,secret_ciphertext,created,enabled) "
+    "VALUES(?,?,?,?,?,?,1) ON CONFLICT(app_id) DO UPDATE SET repository=excluded.repository,"
+    "repository_url=excluded.repository_url,branch=excluded.branch,secret_ciphertext=excluded.secret_ciphertext,"
+    "created=excluded.created,enabled=1",
+    (aid, f"{owner}/{repository}", canonical_url, body.branch, encrypted, int(time.time())))
  return {"configured": True, "repository": f"{owner}/{repository}", "branch": body.branch,
          "webhook_url": _webhook_url(aid), "secret": secret,
          "secret_notice": "Copy this secret now. It is encrypted at rest and cannot be retrieved again."}
@@ -855,37 +857,65 @@ def get_github_webhook(aid: str):
 
 @app.delete("/api/apps/{aid}/webhook", dependencies=[Depends(auth)])
 def delete_github_webhook(aid: str):
- with database() as c:
-  if not c.execute("SELECT 1 FROM apps WHERE id=?", (aid,)).fetchone():
-   raise HTTPException(404, "Application not found")
-  c.execute("DELETE FROM app_webhooks WHERE app_id=?", (aid,))
-  c.execute("DELETE FROM webhook_deliveries WHERE app_id=?", (aid,))
+ with _webhook_lifecycle_lock:
+  with database() as c:
+   if not c.execute("SELECT 1 FROM apps WHERE id=?", (aid,)).fetchone():
+    raise HTTPException(404, "Application not found")
+   c.execute("DELETE FROM app_webhooks WHERE app_id=?", (aid,))
+   c.execute("DELETE FROM webhook_deliveries WHERE app_id=?", (aid,))
  return {"deleted": True}
 
 
 def process_github_delivery(aid: str, delivery_id: str, repository_url: str, branch: str) -> None:
  try:
   payload = fetch_github_archive(repository_url, branch)
-  with database() as c:
-   row = c.execute("SELECT kind,runtime FROM apps WHERE id=?", (aid,)).fetchone()
-  if not row:
-   raise RuntimeError("Application was deleted before deployment.")
-  upload = UploadFile(filename="source.zip", file=io.BytesIO(payload))
-  if row["runtime"] == "static":
-   root = ROOT / "sites" / aid
-   root.mkdir(parents=True, exist_ok=True)
-   release_id = uuid.uuid4().hex
-   count, expanded = extract(upload, root / release_id, strip_github_root=True)
-   record_deployment(aid, root, release_id, count, expanded)
-  else:
-   deploy_source(aid, upload, True)
-  state, error = "completed", None
+  # Serialize the final validity check and deployment with webhook changes. A
+  # revoke/reconfigure waits for an in-flight deployment, then prevents any
+  # fetched or queued delivery from deploying under the old configuration.
+  with _webhook_lifecycle_lock:
+   with database() as c:
+    delivery = c.execute(
+     "SELECT status,repository,branch FROM webhook_deliveries WHERE delivery_id=? AND app_id=?",
+     (delivery_id, aid),
+    ).fetchone()
+    config = c.execute(
+     "SELECT repository,branch FROM app_webhooks WHERE app_id=? AND enabled=1",
+     (aid,),
+    ).fetchone()
+    row = c.execute("SELECT kind,runtime FROM apps WHERE id=?", (aid,)).fetchone()
+   expected_repository = repository_url.removeprefix("https://github.com/").lower()
+   if (not delivery or delivery["status"] != "processing" or not config or not row
+       or config["repository"].lower() != expected_repository
+       or config["branch"] != branch
+       or delivery["repository"].lower() != expected_repository
+       or delivery["branch"] != branch):
+    with database() as c:
+     c.execute(
+      "UPDATE webhook_deliveries SET status='cancelled',updated=?,error=? "
+      "WHERE delivery_id=? AND app_id=? AND status IN ('queued','processing')",
+      (int(time.time()), "Webhook was revoked or reconfigured before deployment.", delivery_id, aid),
+     )
+    return
+   upload = UploadFile(filename="source.zip", file=io.BytesIO(payload))
+   if row["runtime"] == "static":
+    root = ROOT / "sites" / aid
+    root.mkdir(parents=True, exist_ok=True)
+    release_id = uuid.uuid4().hex
+    count, expanded = extract(upload, root / release_id, strip_github_root=True)
+    record_deployment(aid, root, release_id, count, expanded)
+   else:
+    deploy_source(aid, upload, True)
+   with database() as c:
+    c.execute("UPDATE webhook_deliveries SET status='completed',updated=?,error=NULL "
+              "WHERE delivery_id=? AND app_id=? AND status='processing'",
+              (int(time.time()), delivery_id, aid))
  except Exception as failure:
-  state = "failed"
   error = (str(failure) or failure.__class__.__name__)[:500]
- with database() as c:
-  c.execute("UPDATE webhook_deliveries SET status=?,updated=?,error=? WHERE delivery_id=? AND app_id=?",
-            (state, int(time.time()), error, delivery_id, aid))
+  with _webhook_lifecycle_lock:
+   with database() as c:
+    c.execute("UPDATE webhook_deliveries SET status='failed',updated=?,error=? "
+              "WHERE delivery_id=? AND app_id=? AND status='processing'",
+              (int(time.time()), error, delivery_id, aid))
 
 
 @app.post("/webhooks/github/{aid}")
@@ -946,6 +976,7 @@ async def github_push_webhook(aid: str, request: Request,
             "AND status IN ('completed','failed') ORDER BY created DESC LIMIT 500)", (aid, aid))
  return {"accepted": True, "duplicate": False, "status": "queued"}
 
+_webhook_lifecycle_lock = threading.RLock()
 _webhook_stop = threading.Event()
 _webhook_thread: threading.Thread | None = None
 
@@ -997,8 +1028,7 @@ def recover_interrupted_builds() -> None:
   with database() as c:
    c.execute(
     "UPDATE build_runs SET status='failed',log=? WHERE id=? AND status IN ('building','cancelling')",
-    (message[-65536:],build_id)
-   )
+    (message[-65536:],build_id)   )
 
 
 @app.on_event("startup")
