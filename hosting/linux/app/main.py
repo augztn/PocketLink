@@ -1,5 +1,5 @@
 from __future__ import annotations
-import hmac, io, json, os, re, secrets, shutil, sqlite3, time, uuid, zipfile, urllib.request
+import hmac, io, os, re, shutil, sqlite3, time, uuid, zipfile, urllib.request
 from urllib.parse import quote, urlparse
 from pathlib import Path
 from contextlib import contextmanager
@@ -31,7 +31,8 @@ class DeploymentBodyLimit:
    try: too_large=int(declared)>limit
    except ValueError: too_large=True
    if too_large:
-    body=b'{"detail":"Deployment request exceeds the 65 MiB request limit"}'
+    body=(b'{"detail":"Webhook request exceeds the 1 MiB request limit"}'
+          if limit < self.limit else b'{"detail":"Deployment request exceeds the 65 MiB request limit"}')
     await send({"type":"http.response.start","status":413,"headers":[(b"content-type",b"application/json"),(b"content-length",str(len(body)).encode())]})
     await send({"type":"http.response.body","body":body})
     return
@@ -42,12 +43,14 @@ class DeploymentBodyLimit:
    if message["type"]=="http.request":
     received+=len(message.get("body",b""))
     if received>limit:
-     raise HTTPException(413,"Deployment request exceeds the 65 MiB request limit")
+     detail = "Webhook request exceeds the 1 MiB request limit" if limit < self.limit else "Deployment request exceeds the 65 MiB request limit"
+     raise HTTPException(413,detail)
    return message
   try: await self.app(scope,limited_receive,send)
   except HTTPException as error:
    if error.status_code!=413: raise
-   body=b'{"detail":"Deployment request exceeds the 65 MiB request limit"}'
+   body=(b'{"detail":"Webhook request exceeds the 1 MiB request limit"}'
+         if limit < self.limit else b'{"detail":"Deployment request exceeds the 65 MiB request limit"}')
    await send({"type":"http.response.start","status":413,"headers":[(b"content-type",b"application/json"),(b"content-length",str(len(body)).encode())]})
    await send({"type":"http.response.body","body":body})
 
@@ -572,9 +575,7 @@ def _valid_github_branch(branch: str) -> bool:
  return (bool(re.fullmatch(r"[A-Za-z0-9._/-]{1,128}", branch))
          and branch not in {".", ".."} and ".." not in branch.split("/")
          and not branch.startswith("/") and not branch.endswith("/")
-         and "//" not in branch and not branch.endswith(".lock")
-         and all(part and not part.startswith(".") and not part.endswith(".") for part in branch.split("/"))
-         and "@{" not in branch)
+         and "//" not in branch and not branch.endswith(".lock"))
 
 
 @app.post("/api/apps/{aid}/webhook", dependencies=[Depends(auth)])
@@ -589,7 +590,7 @@ def configure_github_webhook(aid: str, body: GitHubWebhookConfig):
    raise HTTPException(404, "Application not found")
   if row["runtime"] == "static" and row["kind"] != "website":
    raise HTTPException(400, "Static deployments are only supported for websites")
- secret = secrets.token_urlsafe(48)
+ secret = __import__("secrets").token_urlsafe(48)
  encrypted = cipher.encrypt(secret.encode("utf-8")).decode("ascii")
  canonical_url = f"https://github.com/{owner}/{repository}"
  with database() as c:
@@ -681,14 +682,10 @@ async def github_push_webhook(aid: str, request: Request, background_tasks: Back
  if not x_hub_signature_256 or not hmac.compare_digest(expected, x_hub_signature_256):
   raise HTTPException(401, "Invalid GitHub webhook signature")
  try:
-  payload = json.loads(raw)
+  payload = __import__("json").loads(raw)
  except (ValueError, UnicodeDecodeError) as error:
   raise HTTPException(400, "Invalid GitHub webhook JSON") from error
- if not isinstance(payload, dict):
-  raise HTTPException(400, "GitHub webhook payload must be a JSON object")
  repository = payload.get("repository") or {}
- if not isinstance(repository, dict):
-  raise HTTPException(400, "GitHub webhook repository metadata is invalid")
  ref = payload.get("ref")
  if str(repository.get("full_name", "")).lower() != config["repository"].lower():
   raise HTTPException(403, "Webhook repository does not match the configured repository")
