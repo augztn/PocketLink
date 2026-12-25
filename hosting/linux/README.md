@@ -1,31 +1,85 @@
 # PocketLink Linux Hosting Agent
 
-A standalone Linux control plane for authenticated static website deployment. It runs as an unprivileged container and binds to loopback only. Put a TLS reverse proxy or private VPN in front of it.
+The Linux agent provides authenticated static hosting and an isolated Node.js/Python workload runner. Telegram bots run as supervised Python or Node.js containers. Dynamic workloads are never executed in the FastAPI control-plane process.
 
-## Install
+## Host prerequisites
 
-Requirements: Linux x86_64/ARM64 and Docker Compose v2.
+- Linux x86_64 or ARM64 with cgroups v2, user namespaces, and rootless Podman.
+- Docker Compose v2 for the control plane and Caddy.
+- A dedicated, unprivileged host account for Podman. Do not use root's Podman socket.
+- A stable absolute data directory, shared between this agent and the rootless Podman service.
+- For automatic HTTPS: public DNS A/AAAA records pointing at this host and inbound TCP 80/443 allowed.
 
-1. Copy .env.example to .env.
-2. Generate a long random API token, for example: `openssl rand -hex 32`.
-3. Generate an encryption key with `python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'`.
-4. Set `POCKETLINK_HOSTING_TOKEN` and `POCKETLINK_HOSTING_SECRET_KEY` in `.env`; set file permissions to 600. Back up the encryption key separately. Losing it makes stored secrets unrecoverable.
-5. Run `docker compose up -d --build`.
-6. Verify `curl http://127.0.0.1:8090/health`.
-7. Check container readiness with `docker compose ps`; the health probe checks the API, persistent storage writability, and SQLite integrity when a database exists.
+Install Podman and create a dedicated runner account (example UID 1001):
+
+```sh
+sudo useradd --create-home --uid 1001 --user-group pocketlink-runner
+sudo usermod --add-subuids 100000-165535 pocketlink-runner
+sudo usermod --add-subgids 100000-165535 pocketlink-runner
+sudo loginctl enable-linger pocketlink-runner
+sudo -iu pocketlink-runner podman system migrate
+sudo -iu pocketlink-runner systemctl --user enable --now podman.socket
+```
+
+Confirm the socket, then use its actual path and group ID in `.env`:
+
+```sh
+PODMAN_SOCKET=/run/user/1001/podman/podman.sock
+stat -c '%g' "$PODMAN_SOCKET"
+```
+
+The runner account should have no SSH keys, cloud credentials, or unrelated user data in its home directory. Access to its Podman socket permits management of that account's rootless containers; protect the socket and agent API token.
+
+## Configure and start
+
+```sh
+sudo mkdir -p /srv/pocketlink/hosting-data
+sudo chown 1001:1001 /srv/pocketlink/hosting-data
+cp .env.example .env
+openssl rand -hex 32
+python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
+```
+
+Set the generated values in `.env`. Set `POCKETLINK_HOSTING_HOST_DATA` to the same absolute path as the host directory, `POCKETLINK_PODMAN_SOCKET` to the dedicated runner socket, and `PODMAN_SOCKET_GID` to the socket's group ID.
+
+```sh
+docker compose up -d --build
+curl http://127.0.0.1:8090/health
+```
+
+Caddy uses host networking and listens on TCP 80/443. The hosting API remains bound to loopback on port 8090. Put an authenticated reverse proxy or private network in front of the API if remote management is required. Do not expose port 8090 directly to the public internet.
 
 ## API
 
-All /api routes require `Authorization: Bearer TOKEN`. GET /api/capabilities returns the authenticated feature manifest; it advertises static hosting and public GitHub deployment, and explicitly reports dynamic runtimes, Telegram bots, custom domains and automatic HTTPS as unavailable. POST /api/apps creates an app record. GET /api/apps/{id}/secrets lists secret names only; POST /api/apps/{id}/secrets with a JSON name/value stores or replaces an encrypted secret; DELETE /api/apps/{id}/secrets/{name} removes it. Secret names must match the environment-variable naming convention. Values are encrypted at rest with Fernet and are never returned by the API. Limits are 128 secrets per app, 16 KiB per value and 256 KiB aggregate plaintext per app. POST /api/apps/{id}/deploy accepts a static-site ZIP containing root index.html. POST /api/apps/{id}/deploy/github accepts a public GitHub repository URL and branch, downloads its archive over HTTPS, strips the repository root directory, and deploys the root index.html. Both deployment endpoints return `deployment.site_path` (for example `/sites/my-site/`) so clients can construct the published URL from the hosting server's public origin. Private repositories and credentials are not supported. GET /api/apps lists apps. DELETE /api/apps/{id} removes an app, its release records and its stored files. GET /api/apps/{id}/deployments lists releases. POST /api/apps/{id}/rollback with a release_id restores a retained release. Static sites are served at /sites/{slug}/. Five releases are retained.
+All `/api` routes require `Authorization: Bearer TOKEN`.
 
-Deployment HTTP request bodies are capped at 65 MiB before multipart parsing, and ZIP file payloads are limited to 64 MiB. Extraction rejects traversal paths, symlinks, duplicate paths and file/directory conflicts, and limits expansion to 512 MiB and 10,000 entries.
+- `GET /api/capabilities`: reports static hosting, runner availability, Telegram bot support, custom domains, and HTTPS.
+- `POST /api/apps`: create an app. `kind` is `website` or `telegram_bot`; `runtime` is `static`, `node`, or `python`.
+- Static sites: `POST /api/apps/{id}/deploy` with ZIP containing root `index.html`; or `POST /api/apps/{id}/deploy/github` with a public GitHub repository URL and branch.
+- Dynamic workloads: `POST /api/apps/{id}/deploy/source` with a ZIP; or `POST /api/apps/{id}/deploy/source/github` with public GitHub repository URL and branch. Deployment builds in a rootless, resource-limited container and starts the workload.
+- Node.js: ZIP must contain `package.json` with `scripts.start`. The app must listen on `0.0.0.0:$PORT` (8080).
+- Python website: ZIP must contain `main.py`; it must bind `0.0.0.0:$PORT`. Optional dependencies go in `requirements.txt`.
+- Python Telegram bot: provide `bot.py` (or `main.py`) and optional `requirements.txt`; implement Telegram polling/webhook handling in the application.
+- Node.js Telegram bot: provide `package.json` with `scripts.start`.
+- Secrets: `POST /api/apps/{id}/secrets` with JSON `{"name":"TELEGRAM_BOT_TOKEN","value":"..." }`; `GET` returns names only; `DELETE` removes a secret. Values are Fernet-encrypted at rest and injected into the workload environment at start. Do not print secrets in application logs.
+- Lifecycle: `POST /api/apps/{id}/start`, `stop`, or `restart`; `GET /api/apps/{id}/status` and `logs?tail=200`.
+- Domains: `POST /api/apps/{id}/domain` with JSON `{"domain":"app.example.com"}`; `DELETE /api/apps/{id}/domain`. Caddy obtains and renews certificates automatically after DNS and network validation. The hostname must point to this host.
 
-## Runtime status and security boundary
+## Security and limits
 
-This version deploys and serves static websites only, from ZIP uploads or public GitHub branches. Telegram bot records and Node/Python runtime metadata may be created, and write-only encrypted secret storage is available when POCKETLINK_HOSTING_SECRET_KEY is configured, but /start intentionally returns HTTP 501. Secret storage does not execute bots, poll Telegram, inject credentials into a process, or provide process supervision. No user-supplied code is executed. Do not represent this as Telegram bot hosting, dynamic website hosting, custom-domain management, or automatic HTTPS. Those require a separate rootless workload runner, runtime lifecycle supervision, log collection, per-workload CPU/memory/PID/network controls and a TLS reverse-proxy integration.
+Workloads run in rootless Podman containers with a non-root UID, read-only root filesystem, read-only source mount, dropped Linux capabilities, no-new-privileges, isolated network namespace, temporary no-exec storage, and configurable memory/CPU/PID limits. Build containers have bounded memory/CPU/PIDs and network access for dependency installation. The API uses an encrypted write-only secret store; decrypted values are only supplied to the runtime at process creation.
 
-## Container hardening
+Default runtime limits are 512 MiB memory, 1 CPU, and 128 PIDs per workload. Build limits are 1 GiB memory, 2 CPUs, and 256 PIDs. ZIP uploads are capped at 64 MiB and expanded source at 512 MiB/10,000 entries. Logs return at most 500 lines and 64 KiB.
 
-The container runs as UID 10001, drops Linux capabilities, enables no-new-privileges, uses a read-only root filesystem and a bounded temporary filesystem. Compose applies a 768 MiB memory limit, 1.5 CPU limit and 128-process limit. The container health probe checks the HTTP liveness endpoint, verifies that app/site/state storage is writable, and runs SQLite quick_check when the state database exists. These limits apply to the hosting control plane only; they are not per-workload isolation and do not make dynamic code execution safe.
+This is not a general shell, SSH/SFTP service, private GitHub importer, Go/PHP runtime, or multi-tenant hostile-code platform. The rootless Podman account and its socket are a critical trust boundary. Keep it dedicated, unprivileged, and free of unrelated host data. Validate host cgroup/user-namespace configuration before production use.
 
-Keep the control plane private. Do not publish port 8090 directly or expose it through a public tunnel without TLS and access controls. Back up the named Docker volume.
+## Backups and operations
+
+Back up the entire data directory and the Fernet key separately. Loss of the key makes stored secrets unrecoverable. Caddy certificate state is held in the Compose `caddy-data` volume. To inspect:
+
+```sh
+docker compose ps
+docker compose logs --tail=200 hosting-agent caddy
+```
+
+The API is intended to be reachable through PocketLink's authenticated transport or a private network. It is not automatically connected to the Android host API or Flutter dashboard in this revision.

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File
 from pydantic import BaseModel, Field
 from cryptography.fernet import Fernet, InvalidToken
+from app.runner import WorkloadRunner, RunnerError
 ROOT=Path(os.getenv("POCKETLINK_HOSTING_DATA","/srv/data")).resolve()
 DB=ROOT/"state"/"hosting.sqlite3"; TOKEN=os.getenv("POCKETLINK_HOSTING_TOKEN","")
 SECRET_KEY=os.getenv("POCKETLINK_HOSTING_SECRET_KEY","")
@@ -13,13 +14,15 @@ MAX_SECRET_COUNT=128; MAX_SECRET_VALUE_BYTES=16*1024; MAX_SECRET_TOTAL_BYTES=256
 MAX_BYTES=512*1024*1024; MAX_FILES=10000; MAX_UPLOAD_BYTES=64*1024*1024
 SLUG=re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$")
 RESERVED={"api","auth","health","login","mcp","share","static","hosting"}
-app=FastAPI(title="PocketLink Hosting Agent",version="1.0.0")
+app=FastAPI(title="PocketLink Hosting Agent",version="1.1.0")
+runner=WorkloadRunner(ROOT)
+CADDY_ENABLED=os.getenv("POCKETLINK_CADDY_ENABLED","0")=="1"
 
 class DeploymentBodyLimit:
  def __init__(self,app,limit:int):
   self.app=app; self.limit=limit
  async def __call__(self,scope,receive,send):
-  if scope["type"]!="http" or scope.get("method")!="POST" or not re.fullmatch(r"/api/apps/[^/]+/deploy(?:/github)?",scope.get("path","")):
+  if scope["type"]!="http" or scope.get("method")!="POST" or not re.fullmatch(r"/api/apps/[^/]+/deploy(?:/(?:github|source))?",scope.get("path","")):
    await self.app(scope,receive,send); return
   headers={key.lower():value for key,value in scope.get("headers",[])}
   declared=headers.get(b"content-length")
@@ -57,6 +60,8 @@ def database():
   c.execute("CREATE TABLE IF NOT EXISTS apps(id TEXT PRIMARY KEY,name TEXT NOT NULL,slug TEXT UNIQUE NOT NULL,kind TEXT NOT NULL,runtime TEXT NOT NULL,state TEXT NOT NULL,created INTEGER NOT NULL,release TEXT)")
   c.execute("CREATE TABLE IF NOT EXISTS releases(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,created INTEGER NOT NULL,files INTEGER NOT NULL,bytes INTEGER NOT NULL,active INTEGER NOT NULL)")
   c.execute("CREATE TABLE IF NOT EXISTS app_secrets(app_id TEXT NOT NULL,name TEXT NOT NULL,ciphertext TEXT NOT NULL,updated INTEGER NOT NULL,PRIMARY KEY(app_id,name))")
+  c.execute("CREATE TABLE IF NOT EXISTS workload_deployments(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,created INTEGER NOT NULL,runtime TEXT NOT NULL,source_path TEXT NOT NULL,state TEXT NOT NULL,container_name TEXT,port INTEGER,active INTEGER NOT NULL DEFAULT 1)")
+  c.execute("CREATE TABLE IF NOT EXISTS app_domains(domain TEXT PRIMARY KEY,app_id TEXT NOT NULL UNIQUE,created INTEGER NOT NULL)")
   c.commit()
   yield c
   c.commit()
@@ -112,11 +117,11 @@ def capabilities():
   "zip_deployment":True,
   "public_github_deployment":True,
   "write_only_secrets":secret_store_ready(),
-  "node_runtime":False,
-  "python_runtime":False,
-  "telegram_bots":False,
-  "custom_domains":False,
-  "automatic_https":False,
+  "node_runtime":runner.available(),
+  "python_runtime":runner.available(),
+  "telegram_bots":runner.available(),
+  "custom_domains":CADDY_ENABLED,
+  "automatic_https":CADDY_ENABLED,
   "dynamic_runtime_reason":"A separately isolated rootless workload runner is not installed."
  }
 @app.post("/api/apps",dependencies=[Depends(auth)])
@@ -149,6 +154,7 @@ def list_secrets(aid:str):
 def put_secret(aid:str,body:SecretBody):
  cipher=secret_cipher()
  plaintext=body.value.encode("utf-8")
+ if any(ch in body.value for ch in "\r\n\0"): raise HTTPException(400,"Secret values must not contain newline or NUL characters")
  if len(plaintext)>MAX_SECRET_VALUE_BYTES:
   raise HTTPException(413,"Secret value exceeds the 16 KiB limit")
  encrypted=cipher.encrypt(plaintext).decode("ascii")
@@ -193,7 +199,9 @@ def delete_app(aid:str):
    raise HTTPException(404,"Application not found")
  staged=[]
  try:
-  for category in ("apps","sites"):
+  try: runner.remove(aid)
+ except RunnerError: pass
+ for category in ("apps","sites","workloads"):
    base=(ROOT/category).resolve()
    target=(base/aid).resolve()
    if base not in target.parents:
@@ -207,6 +215,8 @@ def delete_app(aid:str):
     raise HTTPException(404,"Application not found")
    c.execute("DELETE FROM releases WHERE app_id=?",(aid,))
    c.execute("DELETE FROM app_secrets WHERE app_id=?",(aid,))
+   c.execute("DELETE FROM workload_deployments WHERE app_id=?",(aid,))
+   c.execute("DELETE FROM app_domains WHERE app_id=?",(aid,))
    c.execute("DELETE FROM apps WHERE id=?",(aid,))
  except Exception:
   for target,tombstone in reversed(staged):
@@ -216,7 +226,7 @@ def delete_app(aid:str):
  for _,tombstone in staged:
   shutil.rmtree(tombstone,ignore_errors=True)
  return {"deleted":True,"app_id":aid}
-def extract(upload:UploadFile,dest:Path,strip_github_root:bool=False):
+def extract(upload:UploadFile,dest:Path,strip_github_root:bool=False,require_index:bool=True):
  stage=dest.parent/(".stage-"+uuid.uuid4().hex); stage.mkdir(parents=True); count=total=0; seen=set(); files_seen=set(); dirs_seen=set(); github_root=None
  try:
   with zipfile.ZipFile(upload.file) as z:
@@ -259,7 +269,7 @@ def extract(upload:UploadFile,dest:Path,strip_github_root:bool=False):
       if total>MAX_BYTES: raise HTTPException(413,"Archive expands beyond size limit")
       out.write(chunk)
     if written!=item.file_size: raise HTTPException(400,"Archive entry size mismatch")
-  if not (stage/"index.html").is_file(): raise HTTPException(400,"Static site ZIP requires root index.html")
+  if require_index and not (stage/"index.html").is_file(): raise HTTPException(400,"Static site ZIP requires root index.html")
   if dest.exists(): shutil.rmtree(dest)
   os.replace(stage,dest); return count,total
  except zipfile.BadZipFile: raise HTTPException(400,"Invalid ZIP archive")
@@ -388,9 +398,144 @@ def serve(slug:str,path:str=""):
  response.headers["Referrer-Policy"]="strict-origin-when-cross-origin"
  response.headers["Permissions-Policy"]="camera=(), microphone=(), geolocation=()"
  return response
+def app_secrets(aid:str)->dict[str,str]:
+ cipher=secret_cipher()
+ with database() as c: rows=c.execute("SELECT name,ciphertext FROM app_secrets WHERE app_id=?",(aid,)).fetchall()
+ try: return {row["name"]:cipher.decrypt(row["ciphertext"].encode("ascii")).decode("utf-8") for row in rows}
+ except (InvalidToken,ValueError,UnicodeEncodeError) as error: raise HTTPException(503,"Stored secret could not be decrypted") from error
+
+def workload_row(aid:str):
+ with database() as c:
+  application=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
+  deployment=c.execute("SELECT * FROM workload_deployments WHERE app_id=? AND active=1 ORDER BY created DESC LIMIT 1",(aid,)).fetchone()
+ if not application: raise HTTPException(404,"Application not found")
+ if not deployment: raise HTTPException(409,"Deploy source code before starting this application")
+ return application,deployment
+
+@app.post("/api/apps/{aid}/deploy/source",dependencies=[Depends(auth)])
+def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False):
+ with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
+ if not row: raise HTTPException(404,"Application not found")
+ if row["runtime"] not in {"node","python"}: raise HTTPException(400,"Source deployment requires Node.js or Python.")
+ if not file.filename or not file.filename.lower().endswith(".zip"): raise HTTPException(400,"Upload a ZIP source archive.")
+ file.file.seek(0,os.SEEK_END); size=file.file.tell(); file.file.seek(0)
+ if size>MAX_UPLOAD_BYTES: raise HTTPException(413,"Source ZIP exceeds the 64 MiB limit.")
+ rid=uuid.uuid4().hex; source=ROOT/"workloads"/aid/rid
+ try:
+  count,expanded=extract(file,source,strip_github_root=strip_github_root,require_index=False)
+  runner.build(aid,row["runtime"],row["kind"],source)
+  with database() as c:
+   c.execute("UPDATE workload_deployments SET active=0 WHERE app_id=?",(aid,))
+   c.execute("INSERT INTO workload_deployments(id,app_id,created,runtime,source_path,state,active) VALUES(?,?,?,?,?,'built',1)",(rid,aid,int(time.time()),row["runtime"],str(source.relative_to(ROOT))))
+   c.execute("UPDATE apps SET state='deployed',release=? WHERE id=?",(rid,aid))
+  result=start(aid)
+ except RunnerError as error:
+  shutil.rmtree(source,ignore_errors=True)
+  raise HTTPException(503,str(error)) from error
+ return {"deployment":{"id":rid,"app_id":aid,"file_count":count,"expanded_bytes":expanded,"state":"running",**result}}
+
 @app.post("/api/apps/{aid}/start",dependencies=[Depends(auth)])
 def start(aid:str):
- with database() as c: r=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
- if not r: raise HTTPException(404,"Application not found")
- if r["runtime"]=="static": raise HTTPException(400,"Static websites do not need a process")
- raise HTTPException(501,"Dynamic Node/Python execution and Telegram bot supervision are not enabled; no untrusted code is executed by this control plane")
+ application,deployment=workload_row(aid)
+ if application["runtime"]=="static": raise HTTPException(400,"Static websites do not need a process.")
+ source=(ROOT/deployment["source_path"]).resolve()
+ if ROOT not in source.parents or not source.is_dir(): raise HTTPException(404,"Workload source is missing.")
+ try: result=runner.start(aid,application["runtime"],application["kind"],source,app_secrets(aid))
+ except RunnerError as error:
+  with database() as c: c.execute("UPDATE workload_deployments SET state='failed' WHERE id=?",(deployment["id"],))
+  raise HTTPException(503,str(error)) from error
+ with database() as c:
+  c.execute("UPDATE workload_deployments SET state='running',container_name=?,port=? WHERE id=?",(result["container"],result["port"],deployment["id"]))
+  c.execute("UPDATE apps SET state='running' WHERE id=?",(aid,))
+ if CADDY_ENABLED:
+  with database() as c: has_domain=c.execute("SELECT 1 FROM app_domains WHERE app_id=?",(aid,)).fetchone()
+  if has_domain: rebuild_caddyfile()
+ return {"state":"running","container":result["container"],"port":result["port"]}
+
+@app.post("/api/apps/{aid}/stop",dependencies=[Depends(auth)])
+def stop(aid:str):
+ with database() as c:
+  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone(): raise HTTPException(404,"Application not found")
+ try: runner.stop(aid)
+ except RunnerError as error: raise HTTPException(503,str(error)) from error
+ with database() as c:
+  c.execute("UPDATE workload_deployments SET state='stopped' WHERE app_id=? AND active=1",(aid,))
+  c.execute("UPDATE apps SET state='stopped' WHERE id=?",(aid,))
+ return {"state":"stopped"}
+
+@app.post("/api/apps/{aid}/restart",dependencies=[Depends(auth)])
+def restart(aid:str):
+ workload_row(aid)
+ try: runner.restart(aid); state=runner.status(aid)
+ except RunnerError as error: raise HTTPException(503,str(error)) from error
+ with database() as c: c.execute("UPDATE workload_deployments SET state=? WHERE app_id=? AND active=1",(state["state"],aid))
+ return state
+
+@app.get("/api/apps/{aid}/status",dependencies=[Depends(auth)])
+def status(aid:str):
+ workload_row(aid)
+ try: state=runner.status(aid)
+ except RunnerError as error: raise HTTPException(503,str(error)) from error
+ return {"app_id":aid,**state}
+
+
+@app.post("/api/apps/{aid}/deploy/source/github",dependencies=[Depends(auth)])
+def deploy_source_github(aid:str,body:GitHubDeploy):
+ with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
+ if not row: raise HTTPException(404,"Application not found")
+ if row["runtime"] not in {"node","python"}: raise HTTPException(400,"Source deployment requires Node.js or Python.")
+ payload=fetch_github_archive(body.repository_url,body.branch)
+ upload=UploadFile(filename="source.zip",file=io.BytesIO(payload))
+ return deploy_source(aid,upload,True)
+
+def rebuild_caddyfile():
+ if not CADDY_ENABLED: raise HTTPException(503,"Caddy is not enabled.")
+ lines=[]
+ with database() as c:
+  rows=c.execute("SELECT d.domain,a.slug,a.runtime,w.port FROM app_domains d JOIN apps a ON a.id=d.app_id LEFT JOIN workload_deployments w ON w.app_id=a.id AND w.active=1").fetchall()
+ for row in rows:
+  if row["runtime"]=="static":
+   lines.extend([row["domain"]+" {","  rewrite * /sites/"+row["slug"]+"{uri}","  reverse_proxy 127.0.0.1:8090","}",""])
+  elif row["port"]:
+   lines.extend([row["domain"]+" {","  reverse_proxy 127.0.0.1:"+str(row["port"]),"}",""])
+  else: raise HTTPException(409,"Start the website before attaching its domain.")
+ directory=ROOT/"caddy"
+ directory.mkdir(parents=True,exist_ok=True)
+ target=directory/"Caddyfile"
+ temporary=directory/("Caddyfile."+uuid.uuid4().hex)
+ temporary.write_text(chr(10).join(lines),encoding="utf-8")
+ os.chmod(temporary,0o644)
+ os.replace(temporary,target)
+
+@app.post("/api/apps/{aid}/domain",dependencies=[Depends(auth)])
+def set_domain(aid:str,body:dict):
+ domain=str(body.get("domain","")).strip().lower().rstrip(".")
+ if domain=="localhost" or domain.endswith(".localhost") or not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}",domain):
+  raise HTTPException(400,"Enter a valid public DNS hostname.")
+ with database() as c:
+  row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
+  if not row: raise HTTPException(404,"Application not found")
+  if row["kind"]!="website": raise HTTPException(400,"Telegram bots cannot have website domains.")
+  if not CADDY_ENABLED: raise HTTPException(503,"Custom domains and automatic HTTPS are not enabled.")
+  try: c.execute("INSERT INTO app_domains(domain,app_id,created) VALUES(?,?,?)",(domain,aid,int(time.time())))
+  except sqlite3.IntegrityError as error: raise HTTPException(409,"This application or domain already has a custom domain.") from error
+ try: rebuild_caddyfile()
+ except Exception:
+  with database() as c: c.execute("DELETE FROM app_domains WHERE app_id=?",(aid,))
+  raise
+ return {"domain":domain,"https_url":"https://"+domain,"tls":"automatic"}
+
+@app.delete("/api/apps/{aid}/domain",dependencies=[Depends(auth)])
+def delete_domain(aid:str):
+ with database() as c:
+  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone(): raise HTTPException(404,"Application not found")
+  c.execute("DELETE FROM app_domains WHERE app_id=?",(aid,))
+ if CADDY_ENABLED: rebuild_caddyfile()
+ return {"deleted":True}
+
+@app.get("/api/apps/{aid}/logs",dependencies=[Depends(auth)])
+def logs(aid:str,tail:int=200):
+ workload_row(aid)
+ try: output=runner.logs(aid,tail)
+ except RunnerError as error: raise HTTPException(503,str(error)) from error
+ return {"logs":output,"truncated":len(output)>=65536}

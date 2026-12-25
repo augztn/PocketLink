@@ -271,7 +271,7 @@ def test_dynamic_runtime_is_not_executed(client):
     assert created.status_code == 200, created.text
     app_id = created.json()["app"]["id"]
     response = client.post(f"/api/apps/{app_id}/start", headers=headers())
-    assert response.status_code == 501
+    assert response.status_code == 409
 
 
 def test_github_static_deployment_strips_repository_root(client, monkeypatch):

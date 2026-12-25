@@ -1,13 +1,46 @@
 services:
+  caddy-init:
+    image: alpine:3.21
+    restart: "no"
+    user: "1001:1001"
+    command: ["sh", "-c", "mkdir -p /data/caddy && test -f /data/caddy/Caddyfile || printf ':80 { respond \"PocketLink Hosting\" }\\n' > /data/caddy/Caddyfile"]
+    volumes:
+      - ${POCKETLINK_HOSTING_HOST_DATA:?Set absolute host data path}:/data
+  caddy:
+    image: caddy:2.9-alpine
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      caddy-init:
+        condition: service_completed_successfully
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile", "--watch"]
+    volumes:
+      - ${POCKETLINK_HOSTING_HOST_DATA:?Set absolute host data path}/caddy:/etc/caddy:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    tmpfs: [/tmp:size=32m,noexec,nosuid]
   hosting-agent:
     build: .
+    user: "1001:1001"
     restart: unless-stopped
     environment:
       POCKETLINK_HOSTING_TOKEN: ${POCKETLINK_HOSTING_TOKEN:?Set API token}
       POCKETLINK_HOSTING_DATA: /srv/data
       POCKETLINK_HOSTING_SECRET_KEY: ${POCKETLINK_HOSTING_SECRET_KEY:?Set encryption key}
+      POCKETLINK_HOSTING_HOST_DATA: ${POCKETLINK_HOSTING_HOST_DATA:?Set absolute host data path}
+      POCKETLINK_PODMAN_SOCKET: /run/podman/podman.sock
+      POCKETLINK_CADDY_ENABLED: "1"
+      POCKETLINK_WORKLOAD_MEMORY: ${POCKETLINK_WORKLOAD_MEMORY:-512m}
+      POCKETLINK_WORKLOAD_CPUS: ${POCKETLINK_WORKLOAD_CPUS:-1}
+      POCKETLINK_WORKLOAD_PIDS: ${POCKETLINK_WORKLOAD_PIDS:-128}
     volumes:
-      - hosting-data:/srv/data
+      - ${POCKETLINK_HOSTING_HOST_DATA:?Set absolute host data path}:/srv/data
+      - ${POCKETLINK_PODMAN_SOCKET:?Set rootless Podman socket}:/run/podman/podman.sock
+    group_add:
+      - "${PODMAN_SOCKET_GID:?Set Podman socket group id}"
     ports:
       - "127.0.0.1:8090:8090"
     read_only: true
@@ -24,4 +57,5 @@ services:
       start_period: 10s
       retries: 3
 volumes:
-  hosting-data:
+  caddy-data:
+  caddy-config:

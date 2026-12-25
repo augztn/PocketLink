@@ -486,24 +486,20 @@ The feature does not yet provide Git polling/webhooks, private-repository authen
 
 ## Linux hosting agent progress (separate backend)
 
-A standalone Linux static-hosting control plane now exists under `hosting/linux/`. It is deliberately separate from the Android-native host and is not yet connected to the Flutter dashboard.
+The standalone Linux agent under `hosting/linux/` now contains a rootless Podman workload runner for Node.js and Python websites and Telegram bot processes, in addition to the existing static-site deployment path.
 
-Implemented and CI-validated on `testing-ground`:
+Implemented in this revision:
 
-- Docker Compose deployment of an unprivileged FastAPI service, with a read-only container filesystem, dropped Linux capabilities, no-new-privileges, PID limit, loopback-only API binding, and a persistent named data volume.
-- Bearer-token-protected app registry, capability manifest, ZIP static deployment, public GitHub branch deployment, deployment history, rollback, and static asset serving.
-- Public GitHub archive acquisition restricted to HTTPS GitHub/codeload redirects, with a 64 MiB download limit.
-- ZIP uploads limited to 64 MiB; extraction streamed with a 512 MiB expanded-size limit and 10,000-entry limit. Traversal, symlinks, encrypted entries, duplicate paths, file/directory conflicts and malformed archives are rejected.
-- Static responses add `nosniff`, referrer-policy and permissions-policy headers.
-- Focused pytest coverage, Python compilation and Docker image build run in the dedicated Linux Hosting Agent workflow.
+- Dynamic ZIP deployment and public GitHub source deployment for Node.js/Python workloads.
+- Dependency installation in short-lived rootless build containers with bounded memory, CPU and PID limits.
+- Workload start, stop, restart, status and bounded log APIs.
+- Runtime secret decryption only at launch; secrets are passed through a mode-0600 environment file and remain write-only through the API.
+- Runtime containers use a non-root UID, rootless user namespace, read-only root filesystem and source mount, dropped capabilities, no-new-privileges, a separate network namespace, bounded memory/CPU/PIDs, and a no-exec temporary filesystem.
+- Website containers publish an ephemeral loopback-only host port. Caddy provides optional public domain routing and automatic ACME TLS; static sites are reverse-proxied to the agent.
+- Static ZIP/GitHub deployment, release history, rollback and hardened static asset serving remain available.
 
-The Linux agent's capability manifest currently reports Node.js, Python, Telegram bots, custom domains and automatic HTTPS as unavailable. It does not execute uploaded code. The Flutter dashboard currently speaks to the Android host API; it does not yet manage this standalone Linux agent.
+Host setup is intentionally explicit. The agent requires a dedicated unprivileged host account running the rootless Podman socket, a shared host data bind mount, and a matching socket group. The Podman socket is a high-trust control boundary and must never belong to root or a general-purpose account. Caddy requires public DNS pointing to the host and inbound TCP 80/443. See `hosting/linux/README.md`.
 
-Remaining Linux work includes a separately isolated rootless workload runner, Node/Python build and process lifecycle, Telegram long-polling and secret injection, bounded logs/restarts, reverse-proxy/domain/HTTPS integration, authenticated client transport and production deployment/restore validation. Do not treat the Linux static agent as completion of the full hosting target.
+Current runtime contract: Node.js source must include `package.json` with `scripts.start`; Python websites must include `main.py`; Python bots use `bot.py` or `main.py`. Web processes must bind `0.0.0.0:$PORT` (8080). Telegram bot code must implement its own Telegram polling or webhook behavior and read its token from an environment variable. The platform supervises the process; it does not generate bot logic.
 
-
-### Linux agent write-only secret storage
-
-The standalone Linux hosting agent now supports authenticated per-application secret storage. POST /api/apps/{id}/secrets creates or replaces an environment secret, GET /api/apps/{id}/secrets returns names only, and DELETE /api/apps/{id}/secrets/{name} removes a secret. Values are encrypted with Fernet using the externally configured POCKETLINK_HOSTING_SECRET_KEY; ciphertext is stored in the agent's SQLite database. The encryption key is never stored in that database or returned by an API. Secret names follow the environment-variable naming convention, and limits are 128 entries, 16 KiB per value and 256 KiB aggregate plaintext per application. App deletion removes associated secret rows. The capability manifest exposes write_only_secrets only when a valid encryption key is configured.
-
-This is a credential-storage primitive, not runtime secret injection. The agent does not currently launch a bot or web process, and the token cannot be consumed by a workload until a separately isolated runner with a narrow secret-delivery interface is installed. Back up the encryption key separately from the data volume; loss of the key makes existing secrets unrecoverable. Rotate the key only with a deliberate decrypt-and-reencrypt migration.
+Known remaining work: Go/PHP runtimes, private GitHub authentication, a Flutter dashboard transport to this standalone Linux agent, and end-to-end validation on a real Linux host with rootless Podman, public DNS and ACME reachability. This code has not yet been validated against the user's production host. Do not claim production deployment or complete cross-platform hosting until those checks pass.
