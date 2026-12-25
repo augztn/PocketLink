@@ -93,6 +93,8 @@ POCKETLINK_SFTP_HOST_PORT=8022
 POCKETLINK_SFTP_PUBLIC_HOST=
 ```
 
+Set `POCKETLINK_SFTP_HOST_PORT` to change the host-side port; the Flutter panel reads the published port from the hosting API. `POCKETLINK_SFTP_PUBLIC_HOST` is the address displayed to users and should be set to the host's Tailscale MagicDNS name or another trusted hostname.
+
 To allow clients on a Tailscale network, bind the published port to the Linux host's Tailscale interface address using `POCKETLINK_SFTP_PUBLISH_ADDRESS` and recreate the SFTP service. Alternatively, bind to all host interfaces only when the host firewall explicitly restricts TCP 8022 to trusted LAN/Tailscale sources. Do not expose TCP 8022 directly to the public internet. Cloudflare HTTP tunnels do not carry the SFTP protocol; use Tailscale or a trusted LAN path.
 
 Create accounts from PocketLink → Linux Hosting Agent → SFTP access. Passwords must be 16–128 characters and are stored as salted scrypt hashes; the plaintext password is shown only once. New accounts are read-only. Enable uploads per account only when needed. Each account has an independent home directory and cannot browse another account or the host filesystem. Deleting an account permanently deletes its SFTP home directory and files.
