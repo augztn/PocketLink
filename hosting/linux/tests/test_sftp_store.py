@@ -1,0 +1,84 @@
+import pytest
+
+from app.sftp_store import SFTPStore, SFTPUserError
+
+
+PASSWORD = "A-long-and-unique-password-2026"
+
+
+def test_user_passwords_are_hashed_and_accounts_are_isolated(tmp_path):
+    store = SFTPStore(tmp_path / "sftp")
+    created = store.create_user("alice", PASSWORD)
+
+    assert created["username"] == "alice"
+    assert created["writable"] == 0
+    assert created["enabled"] == 1
+    assert store.verify_password("alice", PASSWORD)
+    assert not store.verify_password("alice", "incorrect-password")
+    assert not store.verify_password("missing", "incorrect-password")
+    assert (tmp_path / "sftp" / "users" / "alice").is_dir()
+
+    with store._database() as connection:
+        row = connection.execute(
+            "SELECT password_salt,password_hash FROM sftp_users WHERE username='alice'"
+        ).fetchone()
+    assert PASSWORD.encode() not in bytes(row["password_hash"])
+    assert len(row["password_salt"]) == 16
+    assert len(row["password_hash"]) == 32
+
+
+def test_user_validation_and_duplicate_accounts(tmp_path):
+    store = SFTPStore(tmp_path / "sftp")
+    with pytest.raises(SFTPUserError):
+        store.create_user("../escape", PASSWORD)
+    with pytest.raises(SFTPUserError):
+        store.create_user("alice", "short")
+    store.create_user("alice", PASSWORD)
+    with pytest.raises(SFTPUserError) as error:
+        store.create_user("alice", "Another-long-password-2026")
+    assert error.value.status_code == 409
+    assert not (tmp_path / "escape").exists()
+
+
+def test_user_update_disable_password_and_delete(tmp_path):
+    store = SFTPStore(tmp_path / "sftp")
+    store.create_user("alice", PASSWORD)
+    updated = store.update_user(
+        "alice", writable=True, enabled=False,
+        password="A-different-long-password-2026",
+    )
+    assert updated["writable"] == 1
+    assert updated["enabled"] == 0
+    assert not store.verify_password("alice", PASSWORD)
+    assert not store.verify_password("alice", "A-different-long-password-2026")
+    store.update_user("alice", enabled=True)
+    assert store.verify_password("alice", "A-different-long-password-2026")
+    store.delete_user("alice")
+    assert store.get_user("alice") is None
+    assert not (tmp_path / "sftp" / "users" / "alice").exists()
+
+
+def test_service_defaults_disabled_and_reports_heartbeat_and_fingerprint(tmp_path):
+    store = SFTPStore(tmp_path / "sftp")
+    status = store.status(8022)
+    assert status["enabled"] is False
+    assert status["listening"] is False
+    assert status["user_count"] == 0
+    assert status["host_key_fingerprint"] is None
+
+    store.update_runtime(False, fingerprint="SHA256:test-fingerprint")
+    store.set_enabled(True)
+    status = store.status(8022)
+    assert status["enabled"] is True
+    assert status["online"] is True
+    assert status["listening"] is False
+    assert status["host_key_fingerprint"] == "SHA256:test-fingerprint"
+
+
+def test_storage_permissions_are_private(tmp_path):
+    store = SFTPStore(tmp_path / "sftp")
+    store.create_user("alice", PASSWORD)
+    assert (tmp_path / "sftp").stat().st_mode & 0o777 == 0o700
+    assert (tmp_path / "sftp" / "users").stat().st_mode & 0o777 == 0o700
+    assert (tmp_path / "sftp" / "users" / "alice").stat().st_mode & 0o777 == 0o700
+    assert (tmp_path / "sftp" / "sftp.sqlite3").stat().st_mode & 0o777 == 0o600
