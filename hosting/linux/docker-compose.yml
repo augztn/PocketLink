@@ -3,7 +3,7 @@ services:
     image: alpine:3.21
     restart: "no"
     user: "1001:1001"
-    command: ["sh", "-c", "mkdir -p /data/caddy /data/sftp && chown 1001:1001 /data/sftp && test -f /data/caddy/Caddyfile || printf ':80 { respond \"PocketLink Hosting\" }\\n' > /data/caddy/Caddyfile"]
+    command: ["sh", "-c", "mkdir -p /data/caddy /data/sftp && chmod 700 /data/sftp && test -f /data/caddy/Caddyfile || printf ':80 { respond \"PocketLink Hosting\" }\\n' > /data/caddy/Caddyfile"]
     volumes:
       - ${POCKETLINK_HOSTING_HOST_DATA:?Set absolute host data path}:/data
   caddy:
