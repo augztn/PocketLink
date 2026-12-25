@@ -128,13 +128,13 @@ def test_reject_file_directory_conflicts(tmp_path, entries):
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "ROOT", tmp_path)
     monkeypatch.setattr(main, "DB", tmp_path / "state" / "hosting.sqlite3")
-    monkeypatch.setattr(main, "TOKEN", "test-secret")
+    monkeypatch.setattr(main, "TOKEN", "test-secret-" + "x" * 32)
     with TestClient(main.app) as test_client:
         yield test_client
 
 
 def headers():
-    return {"Authorization": "Bearer test-secret"}
+    return {"Authorization": f"Bearer {main.TOKEN}"}
 
 
 def deploy(client, app_id, html):
@@ -145,6 +145,13 @@ def deploy(client, app_id, html):
     )
     assert response.status_code == 200, response.text
     return response.json()["deployment"]["id"]
+
+
+def test_weak_configured_token_fails_closed(client, monkeypatch):
+    monkeypatch.setattr(main, "TOKEN", "too-short")
+    response = client.get("/api/apps", headers={"Authorization": "Bearer too-short"})
+    assert response.status_code == 503
+    assert "at least 32 bytes" in response.json()["detail"]
 
 
 def test_api_requires_bearer_token(client):
