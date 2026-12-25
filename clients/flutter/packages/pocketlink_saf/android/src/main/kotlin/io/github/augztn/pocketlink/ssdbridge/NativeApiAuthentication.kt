@@ -9,8 +9,8 @@ import android.util.Base64
 internal class NativeApiAuthentication(
     private val username: () -> String,
     private val verifyPassword: (CharArray) -> Boolean,
-    private val verifyDeviceToken: (String) -> Boolean = { false },
-    private val decodeBase64: (String) -> ByteArray = { Base64.decode(it, Base64.DEFAULT) }
+    private val decodeBase64: (String) -> ByteArray = { Base64.decode(it, Base64.DEFAULT) },
+    private val verifyDeviceToken: (String) -> Boolean = { false }
 ) {
     fun isAuthorized(headers: Map<String, String>): Boolean {
         val header = headers.entries.firstOrNull { it.key.equals("authorization", ignoreCase = true) }?.value
