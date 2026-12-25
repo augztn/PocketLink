@@ -91,6 +91,14 @@ void main() {
         api.updateSftpUser(config, username: 'alice'),
         throwsA(isA<FormatException>()),
       );
+      await expectLater(
+        api.updateSftpUser(
+          config,
+          username: 'alice',
+          password: 'short',
+        ),
+        throwsA(isA<FormatException>()),
+      );
     });
   });
 }
