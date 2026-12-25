@@ -265,3 +265,46 @@ def test_webhook_queue_rejects_new_work_at_per_app_limit_but_keeps_duplicates_id
             (app_id,),
         ).fetchone()[0]
     assert pending == 1
+
+def test_application_deletion_waits_for_inflight_webhook_operation(client):
+    import threading
+
+    app_id, _ = create_configured_webhook(client)
+    lock_acquired = threading.Event()
+    release_lock = threading.Event()
+    delete_started = threading.Event()
+    deletion_result = {}
+
+    def hold_webhook_lifecycle():
+        with hosting._webhook_lifecycle_lock:
+            lock_acquired.set()
+            assert release_lock.wait(timeout=5)
+
+    holder = threading.Thread(target=hold_webhook_lifecycle)
+    holder.start()
+    assert lock_acquired.wait(timeout=2)
+
+    def delete_application():
+        delete_started.set()
+        deletion_result["response"] = client.delete(
+            f"/api/apps/{app_id}", headers=AUTH
+        )
+
+    deleter = threading.Thread(target=delete_application)
+    deleter.start()
+    assert delete_started.wait(timeout=2)
+    deleter.join(timeout=0.2)
+    deletion_waited = deleter.is_alive()
+
+    release_lock.set()
+    holder.join(timeout=2)
+    deleter.join(timeout=5)
+
+    assert not holder.is_alive()
+    assert not deleter.is_alive()
+    assert deletion_waited, "application deletion must wait for webhook lifecycle work"
+    assert deletion_result["response"].status_code == 200
+    assert all(
+        item["id"] != app_id
+        for item in client.get("/api/apps", headers=AUTH).json()["items"]
+    )

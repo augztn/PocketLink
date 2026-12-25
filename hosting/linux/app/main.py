@@ -280,6 +280,11 @@ def list_apps():
  with database() as c: return {"items":[dict(r) for r in c.execute("SELECT * FROM apps ORDER BY created DESC")]}
 @app.delete("/api/apps/{aid}",dependencies=[Depends(auth)])
 def delete_app(aid:str):
+ with _webhook_lifecycle_lock:
+  return _delete_app_locked(aid)
+
+
+def _delete_app_locked(aid:str):
  with database() as c:
   app_row=c.execute("SELECT runtime FROM apps WHERE id=?",(aid,)).fetchone()
  if not app_row: raise HTTPException(404,"Application not found")
