@@ -120,9 +120,11 @@ class NativeApiAuthenticationTest {
     private fun authentication(
         username: String,
         verifyPassword: (CharArray) -> Boolean
-    ) = NativeApiAuthentication({ username }, verifyPassword) { encoded ->
-        Base64.getDecoder().decode(encoded)
-    }
+    ) = NativeApiAuthentication(
+        username = { username },
+        verifyPassword = verifyPassword,
+        decodeBase64 = { encoded -> Base64.getDecoder().decode(encoded) }
+    )
 
     private fun header(value: String): Map<String, String> =
         mapOf(
