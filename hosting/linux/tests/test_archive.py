@@ -445,3 +445,19 @@ def test_duplicate_slug_does_not_leave_orphan_app_directory(client):
     assert app_dirs == [first_id]
     listed = client.get("/api/apps", headers=headers()).json()["items"]
     assert [item["id"] for item in listed] == [first_id]
+
+
+def test_application_storage_is_removed_when_database_write_fails(client, monkeypatch):
+    def fail_database():
+        raise RuntimeError("simulated database outage")
+
+    monkeypatch.setattr(main, "database", fail_database)
+    payload = {"name": "Docs", "slug": "docs", "kind": "website", "runtime": "static"}
+
+    with pytest.raises(RuntimeError, match="simulated database outage"):
+        client.post("/api/apps", headers=headers(), json=payload)
+
+    apps_dir = main.ROOT / "apps"
+    assert apps_dir.is_dir()
+    assert list(apps_dir.iterdir()) == []
+    assert client.get("/health").status_code == 200
