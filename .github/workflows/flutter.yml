@@ -143,8 +143,8 @@ jobs:
           )
           known_document = lambda path: path.lower().endswith((".md", ".mdx", ".markdown"))
           known_path = lambda path: (
-              path.startswith(("clients/flutter/", "server/", "cloudflare/worker/", ".github/scripts/"))
-              or path == ".github/workflows/flutter.yml"
+              path.startswith(("clients/flutter/", "server/", "cloudflare/worker/", ".github/scripts/", "hosting/"))
+              or path in {".github/workflows/flutter.yml", ".github/workflows/hosting-linux.yml", ".github/workflows/cloudflare-relay.yml"}
               or path in legal_metadata
               or path == "docs/LICENSING.md"
               or known_document(path)
@@ -153,6 +153,7 @@ jobs:
           if unknown_paths:
               print("Unclassified paths; enabling full validation: " + ", ".join(unknown_paths))
               flutter = pac = server = legal = worker = True
+              android_apk = True
           # PAC native source changes must exercise both the APK build and the
           # Android 11 native HTTP integration test, not just host-side Rust checks.
           android_instrumentation = pac or any(
