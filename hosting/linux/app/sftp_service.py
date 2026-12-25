@@ -149,9 +149,9 @@ class RestrictedSFTPServer(asyncssh.SFTPServer):
         self._require_write()
         return super().remove(path)
 
-    def rename(self, oldpath: bytes, newpath: bytes) -> Any:
+    def rename(self, oldpath: bytes, newpath: bytes, flags: int = 0) -> Any:
         self._require_write()
-        return super().rename(oldpath, newpath)
+        return super().rename(oldpath, newpath, flags)
 
     def posix_rename(self, oldpath: bytes, newpath: bytes) -> Any:
         self._require_write()
