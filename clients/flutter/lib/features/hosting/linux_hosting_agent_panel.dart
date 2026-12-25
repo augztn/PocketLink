@@ -308,7 +308,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       allowedExtensions: const ['zip'],
       withData: false,
     );
-    final path = picked?.files.singleOrNull?.path;
+    final path = picked == null || picked.files.isEmpty ? null : picked.files.first.path;
     if (path == null || path.isEmpty || !mounted) return;
 
     setState(() => _busyApp = id);
