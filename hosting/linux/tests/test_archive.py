@@ -426,3 +426,22 @@ def test_delete_application_restores_storage_if_staging_fails(client, monkeypatc
     assert client.get("/api/apps", headers=headers()).json()["items"][0]["id"] == app_id
     assert not list((main.ROOT / "apps").glob(".deleting-*"))
     assert not list((main.ROOT / "sites").glob(".deleting-*"))
+
+
+def test_duplicate_slug_does_not_leave_orphan_app_directory(client):
+    payload = {"name": "Docs", "slug": "docs", "kind": "website", "runtime": "static"}
+    first = client.post("/api/apps", headers=headers(), json=payload)
+    assert first.status_code == 200
+    first_id = first.json()["app"]["id"]
+
+    duplicate = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={**payload, "name": "Duplicate"},
+    )
+    assert duplicate.status_code == 409
+
+    app_dirs = [path.name for path in (main.ROOT / "apps").iterdir() if path.is_dir()]
+    assert app_dirs == [first_id]
+    listed = client.get("/api/apps", headers=headers()).json()["items"]
+    assert [item["id"] for item in listed] == [first_id]

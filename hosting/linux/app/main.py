@@ -102,10 +102,17 @@ def create(body:AppDraft):
  if body.kind not in {"website","telegram_bot"} or body.runtime not in {"static","node","python"}: raise HTTPException(400,"Unsupported workload type")
  if body.kind=="telegram_bot" and body.runtime=="static": raise HTTPException(400,"Telegram bots require Node.js or Python")
  aid=uuid.uuid4().hex
- with database() as c:
-  try: c.execute("INSERT INTO apps VALUES(?,?,?,?,?,?,?,NULL)",(aid,body.name,body.slug,body.kind,body.runtime,"draft",int(time.time())))
-  except sqlite3.IntegrityError: raise HTTPException(409,"Slug already exists")
- (ROOT/"apps"/aid).mkdir(parents=True,exist_ok=True)
+ app_dir=ROOT/"apps"/aid
+ app_dir.mkdir(parents=True,exist_ok=False)
+ try:
+  with database() as c:
+   c.execute("INSERT INTO apps VALUES(?,?,?,?,?,?,?,NULL)",(aid,body.name,body.slug,body.kind,body.runtime,"draft",int(time.time())))
+ except sqlite3.IntegrityError as error:
+  shutil.rmtree(app_dir,ignore_errors=True)
+  raise HTTPException(409,"Slug already exists") from error
+ except Exception:
+  shutil.rmtree(app_dir,ignore_errors=True)
+  raise
  return {"app":{"id":aid,"name":body.name,"slug":body.slug,"kind":body.kind,"runtime":body.runtime,"state":"draft"}}
 @app.get("/api/apps",dependencies=[Depends(auth)])
 def list_apps():
