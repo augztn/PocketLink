@@ -9,11 +9,11 @@ import java.security.SecureRandom
 class NativeBrowserSessionsTest {
     @Test
     fun browserRequestPolicyRejectsCrossSiteFetchMetadataButAllowsNativeClients() {
-        assertTrue(NativeBrowserRequestPolicy.isCrossSite(mapOf("sec-fetch-site" to "cross-site")))
-        assertTrue(NativeBrowserRequestPolicy.isCrossSite(mapOf("Sec-Fetch-Site" to "CROSS-SITE")))
-        assertFalse(NativeBrowserRequestPolicy.isCrossSite(mapOf("sec-fetch-site" to "same-origin")))
-        assertFalse(NativeBrowserRequestPolicy.isCrossSite(mapOf("sec-fetch-site" to "same-site")))
-        assertFalse(NativeBrowserRequestPolicy.isCrossSite(emptyMap()))
+        assertTrue(NativeBrowserRequestPolicy.isUntrustedBrowserRequest(mapOf("sec-fetch-site" to "cross-site")))
+        assertTrue(NativeBrowserRequestPolicy.isUntrustedBrowserRequest(mapOf("Sec-Fetch-Site" to "CROSS-SITE")))
+        assertTrue(NativeBrowserRequestPolicy.isUntrustedBrowserRequest(mapOf("sec-fetch-site" to "same-site")))
+        assertFalse(NativeBrowserRequestPolicy.isUntrustedBrowserRequest(mapOf("sec-fetch-site" to "same-origin")))
+        assertFalse(NativeBrowserRequestPolicy.isUntrustedBrowserRequest(emptyMap()))
     }
 
     @Test
