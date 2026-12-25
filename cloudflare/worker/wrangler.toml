@@ -12,4 +12,9 @@ tag = "v1"
 new_sqlite_classes = ["PocketLinkRelay"]
 
 [vars]
+# Optional browser-only hostname protected by Cloudflare Access.
+# Keep the host tunnel/native client hostname separate and outside Access.
+ACCESS_HOSTNAME = ""
+CF_ACCESS_TEAM_DOMAIN = ""
+CF_ACCESS_AUD = ""
 # Never put TUNNEL_SECRET here. Set it with: npx wrangler secret put TUNNEL_SECRET
