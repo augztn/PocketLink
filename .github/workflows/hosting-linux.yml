@@ -24,6 +24,9 @@ jobs:
           cache: pip
           cache-dependency-path: hosting/linux/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
-      - run: python -m pytest -q
+      - run: python -m pytest -q --ignore=tests/test_sftp_service.py
+      - run: python -m venv /tmp/pocketlink-sftp-venv && /tmp/pocketlink-sftp-venv/bin/pip install -r requirements-sftp-dev.txt
+      - run: PYTHONPATH="$GITHUB_WORKSPACE/hosting/linux" /tmp/pocketlink-sftp-venv/bin/python -m pytest -q tests/test_sftp_service.py
       - run: python -m compileall -q app tests
       - run: docker build -t pocketlink-hosting-agent:test .
+      - run: docker build -f Dockerfile.sftp -t pocketlink-sftp-agent:test .
