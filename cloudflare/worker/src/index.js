@@ -36,14 +36,14 @@ function isAccessBrowserRequest(request, accessHostname) {
     request.headers.has("sec-fetch-mode") ||
     request.headers.has("origin") ||
     request.headers.has("cf-access-jwt-assertion") ||
-    /(?:^|;\\s*)CF_Authorization=/.test(request.headers.get("cookie") || "");
+    /(?:^|;\s*)CF_Authorization=/.test(request.headers.get("cookie") || "");
 }
 
 async function getAccessSigningKeys(teamDomain) {
   if (accessCertsCache.expiresAt > Date.now() && accessCertsCache.keys.length) return accessCertsCache.keys;
-  const domain = teamDomain.replace(/^https?:\\/\\//i, "").replace(/\\/$/, "");
+  const domain = teamDomain.replace(/^https?:\/\//i, "").replace(/\/$/, "");
   if (!/^[a-z0-9.-]+$/i.test(domain)) throw new Error("Invalid Cloudflare Access team domain.");
-  const response = await fetch(`https://${domain}/cdn-cgi/access/certs`, { headers: { Accept: "application/json" } });
+  const response = await fetch("https://" + domain + "/cdn-cgi/access/certs", { headers: { Accept: "application/json" } });
   if (!response.ok) throw new Error("Cloudflare Access signing keys are unavailable.");
   const payload = await response.json();
   if (!Array.isArray(payload.keys) || payload.keys.length === 0) throw new Error("Cloudflare Access returned no signing keys.");
@@ -62,8 +62,8 @@ export async function verifyCloudflareAccessJwt(token, env) {
     const header = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[0])));
     const claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[1])));
     if (header.alg !== "RS256" || typeof header.kid !== "string") return false;
-    const domain = teamDomain.replace(/^https?:\\/\\//i, "").replace(/\\/$/, "");
-    const issuer = `https://${domain}`;
+    const domain = teamDomain.replace(/^https?:\/\//i, "").replace(/\/$/, "");
+    const issuer = "https://" + domain;
     const now = Math.floor(Date.now() / 1000);
     const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
     if (claims.iss !== issuer || !audiences.includes(audience) ||
@@ -72,7 +72,7 @@ export async function verifyCloudflareAccessJwt(token, env) {
     const jwk = (await getAccessSigningKeys(domain)).find((key) => key.kid === header.kid && key.kty === "RSA" && key.use === "sig");
     if (!jwk) return false;
     const publicKey = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", publicKey, decodeBase64Url(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
+    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", publicKey, decodeBase64Url(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
   } catch (_) { return false; }
 }
 
