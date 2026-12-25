@@ -634,6 +634,7 @@ def test_secret_store_enforces_per_value_and_aggregate_limits(client, monkeypatc
 
 
 def test_deleting_application_also_deletes_secrets(client, monkeypatch):
+    monkeypatch.setattr(main.runner, "remove", lambda _app_id: None)
     from cryptography.fernet import Fernet
     monkeypatch.setattr(main, "SECRET_KEY", Fernet.generate_key().decode("ascii"))
     created = client.post(
