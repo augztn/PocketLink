@@ -395,3 +395,34 @@ def test_health_endpoint_is_available_without_api_token(client):
         "status": "ok",
         "service": "pocketlink-hosting-agent",
     }
+
+
+def test_delete_application_restores_storage_if_staging_fails(client, monkeypatch):
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Docs", "slug": "docs", "kind": "website", "runtime": "static"},
+    )
+    app_id = created.json()["app"]["id"]
+    deploy(client, app_id, "keep me")
+    app_dir = main.ROOT / "apps" / app_id
+    site_dir = main.ROOT / "sites" / app_id
+    original_replace = main.os.replace
+    calls = 0
+
+    def fail_second_staging(source, destination):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise OSError("simulated storage rename failure")
+        return original_replace(source, destination)
+
+    monkeypatch.setattr(main.os, "replace", fail_second_staging)
+    with pytest.raises(OSError, match="simulated storage rename failure"):
+        client.delete(f"/api/apps/{app_id}", headers=headers())
+
+    assert app_dir.is_dir()
+    assert (site_dir / next(site_dir.iterdir()).name / "index.html").read_text() == "keep me"
+    assert client.get("/api/apps", headers=headers()).json()["items"][0]["id"] == app_id
+    assert not list((main.ROOT / "apps").glob(".deleting-*"))
+    assert not list((main.ROOT / "sites").glob(".deleting-*"))

@@ -113,15 +113,31 @@ def list_apps():
 @app.delete("/api/apps/{aid}",dependencies=[Depends(auth)])
 def delete_app(aid:str):
  with database() as c:
-  row=c.execute("SELECT id FROM apps WHERE id=?",(aid,)).fetchone()
-  if not row: raise HTTPException(404,"Application not found")
-  c.execute("DELETE FROM releases WHERE app_id=?",(aid,))
-  c.execute("DELETE FROM apps WHERE id=?",(aid,))
- for category in ("apps","sites"):
-  base=(ROOT/category).resolve()
-  target=(base/aid).resolve()
-  if base not in target.parents: raise HTTPException(400,"Invalid application storage path")
-  if target.exists(): shutil.rmtree(target)
+  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
+   raise HTTPException(404,"Application not found")
+ staged=[]
+ try:
+  for category in ("apps","sites"):
+   base=(ROOT/category).resolve()
+   target=(base/aid).resolve()
+   if base not in target.parents:
+    raise HTTPException(400,"Invalid application storage path")
+   if target.exists():
+    tombstone=base/(".deleting-"+aid+"-"+uuid.uuid4().hex)
+    os.replace(target,tombstone)
+    staged.append((target,tombstone))
+  with database() as c:
+   if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
+    raise HTTPException(404,"Application not found")
+   c.execute("DELETE FROM releases WHERE app_id=?",(aid,))
+   c.execute("DELETE FROM apps WHERE id=?",(aid,))
+ except Exception:
+  for target,tombstone in reversed(staged):
+   if tombstone.exists() and not target.exists():
+    os.replace(tombstone,target)
+  raise
+ for _,tombstone in staged:
+  shutil.rmtree(tombstone,ignore_errors=True)
  return {"deleted":True,"app_id":aid}
 def extract(upload:UploadFile,dest:Path,strip_github_root:bool=False):
  stage=dest.parent/(".stage-"+uuid.uuid4().hex); stage.mkdir(parents=True); count=total=0; seen=set(); files_seen=set(); dirs_seen=set(); github_root=None
