@@ -685,3 +685,27 @@ class ServerDownloadJob {
         error: json['error']?.toString(),
       );
 }
+
+
+/// Public metadata for a revocable per-device API credential.
+/// The secret is deliberately never part of this model or list response.
+class ApiDeviceCredential {
+  const ApiDeviceCredential({
+    required this.id,
+    required this.label,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String label;
+  final DateTime createdAt;
+
+  factory ApiDeviceCredential.fromJson(Map<String, dynamic> json) =>
+      ApiDeviceCredential(
+        id: json['id']?.toString() ?? '',
+        label: json['label']?.toString() ?? 'Unnamed device',
+        createdAt: DateTime.fromMillisecondsSinceEpoch(
+          (json['created_at'] as num?)?.toInt() ?? 0,
+        ),
+      );
+}
