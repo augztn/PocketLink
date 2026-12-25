@@ -14,10 +14,8 @@ from asyncssh.constants import (
     FXF_APPEND,
     FXF_APPEND_DATA,
     FXF_CREAT,
-    FXF_CREATE_NEW,
-    FXF_CREATE_TRUNCATE,
+    FXF_OPEN_EXISTING,
     FXF_TRUNC,
-    FXF_TRUNCATE_EXISTING,
     FXF_WRITE,
 )
 
