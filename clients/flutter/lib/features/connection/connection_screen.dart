@@ -126,12 +126,15 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     final host = endpoint.host;
     final port = endpoint.port;
 
+    final profileId = _profileId(endpoint.baseUrl, username);
+    final deviceToken = await _storage.read(key: 'server_device_token_$profileId');
     late final ServerApi api;
     try {
       api = ServerApi(
         baseUrl: endpoint.baseUrl,
         username: username,
         password: password,
+        bearerToken: deviceToken,
       );
     } catch (error) {
       await AppLogger.warning(
@@ -297,6 +300,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     if (confirmed != true) return;
     _profiles.removeWhere((item) => item['id'] == profile['id']);
     await _storage.delete(key: 'server_password_${profile['id']}');
+    await _storage.delete(key: 'server_device_token_${profile['id']}');
     final lastAddress = await _storage.read(key: 'last_server_address');
     final lastUsername = await _storage.read(key: 'last_server_username') ?? 'admin';
     if (lastAddress == profile['address'] &&
@@ -333,6 +337,94 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     );
   }
 
+  Future<ServerApi> _preferDeviceCredential({
+    required ServerApi passwordApi,
+    required String baseUrl,
+    required String username,
+    required String password,
+    required String profileId,
+  }) async {
+    final storageKey = 'server_device_token_$profileId';
+    var token = await _storage.read(key: storageKey);
+    var issuedHere = false;
+
+    if (token == null || token.isEmpty) {
+      try {
+        final label = Platform.isAndroid
+            ? 'PocketLink Android'
+            : Platform.isLinux
+                ? 'PocketLink Linux'
+                : 'PocketLink client';
+        token = await passwordApi.createDeviceCredential(label: label)
+            .timeout(const Duration(seconds: 5));
+        issuedHere = true;
+        await _storage.write(key: storageKey, value: token)
+            .timeout(const Duration(seconds: 5));
+      } catch (error) {
+        await AppLogger.warning(
+          'Could not provision a device API credential; retaining password authentication',
+          fields: {'error_type': error.runtimeType.toString()},
+        );
+        return passwordApi;
+      }
+    }
+
+    final deviceApi = ServerApi(
+      baseUrl: baseUrl,
+      username: username,
+      password: password,
+      bearerToken: token,
+    );
+    final probeToken = CancelToken();
+    try {
+      await deviceApi.authenticate(cancelToken: probeToken).timeout(
+        const Duration(seconds: 6),
+        onTimeout: () {
+          probeToken.cancel('Device credential verification timed out.');
+          throw TimeoutException('Device credential verification timed out.');
+        },
+      );
+      passwordApi.close();
+      return deviceApi;
+    } on DioException catch (error) {
+      deviceApi.close();
+      if (error.response?.statusCode == 401 && !issuedHere) {
+        await _storage.delete(key: storageKey);
+        final credentialId = token.substring(4).split('.').first;
+        try {
+          await passwordApi.revokeDeviceCredential(credentialId);
+        } catch (_) {}
+        return _preferDeviceCredential(
+          passwordApi: passwordApi,
+          baseUrl: baseUrl,
+          username: username,
+          password: password,
+          profileId: profileId,
+        );
+      }
+      if (issuedHere) {
+        await _storage.delete(key: storageKey);
+        try {
+          await passwordApi.revokeDeviceCredential(token.substring(4).split('.').first);
+        } catch (_) {}
+      }
+      return passwordApi;
+    } catch (error) {
+      deviceApi.close();
+      if (issuedHere) {
+        await _storage.delete(key: storageKey);
+        try {
+          await passwordApi.revokeDeviceCredential(token.substring(4).split('.').first);
+        } catch (_) {}
+      }
+      await AppLogger.warning(
+        'Device credential verification failed; retaining password authentication',
+        fields: {'error_type': error.runtimeType.toString()},
+      );
+      return passwordApi;
+    }
+  }
+
   Future<void> _connect({bool restoringSession = false}) async {
     // Ignore repeated taps while an authentication or navigation attempt is active.
     if (_isConnecting) return;
@@ -354,7 +446,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     });
 
     final address = endpoint.baseUrl;
-    late final ServerApi api;
+    late ServerApi api;
     try {
       api = ServerApi(
         baseUrl: endpoint.baseUrl,
@@ -390,6 +482,13 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       );
       await AppLogger.info('Server authentication succeeded', fields: {'host': host, 'port': port});
       authenticated = true;
+      api = await _preferDeviceCredential(
+        passwordApi: api,
+        baseUrl: endpoint.baseUrl,
+        username: username,
+        password: password,
+        profileId: _profileId(endpoint.baseUrl, username),
+      );
     } on DioException catch (error) {
       if (authenticationCancelToken.isCancelled ||
           error.type == DioExceptionType.cancel) {
