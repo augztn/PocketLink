@@ -460,54 +460,98 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     final config = _config;
     if (config == null) return;
     try {
-      final builds = await _api.builds(config, app['id'] as String);
+      var builds = await _api.builds(config, app['id'] as String);
       if (!mounted) return;
       await showDialog<void>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text('${app['name']} · Build history'),
-          content: SizedBox(
-            width: 560,
-            height: 380,
-            child: builds.isEmpty
-                ? const Text('No builds recorded.')
-                : ListView(
-                    children: [
-                      for (final build in builds)
-                        ExpansionTile(
-                          leading: Icon(
-                            build['status'] == 'succeeded'
-                                ? Icons.check_circle_rounded
-                                : build['status'] == 'failed'
-                                    ? Icons.error_outline_rounded
-                                    : Icons.hourglass_top_rounded,
-                            color: build['status'] == 'failed'
-                                ? Theme.of(context).colorScheme.error
-                                : null,
-                          ),
-                          title: Text('${(build['status'] as String? ?? 'unknown').toUpperCase()} · ${build['runtime'] ?? ''}'),
-                          subtitle: Text(DateTime.fromMillisecondsSinceEpoch(
-                            ((build['created'] as num?)?.toInt() ?? 0) * 1000,
-                          ).toLocal().toString()),
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.all(8),
-                              child: SelectableText(
-                                build['log'] as String? ?? '',
-                                style: const TextStyle(fontFamily: 'monospace'),
-                              ),
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            title: Text('${app['name']} · Build history'),
+            content: SizedBox(
+              width: 560,
+              height: 380,
+              child: builds.isEmpty
+                  ? const Text('No builds recorded.')
+                  : ListView(
+                      children: [
+                        for (final build in builds)
+                          ExpansionTile(
+                            leading: Icon(
+                              build['status'] == 'succeeded'
+                                  ? Icons.check_circle_rounded
+                                  : build['status'] == 'failed'
+                                      ? Icons.error_outline_rounded
+                                      : build['status'] == 'cancelled'
+                                          ? Icons.cancel_outlined
+                                          : Icons.hourglass_top_rounded,
+                              color: build['status'] == 'failed'
+                                  ? Theme.of(context).colorScheme.error
+                                  : null,
                             ),
-                          ],
-                        ),
-                    ],
-                  ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Close'),
+                            title: Text('${(build['status'] as String? ?? 'unknown').toUpperCase()} · ${build['runtime'] ?? ''}'),
+                            subtitle: Text(DateTime.fromMillisecondsSinceEpoch(
+                              ((build['created'] as num?)?.toInt() ?? 0) * 1000,
+                            ).toLocal().toString()),
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: SelectableText(
+                                  build['log'] as String? ?? '',
+                                  style: const TextStyle(fontFamily: 'monospace'),
+                                ),
+                              ),
+                              if (build['status'] == 'building')
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    left: 8,
+                                    right: 8,
+                                    bottom: 8,
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton.icon(
+                                      icon: const Icon(Icons.cancel_outlined),
+                                      label: const Text('Cancel build'),
+                                      onPressed: () async {
+                                        final buildId = build['id'];
+                                        if (buildId is! String) return;
+                                        try {
+                                          await _api.cancelBuild(
+                                            config,
+                                            appId: app['id'] as String,
+                                            buildId: buildId,
+                                          );
+                                          final refreshed = await _api.builds(
+                                            config,
+                                            app['id'] as String,
+                                          );
+                                          if (dialogContext.mounted) {
+                                            setDialogState(() => builds = refreshed);
+                                          }
+                                          if (mounted) {
+                                            _notify('Build cancellation requested.');
+                                          }
+                                        } catch (error) {
+                                          if (mounted) {
+                                            _notify(_errorText(error));
+                                          }
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
             ),
-          ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
         ),
       );
     } catch (error) {
