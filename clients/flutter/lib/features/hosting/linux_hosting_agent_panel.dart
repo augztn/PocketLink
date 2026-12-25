@@ -475,6 +475,16 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                     children: [
                       for (final build in builds)
                         ExpansionTile(
+                          leading: Icon(
+                            build['status'] == 'succeeded'
+                                ? Icons.check_circle_rounded
+                                : build['status'] == 'failed'
+                                    ? Icons.error_outline_rounded
+                                    : Icons.hourglass_top_rounded,
+                            color: build['status'] == 'failed'
+                                ? Theme.of(context).colorScheme.error
+                                : null,
+                          ),
                           title: Text('${(build['status'] as String? ?? 'unknown').toUpperCase()} · ${build['runtime'] ?? ''}'),
                           subtitle: Text(DateTime.fromMillisecondsSinceEpoch(
                             ((build['created'] as num?)?.toInt() ?? 0) * 1000,
