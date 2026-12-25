@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pocketlink/features/hosting/linux_hosting_agent_api.dart';
+import 'package:pocketlink_client/features/hosting/linux_hosting_agent_api.dart';
 
 void main() {
   group('LinuxHostingAgentApi.isValidEndpoint', () {

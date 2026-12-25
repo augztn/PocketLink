@@ -121,10 +121,17 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     if (result == null || !mounted) return;
     setState(() { _busy = true; _error = null; });
     try {
+      final capabilities = await _api.capabilities(result);
+      final apps = await _api.applications(result);
       await _api.saveConfig(endpoint: result.endpoint, token: result.token);
-      _config = await _api.loadConfig();
-      await _refresh();
-      if (mounted) _toast('Linux Hosting Agent connected.');
+      if (!mounted) return;
+      setState(() {
+        _config = result;
+        _capabilities = capabilities;
+        _apps = apps;
+        _loading = false;
+      });
+      _toast('Linux Hosting Agent connected.');
     } catch (error) {
       if (mounted) setState(() => _error = _message(error));
     } finally {
@@ -163,6 +170,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       if (_capabilities['go_runtime'] == true) 'go',
       if (_capabilities['php_runtime'] == true) 'php',
     ];
+    final dynamicRuntimes = runtimes.where((value) => value != 'static').toList(growable: false);
     final result = await showDialog<Map<String, String>>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -192,11 +200,12 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                 decoration: const InputDecoration(labelText: 'Application type'),
                 items: const [
                   DropdownMenuItem(value: 'website', child: Text('Website')),
-                  DropdownMenuItem(value: 'telegram_bot', child: Text('Telegram bot')),
+                  if (dynamicRuntimes.isNotEmpty)
+                    DropdownMenuItem(value: 'telegram_bot', child: Text('Telegram bot')),
                 ],
                 onChanged: (value) => update(() {
                   kind = value ?? 'website';
-                  if (kind == 'telegram_bot' && runtime == 'static') runtime = runtimes.firstWhere((item) => item != 'static', orElse: () => 'python');
+                  if (kind == 'telegram_bot' && runtime == 'static') runtime = dynamicRuntimes.first;
                 }),
               ),
               const SizedBox(height: 10),

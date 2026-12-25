@@ -41,7 +41,7 @@ class LinuxHostingAgentApi {
     if (!isValidEndpoint(normalized)) {
       throw const FormatException('Use an HTTPS agent URL. HTTP is allowed only for localhost.');
     }
-    if (token.trim().length < 32 || token.trim().contains(RegExp(r'\\s'))) {
+    if (token.trim().length < 32 || token.trim().contains(RegExp(r'\s'))) {
       throw const FormatException('The hosting API bearer token must be at least 32 characters with no spaces.');
     }
     await _storage.write(key: _endpointKey, value: normalized);
