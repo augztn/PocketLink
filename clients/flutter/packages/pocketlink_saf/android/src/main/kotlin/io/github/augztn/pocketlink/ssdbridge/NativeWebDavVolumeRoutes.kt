@@ -46,7 +46,7 @@ internal class NativeWebDavVolumeRoutes(
     }
 
     private fun propfind(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
-        val depth = session.headers["depth"]?.trim()?.lowercase(Locale.ROOT) ?: "1"
+        val depth = session.headers["depth"]?.trim()?.lowercase(Locale.ROOT) ?: "infinity"
         if (depth !in setOf("0", "1")) {
             return response(NanoHTTPD.Response.Status.FORBIDDEN, "Only WebDAV Depth 0 and 1 are supported")
         }
