@@ -149,6 +149,10 @@ def deploy(client, app_id, html):
 
 def test_api_requires_bearer_token(client):
     assert client.get("/api/apps").status_code == 401
+    assert client.get("/api/apps", headers={"Authorization": "test-secret"}).status_code == 401
+    assert client.get("/api/apps", headers={"Authorization": "Basic test-secret"}).status_code == 401
+    assert client.get("/api/apps", headers={"Authorization": "Bearer"}).status_code == 401
+    assert client.get("/api/apps", headers={"Authorization": "bearer test-secret"}).status_code == 200
 
 
 def test_capability_manifest_is_authenticated_and_does_not_overclaim(client):
