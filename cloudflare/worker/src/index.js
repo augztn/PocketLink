@@ -18,6 +18,64 @@ const HOP_BY_HOP_HEADERS = new Set([
   "x-pocketlink-tunnel-key",
 ]);
 
+
+const ACCESS_CERTS_TTL_MS = 5 * 60 * 1000;
+let accessCertsCache = { expiresAt: 0, keys: [] };
+
+function decodeBase64Url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+  const binary = atob(padded);
+  return Uint8Array.from(binary, (character) => character.charCodeAt(0));
+}
+
+function isAccessBrowserRequest(request, accessHostname) {
+  const url = new URL(request.url);
+  if (url.hostname.toLowerCase() !== accessHostname.toLowerCase()) return false;
+  return request.headers.has("sec-fetch-site") ||
+    request.headers.has("sec-fetch-mode") ||
+    request.headers.has("origin") ||
+    request.headers.has("cf-access-jwt-assertion") ||
+    /(?:^|;\\s*)CF_Authorization=/.test(request.headers.get("cookie") || "");
+}
+
+async function getAccessSigningKeys(teamDomain) {
+  if (accessCertsCache.expiresAt > Date.now() && accessCertsCache.keys.length) return accessCertsCache.keys;
+  const domain = teamDomain.replace(/^https?:\\/\\//i, "").replace(/\\/$/, "");
+  if (!/^[a-z0-9.-]+$/i.test(domain)) throw new Error("Invalid Cloudflare Access team domain.");
+  const response = await fetch(`https://${domain}/cdn-cgi/access/certs`, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error("Cloudflare Access signing keys are unavailable.");
+  const payload = await response.json();
+  if (!Array.isArray(payload.keys) || payload.keys.length === 0) throw new Error("Cloudflare Access returned no signing keys.");
+  accessCertsCache = { expiresAt: Date.now() + ACCESS_CERTS_TTL_MS, keys: payload.keys };
+  return accessCertsCache.keys;
+}
+
+export async function verifyCloudflareAccessJwt(token, env) {
+  if (typeof token !== "string" || token.length > 16_384) return false;
+  const teamDomain = String(env.CF_ACCESS_TEAM_DOMAIN || "").trim();
+  const audience = String(env.CF_ACCESS_AUD || "").trim();
+  if (!teamDomain || !audience) return false;
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts.some((part) => !part)) return false;
+  try {
+    const header = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[0])));
+    const claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[1])));
+    if (header.alg !== "RS256" || typeof header.kid !== "string") return false;
+    const domain = teamDomain.replace(/^https?:\\/\\//i, "").replace(/\\/$/, "");
+    const issuer = `https://${domain}`;
+    const now = Math.floor(Date.now() / 1000);
+    const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+    if (claims.iss !== issuer || !audiences.includes(audience) ||
+        !Number.isFinite(claims.exp) || claims.exp <= now ||
+        (claims.nbf != null && (!Number.isFinite(claims.nbf) || claims.nbf > now + 60))) return false;
+    const jwk = (await getAccessSigningKeys(domain)).find((key) => key.kid === header.kid && key.kty === "RSA" && key.use === "sig");
+    if (!jwk) return false;
+    const publicKey = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", publicKey, decodeBase64Url(parts[2]), new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
+  } catch (_) { return false; }
+}
+
 function hasCrossOriginRequest(request, requestUrl) {
   const origin = request.headers?.get?.("origin") ?? null;
   if (origin === null) return false;
@@ -128,6 +186,18 @@ export class PocketLinkRelay {
 
   async fetch(request) {
     const url = new URL(request.url);
+    const accessHostname = String(this.env.ACCESS_HOSTNAME || "").trim();
+    const accessTeamDomain = String(this.env.CF_ACCESS_TEAM_DOMAIN || "").trim();
+    const accessAudience = String(this.env.CF_ACCESS_AUD || "").trim();
+    if (accessHostname && isAccessBrowserRequest(request, accessHostname)) {
+      if (!accessTeamDomain || !accessAudience) {
+        return jsonError(503, "Cloudflare Access is enabled for this hostname but its team domain or audience is not configured.");
+      }
+      const assertion = request.headers.get("cf-access-jwt-assertion") || "";
+      if (!await verifyCloudflareAccessJwt(assertion, this.env)) {
+        return jsonError(401, "A valid Cloudflare Access session is required.");
+      }
+    }
     // Browser cookies and cached Basic credentials must not authorize cross-site mutations.
     if (hasCrossOriginRequest(request, url)) {
       return jsonError(403, "Cross-origin requests are not allowed.");
