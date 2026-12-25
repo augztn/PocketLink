@@ -27,6 +27,34 @@ class _RequestCaptureAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+
+class _DeviceCredentialsAdapter implements HttpClientAdapter {
+  final List<RequestOptions> requests = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    final body = switch (options.method) {
+      'GET' => '{"devices":[{"id":"device123","label":"Living-room TV","created_at":1794528000000}]}',
+      'POST' => '{"id":"device123","label":"Living-room TV","token":"plk_abcdefghijklmnop.abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG","created_at":1794528000000}',
+      'DELETE' => '{"revoked":true}',
+      _ => '{"path":"","items":[]}',
+    };
+    return ResponseBody.fromString(
+      body,
+      200,
+      headers: {Headers.contentTypeHeader: ['application/json']},
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 class _IndexCacheAdapter implements HttpClientAdapter {
   _IndexCacheAdapter({this.firstState = 'complete', this.delayFirst = false});
 
@@ -1198,5 +1226,45 @@ void main() {
       expect(listing.items.last.name, 'notes.txt');
       expect(listing.items.last.size, 42);
     });
+
+    test('manages device credentials and supports Bearer transport authentication', () async {
+      final adapter = _DeviceCredentialsAdapter();
+      final api = ServerApi(
+        baseUrl: 'http://127.0.0.1:8000',
+        username: 'admin',
+        password: 'secret',
+        httpClientAdapter: adapter,
+      );
+
+      final devices = await api.listDeviceCredentials();
+      expect(devices.single.id, 'device123');
+      expect(devices.single.label, 'Living-room TV');
+      expect(devices.single.createdAt.millisecondsSinceEpoch, 1794528000000);
+
+      final token = await api.createDeviceCredential(label: 'Living-room TV');
+      expect(token, startsWith('plk_'));
+      expect(await api.revokeDeviceCredential('device123'), isTrue);
+      expect(adapter.requests.map((request) => request.method), ['GET', 'POST', 'DELETE']);
+      expect(adapter.requests.every((request) =>
+          request.uri.path == '/api/auth/devices'), isTrue);
+      expect(adapter.requests.every((request) =>
+          request.headers['Authorization'].toString().startsWith('Basic ')), isTrue);
+      expect(adapter.requests[1].queryParameters['label'], 'Living-room TV');
+      expect(adapter.requests[2].queryParameters['id'], 'device123');
+      api.close();
+
+      final bearerAdapter = _RequestCaptureAdapter();
+      final bearerApi = ServerApi(
+        baseUrl: 'http://127.0.0.1:8000',
+        username: 'admin',
+        password: 'unused',
+        bearerToken: token,
+        httpClientAdapter: bearerAdapter,
+      );
+      await bearerApi.listDirectory('');
+      expect(bearerAdapter.requests.single.headers['Authorization'], 'Bearer $token');
+      bearerApi.close();
+    });
+
   });
 }
