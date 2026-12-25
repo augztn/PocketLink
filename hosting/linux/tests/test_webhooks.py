@@ -230,3 +230,38 @@ def test_revoking_webhook_prevents_claimed_delivery_from_deploying(client, monke
     )
 
     assert not (hosting.ROOT / "sites" / app_id).exists()
+
+
+def test_webhook_queue_rejects_new_work_at_per_app_limit_but_keeps_duplicates_idempotent(client, monkeypatch):
+    app_id, secret = create_configured_webhook(client)
+    monkeypatch.setattr(hosting, "MAX_WEBHOOK_PENDING_PER_APP", 1)
+    raw = payload()
+    first = client.post(
+        f"/webhooks/github/{app_id}",
+        content=raw,
+        headers=signed_headers(secret, raw, delivery="a" * 40),
+    )
+    duplicate = client.post(
+        f"/webhooks/github/{app_id}",
+        content=raw,
+        headers=signed_headers(secret, raw, delivery="a" * 40),
+    )
+    overflow_raw = payload()
+    overflow = client.post(
+        f"/webhooks/github/{app_id}",
+        content=overflow_raw,
+        headers=signed_headers(secret, overflow_raw, delivery="c" * 40),
+    )
+
+    assert first.status_code == 200
+    assert duplicate.status_code == 200
+    assert duplicate.json()["duplicate"] is True
+    assert overflow.status_code == 429
+    assert "queue is full" in overflow.json()["detail"]
+
+    with hosting.database() as connection:
+        pending = connection.execute(
+            "SELECT COUNT(*) FROM webhook_deliveries WHERE app_id=? AND status IN ('queued','processing')",
+            (app_id,),
+        ).fetchone()[0]
+    assert pending == 1
