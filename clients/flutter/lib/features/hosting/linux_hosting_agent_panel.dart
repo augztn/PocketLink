@@ -286,6 +286,90 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     }
   }
 
+
+  Future<void> _configureWebhook(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    final repository = TextEditingController();
+    final branch = TextEditingController(text: 'main');
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('${app['name']} · GitHub push deploy'),
+        content: SizedBox(
+          width: 440,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: repository,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(
+                labelText: 'Public GitHub repository URL',
+                hintText: 'https://github.com/owner/repository',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: branch,
+              decoration: const InputDecoration(labelText: 'Deploy branch'),
+            ),
+            const SizedBox(height: 8),
+            const Text('A signing secret is generated and shown once. Add the URL and secret in GitHub Settings → Webhooks using application/json and SHA-256.'),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (repository.text.trim().isEmpty || branch.text.trim().isEmpty) return;
+              Navigator.pop(dialogContext, {
+                'repository': repository.text.trim(),
+                'branch': branch.text.trim(),
+              });
+            },
+            child: const Text('Generate webhook'),
+          ),
+        ],
+      ),
+    );
+    repository.dispose();
+    branch.dispose();
+    if (result == null || !mounted) return;
+    try {
+      final configured = await _api.configureWebhook(
+        config,
+        appId: app['id'] as String,
+        repositoryUrl: result['repository']!,
+        branch: result['branch']!,
+      );
+      if (!mounted) return;
+      final url = Uri.parse(config.endpoint).resolve(configured['webhook_url'] as String).toString();
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('GitHub webhook secret'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                const Text('Copy both values now. The signing secret cannot be retrieved again. Configure GitHub to send push events with application/json.'),
+                const SizedBox(height: 12),
+                const Text('PAYLOAD URL'),
+                SelectableText(url),
+                const SizedBox(height: 12),
+                const Text('SECRET'),
+                SelectableText(configured['secret'] as String,
+                    style: const TextStyle(fontFamily: 'monospace')),
+              ]),
+            ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done'))],
+        ),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = _message(error));
+    }
+  }
+
   Future<void> _logs(Map<String, dynamic> app) async {
     final config = _config;
     if (config == null) return;
@@ -362,6 +446,9 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                     trailing: Wrap(spacing: 0, children: [
                       IconButton(tooltip: 'Deploy ZIP', onPressed: _busyApp == app['id'] ? null : () => _deploy(app),
                           icon: _busyApp == app['id'] ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.upload_file_rounded)),
+                      IconButton(tooltip: 'Configure GitHub push deployment',
+                          onPressed: () => _configureWebhook(app),
+                          icon: const Icon(Icons.webhook_rounded)),
                       if (app['runtime'] != 'static') ...[
                         IconButton(tooltip: 'Start', onPressed: () => _action(app, 'start'), icon: const Icon(Icons.play_arrow_rounded)),
                         IconButton(tooltip: 'Stop', onPressed: () => _action(app, 'stop'), icon: const Icon(Icons.stop_rounded)),

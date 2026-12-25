@@ -182,3 +182,29 @@ class LinuxHostingAgentApi {
     return response.data?['logs'] as String? ?? '';
   }
 }
+
+
+extension LinuxHostingAgentWebhooks on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> configureWebhook(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String repositoryUrl,
+    required String branch,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/webhook',
+      data: {'repository_url': repositoryUrl.trim(), 'branch': branch.trim()},
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not configure GitHub deployment.',
+      );
+    }
+    return response.data!;
+  }
+}
