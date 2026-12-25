@@ -75,3 +75,14 @@ internal class NativeBrowserSessions(
         private const val MAX_SESSIONS = 4096
     }
 }
+
+
+/**
+ * Browser Fetch Metadata policy shared by the native HTTP entry point and tests.
+ * Native PocketLink clients do not send Sec-Fetch-Site and remain unaffected.
+ */
+internal object NativeBrowserRequestPolicy {
+    fun isCrossSite(headers: Map<String, String>): Boolean =
+        headers.entries.firstOrNull { it.key.equals("sec-fetch-site", ignoreCase = true) }
+            ?.value?.trim()?.equals("cross-site", ignoreCase = true) == true
+}
