@@ -455,6 +455,56 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     }
   }
 
+
+  Future<void> _buildLogs(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    try {
+      final builds = await _api.builds(config, app['id'] as String);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('${app['name']} · Build history'),
+          content: SizedBox(
+            width: 560,
+            height: 380,
+            child: builds.isEmpty
+                ? const Text('No builds recorded.')
+                : ListView(
+                    children: [
+                      for (final build in builds)
+                        ExpansionTile(
+                          title: Text('${(build['status'] as String? ?? 'unknown').toUpperCase()} · ${build['runtime'] ?? ''}'),
+                          subtitle: Text(DateTime.fromMillisecondsSinceEpoch(
+                            ((build['created'] as num?)?.toInt() ?? 0) * 1000,
+                          ).toLocal().toString()),
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: SelectableText(
+                                build['log'] as String? ?? '',
+                                style: const TextStyle(fontFamily: 'monospace'),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    }
+  }
+
   Future<void> _logs(Map<String, dynamic> app) async {
     final config = _config;
     if (config == null) return;
@@ -740,6 +790,11 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                               icon: const Icon(Icons.restart_alt_rounded),
                             ),
                             IconButton(
+                            tooltip: 'Build history',
+                            onPressed: _busy ? null : () => _buildLogs(app),
+                            icon: const Icon(Icons.build_circle_outlined),
+                          ),
+                          IconButton(
                               tooltip: 'Logs',
                               onPressed: _busy ? null : () => _logs(app),
                               icon: const Icon(Icons.article_outlined),
