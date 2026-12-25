@@ -3,7 +3,7 @@ import hmac, io, os, re, shutil, sqlite3, time, uuid, zipfile, urllib.request
 from urllib.parse import quote, urlparse
 from pathlib import Path
 from contextlib import contextmanager
-from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File
+from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File, Request, BackgroundTasks
 from pydantic import BaseModel, Field
 from cryptography.fernet import Fernet, InvalidToken
 from app.runner import WorkloadRunner, RunnerError
@@ -22,12 +22,13 @@ class DeploymentBodyLimit:
  def __init__(self,app,limit:int):
   self.app=app; self.limit=limit
  async def __call__(self,scope,receive,send):
-  if scope["type"]!="http" or scope.get("method")!="POST" or not re.fullmatch(r"/api/apps/[^/]+/deploy(?:/(?:github|source))?",scope.get("path","")):
+  if scope["type"]!="http" or scope.get("method")!="POST" or not (re.fullmatch(r"/api/apps/[^/]+/deploy(?:/(?:github|source))?",scope.get("path","")) or re.fullmatch(r"/webhooks/github/[a-f0-9]{32}",scope.get("path",""))):
    await self.app(scope,receive,send); return
+  limit=1024*1024 if scope.get("path","").startswith("/webhooks/") else self.limit
   headers={key.lower():value for key,value in scope.get("headers",[])}
   declared=headers.get(b"content-length")
   if declared:
-   try: too_large=int(declared)>self.limit
+   try: too_large=int(declared)>limit
    except ValueError: too_large=True
    if too_large:
     body=b'{"detail":"Deployment request exceeds the 65 MiB request limit"}'
@@ -40,7 +41,7 @@ class DeploymentBodyLimit:
    message=await receive()
    if message["type"]=="http.request":
     received+=len(message.get("body",b""))
-    if received>self.limit:
+    if received>limit:
      raise HTTPException(413,"Deployment request exceeds the 65 MiB request limit")
    return message
   try: await self.app(scope,limited_receive,send)
@@ -62,6 +63,8 @@ def database():
   c.execute("CREATE TABLE IF NOT EXISTS app_secrets(app_id TEXT NOT NULL,name TEXT NOT NULL,ciphertext TEXT NOT NULL,updated INTEGER NOT NULL,PRIMARY KEY(app_id,name))")
   c.execute("CREATE TABLE IF NOT EXISTS workload_deployments(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,created INTEGER NOT NULL,runtime TEXT NOT NULL,source_path TEXT NOT NULL,state TEXT NOT NULL,container_name TEXT,port INTEGER,active INTEGER NOT NULL DEFAULT 1)")
   c.execute("CREATE TABLE IF NOT EXISTS app_domains(domain TEXT PRIMARY KEY,app_id TEXT NOT NULL UNIQUE,created INTEGER NOT NULL)")
+  c.execute("CREATE TABLE IF NOT EXISTS app_webhooks(app_id TEXT PRIMARY KEY,repository TEXT NOT NULL,repository_url TEXT NOT NULL,branch TEXT NOT NULL,secret_ciphertext TEXT NOT NULL,created INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1)")
+  c.execute("CREATE TABLE IF NOT EXISTS webhook_deliveries(delivery_id TEXT PRIMARY KEY,app_id TEXT NOT NULL,repository TEXT NOT NULL,branch TEXT NOT NULL,status TEXT NOT NULL,created INTEGER NOT NULL,updated INTEGER NOT NULL,error TEXT)")
   c.commit()
   yield c
   c.commit()
@@ -220,6 +223,8 @@ def delete_app(aid:str):
    c.execute("DELETE FROM app_secrets WHERE app_id=?",(aid,))
    c.execute("DELETE FROM workload_deployments WHERE app_id=?",(aid,))
    c.execute("DELETE FROM app_domains WHERE app_id=?",(aid,))
+   c.execute("DELETE FROM app_webhooks WHERE app_id=?",(aid,))
+   c.execute("DELETE FROM webhook_deliveries WHERE app_id=?",(aid,))
    c.execute("DELETE FROM apps WHERE id=?",(aid,))
  except Exception:
   for target,tombstone in reversed(staged):
@@ -487,7 +492,7 @@ def status(aid:str):
 def deploy_source_github(aid:str,body:GitHubDeploy):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
  if not row: raise HTTPException(404,"Application not found")
- if row["runtime"] not in {"node","python","go","php"}: raise HTTPException(400,"Source deployment requires Node.js or Python.")
+ if row["runtime"] not in {"node","python","go","php"}: raise HTTPException(400,"Source deployment requires Node.js, Python, Go or PHP.")
  payload=fetch_github_archive(body.repository_url,body.branch)
  upload=UploadFile(filename="source.zip",file=io.BytesIO(payload))
  return deploy_source(aid,upload,True)
@@ -543,3 +548,159 @@ def logs(aid:str,tail:int=200):
  try: output=runner.logs(aid,tail)
  except RunnerError as error: raise HTTPException(503,str(error)) from error
  return {"logs":output,"truncated":len(output)>=65536}
+
+
+class GitHubWebhookConfig(BaseModel):
+ repository_url: str = Field(min_length=1, max_length=300)
+ branch: str = Field(default="main", min_length=1, max_length=128)
+
+
+def _github_repository(repository_url: str) -> tuple[str, str]:
+ parsed = urlparse(repository_url)
+ try:
+  port = parsed.port
+ except ValueError as error:
+  raise HTTPException(400, "Invalid GitHub repository URL") from error
+ match = re.fullmatch(r"/([A-Za-z0-9_.-]{1,100})/([A-Za-z0-9_.-]{1,100})/?", parsed.path)
+ if (parsed.scheme != "https" or parsed.hostname != "github.com" or port not in (None, 443)
+     or parsed.username or parsed.password or parsed.query or parsed.fragment or not match):
+  raise HTTPException(400, "Use a public https://github.com/owner/repository URL")
+ return match.group(1).lower(), match.group(2).removesuffix(".git").lower()
+
+
+def _valid_github_branch(branch: str) -> bool:
+ return (bool(re.fullmatch(r"[A-Za-z0-9._/-]{1,128}", branch))
+         and branch not in {".", ".."} and ".." not in branch.split("/")
+         and not branch.startswith("/") and not branch.endswith("/")
+         and "//" not in branch and not branch.endswith(".lock"))
+
+
+@app.post("/api/apps/{aid}/webhook", dependencies=[Depends(auth)])
+def configure_github_webhook(aid: str, body: GitHubWebhookConfig):
+ owner, repository = _github_repository(body.repository_url)
+ if not _valid_github_branch(body.branch):
+  raise HTTPException(400, "Invalid Git branch name")
+ cipher = secret_cipher()
+ with database() as c:
+  row = c.execute("SELECT kind,runtime FROM apps WHERE id=?", (aid,)).fetchone()
+  if not row:
+   raise HTTPException(404, "Application not found")
+  if row["runtime"] == "static" and row["kind"] != "website":
+   raise HTTPException(400, "Static deployments are only supported for websites")
+ secret = __import__("secrets").token_urlsafe(48)
+ encrypted = cipher.encrypt(secret.encode("utf-8")).decode("ascii")
+ canonical_url = f"https://github.com/{owner}/{repository}"
+ with database() as c:
+  c.execute(
+   "INSERT INTO app_webhooks(app_id,repository,repository_url,branch,secret_ciphertext,created,enabled) "
+   "VALUES(?,?,?,?,?,?,1) ON CONFLICT(app_id) DO UPDATE SET repository=excluded.repository,"
+   "repository_url=excluded.repository_url,branch=excluded.branch,secret_ciphertext=excluded.secret_ciphertext,"
+   "created=excluded.created,enabled=1",
+   (aid, f"{owner}/{repository}", canonical_url, body.branch, encrypted, int(time.time())))
+ return {"configured": True, "repository": f"{owner}/{repository}", "branch": body.branch,
+         "webhook_url": f"/webhooks/github/{aid}", "secret": secret,
+         "secret_notice": "Copy this secret now. It is encrypted at rest and cannot be retrieved again."}
+
+
+@app.get("/api/apps/{aid}/webhook", dependencies=[Depends(auth)])
+def get_github_webhook(aid: str):
+ with database() as c:
+  if not c.execute("SELECT 1 FROM apps WHERE id=?", (aid,)).fetchone():
+   raise HTTPException(404, "Application not found")
+  row = c.execute("SELECT repository,branch,created,enabled FROM app_webhooks WHERE app_id=?", (aid,)).fetchone()
+  deliveries = c.execute("SELECT delivery_id,status,created,updated,error FROM webhook_deliveries "
+                         "WHERE app_id=? ORDER BY created DESC LIMIT 20", (aid,)).fetchall()
+ if not row:
+  return {"configured": False, "deliveries": [dict(item) for item in deliveries]}
+ return {"configured": bool(row["enabled"]), "repository": row["repository"],
+         "branch": row["branch"], "created": row["created"],
+         "webhook_url": f"/webhooks/github/{aid}",
+         "deliveries": [dict(item) for item in deliveries]}
+
+
+@app.delete("/api/apps/{aid}/webhook", dependencies=[Depends(auth)])
+def delete_github_webhook(aid: str):
+ with database() as c:
+  if not c.execute("SELECT 1 FROM apps WHERE id=?", (aid,)).fetchone():
+   raise HTTPException(404, "Application not found")
+  c.execute("DELETE FROM app_webhooks WHERE app_id=?", (aid,))
+  c.execute("DELETE FROM webhook_deliveries WHERE app_id=?", (aid,))
+ return {"deleted": True}
+
+
+def process_github_delivery(aid: str, delivery_id: str, repository_url: str, branch: str) -> None:
+ try:
+  payload = fetch_github_archive(repository_url, branch)
+  with database() as c:
+   row = c.execute("SELECT kind,runtime FROM apps WHERE id=?", (aid,)).fetchone()
+  if not row:
+   raise RuntimeError("Application was deleted before deployment.")
+  upload = UploadFile(filename="source.zip", file=io.BytesIO(payload))
+  if row["runtime"] == "static":
+   root = ROOT / "sites" / aid
+   root.mkdir(parents=True, exist_ok=True)
+   release_id = uuid.uuid4().hex
+   count, expanded = extract(upload, root / release_id, strip_github_root=True)
+   record_deployment(aid, root, release_id, count, expanded)
+  else:
+   deploy_source(aid, upload, True)
+  state, error = "completed", None
+ except Exception as failure:
+  state = "failed"
+  error = (str(failure) or failure.__class__.__name__)[:500]
+ with database() as c:
+  c.execute("UPDATE webhook_deliveries SET status=?,updated=?,error=? WHERE delivery_id=? AND app_id=?",
+            (state, int(time.time()), error, delivery_id, aid))
+
+
+@app.post("/webhooks/github/{aid}")
+async def github_push_webhook(aid: str, request: Request, background_tasks: BackgroundTasks,
+                              x_hub_signature_256: str | None = Header(default=None),
+                              x_github_event: str | None = Header(default=None),
+                              x_github_delivery: str | None = Header(default=None)):
+ if x_github_event != "push":
+  return {"accepted": False, "reason": "unsupported_event"}
+ if not x_github_delivery or not re.fullmatch(r"[A-Fa-f0-9-]{20,64}", x_github_delivery):
+  raise HTTPException(400, "Missing or invalid GitHub delivery identifier")
+ raw = await request.body()
+ if len(raw) > 1024 * 1024:
+  raise HTTPException(413, "GitHub webhook payload exceeds 1 MiB")
+ with database() as c:
+  config = c.execute("SELECT repository,repository_url,branch,secret_ciphertext FROM app_webhooks "
+                     "WHERE app_id=? AND enabled=1", (aid,)).fetchone()
+  app_row = c.execute("SELECT id FROM apps WHERE id=?", (aid,)).fetchone()
+ if not app_row or not config:
+  raise HTTPException(404, "Webhook is not configured")
+ try:
+  secret = secret_cipher().decrypt(config["secret_ciphertext"].encode("ascii"))
+ except (InvalidToken, ValueError, UnicodeEncodeError) as error:
+  raise HTTPException(503, "Webhook signing secret cannot be decrypted") from error
+ expected = "sha256=" + hmac.new(secret, raw, "sha256").hexdigest()
+ if not x_hub_signature_256 or not hmac.compare_digest(expected, x_hub_signature_256):
+  raise HTTPException(401, "Invalid GitHub webhook signature")
+ try:
+  payload = __import__("json").loads(raw)
+ except (ValueError, UnicodeDecodeError) as error:
+  raise HTTPException(400, "Invalid GitHub webhook JSON") from error
+ repository = payload.get("repository") or {}
+ ref = payload.get("ref")
+ if str(repository.get("full_name", "")).lower() != config["repository"].lower():
+  raise HTTPException(403, "Webhook repository does not match the configured repository")
+ if ref != "refs/heads/" + config["branch"] or payload.get("deleted") is True:
+  return {"accepted": False, "reason": "branch_not_deployed"}
+ now = int(time.time())
+ with database() as c:
+  existing = c.execute("SELECT status FROM webhook_deliveries WHERE delivery_id=?",
+                       (x_github_delivery,)).fetchone()
+  if existing and existing["status"] != "failed":
+   return {"accepted": True, "duplicate": True, "status": existing["status"]}
+  if existing:
+   c.execute("UPDATE webhook_deliveries SET status='queued',updated=?,error=NULL WHERE delivery_id=?",
+             (now, x_github_delivery))
+  else:
+   c.execute("INSERT INTO webhook_deliveries(delivery_id,app_id,repository,branch,status,created,updated,error) "
+             "VALUES(?,?,?,?,?,?,?,NULL)",
+             (x_github_delivery, aid, config["repository"], config["branch"], "queued", now, now))
+ background_tasks.add_task(process_github_delivery, aid, x_github_delivery,
+                           config["repository_url"], config["branch"])
+ return {"accepted": True, "duplicate": False, "status": "queued"}

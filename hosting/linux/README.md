@@ -67,6 +67,7 @@ All `/api` routes require `Authorization: Bearer TOKEN`.
 - PHP Telegram bot: provide `bot.php` or `main.php`; implement Telegram polling/webhook behavior in the application.
 - Secrets: `POST /api/apps/{id}/secrets` with JSON `{"name":"TELEGRAM_BOT_TOKEN","value":"..." }`; `GET` returns names only; `DELETE` removes a secret. Values are Fernet-encrypted at rest and injected into the workload environment at start. Do not print secrets in application logs.
 - Lifecycle: `POST /api/apps/{id}/start`, `stop`, or `restart`; `GET /api/apps/{id}/status` and `logs?tail=200`.
+- GitHub push automation: `POST /api/apps/{id}/webhook` configures a public repository/branch and returns a one-time signing secret. Register the returned URL in GitHub as a push webhook using `application/json` and `sha256` HMAC. Delivery status is available from `GET /api/apps/{id}/webhook`; `DELETE` revokes the endpoint. Invalid signatures, repositories and branches are rejected; delivery IDs are deduplicated.
 - Domains: `POST /api/apps/{id}/domain` with JSON `{"domain":"app.example.com"}`; `DELETE /api/apps/{id}/domain`. Caddy obtains and renews certificates automatically after DNS and network validation. The hostname must point to this host.
 
 ## Security and limits
@@ -75,7 +76,7 @@ Workloads run in rootless Podman containers with a non-root UID, read-only root 
 
 Default runtime limits are 512 MiB memory, 1 CPU, and 128 PIDs per workload. Build limits are 1 GiB memory, 2 CPUs, and 256 PIDs. ZIP uploads are capped at 64 MiB and expanded source at 512 MiB/10,000 entries. Logs return at most 500 lines and 64 KiB.
 
-This is not a general shell, SSH/SFTP service, private GitHub importer, Bun/Deno runtime, or multi-tenant hostile-code platform. The rootless Podman account and its socket are a critical trust boundary. Keep it dedicated, unprivileged, and free of unrelated host data. Validate host cgroup/user-namespace configuration before production use.
+This is not a general shell, SSH/SFTP service, private GitHub importer, Bun/Deno runtime, durable job queue across agent restarts, or multi-tenant hostile-code platform. The rootless Podman account and its socket are a critical trust boundary. Keep it dedicated, unprivileged, and free of unrelated host data. Validate host cgroup/user-namespace configuration before production use.
 
 ## Backups and operations
 

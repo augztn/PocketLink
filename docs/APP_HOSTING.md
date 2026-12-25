@@ -490,7 +490,7 @@ The standalone Linux agent under `hosting/linux/` now contains a rootless Podman
 
 Implemented in this revision:
 
-- Dynamic ZIP deployment and public GitHub source deployment for Node.js, Python, Go and PHP workloads.
+- Dynamic ZIP deployment and public GitHub source deployment for Node.js, Python, Go and PHP workloads. Signed GitHub push webhooks now support branch-filtered deployment and delivery deduplication.
 - Dependency installation in short-lived rootless build containers with bounded memory, CPU and PID limits.
 - Workload start, stop, restart, status and bounded log APIs.
 - Runtime secret decryption only at launch; secrets are passed through a mode-0600 environment file and remain write-only through the API.

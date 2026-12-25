@@ -33,7 +33,7 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 | Go runtime | HomeDroid | Implemented in Linux agent; host validation pending | Validate static binary build, startup, shutdown and sample server on host |
 | PHP runtime | HomeDroid | Implemented in Linux agent; PHP CLI server is low-concurrency | Validate entrypoints and decide whether FPM is required for target load |
 | Bun and Deno | HomeDroid | Missing | Evaluate after Go/PHP; publish separate capability flags and compatibility tests |
-| GitHub push webhook | HomeDroid | Missing | HMAC-SHA256 signature validation, delivery deduplication, event/ref/repository validation |
+| GitHub push webhook | HomeDroid | Implemented for configured public repositories; in-process background execution | Host validation and durable worker recovery after agent restart |
 | Configurable build pipelines | HomeDroid | Partial: runtime-specific fixed build commands only | Add declarative, allow-listed pipeline steps, bounded execution, cancellation and logs |
 | Release history and rollback | HomeDroid-style hosting | Static release history/rollback exists; dynamic deployment history is basic | Unify immutable release metadata and safe rollback semantics |
 | Domain routing and HTTPS | HomeDroid | Caddy integration exists but live DNS/ACME validation is outstanding | Add domain ownership verification, safe reload and certificate failure reporting |
@@ -46,11 +46,11 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 
 ### P0 — Deployment integrity and source automation
 
-1. Add GitHub webhook registration with a one-time generated signing secret stored in the existing encrypted secret store.
-2. Validate `X-Hub-Signature-256` against the exact raw request body using constant-time comparison.
-3. Accept only push events for the configured repository and branch. Reject malformed payloads, tag refs, unexpected repositories and unsupported events.
-4. Deduplicate `X-GitHub-Delivery` identifiers with bounded retention so GitHub retries cannot create duplicate deployments.
-5. Queue deployment work rather than running builds inside the webhook request. Return promptly and expose deployment state/logs through authenticated management APIs.
+1. GitHub webhook registration now generates a one-time signing secret stored encrypted in the webhook table; configure the matching GitHub webhook URL and secret manually.
+2. `X-Hub-Signature-256` is validated against the exact raw request body using constant-time comparison.
+3. The endpoint accepts only push events for the configured repository and branch; unexpected repositories and invalid signatures are rejected, and other branches are ignored.
+4. `X-GitHub-Delivery` identifiers are deduplicated in SQLite. Failed deliveries can be retried by GitHub using the same delivery ID.
+5. Deployment work runs as a FastAPI background task after the webhook response and delivery status is exposed through the authenticated management API. A durable restart-resuming worker queue remains required before production.
 6. Keep public GitHub archive acquisition restricted to HTTPS GitHub/codeload hosts and bounded downloads.
 
 **Acceptance:** invalid signatures never trigger network fetch/build; wrong branch/repository never deploy; duplicate delivery IDs are idempotent; worker failures remain visible; no secret appears in API responses or logs.

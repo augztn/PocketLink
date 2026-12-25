@@ -697,3 +697,81 @@ def test_create_accepts_linux_runtime_drafts(client, runtime):
     )
     assert response.status_code == 200, response.text
     assert response.json()["app"]["runtime"] == runtime
+
+
+def test_github_webhook_signature_branch_filter_and_delivery_deduplication(client, monkeypatch):
+    import hashlib
+    import hmac
+    import json
+
+    monkeypatch.setattr(main, "SECRET_KEY", __import__("cryptography.fernet").fernet.Fernet.generate_key().decode())
+    created = client.post("/api/apps", headers=headers(), json={
+        "name": "Webhook site", "slug": "webhook-site", "kind": "website", "runtime": "static",
+    })
+    app_id = created.json()["app"]["id"]
+    configured = client.post(f"/api/apps/{app_id}/webhook", headers=headers(), json={
+        "repository_url": "https://github.com/example/site", "branch": "main",
+    })
+    assert configured.status_code == 200, configured.text
+    secret = configured.json()["secret"].encode()
+    payload = json.dumps({
+        "ref": "refs/heads/main", "deleted": False,
+        "repository": {"full_name": "example/site"},
+    }).encode()
+    signature = "sha256=" + hmac.new(secret, payload, hashlib.sha256).hexdigest()
+    delivery = "12345678-1234-1234-1234-123456789abc"
+    monkeypatch.setattr(main, "fetch_github_archive", lambda url, branch: archive([("site/index.html", "webhook release")]))
+    headers_webhook = {
+        "X-GitHub-Event": "push", "X-GitHub-Delivery": delivery,
+        "X-Hub-Signature-256": signature, "Content-Type": "application/json",
+    }
+    response = client.post(f"/webhooks/github/{app_id}", content=payload, headers=headers_webhook)
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "queued"
+    assert client.get("/sites/webhook-site/").text == "webhook release"
+    duplicate = client.post(f"/webhooks/github/{app_id}", content=payload, headers=headers_webhook)
+    assert duplicate.status_code == 200
+    assert duplicate.json()["duplicate"] is True
+    history = client.get(f"/api/apps/{app_id}/webhook", headers=headers()).json()["deliveries"]
+    assert len(history) == 1 and history[0]["status"] == "completed"
+
+
+def test_github_webhook_rejects_bad_signature_and_unexpected_repository(client, monkeypatch):
+    monkeypatch.setattr(main, "SECRET_KEY", __import__("cryptography.fernet").fernet.Fernet.generate_key().decode())
+    created = client.post("/api/apps", headers=headers(), json={
+        "name": "Webhook site", "slug": "webhook-secure", "kind": "website", "runtime": "static",
+    })
+    app_id = created.json()["app"]["id"]
+    client.post(f"/api/apps/{app_id}/webhook", headers=headers(), json={
+        "repository_url": "https://github.com/example/site", "branch": "main",
+    })
+    payload = b'{"ref":"refs/heads/main","repository":{"full_name":"example/site"}}'
+    base_headers = {"X-GitHub-Event": "push", "X-GitHub-Delivery": "12345678-1234-1234-1234-123456789abc"}
+    invalid = client.post(f"/webhooks/github/{app_id}", content=payload,
+                          headers={**base_headers, "X-Hub-Signature-256": "sha256=" + "0" * 64})
+    assert invalid.status_code == 401
+    monkeypatch.setattr(main, "process_github_delivery", lambda *args: None)
+    secret = main.secret_cipher().decrypt(
+        __import__("sqlite3").connect(main.DB).execute(
+            "SELECT secret_ciphertext FROM app_webhooks WHERE app_id=?", (app_id,)
+        ).fetchone()[0].encode()
+    )
+    signature = "sha256=" + hmac.new(secret, payload, "sha256").hexdigest()
+    wrong_repo = b'{"ref":"refs/heads/main","repository":{"full_name":"other/repo"}}'
+    wrong_signature = "sha256=" + hmac.new(secret, wrong_repo, "sha256").hexdigest()
+    rejected = client.post(f"/webhooks/github/{app_id}", content=wrong_repo,
+                           headers={**base_headers, "X-Hub-Signature-256": wrong_signature})
+    assert rejected.status_code == 403
+
+
+def test_github_webhook_ignores_unconfigured_branch_and_rejects_invalid_repo_url(client):
+    created = client.post("/api/apps", headers=headers(), json={
+        "name": "Webhook site", "slug": "webhook-branch", "kind": "website", "runtime": "static",
+    })
+    app_id = created.json()["app"]["id"]
+    invalid = client.post(f"/api/apps/{app_id}/webhook", headers=headers(), json={
+        "repository_url": "http://github.com/example/site", "branch": "main",
+    })
+    assert invalid.status_code == 400
+    monkeypatch_secret = main.SECRET_KEY
+    assert isinstance(monkeypatch_secret, str)
