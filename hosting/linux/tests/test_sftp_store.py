@@ -82,3 +82,27 @@ def test_storage_permissions_are_private(tmp_path):
     assert (tmp_path / "sftp" / "users").stat().st_mode & 0o777 == 0o700
     assert (tmp_path / "sftp" / "users" / "alice").stat().st_mode & 0o777 == 0o700
     assert (tmp_path / "sftp" / "sftp.sqlite3").stat().st_mode & 0o777 == 0o600
+
+
+def test_existing_runtime_database_is_migrated_for_host_key_fingerprint(tmp_path):
+    import sqlite3
+
+    root = tmp_path / "sftp"
+    root.mkdir()
+    connection = sqlite3.connect(root / "sftp.sqlite3")
+    connection.execute(
+        "CREATE TABLE sftp_runtime ("
+        "id INTEGER PRIMARY KEY CHECK(id=1), listening INTEGER NOT NULL, "
+        "heartbeat INTEGER NOT NULL, error TEXT)"
+    )
+    connection.commit()
+    connection.close()
+
+    store = SFTPStore(root)
+    status = store.status(8022)
+    assert status["host_key_fingerprint"] is None
+    with store._database() as connection:
+        columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(sftp_runtime)")
+        }
+    assert "host_key_fingerprint" in columns
