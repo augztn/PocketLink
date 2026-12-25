@@ -1,0 +1,21 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /srv/sftp-agent
+
+COPY requirements-sftp.txt .
+RUN pip install --no-cache-dir -r requirements-sftp.txt \
+    && groupadd --gid 1001 pocketlink \
+    && useradd --uid 1001 --gid 1001 --no-create-home --shell /usr/sbin/nologin pocketlink \
+    && mkdir -p /srv/sftp \
+    && chown 1001:1001 /srv/sftp
+
+COPY app/sftp_store.py app/sftp_service.py app/sftp_server.py ./app/
+
+USER 1001:1001
+
+EXPOSE 8022
+CMD ["python", "-m", "app.sftp_server"]
