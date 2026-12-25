@@ -27,11 +27,13 @@ class ServerApi {
     required String baseUrl,
     required String username,
     required String password,
+    String? bearerToken,
     HttpClientAdapter? httpClientAdapter,
   }) : _transport = _ServerApiTransport(
           baseUrl: baseUrl,
           username: username,
           password: password,
+          bearerToken: bearerToken,
           httpClientAdapter: httpClientAdapter,
         );
 
@@ -400,6 +402,46 @@ class ServerApi {
     if (_thumbnailCache.length > 96) _thumbnailCache.remove(_thumbnailCache.keys.first);
     return future;
   }
+  /// Lists revocable credentials issued to individual client devices.
+  Future<List<ApiDeviceCredential>> listDeviceCredentials() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/auth/devices');
+    final raw = response.data?['devices'];
+    if (raw is! List) return const [];
+    return raw.whereType<Map>().map((item) => ApiDeviceCredential.fromJson(
+      Map<String, dynamic>.from(item),
+    )).toList(growable: false);
+  }
+
+  /// Issues a per-device Bearer credential. The secret is returned only once.
+  Future<String> createDeviceCredential({required String label}) async {
+    final normalized = label.trim();
+    if (normalized.isEmpty || normalized.length > 64) {
+      throw ArgumentError.value(label, 'label', 'Must contain 1–64 characters.');
+    }
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/auth/devices',
+      queryParameters: {'label': normalized},
+    );
+    final token = response.data?['token']?.toString() ?? '';
+    if (!token.startsWith('plk_') || token.length > 128) {
+      throw const FormatException('The host returned an invalid device credential.');
+    }
+    return token;
+  }
+
+  /// Revokes a device credential by its public identifier.
+  Future<bool> revokeDeviceCredential(String id) async {
+    final normalized = id.trim();
+    if (normalized.isEmpty || normalized.length > 64) {
+      throw ArgumentError.value(id, 'id', 'A valid device credential ID is required.');
+    }
+    final response = await _dio.delete<Map<String, dynamic>>(
+      '/api/auth/devices',
+      queryParameters: {'id': normalized},
+    );
+    return response.data?['revoked'] == true;
+  }
+
   Future<DirectoryListing> authenticate({CancelToken? cancelToken}) =>
       listDirectory(
         '',
