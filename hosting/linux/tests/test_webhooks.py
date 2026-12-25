@@ -1,4 +1,6 @@
 import json
+import hashlib
+import hmac
 
 import pytest
 from cryptography.fernet import Fernet
@@ -15,8 +17,10 @@ DELIVERY = "a" * 40
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    root = tmp_path / "hosting"
     monkeypatch.setattr(hosting, "TOKEN", TOKEN)
-    monkeypatch.setattr(hosting, "ROOT", tmp_path / "hosting")
+    monkeypatch.setattr(hosting, "ROOT", root)
+    monkeypatch.setattr(hosting, "DB", root / "state" / "hosting.sqlite3")
     monkeypatch.setattr(hosting, "SECRET_KEY", Fernet.generate_key().decode("ascii"))
     # Keep deliveries queued so tests exercise the HTTP contract deterministically.
     monkeypatch.setattr(hosting, "_webhook_worker", lambda: None)
@@ -41,9 +45,6 @@ def create_configured_webhook(client):
 
 
 def signed_headers(secret, raw, delivery=DELIVERY):
-    import hashlib
-    import hmac
-
     signature = hmac.new(secret.encode("utf-8"), raw, hashlib.sha256).hexdigest()
     return {
         "X-GitHub-Event": "push",
