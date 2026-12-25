@@ -132,3 +132,34 @@ def test_webhook_delivery_is_idempotent_and_failed_delivery_can_retry(client):
     assert retry.status_code == 200
     assert retry.json()["duplicate"] is False
     assert retry.json()["status"] == "queued"
+
+def test_webhook_worker_requeues_delivery_interrupted_by_restart(client, monkeypatch):
+    app_id, secret = create_configured_webhook(client)
+    raw = payload()
+    response = client.post(
+        f"/webhooks/github/{app_id}",
+        content=raw,
+        headers=signed_headers(secret, raw),
+    )
+    assert response.status_code == 200
+
+    with hosting.database() as connection:
+        connection.execute(
+            "UPDATE webhook_deliveries SET status='processing' WHERE delivery_id=?",
+            (DELIVERY,),
+        )
+
+    class AlreadyRunning:
+        @staticmethod
+        def is_alive():
+            return True
+
+    monkeypatch.setattr(hosting, "_webhook_thread", AlreadyRunning())
+    hosting.start_webhook_worker()
+
+    with hosting.database() as connection:
+        delivery = connection.execute(
+            "SELECT status FROM webhook_deliveries WHERE delivery_id=?",
+            (DELIVERY,),
+        ).fetchone()
+    assert delivery["status"] == "queued"
