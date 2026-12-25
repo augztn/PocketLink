@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from app.runner import RunnerError, WorkloadRunner
+from app.runner import RunnerCancelled, RunnerError, WorkloadRunner
 
 
 def test_runner_refuses_sources_outside_hosting_root(tmp_path, monkeypatch):
