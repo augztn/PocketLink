@@ -303,12 +303,11 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     final config = _config;
     if (config == null) return;
     final id = app['id'] as String;
-    final picked = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['zip'],
-      withData: false,
     );
-    final path = picked == null || picked.files.isEmpty ? null : picked.files.first.path;
+    final path = picked?.path;
     if (path == null || path.isEmpty || !mounted) return;
 
     setState(() => _busyApp = id);
