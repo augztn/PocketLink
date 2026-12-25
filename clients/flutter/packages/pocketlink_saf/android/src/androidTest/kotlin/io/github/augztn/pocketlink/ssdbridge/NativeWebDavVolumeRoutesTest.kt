@@ -94,11 +94,24 @@ class NativeWebDavVolumeRoutesTest {
     }
 
     @Test
+    fun missingDepthIsRejectedAsFiniteDepthPolicyRequires() {
+        val root = Files.createTempDirectory("pocketlink-webdav-saf-missing-depth").toFile()
+        try {
+            val response = routes(root).serve(
+                session("/dav-volumes/usb1/", NanoHTTPD.Method.PROPFIND)
+            )
+            assertEquals(403, response?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun unavailableVolumeReturnsNotFound() {
         val root = Files.createTempDirectory("pocketlink-webdav-saf").toFile()
         try {
             val response = routes(root, available = false).serve(
-                session("/dav-volumes/usb1/", NanoHTTPD.Method.PROPFIND)
+                session("/dav-volumes/usb1/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "1"))
             )
             assertEquals(404, response?.status?.requestStatus)
         } finally {
