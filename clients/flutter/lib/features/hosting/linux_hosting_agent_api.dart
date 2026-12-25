@@ -314,14 +314,14 @@ extension LinuxHostingAgentBuilds on LinuxHostingAgentApi {
         .map((item) => Map<String, dynamic>.from(item))
         .toList(growable: false);
   }
+
   Future<void> cancelBuild(
     LinuxHostingAgentConfig config, {
     required String appId,
     required String buildId,
   }) async {
-    if (!RegExp(r'^[a-f0-9]{32}' + r'(appId) ||
-        !RegExp(r'^[a-f0-9]{32}
-).hasMatch(buildId)) {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(buildId)) {
       throw const FormatException('Invalid application or build identifier.');
     }
     final response = await _client(config).post<Map<String, dynamic>>(
@@ -337,42 +337,4 @@ extension LinuxHostingAgentBuilds on LinuxHostingAgentApi {
       );
     }
   }
-
-}
-).hasMatch(appId) ||
-        !RegExp(r'^[a-f0-9]{32}' + r'(buildId)) {
-      throw const FormatException('Invalid application or build identifier.');
-    }
-    final response = await _client(config).post<Map<String, dynamic>>(
-      'api/apps/$appId/builds/$buildId/cancel',
-    );
-    if (response.statusCode != 200 ||
-        response.data?['cancel_requested'] != true) {
-      throw DioException(
-        requestOptions: response.requestOptions,
-        response: response,
-        message: response.data?['detail'] as String? ??
-            'Could not cancel the application build.',
-      );
-    }
-  }
-
-}
-).hasMatch(buildId)) {
-      throw const FormatException('Invalid application or build identifier.');
-    }
-    final response = await _client(config).post<Map<String, dynamic>>(
-      'api/apps/$appId/builds/$buildId/cancel',
-    );
-    if (response.statusCode != 200 ||
-        response.data?['cancel_requested'] != true) {
-      throw DioException(
-        requestOptions: response.requestOptions,
-        response: response,
-        message: response.data?['detail'] as String? ??
-            'Could not cancel the application build.',
-      );
-    }
-  }
-
 }
