@@ -58,6 +58,7 @@ class _ServerApiTransport {
     required String baseUrl,
     required String username,
     required String password,
+    String? bearerToken,
     HttpClientAdapter? httpClientAdapter,
   })  : _dio = Dio(
           BaseOptions(
@@ -67,8 +68,9 @@ class _ServerApiTransport {
             sendTimeout: const Duration(seconds: 30),
             headers: {
               'Accept': 'application/json',
-              'Authorization':
-                  'Basic ${base64Encode(utf8.encode('$username:$password'))}',
+              'Authorization': bearerToken != null && bearerToken.trim().isNotEmpty
+                  ? 'Bearer ${bearerToken.trim()}'
+                  : 'Basic ${base64Encode(utf8.encode('$username:$password'))}',
             },
           ),
         ) {
