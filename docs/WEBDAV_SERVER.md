@@ -77,7 +77,7 @@ Use the configured Host username and password. For remote access, use the device
 | GET | Reads original files; supports the existing byte-range response implementation |
 | HEAD | Returns file headers without a response body |
 
-Depth infinity is rejected to avoid unbounded recursive directory enumeration. Each immediate directory listing is capped at 2,000 entries; enumeration stops as soon as the cap is exceeded and returns HTTP 413. Internal paths use PocketLink's canonical-path resolver. SAF paths are resolved segment-by-segment beneath the selected persisted document-tree grant; invalid dot segments and separators are rejected.
+Depth infinity is rejected to avoid unbounded recursive directory enumeration. In accordance with RFC 4918, a PROPFIND request that omits the Depth header is treated as an infinity-depth request and receives HTTP 403; clients should explicitly send `Depth: 0` or `Depth: 1`. Each immediate directory listing is capped at 2,000 entries; enumeration stops as soon as the cap is exceeded and returns HTTP 413. Internal paths use PocketLink's canonical-path resolver. SAF paths are resolved segment-by-segment beneath the selected persisted document-tree grant; invalid dot segments and separators are rejected.
 
 ## Deliberate limitations
 
