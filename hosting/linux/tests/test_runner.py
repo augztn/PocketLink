@@ -39,3 +39,44 @@ def test_python_build_requires_entrypoint(tmp_path):
     runner = WorkloadRunner(tmp_path)
     with pytest.raises(RunnerError, match="main.py"):
         runner.build("a" * 32, "python", "website", source)
+
+
+def test_go_build_requires_module_and_entrypoint(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    runner = WorkloadRunner(tmp_path)
+    with pytest.raises(RunnerError, match="go.mod and main.go"):
+        runner.build("a" * 32, "go", "website", source)
+
+
+def test_go_build_uses_static_linux_binary(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "go.mod").write_text("module example.test/app\n\ngo 1.22\n")
+    (source / "main.go").write_text("package main\nfunc main() {}\n")
+    runner = WorkloadRunner(tmp_path)
+    calls = []
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or "")
+    monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
+    runner.build("a" * 32, "go", "website", source)
+    assert any("CGO_ENABLED=0 go build" in str(args) for args in calls)
+
+
+def test_php_website_requires_front_controller(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    runner = WorkloadRunner(tmp_path)
+    with pytest.raises(RunnerError, match="index.php"):
+        runner.build("a" * 32, "php", "website", source)
+
+
+def test_php_bot_accepts_bot_entrypoint(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "bot.php").write_text("<?php echo 'bot';")
+    runner = WorkloadRunner(tmp_path)
+    calls = []
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or "")
+    monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
+    runner.build("a" * 32, "php", "telegram_bot", source)
+    assert any("php -l bot.php" in str(args) for args in calls)

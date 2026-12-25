@@ -30,8 +30,8 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 | Node.js workloads | HomeDroid-style hosting | Implemented on Linux rootless Podman | Validate on a real supported Linux host |
 | Python workloads | HomeDroid-style hosting | Implemented on Linux rootless Podman | Validate wheels, startup, shutdown and bot examples on host |
 | Telegram bot workload metadata/execution | Both concepts, distinct purposes | Linux agent can supervise user-supplied Node/Python bot source; it does not generate bot logic | Add explicit polling/webhook examples and operational health checks |
-| Go runtime | HomeDroid | Missing | Add a pinned Go builder/runtime image, source contract and tests |
-| PHP runtime | HomeDroid | Missing | Add pinned PHP CLI/FPM image, document web entrypoint contract and tests |
+| Go runtime | HomeDroid | Implemented in Linux agent; host validation pending | Validate static binary build, startup, shutdown and sample server on host |
+| PHP runtime | HomeDroid | Implemented in Linux agent; PHP CLI server is low-concurrency | Validate entrypoints and decide whether FPM is required for target load |
 | Bun and Deno | HomeDroid | Missing | Evaluate after Go/PHP; publish separate capability flags and compatibility tests |
 | GitHub push webhook | HomeDroid | Missing | HMAC-SHA256 signature validation, delivery deduplication, event/ref/repository validation |
 | Configurable build pipelines | HomeDroid | Partial: runtime-specific fixed build commands only | Add declarative, allow-listed pipeline steps, bounded execution, cancellation and logs |
@@ -57,8 +57,8 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 
 ### P1 — Runtime expansion on Linux
 
-1. Add Go with a pinned builder image and a small, explicit source contract (for example, `go.mod` plus a documented web entrypoint).
-2. Add PHP with a pinned CLI/FPM image and explicit document-root/entrypoint contract.
+1. Go support now uses a pinned major/minor builder image, a `go.mod` + `main.go` contract and a static binary; host-level compatibility and image-digest pinning remain to be validated.
+2. PHP support now validates `index.php`/`public/index.php` for websites and `bot.php`/`main.php` for bots. The built-in PHP server is a low-concurrency mode; evaluate FPM before production/high-throughput use.
 3. Evaluate Bun and Deno separately; do not infer support from Node.js compatibility.
 4. Keep build and runtime images distinct where practical. Pin major/minor versions and allow controlled upgrades.
 5. Add runtime-specific capability fields. A runtime is available only when its image can be pulled and the runner can execute its validated contract.

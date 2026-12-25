@@ -7,7 +7,8 @@ class RunnerError(RuntimeError):
 
 class WorkloadRunner:
     """Rootless Podman runner; the socket must belong to a dedicated unprivileged host user."""
-    IMAGES = {"node": "docker.io/library/node:22-alpine", "python": "docker.io/library/python:3.12-alpine"}
+    IMAGES = {"node": "docker.io/library/node:22-alpine", "python": "docker.io/library/python:3.12-alpine", "go": "docker.io/library/golang:1.24-alpine", "php": "docker.io/library/php:8.3-cli-alpine"}
+    RUNTIME_IMAGES = {"node": IMAGES["node"], "python": IMAGES["python"], "go": "docker.io/library/alpine:3.21", "php": IMAGES["php"]}
 
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
@@ -24,6 +25,9 @@ class WorkloadRunner:
         except OSError:
             socket_ready = False
         return bool(shutil.which("podman") and socket_ready and self.host_root)
+
+    def supports(self, runtime: str) -> bool:
+        return runtime in self.IMAGES
 
     def _source_on_host(self, source: Path) -> str:
         if not self.host_root:
@@ -51,7 +55,7 @@ class WorkloadRunner:
 
     def build(self, app_id: str, runtime: str, kind: str, source: Path) -> None:
         if runtime not in self.IMAGES:
-            raise RunnerError("Only Node.js and Python workloads are supported.")
+            raise RunnerError("Unsupported runtime. Choose Node.js, Python, Go or PHP.")
         if runtime == "node":
             try:
                 manifest = json.loads((source / "package.json").read_text("utf-8"))
@@ -60,12 +64,26 @@ class WorkloadRunner:
             if not isinstance(manifest, dict) or not isinstance(manifest.get("scripts"), dict) or not isinstance(manifest["scripts"].get("start"), str):
                 raise RunnerError("package.json must define scripts.start.")
             command = "npm install --omit=dev --no-audit --no-fund"
-        else:
+        elif runtime == "python":
             entry = "bot.py" if kind == "telegram_bot" and (source / "bot.py").is_file() else "main.py"
             if not (source / entry).is_file():
                 raise RunnerError("Python source must include main.py (or bot.py for a bot).")
             command = ("python -m pip install --disable-pip-version-check --no-cache-dir --target /workspace/.pocketlink-packages -r requirements.txt"
                        if (source / "requirements.txt").is_file() else "true")
+        elif runtime == "go":
+            if not (source / "go.mod").is_file() or not (source / "main.go").is_file():
+                raise RunnerError("Go source must include go.mod and main.go.")
+            command = "mkdir -p .pocketlink-bin && CGO_ENABLED=0 go build -trimpath -o .pocketlink-bin/app ."
+        else:
+            if kind == "telegram_bot":
+                entry = "bot.php" if (source / "bot.php").is_file() else "main.php"
+                if not (source / entry).is_file():
+                    raise RunnerError("PHP bot source must include bot.php or main.php.")
+            else:
+                entry = "public/index.php" if (source / "public" / "index.php").is_file() else "index.php"
+                if not (source / entry).is_file():
+                    raise RunnerError("PHP website must include index.php or public/index.php.")
+            command = "php -l " + entry
         name = "pl-build-" + app_id
         self._call(["rm", "-f", name], check=False)
         self._call(["run", "--rm", "--name", name, "--pull=missing", "--network=slirp4netns",
@@ -92,8 +110,17 @@ class WorkloadRunner:
                     if not re.fullmatch(r"[A-Z_][A-Z0-9_]{0,127}", key) or any(ch in value for ch in "\r\n\0"):
                         raise RunnerError("A stored secret cannot be safely represented as an environment variable.")
                     stream.write(key + "=" + value + "\n")
-            command = ["npm", "start"] if runtime == "node" else [
-                "python", "bot.py" if kind == "telegram_bot" and (source / "bot.py").is_file() else "main.py"]
+            if runtime == "node":
+                command = ["npm", "start"]
+            elif runtime == "python":
+                command = ["python", "bot.py" if kind == "telegram_bot" and (source / "bot.py").is_file() else "main.py"]
+            elif runtime == "go":
+                command = ["/workspace/.pocketlink-bin/app"]
+            elif kind == "telegram_bot":
+                command = ["php", "bot.php" if (source / "bot.php").is_file() else "main.php"]
+            else:
+                document_root = "/workspace/public" if (source / "public" / "index.php").is_file() else "/workspace"
+                command = ["php", "-S", "0.0.0.0:8080", "-t", document_root]
             args = ["run", "--detach", "--name", name, "--pull=missing",
                     "--label", "io.pocketlink.app=" + app_id, "--label", "io.pocketlink.kind=" + kind,
                     "--restart=unless-stopped", "--network=slirp4netns", "--memory", self.memory,
@@ -104,7 +131,7 @@ class WorkloadRunner:
                     "--workdir", "/workspace", "--env-file", self._source_on_host(env_file)]
             if kind == "website":
                 args += ["--publish", "127.0.0.1::8080"]
-            self._call(args + [self.IMAGES[runtime], *command], timeout=120)
+            self._call(args + [self.RUNTIME_IMAGES[runtime], *command], timeout=120)
         finally:
             try:
                 env_file.unlink()
