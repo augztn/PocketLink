@@ -8,6 +8,7 @@ import os
 import re
 import shutil
 import sqlite3
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -55,6 +56,8 @@ class SFTPStore:
         self.root = Path(root).resolve()
         self.users_root = self.root / "users"
         self.database_path = self.root / "sftp.sqlite3"
+        self._initialized = False
+        self._init_lock = threading.Lock()
 
     def _connect(self) -> sqlite3.Connection:
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -65,30 +68,39 @@ class SFTPStore:
         if self.users_root.is_symlink():
             raise RuntimeError("SFTP users directory must not be a symbolic link")
         os.chmod(self.users_root, 0o700)
-        connection = sqlite3.connect(self.database_path, timeout=10)
         if self.database_path.is_symlink():
-            connection.close()
             raise RuntimeError("SFTP database must not be a symbolic link")
+        connection = sqlite3.connect(self.database_path, timeout=10)
         os.chmod(self.database_path, 0o600)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA busy_timeout=10000")
-        connection.execute("PRAGMA journal_mode=WAL")
-        connection.execute(
-            "CREATE TABLE IF NOT EXISTS sftp_users ("
-            "username TEXT PRIMARY KEY, password_salt BLOB NOT NULL, "
-            "password_hash BLOB NOT NULL, writable INTEGER NOT NULL DEFAULT 0, "
-            "enabled INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, "
-            "updated INTEGER NOT NULL)"
-        )
-        connection.execute(
-            "CREATE TABLE IF NOT EXISTS sftp_settings ("
-            "key TEXT PRIMARY KEY, value TEXT NOT NULL)"
-        )
-        connection.execute(
-            "CREATE TABLE IF NOT EXISTS sftp_runtime ("
-            "id INTEGER PRIMARY KEY CHECK(id=1), listening INTEGER NOT NULL, "
-            "heartbeat INTEGER NOT NULL, error TEXT)"
-        )
+        connection.execute("PRAGMA foreign_keys=ON")
+        if not self._initialized:
+            try:
+                with self._init_lock:
+                    if not self._initialized:
+                        connection.execute("PRAGMA journal_mode=WAL")
+                        connection.execute(
+                            "CREATE TABLE IF NOT EXISTS sftp_users ("
+                            "username TEXT PRIMARY KEY, password_salt BLOB NOT NULL, "
+                            "password_hash BLOB NOT NULL, writable INTEGER NOT NULL DEFAULT 0, "
+                            "enabled INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, "
+                            "updated INTEGER NOT NULL)"
+                        )
+                        connection.execute(
+                            "CREATE TABLE IF NOT EXISTS sftp_settings ("
+                            "key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+                        )
+                        connection.execute(
+                            "CREATE TABLE IF NOT EXISTS sftp_runtime ("
+                            "id INTEGER PRIMARY KEY CHECK(id=1), listening INTEGER NOT NULL, "
+                            "heartbeat INTEGER NOT NULL, error TEXT)"
+                        )
+                        connection.commit()
+                        self._initialized = True
+            except Exception:
+                connection.close()
+                raise
         return connection
 
     @contextmanager
@@ -289,7 +301,17 @@ class SFTPStore:
             "user_count": int(count),
             "last_seen": heartbeat or None,
             "error": row["error"] or None if row else None,
+            "host_key_fingerprint": self.host_key_fingerprint(),
         }
+
+    def host_key_fingerprint(self) -> str | None:
+        key_path = self.root / "ssh_host_ed25519_key"
+        if not key_path.is_file() or key_path.is_symlink():
+            return None
+        try:
+            return asyncssh.read_private_key(str(key_path)).get_fingerprint()
+        except (OSError, asyncssh.Error):
+            return None
 
 
 class SFTPAuthServer(asyncssh.SSHServer):
