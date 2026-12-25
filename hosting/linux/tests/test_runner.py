@@ -136,5 +136,5 @@ def test_deno_start_uses_image_entrypoint_and_cached_permissions(tmp_path, monke
     monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
     monkeypatch.setattr(runner, "available", lambda: True)
     runner.start("a" * 32, "deno", "website", source, {})
-    command = calls[-1]
-    assert command[-6:-1] == ["run", "--cached-only", "--allow-net", "--allow-env", "--allow-read=/workspace"]
+    command = next(args for args in calls if args[0] == "run")
+    assert command[-6:] == ["run", "--cached-only", "--allow-net", "--allow-env", "--allow-read=/workspace", "main.ts"]
