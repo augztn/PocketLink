@@ -64,6 +64,8 @@ def database():
 
 def auth(authorization:str|None=Header(default=None)):
  if not TOKEN: raise HTTPException(503,"Hosting API token is not configured")
+ if len(TOKEN.encode("utf-8")) < 32:
+  raise HTTPException(503,"Hosting API token must contain at least 32 bytes; generate one with: openssl rand -hex 32")
  scheme,separator,supplied=(authorization or "").partition(" ")
  if not separator or scheme.lower()!="bearer" or not supplied or any(ch.isspace() for ch in supplied):
   raise HTTPException(401,"Authorization must use a Bearer token")
