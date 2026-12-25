@@ -251,7 +251,9 @@ def deploy_github(aid:str,body:GitHubDeploy):
 
 @app.get("/api/apps/{aid}/deployments",dependencies=[Depends(auth)])
 def history(aid:str):
- with database() as c: return {"items":[dict(r) for r in c.execute("SELECT * FROM releases WHERE app_id=? ORDER BY created DESC",(aid,))]}
+ with database() as c:
+  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone(): raise HTTPException(404,"Application not found")
+  return {"items":[dict(r) for r in c.execute("SELECT * FROM releases WHERE app_id=? ORDER BY created DESC",(aid,))]}
 @app.post("/api/apps/{aid}/rollback",dependencies=[Depends(auth)])
 def rollback(aid:str,body:RollbackRequest):
  rid=body.release_id
