@@ -77,7 +77,7 @@ All `/api` routes require `Authorization: Bearer TOKEN`.
 
 ## Restricted SFTP
 
-The SFTP service is a separate container and a separate TCP service; it does not change the Android host API on port 8000, the Linux management API on port 8090, WebDAV, browser media, or existing workload ports. It is installed by the current Compose stack but its listener is disabled until explicitly enabled.
+The SFTP service is a separate minimal container and a separate TCP service; it does not change the Android host API on port 8000, the Linux management API on port 8090, WebDAV, browser media, or existing workload ports. Its SSH runtime uses a separately pinned AsyncSSH 2.24.2 and cryptography 48.0.1 image; the existing hosting-agent image and its cryptography 44.0.3 dependency remain unchanged. It is installed by the current Compose stack but its listener is disabled until explicitly enabled.
 
 Update the Linux stack after pulling the new version:
 
