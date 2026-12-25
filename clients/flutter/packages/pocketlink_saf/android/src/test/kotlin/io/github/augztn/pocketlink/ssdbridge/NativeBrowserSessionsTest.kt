@@ -8,6 +8,15 @@ import java.security.SecureRandom
 
 class NativeBrowserSessionsTest {
     @Test
+    fun browserRequestPolicyRejectsCrossSiteFetchMetadataButAllowsNativeClients() {
+        assertTrue(NativeBrowserRequestPolicy.isCrossSite(mapOf("sec-fetch-site" to "cross-site")))
+        assertTrue(NativeBrowserRequestPolicy.isCrossSite(mapOf("Sec-Fetch-Site" to "CROSS-SITE")))
+        assertFalse(NativeBrowserRequestPolicy.isCrossSite(mapOf("sec-fetch-site" to "same-origin")))
+        assertFalse(NativeBrowserRequestPolicy.isCrossSite(mapOf("sec-fetch-site" to "same-site")))
+        assertFalse(NativeBrowserRequestPolicy.isCrossSite(emptyMap()))
+    }
+
+    @Test
     fun createsOpaqueCookieSessionsAndValidatesThem() {
         var now = 1_000L
         val sessions = NativeBrowserSessions(nowMillis = { now }, random = SecureRandom())
