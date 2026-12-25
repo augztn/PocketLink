@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app.main as hosting
-from app.sftp_service import SFTPStore
+from app.sftp_store import SFTPStore
 
 
 TOKEN = "a" * 64
