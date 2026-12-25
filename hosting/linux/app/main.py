@@ -19,6 +19,8 @@ app=FastAPI(title="PocketLink Hosting Agent",version="1.1.0")
 runner=WorkloadRunner(ROOT)
 sftp_store=SFTPStore(ROOT/"sftp")
 SFTP_PORT=int(os.getenv("POCKETLINK_SFTP_HOST_PORT",os.getenv("POCKETLINK_SFTP_LISTEN_PORT","8022")))
+if not 1 <= SFTP_PORT <= 65535:
+ raise RuntimeError("POCKETLINK_SFTP_HOST_PORT must be between 1 and 65535")
 SFTP_PUBLIC_HOST=os.getenv("POCKETLINK_SFTP_PUBLIC_HOST","").strip()
 CADDY_ENABLED=os.getenv("POCKETLINK_CADDY_ENABLED","0")=="1"
 WEBHOOK_DOMAIN=os.getenv("POCKETLINK_GITHUB_WEBHOOK_DOMAIN","").strip().lower().rstrip(".")
