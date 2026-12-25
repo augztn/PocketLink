@@ -7,6 +7,7 @@ from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File, R
 from pydantic import BaseModel, Field
 from cryptography.fernet import Fernet, InvalidToken
 from app.runner import WorkloadRunner, RunnerError, RunnerCancelled
+from app.sftp_service import SFTPStore, SFTPUserError
 ROOT=Path(os.getenv("POCKETLINK_HOSTING_DATA","/srv/data")).resolve()
 DB=ROOT/"state"/"hosting.sqlite3"; TOKEN=os.getenv("POCKETLINK_HOSTING_TOKEN","")
 SECRET_KEY=os.getenv("POCKETLINK_HOSTING_SECRET_KEY","")
@@ -16,6 +17,9 @@ SLUG=re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$")
 RESERVED={"api","auth","health","login","mcp","share","static","hosting"}
 app=FastAPI(title="PocketLink Hosting Agent",version="1.1.0")
 runner=WorkloadRunner(ROOT)
+sftp_store=SFTPStore(ROOT/"sftp")
+SFTP_PORT=int(os.getenv("POCKETLINK_SFTP_LISTEN_PORT","8022"))
+SFTP_PUBLIC_HOST=os.getenv("POCKETLINK_SFTP_PUBLIC_HOST","").strip()
 CADDY_ENABLED=os.getenv("POCKETLINK_CADDY_ENABLED","0")=="1"
 WEBHOOK_DOMAIN=os.getenv("POCKETLINK_GITHUB_WEBHOOK_DOMAIN","").strip().lower().rstrip(".")
 _build_cancel_lock=threading.Lock()
@@ -102,6 +106,14 @@ class RollbackRequest(BaseModel):
 class SecretBody(BaseModel):
  name:str=Field(min_length=1,max_length=128,pattern=r"^[A-Z_][A-Z0-9_]*$")
  value:str=Field(min_length=1,max_length=MAX_SECRET_VALUE_BYTES)
+class SFTPUserDraft(BaseModel):
+ username:str=Field(min_length=3,max_length=32,pattern=r"^[a-z][a-z0-9_-]{2,31}$")
+ password:str=Field(min_length=16,max_length=128)
+ writable:bool=False
+class SFTPUserUpdate(BaseModel):
+ enabled:bool|None=None
+ writable:bool|None=None
+ password:str|None=Field(default=None,min_length=16,max_length=128)
 
 def secret_cipher()->Fernet:
  if not SECRET_KEY:
@@ -134,12 +146,67 @@ def capabilities():
   "bun_runtime":runner.available() and runner.supports("bun"),
   "deno_runtime":runner.available() and runner.supports("deno"),
   "telegram_bots":runner.available(),
+  "sftp_service":True,
+  "sftp_port":SFTP_PORT,
   "custom_domains":CADDY_ENABLED,
   "automatic_https":CADDY_ENABLED,
   "github_webhooks":CADDY_ENABLED and bool(WEBHOOK_DOMAIN),
   "github_webhook_reason":None if CADDY_ENABLED and WEBHOOK_DOMAIN else "Set POCKETLINK_GITHUB_WEBHOOK_DOMAIN and point its DNS to this host to receive GitHub pushes.",
   "dynamic_runtime_reason":None if runner.available() else "Configure the dedicated-user rootless Podman socket and shared data path."
  }
+@app.get("/api/sftp/status",dependencies=[Depends(auth)])
+def sftp_status():
+ return {**sftp_store.status(SFTP_PORT),"host":SFTP_PUBLIC_HOST}
+
+
+@app.post("/api/sftp/enable",dependencies=[Depends(auth)])
+def enable_sftp():
+ sftp_store.set_enabled(True)
+ return {"enabled":True,"port":SFTP_PORT,"host":SFTP_PUBLIC_HOST}
+
+
+@app.post("/api/sftp/disable",dependencies=[Depends(auth)])
+def disable_sftp():
+ sftp_store.set_enabled(False)
+ return {"enabled":False}
+
+
+@app.get("/api/sftp/users",dependencies=[Depends(auth)])
+def list_sftp_users():
+ return {"items":sftp_store.list_users()}
+
+
+@app.post("/api/sftp/users",dependencies=[Depends(auth)])
+def create_sftp_user(body:SFTPUserDraft):
+ try:
+  user=sftp_store.create_user(body.username,body.password,body.writable)
+ except SFTPUserError as error:
+  raise HTTPException(error.status_code,str(error)) from error
+ return {"user":user,"created":True}
+
+
+@app.patch("/api/sftp/users/{username}",dependencies=[Depends(auth)])
+def update_sftp_user(username:str,body:SFTPUserUpdate):
+ if not re.fullmatch(r"[a-z][a-z0-9_-]{2,31}",username):
+  raise HTTPException(400,"Invalid SFTP username")
+ try:
+  user=sftp_store.update_user(username,**body.dict(exclude_unset=True))
+ except SFTPUserError as error:
+  raise HTTPException(error.status_code,str(error)) from error
+ return {"user":user,"updated":True}
+
+
+@app.delete("/api/sftp/users/{username}",dependencies=[Depends(auth)])
+def delete_sftp_user(username:str):
+ if not re.fullmatch(r"[a-z][a-z0-9_-]{2,31}",username):
+  raise HTTPException(400,"Invalid SFTP username")
+ try:
+  sftp_store.delete_user(username)
+ except SFTPUserError as error:
+  raise HTTPException(error.status_code,str(error)) from error
+ return {"deleted":True,"username":username}
+
+
 @app.post("/api/apps",dependencies=[Depends(auth)])
 def create(body:AppDraft):
  if not SLUG.fullmatch(body.slug) or body.slug in RESERVED: raise HTTPException(400,"Invalid or reserved slug")
