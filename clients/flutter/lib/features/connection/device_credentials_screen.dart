@@ -80,10 +80,11 @@ class _DeviceCredentialsScreenState extends State<DeviceCredentialsScreen> {
       await _refresh();
     } catch (_) {
       if (!mounted) return;
-      setState(() => _revoking.remove(device.id));
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not revoke this device credential.')),
       );
+    } finally {
+      if (mounted) setState(() => _revoking.remove(device.id));
     }
   }
 
