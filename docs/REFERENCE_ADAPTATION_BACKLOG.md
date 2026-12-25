@@ -33,11 +33,11 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 | Go runtime | HomeDroid | Implemented in Linux agent; host validation pending | Validate static binary build, startup, shutdown and sample server on host |
 | PHP runtime | HomeDroid | Implemented in Linux agent; PHP CLI server is low-concurrency | Validate entrypoints and decide whether FPM is required for target load |
 | Bun and Deno | HomeDroid | Implemented in Linux agent; host validation pending | Validate pinned images, dependency cache, build/start and bot examples on a real host |
-| GitHub push webhook | HomeDroid | Implemented for configured public repositories; SQLite-backed single-process worker | Host validation, GitHub delivery integration and single-worker deployment requirement |
+| GitHub push webhook | HomeDroid | Implemented for configured public repositories; SQLite-backed single-process worker | Dedicated Caddy webhook-only hostname and single-worker deployment requirement |
 | Configurable build pipelines | HomeDroid | Runtime-specific build sequences with optional Node/Bun build scripts; no user-defined arbitrary steps | Add pipeline manifest, cancellation and persistent build logs |
 | Release history and rollback | HomeDroid-style hosting | Static release history/rollback exists; dynamic deployment history is basic | Unify immutable release metadata and safe rollback semantics |
 | Domain routing and HTTPS | HomeDroid | Caddy integration exists but live DNS/ACME validation is outstanding | Add domain ownership verification, safe reload and certificate failure reporting |
-| Flutter dashboard to Linux agent | PocketLink integration requirement | Integrated: secure endpoint/token pairing, capability-aware app creation, ZIP deployments, lifecycle controls and logs | Host test against a real Linux agent and add webhook configuration UI |
+| Flutter dashboard to Linux agent | PocketLink integration requirement | Integrated: secure endpoint/token pairing, capability-aware app creation, ZIP deployments, lifecycle controls and logs | Host test against a real Linux agent; GitHub webhook configuration UI is integrated, and the dedicated public ingress needs DNS validation |
 | SSH/SFTP | HomeDroid | Missing | Implement restricted per-app SFTP only after enforceable identity/filesystem isolation and audit controls |
 | Private GitHub repositories | HomeDroid-style deployment | Missing | Add narrowly scoped credentials with encrypted storage and redacted diagnostics |
 | Production host operations | PocketLink deployment requirement | Not performed | Run host-level Podman, cgroup, DNS, Caddy, TLS, backup and recovery acceptance tests |

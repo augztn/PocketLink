@@ -47,13 +47,13 @@ docker compose up -d --build
 curl http://127.0.0.1:8090/health
 ```
 
-Caddy uses host networking and listens on TCP 80/443. The hosting API remains bound to loopback on port 8090. Put an authenticated reverse proxy or private network in front of the API if remote management is required. Do not expose port 8090 directly to the public internet.
+Caddy uses host networking and listens on TCP 80/443. The hosting API remains bound to loopback on port 8090. Set `POCKETLINK_GITHUB_WEBHOOK_DOMAIN` to a dedicated DNS hostname such as `hooks.example.com`; point its A/AAAA records to this host. Caddy then exposes only `/webhooks/github/*` on that hostname and returns 404 for every other path. This permits signed GitHub deliveries without publishing the management API. The Flutter agent URL must still use a private HTTPS ingress; never expose port 8090 directly.
 
 ## API
 
 All `/api` routes require `Authorization: Bearer TOKEN`.
 
-- `GET /api/capabilities`: reports static hosting, runner availability, Telegram bot support, custom domains, and HTTPS.
+- `GET /api/capabilities`: reports static hosting, runner availability, Telegram bot support, custom domains, HTTPS and whether the public GitHub webhook ingress is configured.
 - `POST /api/apps`: create an app. `kind` is `website` or `telegram_bot`; `runtime` is `static`, `node`, `python`, `go`, `php`, `bun`, or `deno`.
 - Static sites: `POST /api/apps/{id}/deploy` with ZIP containing root `index.html`; or `POST /api/apps/{id}/deploy/github` with a public GitHub repository URL and branch.
 - Dynamic workloads: `POST /api/apps/{id}/deploy/source` with a ZIP; or `POST /api/apps/{id}/deploy/source/github` with public GitHub repository URL and branch. Deployment builds in a rootless, resource-limited container and starts the workload.
@@ -71,7 +71,7 @@ All `/api` routes require `Authorization: Bearer TOKEN`.
 - PHP Telegram bot: provide `bot.php` or `main.php`; implement Telegram polling/webhook behavior in the application.
 - Secrets: `POST /api/apps/{id}/secrets` with JSON `{"name":"TELEGRAM_BOT_TOKEN","value":"..." }`; `GET` returns names only; `DELETE` removes a secret. Values are Fernet-encrypted at rest and injected into the workload environment at start. Do not print secrets in application logs.
 - Lifecycle: `POST /api/apps/{id}/start`, `stop`, or `restart`; `GET /api/apps/{id}/status` and `logs?tail=200`.
-- GitHub push automation: `POST /api/apps/{id}/webhook` configures a public repository/branch and returns a one-time signing secret. Register the returned URL in GitHub as a push webhook using `application/json` and `sha256` HMAC. Delivery status is available from `GET /api/apps/{id}/webhook`; `DELETE` revokes the endpoint. Invalid signatures and repositories are rejected, non-configured branches are ignored, and delivery IDs are deduplicated. A SQLite-backed worker processes jobs outside the request path and requeues interrupted jobs on agent startup; completed/failed history is bounded to 500 entries per app.
+- GitHub push automation: `POST /api/apps/{id}/webhook` configures a public repository/branch and returns a one-time signing secret. Register the returned URL in GitHub as a push webhook using `application/json` and `sha256` HMAC. Delivery status is available from `GET /api/apps/{id}/webhook`; `DELETE` revokes the endpoint. Invalid signatures and repositories are rejected, non-configured branches are ignored, and delivery IDs are deduplicated. A SQLite-backed worker processes jobs outside the request path and requeues interrupted jobs on agent startup; completed/failed history is bounded to 500 entries per app. Set `POCKETLINK_GITHUB_WEBHOOK_DOMAIN` to receive deliveries over the dedicated Caddy webhook-only hostname.
 - Domains: `POST /api/apps/{id}/domain` with JSON `{"domain":"app.example.com"}`; `DELETE /api/apps/{id}/domain`. Caddy obtains and renews certificates automatically after DNS and network validation. The hostname must point to this host.
 
 ## Security and limits
@@ -91,4 +91,4 @@ docker compose ps
 docker compose logs --tail=200 hosting-agent caddy
 ```
 
-The API is intended to be reachable through PocketLink's authenticated transport or a private network. It is not automatically connected to the Android host API or Flutter dashboard in this revision.
+The Linux agent is connected to the Flutter Application Hosting screen through a separate secure endpoint/token profile. The Android port-8000 host API remains independent.

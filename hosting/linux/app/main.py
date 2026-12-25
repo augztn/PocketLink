@@ -17,6 +17,7 @@ RESERVED={"api","auth","health","login","mcp","share","static","hosting"}
 app=FastAPI(title="PocketLink Hosting Agent",version="1.1.0")
 runner=WorkloadRunner(ROOT)
 CADDY_ENABLED=os.getenv("POCKETLINK_CADDY_ENABLED","0")=="1"
+WEBHOOK_DOMAIN=os.getenv("POCKETLINK_GITHUB_WEBHOOK_DOMAIN","").strip().lower().rstrip(".")
 
 class DeploymentBodyLimit:
  def __init__(self,app,limit:int):
@@ -132,6 +133,8 @@ def capabilities():
   "telegram_bots":runner.available(),
   "custom_domains":CADDY_ENABLED,
   "automatic_https":CADDY_ENABLED,
+  "github_webhooks":CADDY_ENABLED and bool(WEBHOOK_DOMAIN),
+  "github_webhook_reason":None if CADDY_ENABLED and WEBHOOK_DOMAIN else "Set POCKETLINK_GITHUB_WEBHOOK_DOMAIN and point its DNS to this host to receive GitHub pushes.",
   "dynamic_runtime_reason":None if runner.available() else "Configure the dedicated-user rootless Podman socket and shared data path."
  }
 @app.post("/api/apps",dependencies=[Depends(auth)])
@@ -497,22 +500,40 @@ def status(aid:str):
 def deploy_source_github(aid:str,body:GitHubDeploy):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
  if not row: raise HTTPException(404,"Application not found")
- if row["runtime"] not in {"node","python","go","php","bun","deno"}: raise HTTPException(400,"Source deployment requires Node.js, Python, Go or PHP.")
+ if row["runtime"] not in {"node","python","go","php","bun","deno"}: raise HTTPException(400,"Source deployment requires Node.js, Python, Go, PHP, Bun or Deno.")
  payload=fetch_github_archive(body.repository_url,body.branch)
  upload=UploadFile(filename="source.zip",file=io.BytesIO(payload))
  return deploy_source(aid,upload,True)
+
+def _webhook_url(aid: str) -> str:
+ if CADDY_ENABLED and WEBHOOK_DOMAIN:
+  return "https://" + WEBHOOK_DOMAIN + "/webhooks/github/" + aid
+ return "/webhooks/github/" + aid
+
 
 def rebuild_caddyfile():
  if not CADDY_ENABLED: raise HTTPException(503,"Caddy is not enabled.")
  lines=[]
  with database() as c:
   rows=c.execute("SELECT d.domain,a.slug,a.runtime,w.port FROM app_domains d JOIN apps a ON a.id=d.app_id LEFT JOIN workload_deployments w ON w.app_id=a.id AND w.active=1").fetchall()
+ domains={row["domain"] for row in rows}
+ if WEBHOOK_DOMAIN:
+  if not re.fullmatch(r"(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}",WEBHOOK_DOMAIN):
+   raise HTTPException(500,"POCKETLINK_GITHUB_WEBHOOK_DOMAIN is not a valid public hostname.")
+  if WEBHOOK_DOMAIN in domains:
+   raise HTTPException(409,"The GitHub webhook hostname cannot also be assigned to an application.")
  for row in rows:
   if row["runtime"]=="static":
    lines.extend([row["domain"]+" {","  rewrite * /sites/"+row["slug"]+"{uri}","  reverse_proxy 127.0.0.1:8090","}",""])
   elif row["port"]:
    lines.extend([row["domain"]+" {","  reverse_proxy 127.0.0.1:"+str(row["port"]),"}",""])
   else: raise HTTPException(409,"Start the website before attaching its domain.")
+ if WEBHOOK_DOMAIN:
+  lines.extend([WEBHOOK_DOMAIN+" {","  @github path /webhooks/github/*","  handle @github {",
+                "    reverse_proxy 127.0.0.1:8090","  }","  handle {",
+                '    respond "Not found" 404',"  }","}",""])
+ if not lines:
+  lines=[":80 {",'  respond "PocketLink Hosting"','}',""]
  directory=ROOT/"caddy"
  directory.mkdir(parents=True,exist_ok=True)
  target=directory/"Caddyfile"
@@ -605,7 +626,7 @@ def configure_github_webhook(aid: str, body: GitHubWebhookConfig):
    "created=excluded.created,enabled=1",
    (aid, f"{owner}/{repository}", canonical_url, body.branch, encrypted, int(time.time())))
  return {"configured": True, "repository": f"{owner}/{repository}", "branch": body.branch,
-         "webhook_url": f"/webhooks/github/{aid}", "secret": secret,
+         "webhook_url": _webhook_url(aid), "secret": secret,
          "secret_notice": "Copy this secret now. It is encrypted at rest and cannot be retrieved again."}
 
 
@@ -621,7 +642,7 @@ def get_github_webhook(aid: str):
   return {"configured": False, "deliveries": [dict(item) for item in deliveries]}
  return {"configured": bool(row["enabled"]), "repository": row["repository"],
          "branch": row["branch"], "created": row["created"],
-         "webhook_url": f"/webhooks/github/{aid}",
+         "webhook_url": _webhook_url(aid),
          "deliveries": [dict(item) for item in deliveries]}
 
 
@@ -765,3 +786,9 @@ def stop_webhook_worker() -> None:
  _webhook_stop.set()
  if _webhook_thread is not None:
   _webhook_thread.join(timeout=5)
+
+
+@app.on_event("startup")
+def configure_caddy_ingress() -> None:
+ if CADDY_ENABLED:
+  rebuild_caddyfile()

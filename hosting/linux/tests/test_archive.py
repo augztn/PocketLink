@@ -837,3 +837,31 @@ def test_create_accepts_bun_and_deno_runtimes(client, runtime):
     )
     assert response.status_code == 200, response.text
     assert response.json()["app"]["runtime"] == runtime
+
+
+def test_caddy_exposes_only_signed_webhook_path_on_configured_hostname(client, monkeypatch):
+    monkeypatch.setattr(main, "CADDY_ENABLED", True)
+    monkeypatch.setattr(main, "WEBHOOK_DOMAIN", "hooks.example.com")
+    main.rebuild_caddyfile()
+    config = (main.ROOT / "caddy" / "Caddyfile").read_text("utf-8")
+    assert "hooks.example.com {" in config
+    assert "@github path /webhooks/github/*" in config
+    assert "reverse_proxy 127.0.0.1:8090" in config
+    assert 'respond "Not found" 404' in config
+    assert "/api/apps" not in config
+
+
+def test_caddy_rejects_webhook_hostname_collision_with_app_domain(client, monkeypatch):
+    monkeypatch.setattr(main, "CADDY_ENABLED", True)
+    monkeypatch.setattr(main, "WEBHOOK_DOMAIN", "same.example.com")
+    created = client.post("/api/apps", headers=headers(), json={
+        "name": "Static site", "slug": "same-domain", "kind": "website", "runtime": "static",
+    })
+    app_id = created.json()["app"]["id"]
+    with main.database() as connection:
+        connection.execute(
+            "INSERT INTO app_domains(domain,app_id,created) VALUES(?,?,?)",
+            ("same.example.com", app_id, 1),
+        )
+    with pytest.raises(HTTPException, match="cannot also be assigned"):
+        main.rebuild_caddyfile()
