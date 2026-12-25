@@ -78,6 +78,8 @@ class AppDraft(BaseModel):
 class GitHubDeploy(BaseModel):
  repository_url:str=Field(min_length=1,max_length=300)
  branch:str=Field(default="main",min_length=1,max_length=128)
+class RollbackRequest(BaseModel):
+ release_id:str=Field(min_length=32,max_length=32,pattern=r"^[a-f0-9]{32}$")
 @app.get("/health")
 def health(): return {"status":"ok","service":"pocketlink-hosting-agent"}
 @app.get("/api/capabilities",dependencies=[Depends(auth)])
@@ -251,8 +253,8 @@ def deploy_github(aid:str,body:GitHubDeploy):
 def history(aid:str):
  with database() as c: return {"items":[dict(r) for r in c.execute("SELECT * FROM releases WHERE app_id=? ORDER BY created DESC",(aid,))]}
 @app.post("/api/apps/{aid}/rollback",dependencies=[Depends(auth)])
-def rollback(aid:str,body:dict):
- rid=body.get("release_id")
+def rollback(aid:str,body:RollbackRequest):
+ rid=body.release_id
  with database() as c:
   r=c.execute("SELECT * FROM releases WHERE id=? AND app_id=?",(rid,aid)).fetchone()
   if not r or not (ROOT/"sites"/aid/rid/"index.html").is_file(): raise HTTPException(404,"Release not found")
