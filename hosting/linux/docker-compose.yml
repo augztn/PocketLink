@@ -3,7 +3,7 @@ services:
     image: alpine:3.21
     restart: "no"
     user: "1001:1001"
-    command: ["sh", "-c", "mkdir -p /data/caddy && test -f /data/caddy/Caddyfile || printf ':80 { respond \"PocketLink Hosting\" }\\n' > /data/caddy/Caddyfile"]
+    command: ["sh", "-c", "mkdir -p /data/caddy /data/sftp && chown 1001:1001 /data/sftp && test -f /data/caddy/Caddyfile || printf ':80 { respond \"PocketLink Hosting\" }\\n' > /data/caddy/Caddyfile"]
     volumes:
       - ${POCKETLINK_HOSTING_HOST_DATA:?Set absolute host data path}:/data
   caddy:
@@ -64,6 +64,9 @@ services:
     user: "1001:1001"
     restart: unless-stopped
     command: ["python", "-m", "app.sftp_server"]
+    depends_on:
+      caddy-init:
+        condition: service_completed_successfully
     environment:
       POCKETLINK_SFTP_DATA: /srv/sftp
       POCKETLINK_SFTP_LISTEN_ADDRESS: 0.0.0.0
