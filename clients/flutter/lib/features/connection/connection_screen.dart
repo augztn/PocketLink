@@ -421,6 +421,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       );
       return passwordApi;
     }
+    if (token != null && (token.length > 128 || !token.startsWith('plk_') || !token.contains('.'))) {
+      try {
+        await _storage.delete(key: storageKey);
+      } catch (_) {}
+      token = null;
+    }
     var issuedHere = false;
 
     if (token == null || token.isEmpty) {
@@ -470,11 +476,17 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     } on DioException catch (error) {
       deviceApi.close();
       if (error.response?.statusCode == 401 && !issuedHere) {
-        await _storage.delete(key: storageKey);
         final credentialId = token.substring(4).split('.').first;
         try {
+          await _storage.delete(key: storageKey);
           await passwordApi.revokeDeviceCredential(credentialId);
-        } catch (_) {}
+        } catch (storageError) {
+          await AppLogger.warning(
+            'Could not replace the revoked device credential',
+            fields: {'error_type': storageError.runtimeType.toString()},
+          );
+          return passwordApi;
+        }
         return _preferDeviceCredential(
           passwordApi: passwordApi,
           baseUrl: baseUrl,
