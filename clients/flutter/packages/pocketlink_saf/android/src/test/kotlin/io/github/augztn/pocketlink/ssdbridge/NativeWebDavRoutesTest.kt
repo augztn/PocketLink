@@ -54,7 +54,7 @@ class NativeWebDavRoutesTest {
             File(root, "private.txt").writeText("secret")
             val routes = routes(root, enabled = true, readEnabled = false)
             assertEquals(403, routes.serve(session("/dav/private.txt", NanoHTTPD.Method.GET))?.status?.requestStatus)
-            assertEquals(403, routes.serve(session("/dav/", NanoHTTPD.Method.PROPFIND))?.status?.requestStatus)
+            assertEquals(403, routes.serve(session("/dav/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "1")))?.status?.requestStatus)
             assertEquals(200, routes.serve(session("/dav/", NanoHTTPD.Method.OPTIONS))?.status?.requestStatus)
         } finally {
             root.deleteRecursively()
@@ -211,6 +211,18 @@ class NativeWebDavRoutesTest {
             val response = routes.serve(session("/dav/../outside.txt", NanoHTTPD.Method.GET))
 
             assertEquals(400, response?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun missingDepthIsRejectedAsFiniteDepthPolicyRequires() {
+        val root = Files.createTempDirectory("pocketlink-webdav-missing-depth").toFile()
+        try {
+            val routes = routes(root, enabled = true)
+            val response = routes.serve(session("/dav/", NanoHTTPD.Method.PROPFIND))
+            assertEquals(403, response?.status?.requestStatus)
         } finally {
             root.deleteRecursively()
         }
