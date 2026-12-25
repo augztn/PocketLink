@@ -14,9 +14,20 @@ const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"
 const HOP_BY_HOP_HEADERS = new Set([
   "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
   "te", "trailer", "transfer-encoding", "upgrade", "host",
-  "cf-connecting-ip", "x-forwarded-for", "x-real-ip", "true-client-ip",
+  "cf-connecting-ip", "x-forwarded-for", "x-real-ip", "true-client-ip", "origin",
   "x-pocketlink-tunnel-key",
 ]);
+
+function hasCrossOriginRequest(request, requestUrl) {
+  const origin = request.headers.get("origin");
+  if (origin === null) return false;
+  try {
+    return new URL(origin).origin !== requestUrl.origin;
+  } catch (_) {
+    // Treat opaque, malformed, and "null" origins as untrusted browser origins.
+    return true;
+  }
+}
 
 function jsonError(status, detail) {
   return new Response(JSON.stringify({ detail }), {
@@ -117,6 +128,10 @@ export class PocketLinkRelay {
 
   async fetch(request) {
     const url = new URL(request.url);
+    // Browser cookies and cached Basic credentials must not authorize cross-site mutations.
+    if (hasCrossOriginRequest(request, url)) {
+      return jsonError(403, "Cross-origin requests are not allowed.");
+    }
     if (url.pathname === TUNNEL_PATH) return this.acceptHost(request);
 
     if (!ALLOWED_METHODS.has(request.method)) {
