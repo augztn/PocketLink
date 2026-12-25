@@ -354,3 +354,12 @@ def test_missing_site_asset_uses_custom_404_with_not_found_status(client):
     missing = client.get("/sites/docs/missing.css")
     assert missing.status_code == 404
     assert missing.text == "custom not found"
+
+
+def test_health_endpoint_is_available_without_api_token(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok",
+        "service": "pocketlink-hosting-agent",
+    }
