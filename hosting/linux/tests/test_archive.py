@@ -988,6 +988,9 @@ def test_build_cancellation_endpoint_signals_only_active_build(client):
         assert response.status_code == 200, response.text
         assert response.json() == {"build_id": build_id, "cancel_requested": True}
         assert event.is_set()
+        with main.database() as connection:
+            status = connection.execute("SELECT status FROM build_runs WHERE id=?", (build_id,)).fetchone()["status"]
+        assert status == "cancelling"
     finally:
         with main._build_cancel_lock:
             main._build_cancel_events.pop(build_id, None)
