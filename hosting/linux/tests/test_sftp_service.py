@@ -4,7 +4,12 @@ import socket
 import asyncssh
 import pytest
 
-from app.sftp_service import RestrictedSFTPServer, SFTPAuthServer, start_listener
+from app.sftp_service import (
+    RestrictedSFTPServer,
+    SFTPAuthServer,
+    run_sftp_service,
+    start_listener,
+)
 from app.sftp_store import SFTPStore
 
 
@@ -87,6 +92,9 @@ def test_sftp_write_revocation_applies_to_an_existing_session(tmp_path):
                     store.update_user("alice", writable=False)
                     with pytest.raises(asyncssh.SFTPError):
                         await sftp.put(__file__, "/blocked-after-revocation.txt")
+                    store.update_user("alice", enabled=False)
+                    with pytest.raises(asyncssh.SFTPError):
+                        await sftp.listdir("/")
             assert not (store.home_for("alice") / "blocked-after-revocation.txt").exists()
         finally:
             listener.close()
@@ -128,3 +136,43 @@ def test_sftp_host_key_persists_and_fingerprint_is_stable(tmp_path):
             await second_listener.wait_closed()
 
     asyncio.run(exercise())
+
+def test_sidecar_enable_disable_lifecycle(tmp_path):
+    async def exercise():
+        store = SFTPStore(tmp_path / "sftp")
+        store.create_user("alice", PASSWORD)
+        sock, port = _listener_socket()
+        sock.close()
+        task = asyncio.create_task(
+            run_sftp_service(store, "127.0.0.1", port, poll_interval=0.05)
+        )
+
+        async def wait_for(predicate):
+            for _ in range(80):
+                if predicate():
+                    return
+                await asyncio.sleep(0.05)
+            raise AssertionError("SFTP sidecar did not reach the expected state")
+
+        try:
+            await wait_for(lambda: store.status(port)["online"])
+            assert store.status(port)["listening"] is False
+
+            store.set_enabled(True)
+            await wait_for(lambda: store.status(port)["listening"] is True)
+            async with await asyncssh.connect(
+                "127.0.0.1", port, username="alice",
+                password=PASSWORD, known_hosts=None,
+            ) as connection:
+                async with connection.start_sftp_client() as sftp:
+                    assert all(name in {".", ".."} for name in await sftp.listdir("/"))
+                store.set_enabled(False)
+                await wait_for(lambda: store.status(port)["listening"] is False)
+                await connection.wait_closed()
+        finally:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+
+    asyncio.run(exercise())
+
