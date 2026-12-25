@@ -163,3 +163,70 @@ def test_webhook_worker_requeues_delivery_interrupted_by_restart(client, monkeyp
             (DELIVERY,),
         ).fetchone()
     assert delivery["status"] == "queued"
+
+
+def test_reconfiguring_webhook_cancels_queued_delivery_before_deploy(client, monkeypatch):
+    app_id, secret = create_configured_webhook(client)
+    raw = payload()
+    queued = client.post(
+        f"/webhooks/github/{app_id}",
+        content=raw,
+        headers=signed_headers(secret, raw),
+    )
+    assert queued.status_code == 200
+
+    changed = client.post(
+        f"/api/apps/{app_id}/webhook",
+        headers=AUTH,
+        json={"repository_url": "https://github.com/example/replacement", "branch": "release"},
+    )
+    assert changed.status_code == 200
+
+    monkeypatch.setattr(hosting, "fetch_github_archive", lambda *_: b"archive")
+    monkeypatch.setattr(
+        hosting,
+        "extract",
+        lambda *_args, **_kwargs: pytest.fail("A stale delivery must not deploy"),
+    )
+    hosting.process_github_delivery(
+        app_id, DELIVERY, REPOSITORY, "main"
+    )
+
+    with hosting.database() as connection:
+        delivery = connection.execute(
+            "SELECT status FROM webhook_deliveries WHERE delivery_id=?",
+            (DELIVERY,),
+        ).fetchone()
+    assert delivery["status"] == "cancelled"
+
+
+def test_revoking_webhook_prevents_claimed_delivery_from_deploying(client, monkeypatch):
+    app_id, secret = create_configured_webhook(client)
+    raw = payload()
+    queued = client.post(
+        f"/webhooks/github/{app_id}",
+        content=raw,
+        headers=signed_headers(secret, raw),
+    )
+    assert queued.status_code == 200
+
+    with hosting.database() as connection:
+        connection.execute(
+            "UPDATE webhook_deliveries SET status='processing' WHERE delivery_id=?",
+            (DELIVERY,),
+        )
+
+    revoked = client.delete(f"/api/apps/{app_id}/webhook", headers=AUTH)
+    assert revoked.status_code == 200
+
+    monkeypatch.setattr(hosting, "fetch_github_archive", lambda *_: b"archive")
+    monkeypatch.setattr(
+        hosting,
+        "extract",
+        lambda *_args, **_kwargs: pytest.fail("A revoked delivery must not deploy"),
+    )
+    hosting.process_github_delivery(
+        app_id, DELIVERY, REPOSITORY, "main"
+    )
+
+    assert not (hosting.ROOT / "sites" / app_id).exists()
