@@ -71,12 +71,20 @@ internal class NativeApiRequestBodyParser {
             bytes.toString(Charsets.UTF_8)
         } else {
             val files = HashMap<String, String>()
-            session.parseBody(files)
-            // NanoHTTPD exposes ordinary JSON POST bodies directly as "postData".
-            // Treating that value as a temp-file path throws before URL validation.
-            files["postData"]
-                ?: files["content"]?.let { File(it).readText() }
-                ?: return null
+            try {
+                session.parseBody(files)
+                // NanoHTTPD exposes ordinary JSON POST bodies directly as "postData".
+                // Treating that value as a temp-file path throws before URL validation.
+                files["postData"]
+                    ?: files["content"]?.let { File(it).readText() }
+                    ?: return null
+            } finally {
+                // "content" and other parsed file parts are temporary files;
+                // "postData" is the in-memory request body, not a filesystem path.
+                files.filterKeys { it != "postData" }.values.distinct().forEach { path ->
+                    runCatching { File(path).delete() }
+                }
+            }
         }
         if (raw.toByteArray(Charsets.UTF_8).size.toLong() > maxBytes) return null
         return try { JSONObject(raw) } catch (_: Exception) { null }

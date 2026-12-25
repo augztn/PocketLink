@@ -39,6 +39,39 @@ class NativeApiRequestBodyParserTest {
     }
 
     @Test
+    fun jsonBodyDeletesNanoHttpdContentTemporaryFileAfterReading() {
+        val tempFile = java.io.File.createTempFile("pocketlink-json-body", ".tmp")
+        tempFile.writeText("""{"enabled":true}""")
+        val handler = java.lang.reflect.InvocationHandler { _, method, args ->
+            when (method.name) {
+                "getMethod" -> NanoHTTPD.Method.POST
+                "getHeaders" -> mapOf("content-length" to tempFile.length().toString())
+                "getInputStream" -> ByteArrayInputStream(ByteArray(0))
+                "parseBody" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    (args?.getOrNull(0) as? MutableMap<String, String>)
+                        ?.put("content", tempFile.absolutePath)
+                    null
+                }
+                "toString" -> "NativeApiRequestBodyParserJsonTempFileTestSession"
+                "hashCode" -> System.identityHashCode(this)
+                "equals" -> false
+                else -> null
+            }
+        }
+        val session = Proxy.newProxyInstance(
+            NanoHTTPD.IHTTPSession::class.java.classLoader,
+            arrayOf(NanoHTTPD.IHTTPSession::class.java),
+            handler
+        ) as NanoHTTPD.IHTTPSession
+
+        val result = NativeApiRequestBodyParser().jsonBody(session)
+
+        assertEquals(true, result?.getBoolean("enabled"))
+        assertFalse("JSON parser temp files must be deleted after reading", tempFile.exists())
+    }
+
+    @Test
     fun multipartWithoutFilenameDeletesExtractedTemporaryFile() {
         val tempFile = java.io.File.createTempFile("pocketlink-upload", ".tmp")
         tempFile.writeText("uploaded payload")
