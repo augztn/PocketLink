@@ -1,6 +1,6 @@
 # PocketLink Linux Hosting Agent
 
-The Linux agent provides authenticated static hosting and an isolated Node.js, Python, Go and PHP workload runner. Telegram bots run as supervised Node.js, Python, Go or PHP containers. Dynamic workloads are never executed in the FastAPI control-plane process.
+The Linux agent provides authenticated static hosting and an isolated Node.js, Python, Go, PHP, Bun and Deno workload runner. Telegram bots run as supervised dynamic-runtime containers. Dynamic workloads are never executed in the FastAPI control-plane process.
 
 ## Host prerequisites
 
@@ -54,16 +54,20 @@ Caddy uses host networking and listens on TCP 80/443. The hosting API remains bo
 All `/api` routes require `Authorization: Bearer TOKEN`.
 
 - `GET /api/capabilities`: reports static hosting, runner availability, Telegram bot support, custom domains, and HTTPS.
-- `POST /api/apps`: create an app. `kind` is `website` or `telegram_bot`; `runtime` is `static`, `node`, `python`, `go`, or `php`.
+- `POST /api/apps`: create an app. `kind` is `website` or `telegram_bot`; `runtime` is `static`, `node`, `python`, `go`, `php`, `bun`, or `deno`.
 - Static sites: `POST /api/apps/{id}/deploy` with ZIP containing root `index.html`; or `POST /api/apps/{id}/deploy/github` with a public GitHub repository URL and branch.
 - Dynamic workloads: `POST /api/apps/{id}/deploy/source` with a ZIP; or `POST /api/apps/{id}/deploy/source/github` with public GitHub repository URL and branch. Deployment builds in a rootless, resource-limited container and starts the workload.
-- Node.js: ZIP must contain `package.json` with `scripts.start`. The app must listen on `0.0.0.0:$PORT` (8080).
+- Node.js: ZIP must contain `package.json` with `scripts.start`. Optional `scripts.build` runs after installing build dependencies; dev dependencies are pruned before runtime. The app must listen on `0.0.0.0:$PORT` (8080).
+- Bun: ZIP must contain `package.json` with `scripts.start`. Optional `scripts.build` runs in the bounded build container; dev dependencies are pruned before runtime. The app must listen on `0.0.0.0:$PORT` (8080).
+- Deno: ZIP must contain `main.ts` (or `bot.ts` for a bot). Dependencies are cached into the workspace during build; runtime uses cached modules and explicit network, environment and workspace-read permissions. Websites must listen on `0.0.0.0:$PORT` (8080).
 - Python website: ZIP must contain `main.py`; it must bind `0.0.0.0:$PORT`. Optional dependencies go in `requirements.txt`.
 - Go website: ZIP must contain `go.mod` and `main.go`; the agent builds a CGO-disabled Linux binary. The server must bind `0.0.0.0:$PORT`.
 - PHP website: ZIP must contain `index.php` or `public/index.php`. The agent validates the front controller and serves it with PHP CLI on `0.0.0.0:$PORT`. This single-process built-in server is intended for low-concurrency personal hosting, not high-throughput production traffic.
 - Python Telegram bot: provide `bot.py` (or `main.py`) and optional `requirements.txt`; implement Telegram polling/webhook handling in the application.
 - Node.js Telegram bot: provide `package.json` with `scripts.start`.
 - Go Telegram bot: provide `go.mod` and `main.go`; implement Telegram polling/webhook behavior in the application.
+- Bun Telegram bot: provide `package.json` with `scripts.start`.
+- Deno Telegram bot: provide `bot.ts` or `main.ts`.
 - PHP Telegram bot: provide `bot.php` or `main.php`; implement Telegram polling/webhook behavior in the application.
 - Secrets: `POST /api/apps/{id}/secrets` with JSON `{"name":"TELEGRAM_BOT_TOKEN","value":"..." }`; `GET` returns names only; `DELETE` removes a secret. Values are Fernet-encrypted at rest and injected into the workload environment at start. Do not print secrets in application logs.
 - Lifecycle: `POST /api/apps/{id}/start`, `stop`, or `restart`; `GET /api/apps/{id}/status` and `logs?tail=200`.
@@ -76,7 +80,7 @@ Workloads run in rootless Podman containers with a non-root UID, read-only root 
 
 Default runtime limits are 512 MiB memory, 1 CPU, and 128 PIDs per workload. Build limits are 1 GiB memory, 2 CPUs, and 256 PIDs. ZIP uploads are capped at 64 MiB and expanded source at 512 MiB/10,000 entries. Logs return at most 500 lines and 64 KiB.
 
-This is not a general shell, SSH/SFTP service, private GitHub importer, Bun/Deno runtime, multi-worker distributed scheduling, or multi-tenant hostile-code platform. The rootless Podman account and its socket are a critical trust boundary. Keep it dedicated, unprivileged, and free of unrelated host data. Validate host cgroup/user-namespace configuration before production use.
+This is not a general shell, SSH/SFTP service, private GitHub importer, multi-worker distributed scheduling, or multi-tenant hostile-code platform. The rootless Podman account and its socket are a critical trust boundary. Keep it dedicated, unprivileged, and free of unrelated host data. Validate host cgroup/user-namespace configuration before production use.
 
 ## Backups and operations
 

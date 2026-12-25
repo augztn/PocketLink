@@ -80,3 +80,61 @@ def test_php_bot_accepts_bot_entrypoint(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
     runner.build("a" * 32, "php", "telegram_bot", source)
     assert any("php -l bot.php" in str(args) for args in calls)
+
+
+def test_bun_build_requires_start_script(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "package.json").write_text('{"name":"sample","scripts":{"build":"bun run compile"}}')
+    runner = WorkloadRunner(tmp_path)
+    with pytest.raises(RunnerError, match="scripts.start"):
+        runner.build("a" * 32, "bun", "website", source)
+
+
+def test_bun_build_runs_build_script_then_prunes_dev_dependencies(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "package.json").write_text('{"name":"sample","scripts":{"start":"bun server.ts","build":"bun run compile"}}')
+    runner = WorkloadRunner(tmp_path)
+    calls = []
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or "")
+    monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
+    runner.build("a" * 32, "bun", "website", source)
+    command = str(calls[-1])
+    assert "bun install --no-save" in command
+    assert "bun run build" in command
+    assert "bun install --production --no-save" in command
+
+
+def test_deno_build_requires_typescript_entrypoint(tmp_path):
+    source = tmp_path / "source"
+    source.mkdir()
+    runner = WorkloadRunner(tmp_path)
+    with pytest.raises(RunnerError, match="main.ts"):
+        runner.build("a" * 32, "deno", "website", source)
+
+
+def test_deno_build_caches_dependencies_inside_workspace(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "main.ts").write_text("Deno.serve(() => new Response('ok'));")
+    runner = WorkloadRunner(tmp_path)
+    calls = []
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or "")
+    monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
+    runner.build("a" * 32, "deno", "website", source)
+    assert "DENO_DIR=/workspace/.deno_dir deno cache main.ts" in str(calls[-1])
+
+
+def test_deno_start_uses_image_entrypoint_and_cached_permissions(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "main.ts").write_text("Deno.serve(() => new Response('ok'));")
+    runner = WorkloadRunner(tmp_path)
+    calls = []
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or ("127.0.0.1:43210" if args[0] == "port" else "container"))
+    monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
+    monkeypatch.setattr(runner, "available", lambda: True)
+    runner.start("a" * 32, "deno", "website", source, {})
+    command = calls[-1]
+    assert command[-6:-1] == ["run", "--cached-only", "--allow-net", "--allow-env", "--allow-read=/workspace"]

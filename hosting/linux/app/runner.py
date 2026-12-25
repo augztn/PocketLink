@@ -7,8 +7,8 @@ class RunnerError(RuntimeError):
 
 class WorkloadRunner:
     """Rootless Podman runner; the socket must belong to a dedicated unprivileged host user."""
-    IMAGES = {"node": "docker.io/library/node:22-alpine", "python": "docker.io/library/python:3.12-alpine", "go": "docker.io/library/golang:1.24-alpine", "php": "docker.io/library/php:8.3-cli-alpine"}
-    RUNTIME_IMAGES = {"node": IMAGES["node"], "python": IMAGES["python"], "go": "docker.io/library/alpine:3.21", "php": IMAGES["php"]}
+    IMAGES = {"node": "docker.io/library/node:22-alpine", "python": "docker.io/library/python:3.12-alpine", "go": "docker.io/library/golang:1.24-alpine", "php": "docker.io/library/php:8.3-cli-alpine", "bun": "docker.io/oven/bun:1.2.5-alpine", "deno": "docker.io/denoland/deno:2.1.4"}
+    RUNTIME_IMAGES = {"node": IMAGES["node"], "python": IMAGES["python"], "go": "docker.io/library/alpine:3.21", "php": IMAGES["php"], "bun": IMAGES["bun"], "deno": IMAGES["deno"]}
 
     def __init__(self, root: Path):
         self.root = Path(root).resolve()
@@ -55,7 +55,7 @@ class WorkloadRunner:
 
     def build(self, app_id: str, runtime: str, kind: str, source: Path) -> None:
         if runtime not in self.IMAGES:
-            raise RunnerError("Unsupported runtime. Choose Node.js, Python, Go or PHP.")
+            raise RunnerError("Unsupported runtime. Choose Node.js, Python, Go, PHP, Bun or Deno.")
         if runtime == "node":
             try:
                 manifest = json.loads((source / "package.json").read_text("utf-8"))
@@ -63,7 +63,32 @@ class WorkloadRunner:
                 raise RunnerError("Node.js source must include a valid package.json.") from error
             if not isinstance(manifest, dict) or not isinstance(manifest.get("scripts"), dict) or not isinstance(manifest["scripts"].get("start"), str):
                 raise RunnerError("package.json must define scripts.start.")
-            command = "npm install --omit=dev --no-audit --no-fund"
+            build_script = manifest["scripts"].get("build")
+            if build_script is not None and not isinstance(build_script, str):
+                raise RunnerError("package.json scripts.build must be a string.")
+            command = "npm install --no-audit --no-fund"
+            if build_script:
+                command += " && npm run build"
+            command += " && npm prune --omit=dev --no-audit --no-fund"
+        elif runtime == "bun":
+            try:
+                manifest = json.loads((source / "package.json").read_text("utf-8"))
+            except (OSError, ValueError) as error:
+                raise RunnerError("Bun source must include a valid package.json.") from error
+            if not isinstance(manifest, dict) or not isinstance(manifest.get("scripts"), dict) or not isinstance(manifest["scripts"].get("start"), str):
+                raise RunnerError("Bun package.json must define scripts.start.")
+            build_script = manifest["scripts"].get("build")
+            if build_script is not None and not isinstance(build_script, str):
+                raise RunnerError("package.json scripts.build must be a string.")
+            command = "bun install --no-save"
+            if build_script:
+                command += " && bun run build"
+            command += " && bun install --production --no-save"
+        elif runtime == "deno":
+            entry = "bot.ts" if kind == "telegram_bot" and (source / "bot.ts").is_file() else "main.ts"
+            if not (source / entry).is_file():
+                raise RunnerError("Deno source must include main.ts (or bot.ts for a bot).")
+            command = "mkdir -p .deno_dir && DENO_DIR=/workspace/.deno_dir deno cache " + entry
         elif runtime == "python":
             entry = "bot.py" if kind == "telegram_bot" and (source / "bot.py").is_file() else "main.py"
             if not (source / entry).is_file():
@@ -90,7 +115,7 @@ class WorkloadRunner:
                     "--memory=1g", "--cpus=2", "--pids-limit=256", "--userns=keep-id", "--user=1000:1000",
                     "--cap-drop=all", "--security-opt=no-new-privileges", "--volume",
                     self._source_on_host(source) + ":/workspace:rw", "--workdir", "/workspace",
-                    self.IMAGES[runtime], "sh", "-lc", command], timeout=900)
+                    "--entrypoint=sh", self.IMAGES[runtime], "-lc", command], timeout=900)
 
     def start(self, app_id: str, runtime: str, kind: str, source: Path, secrets: dict[str, str]) -> dict:
         if runtime not in self.IMAGES:
@@ -106,12 +131,20 @@ class WorkloadRunner:
                 stream.write("PORT=8080\n")
                 if runtime == "python":
                     stream.write("PYTHONPATH=/workspace/.pocketlink-packages\n")
+                if runtime == "deno":
+                    stream.write("DENO_DIR=/workspace/.deno_dir\n")
                 for key, value in secrets.items():
                     if not re.fullmatch(r"[A-Z_][A-Z0-9_]{0,127}", key) or any(ch in value for ch in "\r\n\0"):
                         raise RunnerError("A stored secret cannot be safely represented as an environment variable.")
                     stream.write(key + "=" + value + "\n")
             if runtime == "node":
                 command = ["npm", "start"]
+            elif runtime == "bun":
+                command = ["bun", "run", "start"]
+            elif runtime == "deno":
+                entry = "bot.ts" if kind == "telegram_bot" and (source / "bot.ts").is_file() else "main.ts"
+                command = ["run", "--cached-only", "--allow-net", "--allow-env",
+                           "--allow-read=/workspace", entry]
             elif runtime == "python":
                 command = ["python", "bot.py" if kind == "telegram_bot" and (source / "bot.py").is_file() else "main.py"]
             elif runtime == "go":

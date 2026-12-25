@@ -11,7 +11,7 @@ This document describes the complete target. An item is not considered implement
 
 Provide a self-hosted application deployment manager integrated into PocketLink:
 
-- Node.js, Python, Go, PHP, and static-site applications.
+- Node.js, Python, Go, PHP, Bun, Deno, and static-site applications.
 - Git, ZIP, and local-directory deployment sources.
 - Reproducible build pipelines, build logs, dependency/build caches, and cancellation.
 - Application lifecycle management, release history, health checks, staging, and rollback.
@@ -490,7 +490,7 @@ The standalone Linux agent under `hosting/linux/` now contains a rootless Podman
 
 Implemented in this revision:
 
-- Dynamic ZIP deployment and public GitHub source deployment for Node.js, Python, Go and PHP workloads. Signed GitHub push webhooks now support branch-filtered deployment and delivery deduplication.
+- Dynamic ZIP deployment and public GitHub source deployment for Node.js, Python, Go, PHP, Bun and Deno workloads. Signed GitHub push webhooks now support branch-filtered deployment and delivery deduplication.
 - Dependency installation in short-lived rootless build containers with bounded memory, CPU and PID limits.
 - Workload start, stop, restart, status and bounded log APIs.
 - Runtime secret decryption only at launch; secrets are passed through a mode-0600 environment file and remain write-only through the API.
@@ -502,7 +502,7 @@ Host setup is intentionally explicit. The agent requires a dedicated unprivilege
 
 Current runtime contract: Node.js source must include `package.json` with `scripts.start`; Python websites must include `main.py`; Go source must include `go.mod` and `main.go`; PHP websites must include `index.php` or `public/index.php`. Python bots use `bot.py` or `main.py`; Go bots use `go.mod` and `main.go`; PHP bots use `bot.php` or `main.php`. Web processes must bind `0.0.0.0:$PORT` (8080). Telegram bot code must implement its own Telegram polling or webhook behavior and read its token from an environment variable. The platform supervises the process; it does not generate bot logic.
 
-Known remaining work: Bun/Deno runtimes, private GitHub authentication, a Flutter dashboard transport to this standalone Linux agent, and end-to-end validation on a real Linux host with rootless Podman, public DNS and ACME reachability. This code has not yet been validated against the user's production host. Do not claim production deployment or complete cross-platform hosting until those checks pass.
+Known remaining work: private GitHub authentication and end-to-end validation on a real Linux host with rootless Podman, public DNS and ACME reachability. Flutter now includes a separate secure Linux-agent connection panel for app creation, ZIP deployment, lifecycle controls and logs. This code has not yet been validated against the user's production host. Do not claim production deployment or complete cross-platform hosting until those checks pass.
 
 ## Reference-project adaptation backlog
 

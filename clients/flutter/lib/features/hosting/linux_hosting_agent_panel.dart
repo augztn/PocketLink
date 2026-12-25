@@ -170,6 +170,8 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       if (_capabilities['python_runtime'] == true) 'python',
       if (_capabilities['go_runtime'] == true) 'go',
       if (_capabilities['php_runtime'] == true) 'php',
+      if (_capabilities['bun_runtime'] == true) 'bun',
+      if (_capabilities['deno_runtime'] == true) 'deno',
     ];
     final dynamicRuntimes = runtimes.where((value) => value != 'static').toList(growable: false);
     final result = await showDialog<Map<String, String>>(

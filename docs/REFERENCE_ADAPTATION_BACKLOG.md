@@ -32,12 +32,12 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 | Telegram bot workload metadata/execution | Both concepts, distinct purposes | Linux agent can supervise user-supplied Node/Python bot source; it does not generate bot logic | Add explicit polling/webhook examples and operational health checks |
 | Go runtime | HomeDroid | Implemented in Linux agent; host validation pending | Validate static binary build, startup, shutdown and sample server on host |
 | PHP runtime | HomeDroid | Implemented in Linux agent; PHP CLI server is low-concurrency | Validate entrypoints and decide whether FPM is required for target load |
-| Bun and Deno | HomeDroid | Missing | Evaluate after Go/PHP; publish separate capability flags and compatibility tests |
+| Bun and Deno | HomeDroid | Implemented in Linux agent; host validation pending | Validate pinned images, dependency cache, build/start and bot examples on a real host |
 | GitHub push webhook | HomeDroid | Implemented for configured public repositories; SQLite-backed single-process worker | Host validation, GitHub delivery integration and single-worker deployment requirement |
-| Configurable build pipelines | HomeDroid | Partial: runtime-specific fixed build commands only | Add declarative, allow-listed pipeline steps, bounded execution, cancellation and logs |
+| Configurable build pipelines | HomeDroid | Runtime-specific build sequences with optional Node/Bun build scripts; no user-defined arbitrary steps | Add pipeline manifest, cancellation and persistent build logs |
 | Release history and rollback | HomeDroid-style hosting | Static release history/rollback exists; dynamic deployment history is basic | Unify immutable release metadata and safe rollback semantics |
 | Domain routing and HTTPS | HomeDroid | Caddy integration exists but live DNS/ACME validation is outstanding | Add domain ownership verification, safe reload and certificate failure reporting |
-| Flutter dashboard to Linux agent | PocketLink integration requirement | Incomplete | Add typed transport, explicit agent pairing/authentication and capability-aware UI |
+| Flutter dashboard to Linux agent | PocketLink integration requirement | Integrated: secure endpoint/token pairing, capability-aware app creation, ZIP deployments, lifecycle controls and logs | Host test against a real Linux agent and add webhook configuration UI |
 | SSH/SFTP | HomeDroid | Missing | Implement restricted per-app SFTP only after enforceable identity/filesystem isolation and audit controls |
 | Private GitHub repositories | HomeDroid-style deployment | Missing | Add narrowly scoped credentials with encrypted storage and redacted diagnostics |
 | Production host operations | PocketLink deployment requirement | Not performed | Run host-level Podman, cgroup, DNS, Caddy, TLS, backup and recovery acceptance tests |
@@ -59,7 +59,7 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 
 1. Go support now uses a pinned major/minor builder image, a `go.mod` + `main.go` contract and a static binary; host-level compatibility and image-digest pinning remain to be validated.
 2. PHP support now validates `index.php`/`public/index.php` for websites and `bot.php`/`main.php` for bots. The built-in PHP server is a low-concurrency mode; evaluate FPM before production/high-throughput use.
-3. Evaluate Bun and Deno separately; do not infer support from Node.js compatibility.
+3. Bun and Deno now have separate images, source contracts, capability flags and tests. Validate image availability and runtime behavior on the supported Linux host.
 4. Keep build and runtime images distinct where practical. Pin major/minor versions and allow controlled upgrades.
 5. Add runtime-specific capability fields. A runtime is available only when its image can be pulled and the runner can execute its validated contract.
 

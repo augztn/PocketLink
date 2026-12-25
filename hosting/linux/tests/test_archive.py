@@ -826,3 +826,14 @@ def test_github_webhook_rejects_signed_non_object_payload(client, monkeypatch):
     })
     assert response.status_code == 400
     assert response.json()["detail"] == "GitHub webhook payload must be a JSON object"
+
+
+@pytest.mark.parametrize("runtime", ["bun", "deno"])
+def test_create_accepts_bun_and_deno_runtimes(client, runtime):
+    response = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": runtime.title() + " app", "slug": runtime + "-sample", "kind": "website", "runtime": runtime},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["app"]["runtime"] == runtime

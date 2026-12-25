@@ -127,6 +127,8 @@ def capabilities():
   "python_runtime":runner.available() and runner.supports("python"),
   "go_runtime":runner.available() and runner.supports("go"),
   "php_runtime":runner.available() and runner.supports("php"),
+  "bun_runtime":runner.available() and runner.supports("bun"),
+  "deno_runtime":runner.available() and runner.supports("deno"),
   "telegram_bots":runner.available(),
   "custom_domains":CADDY_ENABLED,
   "automatic_https":CADDY_ENABLED,
@@ -135,7 +137,7 @@ def capabilities():
 @app.post("/api/apps",dependencies=[Depends(auth)])
 def create(body:AppDraft):
  if not SLUG.fullmatch(body.slug) or body.slug in RESERVED: raise HTTPException(400,"Invalid or reserved slug")
- if body.kind not in {"website","telegram_bot"} or body.runtime not in {"static","node","python","go","php"}: raise HTTPException(400,"Unsupported workload type")
+ if body.kind not in {"website","telegram_bot"} or body.runtime not in {"static","node","python","go","php","bun","deno","bun","deno"}: raise HTTPException(400,"Unsupported workload type")
  if body.kind=="telegram_bot" and body.runtime=="static": raise HTTPException(400,"Telegram bots require a dynamic runtime")
  aid=uuid.uuid4().hex
  app_dir=ROOT/"apps"/aid
@@ -428,7 +430,7 @@ def workload_row(aid:str):
 def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
  if not row: raise HTTPException(404,"Application not found")
- if row["runtime"] not in {"node","python","go","php"}: raise HTTPException(400,"Source deployment requires Node.js, Python, Go or PHP.")
+ if row["runtime"] not in {"node","python","go","php"}: raise HTTPException(400,"Source deployment requires Node.js, Python, Go, PHP, Bun or Deno.")
  if not file.filename or not file.filename.lower().endswith(".zip"): raise HTTPException(400,"Upload a ZIP source archive.")
  file.file.seek(0,os.SEEK_END); size=file.file.tell(); file.file.seek(0)
  if size>MAX_UPLOAD_BYTES: raise HTTPException(413,"Source ZIP exceeds the 64 MiB limit.")
