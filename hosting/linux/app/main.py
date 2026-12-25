@@ -63,8 +63,10 @@ def database():
   c.close()
 
 def auth(authorization:str|None=Header(default=None)):
- supplied=(authorization or "").removeprefix("Bearer ")
  if not TOKEN: raise HTTPException(503,"Hosting API token is not configured")
+ scheme,separator,supplied=(authorization or "").partition(" ")
+ if not separator or scheme.lower()!="bearer" or not supplied or any(ch.isspace() for ch in supplied):
+  raise HTTPException(401,"Authorization must use a Bearer token")
  if not hmac.compare_digest(supplied,TOKEN): raise HTTPException(401,"Invalid hosting token")
 class AppDraft(BaseModel):
  name:str=Field(min_length=1,max_length=64)
