@@ -31,3 +31,46 @@ void main() {
     );
   });
 }
+
+  test('createSftpUser rejects invalid usernames and weak passwords before network access', () async {
+    const config = LinuxHostingAgentConfig(
+      endpoint: 'https://hosting.example.com',
+      token: '0123456789abcdef0123456789abcdef',
+    );
+    final api = LinuxHostingAgentApi();
+
+    await expectLater(
+      api.createSftpUser(
+        config,
+        username: '../escape',
+        password: 'a-strong-sftp-password-2026',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+    await expectLater(
+      api.createSftpUser(
+        config,
+        username: 'alice',
+        password: 'short',
+      ),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
+  test('updateSftpUser requires a valid username and at least one change', () async {
+    const config = LinuxHostingAgentConfig(
+      endpoint: 'https://hosting.example.com',
+      token: '0123456789abcdef0123456789abcdef',
+    );
+    final api = LinuxHostingAgentApi();
+
+    await expectLater(
+      api.updateSftpUser(config, username: '../escape', enabled: false),
+      throwsA(isA<FormatException>()),
+    );
+    await expectLater(
+      api.updateSftpUser(config, username: 'alice'),
+      throwsA(isA<FormatException>()),
+    );
+  });
+}
