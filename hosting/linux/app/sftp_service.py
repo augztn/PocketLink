@@ -58,8 +58,18 @@ class SFTPStore:
 
     def _connect(self) -> sqlite3.Connection:
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if self.root.is_symlink():
+            raise RuntimeError("SFTP storage root must not be a symbolic link")
+        os.chmod(self.root, 0o700)
         self.users_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if self.users_root.is_symlink():
+            raise RuntimeError("SFTP users directory must not be a symbolic link")
+        os.chmod(self.users_root, 0o700)
         connection = sqlite3.connect(self.database_path, timeout=10)
+        if self.database_path.is_symlink():
+            connection.close()
+            raise RuntimeError("SFTP database must not be a symbolic link")
+        os.chmod(self.database_path, 0o600)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA busy_timeout=10000")
         connection.execute("PRAGMA journal_mode=WAL")
@@ -371,6 +381,14 @@ class RestrictedSFTPServer(asyncssh.SFTPServer):
         ) or flags & FXF_APPEND_DATA:
             self._require_write()
         return super().open56(path, desired_access, flags, attrs)
+
+    def read(self, file_obj: Any, offset: int, size: int) -> Any:
+        self._user()
+        return super().read(file_obj, offset, size)
+
+    def fstat(self, file_obj: Any) -> Any:
+        self._user()
+        return super().fstat(file_obj)
 
     def write(self, file_obj: Any, offset: int, data: bytes) -> Any:
         self._require_write()
