@@ -461,3 +461,39 @@ def test_application_storage_is_removed_when_database_write_fails(client, monkey
     assert apps_dir.is_dir()
     assert list(apps_dir.iterdir()) == []
     assert client.get("/health").status_code == 200
+
+
+
+def test_deployment_database_failure_preserves_previous_release(client, monkeypatch):
+    created = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": "Docs", "slug": "docs", "kind": "website", "runtime": "static"},
+    )
+    app_id = created.json()["app"]["id"]
+    previous = deploy(client, app_id, "known-good")
+    sites = main.ROOT / "sites" / app_id
+    failed_release = "f" * 32
+    (sites / failed_release).mkdir()
+    (sites / failed_release / "index.html").write_text("uncommitted")
+
+    original_database = main.database
+
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fail_before_commit():
+        with original_database() as connection:
+            yield connection
+            raise RuntimeError("simulated deployment commit failure")
+
+    monkeypatch.setattr(main, "database", fail_before_commit)
+    with pytest.raises(RuntimeError, match="simulated deployment commit failure"):
+        main.record_deployment(app_id, sites, failed_release, 1, 11)
+
+    monkeypatch.setattr(main, "database", original_database)
+    assert (sites / previous / "index.html").read_text() == "known-good"
+    assert not (sites / failed_release).exists()
+    assert client.get("/sites/docs/").text == "known-good"
+    history = client.get(f"/api/apps/{app_id}/deployments", headers=headers())
+    assert [item["id"] for item in history.json()["items"]] == [previous]

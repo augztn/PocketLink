@@ -195,6 +195,31 @@ def extract(upload:UploadFile,dest:Path,strip_github_root:bool=False):
  except zipfile.BadZipFile: raise HTTPException(400,"Invalid ZIP archive")
  finally:
   if stage.exists(): shutil.rmtree(stage,ignore_errors=True)
+
+def record_deployment(aid:str,root:Path,rid:str,count:int,size:int)->None:
+ staged=[]
+ try:
+  with database() as c:
+   c.execute("UPDATE releases SET active=0 WHERE app_id=?",(aid,))
+   c.execute("INSERT INTO releases VALUES(?,?,?,?,?,1)",(rid,aid,int(time.time()),count,size))
+   c.execute("UPDATE apps SET state='active',release=? WHERE id=?",(rid,aid))
+   old=c.execute("SELECT id FROM releases WHERE app_id=? ORDER BY created DESC LIMIT -1 OFFSET 5",(aid,)).fetchall()
+   for release in old:
+    target=root/release["id"]
+    if target.exists():
+     tombstone=root/(".retired-"+release["id"]+"-"+uuid.uuid4().hex)
+     os.replace(target,tombstone)
+     staged.append((target,tombstone))
+    c.execute("DELETE FROM releases WHERE id=?",(release["id"],))
+ except Exception:
+  for target,tombstone in reversed(staged):
+   if tombstone.exists() and not target.exists():
+    os.replace(tombstone,target)
+  shutil.rmtree(root/rid,ignore_errors=True)
+  raise
+ for _,tombstone in staged:
+  shutil.rmtree(tombstone,ignore_errors=True)
+
 @app.post("/api/apps/{aid}/deploy",dependencies=[Depends(auth)])
 def deploy(aid:str,file:UploadFile=File(...)):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
@@ -205,12 +230,7 @@ def deploy(aid:str,file:UploadFile=File(...)):
  if upload_size>MAX_UPLOAD_BYTES: raise HTTPException(413,"ZIP upload exceeds the 64 MiB limit")
  root=ROOT/"sites"/aid; root.mkdir(parents=True,exist_ok=True); rid=uuid.uuid4().hex
  count,size=extract(file,root/rid)
- with database() as c:
-  c.execute("UPDATE releases SET active=0 WHERE app_id=?",(aid,))
-  c.execute("INSERT INTO releases VALUES(?,?,?,?,?,1)",(rid,aid,int(time.time()),count,size))
-  c.execute("UPDATE apps SET state='active',release=? WHERE id=?",(rid,aid))
-  old=c.execute("SELECT id FROM releases WHERE app_id=? ORDER BY created DESC LIMIT -1 OFFSET 5",(aid,)).fetchall()
-  for r in old: shutil.rmtree(root/r["id"],ignore_errors=True); c.execute("DELETE FROM releases WHERE id=?",(r["id"],))
+ record_deployment(aid,root,rid,count,size)
  return {"deployment":{"id":rid,"app_id":aid,"site_path":"/sites/"+row["slug"]+"/","file_count":count,"expanded_bytes":size,"active":True}}
 class GitHubRedirectHandler(urllib.request.HTTPRedirectHandler):
  def redirect_request(self,request,fp,code,message,headers,new_url):
@@ -262,14 +282,7 @@ def deploy_github(aid:str,body:GitHubDeploy):
  upload=UploadFile(filename="github.zip",file=io.BytesIO(payload))
  root=ROOT/"sites"/aid; root.mkdir(parents=True,exist_ok=True); rid=uuid.uuid4().hex
  count,size=extract(upload,root/rid,strip_github_root=True)
- with database() as c:
-  c.execute("UPDATE releases SET active=0 WHERE app_id=?",(aid,))
-  c.execute("INSERT INTO releases VALUES(?,?,?,?,?,1)",(rid,aid,int(time.time()),count,size))
-  c.execute("UPDATE apps SET state='active',release=? WHERE id=?",(rid,aid))
-  old=c.execute("SELECT id FROM releases WHERE app_id=? ORDER BY created DESC LIMIT -1 OFFSET 5",(aid,)).fetchall()
-  for release in old:
-   shutil.rmtree(root/release["id"],ignore_errors=True)
-   c.execute("DELETE FROM releases WHERE id=?",(release["id"],))
+ record_deployment(aid,root,rid,count,size)
  return {"deployment":{"id":rid,"app_id":aid,"site_path":"/sites/"+row["slug"]+"/","file_count":count,"expanded_bytes":size,"active":True}}
 
 @app.get("/api/apps/{aid}/deployments",dependencies=[Depends(auth)])
