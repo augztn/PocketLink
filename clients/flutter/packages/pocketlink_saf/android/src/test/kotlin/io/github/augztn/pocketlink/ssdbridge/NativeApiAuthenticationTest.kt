@@ -55,6 +55,23 @@ class NativeApiAuthenticationTest {
     }
 
     @Test
+    fun acceptsRevocableDeviceBearerTokensWithoutCheckingHostPassword() {
+        var passwordChecked = false
+        val authentication = NativeApiAuthentication(
+            username = { "admin" },
+            verifyPassword = { passwordChecked = true; false },
+            decodeBase64 = { encoded -> Base64.getDecoder().decode(encoded) },
+            verifyDeviceToken = { it == "plk_device.secret" }
+        )
+
+        assertTrue(authentication.isAuthorized(mapOf("authorization" to "Bearer plk_device.secret")))
+        assertTrue(authentication.isDeviceToken(mapOf("authorization" to "Bearer plk_device.secret")))
+        assertFalse(passwordChecked)
+        assertFalse(authentication.isAuthorized(mapOf("authorization" to "Bearer plk_device.revoked")))
+        assertFalse(authentication.isDeviceToken(mapOf("authorization" to "Basic dXNlcjpwYXNz")))
+    }
+
+    @Test
     fun rejectsMissingUnsupportedOrOversizedBearerCredentials() {
         val authentication = authentication("admin") { true }
 
