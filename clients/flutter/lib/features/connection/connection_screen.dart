@@ -114,11 +114,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     }
   }
 
-  /// Opens a saved session without a startup network probe.
-  ///
-  /// ServerApi attaches the saved Basic Auth credentials to every request, so
-  /// the dashboard can render immediately and normal data requests determine
-  /// whether the server is reachable.
+  /// Restores a saved session. A saved device credential is checked once so
+  /// a remotely revoked token can fall back to the locally stored password.
   Future<void> _openSavedSession() async {
     final endpoint = _resolveEndpoint();
     final username = _usernameController.text.trim();
@@ -129,7 +126,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
 
     final profileId = _profileId(endpoint.baseUrl, username);
     final deviceToken = await _storage.read(key: 'server_device_token_$profileId');
-    late final ServerApi api;
+    late ServerApi api;
     try {
       api = ServerApi(
         baseUrl: endpoint.baseUrl,
@@ -143,6 +140,37 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         fields: {'error_type': error.runtimeType.toString()},
       );
       return;
+    }
+
+    if (deviceToken != null && deviceToken.isNotEmpty) {
+      final probeToken = CancelToken();
+      try {
+        await api.authenticate(cancelToken: probeToken).timeout(
+          const Duration(seconds: 5),
+          onTimeout: () {
+            probeToken.cancel('Saved device credential check timed out.');
+            throw TimeoutException('Saved device credential check timed out.');
+          },
+        );
+      } on DioException catch (error) {
+        if (error.response?.statusCode == 401) {
+          api.close();
+          await _storage.delete(key: 'server_device_token_$profileId');
+          api = ServerApi(
+            baseUrl: endpoint.baseUrl,
+            username: username,
+            password: password,
+          );
+          await AppLogger.warning('Saved device credential was revoked; restored password authentication');
+        }
+      } on TimeoutException {
+        await AppLogger.warning('Saved device credential check timed out; opening the session for normal retry');
+      } catch (error) {
+        await AppLogger.warning(
+          'Saved device credential check failed',
+          fields: {'error_type': error.runtimeType.toString()},
+        );
+      }
     }
 
     if (!mounted) {
