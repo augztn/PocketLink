@@ -930,7 +930,7 @@ def test_failed_new_workload_start_restores_previous_active_release(client, monk
             "INSERT INTO workload_deployments(id,app_id,created,runtime,source_path,state,container_name,port,active) VALUES(?,?,?,?,?,'running','old-container',12004,1)",
             (old_id, app_id, 1, "python", str(old_source.relative_to(main.ROOT))),
         )
-    monkeypatch.setattr(main.runner, "build", lambda *args: None)
+    monkeypatch.setattr(main.runner, "build", lambda *args, **kwargs: None)
     calls = []
     def start_workload(*args):
         calls.append(args)
