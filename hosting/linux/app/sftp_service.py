@@ -107,9 +107,7 @@ class RestrictedSFTPServer(asyncssh.SFTPServer):
             ACE4_WRITE_DATA | ACE4_APPEND_DATA | ACE4_WRITE_ATTRIBUTES
         )
         write_disposition = flags & FXF_ACCESS_DISPOSITION
-        if write_access or write_disposition in (
-            FXF_CREATE_NEW, FXF_CREATE_TRUNCATE, FXF_TRUNCATE_EXISTING
-        ) or flags & FXF_APPEND_DATA:
+        if write_access or write_disposition != FXF_OPEN_EXISTING or flags & FXF_APPEND_DATA:
             self._require_write()
         return super().open56(path, desired_access, flags, attrs)
 
