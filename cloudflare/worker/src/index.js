@@ -95,14 +95,26 @@ function jsonError(status, detail) {
 }
 
 export function sanitizeForwardedHeaders(input) {
-  const blocked = new Set(HOP_BY_HOP_HEADERS);
+  const blocked = new Set([
+    ...HOP_BY_HOP_HEADERS,
+    "cf-access-jwt-assertion",
+    "cf-access-authenticated-user-email",
+  ]);
   for (const name of (input.get("connection") || "").split(",")) {
     const token = name.trim().toLowerCase();
     if (token) blocked.add(token);
   }
   const headers = new Headers();
   for (const [name, value] of input.entries()) {
-    if (blocked.has(name.toLowerCase())) continue;
+    const normalizedName = name.toLowerCase();
+    if (blocked.has(normalizedName)) continue;
+    if (normalizedName === "cookie") {
+      const safeCookies = value.split(";")
+        .map((cookie) => cookie.trim())
+        .filter((cookie) => cookie && !/^CF_Authorization=/i.test(cookie));
+      if (safeCookies.length) headers.append(name, safeCookies.join("; "));
+      continue;
+    }
     headers.append(name, value);
   }
   return headers;
