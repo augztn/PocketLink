@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../core/network/server_api.dart';
+import 'linux_hosting_agent_panel.dart';
 
 class ApplicationHostingScreen extends StatefulWidget {
   const ApplicationHostingScreen({required this.api, super.key});
@@ -288,6 +289,8 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
                   : 'Static ZIP website hosting is available. Workspace console: ${_accessCapabilities!.workspaceConsole ? 'restricted file operations only' : 'unavailable'}. Encrypted environment secrets: ${_accessCapabilities!.environmentSecrets ? 'available' : 'unavailable'}. Interactive shell: ${_accessCapabilities!.interactiveShell ? 'available' : 'unavailable'}. SSH/SFTP: ${_accessCapabilities!.ssh && _accessCapabilities!.sftp ? 'available' : 'unavailable'}.${_accessCapabilities!.sshReason == null ? '' : ' ${_accessCapabilities!.sshReason}'} Runtime execution, Git builds and custom domains are not available on this host.',
             ),
           ),
+          const SizedBox(height: 16),
+          const LinuxHostingAgentPanel(),
           const SizedBox(height: 16),
           if (_loading && _apps.isEmpty)
             const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator()))

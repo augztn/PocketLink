@@ -1,0 +1,184 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+class LinuxHostingAgentConfig {
+  const LinuxHostingAgentConfig({required this.endpoint, required this.token});
+  final String endpoint;
+  final String token;
+}
+
+class LinuxHostingAgentApi {
+  LinuxHostingAgentApi({FlutterSecureStorage? storage})
+      : _storage = storage ?? const FlutterSecureStorage();
+
+  static const _endpointKey = 'pocketlink_linux_hosting_endpoint';
+  static const _tokenKey = 'pocketlink_linux_hosting_token';
+  final FlutterSecureStorage _storage;
+
+  static bool isValidEndpoint(String value) {
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null || !uri.hasAuthority || uri.userInfo.isNotEmpty ||
+        uri.query.isNotEmpty || uri.fragment.isNotEmpty ||
+        (uri.path.isNotEmpty && uri.path != '/') ||
+        !{'https', 'http'}.contains(uri.scheme.toLowerCase())) {
+      return false;
+    }
+    if (uri.scheme.toLowerCase() == 'https') return uri.host.isNotEmpty;
+    return const {'localhost', '127.0.0.1', '::1'}.contains(uri.host.toLowerCase());
+  }
+
+  Future<LinuxHostingAgentConfig?> loadConfig() async {
+    final endpoint = await _storage.read(key: _endpointKey);
+    final token = await _storage.read(key: _tokenKey);
+    if (endpoint == null || token == null || !isValidEndpoint(endpoint) || token.length < 32) {
+      return null;
+    }
+    return LinuxHostingAgentConfig(endpoint: endpoint, token: token);
+  }
+
+  Future<void> saveConfig({required String endpoint, required String token}) async {
+    final normalized = endpoint.trim().replaceFirst(RegExp(r'/+$'), '');
+    if (!isValidEndpoint(normalized)) {
+      throw const FormatException('Use an HTTPS agent URL. HTTP is allowed only for localhost.');
+    }
+    if (token.trim().length < 32 || token.trim().contains(RegExp(r'\\s'))) {
+      throw const FormatException('The hosting API bearer token must be at least 32 characters with no spaces.');
+    }
+    await _storage.write(key: _endpointKey, value: normalized);
+    await _storage.write(key: _tokenKey, value: token.trim());
+  }
+
+  Future<void> disconnect() async {
+    await _storage.delete(key: _endpointKey);
+    await _storage.delete(key: _tokenKey);
+  }
+
+  Dio _client(LinuxHostingAgentConfig config) => Dio(BaseOptions(
+        baseUrl: '${config.endpoint}/',
+        connectTimeout: const Duration(seconds: 10),
+        sendTimeout: const Duration(seconds: 90),
+        receiveTimeout: const Duration(seconds: 90),
+        headers: {'Authorization': 'Bearer ${config.token}'},
+        validateStatus: (status) => status != null && status >= 200 && status < 500,
+      ));
+
+  Future<Map<String, dynamic>> capabilities(LinuxHostingAgentConfig config) async {
+    final response = await _client(config).get<Map<String, dynamic>>('api/capabilities');
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not authenticate with the Linux Hosting Agent.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<List<Map<String, dynamic>>> applications(LinuxHostingAgentConfig config) async {
+    final response = await _client(config).get<Map<String, dynamic>>('api/apps');
+    if (response.statusCode != 200) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not list Linux-hosted applications.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createApplication(
+    LinuxHostingAgentConfig config, {
+    required String name,
+    required String slug,
+    required String runtime,
+    required String kind,
+  }) async {
+    final response = await _client(config).post<Map<String, dynamic>>('api/apps', data: {
+      'name': name,
+      'slug': slug,
+      'runtime': runtime,
+      'kind': kind,
+    });
+    if (response.statusCode != 200 || response.data?['app'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not create application.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['app'] as Map);
+  }
+
+  Future<Map<String, dynamic>> deployArchive(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String archivePath,
+    required bool isStatic,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
+    final form = FormData.fromMap({
+      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
+    });
+    final route = isStatic ? 'deploy' : 'deploy/source';
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/$route',
+      data: form,
+      options: Options(contentType: Headers.multipartFormDataContentType),
+    );
+    if (response.statusCode != 200 || response.data?['deployment'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Deployment failed.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['deployment'] as Map);
+  }
+
+  Future<Map<String, dynamic>> lifecycle(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String action,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !const {'start', 'stop', 'restart', 'status'}.contains(action)) {
+      throw const FormatException('Invalid application action.');
+    }
+    final response = action == 'status'
+        ? await _client(config).get<Map<String, dynamic>>('api/apps/$appId/status')
+        : await _client(config).post<Map<String, dynamic>>('api/apps/$appId/$action');
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Application action failed.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<String> logs(LinuxHostingAgentConfig config, String appId) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/logs',
+      queryParameters: {'tail': 200},
+    );
+    if (response.statusCode != 200) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not load workload logs.',
+      );
+    }
+    return response.data?['logs'] as String? ?? '';
+  }
+}
