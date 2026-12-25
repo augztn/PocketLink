@@ -19,6 +19,7 @@ test("forwarded request headers remove hop-by-hop and client-IP spoofing headers
     "X-Forwarded-For": "203.0.113.1",
     "CF-Connecting-IP": "203.0.113.1",
     "X-PocketLink-Tunnel-Key": "do-not-forward",
+    Origin: "https://attacker.example",
   });
   const result = sanitizeForwardedHeaders(source);
   assert.equal(result.get("authorization"), "Basic dXNlcjpwYXNz");
@@ -29,6 +30,7 @@ test("forwarded request headers remove hop-by-hop and client-IP spoofing headers
   assert.equal(result.has("x-forwarded-for"), false);
   assert.equal(result.has("cf-connecting-ip"), false);
   assert.equal(result.has("x-pocketlink-tunnel-key"), false);
+  assert.equal(result.has("origin"), false);
 });
 
 test("forwarded MCP requests retain paired-client and Streamable HTTP headers", () => {
@@ -307,6 +309,57 @@ test("authenticated SAF-volume WebDAV PROPFIND preserves the volume route throug
     const response = await responsePromise;
     assert.equal(response.status, 207);
     assert.equal(response.headers.get("dav"), "1");
+  } finally {
+    if (previousWebSocket === undefined) delete globalThis.WebSocket;
+    else globalThis.WebSocket = previousWebSocket;
+    if (previousPair === undefined) delete globalThis.WebSocketRequestResponsePair;
+    else globalThis.WebSocketRequestResponsePair = previousPair;
+  }
+});
+
+
+test("relay rejects cross-origin and opaque browser origins before forwarding", async () => {
+  const previousWebSocket = globalThis.WebSocket;
+  const previousPair = globalThis.WebSocketRequestResponsePair;
+  globalThis.WebSocket = { OPEN: 1 };
+  globalThis.WebSocketRequestResponsePair = class {};
+  try {
+    const relay = new PocketLinkRelay({
+      getWebSockets: () => [],
+      setWebSocketAutoResponse: () => {},
+    }, {});
+
+    const crossOrigin = await relay.fetch(new Request("https://relay.example/api/files", {
+      method: "POST",
+      headers: {
+        Origin: "https://attacker.example",
+        Authorization: "Basic dXNlcjpwYXNz",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ path: "sensitive" }),
+    }));
+    assert.equal(crossOrigin.status, 403);
+    assert.match((await crossOrigin.json()).detail, /Cross-origin/);
+
+    const opaqueOrigin = await relay.fetch(new Request("https://relay.example/api/files", {
+      method: "POST",
+      headers: {
+        Origin: "null",
+        Authorization: "Basic dXNlcjpwYXNz",
+        "Content-Type": "application/json",
+      },
+      body: "{}",
+    }));
+    assert.equal(opaqueOrigin.status, 403);
+
+    const sameOrigin = await relay.fetch(new Request("https://relay.example/health", {
+      headers: { Origin: "https://relay.example" },
+    }));
+    assert.equal(sameOrigin.status, 503);
+    assert.match((await sameOrigin.json()).detail, /host is offline/);
+
+    const nonBrowserClient = await relay.fetch(new Request("https://relay.example/health"));
+    assert.equal(nonBrowserClient.status, 503);
   } finally {
     if (previousWebSocket === undefined) delete globalThis.WebSocket;
     else globalThis.WebSocket = previousWebSocket;
