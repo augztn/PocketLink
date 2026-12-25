@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File, Request
 from pydantic import BaseModel, Field
 from cryptography.fernet import Fernet, InvalidToken
-from app.runner import WorkloadRunner, RunnerError
+from app.runner import WorkloadRunner, RunnerError, RunnerCancelled
 ROOT=Path(os.getenv("POCKETLINK_HOSTING_DATA","/srv/data")).resolve()
 DB=ROOT/"state"/"hosting.sqlite3"; TOKEN=os.getenv("POCKETLINK_HOSTING_TOKEN","")
 SECRET_KEY=os.getenv("POCKETLINK_HOSTING_SECRET_KEY","")
