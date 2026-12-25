@@ -37,6 +37,8 @@ services:
       POCKETLINK_WORKLOAD_MEMORY: ${POCKETLINK_WORKLOAD_MEMORY:-512m}
       POCKETLINK_WORKLOAD_CPUS: ${POCKETLINK_WORKLOAD_CPUS:-1}
       POCKETLINK_WORKLOAD_PIDS: ${POCKETLINK_WORKLOAD_PIDS:-128}
+      POCKETLINK_SFTP_LISTEN_PORT: "8022"
+      POCKETLINK_SFTP_PUBLIC_HOST: ${POCKETLINK_SFTP_PUBLIC_HOST:-}
     volumes:
       - ${POCKETLINK_HOSTING_HOST_DATA:?Set absolute host data path}:/srv/data
       - ${POCKETLINK_PODMAN_SOCKET:?Set rootless Podman socket}:/run/podman/podman.sock
@@ -57,6 +59,26 @@ services:
       timeout: 5s
       start_period: 10s
       retries: 3
+  sftp-agent:
+    build: .
+    user: "1001:1001"
+    restart: unless-stopped
+    command: ["python", "-m", "app.sftp_server"]
+    environment:
+      POCKETLINK_SFTP_DATA: /srv/sftp
+      POCKETLINK_SFTP_LISTEN_ADDRESS: 0.0.0.0
+      POCKETLINK_SFTP_LISTEN_PORT: "8022"
+    volumes:
+      - ${POCKETLINK_HOSTING_HOST_DATA:?Set absolute host data path}/sftp:/srv/sftp
+    ports:
+      - "${POCKETLINK_SFTP_PUBLISH_ADDRESS:-127.0.0.1}:${POCKETLINK_SFTP_HOST_PORT:-8022}:8022"
+    read_only: true
+    tmpfs: [/tmp:size=32m,noexec,nosuid]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 0.5
 volumes:
   caddy-data:
   caddy-config:
