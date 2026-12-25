@@ -20,6 +20,9 @@ test("forwarded request headers remove hop-by-hop and client-IP spoofing headers
     "X-Forwarded-For": "203.0.113.1",
     "CF-Connecting-IP": "203.0.113.1",
     "X-PocketLink-Tunnel-Key": "do-not-forward",
+    "Cf-Access-Jwt-Assertion": "sensitive-access-assertion",
+    "Cf-Access-Authenticated-User-Email": "user@example.com",
+    Cookie: "pocketlink_session=host-session; CF_Authorization=access-token; theme=dark",
     Origin: "https://attacker.example",
   });
   const result = sanitizeForwardedHeaders(source);
@@ -31,6 +34,9 @@ test("forwarded request headers remove hop-by-hop and client-IP spoofing headers
   assert.equal(result.has("x-forwarded-for"), false);
   assert.equal(result.has("cf-connecting-ip"), false);
   assert.equal(result.has("x-pocketlink-tunnel-key"), false);
+  assert.equal(result.has("cf-access-jwt-assertion"), false);
+  assert.equal(result.has("cf-access-authenticated-user-email"), false);
+  assert.equal(result.get("cookie"), "pocketlink_session=host-session; theme=dark");
   assert.equal(result.has("origin"), false);
 });
 
