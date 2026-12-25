@@ -492,7 +492,7 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
  started_attempt=False
  try:
   count,expanded=extract(file,source,strip_github_root=strip_github_root,require_index=False)
-  build_log=runner.build(aid,row["runtime"],row["kind"],source)
+  build_log=runner.build(aid,row["runtime"],row["kind"],source) or ""
   with database() as c:
    c.execute("UPDATE build_runs SET status='succeeded',log=? WHERE id=?",(build_log[-65536:],build_id))
    stale_builds=c.execute("SELECT id FROM build_runs WHERE app_id=? ORDER BY created DESC LIMIT -1 OFFSET 20",(aid,)).fetchall()
