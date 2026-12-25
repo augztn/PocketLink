@@ -729,6 +729,13 @@ def test_github_webhook_signature_branch_filter_and_delivery_deduplication(clien
     response = client.post(f"/webhooks/github/{app_id}", content=payload, headers=headers_webhook)
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "queued"
+    import time
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        history = client.get(f"/api/apps/{app_id}/webhook", headers=headers()).json()["deliveries"]
+        if history and history[0]["status"] == "completed":
+            break
+        time.sleep(0.05)
     assert client.get("/sites/webhook-site/").text == "webhook release"
     duplicate = client.post(f"/webhooks/github/{app_id}", content=payload, headers=headers_webhook)
     assert duplicate.status_code == 200

@@ -1,9 +1,9 @@
 from __future__ import annotations
-import hmac, io, json, os, re, secrets, shutil, sqlite3, time, uuid, zipfile, urllib.request
+import hmac, io, json, os, re, secrets, shutil, sqlite3, threading, time, uuid, zipfile, urllib.request
 from urllib.parse import quote, urlparse
 from pathlib import Path
 from contextlib import contextmanager
-from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File, Request, BackgroundTasks
+from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File, Request
 from pydantic import BaseModel, Field
 from cryptography.fernet import Fernet, InvalidToken
 from app.runner import WorkloadRunner, RunnerError
@@ -659,7 +659,7 @@ def process_github_delivery(aid: str, delivery_id: str, repository_url: str, bra
 
 
 @app.post("/webhooks/github/{aid}")
-async def github_push_webhook(aid: str, request: Request, background_tasks: BackgroundTasks,
+async def github_push_webhook(aid: str, request: Request,
                               x_hub_signature_256: str | None = Header(default=None),
                               x_github_event: str | None = Header(default=None),
                               x_github_delivery: str | None = Header(default=None)):
@@ -710,6 +710,56 @@ async def github_push_webhook(aid: str, request: Request, background_tasks: Back
    c.execute("INSERT INTO webhook_deliveries(delivery_id,app_id,repository,branch,status,created,updated,error) "
              "VALUES(?,?,?,?,?,?,?,NULL)",
              (x_github_delivery, aid, config["repository"], config["branch"], "queued", now, now))
- background_tasks.add_task(process_github_delivery, aid, x_github_delivery,
-                           config["repository_url"], config["branch"])
+ with database() as c:
+  c.execute("DELETE FROM webhook_deliveries WHERE app_id=? AND status IN ('completed','failed') "
+            "AND delivery_id NOT IN (SELECT delivery_id FROM webhook_deliveries WHERE app_id=? "
+            "AND status IN ('completed','failed') ORDER BY created DESC LIMIT 500)", (aid, aid))
  return {"accepted": True, "duplicate": False, "status": "queued"}
+
+_webhook_stop = threading.Event()
+_webhook_thread: threading.Thread | None = None
+
+
+def _claim_webhook_delivery() -> sqlite3.Row | None:
+ with database() as c:
+  c.execute("BEGIN IMMEDIATE")
+  row = c.execute("SELECT delivery_id,app_id,repository,branch FROM webhook_deliveries "
+                  "WHERE status='queued' ORDER BY created,delivery_id LIMIT 1").fetchone()
+  if not row:
+   return None
+  changed = c.execute("UPDATE webhook_deliveries SET status='processing',updated=?,error=NULL "
+                      "WHERE delivery_id=? AND status='queued'",
+                      (int(time.time()), row["delivery_id"])).rowcount
+  return row if changed == 1 else None
+
+
+def _webhook_worker() -> None:
+ while not _webhook_stop.is_set():
+  try:
+   job = _claim_webhook_delivery()
+   if job is None:
+    _webhook_stop.wait(0.5)
+    continue
+   process_github_delivery(job["app_id"], job["delivery_id"],
+                           "https://github.com/" + job["repository"], job["branch"])
+  except Exception:
+   _webhook_stop.wait(1)
+
+
+@app.on_event("startup")
+def start_webhook_worker() -> None:
+ global _webhook_thread
+ _webhook_stop.clear()
+ with database() as c:
+  c.execute("UPDATE webhook_deliveries SET status='queued',updated=? WHERE status='processing'",
+            (int(time.time()),))
+ if _webhook_thread is None or not _webhook_thread.is_alive():
+  _webhook_thread = threading.Thread(target=_webhook_worker, name="pocketlink-webhook-worker", daemon=True)
+  _webhook_thread.start()
+
+
+@app.on_event("shutdown")
+def stop_webhook_worker() -> None:
+ _webhook_stop.set()
+ if _webhook_thread is not None:
+  _webhook_thread.join(timeout=5)
