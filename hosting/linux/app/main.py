@@ -18,7 +18,7 @@ RESERVED={"api","auth","health","login","mcp","share","static","hosting"}
 app=FastAPI(title="PocketLink Hosting Agent",version="1.1.0")
 runner=WorkloadRunner(ROOT)
 sftp_store=SFTPStore(ROOT/"sftp")
-SFTP_PORT=int(os.getenv("POCKETLINK_SFTP_LISTEN_PORT","8022"))
+SFTP_PORT=int(os.getenv("POCKETLINK_SFTP_HOST_PORT",os.getenv("POCKETLINK_SFTP_LISTEN_PORT","8022")))
 SFTP_PUBLIC_HOST=os.getenv("POCKETLINK_SFTP_PUBLIC_HOST","").strip()
 CADDY_ENABLED=os.getenv("POCKETLINK_CADDY_ENABLED","0")=="1"
 WEBHOOK_DOMAIN=os.getenv("POCKETLINK_GITHUB_WEBHOOK_DOMAIN","").strip().lower().rstrip(".")
