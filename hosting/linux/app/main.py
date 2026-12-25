@@ -13,6 +13,7 @@ DB=ROOT/"state"/"hosting.sqlite3"; TOKEN=os.getenv("POCKETLINK_HOSTING_TOKEN",""
 SECRET_KEY=os.getenv("POCKETLINK_HOSTING_SECRET_KEY","")
 MAX_SECRET_COUNT=128; MAX_SECRET_VALUE_BYTES=16*1024; MAX_SECRET_TOTAL_BYTES=256*1024
 MAX_BYTES=512*1024*1024; MAX_FILES=10000; MAX_UPLOAD_BYTES=64*1024*1024
+MAX_WEBHOOK_PENDING_PER_APP=100; MAX_WEBHOOK_PENDING_GLOBAL=500
 SLUG=re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$")
 RESERVED={"api","auth","health","login","mcp","share","static","hosting"}
 app=FastAPI(title="PocketLink Hosting Agent",version="1.1.0")
@@ -962,10 +963,22 @@ async def github_push_webhook(aid: str, request: Request,
   return {"accepted": False, "reason": "branch_not_deployed"}
  now = int(time.time())
  with database() as c:
+  # Serialize admission so concurrent valid deliveries cannot overrun either
+  # queue bound. Existing duplicates remain idempotent even when the queue is full.
+  c.execute("BEGIN IMMEDIATE")
   existing = c.execute("SELECT status FROM webhook_deliveries WHERE delivery_id=?",
                        (x_github_delivery,)).fetchone()
   if existing and existing["status"] != "failed":
    return {"accepted": True, "duplicate": True, "status": existing["status"]}
+  pending_app = c.execute(
+   "SELECT COUNT(*) FROM webhook_deliveries WHERE app_id=? AND status IN ('queued','processing')",
+   (aid,),
+  ).fetchone()[0]
+  pending_global = c.execute(
+   "SELECT COUNT(*) FROM webhook_deliveries WHERE status IN ('queued','processing')"
+  ).fetchone()[0]
+  if pending_app >= MAX_WEBHOOK_PENDING_PER_APP or pending_global >= MAX_WEBHOOK_PENDING_GLOBAL:
+   raise HTTPException(429, "Webhook delivery queue is full; retry this delivery later.")
   if existing:
    c.execute("UPDATE webhook_deliveries SET status='queued',updated=?,error=NULL WHERE delivery_id=?",
              (now, x_github_delivery))
