@@ -47,7 +47,7 @@ internal class NativeApiServer(
     private val apiAuthentication = NativeApiAuthentication(
         credentials::username,
         credentials::verify,
-        apiDeviceTokens::isValid
+        verifyDeviceToken = apiDeviceTokens::isValid
     )
     private val apiAuthRateLimiter = PeerAuthRateLimiter()
     @Volatile private var webDavListener: NativeWebDavListener? = null
