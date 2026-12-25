@@ -950,3 +950,37 @@ def test_failed_new_workload_start_restores_previous_active_release(client, monk
         app = connection.execute("SELECT state,release FROM apps WHERE id=?", (app_id,)).fetchone()
     assert deployment["active"] == 1 and deployment["state"] == "running"
     assert app["state"] == "running" and app["release"] == old_id
+
+
+def test_failed_source_build_persists_build_log(client, monkeypatch):
+    app_id = _create_python_workload(client, "build-failure")
+    monkeypatch.setattr(main.runner, "build", lambda *args: (_ for _ in ()).throw(main.RunnerError("compiler failed")))
+    response = client.post(
+        f"/api/apps/{app_id}/deploy/source",
+        headers=headers(),
+        files={"file": ("source.zip", archive([("main.py", "print('bad')")]), "application/zip")},
+    )
+    assert response.status_code == 503
+    builds = client.get(f"/api/apps/{app_id}/builds", headers=headers())
+    assert builds.status_code == 200
+    assert builds.json()["items"][0]["status"] == "failed"
+    assert "compiler failed" in builds.json()["items"][0]["log"]
+
+
+def test_successful_source_build_persists_pipeline_output(client, monkeypatch):
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setattr(main, "SECRET_KEY", Fernet.generate_key().decode())
+    app_id = _create_python_workload(client, "build-success")
+    monkeypatch.setattr(main.runner, "build", lambda *args: "pipeline completed")
+    monkeypatch.setattr(main.runner, "start", lambda *args: {"container": "test-container", "port": 12006})
+    response = client.post(
+        f"/api/apps/{app_id}/deploy/source",
+        headers=headers(),
+        files={"file": ("source.zip", archive([("main.py", "print('ok')")]), "application/zip")},
+    )
+    assert response.status_code == 200, response.text
+    builds = client.get(f"/api/apps/{app_id}/builds", headers=headers())
+    assert builds.status_code == 200
+    assert builds.json()["items"][0]["status"] == "succeeded"
+    assert builds.json()["items"][0]["log"] == "pipeline completed"

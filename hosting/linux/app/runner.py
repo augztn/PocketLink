@@ -80,7 +80,7 @@ class WorkloadRunner:
             raise RunnerError("Container operation failed: " + (detail or "Podman returned an error."))
         return result.stdout.strip()
 
-    def build(self, app_id: str, runtime: str, kind: str, source: Path) -> None:
+    def build(self, app_id: str, runtime: str, kind: str, source: Path) -> str:
         if runtime not in self.IMAGES:
             raise RunnerError("Unsupported runtime. Choose Node.js, Python, Go, PHP, Bun or Deno.")
         if runtime == "node":
@@ -172,11 +172,12 @@ class WorkloadRunner:
             command = " && ".join("php -l " + entry for _ in steps)
         name = "pl-build-" + app_id
         self._call(["rm", "-f", name], check=False)
-        self._call(["run", "--rm", "--name", name, "--pull=missing", "--network=slirp4netns",
+        output = self._call(["run", "--rm", "--name", name, "--pull=missing", "--network=slirp4netns",
                     "--memory=1g", "--cpus=2", "--pids-limit=256", "--userns=keep-id", "--user=1000:1000",
                     "--cap-drop=all", "--security-opt=no-new-privileges", "--volume",
                     self._source_on_host(source) + ":/workspace:rw", "--workdir", "/workspace",
                     "--entrypoint=sh", self.IMAGES[runtime], "-lc", command], timeout=900)
+        return output[-65536:]
 
     def start(self, app_id: str, runtime: str, kind: str, source: Path, secrets: dict[str, str]) -> dict:
         if runtime not in self.IMAGES:

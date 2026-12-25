@@ -69,6 +69,7 @@ def database():
   c.execute("CREATE TABLE IF NOT EXISTS app_domains(domain TEXT PRIMARY KEY,app_id TEXT NOT NULL UNIQUE,created INTEGER NOT NULL)")
   c.execute("CREATE TABLE IF NOT EXISTS app_webhooks(app_id TEXT PRIMARY KEY,repository TEXT NOT NULL,repository_url TEXT NOT NULL,branch TEXT NOT NULL,secret_ciphertext TEXT NOT NULL,created INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1)")
   c.execute("CREATE TABLE IF NOT EXISTS webhook_deliveries(delivery_id TEXT PRIMARY KEY,app_id TEXT NOT NULL,repository TEXT NOT NULL,branch TEXT NOT NULL,status TEXT NOT NULL,created INTEGER NOT NULL,updated INTEGER NOT NULL,error TEXT)")
+  c.execute("CREATE TABLE IF NOT EXISTS build_runs(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,created INTEGER NOT NULL,runtime TEXT NOT NULL,status TEXT NOT NULL,log TEXT NOT NULL DEFAULT '')")
   c.commit()
   yield c
   c.commit()
@@ -233,6 +234,7 @@ def delete_app(aid:str):
    c.execute("DELETE FROM app_domains WHERE app_id=?",(aid,))
    c.execute("DELETE FROM app_webhooks WHERE app_id=?",(aid,))
    c.execute("DELETE FROM webhook_deliveries WHERE app_id=?",(aid,))
+   c.execute("DELETE FROM build_runs WHERE app_id=?",(aid,))
    c.execute("DELETE FROM apps WHERE id=?",(aid,))
  except Exception:
   for target,tombstone in reversed(staged):
@@ -477,6 +479,9 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
  file.file.seek(0,os.SEEK_END); size=file.file.tell(); file.file.seek(0)
  if size>MAX_UPLOAD_BYTES: raise HTTPException(413,"Source ZIP exceeds the 64 MiB limit.")
  rid=uuid.uuid4().hex; source=ROOT/"workloads"/aid/rid
+ build_id=uuid.uuid4().hex; build_completed=False
+ with database() as c:
+  c.execute("INSERT INTO build_runs(id,app_id,created,runtime,status,log) VALUES(?,?,?,?, 'building','')",(build_id,aid,int(time.time()),row["runtime"]))
  with database() as c:
   previous=c.execute("SELECT * FROM workload_deployments WHERE app_id=? AND active=1 ORDER BY created DESC LIMIT 1",(aid,)).fetchone()
  previous_source=None
@@ -487,11 +492,18 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
  started_attempt=False
  try:
   count,expanded=extract(file,source,strip_github_root=strip_github_root,require_index=False)
-  runner.build(aid,row["runtime"],row["kind"],source)
+  build_log=runner.build(aid,row["runtime"],row["kind"],source)
+  with database() as c:
+   c.execute("UPDATE build_runs SET status='succeeded',log=? WHERE id=?",(build_log[-65536:],build_id))
+   stale_builds=c.execute("SELECT id FROM build_runs WHERE app_id=? ORDER BY created DESC LIMIT -1 OFFSET 20",(aid,)).fetchall()
+   for stale_build in stale_builds: c.execute("DELETE FROM build_runs WHERE id=?",(stale_build["id"],))
+  build_completed=True
   environment=app_secrets(aid)
   started_attempt=True
   result=runner.start(aid,row["runtime"],row["kind"],source,environment)
  except RunnerError as error:
+  if not build_completed:
+   with database() as c: c.execute("UPDATE build_runs SET status='failed',log=? WHERE id=?",(str(error)[-65536:],build_id))
   recovery_error=None
   if started_attempt and previous:
    if previous_source is not None:
@@ -510,7 +522,9 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
   if recovery_error:
    detail += "; previous release recovery also failed: " + str(recovery_error)
   raise HTTPException(503,detail) from error
- except HTTPException:
+ except HTTPException as error:
+  if not build_completed:
+   with database() as c: c.execute("UPDATE build_runs SET status='failed',log=? WHERE id=?",(str(error)[-65536:],build_id))
   shutil.rmtree(source,ignore_errors=True)
   raise
  now=int(time.time())
@@ -649,6 +663,13 @@ def delete_domain(aid:str):
   c.execute("DELETE FROM app_domains WHERE app_id=?",(aid,))
  if CADDY_ENABLED: rebuild_caddyfile()
  return {"deleted":True}
+
+@app.get("/api/apps/{aid}/builds",dependencies=[Depends(auth)])
+def build_history(aid:str):
+ with database() as c:
+  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone(): raise HTTPException(404,"Application not found")
+  items=[dict(r) for r in c.execute("SELECT id,created,runtime,status,log FROM build_runs WHERE app_id=? ORDER BY created DESC LIMIT 20",(aid,))]
+  return {"items":items}
 
 @app.get("/api/apps/{aid}/logs",dependencies=[Depends(auth)])
 def logs(aid:str,tail:int=200):

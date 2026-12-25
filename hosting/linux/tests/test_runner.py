@@ -223,3 +223,13 @@ def test_http_health_check_retries_server_errors_until_timeout(tmp_path, monkeyp
     monkeypatch.setattr(runner_module.urllib.request, "urlopen", unavailable)
     with pytest.raises(RunnerError, match="HTTP 503"):
         runner._wait_for_http(12345, timeout=0.01)
+
+
+def test_build_returns_bounded_pipeline_output(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "package.json").write_text('{"name":"sample","scripts":{"start":"node server.js"}}')
+    runner = WorkloadRunner(tmp_path)
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: "pipeline output")
+    monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
+    assert runner.build("a" * 32, "node", "website", source) == "pipeline output"
