@@ -85,7 +85,12 @@ def test_sftp_api_rejects_weak_passwords_and_invalid_usernames(client):
 
 
 def test_sftp_user_update_requires_a_change_and_unknown_users_return_404(client):
-    empty = client.patch("/api/sftp/users/missing", headers=AUTH, json={})
+    client.post(
+        "/api/sftp/users",
+        headers=AUTH,
+        json={"username": "alice", "password": PASSWORD},
+    )
+    empty = client.patch("/api/sftp/users/alice", headers=AUTH, json={})
     assert empty.status_code == 400
     missing = client.patch(
         "/api/sftp/users/missing",
