@@ -686,3 +686,14 @@ def test_dynamic_app_delete_fails_closed_when_runner_is_unavailable(client, monk
     assert response.status_code == 503
     assert client.get("/api/apps", headers=headers()).json()["items"][0]["id"] == app_id
     assert (main.ROOT / "apps" / app_id).is_dir()
+
+
+@pytest.mark.parametrize("runtime", ["go", "php"])
+def test_create_accepts_linux_runtime_drafts(client, runtime):
+    response = client.post(
+        "/api/apps",
+        headers=headers(),
+        json={"name": runtime.title() + " app", "slug": runtime + "-sample", "kind": "website", "runtime": runtime},
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["app"]["runtime"] == runtime
