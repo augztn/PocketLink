@@ -19,7 +19,11 @@ class WorkloadRunner:
         self.pids = int(os.getenv("POCKETLINK_WORKLOAD_PIDS", "128"))
 
     def available(self) -> bool:
-        return bool(shutil.which("podman") and Path(self.socket).exists() and self.host_root)
+        try:
+            socket_ready = Path(self.socket).exists()
+        except OSError:
+            socket_ready = False
+        return bool(shutil.which("podman") and socket_ready and self.host_root)
 
     def _source_on_host(self, source: Path) -> str:
         if not self.host_root:

@@ -122,7 +122,7 @@ def capabilities():
   "telegram_bots":runner.available(),
   "custom_domains":CADDY_ENABLED,
   "automatic_https":CADDY_ENABLED,
-  "dynamic_runtime_reason":"A separately isolated rootless workload runner is not installed."
+  "dynamic_runtime_reason":None if runner.available() else "Configure the dedicated-user rootless Podman socket and shared data path."
  }
 @app.post("/api/apps",dependencies=[Depends(auth)])
 def create(body:AppDraft):
@@ -225,6 +225,7 @@ def delete_app(aid:str):
   raise
  for _,tombstone in staged:
   shutil.rmtree(tombstone,ignore_errors=True)
+ if CADDY_ENABLED: rebuild_caddyfile()
  return {"deleted":True,"app_id":aid}
 def extract(upload:UploadFile,dest:Path,strip_github_root:bool=False,require_index:bool=True):
  stage=dest.parent/(".stage-"+uuid.uuid4().hex); stage.mkdir(parents=True); count=total=0; seen=set(); files_seen=set(); dirs_seen=set(); github_root=None
