@@ -737,6 +737,7 @@ def test_github_webhook_signature_branch_filter_and_delivery_deduplication(clien
 
 
 def test_github_webhook_rejects_bad_signature_and_unexpected_repository(client, monkeypatch):
+    import hmac
     monkeypatch.setattr(main, "SECRET_KEY", __import__("cryptography.fernet").fernet.Fernet.generate_key().decode())
     created = client.post("/api/apps", headers=headers(), json={
         "name": "Webhook site", "slug": "webhook-secure", "kind": "website", "runtime": "static",
@@ -764,7 +765,13 @@ def test_github_webhook_rejects_bad_signature_and_unexpected_repository(client, 
     assert rejected.status_code == 403
 
 
-def test_github_webhook_ignores_unconfigured_branch_and_rejects_invalid_repo_url(client):
+def test_github_webhook_ignores_other_branches_and_rejects_invalid_repo_url(client, monkeypatch):
+    import hashlib
+    import hmac
+    import json
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setattr(main, "SECRET_KEY", Fernet.generate_key().decode())
     created = client.post("/api/apps", headers=headers(), json={
         "name": "Webhook site", "slug": "webhook-branch", "kind": "website", "runtime": "static",
     })
@@ -773,5 +780,17 @@ def test_github_webhook_ignores_unconfigured_branch_and_rejects_invalid_repo_url
         "repository_url": "http://github.com/example/site", "branch": "main",
     })
     assert invalid.status_code == 400
-    monkeypatch_secret = main.SECRET_KEY
-    assert isinstance(monkeypatch_secret, str)
+    configured = client.post(f"/api/apps/{app_id}/webhook", headers=headers(), json={
+        "repository_url": "https://github.com/example/site", "branch": "main",
+    })
+    secret = configured.json()["secret"].encode()
+    payload = json.dumps({
+        "ref": "refs/heads/develop", "repository": {"full_name": "example/site"},
+    }).encode()
+    signature = "sha256=" + hmac.new(secret, payload, hashlib.sha256).hexdigest()
+    response = client.post(f"/webhooks/github/{app_id}", content=payload, headers={
+        "X-GitHub-Event": "push", "X-GitHub-Delivery": "22345678-1234-1234-1234-123456789abc",
+        "X-Hub-Signature-256": signature,
+    })
+    assert response.status_code == 200
+    assert response.json() == {"accepted": False, "reason": "branch_not_deployed"}
