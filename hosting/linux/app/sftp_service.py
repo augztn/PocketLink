@@ -262,8 +262,6 @@ async def run_sftp_service(
                     last_error = str(error)
             elif not enabled and listener is not None:
                 listener.close()
-                await listener.wait_closed()
-                listener = None
                 active = list(connections)
                 for connection in active:
                     connection.close()
@@ -272,14 +270,23 @@ async def run_sftp_service(
                         *(connection.wait_closed() for connection in active),
                         return_exceptions=True,
                     )
+                await listener.wait_closed()
+                listener = None
             store.update_runtime(listener is not None, last_error, fingerprint)
             await asyncio.sleep(poll_interval)
     finally:
         if listener is not None:
             listener.close()
-            await listener.wait_closed()
-        for connection in list(connections):
+        active = list(connections)
+        for connection in active:
             connection.close()
+        if active:
+            await asyncio.gather(
+                *(connection.wait_closed() for connection in active),
+                return_exceptions=True,
+            )
+        if listener is not None:
+            await listener.wait_closed()
         store.update_runtime(False, "SFTP service process stopped", fingerprint)
 
 
