@@ -967,6 +967,32 @@ def test_failed_source_build_persists_build_log(client, monkeypatch):
     assert "compiler failed" in builds.json()["items"][0]["log"]
 
 
+def test_build_cancellation_endpoint_signals_only_active_build(client):
+    import threading
+
+    app_id = _create_python_workload(client, "build-cancel")
+    build_id = "d" * 32
+    with main.database() as connection:
+        connection.execute(
+            "INSERT INTO build_runs(id,app_id,created,runtime,status,log) VALUES(?,?,?,?,?,?)",
+            (build_id, app_id, 1, "python", "building", ""),
+        )
+    event = threading.Event()
+    with main._build_cancel_lock:
+        main._build_cancel_events[build_id] = event
+    try:
+        response = client.post(
+            f"/api/apps/{app_id}/builds/{build_id}/cancel",
+            headers=headers(),
+        )
+        assert response.status_code == 200, response.text
+        assert response.json() == {"build_id": build_id, "cancel_requested": True}
+        assert event.is_set()
+    finally:
+        with main._build_cancel_lock:
+            main._build_cancel_events.pop(build_id, None)
+
+
 def test_successful_source_build_persists_pipeline_output(client, monkeypatch):
     from cryptography.fernet import Fernet
 
