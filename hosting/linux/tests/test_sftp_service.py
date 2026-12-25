@@ -32,7 +32,7 @@ def test_sftp_listener_enforces_read_only_chroot_and_no_shell(tmp_path):
         connections = set()
         sock, port = _listener_socket()
         listener = await asyncssh.create_server(
-            lambda: SFTPAuthServer(store, connections),
+            lambda: SFTPAuthServer(store, connections, {}),
             server_host_keys=[asyncssh.generate_private_key("ssh-ed25519")],
             sftp_factory=lambda channel: RestrictedSFTPServer(channel, store),
             sftp_version=3,
@@ -72,7 +72,7 @@ def test_sftp_write_revocation_applies_to_an_existing_session(tmp_path):
         connections = set()
         sock, port = _listener_socket()
         listener = await asyncssh.create_server(
-            lambda: SFTPAuthServer(store, connections),
+            lambda: SFTPAuthServer(store, connections, {}),
             server_host_keys=[asyncssh.generate_private_key("ssh-ed25519")],
             sftp_factory=lambda channel: RestrictedSFTPServer(channel, store),
             sftp_version=3,
@@ -109,10 +109,11 @@ def test_sftp_host_key_persists_and_fingerprint_is_stable(tmp_path):
     async def exercise():
         store = SFTPStore(tmp_path / "sftp")
         connections = set()
+        auth_failures = {}
         sock, port = _listener_socket()
         sock.close()
         listener, fingerprint = await start_listener(
-            store, connections, "127.0.0.1", port
+            store, connections, auth_failures, "127.0.0.1", port
         )
         key_path = store.root / "ssh_host_ed25519_key"
         key_bytes = key_path.read_bytes()
@@ -126,7 +127,7 @@ def test_sftp_host_key_persists_and_fingerprint_is_stable(tmp_path):
         sock, second_port = _listener_socket()
         sock.close()
         second_listener, second_fingerprint = await start_listener(
-            store, connections, "127.0.0.1", second_port
+            store, connections, auth_failures, "127.0.0.1", second_port
         )
         try:
             assert second_fingerprint == fingerprint
@@ -175,4 +176,18 @@ def test_sidecar_enable_disable_lifecycle(tmp_path):
                 await task
 
     asyncio.run(exercise())
+
+def test_password_authentication_is_rate_limited_per_peer(tmp_path):
+    store = SFTPStore(tmp_path / "sftp")
+    store.create_user("alice", PASSWORD)
+    server = SFTPAuthServer(store, set(), {})
+    server.connection = type(
+        "Connection",
+        (),
+        {"get_extra_info": lambda self, name: ("192.0.2.10", 2200)},
+    )()
+
+    for _ in range(5):
+        assert not server.validate_password("alice", "wrong-password")
+    assert not server.validate_password("alice", PASSWORD)
 
