@@ -695,6 +695,8 @@ def cancel_build(aid:str,build_id:str):
   if event is None:
    raise HTTPException(409,"Build is no longer cancellable; refresh build history")
   event.set()
+  with database() as c:
+   c.execute("UPDATE build_runs SET status='cancelling' WHERE id=? AND app_id=? AND status='building'",(build_id,aid))
  return {"build_id":build_id,"cancel_requested":True}
 
 @app.get("/api/apps/{aid}/builds",dependencies=[Depends(auth)])
