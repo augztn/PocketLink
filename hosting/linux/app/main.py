@@ -907,6 +907,36 @@ def _webhook_worker() -> None:
    _webhook_stop.wait(1)
 
 
+def recover_interrupted_builds() -> None:
+ """Mark builds left active by a previous agent process as interrupted."""
+ with database() as c:
+  interrupted=c.execute(
+   "SELECT id FROM build_runs WHERE status IN ('building','cancelling')"
+  ).fetchall()
+ for row in interrupted:
+  build_id=row["id"]
+  cleanup="not attempted"
+  if re.fullmatch(r"[a-f0-9]{32}",build_id) and runner.available():
+   try:
+    runner._call(["rm","-f","pl-build-"+build_id],timeout=30,check=False)
+    cleanup="attempted"
+   except RunnerError:
+    cleanup="failed"
+  elif not runner.available():
+   cleanup="not attempted because rootless Podman is unavailable"
+  message="Hosting agent restarted before this build completed; build marked failed. Orphan container cleanup: "+cleanup+"."
+  with database() as c:
+   c.execute(
+    "UPDATE build_runs SET status='failed',log=? WHERE id=? AND status IN ('building','cancelling')",
+    (message[-65536:],build_id)
+   )
+
+
+@app.on_event("startup")
+def recover_build_worker_state() -> None:
+ recover_interrupted_builds()
+
+
 @app.on_event("startup")
 def start_webhook_worker() -> None:
  global _webhook_thread
