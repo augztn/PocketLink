@@ -30,7 +30,6 @@ void main() {
       throwsA(isA<FormatException>()),
     );
   });
-}
 
   test('createSftpUser rejects invalid usernames and weak passwords before network access', () async {
     const config = LinuxHostingAgentConfig(
