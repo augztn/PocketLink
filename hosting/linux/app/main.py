@@ -18,6 +18,8 @@ app=FastAPI(title="PocketLink Hosting Agent",version="1.1.0")
 runner=WorkloadRunner(ROOT)
 CADDY_ENABLED=os.getenv("POCKETLINK_CADDY_ENABLED","0")=="1"
 WEBHOOK_DOMAIN=os.getenv("POCKETLINK_GITHUB_WEBHOOK_DOMAIN","").strip().lower().rstrip(".")
+_build_cancel_lock=threading.Lock()
+_build_cancel_events:dict[str,threading.Event]={}
 
 class DeploymentBodyLimit:
  def __init__(self,app,limit:int):
@@ -490,9 +492,12 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
   if ROOT in candidate.parents and candidate.is_dir():
    previous_source=candidate
  started_attempt=False
+ build_cancel_event=threading.Event()
+ with _build_cancel_lock:
+  _build_cancel_events[build_id]=build_cancel_event
  try:
   count,expanded=extract(file,source,strip_github_root=strip_github_root,require_index=False)
-  build_log=runner.build(aid,row["runtime"],row["kind"],source) or ""
+  build_log=runner.build(aid,row["runtime"],row["kind"],source,cancel_event=build_cancel_event) or ""
   with database() as c:
    c.execute("UPDATE build_runs SET status='succeeded',log=? WHERE id=?",(build_log[-65536:],build_id))
    stale_builds=c.execute("SELECT id FROM build_runs WHERE app_id=? ORDER BY created DESC LIMIT -1 OFFSET 20",(aid,)).fetchall()
@@ -501,6 +506,10 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
   environment=app_secrets(aid)
   started_attempt=True
   result=runner.start(aid,row["runtime"],row["kind"],source,environment)
+ except RunnerCancelled as error:
+  with database() as c: c.execute("UPDATE build_runs SET status='cancelled',log=? WHERE id=?",(str(error)[-65536:],build_id))
+  shutil.rmtree(source,ignore_errors=True)
+  raise HTTPException(409,"Build was cancelled.") from error
  except RunnerError as error:
   if not build_completed:
    with database() as c: c.execute("UPDATE build_runs SET status='failed',log=? WHERE id=?",(str(error)[-65536:],build_id))
@@ -523,10 +532,13 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
    detail += "; previous release recovery also failed: " + str(recovery_error)
   raise HTTPException(503,detail) from error
  except HTTPException as error:
-  if not build_completed:
+  if not build_completed and error.status_code!=409:
    with database() as c: c.execute("UPDATE build_runs SET status='failed',log=? WHERE id=?",(str(error)[-65536:],build_id))
   shutil.rmtree(source,ignore_errors=True)
   raise
+ finally:
+  with _build_cancel_lock:
+   _build_cancel_events.pop(build_id,None)
  now=int(time.time())
  with database() as c:
   c.execute("UPDATE workload_deployments SET active=0 WHERE app_id=?",(aid,))
@@ -663,6 +675,23 @@ def delete_domain(aid:str):
   c.execute("DELETE FROM app_domains WHERE app_id=?",(aid,))
  if CADDY_ENABLED: rebuild_caddyfile()
  return {"deleted":True}
+
+@app.post("/api/apps/{aid}/builds/{build_id}/cancel",dependencies=[Depends(auth)])
+def cancel_build(aid:str,build_id:str):
+ if not re.fullmatch(r"[a-f0-9]{32}",build_id):
+  raise HTTPException(400,"Invalid build identifier")
+ with database() as c:
+  row=c.execute("SELECT status FROM build_runs WHERE id=? AND app_id=?",(build_id,aid)).fetchone()
+ if not row:
+  raise HTTPException(404,"Build not found")
+ if row["status"]!="building":
+  raise HTTPException(409,"Only a running build can be cancelled")
+ with _build_cancel_lock:
+  event=_build_cancel_events.get(build_id)
+  if event is None:
+   raise HTTPException(409,"Build is no longer cancellable; refresh build history")
+  event.set()
+ return {"build_id":build_id,"cancel_requested":True}
 
 @app.get("/api/apps/{aid}/builds",dependencies=[Depends(auth)])
 def build_history(aid:str):
