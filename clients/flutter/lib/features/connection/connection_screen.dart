@@ -16,6 +16,7 @@ import '../media/discover/discover_screen.dart';
 import '../home/home_screen.dart';
 import '../storage/local_storage_setup_screen.dart';
 import '../settings/settings_screen.dart';
+import 'device_credentials_screen.dart';
 
 class ConnectionScreen extends StatefulWidget {
   const ConnectionScreen({super.key, this.autoConnect = true});
@@ -248,6 +249,43 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     if (octets[0] == 100 && octets[1] >= 64 && octets[1] <= 127) return 'Tailscale';
     if ((octets[0] == 192 && octets[1] == 168) || octets[0] == 10) return 'LAN';
     return 'LAN';
+  }
+
+  Future<void> _manageDeviceCredentials(Map<String, String> profile) async {
+    final id = profile['id']!;
+    final password = await _storage.read(key: 'server_password_$id');
+    if (password == null || password.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Reconnect with the server password before managing device access.')),
+        );
+      }
+      return;
+    }
+    late final ServerApi api;
+    try {
+      api = ServerApi(
+        baseUrl: profile['address']!,
+        username: profile['username'] ?? 'admin',
+        password: password,
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the server connection.')),
+        );
+      }
+      return;
+    }
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => DeviceCredentialsScreen(api: api),
+        ),
+      );
+    } finally {
+      api.close();
+    }
   }
 
   Future<void> _editProfile(Map<String, String> profile) async {
@@ -849,10 +887,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                         PopupMenuButton<String>(
                           onSelected: (value) {
                             if (value == 'edit') _editProfile(profile);
+                            if (value == 'devices') unawaited(_manageDeviceCredentials(profile));
                             if (value == 'delete') _removeProfile(profile);
                           },
                           itemBuilder: (_) => const [
                             PopupMenuItem(value: 'edit', child: Text('Edit')),
+                            PopupMenuItem(value: 'devices', child: Text('Device access')),
                             PopupMenuItem(value: 'delete', child: Text('Delete')),
                           ],
                         ),
