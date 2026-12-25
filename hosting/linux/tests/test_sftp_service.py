@@ -45,7 +45,7 @@ def test_sftp_listener_enforces_read_only_chroot_and_no_shell(tmp_path):
                 with pytest.raises(asyncssh.ChannelOpenError):
                     await connection.run("id")
                 async with connection.start_sftp_client() as sftp:
-                    assert await sftp.listdir("/") == []
+                    assert all(name in {".", ".."} for name in await sftp.listdir("/"))
                     with pytest.raises(asyncssh.SFTPError):
                         await sftp.put(__file__, "/blocked.txt")
                     with pytest.raises(asyncssh.SFTPError):
