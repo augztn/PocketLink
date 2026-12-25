@@ -345,7 +345,16 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     required String profileId,
   }) async {
     final storageKey = 'server_device_token_$profileId';
-    var token = await _storage.read(key: storageKey);
+    String? token;
+    try {
+      token = await _storage.read(key: storageKey);
+    } catch (error) {
+      await AppLogger.warning(
+        'Could not read the saved device credential; retaining password authentication',
+        fields: {'error_type': error.runtimeType.toString()},
+      );
+      return passwordApi;
+    }
     var issuedHere = false;
 
     if (token == null || token.isEmpty) {
@@ -361,6 +370,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         await _storage.write(key: storageKey, value: token)
             .timeout(const Duration(seconds: 5));
       } catch (error) {
+        if (issuedHere && token != null) {
+          try {
+            await _storage.delete(key: storageKey);
+            await passwordApi.revokeDeviceCredential(token.substring(4).split('.').first);
+          } catch (_) {}
+        }
         await AppLogger.warning(
           'Could not provision a device API credential; retaining password authentication',
           fields: {'error_type': error.runtimeType.toString()},
