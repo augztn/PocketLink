@@ -117,8 +117,13 @@ class OfflineFileCache {
     final root = await _root();
     final target = File('${root.path}/index.json');
     final temp = File('${root.path}/index.json.tmp');
-    await temp.writeAsString(jsonEncode(_entries.values.map((e) => e.toJson()).toList()));
-    if (await target.exists()) await target.delete();
+    // Write and flush the complete snapshot before replacing the live index.
+    // On Android/Linux, same-directory rename is atomic: a process death cannot
+    // leave the cache without its previous index between delete and rename.
+    await temp.writeAsString(
+      jsonEncode(_entries.values.map((e) => e.toJson()).toList()),
+      flush: true,
+    );
     await temp.rename(target.path);
   }
 
