@@ -29,6 +29,31 @@ class WorkloadRunner:
     def supports(self, runtime: str) -> bool:
         return runtime in self.IMAGES
 
+    def _pipeline_steps(self, source: Path, runtime: str, defaults: list[str],
+                        allowed: list[str], required: list[str]) -> list[str]:
+        config = source / ".pocketlink" / "pipeline.json"
+        if not config.exists():
+            return defaults
+        if not config.is_file() or config.stat().st_size > 16 * 1024:
+            raise RunnerError("Pipeline configuration must be a regular file no larger than 16 KiB.")
+        try:
+            data = json.loads(config.read_text("utf-8"))
+        except (OSError, UnicodeDecodeError, ValueError) as error:
+            raise RunnerError("Pipeline configuration is not valid UTF-8 JSON.") from error
+        if not isinstance(data, dict) or set(data) != {"version", "steps"} or data.get("version") != 1:
+            raise RunnerError("Pipeline configuration must contain only version: 1 and steps.")
+        steps = data.get("steps")
+        if not isinstance(steps, list) or not steps or len(steps) > 8 or any(not isinstance(step, str) for step in steps):
+            raise RunnerError("Pipeline steps must be a non-empty array of at most 8 named operations.")
+        if len(set(steps)) != len(steps) or any(step not in allowed for step in steps):
+            raise RunnerError("Pipeline contains an unknown or duplicate operation for runtime " + runtime + ".")
+        positions = [allowed.index(step) for step in steps]
+        if positions != sorted(positions):
+            raise RunnerError("Pipeline operations are not in the required safe order.")
+        if any(step not in steps for step in required):
+            raise RunnerError("Pipeline omits a required operation for runtime " + runtime + ".")
+        return steps
+
     def _source_on_host(self, source: Path) -> str:
         if not self.host_root:
             raise RunnerError("Set POCKETLINK_HOSTING_HOST_DATA to the host path mounted at /srv/data.")
@@ -63,13 +88,22 @@ class WorkloadRunner:
                 raise RunnerError("Node.js source must include a valid package.json.") from error
             if not isinstance(manifest, dict) or not isinstance(manifest.get("scripts"), dict) or not isinstance(manifest["scripts"].get("start"), str):
                 raise RunnerError("package.json must define scripts.start.")
-            build_script = manifest["scripts"].get("build")
-            if build_script is not None and not isinstance(build_script, str):
-                raise RunnerError("package.json scripts.build must be a string.")
-            command = "npm install --no-audit --no-fund"
-            if build_script:
-                command += " && npm run build"
-            command += " && npm prune --omit=dev --no-audit --no-fund"
+            scripts = manifest["scripts"]
+            for script_name in ("build", "test"):
+                if scripts.get(script_name) is not None and not isinstance(scripts[script_name], str):
+                    raise RunnerError("package.json scripts." + script_name + " must be a string.")
+            defaults = ["install_dependencies"] + (["build"] if scripts.get("build") else []) + ["prune_dev_dependencies"]
+            steps = self._pipeline_steps(source, runtime, defaults,
+                                         ["install_dependencies", "test", "build", "prune_dev_dependencies"],
+                                         ["install_dependencies", "prune_dev_dependencies"])
+            if "build" in steps and not scripts.get("build"):
+                raise RunnerError("Pipeline requests build but package.json has no scripts.build.")
+            if "test" in steps and not scripts.get("test"):
+                raise RunnerError("Pipeline requests test but package.json has no scripts.test.")
+            commands = {"install_dependencies": "npm install --no-audit --no-fund",
+                        "test": "CI=1 npm test", "build": "npm run build",
+                        "prune_dev_dependencies": "npm prune --omit=dev --no-audit --no-fund"}
+            command = " && ".join(commands[step] for step in steps)
         elif runtime == "bun":
             try:
                 manifest = json.loads((source / "package.json").read_text("utf-8"))
@@ -77,28 +111,52 @@ class WorkloadRunner:
                 raise RunnerError("Bun source must include a valid package.json.") from error
             if not isinstance(manifest, dict) or not isinstance(manifest.get("scripts"), dict) or not isinstance(manifest["scripts"].get("start"), str):
                 raise RunnerError("Bun package.json must define scripts.start.")
-            build_script = manifest["scripts"].get("build")
-            if build_script is not None and not isinstance(build_script, str):
-                raise RunnerError("package.json scripts.build must be a string.")
-            command = "bun install --no-save"
-            if build_script:
-                command += " && bun run build"
-            command += " && bun install --production --no-save"
+            scripts = manifest["scripts"]
+            for script_name in ("build", "test"):
+                if scripts.get(script_name) is not None and not isinstance(scripts[script_name], str):
+                    raise RunnerError("package.json scripts." + script_name + " must be a string.")
+            defaults = ["install_dependencies"] + (["build"] if scripts.get("build") else []) + ["prune_dev_dependencies"]
+            steps = self._pipeline_steps(source, runtime, defaults,
+                                         ["install_dependencies", "test", "build", "prune_dev_dependencies"],
+                                         ["install_dependencies", "prune_dev_dependencies"])
+            if "build" in steps and not scripts.get("build"):
+                raise RunnerError("Pipeline requests build but package.json has no scripts.build.")
+            if "test" in steps and not scripts.get("test"):
+                raise RunnerError("Pipeline requests test but package.json has no scripts.test.")
+            commands = {"install_dependencies": "bun install --no-save",
+                        "test": "bun run test", "build": "bun run build",
+                        "prune_dev_dependencies": "bun install --production --no-save"}
+            command = " && ".join(commands[step] for step in steps)
         elif runtime == "deno":
             entry = "bot.ts" if kind == "telegram_bot" and (source / "bot.ts").is_file() else "main.ts"
             if not (source / entry).is_file():
                 raise RunnerError("Deno source must include main.ts (or bot.ts for a bot).")
-            command = "mkdir -p .deno_dir && DENO_DIR=/workspace/.deno_dir deno cache " + entry
+            steps = self._pipeline_steps(source, runtime, ["cache_dependencies"],
+                                         ["cache_dependencies", "test"], ["cache_dependencies"])
+            commands = {"cache_dependencies": "mkdir -p .deno_dir && DENO_DIR=/workspace/.deno_dir deno cache " + entry,
+                        "test": "DENO_DIR=/workspace/.deno_dir deno test --cached-only --allow-net --allow-env --allow-read=/workspace"}
+            command = " && ".join(commands[step] for step in steps)
         elif runtime == "python":
             entry = "bot.py" if kind == "telegram_bot" and (source / "bot.py").is_file() else "main.py"
             if not (source / entry).is_file():
                 raise RunnerError("Python source must include main.py (or bot.py for a bot).")
-            command = ("python -m pip install --disable-pip-version-check --no-cache-dir --target /workspace/.pocketlink-packages -r requirements.txt"
-                       if (source / "requirements.txt").is_file() else "true")
+            has_requirements = (source / "requirements.txt").is_file()
+            defaults = ["install_dependencies"] if has_requirements else []
+            steps = self._pipeline_steps(source, runtime, defaults,
+                                         ["install_dependencies", "compile_bytecode"],
+                                         ["install_dependencies"] if has_requirements else [])
+            if "install_dependencies" in steps and not has_requirements:
+                raise RunnerError("Pipeline requests dependency installation but requirements.txt is missing.")
+            commands = {"install_dependencies": "python -m pip install --disable-pip-version-check --no-cache-dir --target /workspace/.pocketlink-packages -r requirements.txt",
+                        "compile_bytecode": "python -m compileall -q ."}
+            command = " && ".join(commands[step] for step in steps) or "true"
         elif runtime == "go":
             if not (source / "go.mod").is_file() or not (source / "main.go").is_file():
                 raise RunnerError("Go source must include go.mod and main.go.")
-            command = "mkdir -p .pocketlink-bin && CGO_ENABLED=0 go build -trimpath -o .pocketlink-bin/app ."
+            steps = self._pipeline_steps(source, runtime, ["compile"], ["test", "compile"], ["compile"])
+            commands = {"test": "go test ./...",
+                        "compile": "mkdir -p .pocketlink-bin && CGO_ENABLED=0 go build -trimpath -o .pocketlink-bin/app ."}
+            command = " && ".join(commands[step] for step in steps)
         else:
             if kind == "telegram_bot":
                 entry = "bot.php" if (source / "bot.php").is_file() else "main.php"
@@ -108,7 +166,8 @@ class WorkloadRunner:
                 entry = "public/index.php" if (source / "public" / "index.php").is_file() else "index.php"
                 if not (source / entry).is_file():
                     raise RunnerError("PHP website must include index.php or public/index.php.")
-            command = "php -l " + entry
+            steps = self._pipeline_steps(source, runtime, ["validate"], ["validate"], ["validate"])
+            command = " && ".join("php -l " + entry for _ in steps)
         name = "pl-build-" + app_id
         self._call(["rm", "-f", name], check=False)
         self._call(["run", "--rm", "--name", name, "--pull=missing", "--network=slirp4netns",

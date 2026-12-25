@@ -34,7 +34,7 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 | PHP runtime | HomeDroid | Implemented in Linux agent; PHP CLI server is low-concurrency | Validate entrypoints and decide whether FPM is required for target load |
 | Bun and Deno | HomeDroid | Implemented in Linux agent; host validation pending | Validate pinned images, dependency cache, build/start and bot examples on a real host |
 | GitHub push webhook | HomeDroid | Implemented for configured public repositories; SQLite-backed single-process worker | Dedicated Caddy webhook-only hostname and single-worker deployment requirement |
-| Configurable build pipelines | HomeDroid | Runtime-specific build sequences with optional Node/Bun build scripts; no user-defined arbitrary steps | Add pipeline manifest, cancellation and persistent build logs |
+| Configurable build pipelines | HomeDroid | Versioned `.pocketlink/pipeline.json` with runtime-specific allow-listed install/test/build/compile/cache operations; arbitrary shell rejected | Add cancellation and persistent build logs; host-test each pipeline |
 | Release history and rollback | HomeDroid-style hosting | Static release history/rollback exists; dynamic deployment history is basic | Unify immutable release metadata and safe rollback semantics |
 | Domain routing and HTTPS | HomeDroid | Caddy integration exists but live DNS/ACME validation is outstanding | Add domain ownership verification, safe reload and certificate failure reporting |
 | Flutter dashboard to Linux agent | PocketLink integration requirement | Integrated: secure endpoint/token pairing, capability-aware app creation, ZIP deployments, lifecycle controls and logs | Host test against a real Linux agent; GitHub webhook configuration UI is integrated, and the dedicated public ingress needs DNS validation |
@@ -67,8 +67,8 @@ This backlog records ideas and capabilities worth adapting to PocketLink. It doe
 
 ### P2 — Build pipeline and release model
 
-1. Replace hard-coded build branching with a versioned, allow-listed pipeline description.
-2. Support only named operations (dependency install, compile/build, artifact selection and start); never accept arbitrary host shell commands.
+1. A versioned `.pocketlink/pipeline.json` now selects runtime-specific allow-listed build/test operations; no arbitrary shell command is accepted.
+2. Node/Bun dependency install, optional tests/build and production pruning; Go test/compile; Python dependency install/bytecode validation; Deno dependency cache/tests; and PHP entrypoint validation are implemented as named operations.
 3. Bound duration, memory, CPU, PIDs, output size and artifact size; support cancellation and cleanup.
 4. Persist pipeline version, source commit, runtime image digest, build status, timestamps and redacted logs.
 5. Promote only a successful immutable artifact. Preserve the previous active release until health checks pass.

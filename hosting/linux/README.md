@@ -80,7 +80,7 @@ Workloads run in rootless Podman containers with a non-root UID, read-only root 
 
 Default runtime limits are 512 MiB memory, 1 CPU, and 128 PIDs per workload. Build limits are 1 GiB memory, 2 CPUs, and 256 PIDs. ZIP uploads are capped at 64 MiB and expanded source at 512 MiB/10,000 entries. Logs return at most 500 lines and 64 KiB.
 
-This is not a general shell, SSH/SFTP service, private GitHub importer, multi-worker distributed scheduling, or multi-tenant hostile-code platform. The rootless Podman account and its socket are a critical trust boundary. Keep it dedicated, unprivileged, and free of unrelated host data. Validate host cgroup/user-namespace configuration before production use.
+Builds may include an optional `.pocketlink/pipeline.json` with `{"version":1,"steps":["install_dependencies","test","build","prune_dev_dependencies"]}` for Node/Bun, `["test","compile"]` for Go, `["install_dependencies","compile_bytecode"]` for Python, or `["cache_dependencies","test"]` for Deno. Only runtime-specific named operations are accepted; arbitrary shell commands, unknown steps, duplicate steps and unsafe ordering are rejected. Pipeline configuration is versioned and bounded to 16 KiB/eight steps. This is not a general shell, SSH/SFTP service, private GitHub importer, multi-worker distributed scheduling, or multi-tenant hostile-code platform. The rootless Podman account and its socket are a critical trust boundary. Keep it dedicated, unprivileged, and free of unrelated host data. Validate host cgroup/user-namespace configuration before production use.
 
 ## Backups and operations
 
