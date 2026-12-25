@@ -1,0 +1,133 @@
+import json
+
+import pytest
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+
+import app.main as hosting
+
+
+TOKEN = "a" * 64
+AUTH = {"Authorization": "Bearer " + TOKEN}
+REPOSITORY = "https://github.com/example/project"
+DELIVERY = "a" * 40
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(hosting, "TOKEN", TOKEN)
+    monkeypatch.setattr(hosting, "ROOT", tmp_path / "hosting")
+    monkeypatch.setattr(hosting, "SECRET_KEY", Fernet.generate_key().decode("ascii"))
+    # Keep deliveries queued so tests exercise the HTTP contract deterministically.
+    monkeypatch.setattr(hosting, "_webhook_worker", lambda: None)
+    return TestClient(hosting.app)
+
+
+def create_configured_webhook(client):
+    created = client.post(
+        "/api/apps",
+        headers=AUTH,
+        json={"name": "Webhook test", "slug": "webhook-test", "kind": "website", "runtime": "static"},
+    )
+    assert created.status_code == 200
+    app_id = created.json()["app"]["id"]
+    configured = client.post(
+        f"/api/apps/{app_id}/webhook",
+        headers=AUTH,
+        json={"repository_url": REPOSITORY, "branch": "main"},
+    )
+    assert configured.status_code == 200
+    return app_id, configured.json()["secret"]
+
+
+def signed_headers(secret, raw, delivery=DELIVERY):
+    import hashlib
+    import hmac
+
+    signature = hmac.new(secret.encode("utf-8"), raw, hashlib.sha256).hexdigest()
+    return {
+        "X-GitHub-Event": "push",
+        "X-GitHub-Delivery": delivery,
+        "X-Hub-Signature-256": "sha256=" + signature,
+    }
+
+
+def payload(repository="example/project", ref="refs/heads/main"):
+    return json.dumps({
+        "repository": {"full_name": repository},
+        "ref": ref,
+        "deleted": False,
+    }, separators=(",", ":")).encode("utf-8")
+
+
+def test_webhook_configuration_returns_secret_once_and_never_lists_it(client):
+    app_id, secret = create_configured_webhook(client)
+    assert len(secret) >= 40
+
+    status = client.get(f"/api/apps/{app_id}/webhook", headers=AUTH)
+    assert status.status_code == 200
+    assert status.json()["configured"] is True
+    assert status.json()["repository"] == "example/project"
+    assert status.json()["branch"] == "main"
+    assert "secret" not in status.text
+    assert secret not in status.text
+
+
+def test_webhook_rejects_invalid_signature(client):
+    app_id, _ = create_configured_webhook(client)
+    raw = payload()
+    response = client.post(
+        f"/webhooks/github/{app_id}",
+        content=raw,
+        headers={
+            "X-GitHub-Event": "push",
+            "X-GitHub-Delivery": DELIVERY,
+            "X-Hub-Signature-256": "sha256=" + ("0" * 64),
+        },
+    )
+    assert response.status_code == 401
+
+
+def test_webhook_rejects_repository_mismatch_and_ignores_other_branches(client):
+    app_id, secret = create_configured_webhook(client)
+
+    wrong_repository = payload(repository="attacker/other")
+    rejected = client.post(
+        f"/webhooks/github/{app_id}",
+        content=wrong_repository,
+        headers=signed_headers(secret, wrong_repository),
+    )
+    assert rejected.status_code == 403
+
+    other_branch = payload(ref="refs/heads/feature")
+    ignored = client.post(
+        f"/webhooks/github/{app_id}",
+        content=other_branch,
+        headers=signed_headers(secret, other_branch, delivery="b" * 40),
+    )
+    assert ignored.status_code == 200
+    assert ignored.json()["reason"] == "branch_not_deployed"
+
+
+def test_webhook_delivery_is_idempotent_and_failed_delivery_can_retry(client):
+    app_id, secret = create_configured_webhook(client)
+    raw = payload()
+    headers = signed_headers(secret, raw)
+
+    first = client.post(f"/webhooks/github/{app_id}", content=raw, headers=headers)
+    duplicate = client.post(f"/webhooks/github/{app_id}", content=raw, headers=headers)
+    assert first.status_code == 200
+    assert first.json()["status"] == "queued"
+    assert duplicate.status_code == 200
+    assert duplicate.json()["duplicate"] is True
+
+    with hosting.database() as connection:
+        connection.execute(
+            "UPDATE webhook_deliveries SET status='failed' WHERE delivery_id=?",
+            (DELIVERY,),
+        )
+
+    retry = client.post(f"/webhooks/github/{app_id}", content=raw, headers=headers)
+    assert retry.status_code == 200
+    assert retry.json()["duplicate"] is False
+    assert retry.json()["status"] == "queued"
