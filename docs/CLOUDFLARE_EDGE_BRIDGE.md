@@ -74,7 +74,8 @@ The Cloudflare Worker URL is public. Treat the PocketLink server password as a s
 - Worker authentication uses a constant-time comparison for equal-length tunnel secrets.
 - Request headers that can spoof client IPs or alter HTTP transport are stripped. Android also strips hop-by-hop and content-length headers before making its local request.
 - The host accepts only known HTTP methods, validates request paths and header sizes, and limits concurrent proxy work.
-- API/file routes remain protected by PocketLink Basic authentication. The browser shell, login form, health probe, and `GET /api/auth/config` are public by design. The auth-config response exposes only the configured username needed to render the browser login form; password verification remains on the native Host API.
+- API/file routes remain protected by PocketLink Basic authentication or a short-lived HttpOnly browser session. The browser shell, login form, health probe, and `GET /api/auth/config` are public by design. The auth-config response exposes only the configured username needed to render the browser login form; password verification remains on the native Host API.
+- Permanent Connect rejects browser requests whose `Origin` does not exactly match the Worker origin, before reading or forwarding their bodies. It then strips `Origin` from the forwarded headers. This reduces cross-site request forgery risk; it does not replace PocketLink authentication. Native non-browser clients without an `Origin` header continue to use the normal API authentication flow.
 - Tailscale's peer policy is unchanged; no public or ordinary LAN cleartext peers are added.
 
 A Cloudflare URL is reachable from the public internet. The Worker secret authenticates the host agent, not the browser user. The server password is what protects file and API access. Keep both credentials private, monitor host diagnostics, and stop the tunnel when remote access is not needed.
