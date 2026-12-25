@@ -68,9 +68,12 @@ class OfflineFileCache {
   OfflineFileCache({this.maxBytes = 512 * 1024 * 1024});
 
   final int maxBytes;
-  final Map<String, OfflineFile> _entries = {};
-  Future<void>? _loading;
-  Directory? _directory;
+  // All cache handles in this Dart isolate must share one index snapshot.
+  // Search and playback create separate OfflineFileCache instances; keeping
+  // state per instance lets an older handle overwrite newer removals.
+  static final Map<String, OfflineFile> _entries = {};
+  static Future<void>? _loading;
+  static Directory? _directory;
 
   Future<Directory> _root() async {
     final cached = _directory;
