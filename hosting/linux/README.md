@@ -70,9 +70,34 @@ All `/api` routes require `Authorization: Bearer TOKEN`.
 - Deno Telegram bot: provide `bot.ts` or `main.ts`.
 - PHP Telegram bot: provide `bot.php` or `main.php`; implement Telegram polling/webhook behavior in the application.
 - Secrets: `POST /api/apps/{id}/secrets` with JSON `{"name":"TELEGRAM_BOT_TOKEN","value":"..." }`; `GET` returns names only; `DELETE` removes a secret. Values are Fernet-encrypted at rest and injected into the workload environment at start. Do not print secrets in application logs.
+- Restricted SFTP: a separate `sftp-agent` container listens on TCP 8022 only after enabled in the Flutter Linux Hosting panel or through `POST /api/sftp/enable`. The listener is disabled by default. Manage it with `GET /api/sftp/status`, `GET /api/sftp/users`, `POST /api/sftp/users`, `PATCH /api/sftp/users/{username}`, and `DELETE /api/sftp/users/{username}`. User creation accepts a 16–128 character password and an optional `writable` flag; accounts default to read-only. Each account is jailed to its own `sftp/users/{username}` directory. Write access is enforced by the SFTP protocol handler, including file-open flags, writes, rename, delete, links, directory changes and attribute updates. Disabling an account revokes its access on subsequent SFTP operations. SSH shell, exec, SCP, PTY and TCP/Unix forwarding are not provided. The SFTP process has a separate container and receives only the SFTP data volume, not the Podman socket, application secrets or deployment source trees.
 - Lifecycle: `POST /api/apps/{id}/start`, `stop`, or `restart`; `GET /api/apps/{id}/status`, `logs?tail=200`, and `builds` for the last 20 persisted build records (success/failure and bounded output). Cancel an active build with `POST /api/apps/{id}/builds/{build_id}/cancel`; the agent terminates the named rootless Podman build container and records `cancelled`. The acknowledgement confirms the cancellation request; build history confirms completion. If the hosting agent restarts during a build, startup recovery marks stale builds as failed and attempts to remove their named orphan build containers. `GET /api/apps/{id}/deployments` lists static or dynamic releases; `POST /api/apps/{id}/rollback` restores a prior static release or starts a prior dynamic source snapshot. The previous active dynamic release is retained until the replacement starts successfully; the last 10 dynamic releases are kept.
 - GitHub push automation: `POST /api/apps/{id}/webhook` configures a public repository/branch and returns a one-time signing secret. Register the returned URL in GitHub as a push webhook using `application/json` and `sha256` HMAC. Delivery status is available from `GET /api/apps/{id}/webhook`; `DELETE` revokes the endpoint. Invalid signatures and repositories are rejected, non-configured branches are ignored, and delivery IDs are deduplicated. A SQLite-backed worker processes jobs outside the request path and requeues interrupted jobs on agent startup; completed/failed history is bounded to 500 entries per app. Set `POCKETLINK_GITHUB_WEBHOOK_DOMAIN` to receive deliveries over the dedicated Caddy webhook-only hostname.
 - Domains: `POST /api/apps/{id}/domain` with JSON `{"domain":"app.example.com"}`; `DELETE /api/apps/{id}/domain`. Caddy obtains and renews certificates automatically after DNS and network validation. The hostname must point to this host.
+
+## Restricted SFTP
+
+The SFTP service is a separate container and a separate TCP service; it does not change the Android host API on port 8000, the Linux management API on port 8090, WebDAV, browser media, or existing workload ports. It is installed by the current Compose stack but its listener is disabled until explicitly enabled.
+
+Update the Linux stack after pulling the new version:
+
+```sh
+docker compose up -d --build hosting-agent sftp-agent
+```
+
+The host port defaults to loopback only:
+
+```dotenv
+POCKETLINK_SFTP_PUBLISH_ADDRESS=127.0.0.1
+POCKETLINK_SFTP_HOST_PORT=8022
+POCKETLINK_SFTP_PUBLIC_HOST=
+```
+
+To allow clients on a Tailscale network, bind the published port to the Linux host's Tailscale interface address using `POCKETLINK_SFTP_PUBLISH_ADDRESS` and recreate the SFTP service. Alternatively, bind to all host interfaces only when the host firewall explicitly restricts TCP 8022 to trusted LAN/Tailscale sources. Do not expose TCP 8022 directly to the public internet. Cloudflare HTTP tunnels do not carry the SFTP protocol; use Tailscale or a trusted LAN path.
+
+Create accounts from PocketLink → Linux Hosting Agent → SFTP access. Passwords must be 16–128 characters and are stored as salted scrypt hashes; the plaintext password is shown only once. New accounts are read-only. Enable uploads per account only when needed. Each account has an independent home directory and cannot browse another account or the host filesystem. Deleting an account permanently deletes its SFTP home directory and files.
+
+The SSH host key is generated once and persisted at `sftp/ssh_host_ed25519_key`. Preserve this file when backing up or migrating the SFTP service so clients do not see an unexpected host-key change. Verify the host key fingerprint on first connection using a trusted channel. The SFTP service has no shell, command execution, SCP, PTY, or forwarding support. Its management endpoints require the same bearer token as the Linux Hosting Agent API.
 
 ## Security and limits
 
