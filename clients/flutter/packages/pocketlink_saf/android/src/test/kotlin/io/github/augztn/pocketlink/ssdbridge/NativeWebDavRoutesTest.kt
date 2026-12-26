@@ -443,6 +443,59 @@ class NativeWebDavRoutesTest {
         }
     }
 
+    @Test
+    fun safVolumeWebDavRejectsEveryWriteMethodWithoutResolvingStorage() {
+        var resolveCalls = 0
+        val routes = NativeWebDavVolumeRoutes(
+            isEnabled = { true },
+            isReadEnabled = { true },
+            resolveRoot = { resolveCalls += 1; null },
+            fileResponse = { _, _, _ -> error("Read response must not be invoked for writes") },
+            mimeFor = { "application/octet-stream" }
+        )
+
+        for (method in listOf("PUT", "MKCOL", "DELETE", "MOVE", "COPY")) {
+            val response = routes.serve(
+                session("/dav-volumes/usb1/file.txt", NanoHTTPD.Method.valueOf(method))
+            )
+            assertEquals("$method must remain read-only for SAF volumes", 405, response?.status?.requestStatus)
+        }
+        assertEquals("Rejected write methods must not resolve or touch a SAF document", 0, resolveCalls)
+    }
+
+    @Test
+    fun safVolumeWebDavOptionsRemainsAvailableWhenReadAccessIsDisabled() {
+        val routes = NativeWebDavVolumeRoutes(
+            isEnabled = { true },
+            isReadEnabled = { false },
+            resolveRoot = { error("OPTIONS must not resolve a volume") },
+            fileResponse = { _, _, _ -> error("OPTIONS must not stream a file") },
+            mimeFor = { "application/octet-stream" }
+        )
+
+        assertEquals(
+            200,
+            routes.serve(session("/dav-volumes/usb1/", NanoHTTPD.Method.OPTIONS))?.status?.requestStatus
+        )
+    }
+
+    @Test
+    fun safVolumeWebDavRejectsEncodedTraversalBeforeResolvingVolume() {
+        var resolveCalls = 0
+        val routes = NativeWebDavVolumeRoutes(
+            isEnabled = { true },
+            resolveRoot = { resolveCalls += 1; null },
+            fileResponse = { _, _, _ -> error("Invalid paths must not stream") },
+            mimeFor = { "application/octet-stream" }
+        )
+
+        assertEquals(
+            400,
+            routes.serve(session("/dav-volumes/usb1/%2e%2e/private.txt", NanoHTTPD.Method.GET))?.status?.requestStatus
+        )
+        assertEquals(0, resolveCalls)
+    }
+
     private fun routes(root: File, enabled: Boolean, readEnabled: Boolean = true, writeEnabled: Boolean = false): NativeWebDavRoutes {
         val canonicalRoot = root.canonicalFile
         return NativeWebDavRoutes(
