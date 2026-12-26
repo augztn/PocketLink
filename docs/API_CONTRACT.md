@@ -220,6 +220,10 @@ Authenticated Host endpoints:
 
 Creation returns `id`, the one-time `token`, `url_path` (`/share/<TOKEN>`), and epoch-millisecond creation/expiry values. Only the token's SHA-256 hash is persisted. The unauthenticated resource endpoint accepts GET and HEAD at `/share/<TOKEN>`; it supports the existing byte-range response path and is read-only. The listener's loopback/Tailscale peer filter still applies. Public access therefore requires a configured local tunnel to the loopback listener; this endpoint does not open the native API to arbitrary peers. Current scope is individual files, not directory shares.
 
+
+
+Static-release backup export and restore are authenticated and available only for static applications. Export streams the active release as a ZIP with a 32 MiB compressed limit, 128 MiB expanded limit and 2,000-file limit. Symbolic links and special files are rejected. Restore uses the existing ZIP installer and creates a new release, preserving the previous release for rollback. Backups exclude secrets, persistent writable app data, logs, runtime packs and registry metadata; this is not a full application backup.
+
 ## Optional DLNA / UPnP media server
 
 - Authenticated status and configuration endpoint: `GET /api/network-sharing/dlna` and `POST /api/network-sharing/dlna`.
@@ -253,12 +257,14 @@ All hosting management routes below are authenticated through the existing Host 
 | DELETE | `/api/hosting/apps/{id}` | Delete a deletable app and its release files/metadata. |
 | POST | `/api/hosting/apps/{id}/deployments` | Upload a static-site ZIP as multipart form data using the `file` field. |
 | GET | `/api/hosting/apps/{id}/deployments` | List retained static release metadata, including the active-release flag. |
+| GET | `/api/hosting/apps/{id}/backup` | Stream a bounded ZIP backup of the active static release. Response headers report file count and expanded bytes. |
+| POST | `/api/hosting/apps/{id}/backup` | Restore a static-release backup from multipart form data using the `file` field. The archive is installed as a new immutable release. |
 | GET | `/api/hosting/terminal/capabilities` | Return the host's actual workspace-console, interactive-shell, process-execution, SSH and SFTP availability. |
 | POST | `/api/hosting/apps/{id}/terminal` | Run a restricted workspace operation. JSON: `command` (`help`, `pwd`, `ls`, `cat`, `mkdir`, `touch`, `write`), optional relative `path`, and optional UTF-8 `content` for `write` (maximum 32 KiB). This is not a shell and never executes application code. |
 | POST | `/api/hosting/apps/{id}/rollback` | Activate a retained release. JSON: `release_id`. |
 | GET/HEAD | `/api/hosting/apps/{id}/site/{path}` | Serve an asset from the active static release. An empty path serves root `index.html`. |
 
-Supported runtime identifiers are `node`, `python`, `go`, `php`, and `static`; source identifiers are `git`, `zip`, and `local`. These are registry metadata values, not runtime availability claims. Only apps with runtime `static` and source type `zip` can currently deploy.
+Supported runtime identifiers are `node`, `python`, `go`, `php`, and `static`; source identifiers are `git`, `zip`, and `local`. These are registry metadata values, not runtime availability claims. Only apps with runtime `static` and source type `zip` or `git` can currently deploy. Git deployments use the public GitHub acquisition endpoint described below; private Git credentials and build execution are not supported.
 
 Static ZIP upload requires a positive `Content-Length` no greater than 33 MiB including multipart overhead. The extracted archive is limited to 32 MiB compressed, 128 MiB expanded, 32 MiB per file and 2,000 entries. A root `index.html` is required. Traversal, absolute paths, backslashes, NULs, duplicate entries, file/directory conflicts, overlong paths, and excessive compression ratios are rejected. The imported content is never executed.
 
