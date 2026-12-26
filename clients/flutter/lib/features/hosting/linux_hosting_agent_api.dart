@@ -653,38 +653,7 @@ extension LinuxHostingAgentSchedules on LinuxHostingAgentApi {
     LinuxHostingAgentConfig config,
     String appId,
   ) async {
-    if (!RegExp(r'^[a-f0-9]{32}
-  Future<Map<String, dynamic>> restoreBackup(
-    LinuxHostingAgentConfig config, {
-    required String archivePath,
-  }) async {
-    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
-    if (!fileName.toLowerCase().endsWith('.zip')) {
-      throw const FormatException('Select a PocketLink backup ZIP.');
-    }
-    final form = FormData.fromMap({
-      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
-    });
-    final response = await _client(config).post<Map<String, dynamic>>(
-      'api/apps/restore',
-      data: form,
-      options: Options(
-        contentType: Headers.multipartFormDataContentType,
-        sendTimeout: const Duration(minutes: 20),
-      ),
-    );
-    if (response.statusCode != 200 || response.data?['application'] is! Map) {
-      throw DioException(
-        requestOptions: response.requestOptions,
-        response: response,
-        message: response.data?['detail'] as String? ??
-            'Could not restore the application backup.',
-      );
-    }
-    return Map<String, dynamic>.from(response.data!['application'] as Map);
-  }
-}
-).hasMatch(appId)) {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
       throw const FormatException('Invalid Linux-hosted application identifier.');
     }
     final response = await _client(config).get<Map<String, dynamic>>(
@@ -711,38 +680,7 @@ extension LinuxHostingAgentSchedules on LinuxHostingAgentApi {
     required String action,
     required int intervalSeconds,
   }) async {
-    if (!RegExp(r'^[a-f0-9]{32}
-  Future<Map<String, dynamic>> restoreBackup(
-    LinuxHostingAgentConfig config, {
-    required String archivePath,
-  }) async {
-    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
-    if (!fileName.toLowerCase().endsWith('.zip')) {
-      throw const FormatException('Select a PocketLink backup ZIP.');
-    }
-    final form = FormData.fromMap({
-      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
-    });
-    final response = await _client(config).post<Map<String, dynamic>>(
-      'api/apps/restore',
-      data: form,
-      options: Options(
-        contentType: Headers.multipartFormDataContentType,
-        sendTimeout: const Duration(minutes: 20),
-      ),
-    );
-    if (response.statusCode != 200 || response.data?['application'] is! Map) {
-      throw DioException(
-        requestOptions: response.requestOptions,
-        response: response,
-        message: response.data?['detail'] as String? ??
-            'Could not restore the application backup.',
-      );
-    }
-    return Map<String, dynamic>.from(response.data!['application'] as Map);
-  }
-}
-).hasMatch(appId) ||
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
         !const {'start', 'stop', 'restart'}.contains(action) ||
         intervalSeconds < 300 || intervalSeconds > 2592000) {
       throw const FormatException('Invalid workload schedule.');
@@ -768,70 +706,8 @@ extension LinuxHostingAgentSchedules on LinuxHostingAgentApi {
     required String scheduleId,
     required bool enabled,
   }) async {
-    if (!RegExp(r'^[a-f0-9]{32}
-  Future<Map<String, dynamic>> restoreBackup(
-    LinuxHostingAgentConfig config, {
-    required String archivePath,
-  }) async {
-    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
-    if (!fileName.toLowerCase().endsWith('.zip')) {
-      throw const FormatException('Select a PocketLink backup ZIP.');
-    }
-    final form = FormData.fromMap({
-      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
-    });
-    final response = await _client(config).post<Map<String, dynamic>>(
-      'api/apps/restore',
-      data: form,
-      options: Options(
-        contentType: Headers.multipartFormDataContentType,
-        sendTimeout: const Duration(minutes: 20),
-      ),
-    );
-    if (response.statusCode != 200 || response.data?['application'] is! Map) {
-      throw DioException(
-        requestOptions: response.requestOptions,
-        response: response,
-        message: response.data?['detail'] as String? ??
-            'Could not restore the application backup.',
-      );
-    }
-    return Map<String, dynamic>.from(response.data!['application'] as Map);
-  }
-}
-).hasMatch(appId) ||
-        !RegExp(r'^[a-f0-9]{32}
-  Future<Map<String, dynamic>> restoreBackup(
-    LinuxHostingAgentConfig config, {
-    required String archivePath,
-  }) async {
-    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
-    if (!fileName.toLowerCase().endsWith('.zip')) {
-      throw const FormatException('Select a PocketLink backup ZIP.');
-    }
-    final form = FormData.fromMap({
-      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
-    });
-    final response = await _client(config).post<Map<String, dynamic>>(
-      'api/apps/restore',
-      data: form,
-      options: Options(
-        contentType: Headers.multipartFormDataContentType,
-        sendTimeout: const Duration(minutes: 20),
-      ),
-    );
-    if (response.statusCode != 200 || response.data?['application'] is! Map) {
-      throw DioException(
-        requestOptions: response.requestOptions,
-        response: response,
-        message: response.data?['detail'] as String? ??
-            'Could not restore the application backup.',
-      );
-    }
-    return Map<String, dynamic>.from(response.data!['application'] as Map);
-  }
-}
-).hasMatch(scheduleId)) {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(scheduleId)) {
       throw const FormatException('Invalid workload schedule identifier.');
     }
     final response = await _client(config).patch<Map<String, dynamic>>(
@@ -854,70 +730,8 @@ extension LinuxHostingAgentSchedules on LinuxHostingAgentApi {
     required String appId,
     required String scheduleId,
   }) async {
-    if (!RegExp(r'^[a-f0-9]{32}
-  Future<Map<String, dynamic>> restoreBackup(
-    LinuxHostingAgentConfig config, {
-    required String archivePath,
-  }) async {
-    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
-    if (!fileName.toLowerCase().endsWith('.zip')) {
-      throw const FormatException('Select a PocketLink backup ZIP.');
-    }
-    final form = FormData.fromMap({
-      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
-    });
-    final response = await _client(config).post<Map<String, dynamic>>(
-      'api/apps/restore',
-      data: form,
-      options: Options(
-        contentType: Headers.multipartFormDataContentType,
-        sendTimeout: const Duration(minutes: 20),
-      ),
-    );
-    if (response.statusCode != 200 || response.data?['application'] is! Map) {
-      throw DioException(
-        requestOptions: response.requestOptions,
-        response: response,
-        message: response.data?['detail'] as String? ??
-            'Could not restore the application backup.',
-      );
-    }
-    return Map<String, dynamic>.from(response.data!['application'] as Map);
-  }
-}
-).hasMatch(appId) ||
-        !RegExp(r'^[a-f0-9]{32}
-  Future<Map<String, dynamic>> restoreBackup(
-    LinuxHostingAgentConfig config, {
-    required String archivePath,
-  }) async {
-    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
-    if (!fileName.toLowerCase().endsWith('.zip')) {
-      throw const FormatException('Select a PocketLink backup ZIP.');
-    }
-    final form = FormData.fromMap({
-      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
-    });
-    final response = await _client(config).post<Map<String, dynamic>>(
-      'api/apps/restore',
-      data: form,
-      options: Options(
-        contentType: Headers.multipartFormDataContentType,
-        sendTimeout: const Duration(minutes: 20),
-      ),
-    );
-    if (response.statusCode != 200 || response.data?['application'] is! Map) {
-      throw DioException(
-        requestOptions: response.requestOptions,
-        response: response,
-        message: response.data?['detail'] as String? ??
-            'Could not restore the application backup.',
-      );
-    }
-    return Map<String, dynamic>.from(response.data!['application'] as Map);
-  }
-}
-).hasMatch(scheduleId)) {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(scheduleId)) {
       throw const FormatException('Invalid workload schedule identifier.');
     }
     final response = await _client(config).delete<Map<String, dynamic>>(
