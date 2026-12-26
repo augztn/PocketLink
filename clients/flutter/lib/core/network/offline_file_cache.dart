@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'server_api.dart';
@@ -317,7 +318,25 @@ class OfflineFileCache {
     final target = File('${root.path}/$key.$safeExtension');
     final temp = File('${root.path}/$key.${DateTime.now().microsecondsSinceEpoch}.${identityHashCode(Object())}.part');
     try {
-      await api.downloadToFile(path, temp.path, volume: volume);
+      final downloadToken = CancelToken();
+      try {
+        await api.downloadToFile(
+          path,
+          temp.path,
+          volume: volume,
+          cancelToken: downloadToken,
+          onReceiveProgress: (received, _) {
+            if (received > maxBytes && !downloadToken.isCancelled) {
+              downloadToken.cancel('Offline cache file exceeds its size limit.');
+            }
+          },
+        );
+      } on DioException {
+        if (downloadToken.isCancelled) {
+          throw StateError('Downloaded file exceeds the offline cache limit.');
+        }
+        rethrow;
+      }
       final actualSize = await temp.length();
       if (actualSize > maxBytes) {
         throw StateError('Downloaded file exceeds the offline cache limit.');
