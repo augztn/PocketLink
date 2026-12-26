@@ -1,7 +1,7 @@
-import io,sqlite3,zipfile
+import io,sqlite3,zipfile,json,hashlib
 import pytest
 from cryptography.fernet import Fernet
-from app.application_backup import BackupError,create_backup,restore_backup
+from app.application_backup import BackupError,create_backup,restore_backup,FORMAT_VERSION
 from app.metrics_alerts import ensure_schema as ensure_alert_schema
 APP_ID="a"*32
 KEY=Fernet.generate_key().decode("ascii")

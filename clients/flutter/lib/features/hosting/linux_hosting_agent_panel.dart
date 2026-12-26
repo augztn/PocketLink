@@ -327,6 +327,30 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     }
   }
 
+
+  Future<void> _restoreBackup() async {
+    final config = _config;
+    if (config == null) return;
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['zip'],
+    );
+    final path = picked?.path;
+    if (path == null || path.isEmpty || !mounted) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      final restored = await _api.restoreBackup(config, archivePath: path);
+      await _refresh();
+      if (mounted) {
+        _notify('Restored ${restored['name'] ?? 'application'}. Dynamic workloads remain stopped until started.');
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _action(Map<String, dynamic> app, String action) async {
     final config = _config;
     if (config == null) return;
@@ -1325,6 +1349,12 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                       onPressed: _busy ? null : _manageSftp,
                       icon: const Icon(Icons.folder_shared_outlined),
                       label: const Text('SFTP access'),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _restoreBackup,
+                      icon: const Icon(Icons.settings_backup_restore_rounded),
+                      label: const Text('Restore backup'),
                     ),
                     const Spacer(),
                     TextButton(

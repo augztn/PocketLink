@@ -314,7 +314,7 @@ def restore_application_backup(file:UploadFile=File(...)):
  except sqlite3.IntegrityError as error: raise HTTPException(409,"Backup conflicts with existing application or deployment records.") from error
  except OSError as error: raise HTTPException(503,"Could not restore application files to host storage.") from error
  finally: file.file.close()
- if CADDY_ENABLED:
+ if CADDY_ENABLED and result["runtime"]=="static":
   try: rebuild_caddyfile()
   except Exception as error: raise HTTPException(503,"Application was restored, but reverse-proxy configuration needs reconciliation.") from error
  return {"application":result}

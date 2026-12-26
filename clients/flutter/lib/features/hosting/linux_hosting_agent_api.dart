@@ -647,3 +647,32 @@ extension LinuxHostingAgentMetrics on LinuxHostingAgentApi {
   }
 
 }
+
+extension LinuxHostingAgentBackups on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> restoreBackup(
+    LinuxHostingAgentConfig config, {
+    required String archivePath,
+  }) async {
+    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
+    if (!fileName.toLowerCase().endsWith('.zip')) {
+      throw const FormatException('Select a PocketLink backup ZIP.');
+    }
+    final form = FormData.fromMap({
+      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
+    });
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/restore',
+      data: form,
+      options: Options(contentType: Headers.multipartFormDataContentType),
+    );
+    if (response.statusCode != 200 || response.data?['application'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not restore the application backup.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['application'] as Map);
+  }
+}
