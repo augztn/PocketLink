@@ -103,6 +103,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   String? _aiModelsError;
   Map<String, dynamic> _aiRuntime = const {};
   List<Map<String, dynamic>> _mcpClients = const [];
+  List<Map<String, dynamic>> _mcpApprovals = const [];
   bool _mcpClientsBusy = false;
   String? _mcpClientsError;
   bool _mcpServerEnabled = false;
@@ -1152,10 +1153,17 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   Future<void> _refreshMcpClients() async {
     setState(() { _mcpClientsBusy = true; _mcpClientsError = null; });
     try {
-      final raw = await _channel.invokeListMethod<dynamic>('mcpClientsList');
+      final values = await Future.wait([
+        _channel.invokeListMethod<dynamic>('mcpClientsList'),
+        _channel.invokeListMethod<dynamic>('mcpApprovalList'),
+      ]);
       if (!mounted) return;
       setState(() {
-        _mcpClients = (raw ?? const [])
+        _mcpClients = (values[0] as List<dynamic>? ?? const [])
+            .whereType<Map>()
+            .map((item) => Map<String, dynamic>.from(item))
+            .toList(growable: false);
+        _mcpApprovals = (values[1] as List<dynamic>? ?? const [])
             .whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
             .toList(growable: false);
@@ -1164,6 +1172,50 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       if (mounted) setState(() => _mcpClientsError = error.message ?? 'Could not load paired MCP clients.');
     } finally {
       if (mounted) setState(() => _mcpClientsBusy = false);
+    }
+  }
+
+  Future<void> _approveMcpApproval(String requestId) async {
+    final matches = _mcpApprovals.where((item) => item['id'] == requestId).toList(growable: false);
+    if (matches.isEmpty) return;
+    final request = matches.first;
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Approve MCP action?'),
+        content: SingleChildScrollView(
+          child: Text(
+            'Client: ${request['clientId']}\nTool: ${request['toolName']}\nArguments: ${request['arguments']}\n\nThis grants one use for these exact arguments. The MCP client must retry the request after approval.',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Approve once')),
+        ],
+      ),
+    );
+    if (approved != true || !mounted) return;
+    try {
+      final granted = await _channel.invokeMethod<bool>(
+        'mcpApprovalApprove',
+        {'requestId': requestId},
+      );
+      if (!mounted) return;
+      if (granted != true) {
+        setState(() => _mcpClientsError = 'The request expired or could not be approved. Ask the MCP client to retry.');
+      }
+      await _refreshMcpClients();
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _mcpClientsError = error.message ?? 'Could not approve MCP request.');
+    }
+  }
+
+  Future<void> _rejectMcpApproval(String requestId) async {
+    try {
+      await _channel.invokeMethod<bool>('mcpApprovalReject', {'requestId': requestId});
+      await _refreshMcpClients();
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _mcpClientsError = error.message ?? 'Could not reject MCP request.');
     }
   }
 
@@ -2710,7 +2762,9 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           const HostSetupSectionTitle(title: 'MCP Integration',
             subtitle: 'Connect any MCP-compatible client. This is not limited to a particular AI provider.'),
           const SizedBox(height: 10),
-          HostMcpClientsCard(clients: _mcpClients, busy: _mcpClientsBusy, error: _mcpClientsError,
+          HostMcpClientsCard(clients: _mcpClients, pendingApprovals: _mcpApprovals,
+            onApproveApproval: _approveMcpApproval, onRejectApproval: _rejectMcpApproval,
+            busy: _mcpClientsBusy, error: _mcpClientsError,
             serverEnabled: _mcpServerEnabled,
             serverAddresses: (_mcpServerStatus['tailscaleAddresses'] as List<dynamic>? ?? const [])
               .map((address) => address.toString()).where((address) => address.isNotEmpty).toList(growable: false),
