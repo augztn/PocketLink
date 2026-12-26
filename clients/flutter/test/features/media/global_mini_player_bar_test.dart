@@ -394,6 +394,40 @@ void main() {
     expect(find.byTooltip('Pause'), findsOneWidget);
   });
 
+  testWidgets('short slow downward drag does not dismiss the mini-player', (tester) async {
+    var dismissed = 0;
+    await pumpMiniPlayer(tester, onDismiss: () => dismissed++);
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(GlobalMiniPlayerBar)),
+    );
+    for (var index = 0; index < 3; index++) {
+      await gesture.moveBy(const Offset(0, 10));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await gesture.up();
+    await tester.pump();
+
+    expect(dismissed, 0);
+  });
+
+  testWidgets('slow downward drag past the distance threshold dismisses', (tester) async {
+    var dismissed = 0;
+    await pumpMiniPlayer(tester, onDismiss: () => dismissed++);
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(GlobalMiniPlayerBar)),
+    );
+    for (var index = 0; index < 4; index++) {
+      await gesture.moveBy(const Offset(0, 20));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await gesture.up();
+    await tester.pump();
+
+    expect(dismissed, 1);
+  });
+
   testWidgets('paused mini-player can be dismissed with a downward swipe only', (tester) async {
     var dismissed = 0;
     await pumpMiniPlayer(
