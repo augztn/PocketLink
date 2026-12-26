@@ -79,6 +79,52 @@ internal class HostingReleaseStore(context: Context) :
     }
 
     @Synchronized
+    fun rollbackActivation(
+        appId: String,
+        releaseId: String,
+        previousReleaseId: String?
+    ) {
+        require(isUuid(appId) && isUuid(releaseId))
+        require(previousReleaseId == null || isUuid(previousReleaseId))
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val activeId = db.rawQuery(
+                "SELECT release_id FROM active_releases WHERE app_id=?",
+                arrayOf(appId)
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            if (activeId == releaseId) {
+                if (previousReleaseId != null) {
+                    val previousExists = db.rawQuery(
+                        "SELECT 1 FROM releases WHERE app_id=? AND id=?",
+                        arrayOf(appId, previousReleaseId)
+                    ).use { it.moveToFirst() }
+                    if (previousExists) {
+                        db.insertWithOnConflict(
+                            "active_releases",
+                            null,
+                            ContentValues().apply {
+                                put("app_id", appId)
+                                put("release_id", previousReleaseId)
+                                put("activated_at", System.currentTimeMillis())
+                            },
+                            SQLiteDatabase.CONFLICT_REPLACE
+                        )
+                    } else {
+                        db.delete("active_releases", "app_id=?", arrayOf(appId))
+                    }
+                } else {
+                    db.delete("active_releases", "app_id=?", arrayOf(appId))
+                }
+            }
+            db.delete("releases", "app_id=? AND id=?", arrayOf(appId, releaseId))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    @Synchronized
     fun active(appId: String): HostingReleaseRecord? = queryRelease(
         "SELECT r.id, r.app_id, r.directory, r.file_count, r.expanded_bytes, r.created_at " +
             "FROM releases r JOIN active_releases a ON a.app_id=r.app_id AND a.release_id=r.id WHERE r.app_id=?",
@@ -231,11 +277,15 @@ internal class StaticSiteDeploymentManager(
             expandedBytes = installed.expandedBytes,
             createdAt = System.currentTimeMillis()
         )
+        val previousActiveReleaseId = releaseStore.active(appId)?.id
         try {
             releaseStore.activate(record)
             appRegistry.transition(appId, HostingAppState.DEPLOYED)
                 ?: error("Application disappeared during deployment")
         } catch (error: Exception) {
+            runCatching {
+                releaseStore.rollbackActivation(appId, record.id, previousActiveReleaseId)
+            }.onFailure(error::addSuppressed)
             installed.directory.deleteRecursively()
             throw error
         }
