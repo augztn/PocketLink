@@ -290,6 +290,9 @@ class OfflineFileCache {
           _entries[key] = entry;
           await _persist();
           for (final victim in evicted) { await _deleteIfPresent(victim.localPath); }
+          if (previous != null && previous.localPath != target.path) {
+            await _deleteIfPresent(previous.localPath);
+          }
           if (backup != null) await _deleteIfPresent(backup.path);
           return entry;
         } catch (_) {
