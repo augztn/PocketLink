@@ -259,6 +259,60 @@ internal class NativeApiServer(
                         .put("available_memory_bytes", runtime["available_memory_bytes"])
                         .put("low_memory", runtime["low_memory"])
                 }
+            ),
+            McpGateway.Tool(
+                name = "get_hosting_status",
+                description = "Read Android static hosting application and release health. Does not expose paths, source URLs, or secrets.",
+                handler = { _ ->
+                    val apps = hostingRegistry.list(100)
+                    val items = JSONArray()
+                    var deployedCount = 0
+                    var healthyStaticCount = 0
+                    var missingStaticCount = 0
+                    var retainedReleaseCount = 0
+                    var retainedExpandedBytes = 0L
+                    apps.forEach { app ->
+                        val releases = hostingDeploymentManager.releases(app.id)
+                        val activeId = hostingDeploymentManager.activeReleaseId(app.id)
+                        val active = releases.firstOrNull { it.id == activeId }
+                        val activeAvailable = active != null &&
+                            hostingDeploymentManager.activeDirectory(app.id)?.isDirectory == true
+                        if (app.state == HostingAppState.DEPLOYED) deployedCount++
+                        if (app.runtime == HostingRuntime.STATIC && app.state == HostingAppState.DEPLOYED) {
+                            if (activeAvailable) healthyStaticCount++ else missingStaticCount++
+                        }
+                        retainedReleaseCount += releases.size
+                        retainedExpandedBytes += releases.sumOf { it.expandedBytes }
+                        items.put(JSONObject()
+                            .put("id", app.id)
+                            .put("name", app.name)
+                            .put("slug", app.slug)
+                            .put("runtime", app.runtime.wireValue)
+                            .put("workload_type", app.workloadType.wireValue)
+                            .put("source_type", app.sourceType.wireValue)
+                            .put("state", app.state.wireValue)
+                            .put("updated_at", app.updatedAt)
+                            .put("active_release", if (active == null) JSONObject.NULL else JSONObject()
+                                .put("id", active.id)
+                                .put("available", activeAvailable)
+                                .put("file_count", active.fileCount)
+                                .put("expanded_bytes", active.expandedBytes)
+                                .put("created_at", active.createdAt))
+                        )
+                    }
+                    JSONObject()
+                        .put("platform", "android")
+                        .put("sampled_at_ms", System.currentTimeMillis())
+                        .put("application_count", apps.size)
+                        .put("deployed_application_count", deployedCount)
+                        .put("healthy_static_application_count", healthyStaticCount)
+                        .put("missing_static_release_count", missingStaticCount)
+                        .put("retained_release_count", retainedReleaseCount)
+                        .put("retained_release_expanded_bytes", retainedExpandedBytes)
+                        .put("process_execution_available", false)
+                        .put("per_application_resource_enforcement_available", false)
+                        .put("applications", items)
+                }
             )
         ), approvals = mcpApprovalCoordinator, audit = { event ->
             NativeDiagnostics.record(
