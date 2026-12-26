@@ -148,7 +148,20 @@ class OfflineFileCache {
       await _persist();
       return null;
     }
-    return entry;
+    final touched = OfflineFile(
+      key: entry.key,
+      server: entry.server,
+      path: entry.path,
+      volume: entry.volume,
+      name: entry.name,
+      size: entry.size,
+      modified: entry.modified,
+      localPath: entry.localPath,
+      accessedAt: DateTime.now(),
+    );
+    _entries[key] = touched;
+    await _persist();
+    return touched;
   }
 
   Future<OfflineFile> cache({
@@ -166,7 +179,22 @@ class OfflineFileCache {
     final server = serverId(api);
     final key = _key(server, volume, path);
     final existing = _entries[key];
-    if (existing != null && await File(existing.localPath).exists()) return existing;
+    if (existing != null && await File(existing.localPath).exists()) {
+      final touched = OfflineFile(
+        key: existing.key,
+        server: existing.server,
+        path: existing.path,
+        volume: existing.volume,
+        name: existing.name,
+        size: existing.size,
+        modified: existing.modified,
+        localPath: existing.localPath,
+        accessedAt: DateTime.now(),
+      );
+      _entries[key] = touched;
+      await _persist();
+      return touched;
+    }
 
     final root = await _root();
     final extension = name.contains('.')
