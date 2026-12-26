@@ -545,7 +545,25 @@ extension LinuxHostingAgentResources on LinuxHostingAgentApi {
     LinuxHostingAgentConfig config,
     String appId,
   ) async {
-    if (!RegExp(r'^[a-f0-9]{32}).hasMatch(appId)) {
+    if (!RegExp(r'^[a-f0-9]{32}
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+    );
+    if (response.statusCode != 200 || response.data == null ||
+        response.data?['configured'] != false) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not restore host resource defaults.',
+      );
+    }
+    return response.data!;
+  }
+}
+).hasMatch(appId)) {
       throw const FormatException('Invalid Linux-hosted application identifier.');
     }
     final response = await _client(config).delete<Map<String, dynamic>>(
