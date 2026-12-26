@@ -76,6 +76,27 @@ void main() {
       );
     });
 
+    test('metricsHistory validates identifiers and query bounds before network access', () async {
+      const config = LinuxHostingAgentConfig(
+        endpoint: 'https://hosting.example.com',
+        token: '0123456789abcdef0123456789abcdef',
+      );
+      final api = LinuxHostingAgentApi();
+
+      await expectLater(
+        api.metricsHistory(config, 'invalid'),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.metricsHistory(config, 'a' * 32, limit: 1001),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.metricsHistory(config, 'a' * 32, since: -1),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
     test('updateSftpUser requires a valid username and at least one change', () async {
       const config = LinuxHostingAgentConfig(
         endpoint: 'https://hosting.example.com',

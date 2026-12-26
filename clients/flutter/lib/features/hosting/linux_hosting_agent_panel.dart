@@ -704,6 +704,79 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     }
   }
 
+  Future<void> _metricsHistory(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    try {
+      final samples = await _api.metricsHistory(
+        config,
+        app['id'] as String,
+        limit: 60,
+      );
+      if (!mounted) return;
+      String percent(dynamic value) => value is num ? value.toStringAsFixed(1) + '%' : '—';
+      String mib(dynamic value) => value is num
+          ? (value / (1024 * 1024)).toStringAsFixed(1) + ' MiB'
+          : '—';
+      String bytes(dynamic value) {
+        if (value is! num) return '—';
+        const units = ['B', 'KiB', 'MiB', 'GiB'];
+        var amount = value.toDouble();
+        var unit = 0;
+        while (amount >= 1024 && unit < units.length - 1) {
+          amount /= 1024;
+          unit++;
+        }
+        return amount.toStringAsFixed(1) + ' ' + units[unit];
+      }
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Metrics history · ' + (app['name'] as String? ?? 'Application')),
+          content: SizedBox(
+            width: 560,
+            height: 380,
+            child: samples.isEmpty
+                ? const Text('No metrics samples yet. Samples are recorded when the metrics endpoint is queried; the agent does not poll continuously.')
+                : ListView.separated(
+                    itemCount: samples.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final sample = samples[index];
+                      final timestamp = (sample['sampled_at'] as num?)?.toInt() ?? 0;
+                      final used = sample['memory_usage_bytes'];
+                      final total = sample['memory_limit_bytes'];
+                      return ListTile(
+                        dense: true,
+                        title: Text(DateTime.fromMillisecondsSinceEpoch(
+                          timestamp * 1000,
+                        ).toLocal().toString()),
+                        subtitle: Text(
+                          'CPU ' + percent(sample['cpu_percent']) +
+                          ' · RAM ' + mib(used) + ' / ' + mib(total) +
+                          ' · PIDs ' + (sample['process_count']?.toString() ?? '—'),
+                        ),
+                        trailing: Text(
+                          '↓ ' + bytes(sample['network_rx_bytes']) + '\\n↑ ' + bytes(sample['network_tx_bytes']),
+                          textAlign: TextAlign.end,
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    }
+  }
+
   Future<void> _manageSftp() async {
     final config = _config;
     if (config == null) return;
@@ -1266,6 +1339,12 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                             onPressed: _busy ? null : () => _manageSecrets(app),
                             icon: const Icon(Icons.key_rounded),
                           ),
+                          if (app['runtime'] != 'static')
+                            IconButton(
+                              tooltip: 'Metrics history',
+                              onPressed: _busy ? null : () => _metricsHistory(app),
+                              icon: const Icon(Icons.monitor_heart_outlined),
+                            ),
                           if (app['runtime'] != 'static')
                             IconButton(
                               tooltip: 'Configure resource limits',
