@@ -38,6 +38,28 @@ class StaticSiteBackupArchiveTest {
     }
 
     @Test
+    fun generatedBackupCanBeRestoredByTheProductionArchiveInstaller() {
+        val root = kotlin.io.path.createTempDirectory("pocketlink-backup-").toFile()
+        try {
+            val release = File(root, "release")
+            assertTrue(release.mkdirs())
+            File(release, "index.html").writeText("A".repeat(96 * 1024))
+            val backup = File(root, "backup.zip")
+            val appId = "123e4567-e89b-12d3-a456-426614174001"
+            val releaseId = "123e4567-e89b-12d3-a456-426614174002"
+
+            val result = StaticSiteBackupArchive.create(release, backup)
+            val restored = StaticSiteArchiveInstaller(File(root, "hosting"))
+                .install(backup, appId, releaseId)
+
+            assertEquals(1, result.fileCount)
+            assertEquals("A".repeat(96 * 1024), File(restored.directory, "index.html").readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsMissingIndexAndRemovesPartialArchive() {
         val root = kotlin.io.path.createTempDirectory("pocketlink-backup-").toFile()
         try {
