@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketlink_client/core/network/offline_file_cache.dart';
 import 'package:pocketlink_client/core/network/server_api.dart';
 
+// Keep the regression test independent of TestWidgetsFlutterBinding's HTTP override.
 class _ControlledHttpAdapter implements HttpClientAdapter {
   final requestStarted = Completer<void>();
   final releaseSlowRequest = Completer<void>();
