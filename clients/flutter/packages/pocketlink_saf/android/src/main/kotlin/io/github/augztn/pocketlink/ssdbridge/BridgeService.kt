@@ -425,6 +425,16 @@ class BridgeService : Service() {
             return webDavServerStatus(context)
         }
 
+        fun setWebDavWriteEnabled(context: Context, enabled: Boolean): Map<String, Any?> {
+            val server = activeApiServer
+            if (server != null) return server.setWebDavWriteEnabled(enabled)
+            val preferences = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+            check(preferences.edit().putBoolean(NativeWebDavRoutes.WRITE_ENABLED_PREFERENCE, enabled).commit()) {
+                "Could not save WebDAV write permission."
+            }
+            return webDavServerStatus(context)
+        }
+
         fun setWebDavServerEnabled(context: Context, enabled: Boolean): Map<String, Any?> {
             val server = activeApiServer
             if (server != null) return server.setWebDavEnabled(enabled)
