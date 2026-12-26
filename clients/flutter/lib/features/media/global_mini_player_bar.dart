@@ -382,8 +382,15 @@ class _MiniPlayerGestureSurfaceState extends State<_MiniPlayerGestureSurface> {
     if (_lockedAxis == Axis.vertical) {
       if (_expandStarted) {
         widget.onExpandDragEnd?.call(velocity.dy);
-      } else if (!widget.isPlaying && velocity.dy > 300) {
-        widget.onDismiss();
+      } else {
+        final origin = _pointerDownPosition;
+        final downwardDistance =
+            origin == null ? 0.0 : event.position.dy - origin.dy;
+        // Dismissal only applies to a deliberate downward gesture. It hides
+        // the mini-player without stopping playback, whether playing or paused.
+        if (downwardDistance >= 60 || velocity.dy >= 500) {
+          widget.onDismiss();
+        }
       }
     } else if (_lockedAxis == Axis.horizontal) {
       if (widget.canSkipNext &&
