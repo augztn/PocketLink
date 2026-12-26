@@ -170,6 +170,28 @@ class OfflineFileCache {
         // manually modified. Never allow its paths to make cache cleanup
         // operate on files outside PocketLink's cache directory.
         if (localFile.absolute.parent.path != cacheRootPath) continue;
+        if (!await localFile.exists()) {
+          // A process can stop after the old target is moved aside but before
+          // the downloaded replacement is renamed into place. The durable
+          // index still points at the old target, so restore its backup.
+          final backupPrefix = '${localFile.path}.previous.';
+          File? newestBackup;
+          var newestTimestamp = -1;
+          await for (final entity in root.list(followLinks: false)) {
+            if (entity is! File) continue;
+            final backupPath = entity.path;
+            if (!backupPath.startsWith(backupPrefix)) continue;
+            final suffix = backupPath.substring(backupPrefix.length);
+            final timestamp = int.tryParse(suffix);
+            if (timestamp == null || timestamp <= newestTimestamp) continue;
+            if (entity.absolute.parent.path != cacheRootPath) continue;
+            newestBackup = entity;
+            newestTimestamp = timestamp;
+          }
+          if (newestBackup != null) {
+            await newestBackup.rename(localFile.path);
+          }
+        }
         if (await localFile.exists()) {
           loadedEntries[entry.key] = entry;
         }
