@@ -702,6 +702,14 @@ def status(aid:str):
  return {"app_id":aid,**state,"observed_state":observed,"application_state":persisted}
 
 
+@app.get("/api/apps/{aid}/metrics",dependencies=[Depends(auth)])
+def workload_metrics(aid:str):
+ workload_row(aid)
+ try: sample=runner.metrics(aid)
+ except RunnerError as error: raise HTTPException(503,str(error)) from error
+ return {"app_id":aid,**sample}
+
+
 @app.post("/api/apps/{aid}/deploy/source/github",dependencies=[Depends(auth)])
 def deploy_source_github(aid:str,body:GitHubDeploy):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()

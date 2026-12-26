@@ -343,6 +343,70 @@ class WorkloadRunner:
         except (ValueError, IndexError, AttributeError) as error:
             raise RunnerError("Podman returned an invalid container status.") from error
 
+    @staticmethod
+    def _parse_size(value: str) -> int | None:
+        match = re.fullmatch(r"\\s*([0-9]+(?:\\.[0-9]+)?)\\s*([kmgt]?i?b)\\s*", value, re.IGNORECASE)
+        if not match:
+            return None
+        unit = match.group(2).lower()
+        binary = "i" in unit
+        prefix = unit[0] if unit[0] in "kmg t".replace(" ", "") else ""
+        exponent = {"": 0, "k": 1, "m": 2, "g": 3, "t": 4}[prefix]
+        base = 1024 if binary else 1000
+        return int(float(match.group(1)) * (base ** exponent))
+
+    @classmethod
+    def _parse_size_pair(cls, value: str) -> tuple[int | None, int | None]:
+        parts = value.split("/", 1)
+        if len(parts) != 2:
+            return None, None
+        return cls._parse_size(parts[0]), cls._parse_size(parts[1])
+
+    def metrics(self, app_id: str) -> dict:
+        """Return a bounded, point-in-time resource sample from rootless Podman."""
+        raw = self._call(["stats", "--no-stream", "--format", "json", "pocketlink-" + app_id],
+                         timeout=30, check=False)
+        if not raw:
+            return {"available": False, "reason": "workload_not_running"}
+        try:
+            payload = json.loads(raw)
+            item = payload[0] if isinstance(payload, list) and payload else payload
+            if not isinstance(item, dict):
+                raise ValueError("stats response is not an object")
+            fields = {str(key).strip().lower().replace("_", " "): value for key, value in item.items()}
+            cpu_raw = str(fields.get("cpu %", "")).strip().rstrip("%")
+            memory_raw = str(fields.get("mem usage", ""))
+            memory_percent_raw = str(fields.get("mem %", "")).strip().rstrip("%")
+            network_raw = str(fields.get("net io", ""))
+            block_raw = str(fields.get("block io", ""))
+            memory_used, memory_limit = self._parse_size_pair(memory_raw)
+            network_rx, network_tx = self._parse_size_pair(network_raw)
+            block_read, block_write = self._parse_size_pair(block_raw)
+            cpu_percent = float(cpu_raw) if cpu_raw else None
+            memory_percent = float(memory_percent_raw) if memory_percent_raw else None
+            pids_raw = fields.get("pids")
+            pids = int(str(pids_raw)) if pids_raw not in (None, "") else None
+            values = (cpu_percent, memory_percent)
+            if any(value is not None and (value < 0 or value > 10000) for value in values):
+                raise ValueError("percentage outside supported bounds")
+            if pids is not None and pids < 0:
+                raise ValueError("negative process count")
+        except (ValueError, TypeError, IndexError) as error:
+            raise RunnerError("Podman returned invalid workload resource metrics.") from error
+        return {
+            "available": True,
+            "sampled_at": int(time.time()),
+            "cpu_percent": cpu_percent,
+            "memory_usage_bytes": memory_used,
+            "memory_limit_bytes": memory_limit,
+            "memory_percent": memory_percent,
+            "network_rx_bytes": network_rx,
+            "network_tx_bytes": network_tx,
+            "block_read_bytes": block_read,
+            "block_write_bytes": block_write,
+            "process_count": pids,
+        }
+
     def logs(self, app_id: str, tail: int = 200) -> str:
         return self._call(["logs", "--tail", str(max(1, min(tail, 500))), "pocketlink-" + app_id],
                           timeout=30, check=False)[-65536:]

@@ -294,3 +294,45 @@ def test_runner_call_cancels_named_build_container(tmp_path, monkeypatch):
 
     assert commands == [["podman", "--remote", "--url", "unix:///run/podman/podman.sock",
                          "kill", "pl-build-" + "a" * 32]]
+
+def test_metrics_normalize_podman_resource_sample(tmp_path, monkeypatch):
+    runner = WorkloadRunner(tmp_path)
+    payload = [{
+        "CPU %": "12.5%",
+        "Mem Usage": "128MiB / 512MiB",
+        "Mem %": "25.0%",
+        "Net IO": "1.5MB / 2MB",
+        "Block IO": "4MiB / 8MiB",
+        "PIDs": "7",
+    }]
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: __import__("json").dumps(payload))
+
+    sample = runner.metrics("a" * 32)
+
+    assert sample["available"] is True
+    assert sample["cpu_percent"] == 12.5
+    assert sample["memory_usage_bytes"] == 128 * 1024 * 1024
+    assert sample["memory_limit_bytes"] == 512 * 1024 * 1024
+    assert sample["memory_percent"] == 25.0
+    assert sample["network_rx_bytes"] == 1_500_000
+    assert sample["network_tx_bytes"] == 2_000_000
+    assert sample["block_read_bytes"] == 4 * 1024 * 1024
+    assert sample["block_write_bytes"] == 8 * 1024 * 1024
+    assert sample["process_count"] == 7
+
+
+def test_metrics_return_unavailable_when_workload_has_no_stats(tmp_path, monkeypatch):
+    runner = WorkloadRunner(tmp_path)
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: "")
+
+    assert runner.metrics("a" * 32) == {
+        "available": False, "reason": "workload_not_running"
+    }
+
+
+def test_metrics_reject_malformed_podman_response(tmp_path, monkeypatch):
+    runner = WorkloadRunner(tmp_path)
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: "not-json")
+
+    with pytest.raises(RunnerError, match="invalid workload resource metrics"):
+        runner.metrics("a" * 32)

@@ -113,3 +113,41 @@ def test_restart_persists_observed_state_for_application_and_deployment(
     assert app_state == expected
     assert deployment_state == expected
 
+
+def test_metrics_endpoint_returns_authenticated_resource_sample(client, monkeypatch):
+    app_id = _create_active_workload()
+    monkeypatch.setattr(hosting.runner, "metrics", lambda _app_id: {
+        "available": True, "cpu_percent": 3.5, "memory_usage_bytes": 1024,
+        "memory_limit_bytes": 4096, "memory_percent": 25.0,
+        "network_rx_bytes": 10, "network_tx_bytes": 20,
+        "block_read_bytes": 30, "block_write_bytes": 40, "process_count": 2,
+        "sampled_at": 123,
+    })
+
+    response = client.get(f"/api/apps/{app_id}/metrics", headers=AUTH)
+
+    assert response.status_code == 200
+    assert response.json()["app_id"] == app_id
+    assert response.json()["cpu_percent"] == 3.5
+    assert response.json()["memory_usage_bytes"] == 1024
+
+
+def test_metrics_endpoint_rejects_unauthenticated_request(client):
+    app_id = _create_active_workload()
+
+    response = client.get(f"/api/apps/{app_id}/metrics")
+
+    assert response.status_code == 401
+
+
+def test_metrics_endpoint_returns_service_unavailable_when_podman_fails(client, monkeypatch):
+    app_id = _create_active_workload()
+
+    def fail(_app_id):
+        raise hosting.RunnerError("Podman is unavailable")
+
+    monkeypatch.setattr(hosting.runner, "metrics", fail)
+    response = client.get(f"/api/apps/{app_id}/metrics", headers=AUTH)
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Podman is unavailable"
