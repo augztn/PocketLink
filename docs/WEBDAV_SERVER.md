@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-PocketLink exposes a read-only WebDAV view of its existing Android shared storage and user-granted SAF volumes. WebDAV is available through a compatibility adapter on the native Host listener (`8000/TCP`) and an independently managed dedicated listener (`8081/TCP`). Both reuse PocketLink's existing storage, authentication, network policy, and file-streaming infrastructure. WebDAV does not replace the PocketLink API, file manager, media index, or browser interface.
+PocketLink exposes WebDAV views of Android shared storage and user-granted SAF volumes. Internal shared storage supports optional write access; SAF/USB volumes remain read-only. WebDAV is available through a compatibility adapter on the native Host listener (`8000/TCP`) and an independently managed dedicated listener (`8081/TCP`). Both reuse PocketLink's existing storage, authentication, network policy, and file-streaming infrastructure. WebDAV does not replace the PocketLink API, file manager, media index, or browser interface.
 
 - Compatibility listener: the existing native Host on port `8000`, path `/dav/` (preserved).
 - Dedicated private listener: port `8081`, path `/dav/`; it is independently started and stopped with the Host.
@@ -11,12 +11,14 @@ PocketLink exposes a read-only WebDAV view of its existing Android shared storag
 - Default state: disabled.
 - Storage scope: Android shared internal storage at `/dav/`, plus user-granted SAF/USB volumes at `/dav-volumes/{volume_id}/`. The existing `/dav/` namespace and paths are unchanged.
 - SAF volume IDs are obtained from the authenticated `GET /api/storage/volumes` response and must be used unchanged. A disconnected volume or revoked SAF grant returns HTTP 404; reconnect or re-grant access before retrying.
-- Permissions: service disabled by default. When enabled, read access defaults to on and can be disabled independently; the setting is enforced by both native WebDAV listeners. Write access remains unavailable and write methods are rejected.
+- Permissions: service disabled by default. When enabled, read access defaults to on and write access defaults to off. Read and write permissions can be changed independently; write permission applies only to internal shared storage and is enforced by both native WebDAV listeners.
 - Streaming: file GET requests reuse PocketLink's existing original-file response path, including byte-range handling.
 
-## Read permission
+## Read and write permissions
 
-Read access is enabled by default when the WebDAV service is first enabled. It can be switched off in Host → Modules → WebDAV or through the authenticated API. When disabled, `GET`, `HEAD`, and `PROPFIND` return HTTP 403; `OPTIONS` remains available for client capability discovery. The preference is persisted independently of the service master switch. Write access is not implemented yet and cannot be enabled; do not assume uploads or mutations are available.
+Read access is enabled by default when the WebDAV service is first enabled. It can be switched off in Host → Modules → WebDAV or through the authenticated API. When disabled, `GET`, `HEAD`, and `PROPFIND` return HTTP 403; `OPTIONS` remains available for client capability discovery.
+
+Write access is disabled by default and must be explicitly enabled in Host → Modules → WebDAV. When enabled, internal shared storage supports `PUT`, `MKCOL`, and `DELETE`. Uploads require a valid `Content-Length`, are limited to 128 MiB, and are staged before replacement. Directory listings are bounded. The storage root cannot be deleted, and non-empty directories cannot be deleted. Write access does not extend to SAF/USB volume URLs, which remain read-only. Both preferences persist independently of the service master switch.
 
 ## Enable or disable
 
@@ -27,16 +29,25 @@ curl -u 'admin:<HOST_PASSWORD>' \
   http://<HOST_ADDRESS>:8000/api/network-sharing/webdav
 ```
 
-Enable:
+Enable read-only access:
 
 ```sh
 curl -u 'admin:<HOST_PASSWORD>' \
   -H 'Content-Type: application/json' \
-  -d '{"enabled":true,"read_enabled":true}' \
+  -d '{"enabled":true,"read_enabled":true,"write_enabled":false}' \
   http://<HOST_ADDRESS>:8000/api/network-sharing/webdav
 ```
 
-Disable the service by sending `{"enabled":false}` to the same endpoint. Disable only read access with `{"enabled":true,"read_enabled":false}`. Requests that attempt `write_enabled:true` receive HTTP 501 until writable methods are implemented. The setting is persisted in the app's private preferences. Replace the example username with the configured Host username.
+Enable write access explicitly:
+
+```sh
+curl -u 'admin:<HOST_PASSWORD>' \
+  -H 'Content-Type: application/json' \
+  -d '{"enabled":true,"read_enabled":true,"write_enabled":true}' \
+  http://<HOST_ADDRESS>:8000/api/network-sharing/webdav
+```
+
+Disable the service by sending `{"enabled":false}` to the same endpoint. Disable only read access with `{"enabled":true,"read_enabled":false}`; disable only write access with `{"enabled":true,"write_enabled":false}`. The settings are persisted in the app's private preferences. Replace the example username with the configured Host username.
 
 ## Host controls
 
@@ -76,12 +87,15 @@ Use the configured Host username and password. For remote access, use the device
 | PROPFIND | Lists resource properties; supports Depth 0 and 1 |
 | GET | Reads original files; supports the existing byte-range response implementation |
 | HEAD | Returns file headers without a response body |
+| PUT | Uploads or replaces an internal-storage file when write access is enabled; maximum 128 MiB |
+| MKCOL | Creates an internal-storage directory when write access is enabled |
+| DELETE | Deletes an internal-storage file or an empty directory when write access is enabled |
 
 Depth infinity is rejected to avoid unbounded recursive directory enumeration. In accordance with RFC 4918, a PROPFIND request that omits the Depth header is treated as an infinity-depth request and receives HTTP 403; clients should explicitly send `Depth: 0` or `Depth: 1`. Each immediate directory listing is capped at 2,000 entries; enumeration stops as soon as the cap is exceeded and returns HTTP 413. Internal paths use PocketLink's canonical-path resolver. SAF paths are resolved segment-by-segment beneath the selected persisted document-tree grant; invalid dot segments and separators are rejected.
 
 ## Deliberate limitations
 
-This remains a read-only compatibility slice, not a complete writable WebDAV implementation. Port `8081` uses the existing Host credential verifier and a bounded authentication rate limiter, and is restricted to loopback/Tailscale peers. Ordinary LAN access is deliberately not enabled: Basic/Bearer credentials over cleartext HTTP on Wi-Fi would expose reusable credentials to network observers. LAN support requires TLS or a separately scoped credential mechanism. There are no per-share credentials or WebDAV transcoding controls. SAF provider seeking varies; byte-range requests may be rejected when the provider cannot expose a seekable descriptor.
+Writable methods currently apply only to the internal shared-storage root at `/dav/`. SAF/USB volume paths under `/dav-volumes/{volume_id}/` remain read-only, and arbitrary custom folder roots are not yet supported. Port `8081` uses the existing Host credential verifier and a bounded authentication rate limiter, and is restricted to loopback/Tailscale peers. Ordinary LAN access is deliberately not enabled: Basic/Bearer credentials over cleartext HTTP on Wi-Fi would expose reusable credentials to network observers. LAN support requires TLS or a separately scoped credential mechanism. There are no per-share credentials or WebDAV transcoding controls. SAF provider seeking varies; byte-range requests may be rejected when the provider cannot expose a seekable descriptor.
 
 ## Validation
 
