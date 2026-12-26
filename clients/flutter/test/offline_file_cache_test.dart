@@ -105,5 +105,36 @@ void main() {
       await index.readAsString(),
       contains(found.accessedAt.toIso8601String()),
     );
+
+    // Server-scoped clear must preserve another server's cached files.
+    final secondApi = ServerApi(
+      baseUrl: 'http://127.0.0.1:8000',
+      username: 'another-cache-test',
+      password: 'cache-test',
+      httpClientAdapter: adapter,
+    );
+    try {
+      final secondServer = cache.serverId(secondApi);
+      final other = await cache.cache(
+        api: secondApi,
+        path: 'other.bin',
+        name: 'other.bin',
+        size: 4,
+        modified: 'now',
+      );
+      await cache.clear(server: cache.serverId(api));
+      expect(await cache.list(server: cache.serverId(api)), isEmpty);
+      expect(await cache.list(server: secondServer), hasLength(1));
+      expect(await File(found.localPath).exists(), isFalse);
+      expect(await File(other.localPath).exists(), isTrue);
+
+      // Global clear removes the remaining entry as well.
+      await cache.clear();
+      expect(await cache.list(), isEmpty);
+      expect(await File(other.localPath).exists(), isFalse);
+      expect((await index.readAsString()).trim(), '[]');
+    } finally {
+      secondApi.close(force: true);
+    }
   });
 }
