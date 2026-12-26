@@ -618,4 +618,32 @@ extension LinuxHostingAgentMetrics on LinuxHostingAgentApi {
         .map((item) => Map<String, dynamic>.from(item))
         .toList(growable: false);
   }
+  Future<List<Map<String, dynamic>>> metricsAlerts(
+    LinuxHostingAgentConfig config,
+    String appId, {
+    int limit = 50,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        limit < 1 || limit > 100) {
+      throw const FormatException('Invalid workload alerts request.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/alerts',
+      queryParameters: {'limit': limit},
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload alerts.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
 }

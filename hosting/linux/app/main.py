@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from cryptography.fernet import Fernet, InvalidToken
 from app.runner import WorkloadRunner, RunnerError, RunnerCancelled
 from app.sftp_store import SFTPStore, SFTPUserError
+from app.metrics_alerts import ensure_schema as ensure_metrics_alert_schema, evaluate_sample as evaluate_metrics_alerts, list_alerts as list_metrics_alerts
 ROOT=Path(os.getenv("POCKETLINK_HOSTING_DATA","/srv/data")).resolve()
 DB=ROOT/"state"/"hosting.sqlite3"; TOKEN=os.getenv("POCKETLINK_HOSTING_TOKEN","")
 SECRET_KEY=os.getenv("POCKETLINK_HOSTING_SECRET_KEY","")
@@ -82,6 +83,7 @@ def database():
   c.execute("CREATE TABLE IF NOT EXISTS workload_resource_limits(app_id TEXT PRIMARY KEY,memory_mib INTEGER NOT NULL,cpu_cores REAL NOT NULL,pids INTEGER NOT NULL,updated INTEGER NOT NULL)")
   c.execute("CREATE TABLE IF NOT EXISTS workload_metric_samples(id INTEGER PRIMARY KEY AUTOINCREMENT,app_id TEXT NOT NULL,sampled_at INTEGER NOT NULL,cpu_percent REAL,memory_usage_bytes INTEGER,memory_limit_bytes INTEGER,memory_percent REAL,network_rx_bytes INTEGER,network_tx_bytes INTEGER,block_read_bytes INTEGER,block_write_bytes INTEGER,process_count INTEGER)")
   c.execute("CREATE INDEX IF NOT EXISTS idx_workload_metric_samples_app_time ON workload_metric_samples(app_id,sampled_at DESC,id DESC)")
+  ensure_metrics_alert_schema(c)
   c.commit()
   yield c
   c.commit()
@@ -158,6 +160,9 @@ def capabilities():
   "telegram_bots":runner.available(),
   "persistent_app_data":True,
   "workload_metrics_history":True,
+  "workload_metrics_alerts":True,
+  "workload_metrics_alert_threshold_percent":90,
+  "workload_metrics_alert_consecutive_samples":3,
   "workload_metrics_history_retention_samples":1440,
   "sftp_service":True,
   "sftp_port":SFTP_PORT,
@@ -808,6 +813,7 @@ def workload_metrics(aid:str):
   with database() as c:
    c.execute("INSERT INTO workload_metric_samples(app_id,sampled_at,cpu_percent,memory_usage_bytes,memory_limit_bytes,memory_percent,network_rx_bytes,network_tx_bytes,block_read_bytes,block_write_bytes,process_count) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(aid,sampled_at,*values))
    c.execute("DELETE FROM workload_metric_samples WHERE app_id=? AND id NOT IN (SELECT id FROM workload_metric_samples WHERE app_id=? ORDER BY sampled_at DESC,id DESC LIMIT 1440)",(aid,aid))
+   evaluate_metrics_alerts(c,aid,sampled_at,sample)
  return {"app_id":aid,**sample}
 
 
@@ -824,6 +830,16 @@ def workload_metrics_history(aid:str,limit:int=100,since:int|None=None):
   else:
    rows=c.execute("SELECT sampled_at,cpu_percent,memory_usage_bytes,memory_limit_bytes,memory_percent,network_rx_bytes,network_tx_bytes,block_read_bytes,block_write_bytes,process_count FROM workload_metric_samples WHERE app_id=? AND sampled_at>=? ORDER BY sampled_at DESC,id DESC LIMIT ?",(aid,since,limit)).fetchall()
  return {"app_id":aid,"items":[dict(row) for row in rows],"retention_limit":1440}
+
+
+@app.get("/api/apps/{aid}/alerts",dependencies=[Depends(auth)])
+def workload_alerts(aid:str,limit:int=50):
+ workload_row(aid)
+ if not 1<=limit<=100:
+  raise HTTPException(400,"Alert history limit must be between 1 and 100.")
+ with database() as c:
+  items=list_metrics_alerts(c,aid,limit)
+ return {"app_id":aid,"items":items,"retention_limit":100}
 
 
 @app.post("/api/apps/{aid}/deploy/source/github",dependencies=[Depends(auth)])

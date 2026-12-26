@@ -309,3 +309,26 @@ def test_resource_limits_reject_static_applications(client):
         )
     response = client.get(f"/api/apps/{app_id}/resource-limits", headers=AUTH)
     assert response.status_code == 400
+
+
+
+def test_metrics_alerts_api_opens_after_three_high_samples_and_requires_authentication(
+    client, monkeypatch
+):
+    app_id = _create_active_workload()
+    timestamp = iter((301, 302, 303))
+    monkeypatch.setattr(hosting.runner, "metrics", lambda _app_id: {
+        "available": True, "cpu_percent": 95.0, "memory_usage_bytes": 1024,
+        "memory_limit_bytes": 4096, "memory_percent": 25.0,
+        "network_rx_bytes": 10, "network_tx_bytes": 20,
+        "block_read_bytes": 30, "block_write_bytes": 40, "process_count": 2,
+        "sampled_at": next(timestamp),
+    })
+    for _ in range(3):
+        assert client.get(f"/api/apps/{app_id}/metrics", headers=AUTH).status_code == 200
+    response = client.get(f"/api/apps/{app_id}/alerts", headers=AUTH)
+    assert response.status_code == 200
+    assert response.json()["items"][0]["metric"] == "cpu_percent"
+    assert response.json()["items"][0]["status"] == "active"
+    assert client.get(f"/api/apps/{app_id}/alerts").status_code == 401
+    assert client.get(f"/api/apps/{app_id}/alerts?limit=101", headers=AUTH).status_code == 400

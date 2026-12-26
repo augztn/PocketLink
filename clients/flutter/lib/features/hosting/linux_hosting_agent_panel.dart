@@ -710,11 +710,12 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     try {
       final appId = app['id'] as String;
       await _api.metrics(config, appId);
-      final samples = await _api.metricsHistory(
-        config,
-        appId,
-        limit: 60,
-      );
+      final values = await Future.wait<Object>([
+        _api.metricsHistory(config, appId, limit: 60),
+        _api.metricsAlerts(config, appId, limit: 50),
+      ]);
+      final samples = values[0] as List<Map<String, dynamic>>;
+      final alerts = values[1] as List<Map<String, dynamic>>;
       if (!mounted) return;
       String percent(dynamic value) => value is num ? value.toStringAsFixed(1) + '%' : '—';
       String mib(dynamic value) => value is num
@@ -738,9 +739,36 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
           content: SizedBox(
             width: 560,
             height: 380,
-            child: samples.isEmpty
-                ? const Text('No metrics samples yet. Samples are recorded when the metrics endpoint is queried; the agent does not poll continuously.')
-                : ListView.separated(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (alerts.isNotEmpty) ...[
+                  Text('Resource alerts', style: Theme.of(dialogContext).textTheme.titleSmall),
+                  SizedBox(
+                    height: 112,
+                    child: ListView(
+                      children: [
+                        for (final alert in alerts.take(2))
+                          ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              alert['status'] == 'active' ? Icons.warning_amber_rounded : Icons.check_circle_outline_rounded,
+                              color: alert['status'] == 'active' ? Theme.of(dialogContext).colorScheme.error : null,
+                            ),
+                            title: Text('${(alert['metric'] as String? ?? 'resource').toUpperCase()} ${alert['status'] == 'active' ? 'above threshold' : 'alert resolved'}'),
+                            subtitle: Text('Peak ${percent(alert['observed_value'])} · threshold ${percent(alert['threshold_percent'])}'),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const Divider(),
+                ],
+                Text('Metrics history', style: Theme.of(dialogContext).textTheme.titleSmall),
+                Expanded(
+                  child: samples.isEmpty
+                    ? const Center(child: Text('No metrics samples yet. The collector records active workloads automatically at its configured interval (60 seconds by default).'))
+                    : ListView.separated(
                     itemCount: samples.length,
                     separatorBuilder: (_, __) => const Divider(height: 1),
                     itemBuilder: (context, index) {
@@ -765,6 +793,9 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                       );
                     },
                   ),
+                ),
+              ],
+            ),
           ),
           actions: [
             TextButton(
