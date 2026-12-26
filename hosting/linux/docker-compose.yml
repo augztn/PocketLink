@@ -65,19 +65,16 @@ services:
     user: "1001:1001"
     restart: unless-stopped
     command: ["python", "-m", "app.metrics_collector"]
+    depends_on:
+      hosting-agent:
+        condition: service_healthy
     environment:
       POCKETLINK_HOSTING_DATA: /srv/data
-      POCKETLINK_HOSTING_HOST_DATA: ${POCKETLINK_HOSTING_HOST_DATA:?Set absolute host data path}
-      POCKETLINK_PODMAN_SOCKET: /run/podman/podman.sock
-      POCKETLINK_WORKLOAD_MEMORY: ${POCKETLINK_WORKLOAD_MEMORY:-512m}
-      POCKETLINK_WORKLOAD_CPUS: ${POCKETLINK_WORKLOAD_CPUS:-1}
-      POCKETLINK_WORKLOAD_PIDS: ${POCKETLINK_WORKLOAD_PIDS:-128}
+      POCKETLINK_HOSTING_TOKEN: ${POCKETLINK_HOSTING_TOKEN:?Set API token}
+      POCKETLINK_HOSTING_API: http://hosting-agent:8090
       POCKETLINK_METRICS_INTERVAL_SECONDS: ${POCKETLINK_METRICS_INTERVAL_SECONDS:-60}
     volumes:
-      - ${POCKETLINK_HOSTING_HOST_DATA:?Set absolute host data path}:/srv/data
-      - ${POCKETLINK_PODMAN_SOCKET:?Set rootless Podman socket}:/run/podman/podman.sock
-    group_add:
-      - "${PODMAN_SOCKET_GID:?Set Podman socket group id}"
+      - ${POCKETLINK_HOSTING_HOST_DATA:?Set absolute host data path}:/srv/data:ro
     read_only: true
     tmpfs: [/tmp:size=32m,noexec,nosuid]
     security_opt: [no-new-privileges:true]

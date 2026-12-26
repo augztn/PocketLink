@@ -1,29 +1,24 @@
 from __future__ import annotations
 
+import json
 import logging
 import os
 import signal
+import sqlite3
 import threading
 import time
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
-from app.main import database, runner
-
+ROOT = Path(os.getenv("POCKETLINK_HOSTING_DATA", "/srv/data")).resolve()
+DB = ROOT / "state" / "hosting.sqlite3"
+API_BASE = os.getenv("POCKETLINK_HOSTING_API", "http://hosting-agent:8090").rstrip("/")
+API_TOKEN = os.getenv("POCKETLINK_HOSTING_TOKEN", "")
 LOGGER = logging.getLogger("pocketlink.metrics")
 DEFAULT_INTERVAL_SECONDS = 60
 MIN_INTERVAL_SECONDS = 15
 MAX_INTERVAL_SECONDS = 3600
-RETENTION_SAMPLES = 1440
-METRIC_FIELDS = (
-    "cpu_percent",
-    "memory_usage_bytes",
-    "memory_limit_bytes",
-    "memory_percent",
-    "network_rx_bytes",
-    "network_tx_bytes",
-    "block_read_bytes",
-    "block_write_bytes",
-    "process_count",
-)
 
 
 def interval_seconds() -> int:
@@ -38,42 +33,41 @@ def interval_seconds() -> int:
     return value
 
 
-def collect_once() -> int:
-    """Sample every active dynamic workload once; return the number of saved samples."""
-    with database() as connection:
-        workloads = connection.execute(
+def active_workload_ids() -> list[str]:
+    if not DB.is_file():
+        return []
+    # The collector only reads the shared state database. Metric writes happen
+    # through the authenticated agent API, so this sidecar needs no Podman socket.
+    uri = DB.as_uri() + "?mode=ro"
+    with sqlite3.connect(uri, uri=True, timeout=5) as connection:
+        rows = connection.execute(
             "SELECT DISTINCT app_id FROM workload_deployments "
             "WHERE active=1 AND state='running' ORDER BY app_id"
         ).fetchall()
+    return [row[0] for row in rows]
 
+
+def collect_once() -> int:
+    """Ask the hosting agent to sample each active workload and persist its metrics."""
+    if len(API_TOKEN.encode("utf-8")) < 32:
+        raise RuntimeError("POCKETLINK_HOSTING_TOKEN must contain at least 32 bytes.")
     saved = 0
-    for workload in workloads:
-        app_id = workload["app_id"]
+    for app_id in active_workload_ids():
+        request = Request(
+            f"{API_BASE}/api/apps/{app_id}/metrics",
+            headers={
+                "Authorization": "Bearer " + API_TOKEN,
+                "Accept": "application/json",
+                "User-Agent": "PocketLink-Metrics-Collector/1",
+            },
+        )
         try:
-            sample = runner.metrics(app_id)
-            if sample.get("available") is not True:
-                continue
-            sampled_at = sample.get("sampled_at")
-            if not isinstance(sampled_at, int) or sampled_at < 0:
-                raise ValueError("Runner returned an invalid sample timestamp.")
-            values = tuple(sample.get(field) for field in METRIC_FIELDS)
-            with database() as connection:
-                connection.execute(
-                    "INSERT INTO workload_metric_samples("
-                    "app_id,sampled_at,cpu_percent,memory_usage_bytes,memory_limit_bytes,"
-                    "memory_percent,network_rx_bytes,network_tx_bytes,block_read_bytes,"
-                    "block_write_bytes,process_count) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                    (app_id, sampled_at, *values),
-                )
-                connection.execute(
-                    "DELETE FROM workload_metric_samples WHERE app_id=? AND id NOT IN "
-                    "(SELECT id FROM workload_metric_samples WHERE app_id=? "
-                    "ORDER BY sampled_at DESC,id DESC LIMIT ?)",
-                    (app_id, app_id, RETENTION_SAMPLES),
-                )
-            saved += 1
-        except Exception:
-            # One broken workload must not stop sampling the remaining applications.
+            with urlopen(request, timeout=35) as response:
+                payload = json.loads(response.read(64 * 1024).decode("utf-8"))
+            if payload.get("available") is True and payload.get("app_id") == app_id:
+                saved += 1
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError, UnicodeDecodeError):
+            # A single app or transient API failure must not stop other samples.
             LOGGER.exception("Could not collect workload metrics for app %s.", app_id)
     return saved
 
