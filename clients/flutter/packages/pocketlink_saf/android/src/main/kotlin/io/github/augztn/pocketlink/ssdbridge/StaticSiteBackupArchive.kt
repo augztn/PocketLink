@@ -54,8 +54,14 @@ internal object StaticSiteBackupArchive {
                             "Static release contains a non-regular file"
                         }
                         val relative = root.toPath().relativize(path).toString().replace(File.separatorChar, '/')
-                        require(relative.isNotBlank() && relative.split('/').none { it.isBlank() || it == "." || it == ".." }) {
-                            "Static release contains an invalid relative path"
+                        require(relative.isNotBlank() &&
+                            relative.length <= StaticSiteArchiveInstaller.MAX_PATH_CHARS &&
+                            '\\\\' !in relative && '\\u0000' !in relative &&
+                            !relative.startsWith('/') &&
+                            !relative.split('/').first().contains(':') &&
+                            relative.split('/').none { it.isBlank() || it == "." || it == ".." }
+                        ) {
+                            "Static release contains a path that cannot be safely restored"
                         }
                         count++
                         require(count <= MAX_ENTRIES) { "Static release contains too many files to back up" }
