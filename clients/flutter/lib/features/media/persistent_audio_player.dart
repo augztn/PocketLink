@@ -1530,7 +1530,9 @@ class PersistentAudioPlayer extends ChangeNotifier {
   }
 
   void dismissMiniPlayer() {
-    if (player.state.playback.playWhenReady || _miniPlayerDismissed) return;
+    if (_miniPlayerDismissed) return;
+    // Hiding the mini-player is independent of transport state; playback
+    // continues in the background and can be reopened from the Music entry.
     _miniPlayerDismissed = true;
     notifyListeners();
   }
