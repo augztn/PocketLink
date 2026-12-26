@@ -99,6 +99,16 @@ class OfflineFileCache {
     if (await file.exists()) await file.delete();
   }
 
+  // Cleanup happens after the new index is durable. A filesystem cleanup
+  // failure must not roll back a committed index after some victims are gone.
+  Future<void> _deleteIfPresentBestEffort(String path) async {
+    try {
+      await _deleteIfPresent(path);
+    } catch (_) {
+      // Stale cache files are harmless and can be cleaned up on a later pass.
+    }
+  }
+
   Future<Directory> _root() async {
     final cached = _directory;
     if (cached != null) return cached;
@@ -289,11 +299,15 @@ class OfflineFileCache {
           );
           _entries[key] = entry;
           await _persist();
-          for (final victim in evicted) { await _deleteIfPresent(victim.localPath); }
-          if (previous != null && previous.localPath != target.path) {
-            await _deleteIfPresent(previous.localPath);
+          for (final victim in evicted) {
+            await _deleteIfPresentBestEffort(victim.localPath);
           }
-          if (backup != null) await _deleteIfPresent(backup.path);
+          if (previous != null && previous.localPath != target.path) {
+            await _deleteIfPresentBestEffort(previous.localPath);
+          }
+          if (backup != null) {
+            await _deleteIfPresentBestEffort(backup.path);
+          }
           return entry;
         } catch (_) {
           await _deleteIfPresent(target.path);
