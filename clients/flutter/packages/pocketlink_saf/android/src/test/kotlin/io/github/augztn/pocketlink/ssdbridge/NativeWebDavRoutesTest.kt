@@ -48,6 +48,33 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
+    fun collectionPathAcceptsOneTrailingSlashButRejectsDuplicateSeparators() {
+        val root = Files.createTempDirectory("pocketlink-webdav-collection").toFile()
+        try {
+            val music = File(root, "Music").apply { check(mkdirs()) }
+            File(music, "track.flac").writeText("audio")
+            val routes = routes(root, enabled = true)
+
+            val response = routes.serve(
+                session("/dav/Music/", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "1"))
+            ) ?: error("WebDAV route did not handle collection PROPFIND")
+            val body = response.data.bufferedReader().use { it.readText() }
+
+            assertEquals(207, response.status.requestStatus)
+            assertTrue(body.contains("/dav/Music/"))
+            assertTrue(body.contains("track.flac"))
+            assertEquals(
+                400,
+                routes.serve(
+                    session("/dav/Music//", NanoHTTPD.Method.PROPFIND, mapOf("depth" to "1"))
+                )?.status?.requestStatus
+            )
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun readMethodsAreForbiddenWhenReadPermissionIsDisabled() {
         val root = Files.createTempDirectory("pocketlink-webdav-read-disabled").toFile()
         try {
