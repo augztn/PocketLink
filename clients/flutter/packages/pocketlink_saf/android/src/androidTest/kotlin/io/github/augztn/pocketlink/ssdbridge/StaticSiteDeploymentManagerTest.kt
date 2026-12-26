@@ -101,7 +101,7 @@ class StaticSiteDeploymentManagerTest {
         )
         registry.transition(app.id, HostingAppState.QUEUED)
         registry.transition(app.id, HostingAppState.FAILED)
-        val archive = File(context.cacheDir, "hosting-failed-\u0024{UUID.randomUUID()}.zip")
+        val archive = File(context.cacheDir, "hosting-failed-" + UUID.randomUUID() + ".zip")
         ZipOutputStream(archive.outputStream()).use { zip ->
             zip.putNextEntry(ZipEntry("index.html"))
             zip.write("<h1>must not activate</h1>".toByteArray())
