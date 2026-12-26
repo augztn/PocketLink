@@ -271,8 +271,9 @@ class WorkloadRunner:
             command = " && ".join("php -l " + entry for _ in steps)
         name = "pl-build-" + app_id
         self._call(["rm", "-f", name], check=False)
+        container_user = f"{os.getuid()}:{os.getgid()}"
         output = self._call(["run", "--rm", "--name", name, "--pull=missing", "--network=slirp4netns",
-                    "--memory=1g", "--cpus=2", "--pids-limit=256", "--userns=keep-id", "--user=1000:1000",
+                    "--memory=1g", "--cpus=2", "--pids-limit=256", "--userns=keep-id", "--user=" + container_user,
                     "--cap-drop=all", "--security-opt=no-new-privileges", "--volume",
                     self._source_on_host(source) + ":/workspace:rw", "--workdir", "/workspace",
                     "--entrypoint=sh", self.IMAGES[runtime], "-lc", command], timeout=900,
@@ -322,13 +323,14 @@ class WorkloadRunner:
                 document_root = "/workspace/public" if (source / "public" / "index.php").is_file() else "/workspace"
                 command = ["php", "-S", "0.0.0.0:8080", "-t", document_root]
             data_dir = self._app_data_path(app_id)
+            container_user = f"{os.getuid()}:{os.getgid()}"
             args = ["run", "--detach", "--name", name, "--pull=missing",
                     "--label", "io.pocketlink.app=" + app_id, "--label", "io.pocketlink.kind=" + kind,
                     "--restart=unless-stopped", "--network=slirp4netns",
                     "--memory", str(limits["memory_mib"]) + "m",
                     "--cpus", str(limits["cpu_cores"]), "--pids-limit", str(limits["pids"]),
                     "--userns=keep-id",
-                    "--user=1000:1000", "--read-only", "--cap-drop=all",
+                    "--user=" + container_user, "--read-only", "--cap-drop=all",
                     "--security-opt=no-new-privileges", "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
                     "--volume", self._source_on_host(source) + ":/workspace:ro",
                     "--volume", self._source_on_host(data_dir) + ":/data:rw",
