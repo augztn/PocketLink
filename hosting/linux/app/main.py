@@ -36,17 +36,23 @@ class DeploymentBodyLimit:
  def __init__(self,app,limit:int):
   self.app=app; self.limit=limit
  async def __call__(self,scope,receive,send):
-  if scope["type"]!="http" or scope.get("method")!="POST" or not (re.fullmatch(r"/api/apps/[^/]+/deploy(?:/(?:github|source))?",scope.get("path","")) or re.fullmatch(r"/webhooks/github/[a-f0-9]{32}",scope.get("path",""))):
+  path=scope.get("path","")
+  webhook=bool(re.fullmatch(r"/webhooks/github/[a-f0-9]{32}",path))
+  restore=path=="/api/apps/restore"
+  deployment=bool(re.fullmatch(r"/api/apps/[^/]+/deploy(?:/(?:github|source))?",path))
+  if scope["type"]!="http" or scope.get("method")!="POST" or not (webhook or restore or deployment):
    await self.app(scope,receive,send); return
-  limit=1024*1024 if scope.get("path","").startswith("/webhooks/") else self.limit
+  limit=1024*1024 if webhook else MAX_ARCHIVE_BYTES+1024*1024 if restore else self.limit
+  detail=("Webhook request exceeds the 1 MiB request limit" if webhook else
+          "Backup restore request exceeds the 1 GiB request limit" if restore else
+          "Deployment request exceeds the 65 MiB request limit")
   headers={key.lower():value for key,value in scope.get("headers",[])}
   declared=headers.get(b"content-length")
   if declared:
    try: too_large=int(declared)>limit
    except ValueError: too_large=True
    if too_large:
-    body=(b'{"detail":"Webhook request exceeds the 1 MiB request limit"}'
-          if limit < self.limit else b'{"detail":"Deployment request exceeds the 65 MiB request limit"}')
+    body=json.dumps({"detail":detail}).encode("utf-8")
     await send({"type":"http.response.start","status":413,"headers":[(b"content-type",b"application/json"),(b"content-length",str(len(body)).encode())]})
     await send({"type":"http.response.body","body":body})
     return
@@ -57,14 +63,13 @@ class DeploymentBodyLimit:
    if message["type"]=="http.request":
     received+=len(message.get("body",b""))
     if received>limit:
-     detail = "Webhook request exceeds the 1 MiB request limit" if limit < self.limit else "Deployment request exceeds the 65 MiB request limit"
+     
      raise HTTPException(413,detail)
    return message
   try: await self.app(scope,limited_receive,send)
   except HTTPException as error:
    if error.status_code!=413: raise
-   body=(b'{"detail":"Webhook request exceeds the 1 MiB request limit"}'
-         if limit < self.limit else b'{"detail":"Deployment request exceeds the 65 MiB request limit"}')
+   body=json.dumps({"detail":detail}).encode("utf-8")
    await send({"type":"http.response.start","status":413,"headers":[(b"content-type",b"application/json"),(b"content-length",str(len(body)).encode())]})
    await send({"type":"http.response.body","body":body})
 
