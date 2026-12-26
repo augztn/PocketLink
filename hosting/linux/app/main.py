@@ -31,6 +31,9 @@ CADDY_ENABLED=os.getenv("POCKETLINK_CADDY_ENABLED","0")=="1"
 WEBHOOK_DOMAIN=os.getenv("POCKETLINK_GITHUB_WEBHOOK_DOMAIN","").strip().lower().rstrip(".")
 _build_cancel_lock=threading.Lock()
 _build_cancel_events:dict[str,threading.Event]={}
+_schedule_stop=threading.Event()
+_schedule_thread:threading.Thread|None=None
+_schedule_worker_lock=threading.Lock()
 
 class DeploymentBodyLimit:
  def __init__(self,app,limit:int):
@@ -89,6 +92,8 @@ def database():
   c.execute("CREATE TABLE IF NOT EXISTS webhook_deliveries(delivery_id TEXT PRIMARY KEY,app_id TEXT NOT NULL,repository TEXT NOT NULL,branch TEXT NOT NULL,status TEXT NOT NULL,created INTEGER NOT NULL,updated INTEGER NOT NULL,error TEXT)")
   c.execute("CREATE TABLE IF NOT EXISTS build_runs(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,created INTEGER NOT NULL,runtime TEXT NOT NULL,status TEXT NOT NULL,log TEXT NOT NULL DEFAULT '')")
   c.execute("CREATE TABLE IF NOT EXISTS workload_resource_limits(app_id TEXT PRIMARY KEY,memory_mib INTEGER NOT NULL,cpu_cores REAL NOT NULL,pids INTEGER NOT NULL,updated INTEGER NOT NULL)")
+  c.execute("CREATE TABLE IF NOT EXISTS app_schedules(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,action TEXT NOT NULL,interval_seconds INTEGER NOT NULL,next_run INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL,last_run INTEGER,last_status TEXT NOT NULL DEFAULT 'pending',last_error TEXT)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_app_schedules_due ON app_schedules(enabled,next_run)")
   c.execute("CREATE TABLE IF NOT EXISTS workload_metric_samples(id INTEGER PRIMARY KEY AUTOINCREMENT,app_id TEXT NOT NULL,sampled_at INTEGER NOT NULL,cpu_percent REAL,memory_usage_bytes INTEGER,memory_limit_bytes INTEGER,memory_percent REAL,network_rx_bytes INTEGER,network_tx_bytes INTEGER,block_read_bytes INTEGER,block_write_bytes INTEGER,process_count INTEGER)")
   c.execute("CREATE INDEX IF NOT EXISTS idx_workload_metric_samples_app_time ON workload_metric_samples(app_id,sampled_at DESC,id DESC)")
   ensure_metrics_alert_schema(c)
@@ -123,6 +128,11 @@ class ResourceLimitsBody(BaseModel):
  memory_mib:int=Field(ge=64,le=8192)
  cpu_cores:float=Field(ge=0.1,le=8.0)
  pids:int=Field(ge=16,le=1024)
+class ScheduleDraft(BaseModel):
+ action:str=Field(pattern=r"^(start|stop|restart)$")
+ interval_seconds:int=Field(ge=300,le=2592000)
+class ScheduleUpdate(BaseModel):
+ enabled:bool
 class SecretBody(BaseModel):
  name:str=Field(min_length=1,max_length=128,pattern=r"^[A-Z_][A-Z0-9_]*$")
  value:str=Field(min_length=1,max_length=MAX_SECRET_VALUE_BYTES)
@@ -767,6 +777,52 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
   if has_domain: rebuild_caddyfile()
  return {"deployment":{"id":rid,"app_id":aid,"file_count":count,"expanded_bytes":expanded,"state":"running",**result}}
 
+def schedule_payload(row:sqlite3.Row)->dict:
+ return {"id":row["id"],"app_id":row["app_id"],"action":row["action"],
+         "interval_seconds":row["interval_seconds"],"next_run":row["next_run"],
+         "enabled":bool(row["enabled"]),"created":row["created"],"updated":row["updated"],
+         "last_run":row["last_run"],"last_status":row["last_status"],"last_error":row["last_error"]}
+
+@app.get("/api/apps/{aid}/schedules",dependencies=[Depends(auth)])
+def list_schedules(aid:str):
+ with database() as c:
+  application=c.execute("SELECT runtime FROM apps WHERE id=?",(aid,)).fetchone()
+  if not application: raise HTTPException(404,"Application not found")
+  rows=c.execute("SELECT * FROM app_schedules WHERE app_id=? ORDER BY created DESC",(aid,)).fetchall()
+ return {"items":[schedule_payload(row) for row in rows]}
+
+@app.post("/api/apps/{aid}/schedules",dependencies=[Depends(auth)])
+def create_schedule(aid:str,body:ScheduleDraft):
+ application,_=workload_row(aid)
+ if application["runtime"]=="static": raise HTTPException(400,"Static websites do not need process schedules.")
+ if body.action not in {"start","stop","restart"}: raise HTTPException(400,"Unsupported scheduled action.")
+ now=int(time.time()); schedule_id=uuid.uuid4().hex
+ with database() as c:
+  c.execute("INSERT INTO app_schedules(id,app_id,action,interval_seconds,next_run,enabled,created,updated,last_status) VALUES(?,?,?,?,?,1,?,?,'pending')",
+            (schedule_id,aid,body.action,body.interval_seconds,now+body.interval_seconds,now,now))
+  row=c.execute("SELECT * FROM app_schedules WHERE id=?",(schedule_id,)).fetchone()
+ return {"schedule":schedule_payload(row)}
+
+@app.patch("/api/apps/{aid}/schedules/{schedule_id}",dependencies=[Depends(auth)])
+def update_schedule(aid:str,schedule_id:str,body:ScheduleUpdate):
+ if not re.fullmatch(r"[a-f0-9]{32}",schedule_id): raise HTTPException(404,"Schedule not found")
+ now=int(time.time())
+ with database() as c:
+  changed=c.execute("UPDATE app_schedules SET enabled=?,next_run=?,updated=?,last_status=CASE WHEN ?=1 THEN 'pending' ELSE 'disabled' END,last_error=NULL WHERE id=? AND app_id=?",
+                    (int(body.enabled),now+c.execute("SELECT interval_seconds FROM app_schedules WHERE id=? AND app_id=?",(schedule_id,aid)).fetchone()["interval_seconds"] if body.enabled and c.execute("SELECT 1 FROM app_schedules WHERE id=? AND app_id=?",(schedule_id,aid)).fetchone() else now,now,int(body.enabled),schedule_id,aid)).rowcount
+  if not changed: raise HTTPException(404,"Schedule not found")
+  row=c.execute("SELECT * FROM app_schedules WHERE id=?",(schedule_id,)).fetchone()
+ return {"schedule":schedule_payload(row)}
+
+@app.delete("/api/apps/{aid}/schedules/{schedule_id}",dependencies=[Depends(auth)])
+def delete_schedule(aid:str,schedule_id:str):
+ if not re.fullmatch(r"[a-f0-9]{32}",schedule_id): raise HTTPException(404,"Schedule not found")
+ with database() as c:
+  changed=c.execute("DELETE FROM app_schedules WHERE id=? AND app_id=?",(schedule_id,aid)).rowcount
+ if not changed: raise HTTPException(404,"Schedule not found")
+ return {"deleted":True,"id":schedule_id}
+
+
 @app.post("/api/apps/{aid}/start",dependencies=[Depends(auth)])
 def start(aid:str):
  application,deployment=workload_row(aid)
@@ -1277,6 +1333,66 @@ def stop_webhook_worker() -> None:
  _webhook_stop.set()
  if _webhook_thread is not None:
   _webhook_thread.join(timeout=5)
+
+
+def run_scheduled_action(schedule:dict)->None:
+ aid=schedule["app_id"]
+ action=schedule["action"]
+ if action=="start":
+  observed=runner.status(aid)
+  if observed.get("running") is True:
+   return
+  start(aid)
+ elif action=="stop":
+  stop(aid)
+ elif action=="restart":
+  restart(aid)
+ else:
+  raise RuntimeError("Unsupported stored schedule action")
+
+
+def _schedule_worker()->None:
+ while not _schedule_stop.wait(5):
+  now=int(time.time())
+  try:
+   with database() as c:
+    due=c.execute("SELECT * FROM app_schedules WHERE enabled=1 AND next_run<=? ORDER BY next_run LIMIT 10",(now,)).fetchall()
+   for row in due:
+    schedule=dict(row)
+    with database() as c:
+     claimed=c.execute("UPDATE app_schedules SET next_run=?,last_run=?,last_status='running',last_error=NULL WHERE id=? AND enabled=1 AND next_run<=?",
+                       (now+schedule["interval_seconds"],now,schedule["id"],now)).rowcount
+    if not claimed: continue
+    try:
+     run_scheduled_action(schedule)
+     status="success"; error=None
+    except Exception as failure:
+     detail=getattr(failure,"detail",None) or str(failure) or "Scheduled action failed"
+     status="failed"; error=str(detail)[:1000]
+    with database() as c:
+     c.execute("UPDATE app_schedules SET last_status=?,last_error=?,updated=? WHERE id=?",
+               (status,error,int(time.time()),schedule["id"]))
+  except Exception:
+   # A transient database error must not terminate the daemon worker.
+   continue
+
+
+@app.on_event("startup")
+def start_schedule_worker()->None:
+ global _schedule_thread
+ _schedule_stop.clear()
+ with database() as c:
+  c.execute("UPDATE app_schedules SET last_status='failed',last_error='Hosting agent restarted while this action was running' WHERE last_status='running'")
+ if _schedule_thread is None or not _schedule_thread.is_alive():
+  _schedule_thread=threading.Thread(target=_schedule_worker,name="pocketlink-schedule-worker",daemon=True)
+  _schedule_thread.start()
+
+
+@app.on_event("shutdown")
+def stop_schedule_worker()->None:
+ _schedule_stop.set()
+ if _schedule_thread is not None:
+  _schedule_thread.join(timeout=5)
 
 
 @app.on_event("startup")
