@@ -115,6 +115,9 @@ def restore_backup(root:Path,connection:sqlite3.Connection,upload:BinaryIO,key:s
         aid=manifest.get("application_id")
         if not isinstance(aid,str) or not re.fullmatch(r"[a-f0-9]{32}",aid): raise BackupError("Invalid application identifier in backup.")
         if manifest.get("secret_key_sha256")!=fingerprint: raise BackupError("Backup uses a different hosting secret key; configure the original key before restoring.")
+        if isinstance(rows,dict) and set(rows)==set(TABLES[:-1]):
+            # Version 1 backups created before interval scheduling did not contain this table.
+            rows["app_schedules"]=[]
         if not isinstance(rows,dict) or set(rows)!=set(TABLES) or not isinstance(rows["apps"],list) or len(rows["apps"])!=1:
             raise BackupError("Backup database records are incomplete.")
         app=rows["apps"][0]
