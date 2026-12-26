@@ -155,10 +155,19 @@ internal class McpGateway(
             }
             val coordinator = approvals ?: return toolFailure(id, "Mutation approvals unavailable")
             val approvalId = params.opt("approvalGrantId") as? String
-                ?: return toolFailure(id, "Explicit approval required")
-            if (!coordinator.consumeSensitiveApproval(approvalId, clientId, name, arguments)) {
-                return toolFailure(id, "Approval expired, mismatched, or already used")
+            val approvalRequestId = params.opt("approvalRequestId") as? String
+            val approved = when {
+                !approvalId.isNullOrBlank() ->
+                    coordinator.consumeSensitiveApproval(approvalId, clientId, name, arguments)
+                !approvalRequestId.isNullOrBlank() ->
+                    coordinator.consumePendingApproval(approvalRequestId, clientId, name, arguments)
+                else -> {
+                    val pending = coordinator.requestApproval(clientId, name, arguments)
+                    return if (pending == null) toolFailure(id, "Owner approval queue is full. Retry later.")
+                    else toolApprovalRequired(id, pending.id)
+                }
             }
+            if (!approved) return toolFailure(id, "Approval is pending, expired, mismatched, or already used")
             if (tool.risk == Risk.DESTRUCTIVE) {
                 val confirmationId = params.opt("deviceConfirmationGrantId") as? String
                     ?: return toolFailure(id, "Fresh on-device confirmation required")
@@ -250,6 +259,16 @@ internal class McpGateway(
         }
         return null
     }
+
+    private fun toolApprovalRequired(id: Any?, requestId: String) =
+        success(id, JSONObject()
+            .put("content", JSONArray().put(JSONObject().put("type", "text").put(
+                "text", "PocketLink owner approval required. After approval, retry with approvalRequestId='$requestId'."
+            )))
+            .put("structuredContent", JSONObject()
+                .put("approval_required", true)
+                .put("approval_request_id", requestId))
+            .put("isError", true))
 
     private fun toolFailure(id: Any?, message: String) =
         success(id, JSONObject()
