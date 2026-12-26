@@ -1,4 +1,4 @@
-import io,sqlite3,zipfile,json,hashlib,os,stat
+import io,sqlite3,zipfile,json,hashlib,os,stat,os,stat
 import pytest
 from cryptography.fernet import Fernet
 from app.application_backup import BackupError,create_backup,restore_backup,FORMAT_VERSION
@@ -33,7 +33,7 @@ def _seed(root,db):
         db.execute("INSERT INTO workload_metric_samples(app_id,sampled_at,cpu_percent) VALUES(?,?,?)",(APP_ID,10,95.0))
         db.execute("INSERT INTO workload_metric_alerts(app_id,metric,threshold_percent,observed_value,status,started_at) VALUES(?,?,?,?,?,?)",(APP_ID,"cpu_percent",90.0,95.0,"active",10))
     (root/"apps"/APP_ID).mkdir(parents=True)
-    source=root/"workloads"/APP_ID/("d"*32); source.mkdir(parents=True); (source/"main.py").write_text("print('ok')")
+    source=root/"workloads"/APP_ID/("d"*32); source.mkdir(parents=True); (source/"main.py").write_text("print('ok')"); os.chmod(source/"main.py",0o755)
     data=root/"app-data"/APP_ID; data.mkdir(parents=True); (data/"db.sqlite").write_bytes(b"persistent-data")
 
 def test_backup_restore_round_trip_preserves_data_and_encrypted_credentials(tmp_path):
@@ -42,6 +42,7 @@ def test_backup_restore_round_trip_preserves_data_and_encrypted_credentials(tmp_
     with backup.open("rb") as stream: result=restore_backup(dst,restored_db,stream,KEY)
     assert result["restored"] and result["state"]=="stopped"
     assert (dst/"workloads"/APP_ID/("d"*32)/"main.py").read_text()=="print('ok')"
+    assert stat.S_IMODE((dst/"workloads"/APP_ID/("d"*32)/"main.py").stat().st_mode)==0o755
     assert stat.S_IMODE((dst/"workloads"/APP_ID/("d"*32)/"main.py").stat().st_mode)==0o755
     assert (dst/"app-data"/APP_ID/"db.sqlite").read_bytes()==b"persistent-data"
     assert restored_db.execute("SELECT COUNT(*) FROM app_secrets").fetchone()[0]==1
