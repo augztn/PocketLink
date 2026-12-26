@@ -161,6 +161,10 @@ class OfflineFileCache {
       final loadedEntries = <String, OfflineFile>{};
       final cacheRootPath = root.absolute.path;
       for (final entry in decodedEntries) {
+        // A malformed negative size would reduce aggregate usage and could
+        // bypass LRU capacity accounting. Ignore that record without deleting
+        // its file; the next successful index write will omit it.
+        if (entry.size < 0) continue;
         final localFile = File(entry.localPath);
         // The index is app-private, but it can still be stale, corrupted, or
         // manually modified. Never allow its paths to make cache cleanup
