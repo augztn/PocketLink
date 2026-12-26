@@ -298,7 +298,7 @@ def _delete_app_locked(aid:str):
   try: runner.remove(aid)
   except RunnerError as error: raise HTTPException(503,"Cannot safely delete a running workload while the rootless runner is unavailable.") from error
  try:
-  for category in ("apps","sites","workloads"):
+  for category in ("apps","sites","workloads","app-data"):
    base=(ROOT/category).resolve()
    target=(base/aid).resolve()
    if base not in target.parents:

@@ -106,6 +106,29 @@ class WorkloadRunner:
             raise RunnerError("Workload source is outside the hosting data directory.") from error
         return str(self.host_root / relative)
 
+    def _app_data_path(self, app_id: str) -> Path:
+        if not re.fullmatch(r"[a-f0-9]{32}", app_id):
+            raise RunnerError("Invalid application identifier for persistent data.")
+        base = self.root / "app-data"
+        try:
+            base.mkdir(parents=True, exist_ok=True, mode=0o700)
+            if base.is_symlink():
+                raise RunnerError("Persistent application data root must not be a symbolic link.")
+            resolved_base = base.resolve(strict=True)
+            if self.root not in resolved_base.parents:
+                raise RunnerError("Persistent application data root is outside the hosting directory.")
+            path = base / app_id
+            if path.is_symlink():
+                raise RunnerError("Persistent application data directory must not be a symbolic link.")
+            path.mkdir(mode=0o700, exist_ok=True)
+            resolved_path = path.resolve(strict=True)
+            if resolved_path.parent != resolved_base or not resolved_path.is_dir():
+                raise RunnerError("Persistent application data directory is invalid.")
+            os.chmod(resolved_path, 0o700)
+            return resolved_path
+        except OSError as error:
+            raise RunnerError("Could not prepare persistent application data.") from error
+
     def _call(self, args: list[str], timeout: int = 120, check: bool = True,
               cancel_event=None, cancel_container: str | None = None) -> str:
         if not self.available():
@@ -272,6 +295,7 @@ class WorkloadRunner:
             with env_file.open("x", encoding="utf-8") as stream:
                 os.chmod(env_file, 0o600)
                 stream.write("PORT=8080\n")
+                stream.write("POCKETLINK_DATA_DIR=/data\n")
                 if runtime == "python":
                     stream.write("PYTHONPATH=/workspace/.pocketlink-packages\n")
                 if runtime == "deno":
@@ -297,6 +321,7 @@ class WorkloadRunner:
             else:
                 document_root = "/workspace/public" if (source / "public" / "index.php").is_file() else "/workspace"
                 command = ["php", "-S", "0.0.0.0:8080", "-t", document_root]
+            data_dir = self._app_data_path(app_id)
             args = ["run", "--detach", "--name", name, "--pull=missing",
                     "--label", "io.pocketlink.app=" + app_id, "--label", "io.pocketlink.kind=" + kind,
                     "--restart=unless-stopped", "--network=slirp4netns",
@@ -306,6 +331,7 @@ class WorkloadRunner:
                     "--user=1000:1000", "--read-only", "--cap-drop=all",
                     "--security-opt=no-new-privileges", "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
                     "--volume", self._source_on_host(source) + ":/workspace:ro",
+                    "--volume", self._source_on_host(data_dir) + ":/data:rw",
                     "--workdir", "/workspace", "--env-file", self._source_on_host(env_file)]
             if kind == "website":
                 args += ["--publish", "127.0.0.1::8080"]

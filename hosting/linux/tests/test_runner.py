@@ -369,3 +369,33 @@ def test_start_applies_per_application_resource_limits(tmp_path, monkeypatch):
     assert args[args.index("--memory") + 1] == "256m"
     assert args[args.index("--cpus") + 1] == "0.5"
     assert args[args.index("--pids-limit") + 1] == "32"
+    volumes = [args[index + 1] for index, value in enumerate(args[:-1]) if value == "--volume"]
+    assert any(value.endswith(":/workspace:ro") for value in volumes)
+    assert any(value.endswith(":/data:rw") for value in volumes)
+    env_file = Path(args[args.index("--env-file") + 1])
+    assert "POCKETLINK_DATA_DIR=/data\n" in env_file.read_text("utf-8")
+    data_dir = tmp_path / "app-data" / ("a" * 32)
+    assert data_dir.is_dir()
+    assert data_dir.stat().st_mode & 0o777 == 0o700
+
+
+def test_app_data_path_rejects_invalid_or_symlinked_application_paths(tmp_path):
+    runner = WorkloadRunner(tmp_path)
+    with pytest.raises(RunnerError, match="Invalid application identifier"):
+        runner._app_data_path("../outside")
+    base = tmp_path / "app-data"
+    base.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (base / ("b" * 32)).symlink_to(outside, target_is_directory=True)
+    with pytest.raises(RunnerError, match="symbolic link"):
+        runner._app_data_path("b" * 32)
+
+
+def test_app_data_path_is_stable_across_deployments(tmp_path):
+    runner = WorkloadRunner(tmp_path)
+    first = runner._app_data_path("a" * 32)
+    (first / "state.json").write_text('{"saved":true}')
+    second = runner._app_data_path("a" * 32)
+    assert first == second
+    assert (second / "state.json").read_text("utf-8") == '{"saved":true}'
