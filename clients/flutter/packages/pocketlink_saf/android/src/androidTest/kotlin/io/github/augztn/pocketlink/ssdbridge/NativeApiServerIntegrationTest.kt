@@ -112,6 +112,70 @@ class NativeApiServerIntegrationTest {
     }
 
     @Test
+    fun webDavPropfindIsReachableThroughNativeApiPortUsedByQuickConnect() {
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val context = object : ContextWrapper(appContext) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                appContext.getSharedPreferences("quick-connect-webdav-$name", mode)
+        }
+        val root = File(context.cacheDir, "quick-connect-webdav-${UUID.randomUUID()}").apply {
+            check(mkdirs())
+        }
+        File(root, "Music/relay-track.txt").apply {
+            parentFile?.mkdirs()
+            writeText("WebDAV through Quick Connect")
+        }
+        val credentials = ServerCredentials(context)
+        val password = "quick-connect-webdav-password"
+        credentials.setPassword(password)
+        val authorization = "Basic " + Base64.encodeToString(
+            "${credentials.username()}:$password".toByteArray(Charsets.UTF_8),
+            Base64.NO_WRAP
+        )
+        val preferences = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+        check(preferences.edit()
+            .putBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, true)
+            .putBoolean(NativeWebDavRoutes.READ_ENABLED_PREFERENCE, true)
+            .commit())
+        val server = NativeApiServer(context, credentials, 0, "0.0.0.0", root)
+        val propfindBody = """<?xml version="1.0"?><D:propfind xmlns:D="DAV:"><D:allprop/></D:propfind>"""
+            .toByteArray(Charsets.UTF_8)
+
+        server.start(30_000, false)
+        try {
+            val port = server.listeningPort
+            val denied = request(
+                port, "/dav/", method = "PROPFIND",
+                body = propfindBody,
+                contentType = "application/xml; charset=utf-8",
+                extraHeaders = mapOf("Depth" to "1")
+            )
+            assertEquals("Quick Connect WebDAV must retain PocketLink host authentication", 401, denied.first)
+
+            val listing = request(
+                port, "/dav/", authorization,
+                method = "PROPFIND",
+                body = propfindBody,
+                contentType = "application/xml; charset=utf-8",
+                extraHeaders = mapOf("Depth" to "1")
+            )
+            assertEquals("Quick Connect forwards WebDAV through the native API port", 207, listing.first)
+            assertTrue(listing.second.contains("/dav/Music/"))
+            assertTrue(listing.second.contains("relay-track.txt"))
+            assertTrue(listing.second.contains("WebDAV through Quick Connect").not())
+        } finally {
+            server.stop()
+            preferences.edit()
+                .remove(NativeWebDavRoutes.ENABLED_PREFERENCE)
+                .remove(NativeWebDavRoutes.READ_ENABLED_PREFERENCE)
+                .commit()
+            root.deleteRecursively()
+            context.getSharedPreferences("quick-connect-webdav-pocketlink-auth", Context.MODE_PRIVATE)
+                .edit().clear().commit()
+        }
+    }
+
+    @Test
     fun healthIsReachableAndApiRequiresValidCredentials() {
         val appContext = ApplicationProvider.getApplicationContext<Context>()
         // Keep test credentials isolated from the app's real saved server password.
