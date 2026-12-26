@@ -331,6 +331,26 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
   Future<void> _restoreBackup() async {
     final config = _config;
     if (config == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Restore application backup?'),
+        content: const Text(
+          'The backup must use the same hosting encryption key. Restore never overwrites an existing app. Dynamic workloads will be restored stopped and must be started manually.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['zip'],
