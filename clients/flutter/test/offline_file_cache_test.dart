@@ -1,18 +1,45 @@
 import 'dart:async';
-import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketlink_client/core/network/offline_file_cache.dart';
 import 'package:pocketlink_client/core/network/server_api.dart';
 
+class _ControlledHttpAdapter implements HttpClientAdapter {
+  final requestStarted = Completer<void>();
+  final releaseSlowRequest = Completer<void>();
+  int requestCount = 0;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requestCount++;
+    if (options.queryParameters['path'] == 'slow.bin') {
+      if (!requestStarted.isCompleted) requestStarted.complete();
+      await releaseSlowRequest.future;
+    }
+    return ResponseBody.fromBytes(
+      Uint8List.fromList([1, 2, 3, 4]),
+      HttpStatus.ok,
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
   late Directory supportDirectory;
-  late HttpServer server;
   late ServerApi api;
   late OfflineFileCache cache;
+  late _ControlledHttpAdapter adapter;
 
   setUp(() async {
     supportDirectory =
@@ -24,18 +51,18 @@ void main() {
       }
       return null;
     });
-    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    adapter = _ControlledHttpAdapter();
     api = ServerApi(
-      baseUrl: 'http://127.0.0.1:${server.port}',
+      baseUrl: 'http://127.0.0.1:8000',
       username: 'cache-test',
       password: 'cache-test',
+      httpClientAdapter: adapter,
     );
     cache = OfflineFileCache(maxBytes: 1024 * 1024);
   });
 
   tearDown(() async {
     api.close(force: true);
-    await server.close(force: true);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProvider, null);
     if (await supportDirectory.exists()) {
@@ -44,34 +71,20 @@ void main() {
   });
 
   test('deduplicates downloads, protects removals, and refreshes LRU', () async {
-    final requestStarted = Completer<void>();
-    final releaseDownload = Completer<void>();
-    var requestCount = 0;
-    server.listen((request) async {
-      requestCount++;
-      if (request.uri.queryParameters['path'] == 'slow.bin') {
-        if (!requestStarted.isCompleted) requestStarted.complete();
-        await releaseDownload.future;
-      }
-      request.response.statusCode = HttpStatus.ok;
-      request.response.add([1, 2, 3, 4]);
-      await request.response.close();
-    });
-
     final first = cache.cache(
       api: api, path: 'slow.bin', name: 'slow.bin', size: 4, modified: 'now',
     );
-    await requestStarted.future;
+    await adapter.requestStarted.future;
     final second = cache.cache(
       api: api, path: 'slow.bin', name: 'slow.bin', size: 4, modified: 'now',
     );
     final removal = cache.remove(cache.serverId(api), null, 'slow.bin');
-    releaseDownload.complete();
+    adapter.releaseSlowRequest.complete();
 
     await expectLater(first, throwsA(isA<StateError>()));
     await expectLater(second, throwsA(isA<StateError>()));
     await removal;
-    expect(requestCount, 1);
+    expect(adapter.requestCount, 1);
     expect(await cache.find(cache.serverId(api), null, 'slow.bin'), isNull);
     expect(await cache.list(), isEmpty);
 
