@@ -545,7 +545,7 @@ extension LinuxHostingAgentResources on LinuxHostingAgentApi {
     LinuxHostingAgentConfig config,
     String appId,
   ) async {
-    if (!RegExp(r'^[a-f0-9]{32}
+    if (!RegExp(r'^[a-f0-9]{32}) {
       throw const FormatException('Invalid Linux-hosted application identifier.');
     }
     final response = await _client(config).delete<Map<String, dynamic>>(
