@@ -330,7 +330,12 @@ class OfflineFileCache {
       if (entry != null) {
         // Commit removal before deleting bytes. A stale file is safer than
         // allowing an index entry to reappear after cleanup fails.
-        await _persist();
+        try {
+          await _persist();
+        } catch (_) {
+          _entries[key] = entry;
+          rethrow;
+        }
         await _deleteIfPresentBestEffort(entry.localPath);
       }
     });
