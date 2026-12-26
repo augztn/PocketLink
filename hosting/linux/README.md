@@ -53,6 +53,7 @@ Caddy uses host networking and listens on TCP 80/443. The hosting API remains bo
 
 All `/api` routes require `Authorization: Bearer TOKEN`.
 
+- Metrics are collected independently by the `metrics-collector` sidecar every 60 seconds (configurable with `POCKETLINK_METRICS_INTERVAL_SECONDS`). It samples only active dynamic workloads, persists bounded history (up to 1,440 samples per app), and continues even when no client opens the metrics panel.
 - `GET /api/capabilities`: reports static hosting, runner availability, Telegram bot support, persistent per-app data, bounded workload metrics history, custom domains, HTTPS and whether the public GitHub webhook ingress is configured.
 - `POST /api/apps`: create an app. `kind` is `website` or `telegram_bot`; `runtime` is `static`, `node`, `python`, `go`, `php`, `bun`, or `deno`.
 - Static sites: `POST /api/apps/{id}/deploy` with ZIP containing root `index.html`; or `POST /api/apps/{id}/deploy/github` with a public GitHub repository URL and branch.
