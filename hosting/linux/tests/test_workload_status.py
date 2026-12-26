@@ -101,6 +101,33 @@ def test_workload_schedules_require_auth_valid_interval_and_dynamic_deployment(c
     ).status_code == 400
 
 
+def test_scheduled_action_starts_stopped_workload(client, monkeypatch):
+    app_id = _create_active_workload()
+    calls = []
+    monkeypatch.setattr(hosting.runner, "status", lambda _aid: {"running": False, "state": "exited"})
+    monkeypatch.setattr(hosting, "start", lambda aid: calls.append(aid))
+    hosting.run_scheduled_action({"app_id": app_id, "action": "start"})
+    assert calls == [app_id]
+
+
+def test_delete_application_removes_its_schedules(client, monkeypatch):
+    app_id = _create_active_workload()
+    monkeypatch.setattr(hosting.runner, "remove", lambda _aid: None)
+    monkeypatch.setattr(hosting, "CADDY_ENABLED", False)
+    created = client.post(
+        f"/api/apps/{app_id}/schedules",
+        headers=AUTH,
+        json={"action": "restart", "interval_seconds": 300},
+    )
+    assert created.status_code == 200
+    response = client.delete(f"/api/apps/{app_id}", headers=AUTH)
+    assert response.status_code == 200
+    with hosting.database() as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM app_schedules WHERE app_id=?", (app_id,)
+        ).fetchone()[0] == 0
+
+
 def test_scheduled_action_start_is_idempotent_when_already_running(client, monkeypatch):
     app_id = _create_active_workload()
     calls = []
