@@ -16,7 +16,6 @@ class GlobalMiniPlayerBar extends StatelessWidget {
     required this.item,
     required this.visible,
     required this.reduceMotion,
-    required this.isPlaying,
     this.isLoading = false,
     required this.canSkipPrevious,
     required this.canSkipNext,
@@ -49,7 +48,6 @@ class GlobalMiniPlayerBar extends StatelessWidget {
   final MediaQueueItem item;
   final bool visible;
   final bool reduceMotion;
-  final bool isPlaying;
   final bool isLoading;
   final bool canSkipPrevious;
   final bool canSkipNext;
@@ -122,7 +120,6 @@ class GlobalMiniPlayerBar extends StatelessWidget {
               child: _MiniPlayerGestureSurface(
               onTap: onOpen,
               onDismiss: onDismiss,
-              isPlaying: isPlaying,
               canSkipPrevious: canSkipPrevious,
               canSkipNext: canSkipNext,
               onSkipPrevious: onSkipPrevious,
@@ -295,7 +292,6 @@ class _MiniPlayerGestureSurface extends StatefulWidget {
     required this.child,
     required this.onTap,
     required this.onDismiss,
-    required this.isPlaying,
     required this.canSkipPrevious,
     required this.canSkipNext,
     required this.onSkipPrevious,
@@ -308,7 +304,6 @@ class _MiniPlayerGestureSurface extends StatefulWidget {
   final Widget child;
   final VoidCallback onTap;
   final VoidCallback onDismiss;
-  final bool isPlaying;
   final bool canSkipPrevious;
   final bool canSkipNext;
   final VoidCallback onSkipPrevious;
