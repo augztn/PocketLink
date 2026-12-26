@@ -346,6 +346,23 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
+    fun moveRejectsIdenticalSourceAndDestination() {
+        val root = Files.createTempDirectory("pocketlink-webdav-move-identical").toFile()
+        try {
+            File(root, "track.flac").writeText("audio")
+            val routes = routes(root, enabled = true, writeEnabled = true)
+            val response = routes.serve(session(
+                "/dav/track.flac",
+                NanoHTTPD.Method.MOVE,
+                mapOf("destination" to "/dav/track.flac")
+            )) ?: error("MOVE was not handled")
+            assertEquals(409, response.status.requestStatus)
+            assertEquals("audio", File(root, "track.flac").readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+    @Test
     fun moveRejectsExternalDestinationAndCollectionSelfNesting() {
         val root = Files.createTempDirectory("pocketlink-webdav-move-guard").toFile()
         try {

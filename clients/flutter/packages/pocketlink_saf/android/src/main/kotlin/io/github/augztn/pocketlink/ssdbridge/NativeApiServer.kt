@@ -1906,13 +1906,14 @@ internal class NativeApiServer(
             }
             val items = mediaIndex.media(request.objectId, "", pageSize, request.startingIndex).map { item ->
                 val id = dlnaMediaId(item.volume, item.category ?: request.objectId, item.path)
+                val transcoded = if (request.objectId == "video") cachedDlnaTranscode(item.volume, item.path) else null
                 DlnaMediaItem(
                     id = id,
                     parentId = request.objectId,
                     title = item.title?.takeIf { it.isNotBlank() } ?: item.name,
                     category = request.objectId,
-                    mimeType = if (request.objectId == "video" && cachedDlnaTranscode(item.volume, item.path) != null) "video/mp4" else item.mime,
-                    sizeBytes = if (request.objectId == "video") cachedDlnaTranscode(item.volume, item.path)?.length() ?: item.size else item.size,
+                    mimeType = if (transcoded != null) "video/mp4" else item.mime,
+                    sizeBytes = transcoded?.length() ?: item.size,
                     resourceUrl = "$baseUrl/media/$id",
                     durationMs = item.durationMs,
                     artist = item.artist,

@@ -403,6 +403,9 @@ internal class NativeWebDavRoutes(
         }
         val canonicalSource = source.canonicalFile
         val canonicalDestination = destination.canonicalFile
+        if (canonicalSource == canonicalDestination) {
+            return@synchronized response(NanoHTTPD.Response.Status.CONFLICT, "MOVE source and destination are identical")
+        }
         if (source.isDirectory && canonicalDestination.path.startsWith(canonicalSource.path + File.separator)) {
             return@synchronized response(NanoHTTPD.Response.Status.CONFLICT, "Cannot move a collection into itself")
         }
@@ -451,7 +454,7 @@ internal class NativeWebDavRoutes(
     private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "File or directory not found")
     private fun readDisabled() = response(NanoHTTPD.Response.Status.FORBIDDEN, "WebDAV read access is disabled in Host settings")
     private fun badRequest() = response(NanoHTTPD.Response.Status.BAD_REQUEST, "Invalid WebDAV path")
-    private fun methodNotAllowed() = response(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "WebDAV is read-only")
+    private fun methodNotAllowed() = response(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "WebDAV method is not allowed for this resource")
         .apply { addHeader("Allow", ALLOW) }
 
     private fun response(status: NanoHTTPD.Response.Status, message: String) =
