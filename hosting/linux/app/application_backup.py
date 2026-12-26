@@ -71,8 +71,12 @@ def create_backup(root:Path,connection:sqlite3.Connection,aid:str,key:str)->Path
               "application":{"name":app["name"],"slug":app["slug"],"runtime":app["runtime"],"kind":app["kind"]}}
     try:
         with zipfile.ZipFile(output,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
-            archive.writestr("manifest.json",json.dumps(manifest,separators=(",",":")))
-            archive.writestr("database.json",json.dumps(rows,separators=(",",":")))
+            manifest_data=json.dumps(manifest,separators=(",",":")).encode("utf-8")
+            rows_data=json.dumps(rows,separators=(",",":")).encode("utf-8")
+            if len(manifest_data)>MAX_METADATA_BYTES or len(rows_data)>MAX_METADATA_BYTES:
+                raise BackupError("Backup metadata exceeds the 4 MiB safety limit.")
+            archive.writestr("manifest.json",manifest_data)
+            archive.writestr("database.json",rows_data)
             count=size=0
             for category in CATEGORIES:
                 files,bytes_used=_write_tree(root/category/aid,archive,f"payload/{category}/{aid}")
@@ -140,7 +144,11 @@ def restore_backup(root:Path,connection:sqlite3.Connection,upload:BinaryIO,key:s
                 if mode==stat.S_IFLNK or mode not in {0,stat.S_IFREG,stat.S_IFDIR}:
                     raise BackupError("Backup archives cannot contain symbolic links or special files.")
                 target=stage.joinpath(*path.parts)
-                if info.is_dir(): target.mkdir(parents=True,exist_ok=True); continue
+                if info.is_dir():
+                    target.mkdir(parents=True,exist_ok=True)
+                    directory_mode=stat.S_IMODE(info.external_attr>>16)&0o755
+                    if directory_mode: os.chmod(target,directory_mode)
+                    continue
                 target.parent.mkdir(parents=True,exist_ok=True)
                 with archive.open(info) as source,target.open("xb") as destination:
                     while True:
@@ -149,6 +157,8 @@ def restore_backup(root:Path,connection:sqlite3.Connection,upload:BinaryIO,key:s
                         total+=len(chunk)
                         if total>MAX_EXPANDED_BYTES: raise BackupError("Backup expands beyond 512 MiB.")
                         destination.write(chunk)
+                file_mode=stat.S_IMODE(info.external_attr>>16)&0o755
+                os.chmod(target,file_mode or 0o644)
             for category in CATEGORIES:
                 staged=stage/"payload"/category/aid; staged.mkdir(parents=True,exist_ok=True)
                 target=root/category/aid; target.parent.mkdir(parents=True,exist_ok=True)

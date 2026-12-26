@@ -663,7 +663,10 @@ extension LinuxHostingAgentBackups on LinuxHostingAgentApi {
     final response = await _client(config).post<Map<String, dynamic>>(
       'api/apps/restore',
       data: form,
-      options: Options(contentType: Headers.multipartFormDataContentType),
+      options: Options(
+        contentType: Headers.multipartFormDataContentType,
+        sendTimeout: const Duration(minutes: 20),
+      ),
     );
     if (response.statusCode != 200 || response.data?['application'] is! Map) {
       throw DioException(

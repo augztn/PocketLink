@@ -1,4 +1,4 @@
-import io,sqlite3,zipfile,json,hashlib
+import io,sqlite3,zipfile,json,hashlib,os,stat
 import pytest
 from cryptography.fernet import Fernet
 from app.application_backup import BackupError,create_backup,restore_backup,FORMAT_VERSION
@@ -42,6 +42,7 @@ def test_backup_restore_round_trip_preserves_data_and_encrypted_credentials(tmp_
     with backup.open("rb") as stream: result=restore_backup(dst,restored_db,stream,KEY)
     assert result["restored"] and result["state"]=="stopped"
     assert (dst/"workloads"/APP_ID/("d"*32)/"main.py").read_text()=="print('ok')"
+    assert stat.S_IMODE((dst/"workloads"/APP_ID/("d"*32)/"main.py").stat().st_mode)==0o755
     assert (dst/"app-data"/APP_ID/"db.sqlite").read_bytes()==b"persistent-data"
     assert restored_db.execute("SELECT COUNT(*) FROM app_secrets").fetchone()[0]==1
     assert restored_db.execute("SELECT COUNT(*) FROM workload_metric_samples").fetchone()[0]==1
