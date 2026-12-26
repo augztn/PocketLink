@@ -147,13 +147,13 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
-    fun writeMethodsAreForbiddenWhenWritePermissionIsDisabled() {
+    fun writeMethodsReturnMethodNotAllowedWhenWritePermissionIsDisabled() {
         val root = Files.createTempDirectory("pocketlink-webdav").toFile()
         try {
             val routes = routes(root, enabled = true)
             val response = routes.serve(session("/dav/new.txt", NanoHTTPD.Method.PUT))
 
-            assertEquals(403, response?.status?.requestStatus)
+            assertEquals(405, response?.status?.requestStatus)
         } finally {
             root.deleteRecursively()
         }
@@ -290,12 +290,12 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
-    fun writeMethodsRemainForbiddenByDefault() {
+    fun writeMethodsReturnMethodNotAllowedByDefault() {
         val root = Files.createTempDirectory("pocketlink-webdav-write-default").toFile()
         try {
             val routes = routes(root, enabled = true)
-            assertEquals(403, routes.serve(session("/dav/new.txt", NanoHTTPD.Method.PUT))?.status?.requestStatus)
-            assertEquals(403, routes.serve(session("/dav/new.txt", NanoHTTPD.Method.DELETE))?.status?.requestStatus)
+            assertEquals(405, routes.serve(session("/dav/new.txt", NanoHTTPD.Method.PUT))?.status?.requestStatus)
+            assertEquals(405, routes.serve(session("/dav/new.txt", NanoHTTPD.Method.DELETE))?.status?.requestStatus)
         } finally {
             root.deleteRecursively()
         }
