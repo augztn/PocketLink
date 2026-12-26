@@ -106,6 +106,7 @@ internal class NativeWebDavRoutes(
             NanoHTTPD.Method.GET, NanoHTTPD.Method.HEAD -> if (isReadEnabled()) read(session) else readDisabled()
             NanoHTTPD.Method.PUT -> if (isWriteEnabled()) put(session) else writeDisabled()
             NanoHTTPD.Method.DELETE -> if (isWriteEnabled()) delete(session) else writeDisabled()
+            NanoHTTPD.Method.MOVE -> if (isWriteEnabled()) move(session) else writeDisabled()
             else -> when (session.method.name) {
                 "MKCOL" -> if (isWriteEnabled()) makeCollection(session) else writeDisabled()
                 else -> methodNotAllowed()
@@ -361,6 +362,87 @@ internal class NativeWebDavRoutes(
         response(NanoHTTPD.Response.Status.NO_CONTENT, "").apply { addHeader("DAV", "1") }
     }
 
+    /** Move/rename within the same WebDAV root; never crosses a storage volume. */
+    private fun move(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response = synchronized(mutationLock) {
+        val sourceRelative = relativePath(session.uri) ?: return@synchronized badRequest()
+        if (sourceRelative.isBlank()) {
+            return@synchronized response(NanoHTTPD.Response.Status.FORBIDDEN, "Cannot move the storage root")
+        }
+        val destinationHeader = session.headers["destination"]
+            ?: return@synchronized badRequest()
+        val destinationUri = try {
+            java.net.URI(destinationHeader)
+        } catch (_: java.net.URISyntaxException) {
+            return@synchronized badRequest()
+        }
+        if (destinationUri.rawQuery != null || destinationUri.rawFragment != null ||
+            destinationUri.rawUserInfo != null) return@synchronized badRequest()
+        if (destinationUri.isAbsolute) {
+            val host = session.headers["host"] ?: return@synchronized badRequest()
+            if (destinationUri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https") ||
+                destinationUri.rawAuthority?.equals(host, ignoreCase = true) != true) {
+                return@synchronized response(NanoHTTPD.Response.Status.FORBIDDEN, "MOVE destination must use this WebDAV server")
+            }
+        } else if (destinationUri.rawAuthority != null || !destinationUri.rawPath.startsWith("/")) {
+            return@synchronized badRequest()
+        }
+        val destinationPath = destinationUri.rawPath ?: return@synchronized badRequest()
+        val destinationRelative = relativePath(destinationPath) ?: return@synchronized badRequest()
+        if (destinationRelative.isBlank() || destinationRelative == sourceRelative) {
+            return@synchronized response(NanoHTTPD.Response.Status.FORBIDDEN, "Invalid MOVE destination")
+        }
+        val source = resolveInternal(sourceRelative) ?: return@synchronized notFound()
+        if (!source.exists()) return@synchronized notFound()
+        val destination = resolveInternal(destinationRelative) ?: return@synchronized notFound()
+        val destinationParentRelative = destinationRelative.substringBeforeLast('/', "")
+        val destinationParent = resolveInternal(destinationParentRelative) ?: return@synchronized notFound()
+        val actualParent = destination.parentFile ?: return@synchronized badRequest()
+        if (!destinationParent.isDirectory || !destinationParent.canWrite() ||
+            destinationParent.canonicalFile != actualParent.canonicalFile) {
+            return@synchronized notFound()
+        }
+        val canonicalSource = source.canonicalFile
+        val canonicalDestination = destination.canonicalFile
+        if (source.isDirectory && canonicalDestination.path.startsWith(canonicalSource.path + File.separator)) {
+            return@synchronized response(NanoHTTPD.Response.Status.CONFLICT, "Cannot move a collection into itself")
+        }
+        val overwrite = session.headers["overwrite"]?.trim()?.equals("F", ignoreCase = true) != true
+        val destinationExists = destination.exists()
+        if (destinationExists && (!overwrite || source.isDirectory || destination.isDirectory)) {
+            return@synchronized response(
+                NanoHTTPD.Response.Status.PRECONDITION_FAILED,
+                "MOVE destination already exists or cannot be safely overwritten"
+            )
+        }
+        try {
+            val options = if (destinationExists) {
+                arrayOf(
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                )
+            } else {
+                arrayOf(java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            }
+            try {
+                java.nio.file.Files.move(source.toPath(), destination.toPath(), *options)
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                if (destinationExists) {
+                    java.nio.file.Files.move(source.toPath(), destination.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                } else {
+                    java.nio.file.Files.move(source.toPath(), destination.toPath())
+                }
+            }
+            markMediaIndexDirty()
+            response(
+                if (destinationExists) NanoHTTPD.Response.Status.NO_CONTENT else NanoHTTPD.Response.Status.CREATED,
+                ""
+            ).apply { addHeader("DAV", "1") }
+        } catch (_: Exception) {
+            response(NanoHTTPD.Response.Status.INTERNAL_ERROR, "Could not move WebDAV resource")
+        }
+    }
+
     private fun writeDisabled() = response(
         NanoHTTPD.Response.Status.FORBIDDEN,
         "WebDAV write access is disabled in Host settings"
@@ -384,7 +466,7 @@ internal class NativeWebDavRoutes(
         const val ENABLED_PREFERENCE = "webdav_enabled"
         const val READ_ENABLED_PREFERENCE = "webdav_read_enabled"
         const val WRITE_ENABLED_PREFERENCE = "webdav_write_enabled"
-        private const val ALLOW = "OPTIONS, PROPFIND, GET, HEAD, PUT, DELETE, MKCOL"
+        private const val ALLOW = "OPTIONS, PROPFIND, GET, HEAD, PUT, DELETE, MKCOL, MOVE"
         private const val MAX_DIRECTORY_ENTRIES = 2_000
         private const val MAX_UPLOAD_BYTES = 128L * 1024L * 1024L
         private const val COPY_BUFFER_BYTES = 64 * 1024
