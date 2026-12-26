@@ -362,9 +362,7 @@ class _GlobalMediaOverlayState extends State<GlobalMediaOverlay>
 
   void _endMiniPlayerDrag(double velocity) {
     if (!_nowPlayingOpen) {
-      if (!_player.player.state.playback.playWhenReady && velocity > 300) {
-        _player.dismissMiniPlayer();
-      }
+      if (velocity > 300) _player.dismissMiniPlayer();
       return;
     }
     _finishMiniPlayerDrag(velocity);
