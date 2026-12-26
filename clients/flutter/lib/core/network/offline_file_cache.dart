@@ -132,8 +132,10 @@ class OfflineFileCache {
       sha256.convert(utf8.encode('$server|${volume ?? 'internal'}|$path')).toString();
 
   Future<void> _ensureLoaded() async {
-    if (_loading != null) return _loading!;
-    _loading = () async {
+    final pending = _loading;
+    if (pending != null) return pending;
+
+    final loading = () async {
       final root = await _root();
       final index = File('${root.path}/index.json');
       if (!await index.exists()) return;
@@ -147,7 +149,15 @@ class OfflineFileCache {
         _entries.clear();
       }
     }();
-    await _loading;
+    _loading = loading;
+    try {
+      await loading;
+    } catch (_) {
+      // A transient directory or filesystem failure must not poison the cache
+      // for the rest of this process. Allow a later call to retry loading.
+      if (identical(_loading, loading)) _loading = null;
+      rethrow;
+    }
   }
 
   Future<void> _persist() {
