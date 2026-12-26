@@ -279,3 +279,11 @@ Application metadata is persisted in `pocketlink_hosting.db`; static release met
 The capability manifest advertises the implemented registry, ZIP deployment, deployment listing and authenticated static asset routes. It explicitly states that non-static runtimes, Git acquisition, builds, process execution, domains, HTTPS and public ingress are unavailable.
 
 Duplicate slugs return HTTP 409. Invalid names, slugs, runtimes and source types return HTTP 400. Missing apps/releases/assets return HTTP 404. Unsupported runtime/source combinations are rejected. List and detail responses use `Cache-Control: no-store` and never contain environment values, credentials or private filesystem paths.
+
+
+### Linux dynamic workload resource metrics
+
+- Authenticated endpoint: `GET /api/apps/{app_id}/metrics`.
+- Returns one point-in-time rootless Podman sample: `cpu_percent`, `memory_usage_bytes`, `memory_limit_bytes`, `memory_percent`, `network_rx_bytes`, `network_tx_bytes`, `block_read_bytes`, `block_write_bytes`, `process_count`, and `sampled_at`.
+- Values unavailable from the installed Podman version are `null`. A stopped workload returns `available: false`; a Podman failure returns HTTP 503.
+- This endpoint does not persist history or provide alerting. Existing rootless Podman CPU, memory, and PID limits enforce workload ceilings. It is Linux-agent functionality, not an Android process-monitoring capability.
