@@ -73,13 +73,15 @@ void main() {
   });
 
   test('deduplicates downloads, protects removals, and refreshes LRU', () async {
+    // Start both callers in the same turn to cover the in-flight
+    // registration race, not only requests arriving after a download starts.
     final first = cache.cache(
       api: api, path: 'slow.bin', name: 'slow.bin', size: 4, modified: 'now',
     );
-    await adapter.requestStarted.future;
     final second = cache.cache(
       api: api, path: 'slow.bin', name: 'slow.bin', size: 4, modified: 'now',
     );
+    await adapter.requestStarted.future;
     final removal = cache.remove(cache.serverId(api), null, 'slow.bin');
     adapter.releaseSlowRequest.complete();
 
