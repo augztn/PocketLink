@@ -1911,8 +1911,8 @@ internal class NativeApiServer(
                     parentId = request.objectId,
                     title = item.title?.takeIf { it.isNotBlank() } ?: item.name,
                     category = request.objectId,
-                    mimeType = item.mime,
-                    sizeBytes = item.size,
+                    mimeType = if (request.objectId == "video" && cachedDlnaTranscode(item.volume, item.path) != null) "video/mp4" else item.mime,
+                    sizeBytes = if (request.objectId == "video") cachedDlnaTranscode(item.volume, item.path)?.length() ?: item.size else item.size,
                     resourceUrl = "$baseUrl/media/$id",
                     durationMs = item.durationMs,
                     artist = item.artist,
@@ -1969,15 +1969,52 @@ internal class NativeApiServer(
             size = document.length()
             mime = document.type?.takeIf { it.isNotBlank() } ?: fileResponseOperations.mimeFor(name)
         }
+        val transcoded = if (target.category == "video") cachedDlnaTranscode(target.volume, target.path) else null
         val id = dlnaMediaId(target.volume, target.category, target.path)
         return DlnaMediaItem(
             id = id, parentId = target.category, title = name, category = target.category,
-            mimeType = mime, sizeBytes = size, resourceUrl = "$baseUrl/media/$id"
+            mimeType = if (transcoded != null) "video/mp4" else mime,
+            sizeBytes = transcoded?.length() ?: size, resourceUrl = "$baseUrl/media/$id"
         )
+    }
+
+    /**
+     * Return a completed, fresh MP4 cache for this source without starting a
+     * conversion during DLNA discovery. Only explicitly enabled transcoding
+     * and already-initialized managers are eligible.
+     */
+    private fun cachedDlnaTranscode(volume: String, relative: String): File? {
+        if (!prefs.getBoolean(TRANSCODING_ENABLED_KEY, false) ||
+            !mediaTranscodeManagerDelegate.isInitialized()
+        ) return null
+        val size: Long
+        val modifiedAt: Long
+        if (volume == "internal") {
+            val source = internalFile(relative) ?: return null
+            if (!source.isFile || !source.canRead()) return null
+            size = source.length()
+            modifiedAt = source.lastModified()
+        } else {
+            val root = externalStorage.root(volume) ?: return null
+            val source = externalStorage.resolveDocument(root, relative) ?: return null
+            if (!source.isFile || !source.canRead()) return null
+            size = source.length()
+            modifiedAt = source.lastModified()
+        }
+        if (modifiedAt <= 0L || !MediaTranscodePolicy.acceptsInputSize(size)) return null
+        val sourceIdentity = "$volume:$relative:$modifiedAt:$size"
+        val id = MediaTranscodePolicy.cacheId(sourceIdentity)
+        return mediaTranscodeManager.outputFile(id)
     }
 
     private fun serveDlnaMedia(id: String, session: IHTTPSession): Response? {
         val target = decodeDlnaMediaId(id) ?: return null
+        if (target.category == "video") {
+            val transcoded = cachedDlnaTranscode(target.volume, target.path)
+            if (transcoded != null) {
+                return fileResponseOperations.serveInternalFile(transcoded, session, inline = true)
+            }
+        }
         return if (target.volume == "internal") {
             val file = internalFile(target.path) ?: return null
             if (!file.isFile || !file.canRead()) return null
