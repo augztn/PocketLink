@@ -808,9 +808,11 @@ def update_schedule(aid:str,schedule_id:str,body:ScheduleUpdate):
  if not re.fullmatch(r"[a-f0-9]{32}",schedule_id): raise HTTPException(404,"Schedule not found")
  now=int(time.time())
  with database() as c:
-  changed=c.execute("UPDATE app_schedules SET enabled=?,next_run=?,updated=?,last_status=CASE WHEN ?=1 THEN 'pending' ELSE 'disabled' END,last_error=NULL WHERE id=? AND app_id=?",
-                    (int(body.enabled),now+c.execute("SELECT interval_seconds FROM app_schedules WHERE id=? AND app_id=?",(schedule_id,aid)).fetchone()["interval_seconds"] if body.enabled and c.execute("SELECT 1 FROM app_schedules WHERE id=? AND app_id=?",(schedule_id,aid)).fetchone() else now,now,int(body.enabled),schedule_id,aid)).rowcount
-  if not changed: raise HTTPException(404,"Schedule not found")
+  current=c.execute("SELECT interval_seconds FROM app_schedules WHERE id=? AND app_id=?",(schedule_id,aid)).fetchone()
+  if not current: raise HTTPException(404,"Schedule not found")
+  next_run=now+current["interval_seconds"] if body.enabled else now
+  c.execute("UPDATE app_schedules SET enabled=?,next_run=?,updated=?,last_status=?,last_error=NULL WHERE id=? AND app_id=?",
+            (int(body.enabled),next_run,now,"pending" if body.enabled else "disabled",schedule_id,aid))
   row=c.execute("SELECT * FROM app_schedules WHERE id=?",(schedule_id,)).fetchone()
  return {"schedule":schedule_payload(row)}
 
