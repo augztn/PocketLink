@@ -75,6 +75,26 @@ All `/api` routes require `Authorization: Bearer TOKEN`.
 - GitHub push automation: `POST /api/apps/{id}/webhook` configures a public repository/branch and returns a one-time signing secret. Register the returned URL in GitHub as a push webhook using `application/json` and `sha256` HMAC. Delivery status is available from `GET /api/apps/{id}/webhook`; `DELETE` revokes the endpoint. Invalid signatures and repositories are rejected, non-configured branches are ignored, and delivery IDs are deduplicated. Reconfiguring or revoking a webhook cancels queued or fetched deliveries that have not entered deployment; a deployment already in progress completes before the change request returns. A SQLite-backed worker processes jobs outside the request path and requeues interrupted jobs on agent startup; pending work is bounded to 100 deliveries per app and 500 globally, with HTTP 429 returned when capacity is reached so GitHub can retry. Completed/failed history is bounded to 500 entries per app. Set `POCKETLINK_GITHUB_WEBHOOK_DOMAIN` to receive deliveries over the dedicated Caddy webhook-only hostname.
 - Domains: `POST /api/apps/{id}/domain` with JSON `{"domain":"app.example.com"}`; `DELETE /api/apps/{id}/domain`. Caddy obtains and renews certificates automatically after DNS and network validation. The hostname must point to this host.
 
+## Per-application resource limits
+
+Dynamic workloads inherit the host-wide ceilings by default. Configure a lower per-application ceiling with the authenticated API:
+
+```sh
+curl -X PUT http://127.0.0.1:8090/api/apps/APP_ID/resource-limits \
+  -H "Authorization: Bearer $POCKETLINK_HOSTING_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"memory_mib":256,"cpu_cores":0.5,"pids":64}'
+curl http://127.0.0.1:8090/api/apps/APP_ID/resource-limits \
+  -H "Authorization: Bearer $POCKETLINK_HOSTING_TOKEN"
+```
+
+Values are memory in MiB, CPU cores (fractional values supported), and maximum process count. Minimums are 64 MiB, 0.1 CPU and 16 PIDs. Values cannot exceed host-wide `POCKETLINK_WORKLOAD_MEMORY`, `POCKETLINK_WORKLOAD_CPUS` and `POCKETLINK_WORKLOAD_PIDS` ceilings. Existing applications without an override retain host defaults. Limits persist in SQLite and are enforced by Podman on the next start, redeploy or restart; saving a limit does not interrupt an already-running workload. Restart recreates the container so saved limits take effect. Static applications do not have process limits.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/apps/{id}/resource-limits` | Read effective limits, configured state and host ceilings. |
+| PUT | `/api/apps/{id}/resource-limits` | Persist bounded per-application limits. JSON: `memory_mib`, `cpu_cores`, `pids`. |
+
 ## Restricted SFTP
 
 The SFTP service is a separate minimal container and a separate TCP service; it does not change the Android host API on port 8000, the Linux management API on port 8090, WebDAV, browser media, or existing workload ports. Its SSH runtime uses a separately pinned AsyncSSH 2.24.2 and cryptography 48.0.1 image; the existing hosting-agent image and its cryptography 44.0.3 dependency remain unchanged. It is installed by the current Compose stack but its listener is disabled until explicitly enabled.

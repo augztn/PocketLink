@@ -79,6 +79,7 @@ def database():
   c.execute("CREATE TABLE IF NOT EXISTS app_webhooks(app_id TEXT PRIMARY KEY,repository TEXT NOT NULL,repository_url TEXT NOT NULL,branch TEXT NOT NULL,secret_ciphertext TEXT NOT NULL,created INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1)")
   c.execute("CREATE TABLE IF NOT EXISTS webhook_deliveries(delivery_id TEXT PRIMARY KEY,app_id TEXT NOT NULL,repository TEXT NOT NULL,branch TEXT NOT NULL,status TEXT NOT NULL,created INTEGER NOT NULL,updated INTEGER NOT NULL,error TEXT)")
   c.execute("CREATE TABLE IF NOT EXISTS build_runs(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,created INTEGER NOT NULL,runtime TEXT NOT NULL,status TEXT NOT NULL,log TEXT NOT NULL DEFAULT '')")
+  c.execute("CREATE TABLE IF NOT EXISTS workload_resource_limits(app_id TEXT PRIMARY KEY,memory_mib INTEGER NOT NULL,cpu_cores REAL NOT NULL,pids INTEGER NOT NULL,updated INTEGER NOT NULL)")
   c.commit()
   yield c
   c.commit()
@@ -106,6 +107,10 @@ class GitHubDeploy(BaseModel):
  branch:str=Field(default="main",min_length=1,max_length=128)
 class RollbackRequest(BaseModel):
  release_id:str=Field(min_length=32,max_length=32,pattern=r"^[a-f0-9]{32}$")
+class ResourceLimitsBody(BaseModel):
+ memory_mib:int=Field(ge=64,le=8192)
+ cpu_cores:float=Field(ge=0.1,le=8.0)
+ pids:int=Field(ge=16,le=1024)
 class SecretBody(BaseModel):
  name:str=Field(min_length=1,max_length=128,pattern=r"^[A-Z_][A-Z0-9_]*$")
  value:str=Field(min_length=1,max_length=MAX_SECRET_VALUE_BYTES)
@@ -312,6 +317,7 @@ def _delete_app_locked(aid:str):
    c.execute("DELETE FROM app_webhooks WHERE app_id=?",(aid,))
    c.execute("DELETE FROM webhook_deliveries WHERE app_id=?",(aid,))
    c.execute("DELETE FROM build_runs WHERE app_id=?",(aid,))
+   c.execute("DELETE FROM workload_resource_limits WHERE app_id=?",(aid,))
    c.execute("DELETE FROM apps WHERE id=?",(aid,))
  except Exception:
   for target,tombstone in reversed(staged):
@@ -495,7 +501,7 @@ def rollback(aid:str,body:RollbackRequest):
    source=None
  if runtime!="static":
   try:
-   result=runner.start(aid,runtime,kind,source,app_secrets(aid))
+   result=runner.start(aid,runtime,kind,source,app_secrets(aid),workload_resource_limits(aid))
   except RunnerError as error:
    with database() as c: c.execute("UPDATE apps SET state='failed' WHERE id=?",(aid,))
    raise HTTPException(503,str(error)) from error
@@ -547,6 +553,60 @@ def workload_row(aid:str):
  if not deployment: raise HTTPException(409,"Deploy source code before starting this application")
  return application,deployment
 
+
+def has_workload_resource_override(aid:str)->bool:
+ with database() as c:
+  return c.execute("SELECT 1 FROM workload_resource_limits WHERE app_id=?",(aid,)).fetchone() is not None
+
+
+def workload_resource_limits(aid:str)->dict:
+ try:
+  defaults=runner.resource_limit_defaults()
+ except RunnerError as error:
+  raise HTTPException(503,str(error)) from error
+ with database() as c:
+  row=c.execute("SELECT memory_mib,cpu_cores,pids FROM workload_resource_limits WHERE app_id=?",(aid,)).fetchone()
+ if not row:
+  return defaults
+ try:
+  return runner.validate_resource_limits(dict(row))
+ except RunnerError as error:
+  raise HTTPException(503,"Stored application resource limits are invalid for the current host ceilings.") from error
+
+
+@app.get("/api/apps/{aid}/resource-limits",dependencies=[Depends(auth)])
+def get_workload_resource_limits(aid:str):
+ with database() as c:
+  application=c.execute("SELECT runtime FROM apps WHERE id=?",(aid,)).fetchone()
+ if not application: raise HTTPException(404,"Application not found")
+ if application["runtime"]=="static": raise HTTPException(400,"Static applications do not have process resource limits.")
+ try:
+  ceilings=runner.resource_limit_defaults()
+ except RunnerError as error:
+  raise HTTPException(503,str(error)) from error
+ return {"app_id":aid,"limits":workload_resource_limits(aid),
+         "configured":has_workload_resource_override(aid),"applies":"next_start_or_restart",
+         "host_ceilings":ceilings}
+
+
+@app.put("/api/apps/{aid}/resource-limits",dependencies=[Depends(auth)])
+def put_workload_resource_limits(aid:str,body:ResourceLimitsBody):
+ with database() as c:
+  application=c.execute("SELECT runtime FROM apps WHERE id=?",(aid,)).fetchone()
+ if not application: raise HTTPException(404,"Application not found")
+ if application["runtime"]=="static": raise HTTPException(400,"Static applications do not have process resource limits.")
+ try:
+  limits=runner.validate_resource_limits(body.dict())
+ except RunnerError as error:
+  raise HTTPException(400,str(error)) from error
+ with database() as c:
+  c.execute("INSERT INTO workload_resource_limits(app_id,memory_mib,cpu_cores,pids,updated) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(app_id) DO UPDATE SET memory_mib=excluded.memory_mib,cpu_cores=excluded.cpu_cores,"
+            "pids=excluded.pids,updated=excluded.updated",
+            (aid,limits["memory_mib"],limits["cpu_cores"],limits["pids"],int(time.time())))
+ return {"app_id":aid,"limits":limits,"configured":True,"applies":"next_start_or_restart"}
+
+
 @app.post("/api/apps/{aid}/deploy/source",dependencies=[Depends(auth)])
 def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
@@ -584,7 +644,7 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
   build_completed=True
   environment=app_secrets(aid)
   started_attempt=True
-  result=runner.start(aid,row["runtime"],row["kind"],source,environment)
+  result=runner.start(aid,row["runtime"],row["kind"],source,environment,workload_resource_limits(aid))
  except RunnerCancelled as error:
   with database() as c: c.execute("UPDATE build_runs SET status='cancelled',log=? WHERE id=?",(str(error)[-65536:],build_id))
   shutil.rmtree(source,ignore_errors=True)
@@ -596,7 +656,7 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
   if started_attempt and previous:
    if previous_source is not None:
     try:
-     runner.start(aid,row["runtime"],row["kind"],previous_source,environment)
+     runner.start(aid,row["runtime"],row["kind"],previous_source,environment,workload_resource_limits(aid))
     except RunnerError as recovery:
      recovery_error=recovery
    else:
@@ -644,7 +704,7 @@ def start(aid:str):
  if application["runtime"]=="static": raise HTTPException(400,"Static websites do not need a process.")
  source=(ROOT/deployment["source_path"]).resolve()
  if ROOT not in source.parents or not source.is_dir(): raise HTTPException(404,"Workload source is missing.")
- try: result=runner.start(aid,application["runtime"],application["kind"],source,app_secrets(aid))
+ try: result=runner.start(aid,application["runtime"],application["kind"],source,app_secrets(aid),workload_resource_limits(aid))
  except RunnerError as error:
   with database() as c: c.execute("UPDATE workload_deployments SET state='failed' WHERE id=?",(deployment["id"],))
   raise HTTPException(503,str(error)) from error
@@ -684,12 +744,22 @@ def persist_workload_state(aid: str, observed: str) -> str:
 
 @app.post("/api/apps/{aid}/restart",dependencies=[Depends(auth)])
 def restart(aid:str):
- workload_row(aid)
- try: runner.restart(aid); state=runner.status(aid)
- except RunnerError as error: raise HTTPException(503,str(error)) from error
+ application,deployment=workload_row(aid)
+ source=(ROOT/deployment["source_path"]).resolve()
+ if ROOT not in source.parents or not source.is_dir():
+  raise HTTPException(404,"Workload source is missing.")
+ try:
+  result=runner.start(aid,application["runtime"],application["kind"],source,app_secrets(aid),workload_resource_limits(aid))
+  state=runner.status(aid)
+ except RunnerError as error:
+  raise HTTPException(503,str(error)) from error
+ with database() as c:
+  c.execute("UPDATE workload_deployments SET container_name=?,port=? WHERE id=?",
+            (result["container"],result["port"],deployment["id"]))
  observed=state.get("state","unknown")
  persisted=persist_workload_state(aid,observed)
- return {**state,"observed_state":observed,"application_state":persisted}
+ return {**state,"observed_state":observed,"application_state":persisted,
+         "resource_limits":workload_resource_limits(aid)}
 
 
 @app.get("/api/apps/{aid}/status",dependencies=[Depends(auth)])

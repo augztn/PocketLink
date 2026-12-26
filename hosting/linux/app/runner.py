@@ -1,5 +1,5 @@
 from __future__ import annotations
-import json, os, re, shutil, subprocess, tempfile, time, uuid
+import json, math, os, re, shutil, subprocess, tempfile, time, uuid
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -33,6 +33,44 @@ class WorkloadRunner:
 
     def supports(self, runtime: str) -> bool:
         return runtime in self.IMAGES
+
+    @staticmethod
+    def _memory_bytes(value: str) -> int:
+        match = re.fullmatch(r"([0-9]+)([kKmMgGtT]?)", str(value).strip())
+        if not match:
+            raise RunnerError("Configured workload memory limit is invalid.")
+        amount = int(match.group(1))
+        unit = match.group(2).lower()
+        return amount * {"": 1, "k": 1024, "m": 1024 ** 2, "g": 1024 ** 3, "t": 1024 ** 4}[unit]
+
+    def resource_limit_defaults(self) -> dict:
+        memory_mib = (self._memory_bytes(self.memory) + 1024 ** 2 - 1) // (1024 ** 2)
+        try:
+            cpu_cores = float(self.cpus)
+            pids = int(self.pids)
+        except (TypeError, ValueError) as error:
+            raise RunnerError("Configured workload CPU or PID limit is invalid.") from error
+        if memory_mib < 1 or cpu_cores <= 0 or pids < 1:
+            raise RunnerError("Configured workload resource limits must be positive.")
+        return {"memory_mib": memory_mib, "cpu_cores": cpu_cores, "pids": pids}
+
+    def validate_resource_limits(self, limits: dict | None = None) -> dict:
+        defaults = self.resource_limit_defaults()
+        if limits is None:
+            return defaults
+        if set(limits) != {"memory_mib", "cpu_cores", "pids"}:
+            raise RunnerError("Resource limits must contain memory_mib, cpu_cores and pids.")
+        try:
+            memory_mib = int(limits["memory_mib"])
+            cpu_cores = float(limits["cpu_cores"])
+            pids = int(limits["pids"])
+        except (TypeError, ValueError, OverflowError) as error:
+            raise RunnerError("Resource limits contain an invalid value.") from error
+        if (memory_mib < 64 or memory_mib > defaults["memory_mib"]
+                or not math.isfinite(cpu_cores) or cpu_cores < 0.1 or cpu_cores > defaults["cpu_cores"]
+                or pids < 16 or pids > defaults["pids"]):
+            raise RunnerError("Per-application limits must be at least 64 MiB, 0.1 CPU and 16 PIDs, and cannot exceed the host workload ceilings.")
+        return {"memory_mib": memory_mib, "cpu_cores": cpu_cores, "pids": pids}
 
     def _pipeline_steps(self, source: Path, runtime: str, defaults: list[str],
                         allowed: list[str], required: list[str]) -> list[str]:
@@ -220,9 +258,11 @@ class WorkloadRunner:
             raise RunnerCancelled("Build cancellation requested.")
         return output[-65536:]
 
-    def start(self, app_id: str, runtime: str, kind: str, source: Path, secrets: dict[str, str]) -> dict:
+    def start(self, app_id: str, runtime: str, kind: str, source: Path, secrets: dict[str, str],
+              resource_limits: dict | None = None) -> dict:
         if runtime not in self.IMAGES:
             raise RunnerError("Unsupported runtime.")
+        limits = self.validate_resource_limits(resource_limits)
         name = "pocketlink-" + app_id
         self._call(["rm", "-f", name], check=False)
         env_dir = self.root / "state" / "runtime-env"
@@ -259,8 +299,10 @@ class WorkloadRunner:
                 command = ["php", "-S", "0.0.0.0:8080", "-t", document_root]
             args = ["run", "--detach", "--name", name, "--pull=missing",
                     "--label", "io.pocketlink.app=" + app_id, "--label", "io.pocketlink.kind=" + kind,
-                    "--restart=unless-stopped", "--network=slirp4netns", "--memory", self.memory,
-                    "--cpus", self.cpus, "--pids-limit", str(self.pids), "--userns=keep-id",
+                    "--restart=unless-stopped", "--network=slirp4netns",
+                    "--memory", str(limits["memory_mib"]) + "m",
+                    "--cpus", str(limits["cpu_cores"]), "--pids-limit", str(limits["pids"]),
+                    "--userns=keep-id",
                     "--user=1000:1000", "--read-only", "--cap-drop=all",
                     "--security-opt=no-new-privileges", "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m",
                     "--volume", self._source_on_host(source) + ":/workspace:ro",

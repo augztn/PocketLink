@@ -92,7 +92,11 @@ def test_restart_persists_observed_state_for_application_and_deployment(
     client, monkeypatch, observed, expected
 ):
     app_id = _create_active_workload()
-    monkeypatch.setattr(hosting.runner, "restart", lambda _app_id: None)
+    source = hosting.ROOT / "workloads" / app_id / ("d" * 32)
+    source.mkdir(parents=True)
+    monkeypatch.setattr(hosting.runner, "start", lambda *args: {
+        "container": "pocketlink-" + app_id, "port": 43210,
+    })
     monkeypatch.setattr(hosting.runner, "status", lambda _app_id: {
         "state": observed, "running": observed == "running", "exit_code": 1,
     })
@@ -151,3 +155,57 @@ def test_metrics_endpoint_returns_service_unavailable_when_podman_fails(client, 
 
     assert response.status_code == 503
     assert response.json()["detail"] == "Podman is unavailable"
+
+
+def test_resource_limits_default_to_host_ceiling_and_are_authenticated(client, monkeypatch):
+    app_id = _create_active_workload()
+    monkeypatch.setattr(hosting.runner, "resource_limit_defaults", lambda: {
+        "memory_mib": 512, "cpu_cores": 1.0, "pids": 128,
+    })
+    response = client.get(f"/api/apps/{app_id}/resource-limits", headers=AUTH)
+    assert response.status_code == 200
+    assert response.json()["configured"] is False
+    assert response.json()["limits"] == {"memory_mib": 512, "cpu_cores": 1.0, "pids": 128}
+    assert response.json()["applies"] == "next_start_or_restart"
+    assert client.get(f"/api/apps/{app_id}/resource-limits").status_code == 401
+
+
+def test_resource_limits_update_persists_and_returns_effective_values(client, monkeypatch):
+    app_id = _create_active_workload()
+    monkeypatch.setattr(hosting.runner, "resource_limit_defaults", lambda: {
+        "memory_mib": 512, "cpu_cores": 2.0, "pids": 128,
+    })
+    response = client.put(f"/api/apps/{app_id}/resource-limits", headers=AUTH, json={
+        "memory_mib": 256, "cpu_cores": 1.5, "pids": 64,
+    })
+    assert response.status_code == 200
+    assert response.json()["limits"] == {"memory_mib": 256, "cpu_cores": 1.5, "pids": 64}
+    with hosting.database() as connection:
+        row = connection.execute(
+            "SELECT memory_mib,cpu_cores,pids FROM workload_resource_limits WHERE app_id=?",
+            (app_id,),
+        ).fetchone()
+    assert dict(row) == {"memory_mib": 256, "cpu_cores": 1.5, "pids": 64}
+
+
+def test_resource_limits_reject_values_above_host_ceilings(client, monkeypatch):
+    app_id = _create_active_workload()
+    monkeypatch.setattr(hosting.runner, "resource_limit_defaults", lambda: {
+        "memory_mib": 512, "cpu_cores": 1.0, "pids": 128,
+    })
+    response = client.put(f"/api/apps/{app_id}/resource-limits", headers=AUTH, json={
+        "memory_mib": 1024, "cpu_cores": 1.0, "pids": 64,
+    })
+    assert response.status_code == 400
+
+
+def test_resource_limits_reject_static_applications(client):
+    app_id = "c" * 32
+    with hosting.database() as connection:
+        connection.execute(
+            "INSERT INTO apps(id,name,slug,kind,runtime,state,created,release) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (app_id, "Static", "static", "website", "static", "active", 1, "d" * 32),
+        )
+    response = client.get(f"/api/apps/{app_id}/resource-limits", headers=AUTH)
+    assert response.status_code == 400

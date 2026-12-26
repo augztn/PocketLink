@@ -536,3 +536,8 @@ See [Reference Adaptation Backlog](REFERENCE_ADAPTATION_BACKLOG.md) for the trac
 The Linux Hosting Agent exposes an authenticated point-in-time sample at `GET /api/apps/{app_id}/metrics`. It reads the active workload's rootless Podman statistics without starting, stopping, or mutating the workload. The response includes CPU percentage, memory usage/limit/percentage, network receive/transmit bytes, block read/write bytes, process count, and a Unix sample timestamp. Fields unavailable from the installed Podman version are returned as `null`; a stopped workload returns `available: false`. A Podman/agent failure returns HTTP 503 rather than fabricated zero values.
 
 This is a sampled monitoring API, not a time-series store or alerting service. Values describe one sample and should be polled at a moderate interval; do not poll continuously. The existing container CPU, memory, and PID limits remain the enforcement mechanism. Android static hosting does not expose this Linux endpoint and does not claim per-application process resource enforcement.
+
+
+## Linux Hosting Agent per-application resource limits
+
+The Linux Hosting Agent supports authenticated `GET /api/apps/{id}/resource-limits` and `PUT /api/apps/{id}/resource-limits` for dynamic workloads. JSON values are `memory_mib`, `cpu_cores`, and `pids`. Limits are persisted per application, validated against host-wide workload ceilings, and applied by rootless Podman on the next start, redeploy, or restart. Existing applications without an override retain configured host defaults. Saving a limit does not interrupt a running workload. This API belongs to the Linux agent on port 8090; it does not add resource enforcement to Android hosting.

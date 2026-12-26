@@ -336,3 +336,36 @@ def test_metrics_reject_malformed_podman_response(tmp_path, monkeypatch):
 
     with pytest.raises(RunnerError, match="invalid workload resource metrics"):
         runner.metrics("a" * 32)
+
+
+def test_resource_limits_are_bounded_by_host_defaults(tmp_path, monkeypatch):
+    monkeypatch.setenv("POCKETLINK_WORKLOAD_MEMORY", "512m")
+    monkeypatch.setenv("POCKETLINK_WORKLOAD_CPUS", "2")
+    monkeypatch.setenv("POCKETLINK_WORKLOAD_PIDS", "128")
+    runner = WorkloadRunner(tmp_path)
+    assert runner.resource_limit_defaults() == {"memory_mib": 512, "cpu_cores": 2.0, "pids": 128}
+    assert runner.validate_resource_limits({"memory_mib": 256, "cpu_cores": 1.5, "pids": 64}) == {
+        "memory_mib": 256, "cpu_cores": 1.5, "pids": 64,
+    }
+    with pytest.raises(RunnerError, match="cannot exceed"):
+        runner.validate_resource_limits({"memory_mib": 1024, "cpu_cores": 1, "pids": 64})
+
+
+def test_start_applies_per_application_resource_limits(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    runner = WorkloadRunner(tmp_path)
+    calls = []
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or (
+        "127.0.0.1:43210" if args[0] == "port" else "container"
+    ))
+    monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
+    monkeypatch.setattr(runner, "available", lambda: True)
+    monkeypatch.setattr(runner, "_wait_for_http", lambda port: None)
+    runner.start("a" * 32, "node", "website", source, {}, {
+        "memory_mib": 256, "cpu_cores": 0.5, "pids": 32,
+    })
+    args = next(args for args in calls if args[0] == "run")
+    assert args[args.index("--memory") + 1] == "256m"
+    assert args[args.index("--cpus") + 1] == "0.5"
+    assert args[args.index("--pids-limit") + 1] == "32"
