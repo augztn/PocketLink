@@ -487,3 +487,57 @@ extension LinuxHostingAgentSftp on LinuxHostingAgentApi {
   }
 }
 
+
+
+extension LinuxHostingAgentResources on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> resourceLimits(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load application resource limits.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> updateResourceLimits(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required int memoryMib,
+    required double cpuCores,
+    required int pids,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        memoryMib < 64 || cpuCores < 0.1 || pids < 16) {
+      throw const FormatException('Invalid application resource limits.');
+    }
+    final response = await _client(config).put<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+      data: {
+        'memory_mib': memoryMib,
+        'cpu_cores': cpuCores,
+        'pids': pids,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not save application resource limits.',
+      );
+    }
+    return response.data!;
+  }
+}

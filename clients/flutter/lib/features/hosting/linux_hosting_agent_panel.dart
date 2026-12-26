@@ -456,6 +456,104 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
   }
 
 
+  Future<void> _manageResourceLimits(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null || app['runtime'] == 'static') return;
+    final appId = app['id'] as String;
+    final memory = TextEditingController();
+    final cpu = TextEditingController();
+    final pids = TextEditingController();
+    try {
+      final initial = await _api.resourceLimits(config, appId);
+      final limits = Map<String, dynamic>.from(initial['limits'] as Map);
+      final ceilings = Map<String, dynamic>.from(initial['host_ceilings'] as Map);
+      memory.text = '${limits['memory_mib']}';
+      cpu.text = '${limits['cpu_cores']}';
+      pids.text = '${limits['pids']}';
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('${app['name']} · Resource limits'),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Limits are saved per application and applied the next time the workload starts, is redeployed, or is restarted. Saving does not interrupt a running workload.'),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: memory,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: 'Memory (MiB)',
+                    helperText: '64–${ceilings['memory_mib']} MiB',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: cpu,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    labelText: 'CPU cores',
+                    helperText: '0.1–${ceilings['cpu_cores']} cores',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: pids,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: 'Maximum processes (PIDs)',
+                    helperText: '16–${ceilings['pids']} processes',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final memoryMib = int.tryParse(memory.text.trim());
+                final cpuCores = double.tryParse(cpu.text.trim());
+                final processLimit = int.tryParse(pids.text.trim());
+                if (memoryMib == null || cpuCores == null || processLimit == null) {
+                  _notify('Enter valid numeric resource limits.');
+                  return;
+                }
+                try {
+                  await _api.updateResourceLimits(
+                    config,
+                    appId: appId,
+                    memoryMib: memoryMib,
+                    cpuCores: cpuCores,
+                    pids: processLimit,
+                  );
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (mounted) _notify('Resource limits saved. Restart the workload to apply them.');
+                } catch (error) {
+                  if (mounted) _notify(_errorText(error));
+                }
+              },
+              child: const Text('Save limits'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      memory.dispose();
+      cpu.dispose();
+      pids.dispose();
+    }
+  }
+
   Future<void> _buildLogs(Map<String, dynamic> app) async {
     final config = _config;
     if (config == null) return;
@@ -1154,6 +1252,12 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                             onPressed: _busy ? null : () => _manageSecrets(app),
                             icon: const Icon(Icons.key_rounded),
                           ),
+                          if (app['runtime'] != 'static')
+                            IconButton(
+                              tooltip: 'Configure resource limits',
+                              onPressed: _busy ? null : () => _manageResourceLimits(app),
+                              icon: const Icon(Icons.tune_rounded),
+                            ),
                           IconButton(
                             tooltip: 'Configure GitHub push deployment',
                             onPressed: _busy ? null : () => _configureWebhook(app),
