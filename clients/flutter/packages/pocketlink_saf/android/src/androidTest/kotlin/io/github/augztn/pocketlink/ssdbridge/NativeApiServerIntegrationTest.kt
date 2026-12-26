@@ -160,9 +160,18 @@ class NativeApiServerIntegrationTest {
                 extraHeaders = mapOf("Depth" to "1")
             )
             assertEquals("Quick Connect forwards WebDAV through the native API port", 207, listing.first)
-            assertTrue(listing.second.contains("/dav/Music/"))
-            assertTrue(listing.second.contains("relay-track.txt"))
-            assertTrue(listing.second.contains("WebDAV through Quick Connect").not())
+            assertTrue("Root PROPFIND must list the Music collection", listing.second.contains("/dav/Music/"))
+
+            val musicListing = request(
+                port, "/dav/Music/", authorization,
+                method = "PROPFIND",
+                body = propfindBody,
+                contentType = "application/xml; charset=utf-8",
+                extraHeaders = mapOf("Depth" to "1")
+            )
+            assertEquals("Nested WebDAV PROPFIND must return a multistatus response", 207, musicListing.first)
+            assertTrue("Nested WebDAV PROPFIND must list the file", musicListing.second.contains("relay-track.txt"))
+            assertTrue("PROPFIND must not disclose file contents", !musicListing.second.contains("WebDAV through Quick Connect"))
         } finally {
             server.stop()
             preferences.edit()
