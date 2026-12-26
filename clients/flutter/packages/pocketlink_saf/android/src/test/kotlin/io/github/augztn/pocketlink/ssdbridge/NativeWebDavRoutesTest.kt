@@ -306,9 +306,6 @@ class NativeWebDavRoutesTest {
         val root = Files.createTempDirectory("pocketlink-webdav-mkcol").toFile()
         try {
             val routes = routes(root, enabled = true, writeEnabled = true)
-            val created = routes.serve(session("/dav/Uploads/", NanoHTTPD.Method.GET.let { it }))
-            // MKCOL is not represented by NanoHTTPD's fixed method enum; exercise the
-            // route dispatcher with a session proxy that supplies the extension verb.
             val request = extensionMethodSession("/dav/Uploads/", "MKCOL")
             val response = routes.serve(request) ?: error("MKCOL was not handled")
             assertEquals(201, response.status.requestStatus)
@@ -403,38 +400,7 @@ class NativeWebDavRoutesTest {
     }
 
     private fun extensionMethodSession(uri: String, methodName: String): NanoHTTPD.IHTTPSession =
-        Proxy.newProxyInstance(
-            NanoHTTPD.IHTTPSession::class.java.classLoader,
-            arrayOf(NanoHTTPD.IHTTPSession::class.java)
-        ) { _, method, _ ->
-            when (method.name) {
-                "getUri" -> uri
-                "getMethod" -> NanoHTTPD.Method.GET
-                "getHeaders" -> emptyMap<String, String>()
-                "getInputStream" -> java.io.ByteArrayInputStream(byteArrayOf())
-                "getRemoteIpAddress" -> "127.0.0.1"
-                "toString" -> "WebDavTestSession($methodName $uri)"
-                else -> null
-            }
-        }.let { proxy ->
-            // NanoHTTPD exposes a fixed enum; MKCOL is dispatched through its method name.
-            java.lang.reflect.Proxy.newProxyInstance(
-                NanoHTTPD.IHTTPSession::class.java.classLoader,
-                arrayOf(NanoHTTPD.IHTTPSession::class.java)
-            ) { _, method, _ ->
-                when (method.name) {
-                    "getUri" -> uri
-                    "getMethod" -> object {
-                        val name = methodName
-                    }
-                    "getHeaders" -> emptyMap<String, String>()
-                    "getInputStream" -> java.io.ByteArrayInputStream(byteArrayOf())
-                    "getRemoteIpAddress" -> "127.0.0.1"
-                    "toString" -> "WebDavTestSession($methodName $uri)"
-                    else -> null
-                }
-            } as NanoHTTPD.IHTTPSession
-        } as NanoHTTPD.IHTTPSession
+        session(uri, NanoHTTPD.Method.valueOf(methodName))
 
     private fun session(
         uri: String,
