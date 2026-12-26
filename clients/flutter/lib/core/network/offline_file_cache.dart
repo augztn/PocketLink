@@ -139,15 +139,33 @@ class OfflineFileCache {
       final root = await _root();
       final index = File('${root.path}/index.json');
       if (!await index.exists()) return;
+
+      // Treat invalid JSON or invalid records as a corrupt index, but do not
+      // swallow filesystem errors. In particular, a transient read/exists
+      // failure must leave initialization retryable on the next operation.
+      late final List<OfflineFile> decodedEntries;
       try {
         final decoded = jsonDecode(await index.readAsString()) as List<dynamic>;
-        for (final item in decoded) {
-          final entry = OfflineFile.fromJson(item as Map<String, dynamic>);
-          if (await File(entry.localPath).exists()) _entries[entry.key] = entry;
-        }
-      } catch (_) {
+        decodedEntries = decoded
+            .map((item) => OfflineFile.fromJson(item as Map<String, dynamic>))
+            .toList(growable: false);
+      } on FormatException {
         _entries.clear();
+        return;
+      } on TypeError {
+        _entries.clear();
+        return;
       }
+
+      final loadedEntries = <String, OfflineFile>{};
+      for (final entry in decodedEntries) {
+        if (await File(entry.localPath).exists()) {
+          loadedEntries[entry.key] = entry;
+        }
+      }
+      _entries
+        ..clear()
+        ..addAll(loadedEntries);
     }();
     _loading = loading;
     try {
