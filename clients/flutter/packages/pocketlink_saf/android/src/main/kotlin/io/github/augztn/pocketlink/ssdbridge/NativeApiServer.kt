@@ -316,6 +316,16 @@ internal class NativeApiServer(
                         .put("per_application_resource_enforcement_available", false)
                         .put("applications", items)
                 }
+            ),
+            McpGateway.Tool(
+                name = "request_media_index_scan",
+                description = "Request a full media index scan. Requires explicit approval in the PocketLink Host UI.",
+                readOnly = false,
+                handler = { _ ->
+                    mediaIndex.requestScan(force = true, trigger = "mcp_approved")
+                    JSONObject().put("accepted", true).put("status", "queued")
+                },
+                risk = McpGateway.Risk.SENSITIVE
             )
         ), approvals = mcpApprovalCoordinator, audit = { event ->
             NativeDiagnostics.record(
@@ -345,8 +355,27 @@ internal class NativeApiServer(
         )
     }
 
-    /** In-process Flutter bridge; this entry point exposes only the read-only tool registry. */
+    /** In-process Flutter bridge; network mutation tools still require authenticated paired clients. */
     fun handleMcpRequest(request: JSONObject): JSONObject? = mcpGateway.handle(request)
+
+    fun mcpPendingApprovals(): List<Map<String, Any?>> =
+        mcpApprovalCoordinator.listPendingApprovals().map { request ->
+            mapOf(
+                "id" to request.id,
+                "clientId" to request.clientId,
+                "toolName" to request.toolName,
+                "arguments" to request.arguments.toString(),
+                "createdAtElapsedMillis" to request.createdAtElapsedMillis,
+                "expiresAtElapsedMillis" to request.expiresAtElapsedMillis,
+                "approved" to (request.approvalGrantId != null)
+            )
+        }
+
+    fun approveMcpApproval(requestId: String): Boolean =
+        mcpApprovalCoordinator.approvePendingRequest(requestId, approvedOnDevice = true) != null
+
+    fun rejectMcpApproval(requestId: String): Boolean =
+        mcpApprovalCoordinator.rejectPendingRequest(requestId)
 
     fun revokeMcpClient(clientId: String): Boolean {
         mcpApprovalCoordinator.revokeClient(clientId)
