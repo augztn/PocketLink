@@ -112,6 +112,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
   String? _mcpServerError;
   bool _webDavEnabled = false;
   bool _webDavReadEnabled = true;
+  bool _webDavWriteEnabled = false;
   bool _webDavBusy = false;
   String? _webDavError;
   List<String> _webDavTailscaleAddresses = const [];
@@ -909,6 +910,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       setState(() {
         _webDavEnabled = status['enabled'] == true;
         _webDavReadEnabled = status['read_enabled'] != false;
+        _webDavWriteEnabled = status['write_enabled'] == true;
         _webDavError = null;
       });
     } on PlatformException catch (error) {
@@ -1017,6 +1019,30 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       if (mounted) setState(() => _webDavError = error.message ?? 'Could not update WebDAV read permission.');
     } on MissingPluginException {
       if (mounted) setState(() => _webDavError = 'WebDAV permission controls are unavailable in this Host build.');
+    } finally {
+      if (mounted) setState(() => _webDavBusy = false);
+    }
+  }
+
+  Future<void> _setWebDavWriteEnabled(bool enabled) async {
+    if (_webDavBusy || !_webDavEnabled) return;
+    setState(() { _webDavBusy = true; _webDavError = null; });
+    try {
+      final status = await _channel.invokeMapMethod<String, dynamic>(
+        'webDavSetWriteEnabled',
+        {'enabled': enabled},
+      );
+      if (!mounted || status == null) return;
+      setState(() => _webDavWriteEnabled = status['write_enabled'] == true);
+      unawaited(AppLogger.event(
+        enabled ? 'webdav.write_enabled' : 'webdav.write_disabled',
+        category: 'network',
+        component: 'host_webdav',
+      ));
+    } on PlatformException catch (error) {
+      if (mounted) setState(() => _webDavError = error.message ?? 'Could not update WebDAV write permission.');
+    } on MissingPluginException {
+      if (mounted) setState(() => _webDavError = 'WebDAV write controls are unavailable in this Host build.');
     } finally {
       if (mounted) setState(() => _webDavBusy = false);
     }
@@ -2629,7 +2655,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
           const SizedBox(height: 18),
           const HostSetupSectionTitle(
             title: 'WebDAV',
-            subtitle: 'Provide read-only file access to VLC, Kodi, desktop file managers and other compatible clients.',
+            subtitle: 'Share internal storage with compatible clients; write access is optional and disabled by default.',
           ),
           const SizedBox(height: 12),
           Card(
@@ -2645,7 +2671,7 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                         ? 'Checking Host status'
                         : _status['apiRunning'] != true
                             ? (_webDavEnabled ? 'Enabled · waiting for Host service' : 'Host service must be running')
-                            : _webDavEnabled ? 'Enabled · read-only' : 'Disabled by default'),
+                            : _webDavEnabled ? (_webDavWriteEnabled ? 'Enabled · read/write' : 'Enabled · read-only') : 'Disabled by default'),
                     value: _webDavEnabled,
                     onChanged: _webDavBusy || !_statusLoaded || _status['apiRunning'] != true
                         ? null
@@ -2658,11 +2684,12 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                     value: _webDavReadEnabled,
                     onChanged: _webDavBusy || !_webDavEnabled ? null : _setWebDavReadEnabled,
                   ),
-                  const ListTile(
+                  SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text('Write access'),
-                    subtitle: Text('Not available yet. WebDAV remains read-only; uploads and file changes are rejected.'),
-                    trailing: Icon(Icons.lock_outline_rounded),
+                    title: const Text('Allow write access'),
+                    subtitle: const Text('Off by default. Allows WebDAV clients to upload files, create folders and delete files in internal shared storage.'),
+                    value: _webDavWriteEnabled,
+                    onChanged: _webDavBusy || !_webDavEnabled ? null : _setWebDavWriteEnabled,
                   ),
                   if (_webDavBusy) const LinearProgressIndicator(),
                   if (_webDavError != null) ...[
