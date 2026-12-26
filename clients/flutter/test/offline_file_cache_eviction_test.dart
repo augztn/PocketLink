@@ -96,4 +96,54 @@ void main() {
     expect(await File(second.localPath).exists(), isFalse);
     expect(await File(third.localPath).exists(), isTrue);
   });
+
+  test('restores evicted entries when index persistence fails', () async {
+    final server = cache.serverId(api);
+    final first = await cache.cache(
+      api: api,
+      path: 'first.bin',
+      name: 'first.bin',
+      size: 4,
+      modified: 'now',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    final second = await cache.cache(
+      api: api,
+      path: 'second.bin',
+      name: 'second.bin',
+      size: 4,
+      modified: 'now',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+    await cache.find(server, null, 'first.bin');
+
+    final tempPath =
+        '${supportDirectory.path}/pocketlink/offline-cache/index.json.tmp';
+    await Directory(tempPath).create();
+
+    await expectLater(
+      cache.cache(
+        api: api,
+        path: 'third.bin',
+        name: 'third.bin',
+        size: 4,
+        modified: 'now',
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    await Directory(tempPath).delete(recursive: true);
+    final entries = await cache.list(server: server);
+    expect(entries.map((entry) => entry.path).toSet(),
+        {'first.bin', 'second.bin'});
+    expect(await File(first.localPath).exists(), isTrue);
+    expect(await File(second.localPath).exists(), isTrue);
+    expect(
+      await File(
+        '${supportDirectory.path}/pocketlink/offline-cache/'
+        '${cache.serverId(api)}.unused',
+      ).exists(),
+      isFalse,
+    );
+  });
 }
