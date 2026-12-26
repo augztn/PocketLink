@@ -51,7 +51,7 @@ Disable the service by sending `{"enabled":false}` to the same endpoint. Disable
 
 ## Host controls
 
-Open **Host → Modules → WebDAV** to view the WebDAV status and enable or disable the service. The control is available only while the native Host API is running. Its state is stored in the same private `ssd-bridge` preferences used by the authenticated API endpoint, so the Host switch and API setting stay synchronized. WebDAV remains disabled on a fresh install.
+Open **Host → Modules → WebDAV** to view the WebDAV status, enable or disable the service, and independently toggle read and write access. Write access is off by default and applies only to internal shared storage. The controls are available only while the native Host API is running. Their state is stored in the same private `ssd-bridge` preferences used by the authenticated API endpoint, so the Host switches and API settings stay synchronized. WebDAV remains disabled on a fresh install.
 
 The Host screen detects the device's Tailscale addresses through the existing Host network-status provider. It attempts a reverse DNS lookup and verifies that the returned `.ts.net` hostname resolves back to the same Tailscale address. When verified, the MagicDNS hostname is preferred; otherwise, the screen falls back to the detected Tailscale IP. Use the refresh control after connecting Tailscale or changing its DNS configuration. Copy buttons copy complete URLs rather than templates.
 
