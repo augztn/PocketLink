@@ -448,9 +448,9 @@ internal class NativeWebDavRoutes(
     }
 
     private fun writeDisabled() = response(
-        NanoHTTPD.Response.Status.FORBIDDEN,
-        "WebDAV write access is disabled in Host settings"
-    )
+        NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED,
+        "WebDAV is read-only; enable write access in Host settings to modify resources"
+    ).apply { addHeader("Allow", READ_ONLY_ALLOW) }
 
     private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "File or directory not found")
     private fun readDisabled() = response(NanoHTTPD.Response.Status.FORBIDDEN, "WebDAV read access is disabled in Host settings")
@@ -471,6 +471,7 @@ internal class NativeWebDavRoutes(
         const val READ_ENABLED_PREFERENCE = "webdav_read_enabled"
         const val WRITE_ENABLED_PREFERENCE = "webdav_write_enabled"
         private const val ALLOW = "OPTIONS, PROPFIND, GET, HEAD, PUT, DELETE, MKCOL, MOVE"
+        private const val READ_ONLY_ALLOW = "OPTIONS, PROPFIND, GET, HEAD"
         private const val MAX_DIRECTORY_ENTRIES = 2_000
         private const val MAX_UPLOAD_BYTES = 128L * 1024L * 1024L
         private const val COPY_BUFFER_BYTES = 64 * 1024
