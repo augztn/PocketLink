@@ -78,11 +78,12 @@ internal fun webDavHttpDate(timestamp: Long): String =
     }.format(Date(timestamp))
 
 /**
- * Read-only WebDAV view of PocketLink's existing internal shared-storage root.
+ * WebDAV view of PocketLink's existing internal shared-storage root.
  *
- * Authentication and peer filtering remain owned by NativeApiServer. This
- * adapter deliberately exposes no write methods and resolves every path through
- * InternalStorageAccess so canonical-path containment remains authoritative.
+ * Writes are opt-in and limited to bounded PUT, MKCOL and DELETE operations.
+ * Authentication and peer filtering remain owned by NativeApiServer. Every
+ * path is resolved through InternalStorageAccess so canonical-path containment
+ * remains authoritative.
  */
 internal class NativeWebDavRoutes(
     private val isEnabled: () -> Boolean,
