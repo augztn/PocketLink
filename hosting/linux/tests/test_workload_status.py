@@ -17,6 +17,99 @@ def client(tmp_path, monkeypatch):
     return TestClient(hosting.app)
 
 
+def test_capabilities_advertise_interval_scheduling(client):
+    response = client.get("/api/capabilities", headers=AUTH)
+    assert response.status_code == 200
+    assert response.json()["workload_scheduling"] is True
+    assert response.json()["workload_scheduling_min_interval_seconds"] == 300
+
+
+def test_workload_schedules_create_list_toggle_and_delete(client):
+    app_id = _create_active_workload()
+    created = client.post(
+        f"/api/apps/{app_id}/schedules",
+        headers=AUTH,
+        json={"action": "restart", "interval_seconds": 900},
+    )
+    assert created.status_code == 200
+    schedule = created.json()["schedule"]
+    assert schedule["app_id"] == app_id
+    assert schedule["action"] == "restart"
+    assert schedule["interval_seconds"] == 900
+    assert schedule["enabled"] is True
+    assert schedule["next_run"] >= schedule["created"] + 900
+
+    listed = client.get(f"/api/apps/{app_id}/schedules", headers=AUTH)
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()["items"]] == [schedule["id"]]
+
+    disabled = client.patch(
+        f"/api/apps/{app_id}/schedules/{schedule['id']}",
+        headers=AUTH,
+        json={"enabled": False},
+    )
+    assert disabled.status_code == 200
+    assert disabled.json()["schedule"]["enabled"] is False
+    assert disabled.json()["schedule"]["last_status"] == "disabled"
+
+    enabled = client.patch(
+        f"/api/apps/{app_id}/schedules/{schedule['id']}",
+        headers=AUTH,
+        json={"enabled": True},
+    )
+    assert enabled.status_code == 200
+    assert enabled.json()["schedule"]["enabled"] is True
+    assert enabled.json()["schedule"]["next_run"] >= enabled.json()["schedule"]["updated"] + 900
+
+    deleted = client.delete(
+        f"/api/apps/{app_id}/schedules/{schedule['id']}",
+        headers=AUTH,
+    )
+    assert deleted.status_code == 200
+    assert deleted.json()["deleted"] is True
+    assert client.get(f"/api/apps/{app_id}/schedules", headers=AUTH).json()["items"] == []
+
+
+def test_workload_schedules_require_auth_valid_interval_and_dynamic_deployment(client):
+    app_id = _create_active_workload()
+    url = f"/api/apps/{app_id}/schedules"
+    assert client.get(url).status_code == 401
+    assert client.post(url, headers=AUTH, json={
+        "action": "restart", "interval_seconds": 60,
+    }).status_code == 422
+    assert client.post(url, headers=AUTH, json={
+        "action": "shell", "interval_seconds": 300,
+    }).status_code == 422
+
+    static_id = "c" * 32
+    with hosting.database() as connection:
+        connection.execute(
+            "INSERT INTO apps(id,name,slug,kind,runtime,state,created,release) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (static_id, "Static", "static-schedule", "website", "static", "deployed", 1, "d" * 32),
+        )
+        connection.execute(
+            "INSERT INTO workload_deployments(id,app_id,created,runtime,source_path,state,"
+            "container_name,port,active) VALUES(?,?,?,?,?,?,?,?,1)",
+            ("e" * 32, static_id, 1, "static", "sites/" + static_id + "/releases/" + "d" * 32,
+             "running", None, None),
+        )
+    assert client.post(
+        f"/api/apps/{static_id}/schedules",
+        headers=AUTH,
+        json={"action": "restart", "interval_seconds": 300},
+    ).status_code == 400
+
+
+def test_scheduled_action_start_is_idempotent_when_already_running(client, monkeypatch):
+    app_id = _create_active_workload()
+    calls = []
+    monkeypatch.setattr(hosting.runner, "status", lambda _aid: {"running": True, "state": "running"})
+    monkeypatch.setattr(hosting, "start", lambda aid: calls.append(aid))
+    hosting.run_scheduled_action({"app_id": app_id, "action": "start"})
+    assert calls == []
+
+
 def test_capabilities_advertise_persistent_data_and_bounded_metrics_history(client):
     response = client.get("/api/capabilities", headers=AUTH)
     assert response.status_code == 200
