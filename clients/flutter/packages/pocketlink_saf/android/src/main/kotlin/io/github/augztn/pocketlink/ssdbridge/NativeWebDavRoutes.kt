@@ -211,8 +211,12 @@ internal class NativeWebDavRoutes(
         if (uri != DAV_ROOT && !uri.startsWith("$DAV_ROOT/")) return null
         val raw = uri.removePrefix(DAV_ROOT).trimStart('/')
         if (raw.isEmpty()) return ""
+        // Collection hrefs conventionally end in '/'. Remove exactly one
+        // terminal separator while preserving empty interior path segments.
+        val path = raw.removeSuffix("/")
+        if (path.isEmpty()) return ""
         val segments = try {
-            raw.split('/').map { segment ->
+            path.split('/').map { segment ->
                 java.net.URLDecoder.decode(segment.replace("+", "%2B"), Charsets.UTF_8.name())
             }
         } catch (_: IllegalArgumentException) {
