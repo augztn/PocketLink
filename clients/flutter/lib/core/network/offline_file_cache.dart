@@ -147,19 +147,23 @@ class OfflineFileCache {
     final entry = _entries[key];
     if (entry == null) return null;
     if (!await File(entry.localPath).exists()) {
-      _entries.remove(key);
-      await _persist();
+      if (identical(_entries[key], entry)) {
+        _entries.remove(key);
+        await _persist();
+      }
       return null;
     }
+    final current = _entries[key];
+    if (current == null) return null;
     final touched = OfflineFile(
-      key: entry.key,
-      server: entry.server,
-      path: entry.path,
-      volume: entry.volume,
-      name: entry.name,
-      size: entry.size,
-      modified: entry.modified,
-      localPath: entry.localPath,
+      key: current.key,
+      server: current.server,
+      path: current.path,
+      volume: current.volume,
+      name: current.name,
+      size: current.size,
+      modified: current.modified,
+      localPath: current.localPath,
       accessedAt: DateTime.now(),
     );
     _entries[key] = touched;
