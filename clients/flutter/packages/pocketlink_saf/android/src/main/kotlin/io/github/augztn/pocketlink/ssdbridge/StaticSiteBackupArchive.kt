@@ -9,6 +9,7 @@ import java.io.FilterOutputStream
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -39,6 +40,9 @@ internal object StaticSiteBackupArchive {
         var bytes = 0L
         try {
             ZipOutputStream(BufferedOutputStream(BoundedOutputStream(FileOutputStream(destination), MAX_ARCHIVE_BYTES))).use { zip ->
+                // The restore installer rejects extreme compression ratios. Keep backup entries
+                // portable and predictable rather than compressing highly repetitive user files.
+                zip.setLevel(Deflater.NO_COMPRESSION)
                 Files.walk(root.toPath()).use { paths ->
                     val iterator = paths.iterator()
                     while (iterator.hasNext()) {
