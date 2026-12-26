@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 class HostMcpClientsCard extends StatelessWidget {
   const HostMcpClientsCard({
     required this.clients,
+    required this.pendingApprovals,
+    required this.onApproveApproval,
+    required this.onRejectApproval,
     required this.busy,
     required this.error,
     required this.serverEnabled,
@@ -20,6 +23,9 @@ class HostMcpClientsCard extends StatelessWidget {
   });
 
   final List<Map<String, dynamic>> clients;
+  final List<Map<String, dynamic>> pendingApprovals;
+  final ValueChanged<String> onApproveApproval;
+  final ValueChanged<String> onRejectApproval;
   final bool busy;
   final String? error;
   final bool serverEnabled;
@@ -122,6 +128,48 @@ class HostMcpClientsCard extends StatelessWidget {
           if (error != null && error!.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(error!, style: theme.textTheme.bodySmall?.copyWith(color: colors.error)),
+          ],
+          if (pendingApprovals.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('Pending owner approvals', style: theme.textTheme.titleSmall),
+            for (final request in pendingApprovals) ...[
+              const Divider(height: 16),
+              Text(
+                request['toolName']?.toString() ?? 'MCP action',
+                style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              Text(
+                'Client ${request['clientId'] ?? 'unknown'}',
+                style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  request['arguments']?.toString() ?? '{}',
+                  style: theme.textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+                ),
+              ),
+              if (request['approved'] == true)
+                Text(
+                  'Approved once · waiting for client retry',
+                  style: theme.textTheme.labelSmall?.copyWith(color: colors.primary),
+                ),
+              Row(children: [
+                TextButton(
+                  onPressed: busy || request['approved'] == true
+                      ? null
+                      : () => onRejectApproval(request['id'].toString()),
+                  child: const Text('Reject'),
+                ),
+                const Spacer(),
+                FilledButton.tonal(
+                  onPressed: busy || request['approved'] == true
+                      ? null
+                      : () => onApproveApproval(request['id'].toString()),
+                  child: const Text('Approve once'),
+                ),
+              ]),
+            ],
           ],
           if (!busy && clients.isEmpty) ...[
             const SizedBox(height: 14),
