@@ -757,7 +757,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                           ' · PIDs ' + (sample['process_count']?.toString() ?? '—'),
                         ),
                         trailing: Text(
-                          '↓ ' + bytes(sample['network_rx_bytes']) + '\\n↑ ' + bytes(sample['network_tx_bytes']),
+                          '↓ ' + bytes(sample['network_rx_bytes']) + '\n↑ ' + bytes(sample['network_tx_bytes']),
                           textAlign: TextAlign.end,
                         ),
                       );
