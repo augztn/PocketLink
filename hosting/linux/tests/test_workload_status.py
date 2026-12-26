@@ -78,3 +78,38 @@ def test_status_does_not_leak_runner_errors(client, monkeypatch):
 
     assert response.status_code == 503
     assert response.json()["detail"] == "Podman is unavailable"
+
+@pytest.mark.parametrize(
+    ("observed", "expected"),
+    [
+        ("running", "running"),
+        ("created", "starting"),
+        ("exited", "failed"),
+        ("stopped", "stopped"),
+    ],
+)
+def test_restart_persists_observed_state_for_application_and_deployment(
+    client, monkeypatch, observed, expected
+):
+    app_id = _create_active_workload()
+    monkeypatch.setattr(hosting.runner, "restart", lambda _app_id: None)
+    monkeypatch.setattr(hosting.runner, "status", lambda _app_id: {
+        "state": observed, "running": observed == "running", "exit_code": 1,
+    })
+
+    response = client.post(f"/api/apps/{app_id}/restart", headers=AUTH)
+
+    assert response.status_code == 200
+    assert response.json()["observed_state"] == observed
+    assert response.json()["application_state"] == expected
+    with hosting.database() as connection:
+        app_state = connection.execute(
+            "SELECT state FROM apps WHERE id=?", (app_id,)
+        ).fetchone()["state"]
+        deployment_state = connection.execute(
+            "SELECT state FROM workload_deployments WHERE app_id=? AND active=1",
+            (app_id,),
+        ).fetchone()["state"]
+    assert app_state == expected
+    assert deployment_state == expected
+
