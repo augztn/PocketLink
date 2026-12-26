@@ -366,10 +366,8 @@ internal class NativeWebDavRoutes(
     )
 
     private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "File or directory not found")
-
     private fun readDisabled() = response(NanoHTTPD.Response.Status.FORBIDDEN, "WebDAV read access is disabled in Host settings")
     private fun badRequest() = response(NanoHTTPD.Response.Status.BAD_REQUEST, "Invalid WebDAV path")
-    private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "File or directory not found")
     private fun methodNotAllowed() = response(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "WebDAV is read-only")
         .apply { addHeader("Allow", ALLOW) }
 
