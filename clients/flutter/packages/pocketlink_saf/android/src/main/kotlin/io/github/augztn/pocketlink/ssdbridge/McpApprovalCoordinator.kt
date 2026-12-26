@@ -29,8 +29,19 @@ internal class McpApprovalCoordinator(
         val expiresAtMillis: Long
     )
 
+    internal data class PendingRequest(
+        val id: String,
+        val clientId: String,
+        val toolName: String,
+        val arguments: JSONObject,
+        val createdAtElapsedMillis: Long,
+        val expiresAtElapsedMillis: Long,
+        var approvalGrantId: String? = null
+    )
+
     private val sensitiveGrants = LinkedHashMap<String, BoundGrant>()
     private val deviceGrants = LinkedHashMap<String, BoundGrant>()
+    private val pendingRequests = LinkedHashMap<String, PendingRequest>()
 
     init {
         require(grantLifetimeMillis in 1..MAX_GRANT_LIFETIME_MILLIS) {
@@ -79,15 +90,64 @@ internal class McpApprovalCoordinator(
     ): Boolean = consume(deviceGrants, grantId, clientId, toolName, arguments)
 
     @Synchronized
+    fun requestApproval(clientId: String, toolName: String, arguments: JSONObject): PendingRequest? {
+        pruneExpired()
+        if (!isValidBinding(clientId, toolName) ||
+            sensitiveGrants.size + deviceGrants.size + pendingRequests.values.count { it.approvalGrantId == null } >= MAX_PENDING_GRANTS
+        ) return null
+        val now = nowMillis()
+        val request = PendingRequest(UUID.randomUUID().toString(), clientId, toolName,
+            JSONObject(arguments.toString()), now, now + grantLifetimeMillis)
+        pendingRequests[request.id] = request
+        return request
+    }
+
+    @Synchronized
+    fun listPendingApprovals(): List<PendingRequest> {
+        pruneExpired()
+        return pendingRequests.values.map { it.copy(arguments = JSONObject(it.arguments.toString())) }
+    }
+
+    @Synchronized
+    fun approvePendingRequest(requestId: String, approvedOnDevice: Boolean): Grant? {
+        if (!approvedOnDevice) return null
+        pruneExpired()
+        val request = pendingRequests.remove(requestId) ?: return null
+        val grant = issueSensitiveApproval(request.clientId, request.toolName, request.arguments, true)
+        if (grant == null) {
+            pendingRequests[requestId] = request
+            return null
+        }
+        request.approvalGrantId = grant.id
+        pendingRequests[requestId] = request
+        return grant
+    }
+
+    @Synchronized
+    fun rejectPendingRequest(requestId: String): Boolean = pendingRequests.remove(requestId) != null
+
+    @Synchronized
+    fun consumePendingApproval(requestId: String, clientId: String, toolName: String, arguments: JSONObject): Boolean {
+        val request = pendingRequests.remove(requestId) ?: return false
+        val grantId = request.approvalGrantId ?: return false
+        if (request.expiresAtElapsedMillis <= nowMillis() || request.clientId != clientId ||
+            request.toolName != toolName || !constantTimeEquals(digest(request.arguments), digest(arguments))
+        ) return false
+        return consumeSensitiveApproval(grantId, clientId, toolName, arguments)
+    }
+
+    @Synchronized
     fun revokeClient(clientId: String) {
         sensitiveGrants.entries.removeAll { it.value.clientId == clientId }
         deviceGrants.entries.removeAll { it.value.clientId == clientId }
+        pendingRequests.entries.removeAll { it.value.clientId == clientId }
     }
 
     @Synchronized
     fun clear() {
         sensitiveGrants.clear()
         deviceGrants.clear()
+        pendingRequests.clear()
     }
 
     private fun issue(
@@ -122,6 +182,7 @@ internal class McpApprovalCoordinator(
         val now = nowMillis()
         sensitiveGrants.entries.removeAll { it.value.expiresAtMillis <= now }
         deviceGrants.entries.removeAll { it.value.expiresAtMillis <= now }
+        pendingRequests.entries.removeAll { it.value.expiresAtElapsedMillis <= now }
     }
 
     private fun isValidBinding(clientId: String, toolName: String): Boolean =
