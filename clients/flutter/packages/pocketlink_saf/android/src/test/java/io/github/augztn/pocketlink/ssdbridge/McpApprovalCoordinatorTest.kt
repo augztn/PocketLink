@@ -80,6 +80,33 @@ class McpApprovalCoordinatorTest {
         assertTrue(coordinator.consumeDeviceConfirmation(confirmation.id, "client-a", "delete_file", args()))
     }
 
+    @Test fun pendingApprovalRequiresLocalApprovalAndIsBoundToOriginalRequest() {
+        val coordinator = McpApprovalCoordinator()
+        val request = coordinator.requestApproval("client-a", "export_file", args())!!
+        assertEquals(1, coordinator.listPendingApprovals().size)
+        assertNull(coordinator.approvePendingRequest(request.id, false))
+        assertNotNull(coordinator.approvePendingRequest(request.id, true))
+        assertFalse(coordinator.consumePendingApproval(request.id, "client-b", "export_file", args()))
+        assertEquals(0, coordinator.listPendingApprovals().size)
+    }
+
+    @Test fun approvedPendingRequestCanBeConsumedExactlyOnce() {
+        val coordinator = McpApprovalCoordinator()
+        val request = coordinator.requestApproval("client-a", "export_file", args())!!
+        assertNotNull(coordinator.approvePendingRequest(request.id, true))
+        assertTrue(coordinator.consumePendingApproval(request.id, "client-a", "export_file", args()))
+        assertFalse(coordinator.consumePendingApproval(request.id, "client-a", "export_file", args()))
+    }
+
+    @Test fun rejectingOrRevokingClientRemovesPendingRequests() {
+        val coordinator = McpApprovalCoordinator()
+        val rejected = coordinator.requestApproval("client-a", "export_file", args())!!
+        assertTrue(coordinator.rejectPendingRequest(rejected.id))
+        val revoked = coordinator.requestApproval("client-a", "export_file", args())!!
+        coordinator.revokeClient("client-a")
+        assertFalse(coordinator.consumePendingApproval(revoked.id, "client-a", "export_file", args()))
+    }
+
     @Test fun revokingClientInvalidatesOutstandingGrants() {
         val coordinator = McpApprovalCoordinator()
         val grant = coordinator.issueSensitiveApproval("client-a", "export_file", args(), true)!!
