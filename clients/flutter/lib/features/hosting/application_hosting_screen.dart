@@ -390,18 +390,28 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                             : const Icon(Icons.cloud_download_rounded),
                       ),
-                    if (app.runtime == 'static' && app.state == 'deployed') ...[
-                      IconButton(
-                        tooltip: 'Download static site backup',
-                        onPressed: _deployingAppId == app.id ? null : () => _backup(app),
-                        icon: const Icon(Icons.backup_rounded),
+                    if (app.runtime == 'static' && app.state == 'deployed')
+                      PopupMenuButton<String>(
+                        tooltip: 'Backup and restore',
+                        enabled: _deployingAppId != app.id,
+                        onSelected: (action) {
+                          if (action == 'backup') _backup(app);
+                          if (action == 'restore') _restoreBackup(app);
+                        },
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(value: 'backup', child: ListTile(
+                            leading: Icon(Icons.backup_rounded),
+                            title: Text('Download backup'),
+                            contentPadding: EdgeInsets.zero,
+                          )),
+                          PopupMenuItem(value: 'restore', child: ListTile(
+                            leading: Icon(Icons.restore_rounded),
+                            title: Text('Restore backup'),
+                            contentPadding: EdgeInsets.zero,
+                          )),
+                        ],
+                        icon: const Icon(Icons.archive_outlined),
                       ),
-                      IconButton(
-                        tooltip: 'Restore static site backup',
-                        onPressed: _deployingAppId == app.id ? null : () => _restoreBackup(app),
-                        icon: const Icon(Icons.restore_rounded),
-                      ),
-                    ],
                     IconButton(
                       tooltip: 'Environment secrets',
                       onPressed: _accessCapabilities?.environmentSecrets == true
