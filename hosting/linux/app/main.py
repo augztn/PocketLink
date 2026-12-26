@@ -302,7 +302,15 @@ def delete_secret(aid:str,name:str):
 @app.get("/api/apps/{aid}/backup",dependencies=[Depends(auth)])
 def download_application_backup(aid:str):
  try:
-  with database() as c: archive=create_backup(ROOT,c,aid,SECRET_KEY)
+  with database() as c:
+   application=c.execute("SELECT runtime FROM apps WHERE id=?",(aid,)).fetchone()
+   if not application: raise HTTPException(404,"Application not found")
+   if application["runtime"]!="static":
+    try: state=runner.status(aid)
+    except RunnerError as error: raise HTTPException(503,"Cannot verify workload state before backup.") from error
+    if state.get("running") is True:
+     raise HTTPException(409,"Stop the dynamic workload before creating a backup so persistent data is consistent.")
+   archive=create_backup(ROOT,c,aid,SECRET_KEY)
  except BackupError as error: raise HTTPException(400,str(error)) from error
  except OSError as error: raise HTTPException(503,"Could not create the application backup on host storage.") from error
  return FileResponse(archive,media_type="application/zip",filename=f"pocketlink-{aid}-backup.zip",

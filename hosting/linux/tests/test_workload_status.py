@@ -332,3 +332,15 @@ def test_metrics_alerts_api_opens_after_three_high_samples_and_requires_authenti
     assert response.json()["items"][0]["status"] == "active"
     assert client.get(f"/api/apps/{app_id}/alerts").status_code == 401
     assert client.get(f"/api/apps/{app_id}/alerts?limit=101", headers=AUTH).status_code == 400
+
+
+
+def test_backup_api_rejects_running_dynamic_workload(client, monkeypatch):
+    app_id = _create_active_workload()
+    monkeypatch.setattr(hosting.runner, "status", lambda _app_id: {
+        "state": "running", "running": True,
+    })
+    response = client.get(f"/api/apps/{app_id}/backup", headers=AUTH)
+    assert response.status_code == 409
+    assert "Stop the dynamic workload" in response.json()["detail"]
+    assert client.get(f"/api/apps/{app_id}/backup").status_code == 401
