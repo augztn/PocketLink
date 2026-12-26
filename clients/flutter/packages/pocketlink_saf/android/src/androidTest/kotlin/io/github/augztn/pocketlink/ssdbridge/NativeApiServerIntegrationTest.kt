@@ -13,6 +13,9 @@ import org.junit.runner.RunWith
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.io.File
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -21,6 +24,84 @@ import android.util.Base64
 
 @RunWith(AndroidJUnit4::class)
 class NativeApiServerIntegrationTest {
+    @Test
+    fun staticHostingBackupExportAndRestoreRequireHostAuthentication() {
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val context = object : ContextWrapper(appContext) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                appContext.getSharedPreferences("hosting-backup-test-$name", mode)
+        }
+        val credentials = ServerCredentials(context)
+        val password = "hosting-backup-test-password"
+        credentials.setPassword(password)
+        val authorization = "Basic " + Base64.encodeToString(
+            "${credentials.username()}:$password".toByteArray(Charsets.UTF_8),
+            Base64.NO_WRAP
+        )
+        val server = NativeApiServer(context, credentials, 0, "0.0.0.0")
+        val appSlug = "backup-${UUID.randomUUID().toString().take(8)}"
+        val archive = ByteArrayOutputStream().also { output ->
+            ZipOutputStream(output).use { zip ->
+                zip.putNextEntry(ZipEntry("index.html"))
+                zip.write("<h1>Backup test</h1>".toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("assets/app.js"))
+                zip.write("console.log('backup')".toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+            }
+        }.toByteArray()
+
+        fun multipart(boundary: String): ByteArray {
+            val output = ByteArrayOutputStream()
+            output.write("--$boundary\r\n".toByteArray(Charsets.US_ASCII))
+            output.write("Content-Disposition: form-data; name=\"file\"; filename=\"site.zip\"\r\n".toByteArray(Charsets.US_ASCII))
+            output.write("Content-Type: application/zip\r\n\r\n".toByteArray(Charsets.US_ASCII))
+            output.write(archive)
+            output.write("\r\n--$boundary--\r\n".toByteArray(Charsets.US_ASCII))
+            return output.toByteArray()
+        }
+
+        server.start(30_000, false)
+        try {
+            val port = server.listeningPort
+            val created = request(
+                port, "/api/hosting/apps", authorization,
+                method = "POST",
+                body = """{"name":"Backup test","slug":"$appSlug","runtime":"static","source_type":"zip"}"""
+                    .toByteArray(Charsets.UTF_8),
+                contentType = "application/json"
+            )
+            assertEquals(200, created.first)
+            val appId = org.json.JSONObject(created.second).getJSONObject("app").getString("id")
+
+            val boundary = "PocketLinkBackupBoundary"
+            val deployment = request(
+                port, "/api/hosting/apps/$appId/deployments", authorization,
+                method = "POST",
+                body = multipart(boundary),
+                contentType = "multipart/form-data; boundary=$boundary"
+            )
+            assertEquals("Initial static deployment must succeed", 200, deployment.first)
+
+            val deniedExport = request(port, "/api/hosting/apps/$appId/backup")
+            assertEquals("Backup export must require Host authentication", 401, deniedExport.first)
+
+            val exported = request(port, "/api/hosting/apps/$appId/backup", authorization)
+            assertEquals("Authenticated backup export must return a ZIP", 200, exported.first)
+
+            val restoreBoundary = "PocketLinkRestoreBoundary"
+            val restored = request(
+                port, "/api/hosting/apps/$appId/backup", authorization,
+                method = "POST",
+                body = multipart(restoreBoundary),
+                contentType = "multipart/form-data; boundary=$restoreBoundary"
+            )
+            assertEquals("Backup restore must install a new immutable release", 200, restored.first)
+            assertTrue(restored.second.contains("\"restored\":true"))
+        } finally {
+            server.stop()
+        }
+    }
     @Test
     fun readOnlyShareLinkStreamsAndCanBeRevokedWithoutHostCredentials() {
         val appContext = ApplicationProvider.getApplicationContext<Context>()
