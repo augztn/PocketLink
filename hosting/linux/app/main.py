@@ -381,6 +381,7 @@ def _delete_app_locked(aid:str):
    c.execute("DELETE FROM webhook_deliveries WHERE app_id=?",(aid,))
    c.execute("DELETE FROM build_runs WHERE app_id=?",(aid,))
    c.execute("DELETE FROM workload_resource_limits WHERE app_id=?",(aid,))
+   c.execute("DELETE FROM app_schedules WHERE app_id=?",(aid,))
    c.execute("DELETE FROM workload_metric_samples WHERE app_id=?",(aid,))
    c.execute("DELETE FROM apps WHERE id=?",(aid,))
  except Exception:
