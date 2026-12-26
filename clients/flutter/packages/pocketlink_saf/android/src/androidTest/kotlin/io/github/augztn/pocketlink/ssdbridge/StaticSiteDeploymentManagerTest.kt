@@ -92,6 +92,38 @@ class StaticSiteDeploymentManagerTest {
     }
 
     @Test
+    fun failedRegistryTransitionRemovesReleaseAndDoesNotLeaveStaleActivePointer() {
+        val app = registry.create(
+            name = "Failed Activation",
+            slug = "failed-activation",
+            runtime = HostingRuntime.STATIC,
+            sourceType = HostingSourceType.ZIP
+        )
+        registry.transition(app.id, HostingAppState.QUEUED)
+        registry.transition(app.id, HostingAppState.FAILED)
+        val archive = File(context.cacheDir, "hosting-failed-\u0024{UUID.randomUUID()}.zip")
+        ZipOutputStream(archive.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("index.html"))
+            zip.write("<h1>must not activate</h1>".toByteArray())
+            zip.closeEntry()
+        }
+
+        try {
+            assertTrue(runCatching { manager.deploy(app.id, archive) }.isFailure)
+            assertEquals(HostingAppState.FAILED, registry.get(app.id)?.state)
+            assertTrue(manager.releases(app.id).isEmpty())
+            assertNull(manager.activeReleaseId(app.id))
+            assertNull(manager.activeDirectory(app.id))
+            val appRoot = File(hostingRoot, app.id)
+            assertTrue(
+                appRoot.listFiles()?.none { it.name == "releases" && it.isDirectory } != false
+            )
+        } finally {
+            archive.delete()
+        }
+    }
+
+    @Test
     fun retainsAtMostFiveReleasesIncludingTheActiveRollbackTarget() {
         val app = registry.create(
             name = "Retention Demo",
