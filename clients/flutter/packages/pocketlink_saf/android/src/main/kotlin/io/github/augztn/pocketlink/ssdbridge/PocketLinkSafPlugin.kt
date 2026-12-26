@@ -821,6 +821,15 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                     }
                 }
             }
+            "mcpApprovalList" -> result.success(BridgeService.mcpPendingApprovals())
+            "mcpApprovalApprove" -> {
+                val requestId = call.argument<String>("requestId").orEmpty()
+                result.success(requestId.isNotBlank() && BridgeService.approveMcpApproval(requestId))
+            }
+            "mcpApprovalReject" -> {
+                val requestId = call.argument<String>("requestId").orEmpty()
+                result.success(requestId.isNotBlank() && BridgeService.rejectMcpApproval(requestId))
+            }
             "mcpServerStatus" -> {
                 try {
                     result.success(BridgeService.mcpServerStatus(context))
