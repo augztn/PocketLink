@@ -65,8 +65,12 @@ def test_restore_never_overwrites_existing_app_or_data(tmp_path):
 
 def test_restore_rejects_path_traversal(tmp_path):
     archive=io.BytesIO()
+    rows={table:[] for table in ("apps","releases","app_secrets","workload_deployments","app_domains","app_webhooks","webhook_deliveries","build_runs","workload_resource_limits","workload_metric_samples","workload_metric_alerts")}
+    rows["apps"]=[{"id":APP_ID,"name":"Demo","slug":"demo","kind":"website","runtime":"static","state":"draft","created":1,"release":None}]
+    manifest={"format":"pocketlink-application-backup","format_version":FORMAT_VERSION,"application_id":APP_ID,"secret_key_sha256":hashlib.sha256(KEY.encode()).hexdigest()}
     with zipfile.ZipFile(archive,"w") as output:
-        output.writestr("manifest.json","{}"); output.writestr("database.json","{}")
+        output.writestr("manifest.json",json.dumps(manifest))
+        output.writestr("database.json",json.dumps(rows))
         output.writestr("payload/apps/"+APP_ID+"/../../escape",b"bad")
     with pytest.raises(BackupError): restore_backup(tmp_path/"dst",_database(),io.BytesIO(archive.getvalue()),KEY)
     assert not (tmp_path/"escape").exists()
