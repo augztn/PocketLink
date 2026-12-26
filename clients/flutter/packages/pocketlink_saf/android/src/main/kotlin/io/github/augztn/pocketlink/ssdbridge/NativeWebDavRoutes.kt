@@ -87,10 +87,13 @@ internal fun webDavHttpDate(timestamp: Long): String =
 internal class NativeWebDavRoutes(
     private val isEnabled: () -> Boolean,
     private val isReadEnabled: () -> Boolean = { true },
+    private val isWriteEnabled: () -> Boolean = { false },
     private val resolveInternal: (String) -> File?,
     private val internalRoot: () -> File,
     private val fileResponse: (File, NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
-    private val mimeFor: (String) -> String
+    private val mimeFor: (String) -> String,
+    private val markMediaIndexDirty: () -> Unit = {},
+    private val mutationLock: Any = Any()
 ) {
     fun serve(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response? {
         if (session.uri != DAV_ROOT && !session.uri.startsWith("$DAV_ROOT/")) return null
@@ -100,7 +103,12 @@ internal class NativeWebDavRoutes(
             NanoHTTPD.Method.OPTIONS -> options()
             NanoHTTPD.Method.PROPFIND -> if (isReadEnabled()) propfind(session) else readDisabled()
             NanoHTTPD.Method.GET, NanoHTTPD.Method.HEAD -> if (isReadEnabled()) read(session) else readDisabled()
-            else -> methodNotAllowed()
+            NanoHTTPD.Method.PUT -> if (isWriteEnabled()) put(session) else writeDisabled()
+            NanoHTTPD.Method.DELETE -> if (isWriteEnabled()) delete(session) else writeDisabled()
+            else -> when (session.method.name) {
+                "MKCOL" -> if (isWriteEnabled()) makeCollection(session) else writeDisabled()
+                else -> methodNotAllowed()
+            }
         }
     }
 
@@ -254,6 +262,111 @@ internal class NativeWebDavRoutes(
 
     private fun xmlEscape(value: String): String = webDavXmlEscape(value)
 
+
+    /** Bounded, atomic WebDAV upload. */
+    private fun put(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response = synchronized(mutationLock) {
+        val relative = relativePath(session.uri) ?: return@synchronized badRequest()
+        if (relative.isBlank()) return@synchronized badRequest()
+        val length = session.headers["content-length"]?.toLongOrNull()
+            ?: return@synchronized response(NanoHTTPD.Response.Status.lookup(411) ?: NanoHTTPD.Response.Status.BAD_REQUEST, "Content-Length is required")
+        if (length < 0 || length > MAX_UPLOAD_BYTES) {
+            return@synchronized response(NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE, "WebDAV upload exceeds the configured limit")
+        }
+        val target = resolveInternal(relative) ?: return@synchronized notFound()
+        val parent = target.parentFile ?: return@synchronized badRequest()
+        val parentPath = relative.substringBeforeLast('/', "")
+        val safeParent = resolveInternal(parentPath)
+        if (safeParent == null || safeParent.canonicalFile != parent.canonicalFile || !parent.isDirectory) {
+            return@synchronized notFound()
+        }
+        if (target.exists() && !target.isFile) {
+            return@synchronized response(NanoHTTPD.Response.Status.lookup(409) ?: NanoHTTPD.Response.Status.BAD_REQUEST, "A directory already exists at this path")
+        }
+        val ifNoneMatch = session.headers["if-none-match"]
+        if (target.exists() && ifNoneMatch?.trim() == "*") {
+            return@synchronized response(NanoHTTPD.Response.Status.lookup(412) ?: NanoHTTPD.Response.Status.BAD_REQUEST, "If-None-Match precondition failed")
+        }
+        val ifMatch = session.headers["if-match"]
+        if (ifMatch != null && (!target.isFile || ifMatch != webDavEntityTag(target.length(), target.lastModified()))) {
+            return@synchronized response(NanoHTTPD.Response.Status.lookup(412) ?: NanoHTTPD.Response.Status.BAD_REQUEST, "If-Match precondition failed")
+        }
+        val staging = File(parent, ".pocketlink-webdav-${java.util.UUID.randomUUID()}.part")
+        try {
+            java.io.FileOutputStream(staging).use { output ->
+                val input = session.inputStream
+                val buffer = ByteArray(COPY_BUFFER_BYTES)
+                var remaining = length
+                while (remaining > 0) {
+                    val count = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                    if (count < 0) return@synchronized response(NanoHTTPD.Response.Status.BAD_REQUEST, "Upload body ended before Content-Length")
+                    output.write(buffer, 0, count)
+                    remaining -= count
+                }
+                output.fd.sync()
+            }
+            try {
+                if (target.exists()) {
+                    java.nio.file.Files.move(staging.toPath(), target.toPath(),
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                } else {
+                    java.nio.file.Files.move(staging.toPath(), target.toPath(),
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+                }
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                if (target.exists()) {
+                    java.nio.file.Files.move(staging.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                } else {
+                    java.nio.file.Files.move(staging.toPath(), target.toPath())
+                }
+            }
+            markMediaIndexDirty()
+            response(NanoHTTPD.Response.Status.NO_CONTENT, "").apply {
+                addHeader("DAV", "1")
+                addHeader("ETag", webDavEntityTag(target.length(), target.lastModified()))
+            }
+        } catch (_: Exception) {
+            response(NanoHTTPD.Response.Status.INTERNAL_ERROR, "Could not store WebDAV upload")
+        } finally {
+            staging.delete()
+        }
+    }
+
+    private fun makeCollection(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response = synchronized(mutationLock) {
+        val relative = relativePath(session.uri) ?: return@synchronized badRequest()
+        if (relative.isBlank()) return@synchronized response(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "Cannot create the storage root")
+        val parentPath = relative.substringBeforeLast('/', "")
+        val name = relative.substringAfterLast('/')
+        if (name.isBlank()) return@synchronized badRequest()
+        val parent = resolveInternal(parentPath) ?: return@synchronized notFound()
+        if (!parent.isDirectory || !parent.canWrite()) return@synchronized notFound()
+        val target = File(parent, name)
+        if (target.exists()) return@synchronized response(NanoHTTPD.Response.Status.lookup(405) ?: NanoHTTPD.Response.Status.BAD_REQUEST, "Collection already exists")
+        if (!target.mkdir()) return@synchronized response(NanoHTTPD.Response.Status.INTERNAL_ERROR, "Could not create collection")
+        markMediaIndexDirty()
+        response(NanoHTTPD.Response.Status.CREATED, "").apply { addHeader("DAV", "1") }
+    }
+
+    private fun delete(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response = synchronized(mutationLock) {
+        val relative = relativePath(session.uri) ?: return@synchronized badRequest()
+        if (relative.isBlank()) return@synchronized response(NanoHTTPD.Response.Status.FORBIDDEN, "Cannot delete the storage root")
+        val target = resolveInternal(relative) ?: return@synchronized notFound()
+        if (!target.exists()) return@synchronized notFound()
+        if (target.isDirectory && target.list()?.isNotEmpty() == true) {
+            return@synchronized response(NanoHTTPD.Response.Status.lookup(409) ?: NanoHTTPD.Response.Status.BAD_REQUEST, "Collection is not empty")
+        }
+        if (!target.delete()) return@synchronized response(NanoHTTPD.Response.Status.INTERNAL_ERROR, "Could not delete item")
+        markMediaIndexDirty()
+        response(NanoHTTPD.Response.Status.NO_CONTENT, "").apply { addHeader("DAV", "1") }
+    }
+
+    private fun writeDisabled() = response(
+        NanoHTTPD.Response.Status.FORBIDDEN,
+        "WebDAV write access is disabled in Host settings"
+    )
+
+    private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "File or directory not found")
+
     private fun readDisabled() = response(NanoHTTPD.Response.Status.FORBIDDEN, "WebDAV read access is disabled in Host settings")
     private fun badRequest() = response(NanoHTTPD.Response.Status.BAD_REQUEST, "Invalid WebDAV path")
     private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "File or directory not found")
@@ -272,7 +385,9 @@ internal class NativeWebDavRoutes(
         const val ENABLED_PREFERENCE = "webdav_enabled"
         const val READ_ENABLED_PREFERENCE = "webdav_read_enabled"
         const val WRITE_ENABLED_PREFERENCE = "webdav_write_enabled"
-        private const val ALLOW = "OPTIONS, PROPFIND, GET, HEAD"
+        private const val ALLOW = "OPTIONS, PROPFIND, GET, HEAD, PUT, DELETE, MKCOL"
         private const val MAX_DIRECTORY_ENTRIES = 2_000
+        private const val MAX_UPLOAD_BYTES = 128L * 1024L * 1024L
+        private const val COPY_BUFFER_BYTES = 64 * 1024
     }
 }

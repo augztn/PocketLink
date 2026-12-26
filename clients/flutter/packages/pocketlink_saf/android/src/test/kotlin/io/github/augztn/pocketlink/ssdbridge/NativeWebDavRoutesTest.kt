@@ -289,11 +289,60 @@ class NativeWebDavRoutesTest {
         }
     }
 
-    private fun routes(root: File, enabled: Boolean, readEnabled: Boolean = true): NativeWebDavRoutes {
+    @Test
+    fun writeMethodsRemainForbiddenByDefault() {
+        val root = Files.createTempDirectory("pocketlink-webdav-write-default").toFile()
+        try {
+            val routes = routes(root, enabled = true)
+            assertEquals(403, routes.serve(session("/dav/new.txt", NanoHTTPD.Method.PUT))?.status?.requestStatus)
+            assertEquals(403, routes.serve(session("/dav/new.txt", NanoHTTPD.Method.DELETE))?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun putCreatesAndAtomicallyReplacesFilesWhenWriteEnabled() {
+        val root = Files.createTempDirectory("pocketlink-webdav-put").toFile()
+        try {
+            val routes = routes(root, enabled = true, writeEnabled = true)
+            val created = routes.serve(session("/dav/track.flac", NanoHTTPD.Method.PUT,
+                mapOf("content-length" to "5"), byteArrayOf(1, 2, 3, 4, 5))) ?: error("PUT was not handled")
+            assertEquals(204, created.status.requestStatus)
+            assertTrue(File(root, "track.flac").readBytes().contentEquals(byteArrayOf(1, 2, 3, 4, 5)))
+            val replaced = routes.serve(session("/dav/track.flac", NanoHTTPD.Method.PUT,
+                mapOf("content-length" to "2"), byteArrayOf(8, 9))) ?: error("PUT replacement was not handled")
+            assertEquals(204, replaced.status.requestStatus)
+            assertTrue(File(root, "track.flac").readBytes().contentEquals(byteArrayOf(8, 9)))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun putRejectsOversizedAndMismatchedBodiesWithoutChangingExistingFile() {
+        val root = Files.createTempDirectory("pocketlink-webdav-put-limit").toFile()
+        try {
+            val file = File(root, "track.flac").apply { writeText("original") }
+            val routes = routes(root, enabled = true, writeEnabled = true)
+            val tooLarge = routes.serve(session("/dav/track.flac", NanoHTTPD.Method.PUT,
+                mapOf("content-length" to "134217729"), byteArrayOf()))
+            assertEquals(413, tooLarge?.status?.requestStatus)
+            val shortBody = routes.serve(session("/dav/track.flac", NanoHTTPD.Method.PUT,
+                mapOf("content-length" to "20"), byteArrayOf(1, 2)))
+            assertEquals(400, shortBody?.status?.requestStatus)
+            assertEquals("original", file.readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private fun routes(root: File, enabled: Boolean, readEnabled: Boolean = true, writeEnabled: Boolean = false): NativeWebDavRoutes {
         val canonicalRoot = root.canonicalFile
         return NativeWebDavRoutes(
             isEnabled = { enabled },
             isReadEnabled = { readEnabled },
+            isWriteEnabled = { writeEnabled },
             resolveInternal = { relative ->
                 if (relative.isBlank()) canonicalRoot
                 else {
@@ -318,7 +367,8 @@ class NativeWebDavRoutesTest {
     private fun session(
         uri: String,
         httpMethod: NanoHTTPD.Method,
-        headers: Map<String, String> = emptyMap()
+        headers: Map<String, String> = emptyMap(),
+        body: ByteArray = byteArrayOf()
     ): NanoHTTPD.IHTTPSession =
         Proxy.newProxyInstance(
             NanoHTTPD.IHTTPSession::class.java.classLoader,
@@ -328,6 +378,7 @@ class NativeWebDavRoutesTest {
                 "getUri" -> uri
                 "getMethod" -> httpMethod
                 "getHeaders" -> headers
+                "getInputStream" -> java.io.ByteArrayInputStream(body)
                 "getRemoteIpAddress" -> "127.0.0.1"
                 "toString" -> "WebDavTestSession($uri)"
                 else -> null
