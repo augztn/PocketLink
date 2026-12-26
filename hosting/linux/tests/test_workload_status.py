@@ -17,6 +17,15 @@ def client(tmp_path, monkeypatch):
     return TestClient(hosting.app)
 
 
+def test_capabilities_advertise_persistent_data_and_bounded_metrics_history(client):
+    response = client.get("/api/capabilities", headers=AUTH)
+    assert response.status_code == 200
+    assert response.json()["persistent_app_data"] is True
+    assert response.json()["workload_metrics_history"] is True
+    assert response.json()["workload_metrics_history_retention_samples"] == 1440
+    assert client.get("/api/capabilities").status_code == 401
+
+
 def _create_active_workload():
     app_id = "a" * 32
     with hosting.database() as connection:

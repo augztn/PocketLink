@@ -53,7 +53,7 @@ Caddy uses host networking and listens on TCP 80/443. The hosting API remains bo
 
 All `/api` routes require `Authorization: Bearer TOKEN`.
 
-- `GET /api/capabilities`: reports static hosting, runner availability, Telegram bot support, custom domains, HTTPS and whether the public GitHub webhook ingress is configured.
+- `GET /api/capabilities`: reports static hosting, runner availability, Telegram bot support, persistent per-app data, bounded workload metrics history, custom domains, HTTPS and whether the public GitHub webhook ingress is configured.
 - `POST /api/apps`: create an app. `kind` is `website` or `telegram_bot`; `runtime` is `static`, `node`, `python`, `go`, `php`, `bun`, or `deno`.
 - Static sites: `POST /api/apps/{id}/deploy` with ZIP containing root `index.html`; or `POST /api/apps/{id}/deploy/github` with a public GitHub repository URL and branch.
 - Dynamic workloads: `POST /api/apps/{id}/deploy/source` with a ZIP; or `POST /api/apps/{id}/deploy/source/github` with public GitHub repository URL and branch. Deployment builds in a rootless, resource-limited container and starts the workload. Website releases are promoted only after a local HTTP readiness check; 4xx responses count as a listening server, while 5xx/connection failures retry for up to 20 seconds.
