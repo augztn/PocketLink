@@ -388,8 +388,9 @@ internal class NativeWebDavRoutes(
         }
         val destinationPath = destinationUri.rawPath ?: return@synchronized badRequest()
         val destinationRelative = relativePath(destinationPath) ?: return@synchronized badRequest()
-        if (destinationRelative.isBlank() || destinationRelative == sourceRelative) {
-            return@synchronized response(NanoHTTPD.Response.Status.FORBIDDEN, "Invalid MOVE destination")
+        if (destinationRelative.isBlank()) return@synchronized badRequest()
+        if (destinationRelative == sourceRelative) {
+            return@synchronized response(NanoHTTPD.Response.Status.CONFLICT, "MOVE source and destination are identical")
         }
         val source = resolveInternal(sourceRelative) ?: return@synchronized notFound()
         if (!source.exists()) return@synchronized notFound()
