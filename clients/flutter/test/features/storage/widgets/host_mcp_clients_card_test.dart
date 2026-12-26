@@ -12,6 +12,9 @@ void main() {
         body: SingleChildScrollView(
           child: HostMcpClientsCard(
             clients: const [],
+            pendingApprovals: const [],
+            onApproveApproval: (_) {},
+            onRejectApproval: (_) {},
             busy: false,
             error: null,
             serverEnabled: serverEnabled,
