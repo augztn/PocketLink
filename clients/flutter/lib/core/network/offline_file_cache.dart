@@ -158,8 +158,14 @@ class OfflineFileCache {
       }
 
       final loadedEntries = <String, OfflineFile>{};
+      final cacheRootPath = root.absolute.path;
       for (final entry in decodedEntries) {
-        if (await File(entry.localPath).exists()) {
+        final localFile = File(entry.localPath);
+        // The index is app-private, but it can still be stale, corrupted, or
+        // manually modified. Never allow its paths to make cache cleanup
+        // operate on files outside PocketLink's cache directory.
+        if (localFile.absolute.parent.path != cacheRootPath) continue;
+        if (await localFile.exists()) {
           loadedEntries[entry.key] = entry;
         }
       }
