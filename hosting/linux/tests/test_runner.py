@@ -352,6 +352,41 @@ def test_resource_limits_are_bounded_by_host_defaults(tmp_path, monkeypatch):
         runner.validate_resource_limits({"memory_mib": 1024, "cpu_cores": 1, "pids": 64})
 
 
+def test_telegram_bot_start_fails_when_container_exits_immediately(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "bot.py").write_text("print('starting')\n")
+    runner = WorkloadRunner(tmp_path)
+    calls = []
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or "container")
+    monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
+    monkeypatch.setattr(runner, "available", lambda: True)
+    monkeypatch.setattr(runner, "status", lambda app_id: {"state": "exited", "running": False})
+
+    with pytest.raises(RunnerError, match="did not remain running after startup"):
+        runner.start("a" * 32, "python", "telegram_bot", source, {})
+
+    run_args = next(args for args in calls if args[0] == "run")
+    assert "--restart=unless-stopped" in run_args
+    assert not any(value == "--publish" for value in run_args)
+    assert ["rm", "-f", "pocketlink-" + "a" * 32] in calls
+
+
+def test_telegram_bot_start_accepts_a_running_process(tmp_path, monkeypatch):
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "bot.py").write_text("print('running')\n")
+    runner = WorkloadRunner(tmp_path)
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: "container")
+    monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
+    monkeypatch.setattr(runner, "available", lambda: True)
+    monkeypatch.setattr(runner, "status", lambda app_id: {"state": "running", "running": True})
+
+    result = runner.start("b" * 32, "python", "telegram_bot", source, {})
+
+    assert result == {"container": "pocketlink-" + "b" * 32, "port": None}
+
+
 def test_start_applies_per_application_resource_limits(tmp_path, monkeypatch):
     source = tmp_path / "source"
     source.mkdir()

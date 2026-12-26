@@ -356,7 +356,30 @@ class WorkloadRunner:
             except RunnerError:
                 self._call(["rm", "-f", name], check=False)
                 raise
+        elif kind == "telegram_bot":
+            try:
+                self._wait_for_process(app_id)
+            except RunnerError:
+                self._call(["rm", "-f", name], check=False)
+                raise
         return {"container": name, "port": port}
+
+    def _wait_for_process(self, app_id: str, timeout: float = 5.0) -> None:
+        """Confirm a non-HTTP workload process survives initial container startup."""
+        deadline = time.monotonic() + timeout
+        last_state = "unknown"
+        while time.monotonic() < deadline:
+            observed = self.status(app_id)
+            last_state = str(observed.get("state", "unknown")).lower()
+            if observed.get("running") is True:
+                return
+            if last_state in {"exited", "dead", "stopped", "unknown"}:
+                break
+            time.sleep(0.25)
+        raise RunnerError(
+            "Telegram bot process did not remain running after startup "
+            f"(container state: {last_state}); inspect workload logs for details."
+        )
 
     def _wait_for_http(self, port: int, timeout: float = 20.0) -> None:
         deadline = time.monotonic() + timeout
