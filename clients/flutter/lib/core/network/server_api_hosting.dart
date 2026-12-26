@@ -137,18 +137,22 @@ extension ServerApiHosting on ServerApi {
         .toList(growable: false);
   }
 
-  Future<void> downloadHostedApplicationBackup({
+  Future<List<int>> downloadHostedApplicationBackup({
     required String appId,
-    required String savePath,
   }) async {
-    await _dio.download(
+    final response = await _dio.get<List<int>>(
       '/api/hosting/apps/$appId/backup',
-      savePath,
       options: Options(
+        responseType: ResponseType.bytes,
         receiveTimeout: const Duration(minutes: 3),
         extra: {'pocketlink.priority': 'background'},
       ),
     );
+    final bytes = response.data;
+    if (bytes == null || bytes.isEmpty) {
+      throw const FormatException('The host returned an empty backup archive.');
+    }
+    return bytes;
   }
 
   Future<HostedDeployment> restoreHostedApplicationBackup({
