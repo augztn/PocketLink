@@ -4,11 +4,14 @@ from urllib.parse import quote, urlparse
 from pathlib import Path
 from contextlib import contextmanager
 from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File, Request
+from fastapi.responses import FileResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field
 from cryptography.fernet import Fernet, InvalidToken
 from app.runner import WorkloadRunner, RunnerError, RunnerCancelled
 from app.sftp_store import SFTPStore, SFTPUserError
 from app.metrics_alerts import ensure_schema as ensure_metrics_alert_schema, evaluate_sample as evaluate_metrics_alerts, list_alerts as list_metrics_alerts
+from app.application_backup import BackupError, create_backup, restore_backup
 ROOT=Path(os.getenv("POCKETLINK_HOSTING_DATA","/srv/data")).resolve()
 DB=ROOT/"state"/"hosting.sqlite3"; TOKEN=os.getenv("POCKETLINK_HOSTING_TOKEN","")
 SECRET_KEY=os.getenv("POCKETLINK_HOSTING_SECRET_KEY","")
@@ -289,6 +292,33 @@ def delete_secret(aid:str,name:str):
   if deleted.rowcount!=1:
    raise HTTPException(404,"Secret not found")
  return {"deleted":True,"name":name}
+
+
+@app.get("/api/apps/{aid}/backup",dependencies=[Depends(auth)])
+def download_application_backup(aid:str):
+ try:
+  with database() as c: archive=create_backup(ROOT,c,aid,SECRET_KEY)
+ except BackupError as error: raise HTTPException(400,str(error)) from error
+ except OSError as error: raise HTTPException(503,"Could not create the application backup on host storage.") from error
+ return FileResponse(archive,media_type="application/zip",filename=f"pocketlink-{aid}-backup.zip",
+                     background=BackgroundTask(lambda: archive.unlink(missing_ok=True)))
+
+
+@app.post("/api/apps/restore",dependencies=[Depends(auth)])
+def restore_application_backup(file:UploadFile=File(...)):
+ if not file.filename or not file.filename.lower().endswith(".zip"):
+  raise HTTPException(400,"Upload a PocketLink backup ZIP.")
+ try:
+  with database() as c: result=restore_backup(ROOT,c,file.file,SECRET_KEY)
+ except BackupError as error: raise HTTPException(400,str(error)) from error
+ except sqlite3.IntegrityError as error: raise HTTPException(409,"Backup conflicts with existing application or deployment records.") from error
+ except OSError as error: raise HTTPException(503,"Could not restore application files to host storage.") from error
+ finally: file.file.close()
+ if CADDY_ENABLED:
+  try: rebuild_caddyfile()
+  except Exception as error: raise HTTPException(503,"Application was restored, but reverse-proxy configuration needs reconciliation.") from error
+ return {"application":result}
+
 
 @app.get("/api/apps",dependencies=[Depends(auth)])
 def list_apps():
