@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
@@ -107,7 +109,7 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
         fileName: 'pocketlink-${app.slug}-backup.zip',
         type: FileType.custom,
         allowedExtensions: const ['zip'],
-        bytes: bytes,
+        bytes: Uint8List.fromList(bytes),
       );
       if (saved != null && mounted) _toast('Static site backup saved.');
     } on DioException catch (e) {
