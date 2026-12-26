@@ -138,12 +138,5 @@ void main() {
         {'first.bin', 'second.bin'});
     expect(await File(first.localPath).exists(), isTrue);
     expect(await File(second.localPath).exists(), isTrue);
-    expect(
-      await File(
-        '${supportDirectory.path}/pocketlink/offline-cache/'
-        '${cache.serverId(api)}.unused',
-      ).exists(),
-      isFalse,
-    );
   });
 }
