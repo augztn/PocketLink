@@ -513,6 +513,19 @@ Current runtime contract: Node.js/Bun source must include `package.json` with `s
 
 Known remaining work: private GitHub authentication, build cancellation, deeper custom health probes, restricted per-app SFTP, and end-to-end validation on a real Linux host with rootless Podman, public DNS and ACME reachability. Flutter now includes a separate secure Linux-agent connection panel for app creation, ZIP deployment, lifecycle/runtime logs, persisted build history, encrypted environment-secret management and GitHub webhook setup. Public push delivery requires `POCKETLINK_GITHUB_WEBHOOK_DOMAIN` to be configured with dedicated DNS; the agent exposes only the signed webhook route through Caddy. This code has not yet been validated against the user's production host. Do not claim production deployment or complete cross-platform hosting until those checks pass.
 
+
+### Android static-site backup and restore
+
+The Android host supports authenticated backup export and restore for an application's active static release:
+
+- `GET /api/hosting/apps/{id}/backup` streams a ZIP backup of the active static release. The response includes `X-PocketLink-Backup-Files` and `X-PocketLink-Backup-Expanded-Bytes` metadata headers.
+- `POST /api/hosting/apps/{id}/backup` accepts a multipart `file` field containing a ZIP backup and restores it as a new immutable deployment. The previous active release remains available through the existing rollback history.
+- Flutter clients can call `downloadHostedApplicationBackup(appId:, savePath:)` and `restoreHostedApplicationBackup(appId:, archivePath:)`.
+
+The backup contains the active release's regular files only. It excludes app secrets, registry metadata, persistent writable application data, runtime packs, logs and credentials. It rejects symbolic links and special files, requires a root `index.html`, limits the archive to 32 MiB, expanded content to 128 MiB and file count to 2,000. Restore passes through the existing bounded static archive installer; imported content is never executed.
+
+This is static-release backup/restore, not a complete application backup system. It does not back up dynamic runtime state, application data volumes, secrets, schedules, or Linux-agent workloads. The export is streamed from app-private cache storage and is removed when the response stream closes. Users should store downloaded backups outside the device's cache and verify that the downloaded file is retained before deleting an older backup.
+
 ## Reference-project adaptation backlog
 
 See [Reference Adaptation Backlog](REFERENCE_ADAPTATION_BACKLOG.md) for the tracked PlinkNext/HomeDroid feature matrix, implementation priorities, acceptance gates, compatibility invariants and licensing constraints.
