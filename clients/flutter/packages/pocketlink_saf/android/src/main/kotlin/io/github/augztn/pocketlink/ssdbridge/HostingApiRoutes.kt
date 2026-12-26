@@ -46,6 +46,10 @@ internal class HostingApiRoutes(
                     session.method == NanoHTTPD.Method.POST -> deployStaticSite(segments[3], session)
                 segments.size == 5 && segments[2] == "apps" && segments[4] == "deployments" &&
                     session.method == NanoHTTPD.Method.GET -> listDeployments(segments[3])
+                segments.size == 5 && segments[2] == "apps" && segments[4] == "backup" &&
+                    session.method == NanoHTTPD.Method.GET -> exportStaticBackup(segments[3])
+                segments.size == 5 && segments[2] == "apps" && segments[4] == "backup" &&
+                    session.method == NanoHTTPD.Method.POST -> restoreStaticBackup(segments[3], session)
                 segments.size == 5 && segments[2] == "apps" && segments[4] == "rollback" &&
                     session.method == NanoHTTPD.Method.POST -> rollbackStaticSite(segments[3], session)
                 segments.size >= 5 && segments[2] == "apps" && segments[4] == "site" &&
@@ -253,6 +257,69 @@ internal class HostingApiRoutes(
         }
         return jsonResponse(JSONObject().put("items", items).put("count", items.length()))
             .apply { addHeader("Cache-Control", "no-store") }
+    }
+
+    private fun exportStaticBackup(id: String): NanoHTTPD.Response {
+        if (registry.get(id) == null) {
+            return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
+        }
+        val backup = deploymentManager.createBackup(id, temporaryDirectory)
+        val input = object : java.io.FilterInputStream(FileInputStream(backup.file)) {
+            override fun close() {
+                try {
+                    super.close()
+                } finally {
+                    backup.file.delete()
+                }
+            }
+        }
+        return NanoHTTPD.newFixedLengthResponse(
+            NanoHTTPD.Response.Status.OK,
+            "application/zip",
+            input,
+            backup.file.length()
+        ).apply {
+            addHeader("Cache-Control", "no-store")
+            addHeader("X-Content-Type-Options", "nosniff")
+            addHeader("Content-Disposition", "attachment; filename=\"${backup.file.name}\"")
+            addHeader("X-PocketLink-Backup-Files", backup.fileCount.toString())
+            addHeader("X-PocketLink-Backup-Expanded-Bytes", backup.expandedBytes.toString())
+        }
+    }
+
+    private fun restoreStaticBackup(id: String, session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val length = session.headers["content-length"]?.toLongOrNull()
+            ?: return error(NanoHTTPD.Response.Status.LENGTH_REQUIRED, "Content-Length is required")
+        if (length !in 1..MAX_MULTIPART_BYTES) {
+            return error(NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE, "Backup upload exceeds 32 MiB")
+        }
+        val contentType = session.headers["content-type"].orEmpty()
+        if (!contentType.startsWith("multipart/form-data", ignoreCase = true)) {
+            return error(NanoHTTPD.Response.Status.UNSUPPORTED_MEDIA_TYPE, "Upload a backup ZIP as multipart form data")
+        }
+        val upload = parseMultipartFile(session)
+            ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A multipart backup file field is required")
+        val archive = upload.second
+        return try {
+            if (!archive.isFile || archive.length() !in 1..StaticSiteBackupArchive.MAX_ARCHIVE_BYTES) {
+                return error(NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE, "Backup archive exceeds the 32 MiB limit")
+            }
+            val release = deploymentManager.deploy(id, archive)
+            jsonResponse(JSONObject().put("deployment", JSONObject()
+                .put("id", release.id)
+                .put("app_id", release.appId)
+                .put("state", "active")
+                .put("restored", true)
+                .put("file_count", release.fileCount)
+                .put("expanded_bytes", release.expandedBytes)
+                .put("created_at", release.createdAt)
+            )).apply {
+                addHeader("Cache-Control", "no-store")
+                addHeader("Location", "/api/hosting/apps/$id/deployments")
+            }
+        } finally {
+            archive.delete()
+        }
     }
 
     private fun rollbackStaticSite(id: String, session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
