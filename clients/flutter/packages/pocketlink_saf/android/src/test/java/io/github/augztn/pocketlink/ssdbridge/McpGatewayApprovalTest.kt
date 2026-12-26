@@ -37,6 +37,21 @@ class McpGatewayApprovalTest {
         assertTrue(noGrant.getBoolean("isError"))
     }
 
+    @Test fun missingGrantCreatesOwnerApprovalRequestAndApprovedRetryExecutes() {
+        val coordinator = McpApprovalCoordinator()
+        val gateway = gateway(coordinator)
+        val first = gateway.handle(request(), "client-a", setOf("sensitive"))!!
+            .getJSONObject("result")
+        assertTrue(first.getBoolean("isError"))
+        val requestId = first.getJSONObject("structuredContent").getString("approval_request_id")
+        assertEquals(1, coordinator.listPendingApprovals().size)
+        assertNotNull(coordinator.approvePendingRequest(requestId, true))
+        val retry = gateway.handle(request("approvalRequestId" to requestId), "client-a", setOf("sensitive"))!!
+            .getJSONObject("result")
+        assertFalse(retry.getBoolean("isError"))
+        assertEquals("f-12", retry.getJSONObject("structuredContent").getString("exported"))
+    }
+
     @Test fun validGrantAuthorizesOnlyBoundMutation() {
         val coordinator = McpApprovalCoordinator()
         val gateway = gateway(coordinator)
