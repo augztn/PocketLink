@@ -162,9 +162,13 @@ internal class McpGateway(
                 !approvalRequestId.isNullOrBlank() ->
                     coordinator.consumePendingApproval(approvalRequestId, clientId, name, arguments)
                 else -> {
-                    val pending = coordinator.requestApproval(clientId, name, arguments)
-                    return if (pending == null) toolFailure(id, "Owner approval queue is full. Retry later.")
-                    else toolApprovalRequired(id, pending.id)
+                    if (coordinator.consumeApprovedRequest(clientId, name, arguments)) {
+                        true
+                    } else {
+                        val pending = coordinator.requestApproval(clientId, name, arguments)
+                        return if (pending == null) toolFailure(id, "Owner approval queue is full. Retry later.")
+                        else toolApprovalRequired(id, pending.id)
+                    }
                 }
             }
             if (!approved) return toolFailure(id, "Approval is pending, expired, mismatched, or already used")
@@ -263,7 +267,7 @@ internal class McpGateway(
     private fun toolApprovalRequired(id: Any?, requestId: String) =
         success(id, JSONObject()
             .put("content", JSONArray().put(JSONObject().put("type", "text").put(
-                "text", "PocketLink owner approval required. After approval, retry with approvalRequestId='$requestId'."
+                "text", "PocketLink owner approval required. After the Host owner approves, retry this exact tool call."
             )))
             .put("structuredContent", JSONObject()
                 .put("approval_required", true)
