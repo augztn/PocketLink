@@ -135,6 +135,11 @@ def test_scheduled_action_start_is_idempotent_when_already_running(client, monke
     monkeypatch.setattr(hosting, "start", lambda aid: calls.append(aid))
     hosting.run_scheduled_action({"app_id": app_id, "action": "start"})
     assert calls == []
+    with hosting.database() as connection:
+        assert connection.execute("SELECT state FROM apps WHERE id=?", (app_id,)).fetchone()["state"] == "running"
+        assert connection.execute(
+            "SELECT state FROM workload_deployments WHERE app_id=? AND active=1", (app_id,)
+        ).fetchone()["state"] == "running"
 
 
 def test_capabilities_advertise_persistent_data_and_bounded_metrics_history(client):
