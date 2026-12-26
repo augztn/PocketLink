@@ -317,6 +317,60 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
+    fun moveRenamesFilesWithinTheSameRootAndHonorsOverwriteFalse() {
+        val root = Files.createTempDirectory("pocketlink-webdav-move").toFile()
+        try {
+            File(root, "before.flac").writeText("audio")
+            val routes = routes(root, enabled = true, writeEnabled = true)
+            val renamed = routes.serve(session(
+                "/dav/before.flac",
+                NanoHTTPD.Method.MOVE,
+                mapOf("destination" to "/dav/after.flac")
+            )) ?: error("MOVE was not handled")
+            assertEquals(201, renamed.status.requestStatus)
+            assertFalse(File(root, "before.flac").exists())
+            assertEquals("audio", File(root, "after.flac").readText())
+
+            File(root, "existing.flac").writeText("keep")
+            val conflict = routes.serve(session(
+                "/dav/after.flac",
+                NanoHTTPD.Method.MOVE,
+                mapOf("destination" to "/dav/existing.flac", "overwrite" to "F")
+            )) ?: error("MOVE overwrite guard was not handled")
+            assertEquals(412, conflict.status.requestStatus)
+            assertEquals("audio", File(root, "after.flac").readText())
+            assertEquals("keep", File(root, "existing.flac").readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun moveRejectsExternalDestinationAndCollectionSelfNesting() {
+        val root = Files.createTempDirectory("pocketlink-webdav-move-guard").toFile()
+        try {
+            val folder = File(root, "Folder").apply { check(mkdir()) }
+            File(folder, "track.txt").writeText("audio")
+            val routes = routes(root, enabled = true, writeEnabled = true)
+            val external = routes.serve(session(
+                "/dav/Folder/track.txt",
+                NanoHTTPD.Method.MOVE,
+                mapOf("destination" to "http://attacker.example/dav/stolen.txt", "host" to "127.0.0.1:8000")
+            ))
+            assertEquals(403, external?.status?.requestStatus)
+            val nested = routes.serve(session(
+                "/dav/Folder/",
+                NanoHTTPD.Method.MOVE,
+                mapOf("destination" to "/dav/Folder/Child/")
+            ))
+            assertEquals(409, nested?.status?.requestStatus)
+            assertTrue(File(folder, "track.txt").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun deleteRemovesFilesAndEmptyCollectionsButProtectsRootAndNonEmptyCollections() {
         val root = Files.createTempDirectory("pocketlink-webdav-delete").toFile()
         try {
