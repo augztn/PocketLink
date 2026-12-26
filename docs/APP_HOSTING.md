@@ -2,7 +2,7 @@
 
 **Status:** Approved implementation specification; implementation is incremental.
 **Target branch:** `testing-ground`
-**Platform baseline:** Android-first, with a platform-neutral control-plane contract and a Linux backend planned.
+**Platform baseline:** Android-first; a separate Linux Hosting Agent is implemented for Linux servers, while native Android hosting remains incremental.
 **Compatibility requirement:** Existing PocketLink host, storage, media, WebDAV, DLNA, Tailscale, Cloudflare, AI, and MCP behavior must remain intact.
 
 This document describes the complete target. An item is not considered implemented merely because it appears here or in the API proposal. The capability manifest and runtime status must advertise only behavior present in the installed host build.
@@ -144,17 +144,26 @@ For Android, validate at minimum `arm64-v8a`; other ABIs are advertised only aft
 
 Linux backend acceptance includes process isolation, resource controls, filesystem restrictions, network policy, and safe cleanup. It is a later platform backend, not a claim that the Android backend has container-grade isolation.
 
-### Linux host prerequisite (not yet implemented)
+### Linux Hosting Agent (implemented as a separate service)
 
-The current Linux Flutter target is a client/plugin target, not an equivalent native host service. Its `pocketlink_saf` Linux plugin currently implements launcher-icon updates; it does not provide the authenticated HTTP host, hosting registry, release store, or Android `NativeApiServer` equivalent. The current hosting registry and static deployment manager depend on Android `Context`, Android SQLite APIs, and app-private Android storage.
+A Linux Hosting Agent now exists under `hosting/linux/`. It is a separate FastAPI control plane and is not the Flutter Linux plugin or the Android `NativeApiServer`. Its API listens on loopback port 8090 by default; Android's existing management API remains on port 8000. See [hosting/linux/README.md](../hosting/linux/README.md) for deployment prerequisites, environment configuration, endpoints, SFTP operation, and security boundaries.
 
-Therefore, Linux application execution must not be added as a disconnected process-launch helper. The required order is:
+Implemented Linux capabilities include:
 
-1. Port or implement a Linux-native host service with the existing authenticated API contract, peer/network policy, durable app/release registry, and lifecycle ownership.
-2. Integrate that service with the Flutter Linux application and AppImage lifecycle without changing the Android host.
-3. Add a Linux `PlatformHostAdapter` backed by a bounded process supervisor. Launch commands as argument vectors (never shell-interpolated strings), isolate per-app workspaces, bound logs and process counts, enforce timeouts/resource limits, and reliably terminate process trees.
-4. Validate runtime binaries against the actual target OS/architecture and AppImage packaging model. A runtime is unavailable until its version probe and sample HTTP application pass automated tests on the supported Linux target.
-5. Keep application ingress loopback/private and authenticated until filesystem, process, and network isolation have been demonstrated. Do not expose untrusted applications through Cloudflare, Tailscale, or custom domains before that gate passes.
+- Authenticated application registry and static ZIP/public-GitHub deployments.
+- Dynamic Node.js, Python, Go, PHP, Bun, and Deno workloads, plus Telegram-bot workload types, executed in rootless Podman containers rather than inside the FastAPI process.
+- Bounded build pipelines, build logs, cancellation, persisted build history, GitHub push webhooks, and deployment recovery.
+- Start, stop, restart, observed status, logs, release history, and rollback.
+- Encrypted application secrets, private-by-default workload ports, custom-domain routing through Caddy, and optional automatic HTTPS.
+- A separately isolated, opt-in SFTP service with jailed accounts and read-only-by-default access.
+
+The Linux agent is **not** equivalent to a fully hardened multi-tenant PaaS. It assumes a dedicated unprivileged Podman account and protected Podman socket; build containers require network access for dependency acquisition. PHP's built-in server is for low-concurrency personal hosting. Public exposure requires correct DNS, firewall, Caddy, and host hardening. See the Linux agent security section for explicit limits.
+
+The Flutter Linux application currently acts as a client for the separate agent; it is not itself a Linux host daemon. Do not describe the Linux AppImage as hosting workloads locally unless a local service lifecycle and packaging path is separately implemented and verified.
+
+### Android hosting remains a separate implementation track
+
+The Linux agent does not establish Android runtime support. Android runtime availability must be verified against Android-compatible binaries, ABI, filesystem execution policy, memory limits, and device behavior. Do not stage Linux runtime archives on Android or advertise Node/Python/Go/PHP/Bun/Deno as available merely because the Linux agent supports them.
 
 The Android implementation must remain independent: Android's W^X and embedded-runtime constraints do not become permission to execute staged files, and Linux process execution must not be reused on Android.
 
