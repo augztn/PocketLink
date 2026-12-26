@@ -60,7 +60,7 @@ internal object StaticSiteBackupArchive {
                         val relative = root.toPath().relativize(path).toString().replace(File.separatorChar, '/')
                         require(relative.isNotBlank() &&
                             relative.length <= StaticSiteArchiveInstaller.MAX_PATH_CHARS &&
-                            '\\\\' !in relative && '\\u0000' !in relative &&
+                            relative.indexOf(92.toChar()) < 0 && relative.indexOf(0.toChar()) < 0 &&
                             !relative.startsWith('/') &&
                             !relative.split('/').first().contains(':') &&
                             relative.split('/').none { it.isBlank() || it == "." || it == ".." }
