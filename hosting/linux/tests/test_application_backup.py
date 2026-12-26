@@ -56,6 +56,25 @@ def test_backup_restore_round_trip_preserves_data_and_encrypted_credentials(tmp_
     assert tuple(restored_db.execute("SELECT state,container_name,port FROM workload_deployments").fetchone())==("stopped",None,None)
     backup.unlink()
 
+def test_restore_accepts_older_version_one_backup_without_schedule_records(tmp_path):
+    src=tmp_path/"legacy-src"; db=_database(); _seed(src,db)
+    backup=create_backup(src,db,APP_ID,KEY)
+    legacy=io.BytesIO()
+    with zipfile.ZipFile(backup,"r") as original, zipfile.ZipFile(legacy,"w",zipfile.ZIP_DEFLATED) as output:
+        for item in original.infolist():
+            payload=original.read(item.filename)
+            if item.filename=="database.json":
+                rows=json.loads(payload)
+                rows.pop("app_schedules",None)
+                payload=json.dumps(rows).encode("utf-8")
+            output.writestr(item.filename,payload)
+    restored=_database()
+    result=restore_backup(tmp_path/"legacy-dst",restored,io.BytesIO(legacy.getvalue()),KEY)
+    assert result["restored"] is True
+    assert restored.execute("SELECT COUNT(*) FROM app_schedules").fetchone()[0]==0
+    backup.unlink()
+
+
 def test_restore_rejects_different_secret_key_before_writing(tmp_path):
     src=tmp_path/"src"; db=_database(); _seed(src,db); backup=create_backup(src,db,APP_ID,KEY)
     dst=tmp_path/"dst"
