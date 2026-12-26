@@ -51,7 +51,8 @@ def test_backup_restore_round_trip_preserves_data_and_encrypted_credentials(tmp_
     assert restored_db.execute("SELECT COUNT(*) FROM workload_metric_samples").fetchone()[0]==1
     assert restored_db.execute("SELECT COUNT(*) FROM workload_metric_alerts").fetchone()[0]==1
     schedule=restored_db.execute("SELECT action,interval_seconds,enabled FROM app_schedules").fetchone()
-    assert tuple(schedule)==("restart",3600,1)
+    assert tuple(schedule)==("restart",3600,0)
+    assert restored_db.execute("SELECT last_status FROM app_schedules").fetchone()[0]=="disabled"
     assert tuple(restored_db.execute("SELECT state,container_name,port FROM workload_deployments").fetchone())==("stopped",None,None)
     backup.unlink()
 
