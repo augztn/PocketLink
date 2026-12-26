@@ -33,7 +33,6 @@ _build_cancel_lock=threading.Lock()
 _build_cancel_events:dict[str,threading.Event]={}
 _schedule_stop=threading.Event()
 _schedule_thread:threading.Thread|None=None
-_schedule_worker_lock=threading.Lock()
 
 class DeploymentBodyLimit:
  def __init__(self,app,limit:int):
@@ -1347,6 +1346,7 @@ def run_scheduled_action(schedule:dict)->None:
  if action=="start":
   observed=runner.status(aid)
   if observed.get("running") is True:
+   persist_workload_state(aid, "running")
    return
   start(aid)
  elif action=="stop":
