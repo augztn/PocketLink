@@ -135,6 +135,70 @@ def test_metrics_endpoint_returns_authenticated_resource_sample(client, monkeypa
     assert response.json()["app_id"] == app_id
     assert response.json()["cpu_percent"] == 3.5
     assert response.json()["memory_usage_bytes"] == 1024
+    with hosting.database() as connection:
+        row = connection.execute(
+            "SELECT sampled_at,cpu_percent,memory_usage_bytes FROM workload_metric_samples WHERE app_id=?",
+            (app_id,),
+        ).fetchone()
+    assert dict(row) == {"sampled_at": 123, "cpu_percent": 3.5, "memory_usage_bytes": 1024}
+
+
+def test_metrics_history_returns_recent_samples_and_requires_authentication(client, monkeypatch):
+    app_id = _create_active_workload()
+    monkeypatch.setattr(hosting.runner, "metrics", lambda _app_id: {
+        "available": True, "cpu_percent": 1.5, "memory_usage_bytes": 2048,
+        "memory_limit_bytes": 4096, "memory_percent": 50.0,
+        "network_rx_bytes": 10, "network_tx_bytes": 20,
+        "block_read_bytes": 30, "block_write_bytes": 40, "process_count": 2,
+        "sampled_at": 200,
+    })
+    hosting.workload_metrics(app_id)
+    with hosting.database() as connection:
+        connection.execute(
+            "INSERT INTO workload_metric_samples(app_id,sampled_at,cpu_percent) VALUES(?,?,?)",
+            (app_id, 100, 0.5),
+        )
+
+    response = client.get(f"/api/apps/{app_id}/metrics/history?limit=1&since=100", headers=AUTH)
+
+    assert response.status_code == 200
+    assert response.json()["retention_limit"] == 1440
+    assert len(response.json()["items"]) == 1
+    assert response.json()["items"][0]["sampled_at"] == 200
+    assert client.get(f"/api/apps/{app_id}/metrics/history").status_code == 401
+    assert client.get(f"/api/apps/{app_id}/metrics/history?limit=1001", headers=AUTH).status_code == 400
+    assert client.get(f"/api/apps/{app_id}/metrics/history?since=-1", headers=AUTH).status_code == 400
+
+
+def test_metrics_history_caps_persisted_samples_per_application(client):
+    app_id = _create_active_workload()
+    with hosting.database() as connection:
+        connection.executemany(
+            "INSERT INTO workload_metric_samples(app_id,sampled_at,cpu_percent) VALUES(?,?,?)",
+            [(app_id, timestamp, 1.0) for timestamp in range(1, 1441)],
+        )
+    response = client.get(f"/api/apps/{app_id}/metrics/history?limit=1000", headers=AUTH)
+    assert response.status_code == 200
+    assert len(response.json()["items"]) == 1000
+    with hosting.database() as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM workload_metric_samples WHERE app_id=?", (app_id,)
+        ).fetchone()[0]
+    assert count == 1440
+
+
+def test_metrics_endpoint_does_not_persist_unavailable_samples(client, monkeypatch):
+    app_id = _create_active_workload()
+    monkeypatch.setattr(hosting.runner, "metrics", lambda _app_id: {
+        "available": False, "reason": "workload_not_running",
+    })
+    response = client.get(f"/api/apps/{app_id}/metrics", headers=AUTH)
+    assert response.status_code == 200
+    with hosting.database() as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM workload_metric_samples WHERE app_id=?", (app_id,)
+        ).fetchone()[0]
+    assert count == 0
 
 
 def test_metrics_endpoint_rejects_unauthenticated_request(client):

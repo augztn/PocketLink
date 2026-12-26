@@ -80,6 +80,8 @@ def database():
   c.execute("CREATE TABLE IF NOT EXISTS webhook_deliveries(delivery_id TEXT PRIMARY KEY,app_id TEXT NOT NULL,repository TEXT NOT NULL,branch TEXT NOT NULL,status TEXT NOT NULL,created INTEGER NOT NULL,updated INTEGER NOT NULL,error TEXT)")
   c.execute("CREATE TABLE IF NOT EXISTS build_runs(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,created INTEGER NOT NULL,runtime TEXT NOT NULL,status TEXT NOT NULL,log TEXT NOT NULL DEFAULT '')")
   c.execute("CREATE TABLE IF NOT EXISTS workload_resource_limits(app_id TEXT PRIMARY KEY,memory_mib INTEGER NOT NULL,cpu_cores REAL NOT NULL,pids INTEGER NOT NULL,updated INTEGER NOT NULL)")
+  c.execute("CREATE TABLE IF NOT EXISTS workload_metric_samples(id INTEGER PRIMARY KEY AUTOINCREMENT,app_id TEXT NOT NULL,sampled_at INTEGER NOT NULL,cpu_percent REAL,memory_usage_bytes INTEGER,memory_limit_bytes INTEGER,memory_percent REAL,network_rx_bytes INTEGER,network_tx_bytes INTEGER,block_read_bytes INTEGER,block_write_bytes INTEGER,process_count INTEGER)")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_workload_metric_samples_app_time ON workload_metric_samples(app_id,sampled_at DESC,id DESC)")
   c.commit()
   yield c
   c.commit()
@@ -318,6 +320,7 @@ def _delete_app_locked(aid:str):
    c.execute("DELETE FROM webhook_deliveries WHERE app_id=?",(aid,))
    c.execute("DELETE FROM build_runs WHERE app_id=?",(aid,))
    c.execute("DELETE FROM workload_resource_limits WHERE app_id=?",(aid,))
+   c.execute("DELETE FROM workload_metric_samples WHERE app_id=?",(aid,))
    c.execute("DELETE FROM apps WHERE id=?",(aid,))
  except Exception:
   for target,tombstone in reversed(staged):
@@ -792,7 +795,32 @@ def workload_metrics(aid:str):
  workload_row(aid)
  try: sample=runner.metrics(aid)
  except RunnerError as error: raise HTTPException(503,str(error)) from error
+ if sample.get("available") is True:
+  sampled_at=sample.get("sampled_at")
+  if not isinstance(sampled_at,int) or sampled_at<0:
+   raise HTTPException(503,"Podman returned an invalid workload sample timestamp.")
+  fields=("cpu_percent","memory_usage_bytes","memory_limit_bytes","memory_percent",
+          "network_rx_bytes","network_tx_bytes","block_read_bytes","block_write_bytes","process_count")
+  values=tuple(sample.get(field) for field in fields)
+  with database() as c:
+   c.execute("INSERT INTO workload_metric_samples(app_id,sampled_at,cpu_percent,memory_usage_bytes,memory_limit_bytes,memory_percent,network_rx_bytes,network_tx_bytes,block_read_bytes,block_write_bytes,process_count) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(aid,sampled_at,*values))
+   c.execute("DELETE FROM workload_metric_samples WHERE app_id=? AND id NOT IN (SELECT id FROM workload_metric_samples WHERE app_id=? ORDER BY sampled_at DESC,id DESC LIMIT 1440)",(aid,aid))
  return {"app_id":aid,**sample}
+
+
+@app.get("/api/apps/{aid}/metrics/history",dependencies=[Depends(auth)])
+def workload_metrics_history(aid:str,limit:int=100,since:int|None=None):
+ workload_row(aid)
+ if not 1<=limit<=1000:
+  raise HTTPException(400,"Metrics history limit must be between 1 and 1000.")
+ if since is not None and since<0:
+  raise HTTPException(400,"Metrics history since must be a non-negative Unix timestamp.")
+ with database() as c:
+  if since is None:
+   rows=c.execute("SELECT sampled_at,cpu_percent,memory_usage_bytes,memory_limit_bytes,memory_percent,network_rx_bytes,network_tx_bytes,block_read_bytes,block_write_bytes,process_count FROM workload_metric_samples WHERE app_id=? ORDER BY sampled_at DESC,id DESC LIMIT ?",(aid,limit)).fetchall()
+  else:
+   rows=c.execute("SELECT sampled_at,cpu_percent,memory_usage_bytes,memory_limit_bytes,memory_percent,network_rx_bytes,network_tx_bytes,block_read_bytes,block_write_bytes,process_count FROM workload_metric_samples WHERE app_id=? AND sampled_at>=? ORDER BY sampled_at DESC,id DESC LIMIT ?",(aid,since,limit)).fetchall()
+ return {"app_id":aid,"items":[dict(row) for row in rows],"retention_limit":1440}
 
 
 @app.post("/api/apps/{aid}/deploy/source/github",dependencies=[Depends(auth)])
