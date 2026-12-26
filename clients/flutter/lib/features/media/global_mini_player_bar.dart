@@ -16,6 +16,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
     required this.item,
     required this.visible,
     required this.reduceMotion,
+    required this.isPlaying,
     this.isLoading = false,
     required this.canSkipPrevious,
     required this.canSkipNext,
@@ -48,6 +49,7 @@ class GlobalMiniPlayerBar extends StatelessWidget {
   final MediaQueueItem item;
   final bool visible;
   final bool reduceMotion;
+  final bool isPlaying;
   final bool isLoading;
   final bool canSkipPrevious;
   final bool canSkipNext;
