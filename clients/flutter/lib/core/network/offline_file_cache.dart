@@ -181,7 +181,12 @@ class OfflineFileCache {
       if (entry == null) return null;
       if (!await File(entry.localPath).exists()) {
         _entries.remove(key);
-        await _persist();
+        try {
+          await _persist();
+        } catch (_) {
+          _entries[key] = entry;
+          rethrow;
+        }
         return null;
       }
       final touched = OfflineFile(
@@ -191,7 +196,12 @@ class OfflineFileCache {
         accessedAt: DateTime.now(),
       );
       _entries[key] = touched;
-      await _persist();
+      try {
+        await _persist();
+      } catch (_) {
+        _entries[key] = entry;
+        rethrow;
+      }
       return touched;
     });
   }
@@ -214,7 +224,12 @@ class OfflineFileCache {
       if (entry == null) return null;
       if (!await File(entry.localPath).exists()) {
         _entries.remove(key);
-        await _persist();
+        try {
+          await _persist();
+        } catch (_) {
+          _entries[key] = entry;
+          rethrow;
+        }
         return null;
       }
       final touched = OfflineFile(
@@ -224,7 +239,12 @@ class OfflineFileCache {
         accessedAt: DateTime.now(),
       );
       _entries[key] = touched;
-      await _persist();
+      try {
+        await _persist();
+      } catch (_) {
+        _entries[key] = entry;
+        rethrow;
+      }
       return touched;
     });
     if (existing != null) return existing;
