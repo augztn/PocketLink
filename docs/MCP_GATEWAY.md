@@ -122,8 +122,16 @@ The production registry exposes read-only tools for:
 - Android device, CPU, memory, storage and battery telemetry.
 - Redacted media-index status and progress.
 - Local AI runtime availability and loaded-model status.
+- WebDAV enabled/read/write state, listener port and root path (no local file paths).
+- Media transcode job IDs, state, progress and timestamps (no source paths or output URLs).
+- Android static-hosting application and release health.
 
-It also exposes the sensitive `request_media_index_scan` tool. A paired client must have the `sensitive` scope. The first call creates a short-lived approval request and returns its request ID; it does not start a scan. The Host owner reviews the client, tool and exact arguments in Host → Modules → MCP Integration and explicitly approves or rejects the request. After approval, the MCP client retries the identical tool call; no vendor-specific or custom MCP parameter is required. The gateway consumes the approved one-use grant only for the original client, tool and exact arguments. Approval expires with the request. Requests are held in memory and disappear when the Host process exits.
+Sensitive tools:
+
+- `request_media_index_scan` queues a full media index scan.
+- `request_media_transcode` queues an H.264/AAC conversion for a relative internal-storage path or a path within an explicitly named SAF volume. The Host transcoding setting must already be enabled. The tool returns the job ID and state, not a file path or download URL.
+
+A paired client must have the `sensitive` scope for either operation. The first call creates a short-lived approval request and returns its request ID; it does not start the operation. The Host owner reviews the client, tool and exact arguments in Host → Modules → MCP Integration and explicitly approves or rejects the request. After approval, the MCP client retries the identical tool call; no vendor-specific or custom MCP parameter is required. The gateway consumes the approved one-use grant only for the original client, tool and exact arguments. Approval expires with the request. Requests are held in memory and disappear when the Host process exits.
 
 The registry does not expose shell execution, arbitrary filesystem access, file mutation, model downloads, model switching, playback control, or service restart tools. Do not assume a tool exists because a client advertises it.
 
