@@ -375,6 +375,25 @@ void main() {
     expect(releaseVelocity, 0);
   });
 
+  testWidgets('playing mini-player can be dismissed without stopping playback', (tester) async {
+    var dismissed = 0;
+    await pumpMiniPlayer(
+      tester,
+      isPlaying: true,
+      onDismiss: () => dismissed++,
+    );
+
+    await tester.fling(
+      find.byType(GlobalMiniPlayerBar),
+      const Offset(0, 100),
+      1000,
+    );
+    await tester.pump();
+
+    expect(dismissed, 1);
+    expect(find.byTooltip('Pause'), findsOneWidget);
+  });
+
   testWidgets('paused mini-player can be dismissed with a downward swipe only', (tester) async {
     var dismissed = 0;
     await pumpMiniPlayer(
