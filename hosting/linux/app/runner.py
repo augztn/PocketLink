@@ -345,7 +345,7 @@ class WorkloadRunner:
 
     @staticmethod
     def _parse_size(value: str) -> int | None:
-        match = re.fullmatch(r"\\s*([0-9]+(?:\\.[0-9]+)?)\\s*([kmgt]?i?b)\\s*", value, re.IGNORECASE)
+        match = re.fullmatch(r"\s*([0-9]+(?:\.[0-9]+)?)\s*([kmgt]?i?b)\s*", value, re.IGNORECASE)
         if not match:
             return None
         unit = match.group(2).lower()
@@ -373,12 +373,12 @@ class WorkloadRunner:
             item = payload[0] if isinstance(payload, list) and payload else payload
             if not isinstance(item, dict):
                 raise ValueError("stats response is not an object")
-            fields = {str(key).strip().lower().replace("_", " "): value for key, value in item.items()}
-            cpu_raw = str(fields.get("cpu %", "")).strip().rstrip("%")
-            memory_raw = str(fields.get("mem usage", ""))
-            memory_percent_raw = str(fields.get("mem %", "")).strip().rstrip("%")
-            network_raw = str(fields.get("net io", ""))
-            block_raw = str(fields.get("block io", ""))
+            fields = {re.sub(r"[^a-z]", "", str(key).lower()): value for key, value in item.items()}
+            cpu_raw = str(fields.get("cpu", fields.get("cpuperc", fields.get("cpupercent", "")))).strip().rstrip("%")
+            memory_raw = str(fields.get("memusage", ""))
+            memory_percent_raw = str(fields.get("mem", fields.get("memperc", fields.get("mempercent", "")))).strip().rstrip("%")
+            network_raw = str(fields.get("netio", ""))
+            block_raw = str(fields.get("blockio", ""))
             memory_used, memory_limit = self._parse_size_pair(memory_raw)
             network_rx, network_tx = self._parse_size_pair(network_raw)
             block_read, block_write = self._parse_size_pair(block_raw)
