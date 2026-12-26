@@ -76,6 +76,28 @@ class OfflineFileCache {
   static Future<void>? _loading;
   static Directory? _directory;
   static Future<void> _persistTail = Future<void>.value();
+  static Future<void> _mutationTail = Future<void>.value();
+  static final Map<String, Future<OfflineFile>> _inFlight = {};
+  static final Map<String, int> _keyGenerations = {};
+  static final Map<String, int> _serverGenerations = {};
+  static int _globalGeneration = 0;
+
+  Future<T> _mutate<T>(Future<T> Function() action) {
+    final result = Completer<T>();
+    _mutationTail = _mutationTail.then((_) async {
+      try {
+        result.complete(await action());
+      } catch (error, stackTrace) {
+        result.completeError(error, stackTrace);
+      }
+    });
+    return result.future;
+  }
+
+  Future<void> _deleteIfPresent(String path) async {
+    final file = File(path);
+    if (await file.exists()) await file.delete();
+  }
 
   Future<Directory> _root() async {
     final cached = _directory;
@@ -144,31 +166,24 @@ class OfflineFileCache {
   Future<OfflineFile?> find(String server, String? volume, String path) async {
     await _ensureLoaded();
     final key = _key(server, volume, path);
-    final entry = _entries[key];
-    if (entry == null) return null;
-    if (!await File(entry.localPath).exists()) {
-      if (identical(_entries[key], entry)) {
+    return _mutate(() async {
+      final entry = _entries[key];
+      if (entry == null) return null;
+      if (!await File(entry.localPath).exists()) {
         _entries.remove(key);
         await _persist();
+        return null;
       }
-      return null;
-    }
-    final current = _entries[key];
-    if (current == null) return null;
-    final touched = OfflineFile(
-      key: current.key,
-      server: current.server,
-      path: current.path,
-      volume: current.volume,
-      name: current.name,
-      size: current.size,
-      modified: current.modified,
-      localPath: current.localPath,
-      accessedAt: DateTime.now(),
-    );
-    _entries[key] = touched;
-    await _persist();
-    return touched;
+      final touched = OfflineFile(
+        key: entry.key, server: entry.server, path: entry.path,
+        volume: entry.volume, name: entry.name, size: entry.size,
+        modified: entry.modified, localPath: entry.localPath,
+        accessedAt: DateTime.now(),
+      );
+      _entries[key] = touched;
+      await _persist();
+      return touched;
+    });
   }
 
   Future<OfflineFile> cache({
