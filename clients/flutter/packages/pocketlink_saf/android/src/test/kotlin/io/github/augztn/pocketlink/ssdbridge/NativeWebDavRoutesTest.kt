@@ -147,13 +147,13 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
-    fun writeMethodsAreRejected() {
+    fun writeMethodsAreForbiddenWhenWritePermissionIsDisabled() {
         val root = Files.createTempDirectory("pocketlink-webdav").toFile()
         try {
             val routes = routes(root, enabled = true)
             val response = routes.serve(session("/dav/new.txt", NanoHTTPD.Method.PUT))
 
-            assertEquals(405, response?.status?.requestStatus)
+            assertEquals(403, response?.status?.requestStatus)
         } finally {
             root.deleteRecursively()
         }
@@ -302,6 +302,44 @@ class NativeWebDavRoutesTest {
     }
 
     @Test
+    fun mkcolCreatesOnlyMissingCollectionsWhenWriteEnabled() {
+        val root = Files.createTempDirectory("pocketlink-webdav-mkcol").toFile()
+        try {
+            val routes = routes(root, enabled = true, writeEnabled = true)
+            val created = routes.serve(session("/dav/Uploads/", NanoHTTPD.Method.GET.let { it }))
+            // MKCOL is not represented by NanoHTTPD's fixed method enum; exercise the
+            // route dispatcher with a session proxy that supplies the extension verb.
+            val request = extensionMethodSession("/dav/Uploads/", "MKCOL")
+            val response = routes.serve(request) ?: error("MKCOL was not handled")
+            assertEquals(201, response.status.requestStatus)
+            assertTrue(File(root, "Uploads").isDirectory)
+            assertEquals(405, routes.serve(extensionMethodSession("/dav/Uploads/", "MKCOL"))?.status?.requestStatus)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun deleteRemovesFilesAndEmptyCollectionsButProtectsRootAndNonEmptyCollections() {
+        val root = Files.createTempDirectory("pocketlink-webdav-delete").toFile()
+        try {
+            val folder = File(root, "Uploads").apply { check(mkdir()) }
+            File(folder, "keep.txt").writeText("keep")
+            File(root, "remove.txt").writeText("remove")
+            val routes = routes(root, enabled = true, writeEnabled = true)
+            assertEquals(403, routes.serve(session("/dav/", NanoHTTPD.Method.DELETE))?.status?.requestStatus)
+            assertEquals(409, routes.serve(session("/dav/Uploads/", NanoHTTPD.Method.DELETE))?.status?.requestStatus)
+            assertEquals(204, routes.serve(session("/dav/remove.txt", NanoHTTPD.Method.DELETE))?.status?.requestStatus)
+            File(folder, "keep.txt").delete()
+            assertEquals(204, routes.serve(session("/dav/Uploads/", NanoHTTPD.Method.DELETE))?.status?.requestStatus)
+            assertFalse(File(root, "remove.txt").exists())
+            assertFalse(folder.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun putCreatesAndAtomicallyReplacesFilesWhenWriteEnabled() {
         val root = Files.createTempDirectory("pocketlink-webdav-put").toFile()
         try {
@@ -363,6 +401,40 @@ class NativeWebDavRoutesTest {
             mimeFor = { "application/octet-stream" }
         )
     }
+
+    private fun extensionMethodSession(uri: String, methodName: String): NanoHTTPD.IHTTPSession =
+        Proxy.newProxyInstance(
+            NanoHTTPD.IHTTPSession::class.java.classLoader,
+            arrayOf(NanoHTTPD.IHTTPSession::class.java)
+        ) { _, method, _ ->
+            when (method.name) {
+                "getUri" -> uri
+                "getMethod" -> NanoHTTPD.Method.GET
+                "getHeaders" -> emptyMap<String, String>()
+                "getInputStream" -> java.io.ByteArrayInputStream(byteArrayOf())
+                "getRemoteIpAddress" -> "127.0.0.1"
+                "toString" -> "WebDavTestSession($methodName $uri)"
+                else -> null
+            }
+        }.let { proxy ->
+            // NanoHTTPD exposes a fixed enum; MKCOL is dispatched through its method name.
+            java.lang.reflect.Proxy.newProxyInstance(
+                NanoHTTPD.IHTTPSession::class.java.classLoader,
+                arrayOf(NanoHTTPD.IHTTPSession::class.java)
+            ) { _, method, _ ->
+                when (method.name) {
+                    "getUri" -> uri
+                    "getMethod" -> object {
+                        val name = methodName
+                    }
+                    "getHeaders" -> emptyMap<String, String>()
+                    "getInputStream" -> java.io.ByteArrayInputStream(byteArrayOf())
+                    "getRemoteIpAddress" -> "127.0.0.1"
+                    "toString" -> "WebDavTestSession($methodName $uri)"
+                    else -> null
+                }
+            } as NanoHTTPD.IHTTPSession
+        } as NanoHTTPD.IHTTPSession
 
     private fun session(
         uri: String,
