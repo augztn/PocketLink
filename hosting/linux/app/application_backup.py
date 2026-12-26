@@ -9,7 +9,7 @@ MAX_ARCHIVE_BYTES=1024*1024*1024
 MAX_EXPANDED_BYTES=512*1024*1024
 MAX_ARCHIVE_FILES=10000
 MAX_METADATA_BYTES=4*1024*1024
-TABLES=("apps","releases","app_secrets","workload_deployments","app_domains","app_webhooks","webhook_deliveries","build_runs","workload_resource_limits","workload_metric_samples","workload_metric_alerts")
+TABLES=("apps","releases","app_secrets","workload_deployments","app_domains","app_webhooks","webhook_deliveries","build_runs","workload_resource_limits","workload_metric_samples","workload_metric_alerts","app_schedules")
 CATEGORIES=("apps","sites","workloads","app-data")
 class BackupError(ValueError): pass
 
