@@ -328,8 +328,10 @@ class OfflineFileCache {
     await _mutate(() async {
       final entry = _entries.remove(key);
       if (entry != null) {
-        await _deleteIfPresent(entry.localPath);
+        // Commit removal before deleting bytes. A stale file is safer than
+        // allowing an index entry to reappear after cleanup fails.
         await _persist();
+        await _deleteIfPresentBestEffort(entry.localPath);
       }
     });
   }
