@@ -47,4 +47,4 @@ A conversion can fail if the device lacks a compatible decoder or H.264/AAC enco
 
 ## Integration boundary
 
-This feature prepares a converted file for a client; it does not currently rewrite the original file or automatically negotiate an alternate resource in DLNA. DLNA continues to advertise original media. Live transcoding and automatic client-profile selection are not included.
+This feature prepares a converted file for a client; it does not rewrite the original file or transcode live. When transcoding is enabled, DLNA automatically advertises and streams a completed, unexpired cache for matching video sources. DLNA browsing does not enqueue conversions. Cache matching uses source volume, relative path, modification time and size; if the source changes, the old cache is not selected. Without a matching cache, DLNA continues to serve the original media. Automatic client-profile negotiation is not included.
