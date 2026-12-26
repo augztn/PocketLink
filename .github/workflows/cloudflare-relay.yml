@@ -3,11 +3,16 @@ name: Cloudflare Relay CI
 on:
   push:
     branches:
-      - feature/cloudflare-implementation
       - testing-ground
     paths:
       - "cloudflare/worker/**"
       - "server/**"
+      - "clients/flutter/packages/pocketlink_saf/android/src/main/kotlin/io/github/augztn/pocketlink/ssdbridge/CloudflareEdgeTunnel.kt"
+      - "clients/flutter/packages/pocketlink_saf/android/src/main/kotlin/io/github/augztn/pocketlink/ssdbridge/CloudflareQuickTunnel.kt"
+      - "clients/flutter/packages/pocketlink_saf/android/src/main/kotlin/io/github/augztn/pocketlink/ssdbridge/NativeApiServer.kt"
+      - "clients/flutter/packages/pocketlink_saf/android/src/main/kotlin/io/github/augztn/pocketlink/ssdbridge/NativeWebDavRoutes.kt"
+      - "clients/flutter/packages/pocketlink_saf/android/src/main/kotlin/io/github/augztn/pocketlink/ssdbridge/NativeWebDavVolumeRoutes.kt"
+      - "clients/flutter/packages/pocketlink_saf/android/src/androidTest/kotlin/io/github/augztn/pocketlink/ssdbridge/NativeApiServerIntegrationTest.kt"
       - ".github/workflows/cloudflare-relay.yml"
   pull_request:
     paths:
@@ -38,7 +43,7 @@ jobs:
       - name: Install Wrangler and run relay tests
         working-directory: cloudflare/worker
         run: |
-          npm install --no-audit --no-fund
+          npm ci --no-audit --no-fund
           npm test
       - name: Validate Worker bundle and Durable Object configuration
         working-directory: cloudflare/worker
