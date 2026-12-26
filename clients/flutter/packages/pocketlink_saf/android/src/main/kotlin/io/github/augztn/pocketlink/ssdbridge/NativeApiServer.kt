@@ -318,6 +318,89 @@ internal class NativeApiServer(
                 }
             ),
             McpGateway.Tool(
+                name = "get_webdav_status",
+                description = "Read WebDAV service and permission state without exposing storage paths.",
+                handler = { _ ->
+                    JSONObject()
+                        .put("enabled", prefs.getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false))
+                        .put("read_enabled", prefs.getBoolean(NativeWebDavRoutes.READ_ENABLED_PREFERENCE, true))
+                        .put("write_enabled", prefs.getBoolean(NativeWebDavRoutes.WRITE_ENABLED_PREFERENCE, false))
+                        .put("port", NativeApiServer.WEBDAV_PORT)
+                        .put("path", NativeWebDavRoutes.DAV_ROOT)
+                }
+            ),
+            McpGateway.Tool(
+                name = "get_media_transcode_jobs",
+                description = "Read media transcoding job state and progress without exposing file paths.",
+                handler = { _ ->
+                    val items = JSONArray()
+                    if (mediaTranscodeManagerDelegate.isInitialized()) {
+                        mediaTranscodeManager.list().forEach { job ->
+                            items.put(JSONObject()
+                                .put("id", job.id)
+                                .put("state", job.state)
+                                .put("progress", job.progress)
+                                .put("created_at_ms", job.createdAtEpochMs)
+                                .put("updated_at_ms", job.updatedAtEpochMs))
+                        }
+                    }
+                    JSONObject().put("items", items)
+                }
+            ),
+            McpGateway.Tool(
+                name = "request_media_transcode",
+                description = "Queue an H.264/AAC media conversion. Requires explicit owner approval and the Host transcoding setting to be enabled.",
+                inputSchema = JSONObject()
+                    .put("type", "object")
+                    .put("properties", JSONObject()
+                        .put("path", JSONObject().put("type", "string").put("minLength", 1).put("maxLength", 1024))
+                        .put("volume", JSONObject().put("type", "string").put("minLength", 1).put("maxLength", 128)))
+                    .put("required", JSONArray().put("path"))
+                    .put("additionalProperties", false),
+                readOnly = false,
+                handler = { arguments ->
+                    check(prefs.getBoolean(TRANSCODING_ENABLED_KEY, false)) {
+                        "Optional transcoding is disabled in Host settings"
+                    }
+                    val path = arguments.getString("path")
+                    val volume = arguments.optString("volume").takeIf { arguments.has("volume") }
+                    val sourceUri: Uri
+                    val sourceSize: Long
+                    val modifiedAt: Long
+                    val sourceVolume = volume ?: "internal"
+                    if (volume == null) {
+                        val file = internalFile(path) ?: throw IllegalArgumentException("Source file not found")
+                        require(file.isFile && file.canRead()) { "Only readable files can be transcoded" }
+                        sourceUri = Uri.fromFile(file)
+                        sourceSize = file.length()
+                        modifiedAt = file.lastModified()
+                    } else {
+                        val root = externalStorage.root(volume) ?: throw IllegalArgumentException("Storage volume is unavailable")
+                        val document = externalStorage.resolveDocument(root, path)
+                            ?: throw IllegalArgumentException("Source file not found")
+                        require(document.isFile && document.canRead()) { "Only readable files can be transcoded" }
+                        sourceUri = document.uri
+                        sourceSize = document.length()
+                        modifiedAt = document.lastModified()
+                    }
+                    val sourceVersion = if (modifiedAt > 0L) modifiedAt.toString()
+                        else "uncached-${UUID.randomUUID()}"
+                    val job = mediaTranscodeManager.enqueue(
+                        sourceUri = sourceUri,
+                        sourceIdentity = "$sourceVolume:$path:$sourceVersion:$sourceSize",
+                        inputSizeBytes = sourceSize
+                    )
+                    JSONObject()
+                        .put("accepted", true)
+                        .put("id", job.id)
+                        .put("state", job.state)
+                        .put("progress", job.progress)
+                        .put("created_at_ms", job.createdAtEpochMs)
+                        .put("updated_at_ms", job.updatedAtEpochMs)
+                },
+                risk = McpGateway.Risk.SENSITIVE
+            ),
+            McpGateway.Tool(
                 name = "request_media_index_scan",
                 description = "Request a full media index scan. Requires explicit approval in the PocketLink Host UI.",
                 readOnly = false,
