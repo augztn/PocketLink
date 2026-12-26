@@ -56,6 +56,25 @@ class StaticSiteBackupArchiveTest {
     }
 
     @Test
+    fun rejectsPathsThatTheRestoreInstallerCannotRepresent() {
+        val root = kotlin.io.path.createTempDirectory("pocketlink-backup-").toFile()
+        try {
+            val release = File(root, "release")
+            assertTrue(release.mkdirs())
+            File(release, "index.html").writeText("index")
+            File(release, "bad\\\\name.txt").writeText("not portable")
+            val destination = File(root, "backup.zip")
+
+            assertThrows(IllegalArgumentException::class.java) {
+                StaticSiteBackupArchive.create(release, destination)
+            }
+            assertFalse(destination.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsSymbolicLinksAndRemovesPartialArchive() {
         val root = kotlin.io.path.createTempDirectory("pocketlink-backup-").toFile()
         try {
