@@ -13,6 +13,7 @@ class _ControlledHttpAdapter implements HttpClientAdapter {
   final requestStarted = Completer<void>();
   final releaseSlowRequest = Completer<void>();
   int requestCount = 0;
+  Uint8List responseBytes = Uint8List.fromList([1, 2, 3, 4]);
 
   @override
   Future<ResponseBody> fetch(
@@ -26,7 +27,7 @@ class _ControlledHttpAdapter implements HttpClientAdapter {
       await releaseSlowRequest.future;
     }
     return ResponseBody.fromBytes(
-      Uint8List.fromList([1, 2, 3, 4]),
+      responseBytes,
       HttpStatus.ok,
     );
   }
@@ -70,6 +71,29 @@ void main() {
     if (await supportDirectory.exists()) {
       await supportDirectory.delete(recursive: true);
     }
+  });
+
+  test('cancels a response that exceeds the cache limit', () async {
+    adapter.responseBytes = Uint8List(1024 * 1024 + 128 * 1024);
+    await expectLater(
+      cache.cache(
+        api: api,
+        path: 'oversized.bin',
+        name: 'oversized.bin',
+        size: 4,
+        modified: 'now',
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(await cache.list(), isEmpty);
+    final cacheDirectory = Directory(
+      '${supportDirectory.path}/pocketlink/offline-cache',
+    );
+    final remaining = await cacheDirectory
+        .list()
+        .where((entity) => entity.path.endsWith('.part'))
+        .toList();
+    expect(remaining, isEmpty);
   });
 
   test('deduplicates downloads, protects removals, and refreshes LRU', () async {
