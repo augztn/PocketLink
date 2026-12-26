@@ -123,7 +123,7 @@ The production registry exposes read-only tools for:
 - Redacted media-index status and progress.
 - Local AI runtime availability and loaded-model status.
 
-It also exposes the sensitive `request_media_index_scan` tool. A paired client must have the `sensitive` scope. The first call creates a short-lived approval request and returns its request ID; it does not start a scan. The Host owner reviews the client, tool and exact arguments in Host → Modules → MCP Integration and explicitly approves or rejects the request. After approval, the client must retry the same tool call with the returned `approvalRequestId`. Approval is single-use, bound to that client, tool and exact arguments, and expires with the request. Requests are held in memory and disappear when the Host process exits.
+It also exposes the sensitive `request_media_index_scan` tool. A paired client must have the `sensitive` scope. The first call creates a short-lived approval request and returns its request ID; it does not start a scan. The Host owner reviews the client, tool and exact arguments in Host → Modules → MCP Integration and explicitly approves or rejects the request. After approval, the MCP client retries the identical tool call; no vendor-specific or custom MCP parameter is required. The gateway consumes the approved one-use grant only for the original client, tool and exact arguments. Approval expires with the request. Requests are held in memory and disappear when the Host process exits.
 
 The registry does not expose shell execution, arbitrary filesystem access, file mutation, model downloads, model switching, playback control, or service restart tools. Do not assume a tool exists because a client advertises it.
 
