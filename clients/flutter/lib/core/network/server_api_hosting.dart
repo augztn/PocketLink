@@ -137,6 +137,44 @@ extension ServerApiHosting on ServerApi {
         .toList(growable: false);
   }
 
+  Future<void> downloadHostedApplicationBackup({
+    required String appId,
+    required String savePath,
+  }) async {
+    await _dio.download(
+      '/api/hosting/apps/$appId/backup',
+      savePath,
+      options: Options(
+        receiveTimeout: const Duration(minutes: 3),
+        extra: {'pocketlink.priority': 'background'},
+      ),
+    );
+  }
+
+  Future<HostedDeployment> restoreHostedApplicationBackup({
+    required String appId,
+    required String archivePath,
+  }) async {
+    final filename = archivePath.split(RegExp(r'[/\\\\]')).last;
+    final form = FormData.fromMap({
+      'file': await MultipartFile.fromFile(archivePath, filename: filename),
+    });
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/hosting/apps/$appId/backup',
+      data: form,
+      options: Options(
+        contentType: Headers.multipartFormDataContentType,
+        sendTimeout: const Duration(minutes: 3),
+        receiveTimeout: const Duration(minutes: 3),
+      ),
+    );
+    final deployment = response.data?['deployment'];
+    if (deployment is! Map) {
+      throw const FormatException('Invalid hosting backup restore response.');
+    }
+    return HostedDeployment.fromJson(Map<String, dynamic>.from(deployment));
+  }
+
   Future<HostedDeployment> rollbackHostedApplication({
     required String appId,
     required String releaseId,
