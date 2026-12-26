@@ -345,6 +345,21 @@ internal class StaticSiteDeploymentManager(
         }
     }
 
+    fun createBackup(appId: String, destinationDirectory: File): StaticSiteBackupArchive.Result {
+        val app = appRegistry.get(appId) ?: throw IllegalArgumentException("Application not found")
+        require(app.runtime == HostingRuntime.STATIC) {
+            "Only static applications can be backed up on Android"
+        }
+        val active = activeDirectory(appId)
+            ?: throw IllegalStateException("The application has no available active static release")
+        val destinationRoot = destinationDirectory.canonicalFile
+        check(destinationRoot.mkdirs() || destinationRoot.isDirectory) {
+            "Could not create backup output directory"
+        }
+        val destination = File(destinationRoot, "pocketlink-${app.slug}-${UUID.randomUUID()}.zip")
+        return StaticSiteBackupArchive.create(active, destination)
+    }
+
     fun activeDirectory(appId: String): File? {
         val app = appRegistry.get(appId) ?: return null
         if (app.runtime != HostingRuntime.STATIC) return null
