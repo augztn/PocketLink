@@ -748,6 +748,183 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     }
   }
 
+  String _scheduleIntervalLabel(int seconds) {
+    if (seconds % 86400 == 0) return 'every ${seconds ~/ 86400} day(s)';
+    if (seconds % 3600 == 0) return 'every ${seconds ~/ 3600} hour(s)';
+    if (seconds % 60 == 0) return 'every ${seconds ~/ 60} minute(s)';
+    return 'every $seconds seconds';
+  }
+
+  Future<void> _manageSchedules(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    final appId = app['id'] as String;
+    try {
+      var schedules = await _api.schedules(config, appId);
+      if (!mounted) return;
+      var action = 'restart';
+      var intervalSeconds = 3600;
+      var busy = false;
+      String? error;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text('Automation · ${app['name'] ?? 'Application'}'),
+            content: SizedBox(
+              width: 560,
+              height: 440,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Schedules repeat at the selected interval. Start is idempotent, stop leaves an app stopped, and restart recreates its workload. Minimum interval: 5 minutes.',
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<String>(
+                          value: action,
+                          decoration: const InputDecoration(labelText: 'Action'),
+                          items: const [
+                            DropdownMenuItem(value: 'start', child: Text('Start')),
+                            DropdownMenuItem(value: 'stop', child: Text('Stop')),
+                            DropdownMenuItem(value: 'restart', child: Text('Restart')),
+                          ],
+                          onChanged: busy ? null : (value) {
+                            if (value != null) setDialogState(() => action = value);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: DropdownButtonFormField<int>(
+                          value: intervalSeconds,
+                          decoration: const InputDecoration(labelText: 'Interval'),
+                          items: const [
+                            DropdownMenuItem(value: 300, child: Text('5 minutes')),
+                            DropdownMenuItem(value: 900, child: Text('15 minutes')),
+                            DropdownMenuItem(value: 1800, child: Text('30 minutes')),
+                            DropdownMenuItem(value: 3600, child: Text('1 hour')),
+                            DropdownMenuItem(value: 21600, child: Text('6 hours')),
+                            DropdownMenuItem(value: 86400, child: Text('1 day')),
+                            DropdownMenuItem(value: 604800, child: Text('7 days')),
+                          ],
+                          onChanged: busy ? null : (value) {
+                            if (value != null) setDialogState(() => intervalSeconds = value);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: busy ? null : () async {
+                        setDialogState(() { busy = true; error = null; });
+                        try {
+                          await _api.createSchedule(
+                            config,
+                            appId: appId,
+                            action: action,
+                            intervalSeconds: intervalSeconds,
+                          );
+                          schedules = await _api.schedules(config, appId);
+                        } catch (failure) {
+                          error = _errorText(failure);
+                        } finally {
+                          if (dialogContext.mounted) setDialogState(() => busy = false);
+                        }
+                      },
+                      icon: const Icon(Icons.add_alarm_rounded),
+                      label: const Text('Add schedule'),
+                    ),
+                  ),
+                  if (busy) const LinearProgressIndicator(),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    ),
+                  const Divider(height: 20),
+                  Expanded(
+                    child: schedules.isEmpty
+                        ? const Center(child: Text('No schedules configured.'))
+                        : ListView.separated(
+                            itemCount: schedules.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              final schedule = schedules[index];
+                              final nextRun = (schedule['next_run'] as num?)?.toInt();
+                              final nextRunLabel = nextRun == null
+                                  ? 'Next run unavailable'
+                                  : 'Next: ${DateTime.fromMillisecondsSinceEpoch(nextRun * 1000).toLocal()}';
+                              return ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: Text('${(schedule['action'] as String? ?? 'action').toUpperCase()} · ${_scheduleIntervalLabel((schedule['interval_seconds'] as num?)?.toInt() ?? 0)}'),
+                                subtitle: Text('$nextRunLabel\nLast: ${schedule['last_status'] ?? 'pending'}${schedule['last_error'] == null ? '' : ' · ${schedule['last_error']}'}'),
+                                isThreeLine: schedule['last_error'] != null,
+                                leading: Switch(
+                                  value: schedule['enabled'] == true,
+                                  onChanged: busy ? null : (enabled) async {
+                                    setDialogState(() { busy = true; error = null; });
+                                    try {
+                                      await _api.setScheduleEnabled(
+                                        config,
+                                        appId: appId,
+                                        scheduleId: schedule['id'] as String,
+                                        enabled: enabled,
+                                      );
+                                      schedules = await _api.schedules(config, appId);
+                                    } catch (failure) {
+                                      error = _errorText(failure);
+                                    } finally {
+                                      if (dialogContext.mounted) setDialogState(() => busy = false);
+                                    }
+                                  },
+                                ),
+                                trailing: IconButton(
+                                  tooltip: 'Delete schedule',
+                                  onPressed: busy ? null : () async {
+                                    setDialogState(() { busy = true; error = null; });
+                                    try {
+                                      await _api.deleteSchedule(
+                                        config,
+                                        appId: appId,
+                                        scheduleId: schedule['id'] as String,
+                                      );
+                                      schedules = await _api.schedules(config, appId);
+                                    } catch (failure) {
+                                      error = _errorText(failure);
+                                    } finally {
+                                      if (dialogContext.mounted) setDialogState(() => busy = false);
+                                    }
+                                  },
+                                  icon: const Icon(Icons.delete_outline_rounded),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } catch (failure) {
+      if (mounted) setState(() => _error = _errorText(failure));
+    }
+  }
+
   Future<void> _metricsHistory(Map<String, dynamic> app) async {
     final config = _config;
     if (config == null) return;
@@ -1422,6 +1599,12 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                             onPressed: _busy ? null : () => _manageSecrets(app),
                             icon: const Icon(Icons.key_rounded),
                           ),
+                          if (app['runtime'] != 'static')
+                            IconButton(
+                              tooltip: 'Manage automation schedules',
+                              onPressed: _busy ? null : () => _manageSchedules(app),
+                              icon: const Icon(Icons.schedule_rounded),
+                            ),
                           if (app['runtime'] != 'static')
                             IconButton(
                               tooltip: 'Metrics history',
