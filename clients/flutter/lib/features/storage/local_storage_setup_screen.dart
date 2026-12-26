@@ -1159,11 +1159,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
       ]);
       if (!mounted) return;
       setState(() {
-        _mcpClients = (values[0] as List<dynamic>? ?? const [])
+        _mcpClients = (values[0] ?? const [])
             .whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
             .toList(growable: false);
-        _mcpApprovals = (values[1] as List<dynamic>? ?? const [])
+        _mcpApprovals = (values[1] ?? const [])
             .whereType<Map>()
             .map((item) => Map<String, dynamic>.from(item))
             .toList(growable: false);
