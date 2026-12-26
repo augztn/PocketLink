@@ -5,6 +5,8 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.FilterOutputStream
+import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.util.zip.ZipEntry
@@ -36,7 +38,7 @@ internal object StaticSiteBackupArchive {
         var count = 0
         var bytes = 0L
         try {
-            ZipOutputStream(BufferedOutputStream(FileOutputStream(destination))).use { zip ->
+            ZipOutputStream(BufferedOutputStream(BoundedOutputStream(FileOutputStream(destination), MAX_ARCHIVE_BYTES))).use { zip ->
                 Files.walk(root.toPath()).use { paths ->
                     val iterator = paths.iterator()
                     while (iterator.hasNext()) {
@@ -89,6 +91,28 @@ internal object StaticSiteBackupArchive {
         } catch (error: Exception) {
             destination.delete()
             throw error
+        }
+    }
+
+    private class BoundedOutputStream(output: OutputStream, private val limit: Long) : FilterOutputStream(output) {
+        private var written = 0L
+
+        override fun write(value: Int) {
+            ensureCapacity(1)
+            out.write(value)
+            written++
+        }
+
+        override fun write(buffer: ByteArray, offset: Int, length: Int) {
+            ensureCapacity(length)
+            out.write(buffer, offset, length)
+            written += length
+        }
+
+        private fun ensureCapacity(length: Int) {
+            require(length >= 0 && written + length <= limit) {
+                "Generated backup exceeds the 32 MiB archive limit"
+            }
         }
     }
 
