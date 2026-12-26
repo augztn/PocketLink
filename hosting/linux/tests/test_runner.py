@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -375,7 +376,7 @@ def test_start_applies_per_application_resource_limits(tmp_path, monkeypatch):
     assert args[args.index("--memory") + 1] == "256m"
     assert args[args.index("--cpus") + 1] == "0.5"
     assert args[args.index("--pids-limit") + 1] == "32"
-    assert args[args.index("--user")] == f"{__import__('os').getuid()}:{__import__('os').getgid()}"
+    assert args[args.index("--user") + 1] == f"{os.getuid()}:{os.getgid()}"
     volumes = [args[index + 1] for index, value in enumerate(args[:-1]) if value == "--volume"]
     assert any(value.endswith(":/workspace:ro") for value in volumes)
     assert any(value.endswith(":/data:rw") for value in volumes)
