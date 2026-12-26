@@ -566,6 +566,59 @@ extension LinuxHostingAgentResources on LinuxHostingAgentApi {
 
 
 extension LinuxHostingAgentMetrics on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> metrics(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}
+    LinuxHostingAgentConfig config,
+    String appId, {
+    int limit = 60,
+    int? since,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        limit < 1 || limit > 1000 || (since != null && since < 0)) {
+      throw const FormatException('Invalid workload metrics history request.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/' + appId + '/metrics/history',
+      queryParameters: {
+        'limit': limit,
+        if (since != null) 'since': since,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload metrics history.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+}
+).hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/' + appId + '/metrics',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not sample workload metrics.',
+      );
+    }
+    return response.data!;
+  }
+
   Future<List<Map<String, dynamic>>> metricsHistory(
     LinuxHostingAgentConfig config,
     String appId, {

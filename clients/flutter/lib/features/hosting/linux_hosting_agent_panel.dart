@@ -708,9 +708,11 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     final config = _config;
     if (config == null) return;
     try {
+      final appId = app['id'] as String;
+      await _api.metrics(config, appId);
       final samples = await _api.metricsHistory(
         config,
-        app['id'] as String,
+        appId,
         limit: 60,
       );
       if (!mounted) return;
