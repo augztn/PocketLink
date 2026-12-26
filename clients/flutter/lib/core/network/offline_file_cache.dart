@@ -187,12 +187,8 @@ class OfflineFileCache {
   }
 
   Future<OfflineFile> cache({
-    required ServerApi api,
-    required String path,
-    required String name,
-    required int size,
-    required String modified,
-    String? volume,
+    required ServerApi api, required String path, required String name,
+    required int size, required String modified, String? volume,
   }) async {
     if (size < 0 || size > maxBytes) {
       throw StateError('This file is larger than the offline cache limit.');
@@ -200,30 +196,53 @@ class OfflineFileCache {
     await _ensureLoaded();
     final server = serverId(api);
     final key = _key(server, volume, path);
-    final existing = _entries[key];
-    if (existing != null && await File(existing.localPath).exists()) {
+    final keyGeneration = _keyGenerations[key] ?? 0;
+    final serverGeneration = _serverGenerations[server] ?? 0;
+    final globalGeneration = _globalGeneration;
+    final existing = await _mutate(() async {
+      final entry = _entries[key];
+      if (entry == null) return null;
+      if (!await File(entry.localPath).exists()) {
+        _entries.remove(key);
+        await _persist();
+        return null;
+      }
       final touched = OfflineFile(
-        key: existing.key,
-        server: existing.server,
-        path: existing.path,
-        volume: existing.volume,
-        name: existing.name,
-        size: existing.size,
-        modified: existing.modified,
-        localPath: existing.localPath,
+        key: entry.key, server: entry.server, path: entry.path,
+        volume: entry.volume, name: entry.name, size: entry.size,
+        modified: entry.modified, localPath: entry.localPath,
         accessedAt: DateTime.now(),
       );
       _entries[key] = touched;
       await _persist();
       return touched;
+    });
+    if (existing != null) return existing;
+    final pending = _inFlight[key];
+    if (pending != null) return pending;
+    final operation = _downloadAndCommit(
+      api: api, server: server, key: key, path: path, name: name,
+      modified: modified, volume: volume, keyGeneration: keyGeneration,
+      serverGeneration: serverGeneration, globalGeneration: globalGeneration,
+    );
+    _inFlight[key] = operation;
+    try {
+      return await operation;
+    } finally {
+      if (identical(_inFlight[key], operation)) _inFlight.remove(key);
     }
+  }
 
+  Future<OfflineFile> _downloadAndCommit({
+    required ServerApi api, required String server, required String key,
+    required String path, required String name, required String modified,
+    required String? volume, required int keyGeneration,
+    required int serverGeneration, required int globalGeneration,
+  }) async {
     final root = await _root();
     final extension = name.contains('.')
-        ? name.substring(name.lastIndexOf('.') + 1).toLowerCase()
-        : '';
-    final validExtension = extension.isNotEmpty &&
-        extension.length <= 12 &&
+        ? name.substring(name.lastIndexOf('.') + 1).toLowerCase() : '';
+    final validExtension = extension.isNotEmpty && extension.length <= 12 &&
         extension.runes.every((value) =>
             (value >= 48 && value <= 57) || (value >= 97 && value <= 122));
     final safeExtension = validExtension ? extension : 'bin';
@@ -235,40 +254,56 @@ class OfflineFileCache {
       if (actualSize > maxBytes) {
         throw StateError('Downloaded file exceeds the offline cache limit.');
       }
-      var used = _entries.values.fold<int>(0, (sum, item) => sum + item.size);
-      final victims = _entries.values.toList()
-        ..sort((a, b) => a.accessedAt.compareTo(b.accessedAt));
-      for (final victim in victims) {
-        if (used + actualSize <= maxBytes) break;
-        await File(victim.localPath).delete().catchError((_) => File(victim.localPath));
-        _entries.remove(victim.key);
-        used -= victim.size;
-      }
-      if (used + actualSize > maxBytes) {
-        throw StateError('Not enough space in the offline cache.');
-      }
-      if (await target.exists()) await target.delete();
-      await temp.rename(target.path);
-      final entry = OfflineFile(
-        key: key,
-        server: server,
-        path: path,
-        volume: volume,
-        name: name,
-        size: actualSize,
-        modified: modified,
-        localPath: target.path,
-        accessedAt: DateTime.now(),
-      );
-      _entries[key] = entry;
-      await _persist();
-      return entry;
-    } catch (_) {
-      if (await temp.exists()) await temp.delete();
-      rethrow;
+      return await _mutate(() async {
+        if ((_keyGenerations[key] ?? 0) != keyGeneration ||
+            (_serverGenerations[server] ?? 0) != serverGeneration ||
+            _globalGeneration != globalGeneration) {
+          throw StateError('The offline cache request was invalidated.');
+        }
+        final previous = _entries[key];
+        var used = _entries.values.fold<int>(0, (sum, item) => sum + item.size) -
+            (previous?.size ?? 0);
+        final victims = _entries.values.where((item) => item.key != key).toList()
+          ..sort((a, b) => a.accessedAt.compareTo(b.accessedAt));
+        final evicted = <OfflineFile>[];
+        for (final victim in victims) {
+          if (used + actualSize <= maxBytes) break;
+          evicted.add(victim);
+          used -= victim.size;
+        }
+        if (used + actualSize > maxBytes) {
+          throw StateError('Not enough space in the offline cache.');
+        }
+        final hadTarget = await target.exists();
+        final backup = hadTarget
+            ? File('${target.path}.previous.${DateTime.now().microsecondsSinceEpoch}')
+            : null;
+        if (backup != null) await target.rename(backup.path);
+        try {
+          await temp.rename(target.path);
+          for (final victim in evicted) { _entries.remove(victim.key); }
+          final entry = OfflineFile(
+            key: key, server: server, path: path, volume: volume, name: name,
+            size: actualSize, modified: modified, localPath: target.path,
+            accessedAt: DateTime.now(),
+          );
+          _entries[key] = entry;
+          await _persist();
+          for (final victim in evicted) { await _deleteIfPresent(victim.localPath); }
+          if (backup != null) await _deleteIfPresent(backup.path);
+          return entry;
+        } catch (_) {
+          await _deleteIfPresent(target.path);
+          if (backup != null && await backup.exists()) await backup.rename(target.path);
+          if (previous == null) { _entries.remove(key); } else { _entries[key] = previous; }
+          for (final victim in evicted) { _entries[victim.key] = victim; }
+          rethrow;
+        }
+      });
+    } finally {
+      await _deleteIfPresent(temp.path);
     }
   }
-
   Future<void> remove(String server, String? volume, String path) async {
     await _ensureLoaded();
     final key = _key(server, volume, path);
