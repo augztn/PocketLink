@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -74,6 +75,7 @@ class OfflineFileCache {
   static final Map<String, OfflineFile> _entries = {};
   static Future<void>? _loading;
   static Directory? _directory;
+  static Future<void> _persistTail = Future<void>.value();
 
   Future<Directory> _root() async {
     final cached = _directory;
@@ -116,18 +118,19 @@ class OfflineFileCache {
     await _loading;
   }
 
-  Future<void> _persist() async {
-    final root = await _root();
-    final target = File('${root.path}/index.json');
-    final temp = File('${root.path}/index.json.tmp');
-    // Write and flush the complete snapshot before replacing the live index.
-    // On Android/Linux, same-directory rename is atomic: a process death cannot
-    // leave the cache without its previous index between delete and rename.
-    await temp.writeAsString(
-      jsonEncode(_entries.values.map((e) => e.toJson()).toList()),
-      flush: true,
-    );
-    await temp.rename(target.path);
+  Future<void> _persist() {
+    final write = _persistTail.then((_) async {
+      final root = await _root();
+      final target = File('${root.path}/index.json');
+      final temp = File('${root.path}/index.json.tmp');
+      await temp.writeAsString(
+        jsonEncode(_entries.values.map((e) => e.toJson()).toList()),
+        flush: true,
+      );
+      await temp.rename(target.path);
+    });
+    _persistTail = write.catchError((Object _) {});
+    return write;
   }
 
   Future<List<OfflineFile>> list({String? server}) async {
@@ -206,7 +209,7 @@ class OfflineFileCache {
             (value >= 48 && value <= 57) || (value >= 97 && value <= 122));
     final safeExtension = validExtension ? extension : 'bin';
     final target = File('${root.path}/$key.$safeExtension');
-    final temp = File('${root.path}/$key.part');
+    final temp = File('${root.path}/$key.${DateTime.now().microsecondsSinceEpoch}.${identityHashCode(Object())}.part');
     try {
       await api.downloadToFile(path, temp.path, volume: volume);
       final actualSize = await temp.length();
