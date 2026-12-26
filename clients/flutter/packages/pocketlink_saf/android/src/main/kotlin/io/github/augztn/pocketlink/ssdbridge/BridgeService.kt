@@ -502,6 +502,15 @@ class BridgeService : Service() {
             return mcpServerStatus(context)
         }
 
+        fun mcpPendingApprovals(): List<Map<String, Any?>> =
+            activeApiServer?.mcpPendingApprovals() ?: emptyList()
+
+        fun approveMcpApproval(requestId: String): Boolean =
+            activeApiServer?.approveMcpApproval(requestId) ?: false
+
+        fun rejectMcpApproval(requestId: String): Boolean =
+            activeApiServer?.rejectMcpApproval(requestId) ?: false
+
         fun mcpRequest(request: String): String? {
             val server = activeApiServer ?: return null
             val payload = try {
