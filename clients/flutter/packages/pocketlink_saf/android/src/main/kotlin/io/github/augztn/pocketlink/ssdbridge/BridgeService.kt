@@ -400,17 +400,17 @@ class BridgeService : Service() {
         fun webDavServerStatus(context: Context): Map<String, Any?> {
             val server = activeApiServer
             if (server != null) return server.webDavServerStatus()
-            val enabled = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
-                .getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false)
+            val preferences = context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
+            val enabled = preferences.getBoolean(NativeWebDavRoutes.ENABLED_PREFERENCE, false)
+            val writeEnabled = preferences.getBoolean(NativeWebDavRoutes.WRITE_ENABLED_PREFERENCE, false)
             return mapOf(
                 "enabled" to enabled,
                 "running" to false,
                 "port" to NativeApiServer.WEBDAV_PORT,
                 "path" to NativeWebDavRoutes.DAV_ROOT,
-                "mode" to "read_only",
-                "read_enabled" to context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE)
-                    .getBoolean(NativeWebDavRoutes.READ_ENABLED_PREFERENCE, true),
-                "write_enabled" to false,
+                "mode" to if (writeEnabled) "read_write" else "read_only",
+                "read_enabled" to preferences.getBoolean(NativeWebDavRoutes.READ_ENABLED_PREFERENCE, true),
+                "write_enabled" to writeEnabled,
                 "access" to "localhost_or_tailscale"
             )
         }
