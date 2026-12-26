@@ -200,6 +200,32 @@ def test_resource_limits_reject_values_above_host_ceilings(client, monkeypatch):
     assert response.status_code == 400
 
 
+def test_resource_limits_reset_restores_host_defaults(client, monkeypatch):
+    app_id = _create_active_workload()
+    monkeypatch.setattr(hosting.runner, "resource_limit_defaults", lambda: {
+        "memory_mib": 768, "cpu_cores": 1.5, "pids": 160,
+    })
+    with hosting.database() as connection:
+        connection.execute(
+            "INSERT INTO workload_resource_limits(app_id,memory_mib,cpu_cores,pids,updated) "
+            "VALUES(?,?,?,?,?)", (app_id, 256, 0.5, 64, 1),
+        )
+
+    response = client.delete(f"/api/apps/{app_id}/resource-limits", headers=AUTH)
+
+    assert response.status_code == 200
+    assert response.json()["configured"] is False
+    assert response.json()["limits"] == {
+        "memory_mib": 768, "cpu_cores": 1.5, "pids": 160,
+    }
+    with hosting.database() as connection:
+        row = connection.execute(
+            "SELECT 1 FROM workload_resource_limits WHERE app_id=?", (app_id,)
+        ).fetchone()
+    assert row is None
+    assert client.delete(f"/api/apps/{app_id}/resource-limits").status_code == 401
+
+
 def test_resource_limits_reject_static_applications(client):
     app_id = "c" * 32
     with hosting.database() as connection:

@@ -467,6 +467,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       final initial = await _api.resourceLimits(config, appId);
       final limits = Map<String, dynamic>.from(initial['limits'] as Map);
       final ceilings = Map<String, dynamic>.from(initial['host_ceilings'] as Map);
+      final configured = initial['configured'] == true;
       memory.text = '${limits['memory_mib']}';
       cpu.text = '${limits['cpu_cores']}';
       pids.text = '${limits['pids']}';
@@ -513,6 +514,19 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
             ),
           ),
           actions: [
+            if (configured)
+              TextButton(
+                onPressed: () async {
+                  try {
+                    await _api.resetResourceLimits(config, appId);
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                    if (mounted) _notify('Host resource defaults restored. Restart the workload to apply them.');
+                  } catch (error) {
+                    if (mounted) _notify(_errorText(error));
+                  }
+                },
+                child: const Text('Use host defaults'),
+              ),
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),

@@ -607,6 +607,21 @@ def put_workload_resource_limits(aid:str,body:ResourceLimitsBody):
  return {"app_id":aid,"limits":limits,"configured":True,"applies":"next_start_or_restart"}
 
 
+@app.delete("/api/apps/{aid}/resource-limits",dependencies=[Depends(auth)])
+def delete_workload_resource_limits(aid:str):
+ with database() as c:
+  application=c.execute("SELECT runtime FROM apps WHERE id=?",(aid,)).fetchone()
+ if not application: raise HTTPException(404,"Application not found")
+ if application["runtime"]=="static": raise HTTPException(400,"Static applications do not have process resource limits.")
+ try:
+  defaults=runner.resource_limit_defaults()
+ except RunnerError as error:
+  raise HTTPException(503,str(error)) from error
+ with database() as c:
+  c.execute("DELETE FROM workload_resource_limits WHERE app_id=?",(aid,))
+ return {"app_id":aid,"limits":defaults,"configured":False,"applies":"next_start_or_restart"}
+
+
 @app.post("/api/apps/{aid}/deploy/source",dependencies=[Depends(auth)])
 def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()

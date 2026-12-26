@@ -88,12 +88,13 @@ curl http://127.0.0.1:8090/api/apps/APP_ID/resource-limits \
   -H "Authorization: Bearer $POCKETLINK_HOSTING_TOKEN"
 ```
 
-Values are memory in MiB, CPU cores (fractional values supported), and maximum process count. Minimums are 64 MiB, 0.1 CPU and 16 PIDs. Values cannot exceed host-wide `POCKETLINK_WORKLOAD_MEMORY`, `POCKETLINK_WORKLOAD_CPUS` and `POCKETLINK_WORKLOAD_PIDS` ceilings. Existing applications without an override retain host defaults. Limits persist in SQLite and are enforced by Podman on the next start, redeploy or restart; saving a limit does not interrupt an already-running workload. Restart recreates the container so saved limits take effect. Static applications do not have process limits.
+Values are memory in MiB, CPU cores (fractional values supported), and maximum process count. Minimums are 64 MiB, 0.1 CPU and 16 PIDs. Values cannot exceed host-wide `POCKETLINK_WORKLOAD_MEMORY`, `POCKETLINK_WORKLOAD_CPUS` and `POCKETLINK_WORKLOAD_PIDS` ceilings. Existing applications without an override retain host defaults. Limits persist in SQLite and are enforced by Podman on the next start, redeploy or restart; saving a limit does not interrupt an already-running workload. Restart recreates the container so saved limits take effect. Use authenticated `DELETE /api/apps/{id}/resource-limits` to remove an override and restore current host defaults. Static applications do not have process limits.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/apps/{id}/resource-limits` | Read effective limits, configured state and host ceilings. |
 | PUT | `/api/apps/{id}/resource-limits` | Persist bounded per-application limits. JSON: `memory_mib`, `cpu_cores`, `pids`. |
+| DELETE | `/api/apps/{id}/resource-limits` | Remove the override and restore host defaults. |
 
 ## Restricted SFTP
 
