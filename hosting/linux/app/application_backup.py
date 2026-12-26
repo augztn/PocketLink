@@ -164,6 +164,10 @@ def restore_backup(root:Path,connection:sqlite3.Connection,upload:BinaryIO,key:s
                 target=root/category/aid; target.parent.mkdir(parents=True,exist_ok=True)
                 if target.exists(): raise BackupError("Application storage already exists; restore will not overwrite files.")
                 os.replace(staged,target); moved.append(target)
+            for schedule in rows["app_schedules"]:
+                schedule["enabled"]=0
+                schedule["last_status"]="disabled"
+                schedule["last_error"]=None
             for deployment in rows["workload_deployments"]:
                 path=PurePosixPath(deployment.get("source_path",""))
                 if path.is_absolute() or path.parts[:2] != ("workloads",aid) or ".." in path.parts:
