@@ -97,6 +97,60 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
     }
   }
 
+  Future<void> _backup(HostedApplication app) async {
+    final savePath = await FilePicker.saveFile(
+      dialogTitle: 'Save static site backup',
+      fileName: 'pocketlink-${app.slug}-backup.zip',
+      type: FileType.custom,
+      allowedExtensions: const ['zip'],
+    );
+    if (savePath == null || savePath.isEmpty || !mounted) return;
+    setState(() => _deployingAppId = app.id);
+    try {
+      await widget.api.downloadHostedApplicationBackup(appId: app.id, savePath: savePath);
+      if (mounted) _toast('Static site backup saved.');
+    } on DioException catch (e) {
+      if (mounted) _toast(_message(e));
+    } catch (e) {
+      if (mounted) _toast(e.toString());
+    } finally {
+      if (mounted) setState(() => _deployingAppId = null);
+    }
+  }
+
+  Future<void> _restoreBackup(HostedApplication app) async {
+    final result = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['zip'],
+    );
+    final archivePath = result?.path;
+    if (archivePath == null || archivePath.isEmpty || !mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Restore static site backup?'),
+        content: Text('The backup will become the active release for "${app.name}". The previous release will remain in deployment history for rollback.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Restore')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _deployingAppId = app.id);
+    try {
+      await widget.api.restoreHostedApplicationBackup(appId: app.id, archivePath: archivePath);
+      await _refresh();
+      if (mounted) _toast('Static site backup restored as a new release.');
+    } on DioException catch (e) {
+      if (mounted) _toast(_message(e));
+    } catch (e) {
+      if (mounted) _toast(e.toString());
+    } finally {
+      if (mounted) setState(() => _deployingAppId = null);
+    }
+  }
+
   Future<void> _deployGitHub(HostedApplication app) async {
     final repository = TextEditingController(text: app.sourceLabel ?? '');
     final branch = TextEditingController(text: 'main');
@@ -336,6 +390,18 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                             : const Icon(Icons.cloud_download_rounded),
                       ),
+                    if (app.runtime == 'static' && app.state == 'deployed') ...[
+                      IconButton(
+                        tooltip: 'Download static site backup',
+                        onPressed: _deployingAppId == app.id ? null : () => _backup(app),
+                        icon: const Icon(Icons.backup_rounded),
+                      ),
+                      IconButton(
+                        tooltip: 'Restore static site backup',
+                        onPressed: _deployingAppId == app.id ? null : () => _restoreBackup(app),
+                        icon: const Icon(Icons.restore_rounded),
+                      ),
+                    ],
                     IconButton(
                       tooltip: 'Environment secrets',
                       onPressed: _accessCapabilities?.environmentSecrets == true
