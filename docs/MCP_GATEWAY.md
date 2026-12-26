@@ -117,13 +117,15 @@ Other clients can connect if they support MCP Streamable HTTP and a custom `Auth
 
 ## Available tools
 
-The production registry currently exposes read-only tools for:
+The production registry exposes read-only tools for:
 
 - Android device, CPU, memory, storage and battery telemetry.
 - Redacted media-index status and progress.
 - Local AI runtime availability and loaded-model status.
 
-The current registry does not expose shell execution, arbitrary filesystem access, file mutation, model downloads, model switching, playback control, or service restart tools. Do not assume a tool exists because a client advertises it.
+It also exposes the sensitive `request_media_index_scan` tool. A paired client must have the `sensitive` scope. The first call creates a short-lived approval request and returns its request ID; it does not start a scan. The Host owner reviews the client, tool and exact arguments in Host → Modules → MCP Integration and explicitly approves or rejects the request. After approval, the client must retry the same tool call with the returned `approvalRequestId`. Approval is single-use, bound to that client, tool and exact arguments, and expires with the request. Requests are held in memory and disappear when the Host process exits.
+
+The registry does not expose shell execution, arbitrary filesystem access, file mutation, model downloads, model switching, playback control, or service restart tools. Do not assume a tool exists because a client advertises it.
 
 ## Host login username
 
@@ -137,7 +139,7 @@ The native Host API uses a configurable Basic-auth username and the Host passwor
 - The endpoint requires a paired identity with the `read` scope and rejects untrusted browser origins.
 - Cleartext requests are restricted to loopback and Tailscale peers. Ordinary LAN peers are blocked by the native network policy.
 - Request bodies are limited to 256 KiB. Invalid credentials are rate-limited per peer.
-- Tool risk is classified as READ_ONLY, SENSITIVE or DESTRUCTIVE. Sensitive actions require a one-use approval bound to the client, tool and exact arguments; destructive actions also require fresh device confirmation. Pending approval and device-confirmation grants share a 256-entry in-memory cap; when full, new grants are refused until an existing grant is consumed, revoked or expires. Grant expiry uses a monotonic process clock, so wall-clock corrections cannot extend or prematurely expire an in-memory approval. Grants are process-local and discarded when the Host process exits.
+- Tool risk is classified as READ_ONLY, SENSITIVE or DESTRUCTIVE. Sensitive actions require an explicit Host-owner approval bound to the client, tool and exact arguments; destructive actions also require fresh device confirmation. Pending requests and grants are bounded in memory and expire using a monotonic process clock. Requests are process-local and discarded when the Host process exits.
 - Audit records contain tool name, risk class, authentication state and outcome only. They do not contain bearer tokens, tool arguments, file paths or peer addresses.
 - The Flutter in-process bridge remains read-only. It is separate from the authenticated HTTP endpoint.
 
