@@ -349,9 +349,20 @@ class OfflineFileCache {
           .toList();
       for (final entry in selected) {
         _entries.remove(entry.key);
-        await _deleteIfPresent(entry.localPath);
       }
-      await _persist();
+      // Persist the new index before removing bytes. If persistence fails,
+      // restore the in-memory snapshot and leave the files untouched.
+      try {
+        await _persist();
+      } catch (_) {
+        for (final entry in selected) {
+          _entries[entry.key] = entry;
+        }
+        rethrow;
+      }
+      for (final entry in selected) {
+        await _deleteIfPresentBestEffort(entry.localPath);
+      }
     });
   }
 }
