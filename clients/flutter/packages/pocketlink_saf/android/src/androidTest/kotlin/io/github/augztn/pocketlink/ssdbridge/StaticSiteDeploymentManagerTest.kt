@@ -115,9 +115,8 @@ class StaticSiteDeploymentManagerTest {
             assertNull(manager.activeReleaseId(app.id))
             assertNull(manager.activeDirectory(app.id))
             val appRoot = File(hostingRoot, app.id)
-            assertTrue(
-                appRoot.listFiles()?.none { it.name == "releases" && it.isDirectory } != false
-            )
+            assertTrue(File(appRoot, "releases").listFiles()?.isEmpty() != false)
+            assertTrue(File(appRoot, "staging").listFiles()?.isEmpty() != false)
         } finally {
             archive.delete()
         }
