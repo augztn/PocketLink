@@ -307,22 +307,32 @@ class OfflineFileCache {
   Future<void> remove(String server, String? volume, String path) async {
     await _ensureLoaded();
     final key = _key(server, volume, path);
-    final entry = _entries.remove(key);
-    if (entry != null) {
-      await File(entry.localPath).delete().catchError((_) => File(entry.localPath));
-      await _persist();
-    }
+    _keyGenerations[key] = (_keyGenerations[key] ?? 0) + 1;
+    await _mutate(() async {
+      final entry = _entries.remove(key);
+      if (entry != null) {
+        await _deleteIfPresent(entry.localPath);
+        await _persist();
+      }
+    });
   }
 
   Future<void> clear({String? server}) async {
     await _ensureLoaded();
-    final selected = _entries.values
-        .where((e) => server == null || e.server == server)
-        .toList();
-    for (final entry in selected) {
-      await File(entry.localPath).delete().catchError((_) => File(entry.localPath));
-      _entries.remove(entry.key);
+    if (server == null) {
+      _globalGeneration++;
+    } else {
+      _serverGenerations[server] = (_serverGenerations[server] ?? 0) + 1;
     }
-    await _persist();
+    await _mutate(() async {
+      final selected = _entries.values
+          .where((entry) => server == null || entry.server == server)
+          .toList();
+      for (final entry in selected) {
+        _entries.remove(entry.key);
+        await _deleteIfPresent(entry.localPath);
+      }
+      await _persist();
+    });
   }
 }
