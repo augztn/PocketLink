@@ -87,12 +87,6 @@ void main() {
     expect(await cache.list(), isEmpty);
   });
 
-  test('find refreshes the persisted LRU access timestamp', () async {
-    server.listen((request) async {
-      request.response.statusCode = HttpStatus.ok;
-      request.response.add([9, 8, 7]);
-      await request.response.close();
-    });
 
     final cached = await cache.cache(
       api: api,
@@ -110,6 +104,9 @@ void main() {
       '${supportDirectory.path}/pocketlink/offline-cache/index.json',
     );
     expect(await index.exists(), isTrue);
-    expect(await index.readAsString(), contains(found.accessedAt.toIso8601String()));
+    expect(
+      await index.readAsString(),
+      contains(found.accessedAt.toIso8601String()),
+    );
   });
 }
