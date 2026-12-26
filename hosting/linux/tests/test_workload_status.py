@@ -94,6 +94,7 @@ def test_restart_persists_observed_state_for_application_and_deployment(
     app_id = _create_active_workload()
     source = hosting.ROOT / "workloads" / app_id / ("d" * 32)
     source.mkdir(parents=True)
+    monkeypatch.setattr(hosting, "app_secrets", lambda _app_id: {})
     monkeypatch.setattr(hosting.runner, "start", lambda *args: {
         "container": "pocketlink-" + app_id, "port": 43210,
     })
