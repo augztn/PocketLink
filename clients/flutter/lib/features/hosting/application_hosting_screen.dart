@@ -98,17 +98,18 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
   }
 
   Future<void> _backup(HostedApplication app) async {
-    final savePath = await FilePicker.saveFile(
-      dialogTitle: 'Save static site backup',
-      fileName: 'pocketlink-${app.slug}-backup.zip',
-      type: FileType.custom,
-      allowedExtensions: const ['zip'],
-    );
-    if (savePath == null || savePath.isEmpty || !mounted) return;
     setState(() => _deployingAppId = app.id);
     try {
-      await widget.api.downloadHostedApplicationBackup(appId: app.id, savePath: savePath);
-      if (mounted) _toast('Static site backup saved.');
+      final bytes = await widget.api.downloadHostedApplicationBackup(appId: app.id);
+      if (!mounted) return;
+      final saved = await FilePicker.saveFile(
+        dialogTitle: 'Save static site backup',
+        fileName: 'pocketlink-${app.slug}-backup.zip',
+        type: FileType.custom,
+        allowedExtensions: const ['zip'],
+        bytes: bytes,
+      );
+      if (saved != null && mounted) _toast('Static site backup saved.');
     } on DioException catch (e) {
       if (mounted) _toast(_message(e));
     } catch (e) {
