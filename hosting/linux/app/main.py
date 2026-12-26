@@ -680,7 +680,19 @@ def status(aid:str):
  workload_row(aid)
  try: state=runner.status(aid)
  except RunnerError as error: raise HTTPException(503,str(error)) from error
- return {"app_id":aid,**state}
+ observed=state.get("state","unknown")
+ if observed=="running":
+  persisted="running"
+ elif observed in {"created","configured","starting"}:
+  persisted="starting"
+ elif observed in {"exited","dead","unknown"}:
+  persisted="failed"
+ else:
+  persisted="stopped"
+ with database() as c:
+  c.execute("UPDATE workload_deployments SET state=? WHERE app_id=? AND active=1",(persisted,aid))
+  c.execute("UPDATE apps SET state=? WHERE id=?",(persisted,aid))
+ return {"app_id":aid,**state,"observed_state":observed,"application_state":persisted}
 
 
 @app.post("/api/apps/{aid}/deploy/source/github",dependencies=[Depends(auth)])
