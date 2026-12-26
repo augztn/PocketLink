@@ -195,10 +195,14 @@ class OfflineFileCache {
 
   Future<List<OfflineFile>> list({String? server}) async {
     await _ensureLoaded();
-    return _entries.values
-        .where((e) => server == null || e.server == server)
-        .toList()
-      ..sort((a, b) => b.accessedAt.compareTo(a.accessedAt));
+    // Reads must wait for in-progress mutations to commit or roll back. Without
+    // this, callers can briefly observe entries whose index write later fails.
+    return _mutate(() async {
+      return _entries.values
+          .where((e) => server == null || e.server == server)
+          .toList()
+        ..sort((a, b) => b.accessedAt.compareTo(a.accessedAt));
+    });
   }
 
   Future<OfflineFile?> find(String server, String? volume, String path) async {
