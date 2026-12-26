@@ -356,9 +356,15 @@ def test_start_applies_per_application_resource_limits(tmp_path, monkeypatch):
     source.mkdir()
     runner = WorkloadRunner(tmp_path)
     calls = []
-    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or (
-        "127.0.0.1:43210" if args[0] == "port" else "container"
-    ))
+    env_contents = []
+
+    def fake_call(args, **kwargs):
+        calls.append(args)
+        if "--env-file" in args:
+            env_contents.append(Path(args[args.index("--env-file") + 1]).read_text("utf-8"))
+        return "127.0.0.1:43210" if args[0] == "port" else "container"
+
+    monkeypatch.setattr(runner, "_call", fake_call)
     monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
     monkeypatch.setattr(runner, "available", lambda: True)
     monkeypatch.setattr(runner, "_wait_for_http", lambda port: None)
@@ -372,8 +378,8 @@ def test_start_applies_per_application_resource_limits(tmp_path, monkeypatch):
     volumes = [args[index + 1] for index, value in enumerate(args[:-1]) if value == "--volume"]
     assert any(value.endswith(":/workspace:ro") for value in volumes)
     assert any(value.endswith(":/data:rw") for value in volumes)
-    env_file = Path(args[args.index("--env-file") + 1])
-    assert "POCKETLINK_DATA_DIR=/data\n" in env_file.read_text("utf-8")
+    assert len(env_contents) == 1
+    assert "POCKETLINK_DATA_DIR=/data\n" in env_contents[0]
     data_dir = tmp_path / "app-data" / ("a" * 32)
     assert data_dir.is_dir()
     assert data_dir.stat().st_mode & 0o777 == 0o700
