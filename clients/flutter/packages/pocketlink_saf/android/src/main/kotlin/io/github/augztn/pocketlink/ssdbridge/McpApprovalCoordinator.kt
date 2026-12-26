@@ -95,6 +95,11 @@ internal class McpApprovalCoordinator(
         if (!isValidBinding(clientId, toolName) ||
             sensitiveGrants.size + deviceGrants.size + pendingRequests.values.count { it.approvalGrantId == null } >= MAX_PENDING_GRANTS
         ) return null
+        val existing = pendingRequests.values.firstOrNull { request ->
+            request.clientId == clientId && request.toolName == toolName &&
+                constantTimeEquals(digest(request.arguments), digest(arguments))
+        }
+        if (existing != null) return existing.copy(arguments = JSONObject(existing.arguments.toString()))
         val now = nowMillis()
         val request = PendingRequest(UUID.randomUUID().toString(), clientId, toolName,
             JSONObject(arguments.toString()), now, now + grantLifetimeMillis)
@@ -125,6 +130,18 @@ internal class McpApprovalCoordinator(
 
     @Synchronized
     fun rejectPendingRequest(requestId: String): Boolean = pendingRequests.remove(requestId) != null
+
+    /** Lets any standard MCP client retry the identical call after local approval. */
+    @Synchronized
+    fun consumeApprovedRequest(clientId: String, toolName: String, arguments: JSONObject): Boolean {
+        pruneExpired()
+        val request = pendingRequests.values.firstOrNull {
+            it.approvalGrantId != null && it.clientId == clientId && it.toolName == toolName &&
+                constantTimeEquals(digest(it.arguments), digest(arguments))
+        } ?: return false
+        pendingRequests.remove(request.id)
+        return consumeSensitiveApproval(request.approvalGrantId!!, clientId, toolName, arguments)
+    }
 
     @Synchronized
     fun consumePendingApproval(requestId: String, clientId: String, toolName: String, arguments: JSONObject): Boolean {
