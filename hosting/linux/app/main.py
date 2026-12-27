@@ -93,6 +93,7 @@ def database():
   c.execute("CREATE TABLE IF NOT EXISTS webhook_deliveries(delivery_id TEXT PRIMARY KEY,app_id TEXT NOT NULL,repository TEXT NOT NULL,branch TEXT NOT NULL,status TEXT NOT NULL,created INTEGER NOT NULL,updated INTEGER NOT NULL,error TEXT)")
   c.execute("CREATE TABLE IF NOT EXISTS build_runs(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,created INTEGER NOT NULL,runtime TEXT NOT NULL,status TEXT NOT NULL,log TEXT NOT NULL DEFAULT '')")
   c.execute("CREATE TABLE IF NOT EXISTS workload_resource_limits(app_id TEXT PRIMARY KEY,memory_mib INTEGER NOT NULL,cpu_cores REAL NOT NULL,pids INTEGER NOT NULL,updated INTEGER NOT NULL)")
+  c.execute("CREATE TABLE IF NOT EXISTS workload_health_checks(app_id TEXT PRIMARY KEY,path TEXT NOT NULL,expected_status INTEGER,request_timeout_seconds REAL NOT NULL,startup_timeout_seconds REAL NOT NULL,updated INTEGER NOT NULL)")
   c.execute("CREATE TABLE IF NOT EXISTS app_schedules(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,action TEXT NOT NULL,interval_seconds INTEGER NOT NULL,next_run INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL,last_run INTEGER,last_status TEXT NOT NULL DEFAULT 'pending',last_error TEXT)")
   c.execute("CREATE INDEX IF NOT EXISTS idx_app_schedules_due ON app_schedules(enabled,next_run)")
   c.execute("CREATE TABLE IF NOT EXISTS workload_metric_samples(id INTEGER PRIMARY KEY AUTOINCREMENT,app_id TEXT NOT NULL,sampled_at INTEGER NOT NULL,cpu_percent REAL,memory_usage_bytes INTEGER,memory_limit_bytes INTEGER,memory_percent REAL,network_rx_bytes INTEGER,network_tx_bytes INTEGER,block_read_bytes INTEGER,block_write_bytes INTEGER,process_count INTEGER)")
@@ -130,6 +131,11 @@ class ResourceLimitsBody(BaseModel):
  memory_mib:int=Field(ge=64,le=8192)
  cpu_cores:float=Field(ge=0.1,le=8.0)
  pids:int=Field(ge=16,le=1024)
+class HealthCheckBody(BaseModel):
+ path:str=Field(default="/",min_length=1,max_length=256,pattern=r"^/(?!/)[A-Za-z0-9._~!class ScheduleDraft(BaseModel):'()*+,;=:@/-]*$")
+ expected_status:int|None=Field(default=None,ge=200,le=499)
+ request_timeout_seconds:float=Field(default=1.0,ge=0.2,le=5.0)
+ startup_timeout_seconds:float=Field(default=20.0,ge=1.0,le=120.0)
 class ScheduleDraft(BaseModel):
  action:str=Field(pattern=r"^(start|stop|restart)$")
  interval_seconds:int=Field(ge=300,le=2592000)
@@ -742,7 +748,7 @@ def rollback(aid:str,body:RollbackRequest):
    source=None
  if runtime!="static":
   try:
-   result=runner.start(aid,runtime,kind,source,app_secrets(aid),workload_resource_limits(aid))
+   result=runner.start(aid,runtime,kind,source,app_secrets(aid),workload_resource_limits(aid),workload_health_check(aid))
   except RunnerError as error:
    with database() as c: c.execute("UPDATE apps SET state='failed' WHERE id=?",(aid,))
    raise HTTPException(503,str(error)) from error
@@ -813,6 +819,57 @@ def workload_resource_limits(aid:str)->dict:
   return runner.validate_resource_limits(dict(row))
  except RunnerError as error:
   raise HTTPException(503,"Stored application resource limits are invalid for the current host ceilings.") from error
+
+
+def workload_health_check(aid:str)->dict:
+ with database() as c:
+  row=c.execute("SELECT path,expected_status,request_timeout_seconds,startup_timeout_seconds FROM workload_health_checks WHERE app_id=?",(aid,)).fetchone()
+ if not row:
+  return {"path":"/","expected_status":None,"request_timeout_seconds":1.0,"startup_timeout_seconds":20.0}
+ return dict(row)
+
+
+def has_workload_health_check(aid:str)->bool:
+ with database() as c:
+  return c.execute("SELECT 1 FROM workload_health_checks WHERE app_id=?",(aid,)).fetchone() is not None
+
+
+@app.get("/api/apps/{aid}/health-check",dependencies=[Depends(auth)])
+def get_workload_health_check(aid:str):
+ with database() as c:
+  application=c.execute("SELECT runtime FROM apps WHERE id=?",(aid,)).fetchone()
+ if not application: raise HTTPException(404,"Application not found")
+ if application["runtime"]=="static": raise HTTPException(400,"Static applications do not have process health checks.")
+ return {"app_id":aid,"health_check":workload_health_check(aid),
+         "configured":has_workload_health_check(aid),"applies":"next_start_or_restart"}
+
+
+@app.put("/api/apps/{aid}/health-check",dependencies=[Depends(auth)])
+def put_workload_health_check(aid:str,body:HealthCheckBody):
+ with database() as c:
+  application=c.execute("SELECT runtime FROM apps WHERE id=?",(aid,)).fetchone()
+ if not application: raise HTTPException(404,"Application not found")
+ if application["runtime"]=="static": raise HTTPException(400,"Static applications do not have process health checks.")
+ values=body.dict()
+ if any(part in {".",".."} for part in values["path"].split("/")):
+  raise HTTPException(400,"Health-check path cannot contain dot segments.")
+ with database() as c:
+  c.execute("INSERT INTO workload_health_checks(app_id,path,expected_status,request_timeout_seconds,startup_timeout_seconds,updated) VALUES(?,?,?,?,?,?) "
+            "ON CONFLICT(app_id) DO UPDATE SET path=excluded.path,expected_status=excluded.expected_status,"
+            "request_timeout_seconds=excluded.request_timeout_seconds,startup_timeout_seconds=excluded.startup_timeout_seconds,updated=excluded.updated",
+            (aid,values["path"],values["expected_status"],values["request_timeout_seconds"],values["startup_timeout_seconds"],int(time.time())))
+ return {"app_id":aid,"health_check":values,"configured":True,"applies":"next_start_or_restart"}
+
+
+@app.delete("/api/apps/{aid}/health-check",dependencies=[Depends(auth)])
+def delete_workload_health_check(aid:str):
+ with database() as c:
+  application=c.execute("SELECT runtime FROM apps WHERE id=?",(aid,)).fetchone()
+ if not application: raise HTTPException(404,"Application not found")
+ if application["runtime"]=="static": raise HTTPException(400,"Static applications do not have process health checks.")
+ with database() as c:
+  c.execute("DELETE FROM workload_health_checks WHERE app_id=?",(aid,))
+ return {"app_id":aid,"health_check":workload_health_check(aid),"configured":False,"applies":"next_start_or_restart"}
 
 
 @app.get("/api/apps/{aid}/resource-limits",dependencies=[Depends(auth)])
@@ -900,7 +957,7 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
   build_completed=True
   environment=app_secrets(aid)
   started_attempt=True
-  result=runner.start(aid,row["runtime"],row["kind"],source,environment,workload_resource_limits(aid))
+  result=runner.start(aid,row["runtime"],row["kind"],source,environment,workload_resource_limits(aid),workload_health_check(aid))
  except RunnerCancelled as error:
   with database() as c: c.execute("UPDATE build_runs SET status='cancelled',log=? WHERE id=?",(str(error)[-65536:],build_id))
   shutil.rmtree(source,ignore_errors=True)
@@ -912,7 +969,7 @@ def deploy_source(aid:str,file:UploadFile=File(...),strip_github_root:bool=False
   if started_attempt and previous:
    if previous_source is not None:
     try:
-     runner.start(aid,row["runtime"],row["kind"],previous_source,environment,workload_resource_limits(aid))
+     runner.start(aid,row["runtime"],row["kind"],previous_source,environment,workload_resource_limits(aid),workload_health_check(aid))
     except RunnerError as recovery:
      recovery_error=recovery
    else:
@@ -1008,7 +1065,7 @@ def start(aid:str):
  if application["runtime"]=="static": raise HTTPException(400,"Static websites do not need a process.")
  source=(ROOT/deployment["source_path"]).resolve()
  if ROOT not in source.parents or not source.is_dir(): raise HTTPException(404,"Workload source is missing.")
- try: result=runner.start(aid,application["runtime"],application["kind"],source,app_secrets(aid),workload_resource_limits(aid))
+ try: result=runner.start(aid,application["runtime"],application["kind"],source,app_secrets(aid),workload_resource_limits(aid),workload_health_check(aid))
  except RunnerError as error:
   with database() as c: c.execute("UPDATE workload_deployments SET state='failed' WHERE id=?",(deployment["id"],))
   raise HTTPException(503,str(error)) from error
@@ -1056,7 +1113,7 @@ def restart(aid:str):
  if ROOT not in source.parents or not source.is_dir():
   raise HTTPException(404,"Workload source is missing.")
  try:
-  result=runner.start(aid,application["runtime"],application["kind"],source,app_secrets(aid),workload_resource_limits(aid))
+  result=runner.start(aid,application["runtime"],application["kind"],source,app_secrets(aid),workload_resource_limits(aid),workload_health_check(aid))
   state=runner.status(aid)
  except RunnerError as error:
   raise HTTPException(503,str(error)) from error
