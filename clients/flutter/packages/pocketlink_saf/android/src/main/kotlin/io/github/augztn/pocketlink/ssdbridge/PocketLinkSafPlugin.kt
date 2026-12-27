@@ -62,6 +62,7 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
     @Volatile private var pacSessionId: Long = 0L
     @Volatile private var pacCommandExecutor: ExecutorService? = null
     private var volumeReceiverRegistered = false
+    private var storageMediaReceiverRegistered = false
     private val audioManager by lazy {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     }
@@ -73,6 +74,17 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 AudioManager.STREAM_MUSIC
             )
             if (stream == AudioManager.STREAM_MUSIC) publishSystemMediaVolume()
+        }
+    }
+    private val storageMediaReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_MEDIA_MOUNTED,
+                Intent.ACTION_MEDIA_UNMOUNTED,
+                Intent.ACTION_MEDIA_EJECT,
+                Intent.ACTION_MEDIA_REMOVED,
+                Intent.ACTION_MEDIA_BAD_REMOVAL -> channel.invokeMethod("storageChanged", status())
+            }
         }
     }
     private val prefs by lazy { context.getSharedPreferences("ssd-bridge", Context.MODE_PRIVATE) }
@@ -116,6 +128,27 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
             volumeReceiverRegistered = true
         } catch (_: RuntimeException) {
             volumeReceiverRegistered = false
+        }
+        // StorageVolumeCallback is API 30+. Media storage broadcasts provide
+        // mount/eject refreshes on Android 7–10 without requesting storage access.
+        try {
+            val storageFilter = IntentFilter().apply {
+                addAction(Intent.ACTION_MEDIA_MOUNTED)
+                addAction(Intent.ACTION_MEDIA_UNMOUNTED)
+                addAction(Intent.ACTION_MEDIA_EJECT)
+                addAction(Intent.ACTION_MEDIA_REMOVED)
+                addAction(Intent.ACTION_MEDIA_BAD_REMOVAL)
+                addDataScheme("file")
+            }
+            ContextCompat.registerReceiver(
+                context,
+                storageMediaReceiver,
+                storageFilter,
+                ContextCompat.RECEIVER_EXPORTED
+            )
+            storageMediaReceiverRegistered = true
+        } catch (_: RuntimeException) {
+            storageMediaReceiverRegistered = false
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             storageManager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
@@ -1130,17 +1163,21 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return emptyList()
         val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
             ?: return emptyList()
-        return manager.storageVolumes.mapIndexedNotNull { index, volume ->
+        val mounted = manager.storageVolumes.mapNotNull { volume ->
             if (!volume.isRemovable || volume.state !in setOf(
                     Environment.MEDIA_MOUNTED,
                     Environment.MEDIA_MOUNTED_READ_ONLY
-                )) return@mapIndexedNotNull null
+                )) return@mapNotNull null
             val identity = externalVolumeIdentity(
                 uuid = volume.uuid,
                 directoryPath = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) volume.directory?.absolutePath else null,
                 description = volume.getDescription(context).toString()
             )
-            externalVolumeKey(identity) to volume
+            identity to volume
+        }
+        val keys = uniqueExternalVolumeKeys(mounted.map { it.first })
+        return mounted.mapIndexedNotNull { index, (_, volume) ->
+            keys[index]?.let { it to volume }
         }
     }
 
@@ -1699,6 +1736,14 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
                 // Receiver was already detached.
             }
             volumeReceiverRegistered = false
+        }
+        if (storageMediaReceiverRegistered) {
+            try {
+                context.unregisterReceiver(storageMediaReceiver)
+            } catch (_: IllegalArgumentException) {
+                // Receiver was already detached.
+            }
+            storageMediaReceiverRegistered = false
         }
     }
 
