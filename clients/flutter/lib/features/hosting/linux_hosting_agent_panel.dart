@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
@@ -173,6 +174,219 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       if (mounted) setState(() => _error = _errorText(error));
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+
+  Future<void> _manageDomain(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null || app['kind'] == 'telegram_bot') return;
+    final controller = TextEditingController();
+    try {
+      final action = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Custom domain · ${app['name'] ?? 'Website'}'),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(
+              labelText: 'Public domain',
+              hintText: 'app.example.com',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'cancel'),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, 'remove'),
+              child: const Text('Remove domain'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, 'save'),
+              child: const Text('Save domain'),
+            ),
+          ],
+        ),
+      );
+      if (action == null || action == 'cancel' || !mounted) return;
+      setState(() => _busyApp = app['id'] as String);
+      if (action == 'remove') {
+        await _api.removeDomain(config, app['id'] as String);
+        if (mounted) _notify('Custom domain removed.');
+      } else {
+        final result = await _api.configureDomain(
+          config,
+          appId: app['id'] as String,
+          domain: controller.text,
+        );
+        if (mounted) _notify('Domain configured: ${result['https_url'] ?? controller.text}');
+      }
+      await _refresh();
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      controller.dispose();
+      if (mounted) setState(() => _busyApp = null);
+    }
+  }
+
+  Future<void> _deploymentHistory(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    try {
+      final items = await _api.deploymentHistory(config, app['id'] as String);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Deployment history · ${app['name'] ?? 'Application'}'),
+          content: SizedBox(
+            width: 560,
+            child: items.isEmpty
+                ? const Text('No deployments are recorded yet.')
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: items.length,
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      final id = item['id']?.toString() ?? '';
+                      final active = item['active'] == true;
+                      final created = item['created'];
+                      final date = created is num
+                          ? DateTime.fromMillisecondsSinceEpoch(created.toInt() * 1000).toLocal().toString()
+                          : 'Unknown date';
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('${active ? 'ACTIVE · ' : ''}${id.length > 12 ? id.substring(0, 12) : id}'),
+                        subtitle: Text('${item['state'] ?? item['runtime'] ?? 'release'} · $date'),
+                        trailing: active
+                            ? const Icon(Icons.check_circle_outline)
+                            : IconButton(
+                                tooltip: 'Roll back to this deployment',
+                                icon: const Icon(Icons.restore_rounded),
+                                onPressed: id.isEmpty ? null : () async {
+                                  final confirm = await showDialog<bool>(
+                                    context: dialogContext,
+                                    builder: (confirmContext) => AlertDialog(
+                                      title: const Text('Roll back deployment?'),
+                                      content: const Text('The selected release will become active. The current deployment will be replaced.'),
+                                      actions: [
+                                        TextButton(onPressed: () => Navigator.pop(confirmContext, false), child: const Text('Cancel')),
+                                        FilledButton(onPressed: () => Navigator.pop(confirmContext, true), child: const Text('Roll back')),
+                                      ],
+                                    ),
+                                  );
+                                  if (confirm != true || !mounted) return;
+                                  try {
+                                    await _api.rollback(config, appId: app['id'] as String, releaseId: id);
+                                    if (mounted) Navigator.pop(dialogContext);
+                                    await _refresh();
+                                    if (mounted) _notify('Deployment rollback completed.');
+                                  } catch (error) {
+                                    if (mounted) setState(() => _error = _errorText(error));
+                                  }
+                                },
+                              ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+        ),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    }
+  }
+
+  Future<void> _showAlerts(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    try {
+      final items = await _api.alerts(config, app['id'] as String);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('Workload alerts · ${app['name'] ?? 'Application'}'),
+          content: SizedBox(
+            width: 520,
+            child: items.isEmpty
+                ? const Text('No workload alerts recorded.')
+                : ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final item in items)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            item['resolved'] == true ? Icons.check_circle_outline : Icons.warning_amber_rounded,
+                          ),
+                          title: Text(item['message']?.toString() ?? item['type']?.toString() ?? 'Workload alert'),
+                          subtitle: Text(item['created']?.toString() ?? item['sampled_at']?.toString() ?? ''),
+                        ),
+                    ],
+                  ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Close'))],
+        ),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    }
+  }
+
+  Future<void> _downloadAppBackup(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    try {
+      final bytes = await _api.downloadBackup(config, app['id'] as String);
+      if (!mounted) return;
+      final name = 'pocketlink-${app['slug'] ?? app['id']}-backup.zip';
+      final saved = await FilePicker.platform.saveFile(
+        dialogTitle: 'Save PocketLink application backup',
+        fileName: name,
+        type: FileType.custom,
+        allowedExtensions: const ['zip'],
+        bytes: Uint8List.fromList(bytes),
+      );
+      if (mounted && saved != null) _notify('Backup saved.');
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    }
+  }
+
+  Future<void> _deleteHostedApp(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Delete ${app['name'] ?? 'application'}?'),
+        content: const Text('This permanently deletes the hosted application, deployments, secrets and its persistent application data from the remote host. This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete permanently'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busyApp = app['id'] as String);
+    try {
+      await _api.deleteApplication(config, app['id'] as String);
+      await _refresh();
+      if (mounted) _notify('Remote application and its data were deleted.');
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      if (mounted) setState(() => _busyApp = null);
     }
   }
 
@@ -2276,6 +2490,34 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                       trailing: Wrap(
                         spacing: 0,
                         children: [
+                          PopupMenuButton<String>(
+                            tooltip: 'More remote management',
+                            enabled: !_busy && _busyApp != app['id'],
+                            onSelected: (action) {
+                              switch (action) {
+                                case 'domain':
+                                  _manageDomain(app);
+                                case 'history':
+                                  _deploymentHistory(app);
+                                case 'alerts':
+                                  _showAlerts(app);
+                                case 'backup':
+                                  _downloadAppBackup(app);
+                                case 'delete':
+                                  _deleteHostedApp(app);
+                              }
+                            },
+                            itemBuilder: (context) => [
+                              if (app['kind'] != 'telegram_bot')
+                                const PopupMenuItem(value: 'domain', child: ListTile(leading: Icon(Icons.language_rounded), title: Text('Custom domain / HTTPS'))),
+                              const PopupMenuItem(value: 'history', child: ListTile(leading: Icon(Icons.history_rounded), title: Text('Deployment history / rollback'))),
+                              if (app['runtime'] != 'static')
+                                const PopupMenuItem(value: 'alerts', child: ListTile(leading: Icon(Icons.notifications_active_outlined), title: Text('Workload alerts'))),
+                              const PopupMenuItem(value: 'backup', child: ListTile(leading: Icon(Icons.archive_outlined), title: Text('Download backup'))),
+                              const PopupMenuDivider(),
+                              const PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.delete_outline, color: Colors.red), title: Text('Delete application and data'))),
+                            ],
+                          ),
                           IconButton(
                             tooltip: 'Deploy ZIP',
                             onPressed: _busyApp == app['id'] || _busy
