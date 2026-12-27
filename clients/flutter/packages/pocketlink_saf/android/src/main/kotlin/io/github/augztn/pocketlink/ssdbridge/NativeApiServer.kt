@@ -115,6 +115,9 @@ internal class NativeApiServer(
                 serveExternalFile(volume, relative, session)
             },
             mimeFor = fileResponseOperations::mimeFor,
+            isWriteEnabled = { prefs.getBoolean(NativeWebDavRoutes.WRITE_ENABLED_PREFERENCE, false) },
+            openOutputStream = { document -> context.contentResolver.openOutputStream(document.uri, "w") },
+            markMediaIndexDirty = ::markMediaIndexDirty,
             resolvedFileResponse = fileResponseOperations::serveExternalDocument
         )
     }
