@@ -153,6 +153,19 @@ internal object NativeCapabilities {
         )
         capability(
             capabilities,
+            id = "host.settings",
+            title = "Remote Host service settings",
+            operations = listOf(
+                "GET|POST /api/network-sharing/webdav",
+                "GET|POST /api/network-sharing/dlna",
+                "GET|POST /api/network-sharing/transcoding",
+                "GET|POST /api/index/settings",
+                "GET /api/system/telemetry"
+            ),
+            note = "Remote controls are limited to settings explicitly exposed by the Host API. Android runtime permissions, SAF grants, Cloudflare tunnel setup, and other device-local controls require Host-device interaction."
+        )
+        capability(
+            capabilities,
             id = "system.telemetry",
             title = "Host telemetry",
             operations = listOf("GET /api/system/telemetry")
