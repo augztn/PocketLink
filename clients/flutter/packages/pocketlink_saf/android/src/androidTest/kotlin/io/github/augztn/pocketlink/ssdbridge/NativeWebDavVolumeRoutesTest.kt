@@ -182,7 +182,7 @@ class NativeWebDavVolumeRoutesTest {
             assertEquals("payload", File(root, "new.txt").readText())
 
             val collection = routes.serve(session(
-                "/dav-volumes/usb1/folder", NanoHTTPD.Method("MKCOL")
+                "/dav-volumes/usb1/folder", NanoHTTPD.Method.valueOf("MKCOL")
             ))
             assertEquals(201, collection?.status?.requestStatus)
 
