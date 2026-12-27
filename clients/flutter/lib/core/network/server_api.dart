@@ -941,6 +941,78 @@ class ServerApi {
     return request;
   }
 
+  Future<Map<String, dynamic>> hostWebDavSettings() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/network-sharing/webdav');
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<Map<String, dynamic>> updateHostWebDavSettings({
+    required bool enabled,
+    required bool readEnabled,
+    required bool writeEnabled,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/network-sharing/webdav',
+      data: {
+        'enabled': enabled,
+        'read_enabled': readEnabled,
+        'write_enabled': writeEnabled,
+      },
+    );
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<Map<String, dynamic>> hostDlnaSettings() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/network-sharing/dlna');
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<Map<String, dynamic>> updateHostDlnaSettings({required bool enabled}) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/network-sharing/dlna',
+      data: {'enabled': enabled},
+    );
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<Map<String, dynamic>> hostTranscodingSettings() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/network-sharing/transcoding');
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<Map<String, dynamic>> updateHostTranscodingSettings({required bool enabled}) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/network-sharing/transcoding',
+      data: {'enabled': enabled},
+    );
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<Map<String, dynamic>> hostAutomaticIndexSettings() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/index/settings');
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<Map<String, dynamic>> updateHostAutomaticIndexSettings({
+    required bool enabled,
+    required int intervalMinutes,
+    required bool scanOnStartup,
+    required bool scanOnStorageChange,
+  }) async {
+    final settings = await updateAutomaticMediaScanning(
+      enabled: enabled,
+      intervalMinutes: intervalMinutes,
+      scanOnStartup: scanOnStartup,
+      scanOnStorageChange: scanOnStorageChange,
+    );
+    return {
+      'enabled': settings.enabled,
+      'interval_minutes': settings.intervalMinutes,
+      'scan_on_startup': settings.scanOnStartup,
+      'scan_on_storage_change': settings.scanOnStorageChange,
+    };
+  }
+
   Future<HostSystemTelemetry> systemTelemetry() async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/api/system/telemetry',
