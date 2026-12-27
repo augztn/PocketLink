@@ -887,7 +887,9 @@ def start(aid:str):
 @app.post("/api/apps/{aid}/stop",dependencies=[Depends(auth)])
 def stop(aid:str):
  with database() as c:
-  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone(): raise HTTPException(404,"Application not found")
+  application=c.execute("SELECT runtime FROM apps WHERE id=?",(aid,)).fetchone()
+ if not application: raise HTTPException(404,"Application not found")
+ if application["runtime"]=="static": raise HTTPException(400,"Static websites do not have a process to stop.")
  try: runner.stop(aid)
  except RunnerError as error: raise HTTPException(503,str(error)) from error
  with database() as c:
