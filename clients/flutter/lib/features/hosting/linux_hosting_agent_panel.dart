@@ -904,15 +904,27 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                       autofocus: true,
                       enabled: !closed,
                       textInputAction: TextInputAction.send,
+                      maxLength: 4096,
                       onSubmitted: (_) => sendCommand(),
                       decoration: InputDecoration(
                         prefixText: '\$ ',
                         hintText: closed ? 'Connection closed' : 'Enter a command',
                         border: const OutlineInputBorder(),
-                        suffixIcon: IconButton(
-                          tooltip: 'Send command',
-                          onPressed: closed ? null : sendCommand,
-                          icon: const Icon(Icons.send_rounded),
+                        counterText: '',
+                        suffixIcon: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Interrupt current command',
+                              onPressed: closed ? null : () => socket?.add([3]),
+                              icon: const Icon(Icons.stop_circle_outlined),
+                            ),
+                            IconButton(
+                              tooltip: 'Send command',
+                              onPressed: closed ? null : sendCommand,
+                              icon: const Icon(Icons.send_rounded),
+                            ),
+                          ],
                         ),
                       ),
                     ),
