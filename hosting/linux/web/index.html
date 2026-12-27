@@ -282,7 +282,7 @@ function restoreBackup(){
 function sftp(){
  Promise.all([api('/api/sftp/status'),api('/api/sftp/users')]).then(function(results){
   var status=results[0],users=results[1].items||[],body=document.createElement('div');
-  var summary=document.createElement('p');text(summary,'Service: '+(status.enabled?'enabled':'disabled')+' · '+(status.running?'online':'offline')+' · Port '+(status.port||8022));body.append(summary);
+  var summary=document.createElement('p');text(summary,'Service: '+(status.enabled?'enabled':'disabled')+' · '+(status.listening?'listening':'not listening')+' · Port '+(status.port||8022));body.append(summary);
   body.append(button(status.enabled?'Disable SFTP':'Enable SFTP',function(){
    api('/api/sftp/'+(status.enabled?'disable':'enable'),{method:'POST'}).then(function(){closeDialog();sftp();}).catch(showError);
   },status.enabled?'danger':'primary'));
