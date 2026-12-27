@@ -51,6 +51,8 @@ def test_app_terminal_ssh_key_lifecycle_is_app_scoped_and_write_only(client):
     assert created["username"] == "ssh-test-app"
     assert created["port"] == hosting.SSH_TERMINAL_PORT
     assert created["key"]["fingerprint"].startswith("SHA256:")
+    assert hosting._validate_app_terminal_ssh_key("ssh-test-app", public_key)
+    assert not hosting._validate_app_terminal_ssh_key("other-app", public_key)
     key_id = created["key"]["id"]
 
     listed = client.get(f"/api/apps/{app_id}/terminal/ssh-keys", headers=AUTH)
@@ -80,6 +82,7 @@ def test_app_terminal_ssh_key_lifecycle_is_app_scoped_and_write_only(client):
         f"/api/apps/{app_id}/terminal/ssh-keys/{key_id}", headers=AUTH
     )
     assert revoked.status_code == 200
+    assert not hosting._validate_app_terminal_ssh_key("ssh-test-app", public_key)
     assert client.get(
         f"/api/apps/{app_id}/terminal/ssh-keys", headers=AUTH
     ).json()["items"] == []
@@ -107,3 +110,31 @@ def test_app_terminal_ssh_key_rejects_static_apps_and_invalid_keys(client):
         json={"public_key": "not-a-valid-public-key" * 8},
     )
     assert invalid.status_code == 400
+
+
+def test_ssh_terminal_rejects_exec_subsystem_and_missing_pty_before_container_start():
+    import asyncio
+
+    class Writer:
+        def write(self, payload):
+            self.payload = payload
+
+    class FakeProcess:
+        def __init__(self, *, command=None, subsystem=None, term_type="xterm"):
+            self.command = command
+            self.subsystem = subsystem
+            self.term_type = term_type
+            self.stderr = Writer()
+            self.exit_code = None
+
+        def exit(self, code):
+            self.exit_code = code
+
+    for process in (
+        FakeProcess(command="id"),
+        FakeProcess(subsystem="sftp"),
+        FakeProcess(term_type=None),
+    ):
+        asyncio.run(hosting._run_app_terminal_ssh(process))
+        assert process.exit_code == 126
+        assert b"Only an interactive PTY shell" in process.stderr.payload

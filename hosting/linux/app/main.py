@@ -337,10 +337,14 @@ def capabilities():
   "workload_metrics_history_retention_samples":1440,
   "sftp_service":True,
   "sftp_port":SFTP_PORT,
-  "ssh_terminal":_ssh_terminal_listener is not None,
+  "ssh_terminal":_ssh_terminal_listener is not None and runner.available() and _terminal_recovery_ready,
   "ssh_terminal_port":SSH_TERMINAL_PORT,
   "ssh_terminal_host_key_fingerprint":_ssh_terminal_fingerprint,
-  "ssh_terminal_reason":None if _ssh_terminal_listener is not None else _ssh_terminal_error,
+  "ssh_terminal_reason":None if _ssh_terminal_listener is not None and runner.available() and _terminal_recovery_ready else (
+   _ssh_terminal_error if _ssh_terminal_listener is None else
+   "Rootless Podman is unavailable." if not runner.available() else
+   "Terminal session recovery did not complete; restart the hosting agent after fixing Podman."
+  ),
   "workload_terminal":runner.available() and _terminal_recovery_ready,
   "workload_terminal_reason":None if runner.available() and _terminal_recovery_ready else (
    "Rootless Podman is unavailable." if not runner.available() else
