@@ -23,6 +23,10 @@ def test_hosting_dashboard_is_served_without_exposing_api_credentials():
         assert "sessionStorage" not in response.text
         assert "+'/rollback'" in response.text
         assert "'/domain',{method:'DELETE'}" in response.text
+        assert "function sftp()" in response.text
+        assert "'/api/sftp/users'" in response.text
+        assert "function restoreBackup()" in response.text
+        assert "'/api/apps/restore'" in response.text
 
 
 def test_hosting_dashboard_assets_are_packaged_with_agent():
