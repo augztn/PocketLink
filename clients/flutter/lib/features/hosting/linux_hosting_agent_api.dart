@@ -1020,3 +1020,75 @@ extension LinuxHostingAgentTerminal on LinuxHostingAgentApi {
     return socket;
   }
 }
+
+
+extension LinuxHostingAgentAppTerminalSSH on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> terminalSshKeys(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/terminal/ssh-keys',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load application SSH terminal keys.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> addTerminalSshKey(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String publicKey,
+  }) async {
+    final key = publicKey.trim();
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        key.length < 80 || key.length > 16384 ||
+        key.runes.any((rune) => rune < 32 || rune == 127)) {
+      throw const FormatException('Provide a valid OpenSSH public key.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/terminal/ssh-keys',
+      data: {'public_key': key},
+    );
+    if (response.statusCode != 200 || response.data?['key'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not register the application SSH key.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<void> deleteTerminalSshKey(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String keyId,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(keyId)) {
+      throw const FormatException('Invalid application or SSH key identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/terminal/ssh-keys/$keyId',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not revoke the application SSH key.',
+      );
+    }
+  }
+}

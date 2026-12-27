@@ -936,6 +936,162 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     }
   }
 
+  Future<void> _manageSshTerminalKeys(Map<String, dynamic> app) async {
+    final config = _config;
+    final appId = app['id'] as String?;
+    if (config == null || appId == null) return;
+    final publicKey = TextEditingController();
+    List<Map<String, dynamic>> keys = const [];
+    Map<String, dynamic> details = const {};
+    try {
+      details = await _api.terminalSshKeys(config, appId);
+      keys = (details['items'] as List? ?? const [])
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+    } catch (error) {
+      if (mounted) _notify(_errorText(error));
+      publicKey.dispose();
+      return;
+    }
+    if (!mounted) {
+      publicKey.dispose();
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, update) {
+          final username = details['username'] as String? ?? app['slug'] as String? ?? 'app';
+          final port = details['port'] as int? ?? 8023;
+          final host = Uri.parse(config.endpoint).host;
+          final fingerprint =
+              _capabilities['ssh_terminal_host_key_fingerprint'] as String?;
+          return AlertDialog(
+            title: Text('SSH terminal · ${app['name'] ?? 'Application'}'),
+            content: SizedBox(
+              width: 520,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Key-only access to this application’s isolated terminal. '
+                    'Exec commands, SFTP/SCP and port forwarding are disabled.',
+                  ),
+                  const SizedBox(height: 10),
+                  SelectableText('ssh -p $port $username@$host'),
+                  if (fingerprint != null && fingerprint.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    SelectableText('Host key: $fingerprint'),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: publicKey,
+                    minLines: 2,
+                    maxLines: 4,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    decoration: const InputDecoration(
+                      labelText: 'OpenSSH public key',
+                      hintText: 'ssh-ed25519 AAAA…',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _busy ? null : () async {
+                        try {
+                          await _api.addTerminalSshKey(
+                            config,
+                            appId: appId,
+                            publicKey: publicKey.text,
+                          );
+                          final refreshed = await _api.terminalSshKeys(config, appId);
+                          update(() {
+                            details = refreshed;
+                            keys = (refreshed['items'] as List? ?? const [])
+                                .whereType<Map>()
+                                .map((item) => Map<String, dynamic>.from(item))
+                                .toList();
+                            publicKey.clear();
+                          });
+                        } catch (error) {
+                          if (dialogContext.mounted) {
+                            ScaffoldMessenger.of(dialogContext).showSnackBar(
+                              SnackBar(content: Text(_errorText(error))),
+                            );
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.add_rounded),
+                      label: const Text('Register key'),
+                    ),
+                  ),
+                  const Divider(height: 20),
+                  Text('REGISTERED KEYS · ${keys.length}'),
+                  const SizedBox(height: 6),
+                  if (keys.isEmpty)
+                    const Text('No SSH keys registered.')
+                  else
+                    SizedBox(
+                      height: 180,
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: keys.length,
+                        itemBuilder: (context, index) {
+                          final key = keys[index];
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(key['fingerprint'] as String? ?? 'SSH key'),
+                            subtitle: Text(
+                              '${key['key_type'] ?? 'key'} · added ${key['created'] ?? ''}',
+                            ),
+                            trailing: IconButton(
+                              tooltip: 'Revoke key',
+                              icon: const Icon(Icons.delete_outline_rounded),
+                              onPressed: _busy ? null : () async {
+                                try {
+                                  await _api.deleteTerminalSshKey(
+                                    config,
+                                    appId: appId,
+                                    keyId: key['id'] as String,
+                                  );
+                                  update(() => keys = keys
+                                      .where((item) => item['id'] != key['id'])
+                                      .toList());
+                                } catch (error) {
+                                  if (dialogContext.mounted) {
+                                    ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                      SnackBar(content: Text(_errorText(error))),
+                                    );
+                                  }
+                                }
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    publicKey.dispose();
+  }
+
   Future<void> _terminal(Map<String, dynamic> app) async {
     final config = _config;
     if (config == null) return;
@@ -2155,6 +2311,13 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                               tooltip: 'Workload terminal',
                               onPressed: _busy ? null : () => _terminal(app),
                               icon: const Icon(Icons.terminal_rounded),
+                            ),
+                          if (_capabilities['ssh_terminal'] == true &&
+                              app['runtime'] != 'static')
+                            IconButton(
+                              tooltip: 'Manage SSH terminal keys',
+                              onPressed: _busy ? null : () => _manageSshTerminalKeys(app),
+                              icon: const Icon(Icons.key_outlined),
                             ),
                           if (app['runtime'] != 'static') ...[
                             IconButton(
