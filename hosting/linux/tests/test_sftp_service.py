@@ -64,6 +64,47 @@ def test_sftp_listener_enforces_read_only_chroot_and_no_shell(tmp_path):
     asyncio.run(exercise())
 
 
+def test_sftp_public_key_authentication_and_password_fallback_revocation(tmp_path):
+    async def exercise():
+        store = SFTPStore(tmp_path / "sftp")
+        store.create_user("alice", PASSWORD)
+        client_key = asyncssh.generate_private_key("ssh-ed25519")
+        store.add_public_key("alice", client_key.export_public_key().decode("utf-8"))
+        store.set_enabled(True)
+        connections = set()
+        sock, port = _listener_socket()
+        listener = await asyncssh.create_server(
+            lambda: SFTPAuthServer(store, connections, {}),
+            server_host_keys=[asyncssh.generate_private_key("ssh-ed25519")],
+            sftp_factory=lambda channel: RestrictedSFTPServer(channel, store),
+            sftp_version=3,
+            sock=sock,
+            allow_pty=False,
+            agent_forwarding=False,
+            x11_forwarding=False,
+            line_editor=False,
+        )
+        try:
+            with pytest.raises(asyncssh.PermissionDenied):
+                await asyncssh.connect(
+                    "127.0.0.1", port, username="alice",
+                    password=PASSWORD, known_hosts=None,
+                )
+            async with await asyncssh.connect(
+                "127.0.0.1", port, username="alice",
+                client_keys=[client_key], known_hosts=None,
+            ) as connection:
+                async with connection.start_sftp_client() as sftp:
+                    assert all(name in {".", ".."} for name in await sftp.listdir("/"))
+        finally:
+            listener.close()
+            await listener.wait_closed()
+            for connection in list(connections):
+                connection.close()
+
+    asyncio.run(exercise())
+
+
 def test_sftp_write_revocation_applies_to_an_existing_session(tmp_path):
     async def exercise():
         store = SFTPStore(tmp_path / "sftp")
