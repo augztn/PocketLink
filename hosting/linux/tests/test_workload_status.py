@@ -17,6 +17,76 @@ def client(tmp_path, monkeypatch):
     return TestClient(hosting.app)
 
 
+def test_workload_health_check_defaults_and_persists_configuration(client):
+    app_id = _create_active_workload()
+    url = f"/api/apps/{app_id}/health-check"
+
+    default = client.get(url, headers=AUTH)
+    assert default.status_code == 200
+    assert default.json()["configured"] is False
+    assert default.json()["health_check"] == {
+        "path": "/",
+        "expected_status": None,
+        "request_timeout_seconds": 1.0,
+        "startup_timeout_seconds": 20.0,
+    }
+
+    configured = client.put(url, headers=AUTH, json={
+        "path": "/health/ready",
+        "expected_status": 204,
+        "request_timeout_seconds": 2.5,
+        "startup_timeout_seconds": 45,
+    })
+    assert configured.status_code == 200
+    assert configured.json()["configured"] is True
+    assert configured.json()["health_check"]["expected_status"] == 204
+
+    fetched = client.get(url, headers=AUTH)
+    assert fetched.json()["health_check"]["path"] == "/health/ready"
+    assert fetched.json()["health_check"]["startup_timeout_seconds"] == 45.0
+
+    deleted = client.delete(url, headers=AUTH)
+    assert deleted.status_code == 200
+    assert deleted.json()["configured"] is False
+    assert deleted.json()["health_check"]["path"] == "/"
+
+
+@pytest.mark.parametrize("payload", [
+    {"path": "https://example.com/"},
+    {"path": "//example.com/"},
+    {"path": "/health/../admin"},
+    {"path": "/health?redirect=https://example.com"},
+    {"path": "/health", "expected_status": 500},
+    {"path": "/health", "request_timeout_seconds": 0.01},
+    {"path": "/health", "startup_timeout_seconds": 500},
+])
+def test_workload_health_check_rejects_invalid_configuration(client, payload):
+    app_id = _create_active_workload()
+    response = client.put(
+        f"/api/apps/{app_id}/health-check",
+        headers=AUTH,
+        json=payload,
+    )
+    assert response.status_code in {400, 422}
+
+
+def test_workload_health_check_requires_auth_and_dynamic_workload(client):
+    app_id = _create_active_workload()
+    url = f"/api/apps/{app_id}/health-check"
+    assert client.get(url).status_code == 401
+
+    static_id = "c" * 32
+    with hosting.database() as connection:
+        connection.execute(
+            "INSERT INTO apps(id,name,slug,kind,runtime,state,created,release) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (static_id, "Static", "static-health", "website", "static", "active", 1, "d" * 32),
+        )
+    assert client.get(
+        f"/api/apps/{static_id}/health-check", headers=AUTH,
+    ).status_code == 400
+
+
 def test_capabilities_advertise_interval_scheduling(client):
     response = client.get("/api/capabilities", headers=AUTH)
     assert response.status_code == 200
