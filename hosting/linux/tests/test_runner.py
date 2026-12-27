@@ -442,3 +442,12 @@ def test_app_data_path_is_stable_across_deployments(tmp_path):
     second = runner._app_data_path("a" * 32)
     assert first == second
     assert (second / "state.json").read_text("utf-8") == '{"saved":true}'
+
+
+@pytest.mark.parametrize("cpu_limit", ["nan", "inf", "-inf"])
+def test_resource_limit_defaults_reject_non_finite_cpu_values(tmp_path, monkeypatch, cpu_limit):
+    monkeypatch.setenv("POCKETLINK_WORKLOAD_CPUS", cpu_limit)
+    runner = WorkloadRunner(tmp_path)
+
+    with pytest.raises(RunnerError, match="must be positive"):
+        runner.resource_limit_defaults()
