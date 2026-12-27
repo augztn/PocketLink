@@ -4,6 +4,9 @@ import androidx.documentfile.provider.DocumentFile
 import fi.iki.elonen.NanoHTTPD
 import java.net.URLEncoder
 import java.net.URLDecoder
+import java.io.File
+import java.io.FileInputStream
+import java.io.OutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -25,6 +28,9 @@ internal class NativeWebDavVolumeRoutes(
     private val resolveRoot: (String) -> DocumentFile?,
     private val fileResponse: (String, String, NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response,
     private val mimeFor: (String) -> String,
+    private val isWriteEnabled: () -> Boolean = { false },
+    private val openOutputStream: ((DocumentFile) -> OutputStream?)? = null,
+    private val markMediaIndexDirty: () -> Unit = {},
     private val resolvedFileResponse: ((DocumentFile, NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response)? = null
 ) {
     fun serve(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response? {
@@ -35,6 +41,10 @@ internal class NativeWebDavVolumeRoutes(
             NanoHTTPD.Method.OPTIONS -> options()
             NanoHTTPD.Method.PROPFIND -> if (isReadEnabled()) propfind(session) else readDisabled()
             NanoHTTPD.Method.GET, NanoHTTPD.Method.HEAD -> if (isReadEnabled()) read(session) else readDisabled()
+            NanoHTTPD.Method.PUT -> if (isWriteEnabled()) put(session) else writeDisabled()
+            NanoHTTPD.Method.DELETE -> if (isWriteEnabled()) delete(session) else writeDisabled()
+            NanoHTTPD.Method.MOVE -> if (isWriteEnabled()) move(session) else writeDisabled()
+            NanoHTTPD.Method.MKCOL -> if (isWriteEnabled()) makeCollection(session) else writeDisabled()
             else -> methodNotAllowed()
         }
     }
@@ -356,6 +366,16 @@ internal class NativeWebDavVolumeRoutes(
         }.format(Date(timestamp))
 
     private fun xmlEscape(value: String): String = webDavXmlEscape(value)
+
+    private fun writeDisabled() = response(
+        NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED,
+        "SAF WebDAV writes are disabled in Host settings"
+    ).apply { addHeader("Allow", ALLOW) }
+
+    private fun writeForbidden() = response(
+        NanoHTTPD.Response.Status.FORBIDDEN,
+        "The selected SAF provider or volume does not permit this write"
+    )
 
     private fun readDisabled() = response(NanoHTTPD.Response.Status.FORBIDDEN, "WebDAV read access is disabled in Host settings")
     private fun badRequest() = response(NanoHTTPD.Response.Status.BAD_REQUEST, "Invalid WebDAV volume path")
