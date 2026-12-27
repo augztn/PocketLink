@@ -1,0 +1,22 @@
+[package]
+name = "pocketlink-wasm-runtime"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.96"
+publish = false
+license = "GPL-3.0-only"
+description = "Embedded Wasmer Android ABI smoke-test bridge for PocketLink"
+
+[lib]
+name = "pocketlink_wasm_runtime"
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "=0.21.1"
+wasmer = { version = "=7.5.0", default-features = false, features = ["sys", "cranelift", "wat"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+strip = "symbols"
