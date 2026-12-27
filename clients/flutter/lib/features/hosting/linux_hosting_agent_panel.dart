@@ -590,6 +590,135 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
   }
 
 
+  Future<void> _manageHealthCheck(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null || app['runtime'] == 'static') return;
+    final appId = app['id'] as String;
+    final path = TextEditingController();
+    final expectedStatus = TextEditingController();
+    final requestTimeout = TextEditingController();
+    final startupTimeout = TextEditingController();
+    try {
+      final initial = await _api.healthCheck(config, appId);
+      final health = Map<String, dynamic>.from(initial['health_check'] as Map);
+      final configured = initial['configured'] == true;
+      path.text = health['path'] as String? ?? '/';
+      expectedStatus.text = health['expected_status']?.toString() ?? '';
+      requestTimeout.text = '${health['request_timeout_seconds'] ?? 1}';
+      startupTimeout.text = '${health['startup_timeout_seconds'] ?? 20}';
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('${app['name']} · Health check'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('The agent probes this path on the private workload port before marking a website ready. Settings apply on the next start or restart. Redirects are not followed.'),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: path,
+                    decoration: const InputDecoration(
+                      labelText: 'HTTP path',
+                      hintText: '/health/ready',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: expectedStatus,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Expected HTTP status (optional)',
+                      helperText: '200–499; empty accepts any response below 500',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: requestTimeout,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Request timeout (seconds)',
+                      helperText: '0.2–5 seconds',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: startupTimeout,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                      labelText: 'Startup deadline (seconds)',
+                      helperText: '1–120 seconds',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            if (configured)
+              TextButton(
+                onPressed: () async {
+                  try {
+                    await _api.resetHealthCheck(config, appId);
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                    if (mounted) _notify('Default HTTP health check restored.');
+                  } catch (error) {
+                    if (mounted) _notify(_errorText(error));
+                  }
+                },
+                child: const Text('Restore defaults'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final statusText = expectedStatus.text.trim();
+                final status = statusText.isEmpty ? null : int.tryParse(statusText);
+                final requestSeconds = double.tryParse(requestTimeout.text.trim());
+                final startupSeconds = double.tryParse(startupTimeout.text.trim());
+                if ((statusText.isNotEmpty && status == null) ||
+                    requestSeconds == null ||
+                    startupSeconds == null) {
+                  _notify('Enter valid status and timeout values.');
+                  return;
+                }
+                try {
+                  await _api.updateHealthCheck(
+                    config,
+                    appId: appId,
+                    path: path.text.trim(),
+                    expectedStatus: status,
+                    requestTimeoutSeconds: requestSeconds,
+                    startupTimeoutSeconds: startupSeconds,
+                  );
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (mounted) _notify('Health check saved. Restart the workload to apply it.');
+                } catch (error) {
+                  if (mounted) _notify(_errorText(error));
+                }
+              },
+              child: const Text('Save health check'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      path.dispose();
+      expectedStatus.dispose();
+      requestTimeout.dispose();
+      startupTimeout.dispose();
+    }
+  }
+
+
   Future<void> _manageResourceLimits(Map<String, dynamic> app) async {
     final config = _config;
     if (config == null || app['runtime'] == 'static') return;
@@ -1990,6 +2119,12 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                             IconButton(
                               tooltip: 'Metrics history',
                               onPressed: _busy ? null : () => _metricsHistory(app),
+                              icon: const Icon(Icons.monitor_heart_outlined),
+                            ),
+                          if (app['runtime'] != 'static')
+                            IconButton(
+                              tooltip: 'Configure HTTP health check',
+                              onPressed: _busy ? null : () => _manageHealthCheck(app),
                               icon: const Icon(Icons.monitor_heart_outlined),
                             ),
                           if (app['runtime'] != 'static')
