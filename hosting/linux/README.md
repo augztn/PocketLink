@@ -66,7 +66,7 @@ To additionally test an actual app-scoped interactive SSH session, use an applic
 python3 -m app.host_validation --app-slug my-app --identity ~/.ssh/pocketlink_app_ed25519
 ```
 
-This optional check requires the host key fingerprint to match first. It requests a PTY and sends only the shell built-in `exit`; it does not issue an SSH exec request. OpenSSH must already trust the key via the validator's fingerprint check. Keep port 8090 private and run the validator on the hosting host or a trusted management machine.
+This optional check requires the host key fingerprint to match first. It requests a PTY and sends only the shell built-in `exit`; it does not issue an SSH exec request. OpenSSH must already trust the key via the validator's fingerprint check. Keep port 8090 private and run the validator on the hosting host. The API token is sent only to loopback over HTTP; `--host` selects the SSH/TCP target, not the API address.
 
 ## API
 

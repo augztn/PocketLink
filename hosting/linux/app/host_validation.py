@@ -11,7 +11,6 @@ import shutil
 import socket
 import stat
 import subprocess
-import sys
 import tempfile
 import urllib.error
 import urllib.request
@@ -78,6 +77,8 @@ class Validator:
         self.root = args.directory.resolve()
         self.env_path = args.env_file.resolve()
         self.env = parse_env(self.env_path)
+        configured_port = self.env.get("POCKETLINK_SSH_TERMINAL_HOST_PORT", "8023")
+        self.ssh_port = args.ssh_port if args.ssh_port is not None else int(configured_port)
         self.failed = 0
         self.skipped = 0
         self.capabilities = None
@@ -123,10 +124,14 @@ class Validator:
             value = self.env.get(key, "")
             valid = bool(value) and "REPLACE_WITH" not in value and "GENERATE_WITH" not in value
             self.report(key, valid, "configured" if valid else "unset or placeholder")
-        data_path = Path(self.env.get("POCKETLINK_HOSTING_HOST_DATA", "/"))
-        socket_path = Path(self.env.get("POCKETLINK_PODMAN_SOCKET", "/"))
-        self.report("Absolute data directory", data_path.is_absolute(), str(data_path))
-        self.report("Absolute Podman socket path", socket_path.is_absolute(), str(socket_path))
+        data_value = self.env.get("POCKETLINK_HOSTING_HOST_DATA", "")
+        socket_value = self.env.get("POCKETLINK_PODMAN_SOCKET", "")
+        data_path = Path(data_value) if data_value else Path(".")
+        socket_path = Path(socket_value) if socket_value else Path(".")
+        self.report("Absolute data directory", bool(data_value) and data_path.is_absolute(),
+                    data_value or "not configured")
+        self.report("Absolute Podman socket path", bool(socket_value) and socket_path.is_absolute(),
+                    socket_value or "not configured")
         try:
             int(self.env.get("PODMAN_SOCKET_GID", ""))
             gid_valid = True
@@ -187,7 +192,7 @@ class Validator:
                 raise RuntimeError("POCKETLINK_HOSTING_TOKEN is not configured")
             headers["Authorization"] = "Bearer " + token
         request = urllib.request.Request(
-            f"http://{self.args.host}:{self.args.api_port}{path}", headers=headers
+            f"http://127.0.0.1:{self.args.api_port}{path}", headers=headers
         )
         with urllib.request.urlopen(request, timeout=5) as response:
             return json.loads(response.read().decode("utf-8"))
@@ -305,17 +310,17 @@ class Validator:
     def run(self):
         print("PocketLink Linux Hosting — host validation")
         print(f"Directory: {self.root}")
-        print(f"API: http://{self.args.host}:{self.args.api_port}")
+        print(f"API: http://127.0.0.1:{self.args.api_port}")
         data_path, socket_path = self.check_configuration()
-        self.report("Host data directory", data_path.is_dir(), str(data_path))
+        self.report("Host data directory", bool(self.env.get("POCKETLINK_HOSTING_HOST_DATA")) and data_path.is_dir(),
+                    str(data_path) if self.env.get("POCKETLINK_HOSTING_HOST_DATA") else "not configured")
         self.check_compose()
         self.check_podman(socket_path)
         self.check_api()
-        ssh_port = int(self.env.get("POCKETLINK_SSH_TERMINAL_HOST_PORT", "8023"))
         sftp_port = int(self.env.get("POCKETLINK_SFTP_HOST_PORT", "8022"))
-        self.check_tcp("SSH TCP listener", ssh_port)
+        self.check_tcp("SSH TCP listener", self.ssh_port)
         self.check_tcp("SFTP TCP listener", sftp_port)
-        known_host_line = self.check_ssh_host_key(ssh_port)
+        known_host_line = self.check_ssh_host_key(self.ssh_port)
         self.ssh_smoke(known_host_line)
         print(f"Summary: {self.failed} failed, {self.skipped} skipped")
         return 1 if self.failed else 0
