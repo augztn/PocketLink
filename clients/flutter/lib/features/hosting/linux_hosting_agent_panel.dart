@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:xterm2/xterm.dart';
+import 'package:xterm2/flutter.dart';
 
 import 'linux_hosting_agent_api.dart';
 
@@ -940,43 +942,67 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     final appId = app['id'] as String;
     WebSocket? socket;
     StreamSubscription<dynamic>? subscription;
-    final command = TextEditingController();
-    final output = StringBuffer();
     StateSetter? updateDialog;
     var closed = false;
+    final terminal = Terminal(maxLines: 10000);
 
     try {
       socket = await _api.connectTerminal(config, appId: appId);
+      terminal.onOutput = (data) {
+        final activeSocket = socket;
+        if (activeSocket == null || activeSocket.readyState != WebSocket.open) {
+          return;
+        }
+        final bytes = utf8.encode(data);
+        const frameLimit = 32 * 1024;
+        for (var offset = 0; offset < bytes.length; offset += frameLimit) {
+          final end = offset + frameLimit < bytes.length
+              ? offset + frameLimit
+              : bytes.length;
+          activeSocket.add(bytes.sublist(offset, end));
+        }
+      };
+      terminal.onResize = (columns, rows, pixelWidth, pixelHeight) {
+        final activeSocket = socket;
+        if (activeSocket != null && activeSocket.readyState == WebSocket.open) {
+          activeSocket.add(jsonEncode({
+            'type': 'resize',
+            'rows': rows.clamp(2, 200),
+            'columns': columns.clamp(2, 400),
+          }));
+        }
+      };
+
       subscription = socket.listen(
         (event) {
           if (event is List<int>) {
-            output.write(utf8.decode(event, allowMalformed: true));
+            terminal.write(utf8.decode(event, allowMalformed: true));
           } else if (event is String) {
             try {
               final message = jsonDecode(event);
               if (message is Map && message['type'] == 'ready') {
-                output.writeln('[Connected to isolated workload terminal]');
+                terminal.write('\\r\\n[Connected to isolated workload terminal]\\r\\n');
                 socket?.add(jsonEncode({
                   'type': 'resize',
-                  'rows': 28,
-                  'columns': 100,
+                  'rows': terminal.viewHeight.clamp(2, 200),
+                  'columns': terminal.viewWidth.clamp(2, 400),
                 }));
               } else if (message is Map && message['type'] == 'exit') {
-                output.writeln('[Shell exited: ${message['code']}]');
+                terminal.write('\\r\\n[Shell exited: ${message['code']}]\\r\\n');
               }
             } catch (_) {
-              output.writeln(event);
+              terminal.write(event);
             }
           }
           updateDialog?.call(() {});
         },
         onError: (Object error) {
-          output.writeln('[Terminal error: ${_errorText(error)}]');
+          terminal.write('\\r\\n[Terminal error: ${_errorText(error)}]\\r\\n');
           updateDialog?.call(() {});
         },
         onDone: () {
           closed = true;
-          output.writeln('[Terminal connection closed]');
+          terminal.write('\\r\\n[Terminal connection closed]\\r\\n');
           updateDialog?.call(() {});
         },
       );
@@ -987,75 +1013,54 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
         builder: (dialogContext) => StatefulBuilder(
           builder: (dialogContext, setDialogState) {
             updateDialog = setDialogState;
-            void sendCommand() {
-              final line = command.text;
-              if (line.trim().isEmpty || closed || socket?.readyState != WebSocket.open) {
-                return;
-              }
-              socket!.add(utf8.encode('$line\n'));
-              command.clear();
-              setDialogState(() {});
-            }
-
             return AlertDialog(
               title: Text('${app['name']} · Workload Terminal'),
               content: SizedBox(
                 width: MediaQuery.of(dialogContext).size.width * 0.9,
-                height: MediaQuery.of(dialogContext).size.height * 0.65,
+                height: MediaQuery.of(dialogContext).size.height * 0.72,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Isolated container · /workspace read-only · /data writable · no network access. '
-                      'Line-based input; full-screen terminal applications are not supported.',
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.circle,
+                          size: 9,
+                          color: closed ? Colors.redAccent : Colors.greenAccent,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            closed ? 'Disconnected' : 'Isolated container · /workspace read-only · /data writable',
+                            style: Theme.of(dialogContext).textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 10),
                     Expanded(
-                      child: Container(
-                        color: const Color(0xFF101114),
-                        padding: const EdgeInsets.all(12),
-                        child: SingleChildScrollView(
-                          child: SelectableText(
-                            output.toString(),
-                            style: const TextStyle(
-                              color: Color(0xFFE3E5EA),
-                              fontFamily: 'monospace',
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          color: const Color(0xFF000000),
+                          child: TerminalView(
+                            terminal,
+                            autofocus: true,
+                            autoResize: true,
+                            cursorBlink: true,
+                            theme: TerminalThemes.whiteOnBlack,
+                            textStyle: const TerminalStyle(
                               fontSize: 12,
-                              height: 1.35,
+                              fontFamily: 'monospace',
                             ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: command,
-                      autofocus: true,
-                      enabled: !closed,
-                      textInputAction: TextInputAction.send,
-                      maxLength: 4096,
-                      onSubmitted: (_) => sendCommand(),
-                      decoration: InputDecoration(
-                        prefixText: '\$ ',
-                        hintText: closed ? 'Connection closed' : 'Enter a command',
-                        border: const OutlineInputBorder(),
-                        counterText: '',
-                        suffixIcon: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: 'Interrupt current command',
-                              onPressed: closed ? null : () => socket?.add([3]),
-                              icon: const Icon(Icons.stop_circle_outlined),
-                            ),
-                            IconButton(
-                              tooltip: 'Send command',
-                              onPressed: closed ? null : sendCommand,
-                              icon: const Icon(Icons.send_rounded),
-                            ),
-                          ],
-                        ),
-                      ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Input is confined to this workload container. Installed shell tools depend on its runtime image.',
+                      style: Theme.of(dialogContext).textTheme.bodySmall,
                     ),
                   ],
                 ),
@@ -1074,13 +1079,14 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       if (mounted) _notify('Terminal unavailable: ${_errorText(error)}');
     } finally {
       updateDialog = null;
+      terminal.onOutput = null;
+      terminal.onResize = null;
       await subscription?.cancel();
       if (socket != null) {
         try {
           await socket.close(WebSocketStatus.normalClosure);
         } catch (_) {}
       }
-      command.dispose();
     }
   }
 
