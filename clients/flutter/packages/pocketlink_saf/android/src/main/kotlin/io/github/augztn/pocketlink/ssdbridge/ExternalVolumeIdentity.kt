@@ -19,3 +19,6 @@ internal fun uniqueExternalVolumeKeys(identities: List<String>): List<String?> =
     identities.map { identity ->
         if (identities.count { it == identity } == 1) externalVolumeKey(identity) else null
     }
+
+internal fun isExternalVolumeIdentityAmbiguous(identity: String, identities: List<String>): Boolean =
+    identities.count { it == identity } > 1
