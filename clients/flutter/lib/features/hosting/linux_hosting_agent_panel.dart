@@ -1265,6 +1265,135 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
               }
             }
 
+            Future<void> manageKeys(String username) async {
+              final publicKey = TextEditingController();
+              var keys = <Map<String, dynamic>>[];
+              try {
+                keys = await _api.sftpUserKeys(config, username: username);
+              } catch (error) {
+                publicKey.dispose();
+                if (dialogContext.mounted) _notify(_errorText(error));
+                return;
+              }
+              if (!dialogContext.mounted) {
+                publicKey.dispose();
+                return;
+              }
+              await showDialog<void>(
+                context: dialogContext,
+                builder: (keyContext) => StatefulBuilder(
+                  builder: (keyContext, updateKeys) => AlertDialog(
+                    title: Text('SSH keys · $username'),
+                    content: SizedBox(
+                      width: 520,
+                      height: 420,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Paste an OpenSSH public key. The private key stays on your client and must never be uploaded.',
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: publicKey,
+                            minLines: 2,
+                            maxLines: 4,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            decoration: const InputDecoration(
+                              labelText: 'OpenSSH public key',
+                              hintText: 'ssh-ed25519 AAAA…',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: FilledButton.icon(
+                              onPressed: () async {
+                                try {
+                                  await _api.addSftpUserKey(
+                                    config,
+                                    username: username,
+                                    publicKey: publicKey.text.trim(),
+                                  );
+                                  publicKey.clear();
+                                  final refreshed = await _api.sftpUserKeys(
+                                    config,
+                                    username: username,
+                                  );
+                                  if (keyContext.mounted) {
+                                    updateKeys(() => keys = refreshed);
+                                    await refresh();
+                                  }
+                                } catch (error) {
+                                  if (keyContext.mounted) _notify(_errorText(error));
+                                }
+                              },
+                              icon: const Icon(Icons.key_rounded),
+                              label: const Text('Add key'),
+                            ),
+                          ),
+                          const Divider(),
+                          const Text('REGISTERED KEYS'),
+                          const SizedBox(height: 6),
+                          Expanded(
+                            child: keys.isEmpty
+                                ? const Center(child: Text('No SSH keys registered.'))
+                                : ListView(
+                                    children: [
+                                      for (final key in keys)
+                                        ListTile(
+                                          contentPadding: EdgeInsets.zero,
+                                          title: Text(key['key_type'] as String? ?? 'SSH key'),
+                                          subtitle: SelectableText(
+                                            key['fingerprint'] as String? ?? '',
+                                          ),
+                                          trailing: IconButton(
+                                            tooltip: 'Revoke key',
+                                            icon: const Icon(Icons.delete_outline_rounded),
+                                            onPressed: () async {
+                                              try {
+                                                await _api.deleteSftpUserKey(
+                                                  config,
+                                                  username: username,
+                                                  keyId: key['id'] as String,
+                                                );
+                                                final refreshed = await _api.sftpUserKeys(
+                                                  config,
+                                                  username: username,
+                                                );
+                                                if (keyContext.mounted) {
+                                                  updateKeys(() => keys = refreshed);
+                                                  await refresh();
+                                                }
+                                              } catch (error) {
+                                                if (keyContext.mounted) _notify(_errorText(error));
+                                              }
+                                            },
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Security: adding the first key permanently switches this account to public-key authentication. Removing every key does not restore password login; add a replacement key to regain access.',
+                          ),
+                        ],
+                      ),
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(keyContext),
+                        child: const Text('Close'),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+              publicKey.dispose();
+            }
+
             Future<void> removeUser(String username) async {
               final confirmed = await showDialog<bool>(
                 context: dialogContext,
@@ -1365,11 +1494,16 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                                     contentPadding: EdgeInsets.zero,
                                     title: Text(user['username'] as String? ?? 'Unknown'),
                                     subtitle: Text(
-                                      '${user['enabled'] == 1 ? "Enabled" : "Disabled"} · ${user['writable'] == 1 ? "Read/write" : "Read-only"}',
+                                      '${user['enabled'] == 1 ? "Enabled" : "Disabled"} · ${user['writable'] == 1 ? "Read/write" : "Read-only"} · ${user['key_auth_required'] == 1 ? "SSH key only" : "Password until key added"}',
                                     ),
                                     trailing: Wrap(
                                       spacing: 0,
                                       children: [
+                                        IconButton(
+                                          tooltip: 'Manage SSH public keys',
+                                          onPressed: () => manageKeys(user['username'] as String),
+                                          icon: const Icon(Icons.key_rounded),
+                                        ),
                                         IconButton(
                                           tooltip: user['enabled'] == 1
                                               ? 'Disable account'
