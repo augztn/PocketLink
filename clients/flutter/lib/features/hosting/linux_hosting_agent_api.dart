@@ -780,3 +780,50 @@ extension LinuxHostingAgentBackups on LinuxHostingAgentApi {
     return Map<String, dynamic>.from(response.data!['application'] as Map);
   }
 }
+
+
+extension LinuxHostingAgentGitHubDeploy on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> deployGitHub(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String repositoryUrl,
+    required String branch,
+    String? accessToken,
+    required bool isStatic,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final uri = Uri.tryParse(repositoryUrl.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.toLowerCase() != 'github.com' ||
+        uri.userInfo.isNotEmpty || uri.query.isNotEmpty || uri.fragment.isNotEmpty ||
+        !RegExp(r'^/[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}/?$').hasMatch(uri.path)) {
+      throw const FormatException('Use a GitHub repository URL in the form https://github.com/owner/repository.');
+    }
+    if (branch.trim().isEmpty || branch.trim().length > 128 ||
+        branch.trim().contains(RegExp(r'[\s]'))) {
+      throw const FormatException('Enter a valid Git branch name.');
+    }
+    final token = accessToken?.trim();
+    if (token != null && token.isNotEmpty &&
+        (token.length < 20 || token.length > 512 || token.contains(RegExp(r'\s')))) {
+      throw const FormatException('GitHub access token must be 20–512 characters without spaces.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      isStatic ? 'api/apps/$appId/deploy/github' : 'api/apps/$appId/deploy/source/github',
+      data: {
+        'repository_url': repositoryUrl.trim(),
+        'branch': branch.trim(),
+        if (token != null && token.isNotEmpty) 'access_token': token,
+      },
+    );
+    if (response.statusCode != 200 || response.data?['deployment'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'GitHub deployment failed.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['deployment'] as Map);
+  }
+}
