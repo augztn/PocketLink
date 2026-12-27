@@ -913,6 +913,7 @@ def persist_workload_state(aid: str, observed: str) -> str:
 @app.post("/api/apps/{aid}/restart",dependencies=[Depends(auth)])
 def restart(aid:str):
  application,deployment=workload_row(aid)
+ if application["runtime"]=="static": raise HTTPException(400,"Static websites do not have a process to restart.")
  source=(ROOT/deployment["source_path"]).resolve()
  if ROOT not in source.parents or not source.is_dir():
   raise HTTPException(404,"Workload source is missing.")
