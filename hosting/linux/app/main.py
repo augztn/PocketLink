@@ -121,6 +121,7 @@ class AppDraft(BaseModel):
 class GitHubDeploy(BaseModel):
  repository_url:str=Field(min_length=1,max_length=300)
  branch:str=Field(default="main",min_length=1,max_length=128)
+ access_token:str|None=Field(default=None,min_length=20,max_length=512,repr=False)
 class RollbackRequest(BaseModel):
  release_id:str=Field(min_length=32,max_length=32,pattern=r"^[a-f0-9]{32}$")
 class ResourceLimitsBody(BaseModel):
@@ -492,9 +493,12 @@ class GitHubRedirectHandler(urllib.request.HTTPRedirectHandler):
   except ValueError: raise HTTPException(400,"GitHub archive redirected to an invalid URL")
   if target.scheme!="https" or target.hostname not in {"github.com","codeload.github.com"} or port not in (None,443) or target.username or target.password:
    raise HTTPException(400,"GitHub archive redirected to an unsupported host")
-  return super().redirect_request(request,fp,code,message,headers,new_url)
+  redirected=super().redirect_request(request,fp,code,message,headers,new_url)
+  if redirected is not None and request.has_header("Authorization") and target.hostname=="codeload.github.com":
+   redirected.add_unredirected_header("Authorization",request.get_header("Authorization"))
+  return redirected
 
-def fetch_github_archive(repository_url:str,branch:str)->bytes:
+def fetch_github_archive(repository_url:str,branch:str,access_token:str|None=None)->bytes:
  parsed=urlparse(repository_url)
  try: port=parsed.port
  except ValueError: raise HTTPException(400,"Invalid GitHub repository URL")
@@ -505,7 +509,12 @@ def fetch_github_archive(repository_url:str,branch:str)->bytes:
   raise HTTPException(400,"Invalid Git branch name")
  owner,repo=match.groups()
  url=f"https://github.com/{owner}/{repo}/archive/refs/heads/{quote(branch,safe='')}.zip"
- request=urllib.request.Request(url,headers={"User-Agent":"PocketLink-Hosting/1.0","Accept":"application/vnd.github+json"})
+ request_headers={"User-Agent":"PocketLink-Hosting/1.0","Accept":"application/vnd.github+json"}
+ if access_token is not None:
+  if not re.fullmatch(r"[A-Za-z0-9_\-]{20,512}",access_token):
+   raise HTTPException(400,"GitHub access token has an invalid format")
+  request_headers["Authorization"]="Bearer "+access_token
+ request=urllib.request.Request(url,headers=request_headers)
  try:
   with urllib.request.build_opener(GitHubRedirectHandler()).open(request,timeout=20) as response:
    final=urlparse(response.geturl())
@@ -531,7 +540,7 @@ def deploy_github(aid:str,body:GitHubDeploy):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
  if not row: raise HTTPException(404,"Application not found")
  if row["kind"]!="website" or row["runtime"]!="static": raise HTTPException(400,"GitHub deploy only supports static websites")
- payload=fetch_github_archive(body.repository_url,body.branch)
+ payload=fetch_github_archive(body.repository_url,body.branch,body.access_token)
  upload=UploadFile(filename="github.zip",file=io.BytesIO(payload))
  root=ROOT/"sites"/aid; root.mkdir(parents=True,exist_ok=True); rid=uuid.uuid4().hex
  count,size=extract(upload,root/rid,strip_github_root=True)
@@ -951,7 +960,7 @@ def deploy_source_github(aid:str,body:GitHubDeploy):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
  if not row: raise HTTPException(404,"Application not found")
  if row["runtime"] not in {"node","python","go","php","bun","deno"}: raise HTTPException(400,"Source deployment requires Node.js, Python, Go, PHP, Bun or Deno.")
- payload=fetch_github_archive(body.repository_url,body.branch)
+ payload=fetch_github_archive(body.repository_url,body.branch,body.access_token)
  upload=UploadFile(filename="source.zip",file=io.BytesIO(payload))
  return deploy_source(aid,upload,True)
 
