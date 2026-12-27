@@ -26,6 +26,9 @@ internal class ExternalStorageAccess(
             it == "usb1" || it == "usb2" ||
                 Regex("usb-(?:[a-f0-9]{16}|manual-[a-f0-9]{16})").matches(it)
         } ?: return null
+        // Never apply an old SAF grant to a currently ambiguous volume ID.
+        // This protects persisted selections created before collision detection.
+        if (isAmbiguousVolumeId(id)) return null
         val raw = prefs.getString("volume_uri_$id", null)
             ?: prefs.getString(id, null)
         if (!shouldUseFilesystemRootFallback(raw)) {
@@ -46,6 +49,29 @@ internal class ExternalStorageAccess(
         val directory = volumeInfo.second.directory ?: return null
         if (!directory.isDirectory || !directory.canRead()) return null
         return DocumentFile.fromFile(directory)
+    }
+
+    private fun isAmbiguousVolumeId(id: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
+            ?: return false
+        val identities = manager.storageVolumes.mapNotNull { volume ->
+            if (!volume.isRemovable || volume.state !in setOf(
+                    Environment.MEDIA_MOUNTED,
+                    Environment.MEDIA_MOUNTED_READ_ONLY
+                )
+            ) return@mapNotNull null
+            val directory = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) volume.directory else null
+            externalVolumeIdentity(
+                volume.uuid,
+                directory?.absolutePath,
+                volume.getDescription(context).toString()
+            )
+        }
+        return identities.any { identity ->
+            externalVolumeKey(identity) == id &&
+                isExternalVolumeIdentityAmbiguous(identity, identities)
+        }
     }
 
     fun discoveredRemovableVolumes(): List<Pair<String, StorageVolume>> {
