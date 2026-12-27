@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
 
 USERNAME = re.compile(r"^[a-z][a-z0-9_-]{2,31}$")
@@ -231,7 +232,7 @@ class SFTPStore:
                 hashlib.sha256(blob).digest()
             ).rstrip(b"=").decode("ascii")
             return canonical, key_type, fingerprint
-        except (ValueError, TypeError, UnicodeEncodeError) as error:
+        except (ValueError, TypeError, UnicodeEncodeError, UnsupportedAlgorithm) as error:
             raise SFTPUserError("Provide a valid OpenSSH public key (Ed25519, RSA or ECDSA)") from error
 
     def add_public_key(self, username: str, public_key: str) -> dict[str, Any]:
