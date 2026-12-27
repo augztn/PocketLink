@@ -268,7 +268,7 @@ class NativeWebDavVolumeRoutesTest {
         Proxy.newProxyInstance(
             NanoHTTPD.IHTTPSession::class.java.classLoader,
             arrayOf(NanoHTTPD.IHTTPSession::class.java)
-        ) { _, method, _ ->
+        ) { _, method, args ->
             when (method.name) {
                 "getUri" -> uri
                 "getMethod" -> httpMethod
