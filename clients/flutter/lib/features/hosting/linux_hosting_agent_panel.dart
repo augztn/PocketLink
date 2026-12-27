@@ -863,7 +863,6 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
               if (line.trim().isEmpty || closed || socket?.readyState != WebSocket.open) {
                 return;
               }
-              output.writeln('$ $line');
               socket!.add(utf8.encode('$line\n'));
               command.clear();
               setDialogState(() {});
@@ -872,8 +871,8 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
             return AlertDialog(
               title: Text('${app['name']} · Workload Terminal'),
               content: SizedBox(
-                width: 760,
-                height: 480,
+                width: MediaQuery.of(dialogContext).size.width * 0.9,
+                height: MediaQuery.of(dialogContext).size.height * 0.65,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -907,7 +906,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => sendCommand(),
                       decoration: InputDecoration(
-                        prefixText: '$ ',
+                        prefixText: '\$ ',
                         hintText: closed ? 'Connection closed' : 'Enter a command',
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
