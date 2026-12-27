@@ -14,11 +14,17 @@ internal fun externalVolumeKey(identity: String): String {
     return "usb-$suffix"
 }
 
-/** Returns null for identities shared by multiple mounted volumes. */
+/** Only UUID/path identities are safe to persist across reconnects. */
+internal fun isExternalVolumeIdentityStable(identity: String): Boolean =
+    identity.startsWith("uuid:") || identity.startsWith("path:")
+
+/** Description-only identities can collide across different drives and reconnects. */
 internal fun uniqueExternalVolumeKeys(identities: List<String>): List<String?> =
     identities.map { identity ->
-        if (identities.count { it == identity } == 1) externalVolumeKey(identity) else null
+        if (isExternalVolumeIdentityStable(identity) &&
+            identities.count { it == identity } == 1
+        ) externalVolumeKey(identity) else null
     }
 
 internal fun isExternalVolumeIdentityAmbiguous(identity: String, identities: List<String>): Boolean =
-    identities.count { it == identity } > 1
+    !isExternalVolumeIdentityStable(identity) || identities.count { it == identity } > 1
