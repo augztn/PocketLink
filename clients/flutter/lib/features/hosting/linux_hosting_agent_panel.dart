@@ -359,6 +359,82 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     }
   }
 
+  Future<void> _deleteHostedApp(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    final confirmation = TextEditingController();
+    final slug = app['slug'] as String? ?? '';
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Delete hosted application?'),
+          content: SizedBox(
+            width: 440,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'This permanently removes ${app['name']}, its deployments, workload data, secrets, schedules, domain and stored backups. This cannot be undone.',
+                ),
+                const SizedBox(height: 12),
+                Text('Type "$slug" to confirm.'),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: confirmation,
+                  autofocus: true,
+                  autocorrect: false,
+                  onChanged: (_) => update(() {}),
+                  decoration: const InputDecoration(
+                    labelText: 'Application slug',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: confirmation.text.trim() == slug && slug.isNotEmpty
+                  ? () => Navigator.pop(dialogContext, true)
+                  : null,
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              child: const Text('Delete permanently'),
+            ),
+          ],
+        ),
+      ),
+    );
+    confirmation.dispose();
+    if (approved != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _busyApp = app['id'] as String;
+    });
+    try {
+      await _api.deleteApplication(config, app['id'] as String);
+      if (!mounted) return;
+      _notify('Application deleted.');
+      await _refresh();
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyApp = null;
+        });
+      }
+    }
+  }
+
   Future<void> _openWebDashboard() async {
     final endpoint = _config?.endpoint;
     if (endpoint == null) return;
@@ -2476,6 +2552,9 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                                 case 'backup':
                                   _downloadAppBackup(app);
                                   break;
+                                case 'delete':
+                                  _deleteHostedApp(app);
+                                  break;
                               }
                             },
                             itemBuilder: (context) => [
@@ -2485,6 +2564,8 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                               if (app['runtime'] != 'static')
                                 const PopupMenuItem(value: 'alerts', child: ListTile(leading: Icon(Icons.notifications_active_outlined), title: Text('Workload alerts'))),
                               const PopupMenuItem(value: 'backup', child: ListTile(leading: Icon(Icons.archive_outlined), title: Text('Download backup'))),
+                              const PopupMenuDivider(),
+                              const PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.delete_forever_outlined), title: Text('Delete application'))),
                             ],
                           ),
                           IconButton(
