@@ -144,6 +144,8 @@ class SFTPUserUpdate(BaseModel):
  enabled:bool|None=None
  writable:bool|None=None
  password:str|None=Field(default=None,min_length=16,max_length=128)
+class SFTPPublicKeyBody(BaseModel):
+ public_key:str=Field(min_length=80,max_length=16384)
 
 def secret_cipher()->Fernet:
  if not SECRET_KEY:
@@ -244,6 +246,33 @@ def delete_sftp_user(username:str):
  except SFTPUserError as error:
   raise HTTPException(error.status_code,str(error)) from error
  return {"deleted":True,"username":username}
+
+@app.get("/api/sftp/users/{username}/keys",dependencies=[Depends(auth)])
+def list_sftp_user_keys(username:str):
+ try:
+  return {"items":sftp_store.list_public_keys(username)}
+ except SFTPUserError as error:
+  raise HTTPException(error.status_code,str(error)) from error
+
+
+@app.post("/api/sftp/users/{username}/keys",dependencies=[Depends(auth)])
+def add_sftp_user_key(username:str,body:SFTPPublicKeyBody):
+ try:
+  key=sftp_store.add_public_key(username,body.public_key)
+ except SFTPUserError as error:
+  raise HTTPException(error.status_code,str(error)) from error
+ return {"key":key,"created":True,"password_authentication":"disabled_for_account"}
+
+
+@app.delete("/api/sftp/users/{username}/keys/{key_id}",dependencies=[Depends(auth)])
+def delete_sftp_user_key(username:str,key_id:str):
+ if not re.fullmatch(r"[a-f0-9]{32}",key_id):
+  raise HTTPException(400,"Invalid SSH key identifier")
+ try:
+  sftp_store.remove_public_key(username,key_id)
+ except SFTPUserError as error:
+  raise HTTPException(error.status_code,str(error)) from error
+ return {"deleted":True,"key_id":key_id}
 
 
 @app.post("/api/apps",dependencies=[Depends(auth)])
