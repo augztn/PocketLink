@@ -967,8 +967,8 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
         if (activeSocket != null && activeSocket.readyState == WebSocket.open) {
           activeSocket.add(jsonEncode({
             'type': 'resize',
-            'rows': rows.clamp(2, 200),
-            'columns': columns.clamp(2, 400),
+            'rows': rows.clamp(2, 200).toInt(),
+            'columns': columns.clamp(2, 400).toInt(),
           }));
         }
       };
@@ -984,8 +984,8 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                 terminal.write('\\r\\n[Connected to isolated workload terminal]\\r\\n');
                 socket?.add(jsonEncode({
                   'type': 'resize',
-                  'rows': terminal.viewHeight.clamp(2, 200),
-                  'columns': terminal.viewWidth.clamp(2, 400),
+                  'rows': terminal.viewHeight.clamp(2, 200).toInt(),
+                  'columns': terminal.viewWidth.clamp(2, 400).toInt(),
                 }));
               } else if (message is Map && message['type'] == 'exit') {
                 terminal.write('\\r\\n[Shell exited: ${message['code']}]\\r\\n');
@@ -1047,7 +1047,6 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                             terminal,
                             autofocus: true,
                             autoResize: true,
-                            cursorBlink: true,
                             theme: TerminalThemes.whiteOnBlack,
                             textStyle: const TerminalStyle(
                               fontSize: 12,
