@@ -111,6 +111,9 @@ function render(){
    actions.append(button('Health check',function(){healthCheck(app);}));
    actions.append(button('Resource limits',function(){resourceLimits(app);}));
    actions.append(button('Schedules',function(){schedules(app);}));
+   actions.append(button('Alerts',function(){alerts(app);}));
+   actions.append(button('Metrics history',function(){metricsHistory(app);}));
+   actions.append(button('SSH keys',function(){sshKeys(app);}));
   }
   actions.append(button('Domain',function(){domain(app);}));
   actions.append(button('Secrets',function(){secrets(app);}));
@@ -156,6 +159,58 @@ function lifecycle(app,action){return api('/api/apps/'+escapePath(app.id)+'/'+ac
 function openText(title,value){var pre=document.createElement('pre');text(pre,value||'No output available.');showDialog(title,pre,'Close',null);}
 function logs(app){api('/api/apps/'+escapePath(app.id)+'/logs?tail=200').then(function(data){openText('Logs · '+app.name,data.logs);}).catch(showError);}
 function builds(app){api('/api/apps/'+escapePath(app.id)+'/builds').then(function(data){var list=document.createElement('div');(data.items||[]).forEach(function(item){var section=document.createElement('section');var heading=document.createElement('strong');text(heading,(item.status||'unknown').toUpperCase()+' · '+new Date(item.created*1000).toLocaleString());var pre=document.createElement('pre');text(pre,item.log||'');section.append(heading,pre);list.append(section);});showDialog('Build history · '+app.name,list,'Close',null);}).catch(showError);}
+function alerts(app){
+ api('/api/apps/'+escapePath(app.id)+'/alerts?limit=50').then(function(data){
+  var list=document.createElement('div'),items=data.items||[];
+  if(!items.length){var empty=document.createElement('p');empty.className='muted';empty.textContent='No recorded workload alerts.';list.append(empty);}
+  items.forEach(function(item){
+   var row=document.createElement('section');row.className='card';
+   var title=document.createElement('strong');text(title,(item.metric||'Metric').replace(/_/g,' ').toUpperCase()+' · '+(item.status||'unknown').toUpperCase());
+   var detail=document.createElement('p');detail.className='muted small';
+   text(detail,'Observed: '+(item.observed_value==null?'—':item.observed_value)+' · Started: '+(item.started_at?new Date(item.started_at*1000).toLocaleString():'—')+' · Resolved: '+(item.resolved_at?new Date(item.resolved_at*1000).toLocaleString():'Active'));
+   row.append(title,detail);list.append(row);
+  });
+  showDialog('Alert history · '+app.name,list,'Close',null);
+ }).catch(showError);
+}
+function metricsHistory(app){
+ api('/api/apps/'+escapePath(app.id)+'/metrics/history?limit=100').then(function(data){
+  var wrap=document.createElement('div'),items=data.items||[];
+  if(!items.length){var empty=document.createElement('p');empty.className='muted';empty.textContent='No metric samples have been recorded yet. Open Metrics to collect a fresh sample.';wrap.append(empty);}
+  else{
+   var summary=document.createElement('p');summary.className='muted small';text(summary,items.length+' samples · retention up to '+(data.retention_limit||1440)+' samples. Newest first.');wrap.append(summary);
+   var table=document.createElement('div');table.style.overflowX='auto';
+   var pre=document.createElement('pre');
+   var rows=['TIME                 CPU     MEMORY       RX         TX       PROCESSES'];
+   items.forEach(function(item){rows.push(
+    new Date(item.sampled_at*1000).toLocaleString()+'  '+(item.cpu_percent==null?'—':Number(item.cpu_percent).toFixed(1)+'%')+'  '+(item.memory_percent==null?'—':Number(item.memory_percent).toFixed(1)+'%')+'  '+(item.network_rx_bytes==null?'—':formatBytes(item.network_rx_bytes))+'  '+(item.network_tx_bytes==null?'—':formatBytes(item.network_tx_bytes))+'  '+(item.process_count==null?'—':item.process_count)
+   );});
+   text(pre,rows.join('\n'));table.append(pre);wrap.append(table);
+  }
+  showDialog('Metrics history · '+app.name,wrap,'Close',null);
+ }).catch(showError);
+}
+function formatBytes(value){
+ var n=Number(value);if(!Number.isFinite(n)||n<0)return '—';
+ var units=['B','KiB','MiB','GiB','TiB'],i=0;while(n>=1024&&i<units.length-1){n/=1024;i++;}
+ return n.toFixed(i?1:0)+' '+units[i];
+}
+function sshKeys(app){
+ api('/api/apps/'+escapePath(app.id)+'/terminal/ssh-keys').then(function(data){
+  var body=document.createElement('div'),list=document.createElement('div'),items=data.items||[];
+  var endpoint=document.createElement('p');endpoint.className='muted small';text(endpoint,'SSH user: '+(data.username||app.slug)+' · Port '+(data.port||'—')+' · Use a public key; password login is not exposed here.');body.append(endpoint);
+  if(!items.length){var empty=document.createElement('p');empty.className='muted';empty.textContent='No terminal SSH keys registered.';list.append(empty);}
+  items.forEach(function(item){
+   var row=document.createElement('section');row.className='card';
+   var title=document.createElement('strong');text(title,item.key_type+' · '+item.fingerprint);
+   var detail=document.createElement('p');detail.className='muted small';text(detail,'Added '+new Date(item.created*1000).toLocaleString());row.append(title,detail);
+   row.append(button('Remove key',function(){if(!confirm('Revoke this SSH key?'))return;api('/api/apps/'+escapePath(app.id)+'/terminal/ssh-keys/'+escapePath(item.id),{method:'DELETE'}).then(function(){closeDialog();sshKeys(app);}).catch(showError);},'danger'));list.append(row);
+  });
+  var key=field('SSH public key (OpenSSH format)','');var add=document.createElement('section');add.className='card';add.append(key.label);
+  add.append(button('Register public key',function(){var value=key.input.value.trim();if(value.length<80){showError(new Error('Enter a valid SSH public key.'));return;}api('/api/apps/'+escapePath(app.id)+'/terminal/ssh-keys',{method:'POST',body:{public_key:value}}).then(function(){closeDialog();sshKeys(app);}).catch(showError);},'primary'));
+  body.append(add,list);showDialog('Terminal SSH keys · '+app.name,body,'Close',null);
+ }).catch(showError);
+}
 function healthCheck(app){
  api('/api/apps/'+escapePath(app.id)+'/health-check').then(function(data){
   var current=data.health_check||{},configured=data.configured===true;
@@ -246,6 +301,23 @@ function sftp(){
    var title=document.createElement('strong');text(title,user.username);
    var info=document.createElement('p');info.className='muted small';text(info,(user.enabled===false?'disabled':'enabled')+' · '+(user.writable?'read/write':'read-only'));
    row.append(title,info);
+   row.append(button('SSH keys',function(){
+    api('/api/sftp/users/'+escapePath(user.username)+'/keys').then(function(keyData){
+     var keyBody=document.createElement('div'),keyList=document.createElement('div');
+     (keyData.items||[]).forEach(function(keyItem){
+      var keyRow=document.createElement('section');keyRow.className='card';
+      var keyTitle=document.createElement('strong');text(keyTitle,keyItem.key_type+' · '+keyItem.fingerprint);
+      var keyDetail=document.createElement('p');keyDetail.className='muted small';text(keyDetail,'Added '+new Date(keyItem.created*1000).toLocaleString());
+      keyRow.append(keyTitle,keyDetail,keyRow);
+      keyRow.append(button('Remove key',function(){if(!confirm('Revoke this SFTP key?'))return;api('/api/sftp/users/'+escapePath(user.username)+'/keys/'+escapePath(keyItem.id),{method:'DELETE'}).then(function(){closeDialog();sftp();}).catch(showError);},'danger'));
+      keyList.append(keyRow);
+     });
+     if(!(keyData.items||[]).length){var noKeys=document.createElement('p');noKeys.className='muted';noKeys.textContent='No public keys registered.';keyList.append(noKeys);}
+     var publicKey=field('SSH public key (OpenSSH format)','');keyBody.append(publicKey.label);
+     keyBody.append(button('Add public key',function(){var value=publicKey.input.value.trim();if(value.length<80){showError(new Error('Enter a valid SSH public key.'));return;}api('/api/sftp/users/'+escapePath(user.username)+'/keys',{method:'POST',body:{public_key:value}}).then(function(){closeDialog();sftp();}).catch(showError);},'primary'));
+     keyBody.append(keyList);showDialog('SFTP keys · '+user.username,keyBody,'Close',null);
+    }).catch(showError);
+   }));
    row.append(button(user.writable?'Make read-only':'Allow writes',function(){
     api('/api/sftp/users/'+escapePath(user.username),{method:'PATCH',body:{writable:!user.writable}}).then(function(){closeDialog();sftp();}).catch(showError);
    }));
