@@ -2466,12 +2466,16 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                               switch (action) {
                                 case 'domain':
                                   _manageDomain(app);
+                                  break;
                                 case 'history':
                                   _deploymentHistory(app);
+                                  break;
                                 case 'alerts':
                                   _showAlerts(app);
+                                  break;
                                 case 'backup':
                                   _downloadAppBackup(app);
+                                  break;
                               }
                             },
                             itemBuilder: (context) => [
