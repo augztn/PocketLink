@@ -495,3 +495,36 @@ def test_restart_rejects_static_website_without_calling_runner(client, monkeypat
     assert response.status_code == 400
     assert response.json()["detail"] == "Static websites do not have a process to restart."
 
+def test_stop_rejects_static_website_without_calling_runner(client, monkeypatch):
+    static_id = "f" * 32
+    release_id = "a" * 32
+    with hosting.database() as connection:
+        connection.execute(
+            "INSERT INTO apps(id,name,slug,kind,runtime,state,created,release) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (static_id, "Static", "static-stop", "website", "static", "deployed", 1, release_id),
+        )
+        connection.execute(
+            "INSERT INTO workload_deployments(id,app_id,created,runtime,source_path,state,"
+            "container_name,port,active) VALUES(?,?,?,?,?,?,?,?,1)",
+            ("b" * 32, static_id, 1, "static",
+             "sites/" + static_id + "/releases/" + release_id, "running", None, None),
+        )
+
+    def unexpected_stop(*_args, **_kwargs):
+        raise AssertionError("Static website stop must not invoke the workload runner.")
+
+    monkeypatch.setattr(hosting.runner, "stop", unexpected_stop)
+    response = client.post(f"/api/apps/{static_id}/stop", headers=AUTH)
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Static websites do not have a process to stop."
+    with hosting.database() as connection:
+        app_state = connection.execute(
+            "SELECT state FROM apps WHERE id=?", (static_id,)
+        ).fetchone()["state"]
+        deployment_state = connection.execute(
+            "SELECT state FROM workload_deployments WHERE app_id=?", (static_id,)
+        ).fetchone()["state"]
+    assert app_state == "deployed"
+    assert deployment_state == "running"
