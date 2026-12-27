@@ -66,6 +66,8 @@ internal object NativeCapabilities {
             title = "Persistent media and file index",
             operations = listOf(
                 "GET /api/index/status",
+                "GET /api/index/sources",
+                "POST /api/index/source",
                 "GET /api/index/settings",
                 "POST /api/index/settings",
                 "POST /api/index/retry",
