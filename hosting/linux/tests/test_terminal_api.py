@@ -71,6 +71,7 @@ def test_terminal_websocket_requires_recovery_and_podman(client, monkeypatch):
 
 def test_terminal_websocket_requires_running_dynamic_workload(client, monkeypatch):
     app_id = create_workload()
+    monkeypatch.setattr(hosting, "_terminal_recovery_ready", True)
     monkeypatch.setattr(hosting.runner, "status", lambda _aid: {
         "running": False, "state": "stopped",
     })
