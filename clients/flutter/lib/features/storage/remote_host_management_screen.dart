@@ -444,7 +444,8 @@ class _RemoteHostManagementScreenState
                 DropdownButtonFormField<int>(
                   value: ((settings['interval_minutes'] as num?)?.toInt() ??
                           60)
-                      .clamp(15, 1440),
+                      .clamp(15, 1440)
+                      .toInt(),
                   decoration:
                       const InputDecoration(labelText: 'Scan interval'),
                   items: const [15, 30, 60, 120, 360, 720, 1440]
