@@ -90,7 +90,7 @@ class Validator:
     def _port(value, fallback: int) -> tuple[int, bool]:
         try:
             port = int(value)
-            return (port, 1 <= port <= 65535)
+            return (port, True) if 1 <= port <= 65535 else (fallback, False)
         except (TypeError, ValueError):
             return fallback, False
 
@@ -337,6 +337,16 @@ class Validator:
         return 1 if self.failed else 0
 
 
+def cli_port(value: str) -> int:
+    try:
+        port = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("port must be an integer") from exc
+    if not 1 <= port <= 65535:
+        raise argparse.ArgumentTypeError("port must be between 1 and 65535")
+    return port
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, default=Path(__file__).resolve().parents[1],
@@ -344,7 +354,7 @@ def main():
     parser.add_argument("--env-file", type=Path, default=None,
                         help="environment file (default: <directory>/.env)")
     parser.add_argument("--host", default="127.0.0.1", help="host address to probe")
-    parser.add_argument("--api-port", type=int, default=8090)
+    parser.add_argument("--api-port", type=cli_port, default=8090)
     parser.add_argument("--ssh-port", type=int, default=None,
                         help="override SSH host port (default from .env or 8023)")
     parser.add_argument("--app-slug", help="opt in to an authenticated interactive SSH smoke test")
