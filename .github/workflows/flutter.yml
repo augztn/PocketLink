@@ -1733,6 +1733,17 @@ jobs:
           disable-animations: true
           working-directory: clients/flutter
           script: bash tool/ci/android_emulator_preflight.sh
+      - name: Upload Android instrumentation evidence and Wasmer lockfile
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: PocketLink-Android-Instrumentation-Evidence
+          path: |
+            clients/flutter/build/pocketlink_saf/outputs/androidTest-results/connected/debug/**/*.xml
+            clients/flutter/build/android-emulator-diagnostics/gradle-instrumentation.log
+            clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock
+          if-no-files-found: warn
+          retention-days: 14
 
   workflow-summary:
     name: CI result summary
