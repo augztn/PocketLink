@@ -68,7 +68,7 @@ def test_terminal_session_cleanup_removes_only_valid_container_ids(tmp_path, mon
     def fake_call(args, **kwargs):
         calls.append(args)
         if args[:2] == ["ps", "--quiet"]:
-            return "0123456789ab\\nnot-a-container\\nabcdef0123456789"
+            return "0123456789ab\nnot-a-container\nabcdef0123456789"
         return ""
 
     monkeypatch.setattr(runner, "_call", fake_call)
