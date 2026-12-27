@@ -38,7 +38,7 @@ def test_port_parser_rejects_invalid_values_without_crashing():
     from app.host_validation import Validator
 
     assert Validator._port("8023", 8023) == (8023, True)
-    assert Validator._port("0", 8023) == (0, False)
+    assert Validator._port("0", 8023) == (8023, False)
     assert Validator._port("65536", 8023) == (8023, False)
     assert Validator._port("not-a-port", 8023) == (8023, False)
 
