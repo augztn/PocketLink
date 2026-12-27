@@ -887,7 +887,7 @@ class _RemoteHostManagementScreenState
                                 () async => {
                                   'revoked': await widget.api.revokeRemoteMcpClient(id),
                                 },
-                                (_) async {},
+                                (_) {},
                               );
                               await _refreshMcp();
                             }
@@ -921,7 +921,7 @@ class _RemoteHostManagementScreenState
                                   () async => {
                                     'rejected': await widget.api.rejectRemoteMcpApproval(id),
                                   },
-                                  (_) async {},
+                                  (_) {},
                                 );
                                 await _refreshMcp();
                               }
