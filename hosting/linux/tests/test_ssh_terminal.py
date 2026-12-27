@@ -37,30 +37,16 @@ def test_terminal_ssh_server_accepts_only_validator_approved_public_keys():
     assert server.unix_server_requested("/tmp/forward.sock") is False
 
 
-@pytest.mark.asyncio
-async def test_terminal_ssh_listener_persists_host_key_and_fingerprint(tmp_path):
-    _, key_text = public_key()
-    connections = set()
+def test_terminal_ssh_listener_persists_host_key_and_fingerprint(tmp_path):
+    async def run():
+        _, key_text = public_key()
+        connections = set()
 
-    async def process_factory(_process):
-        return None
+        async def process_factory(_process):
+            return None
 
-    path = tmp_path / "state" / "ssh-host-key"
-    listener, fingerprint = await create_terminal_ssh_listener(
-        key_path=path,
-        host="127.0.0.1",
-        port=0,
-        key_validator=lambda _username, candidate: candidate == key_text,
-        process_factory=process_factory,
-        connections=connections,
-    )
-    try:
-        assert path.is_file()
-        assert path.stat().st_mode & 0o777 == 0o600
-        assert fingerprint.startswith("SHA256:")
-        listener.close()
-        await listener.wait_closed()
-        listener2, fingerprint2 = await create_terminal_ssh_listener(
+        path = tmp_path / "state" / "ssh-host-key"
+        listener, fingerprint = await create_terminal_ssh_listener(
             key_path=path,
             host="127.0.0.1",
             port=0,
@@ -68,8 +54,24 @@ async def test_terminal_ssh_listener_persists_host_key_and_fingerprint(tmp_path)
             process_factory=process_factory,
             connections=connections,
         )
-        assert fingerprint2 == fingerprint
-        listener2.close()
-        await listener2.wait_closed()
-    finally:
-        listener.close()
+        try:
+            assert path.is_file()
+            assert path.stat().st_mode & 0o777 == 0o600
+            assert fingerprint.startswith("SHA256:")
+            listener.close()
+            await listener.wait_closed()
+            listener2, fingerprint2 = await create_terminal_ssh_listener(
+                key_path=path,
+                host="127.0.0.1",
+                port=0,
+                key_validator=lambda _username, candidate: candidate == key_text,
+                process_factory=process_factory,
+                connections=connections,
+            )
+            assert fingerprint2 == fingerprint
+            listener2.close()
+            await listener2.wait_closed()
+        finally:
+            listener.close()
+
+    asyncio.run(run())
