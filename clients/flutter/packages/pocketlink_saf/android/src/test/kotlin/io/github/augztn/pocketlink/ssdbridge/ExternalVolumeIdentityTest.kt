@@ -23,6 +23,24 @@ class ExternalVolumeIdentityTest {
         assertNull(uniqueExternalVolumeKeys(listOf(identities.first())).single())
     }
 
+    @Test fun refusesDuplicatePersistentUuidIdentities() {
+        val identities = listOf(
+            externalVolumeIdentity("ABCD", null, "USB Drive"),
+            externalVolumeIdentity("abcd", null, "Another USB Drive")
+        )
+        assertEquals(listOf(null, null), uniqueExternalVolumeKeys(identities))
+        assertEquals(true, isExternalVolumeIdentityAmbiguous(identities.first(), identities))
+    }
+
+    @Test fun refusesDuplicatePersistentMountPathIdentities() {
+        val identities = listOf(
+            externalVolumeIdentity(null, "/storage/1234-5678", "USB Drive"),
+            externalVolumeIdentity(null, "/storage/1234-5678", "Another USB Drive")
+        )
+        assertEquals(listOf(null, null), uniqueExternalVolumeKeys(identities))
+        assertEquals(true, isExternalVolumeIdentityAmbiguous(identities.first(), identities))
+    }
+
     @Test fun keepsDistinctUuidAndPathIdentitiesAvailable() {
         val identities = listOf(
             externalVolumeIdentity("ABCD", null, "USB Drive"),
