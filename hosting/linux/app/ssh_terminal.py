@@ -92,11 +92,5 @@ async def create_terminal_ssh_listener(
         x11_forwarding=False,
         line_editor=False,
         login_timeout=30,
-        max_auth_tries=3,
-        max_sessions=1,
-        max_startups=32,
-        per_source_max_startups=4,
-        keepalive_interval=30,
-        keepalive_count_max=3,
     )
     return listener, key.get_fingerprint()
