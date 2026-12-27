@@ -132,7 +132,7 @@ class ResourceLimitsBody(BaseModel):
  cpu_cores:float=Field(ge=0.1,le=8.0)
  pids:int=Field(ge=16,le=1024)
 class HealthCheckBody(BaseModel):
- path:str=Field(default="/",min_length=1,max_length=256,pattern=r"^/(?!/)[A-Za-z0-9._~!()*+,;=:@/-]*$")
+ path:str=Field(default="/",min_length=1,max_length=256,pattern=r"^/[A-Za-z0-9._~!()*+,;=:@/-]*$")
  expected_status:int|None=Field(default=None,ge=200,le=499)
  request_timeout_seconds:float=Field(default=1.0,ge=0.2,le=5.0)
  startup_timeout_seconds:float=Field(default=20.0,ge=1.0,le=120.0)
@@ -851,7 +851,7 @@ def put_workload_health_check(aid:str,body:HealthCheckBody):
  if not application: raise HTTPException(404,"Application not found")
  if application["runtime"]=="static": raise HTTPException(400,"Static applications do not have process health checks.")
  values=body.dict()
- if any(part in {".",".."} for part in values["path"].split("/")):
+ if values["path"].startswith("//") or any(part in {".",".."} for part in values["path"].split("/")):
   raise HTTPException(400,"Health-check path cannot contain dot segments.")
  with database() as c:
   c.execute("INSERT INTO workload_health_checks(app_id,path,expected_status,request_timeout_seconds,startup_timeout_seconds,updated) VALUES(?,?,?,?,?,?) "
