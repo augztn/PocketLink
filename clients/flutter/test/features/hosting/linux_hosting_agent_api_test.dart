@@ -134,5 +134,45 @@ void main() {
         throwsA(isA<FormatException>()),
       );
     });
+
+    test('deployGitHub rejects unsafe repository URLs and malformed tokens before network access', () async {
+      const config = LinuxHostingAgentConfig(
+        endpoint: 'https://hosting.example.com',
+        token: '0123456789abcdef0123456789abcdef',
+      );
+      final api = LinuxHostingAgentApi();
+
+      await expectLater(
+        api.deployGitHub(
+          config,
+          appId: 'a' * 32,
+          repositoryUrl: 'http://github.com/owner/repo',
+          branch: 'main',
+          isStatic: true,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.deployGitHub(
+          config,
+          appId: 'a' * 32,
+          repositoryUrl: 'https://github.com/owner/repo',
+          branch: 'main',
+          accessToken: 'token with spaces',
+          isStatic: false,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.deployGitHub(
+          config,
+          appId: 'invalid',
+          repositoryUrl: 'https://github.com/owner/repo',
+          branch: 'main',
+          isStatic: true,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    });
   });
 }
