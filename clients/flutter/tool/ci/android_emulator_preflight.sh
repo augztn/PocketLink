@@ -157,5 +157,39 @@ fi
 
 echo "::notice::Android instrumentation Gradle task completed in $((SECONDS - gradle_started))s"
 print_instrumentation_summary
+
+# The general instrumentation suite must explicitly contain both embedded
+# Wasmer JNI smoke tests. Aggregate test counts alone cannot prove this bridge
+# was exercised, so fail closed if either method is absent from JUnit XML.
+python3 - "$test_results_dir" <<'PY'
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+
+root = Path(sys.argv[1])
+required = {
+    "embeddedWasmerEngineExecutesWasmOnTheAndroidDevice",
+    "rejectsInvalidModuleWithoutCrashingTheProcess",
+}
+found = set()
+for report in sorted(root.rglob("TEST-*.xml")) if root.exists() else []:
+    try:
+        suite = ET.parse(report).getroot()
+    except ET.ParseError as error:
+        raise SystemExit(f"Could not parse instrumentation report {report}: {error}")
+    for case in suite.iter("testcase"):
+        if case.attrib.get("classname", "").endswith(".WasmRuntimeNativeTest"):
+            name = case.attrib.get("name", "")
+            found.add(name)
+            print(f"WASMER JNI TEST EXECUTED: {name}")
+
+missing = sorted(required - found)
+if missing:
+    for name in missing:
+        print(f"::error::Required Wasmer JNI instrumentation test did not execute: {name}")
+    raise SystemExit(1)
+print(f"Verified {len(required)} Wasmer JNI instrumentation tests from JUnit XML.")
+PY
+
 grep -E 'Reusing configuration cache|Configuration cache entry stored|Calculating task graph as no cached configuration|Configuration cache problems' "$diagnostic_dir/gradle-instrumentation.log" | tail -n 12 || true
 grep -E 'Task :pocketlink_saf:(configureCMakeDebug|buildCMakeDebug|connectedDebugAndroidTest)' "$diagnostic_dir/gradle-instrumentation.log" | tail -n 12 || true
