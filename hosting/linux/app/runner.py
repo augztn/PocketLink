@@ -445,6 +445,16 @@ class WorkloadRunner:
             raise
         return session_name
 
+    def resize_terminal_session(self, session_name: str, rows: int, columns: int) -> None:
+        if not re.fullmatch(r"pocketlink-terminal-[a-f0-9]{32}", session_name):
+            raise RunnerError("Invalid terminal session identifier.")
+        if not 2 <= rows <= 200 or not 2 <= columns <= 400:
+            raise RunnerError("Terminal dimensions are outside the supported range.")
+        self._call(
+            ["resize", "--height", str(rows), "--width", str(columns), session_name],
+            timeout=15,
+        )
+
     def remove_terminal_session(self, session_name: str) -> None:
         if not re.fullmatch(r"pocketlink-terminal-[a-f0-9]{32}", session_name):
             raise RunnerError("Invalid terminal session identifier.")
