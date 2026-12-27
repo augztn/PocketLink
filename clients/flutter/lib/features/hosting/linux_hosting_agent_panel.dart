@@ -323,10 +323,10 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(
-                            item['resolved'] == true ? Icons.check_circle_outline : Icons.warning_amber_rounded,
+                            item['status'] == 'resolved' ? Icons.check_circle_outline : Icons.warning_amber_rounded,
                           ),
-                          title: Text(item['message']?.toString() ?? item['type']?.toString() ?? 'Workload alert'),
-                          subtitle: Text(item['created']?.toString() ?? item['sampled_at']?.toString() ?? ''),
+                          title: Text('${item['metric'] ?? 'resource'} · ${item['status'] ?? 'unknown'}'),
+                          subtitle: Text('Observed ${item['observed_value'] ?? '—'}% · started ${item['started_at'] ?? '—'} · resolved ${item['resolved_at'] ?? '—'}'),
                         ),
                     ],
                   ),
