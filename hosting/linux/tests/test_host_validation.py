@@ -33,3 +33,11 @@ def test_fingerprint_parser_uses_ssh_keygen(monkeypatch):
 
     monkeypatch.setattr("app.host_validation.subprocess.run", fake_run)
     assert fingerprint_from_keyscan("host ssh-ed25519 AAAA") == "SHA256:AbCdEf1234567890"
+
+def test_port_parser_rejects_invalid_values_without_crashing():
+    from app.host_validation import Validator
+
+    assert Validator._port("8023", 8023) == (8023, True)
+    assert Validator._port("0", 8023) == (0, False)
+    assert Validator._port("65536", 8023) == (65536, False)
+    assert Validator._port("not-a-port", 8023) == (8023, False)

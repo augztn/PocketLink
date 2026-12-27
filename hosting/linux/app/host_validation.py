@@ -77,12 +77,22 @@ class Validator:
         self.root = args.directory.resolve()
         self.env_path = args.env_file.resolve()
         self.env = parse_env(self.env_path)
-        configured_port = self.env.get("POCKETLINK_SSH_TERMINAL_HOST_PORT", "8023")
-        self.ssh_port = args.ssh_port if args.ssh_port is not None else int(configured_port)
+        configured_ssh_port = args.ssh_port if args.ssh_port is not None else self.env.get("POCKETLINK_SSH_TERMINAL_HOST_PORT", "8023")
+        configured_sftp_port = self.env.get("POCKETLINK_SFTP_HOST_PORT", "8022")
+        self.ssh_port, self.ssh_port_valid = self._port(configured_ssh_port, 8023)
+        self.sftp_port, self.sftp_port_valid = self._port(configured_sftp_port, 8022)
         self.failed = 0
         self.skipped = 0
         self.capabilities = None
         self.fingerprint = None
+
+    @staticmethod
+    def _port(value, fallback: int) -> tuple[int, bool]:
+        try:
+            port = int(value)
+            return (port, 1 <= port <= 65535)
+        except (TypeError, ValueError):
+            return fallback, False
 
     def report(self, name: str, ok: bool | None, detail: str):
         if ok is True:
@@ -138,6 +148,8 @@ class Validator:
         except ValueError:
             gid_valid = False
         self.report("Podman socket GID", gid_valid, "numeric" if gid_valid else "not a valid integer")
+        self.report("SSH host port", self.ssh_port_valid, str(self.ssh_port))
+        self.report("SFTP host port", self.sftp_port_valid, str(self.sftp_port))
         return data_path, socket_path
 
     def check_compose(self):
@@ -317,9 +329,8 @@ class Validator:
         self.check_compose()
         self.check_podman(socket_path)
         self.check_api()
-        sftp_port = int(self.env.get("POCKETLINK_SFTP_HOST_PORT", "8022"))
         self.check_tcp("SSH TCP listener", self.ssh_port)
-        self.check_tcp("SFTP TCP listener", sftp_port)
+        self.check_tcp("SFTP TCP listener", self.sftp_port)
         known_host_line = self.check_ssh_host_key(self.ssh_port)
         self.ssh_smoke(known_host_line)
         print(f"Summary: {self.failed} failed, {self.skipped} skipped")
