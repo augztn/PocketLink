@@ -1,0 +1,572 @@
+import 'package:flutter/material.dart';
+
+import '../../core/network/server_api.dart';
+import '../hosting/application_hosting_screen.dart';
+
+class RemoteHostManagementScreen extends StatefulWidget {
+  const RemoteHostManagementScreen({
+    required this.api,
+    this.onHome,
+    super.key,
+  });
+
+  final ServerApi api;
+  final VoidCallback? onHome;
+
+  @override
+  State<RemoteHostManagementScreen> createState() =>
+      _RemoteHostManagementScreenState();
+}
+
+class _RemoteHostManagementScreenState
+    extends State<RemoteHostManagementScreen> {
+  HostSystemTelemetry? _telemetry;
+  Map<String, dynamic>? _webDav;
+  Map<String, dynamic>? _dlna;
+  Map<String, dynamic>? _transcoding;
+  Map<String, dynamic>? _index;
+  final Set<String> _busy = {};
+  final Map<String, String> _errors = {};
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    if (mounted) setState(() => _loading = true);
+    await Future.wait([
+      _loadSection('overview', () async {
+        _telemetry = await widget.api.systemTelemetry();
+      }),
+      _loadSection('webdav', () async {
+        _webDav = await widget.api.hostWebDavSettings();
+      }),
+      _loadSection('dlna', () async {
+        _dlna = await widget.api.hostDlnaSettings();
+      }),
+      _loadSection('transcoding', () async {
+        _transcoding = await widget.api.hostTranscodingSettings();
+      }),
+      _loadSection('index', () async {
+        _index = await widget.api.hostAutomaticIndexSettings();
+      }),
+    ]);
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _loadSection(
+    String key,
+    Future<void> Function() load,
+  ) async {
+    try {
+      await load();
+      _errors.remove(key);
+    } catch (error) {
+      _errors[key] = _friendlyError(error);
+    }
+  }
+
+  String _friendlyError(Object error) {
+    final text = error.toString();
+    if (text.contains('404')) return 'This Host build does not expose this setting yet.';
+    if (text.contains('401') || text.contains('403')) {
+      return 'The Host rejected this request. Reconnect with an authorized account.';
+    }
+    return 'Could not communicate with the Host. Check the connection and retry.';
+  }
+
+  Future<void> _mutate(
+    String key,
+    Future<Map<String, dynamic>> Function() action,
+    void Function(Map<String, dynamic>) apply,
+  ) async {
+    if (_busy.contains(key)) return;
+    setState(() {
+      _busy.add(key);
+      _errors.remove(key);
+    });
+    try {
+      final result = await action();
+      if (mounted) setState(() => apply(result));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${_title(key)} updated on Host.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(() => _errors[key] = _friendlyError(error));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update ${_title(key)}.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy.remove(key));
+    }
+  }
+
+  String _title(String key) => switch (key) {
+        'webdav' => 'WebDAV',
+        'dlna' => 'DLNA',
+        'transcoding' => 'Transcoding',
+        'index' => 'Media indexing',
+        _ => 'Host settings',
+      };
+
+  Future<bool> _confirm(String title, String message, String action) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(title),
+            content: Text(message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(action),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Widget _section({
+    required String title,
+    required String description,
+    required String key,
+    required Widget child,
+    IconData icon = Icons.tune_rounded,
+  }) {
+    final error = _errors[key];
+    return Card(
+      margin: const EdgeInsets.only(bottom: 14),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(title,
+                      style: Theme.of(context).textTheme.titleMedium),
+                ),
+                if (_busy.contains(key))
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            Text(description,
+                style: Theme.of(context).textTheme.bodySmall),
+            if (error != null) ...[
+              const SizedBox(height: 10),
+              Text(error,
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.error)),
+            ],
+            const SizedBox(height: 8),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _switch({
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return SwitchListTile.adaptive(
+      contentPadding: EdgeInsets.zero,
+      title: Text(title),
+      subtitle: Text(subtitle),
+      value: value,
+      onChanged: _busy.isNotEmpty ? null : onChanged,
+    );
+  }
+
+  Widget _overview() {
+    final telemetry = _telemetry;
+    if (telemetry == null) {
+      return _section(
+        title: 'Host overview',
+        description: 'Live device health from the connected Host.',
+        key: 'overview',
+        icon: Icons.monitor_heart_outlined,
+        child: const Text('Host telemetry is unavailable.'),
+      );
+    }
+    String percent(double? value) =>
+        value == null ? 'Unavailable' : '${value.toStringAsFixed(0)}%';
+    return _section(
+      title: 'Host overview',
+      description:
+          '${telemetry.manufacturer ?? ''} ${telemetry.deviceModel ?? 'Connected device'} · Android ${telemetry.androidVersion ?? 'unknown'}',
+      key: 'overview',
+      icon: Icons.monitor_heart_outlined,
+      child: Column(
+        children: [
+          _metric('CPU', percent(telemetry.cpuUsagePercent)),
+          _metric('Memory', percent(telemetry.memoryUsagePercent)),
+          _metric('Storage', percent(telemetry.storageUsagePercent)),
+          _metric('Battery', telemetry.batteryPercent == null
+              ? 'Unavailable'
+              : '${telemetry.batteryPercent}% · ${telemetry.batteryStatus}'),
+        ],
+      ),
+    );
+  }
+
+  Widget _metric(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(
+          children: [
+            Expanded(child: Text(label)),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ],
+        ),
+      );
+
+  Widget _webDavSection() {
+    final settings = _webDav;
+    return _section(
+      title: 'WebDAV',
+      description:
+          'Control the Host file-sharing listener. Writable access allows remote clients to create, upload, rename and delete files.',
+      key: 'webdav',
+      icon: Icons.folder_shared_outlined,
+      child: settings == null
+          ? const Text('WebDAV settings could not be loaded.')
+          : Column(
+              children: [
+                _switch(
+                  title: 'Enable WebDAV',
+                  subtitle: 'Listener port ${settings['port'] ?? 8081}',
+                  value: settings['enabled'] == true,
+                  onChanged: (value) => _mutate(
+                    'webdav',
+                    () => widget.api.updateHostWebDavSettings(
+                      enabled: value,
+                      readEnabled: settings['read_enabled'] != false,
+                      writeEnabled: settings['write_enabled'] == true,
+                    ),
+                    (result) => _webDav = result,
+                  ),
+                ),
+                _switch(
+                  title: 'Allow remote reads',
+                  subtitle: 'List and download shared files.',
+                  value: settings['read_enabled'] != false,
+                  onChanged: (value) => _mutate(
+                    'webdav',
+                    () => widget.api.updateHostWebDavSettings(
+                      enabled: settings['enabled'] == true,
+                      readEnabled: value,
+                      writeEnabled: settings['write_enabled'] == true,
+                    ),
+                    (result) => _webDav = result,
+                  ),
+                ),
+                _switch(
+                  title: 'Allow remote writes',
+                  subtitle: 'Uploads, folder creation, rename and delete.',
+                  value: settings['write_enabled'] == true,
+                  onChanged: (value) async {
+                    if (value &&
+                        !await _confirm(
+                          'Enable writable WebDAV?',
+                          'Remote clients with Host credentials will be able to modify shared files. Only enable this on trusted networks.',
+                          'Enable writes',
+                        )) {
+                      return;
+                    }
+                    if (!mounted) return;
+                    await _mutate(
+                      'webdav',
+                      () => widget.api.updateHostWebDavSettings(
+                        enabled: settings['enabled'] == true,
+                        readEnabled: settings['read_enabled'] != false,
+                        writeEnabled: value,
+                      ),
+                      (result) => _webDav = result,
+                    );
+                  },
+                ),
+                if (settings['running'] == true)
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Chip(label: Text('Running')),
+                  ),
+              ],
+            ),
+    );
+  }
+
+  Widget _dlnaSection() {
+    final settings = _dlna;
+    return _section(
+      title: 'DLNA / UPnP',
+      description:
+          'Make Host media discoverable by compatible TVs and media players on the local network.',
+      key: 'dlna',
+      icon: Icons.cast_connected_rounded,
+      child: settings == null
+          ? const Text('DLNA settings could not be loaded.')
+          : Column(
+              children: [
+                _switch(
+                  title: 'Enable DLNA server',
+                  subtitle:
+                      'HTTP port ${settings['port'] ?? 8200} · discovery UDP ${settings['discovery_port'] ?? 1900}',
+                  value: settings['enabled'] == true,
+                  onChanged: (value) async {
+                    if (value &&
+                        !await _confirm(
+                          'Enable DLNA?',
+                          'This advertises the Host media library to devices on the local network.',
+                          'Enable DLNA',
+                        )) {
+                      return;
+                    }
+                    if (!mounted) return;
+                    await _mutate(
+                      'dlna',
+                      () => widget.api.updateHostDlnaSettings(enabled: value),
+                      (result) => _dlna = result,
+                    );
+                  },
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Access: ${settings['access'] ?? 'private LAN'}'),
+                ),
+              ],
+            ),
+    );
+  }
+
+  Widget _transcodingSection() {
+    final settings = _transcoding;
+    return _section(
+      title: 'Media transcoding',
+      description:
+          'Optional H.264/AAC MP4 conversion for clients that cannot play an original file.',
+      key: 'transcoding',
+      icon: Icons.video_settings_outlined,
+      child: settings == null
+          ? const Text('Transcoding settings could not be loaded.')
+          : Column(
+              children: [
+                _switch(
+                  title: 'Enable transcoding',
+                  subtitle:
+                      'Uses Host CPU, memory and storage. Jobs are bounded by Host policy.',
+                  value: settings['enabled'] == true,
+                  onChanged: (value) async {
+                    if (value &&
+                        !await _confirm(
+                          'Enable transcoding?',
+                          'Transcoding can increase CPU load, battery use and storage consumption on the Host.',
+                          'Enable',
+                        )) {
+                      return;
+                    }
+                    if (!mounted) return;
+                    await _mutate(
+                      'transcoding',
+                      () => widget.api.updateHostTranscodingSettings(
+                          enabled: value),
+                      (result) => _transcoding = result,
+                    );
+                  },
+                ),
+                _metric('Maximum concurrent jobs',
+                    '${settings['max_concurrent_jobs'] ?? 1}'),
+                _metric('Maximum input',
+                    '${settings['max_input_bytes'] ?? 'Host limited'} bytes'),
+              ],
+            ),
+    );
+  }
+
+  Widget _indexSection() {
+    final settings = _index;
+    return _section(
+      title: 'Media Library indexing',
+      description:
+          'Configure automatic scans and scan triggers on the Host. Source selection and Android storage grants remain Host-owned.',
+      key: 'index',
+      icon: Icons.library_music_outlined,
+      child: settings == null
+          ? const Text('Index settings could not be loaded.')
+          : Column(
+              children: [
+                _switch(
+                  title: 'Automatic scanning',
+                  subtitle: 'Periodically reconcile the media index.',
+                  value: settings['enabled'] != false,
+                  onChanged: (value) => _saveIndex(settings, enabled: value),
+                ),
+                _switch(
+                  title: 'Scan on Host startup',
+                  subtitle: 'Refresh the index when the Host service starts.',
+                  value: settings['scan_on_startup'] != false,
+                  onChanged: (value) =>
+                      _saveIndex(settings, scanOnStartup: value),
+                ),
+                _switch(
+                  title: 'Scan when storage changes',
+                  subtitle: 'Refresh after removable storage changes.',
+                  value: settings['scan_on_storage_change'] != false,
+                  onChanged: (value) =>
+                      _saveIndex(settings, scanOnStorageChange: value),
+                ),
+                DropdownButtonFormField<int>(
+                  value: ((settings['interval_minutes'] as num?)?.toInt() ??
+                          60)
+                      .clamp(15, 1440),
+                  decoration:
+                      const InputDecoration(labelText: 'Scan interval'),
+                  items: const [15, 30, 60, 120, 360, 720, 1440]
+                      .map((value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(value < 60
+                                ? '$value minutes'
+                                : value % 60 == 0
+                                    ? '${value ~/ 60} hours'
+                                    : '$value minutes'),
+                          ))
+                      .toList(),
+                  onChanged: _busy.isNotEmpty
+                      ? null
+                      : (value) {
+                          if (value != null) {
+                            _saveIndex(settings, intervalMinutes: value);
+                          }
+                        },
+                ),
+              ],
+            ),
+    );
+  }
+
+  Future<void> _saveIndex(
+    Map<String, dynamic> current, {
+    bool? enabled,
+    bool? scanOnStartup,
+    bool? scanOnStorageChange,
+    int? intervalMinutes,
+  }) async {
+    final next = <String, dynamic>{
+      ...current,
+      'enabled': enabled ?? current['enabled'] != false,
+      'scan_on_startup':
+          scanOnStartup ?? current['scan_on_startup'] != false,
+      'scan_on_storage_change':
+          scanOnStorageChange ?? current['scan_on_storage_change'] != false,
+      'interval_minutes':
+          intervalMinutes ?? (current['interval_minutes'] as num?)?.toInt() ?? 60,
+    };
+    if (mounted) setState(() => _index = next);
+    await _mutate(
+      'index',
+      () => widget.api.updateHostAutomaticIndexSettings(
+        enabled: next['enabled'] == true,
+        intervalMinutes: next['interval_minutes'] as int,
+        scanOnStartup: next['scan_on_startup'] == true,
+        scanOnStorageChange: next['scan_on_storage_change'] == true,
+      ),
+      (result) => _index = result,
+    );
+  }
+
+  Widget _localOnlySection() => Card(
+        margin: const EdgeInsets.only(bottom: 14),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Host-device actions',
+                  style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 6),
+              const Text(
+                'Android storage/USB permissions, SAF folder grants, background execution exemptions, Cloudflare tunnel credentials and OS-level service permissions require approval or interaction on the Host device. They are not remotely editable through the current Host API.',
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.apps_rounded),
+                title: const Text('Application Hosting'),
+                subtitle: const Text(
+                    'Manage hosted sites, deployments, secrets and backups.'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        ApplicationHostingScreen(api: widget.api),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: widget.onHome ?? () => Navigator.maybePop(context),
+        ),
+        title: const Text('Remote Host Management'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh Host settings',
+            onPressed: _loading ? null : _refresh,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                children: [
+                  Text(
+                    'Manage supported services on the connected Host. Changes are sent to the Host and saved there.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 14),
+                  _overview(),
+                  _webDavSection(),
+                  _dlnaSection(),
+                  _transcodingSection(),
+                  _indexSection(),
+                  _localOnlySection(),
+                ],
+              ),
+            ),
+    );
+  }
+}
