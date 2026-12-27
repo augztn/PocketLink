@@ -469,3 +469,29 @@ def test_backup_api_rejects_running_dynamic_workload(client, monkeypatch):
     assert response.status_code == 409
     assert "Stop the dynamic workload" in response.json()["detail"]
     assert client.get(f"/api/apps/{app_id}/backup").status_code == 401
+
+def test_restart_rejects_static_website_without_calling_runner(client, monkeypatch):
+    static_id = "c" * 32
+    release_id = "d" * 32
+    with hosting.database() as connection:
+        connection.execute(
+            "INSERT INTO apps(id,name,slug,kind,runtime,state,created,release) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (static_id, "Static", "static-restart", "website", "static", "deployed", 1, release_id),
+        )
+        connection.execute(
+            "INSERT INTO workload_deployments(id,app_id,created,runtime,source_path,state,"
+            "container_name,port,active) VALUES(?,?,?,?,?,?,?,?,1)",
+            ("e" * 32, static_id, 1, "static",
+             "sites/" + static_id + "/releases/" + release_id, "running", None, None),
+        )
+
+    def unexpected_start(*_args, **_kwargs):
+        raise AssertionError("Static website restart must not invoke the workload runner.")
+
+    monkeypatch.setattr(hosting.runner, "start", unexpected_start)
+    response = client.post(f"/api/apps/{static_id}/restart", headers=AUTH)
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Static websites do not have a process to restart."
+
