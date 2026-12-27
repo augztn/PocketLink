@@ -218,14 +218,18 @@ async def workload_terminal(websocket: WebSocket, aid: str):
     await websocket.send_bytes(chunk)
 
   async def stream_input():
+   total_input=0
    while True:
     message=await asyncio.wait_for(websocket.receive(),timeout=900)
     if message["type"]=="websocket.disconnect":
      return
     payload=message.get("bytes")
     if payload is not None:
+     total_input+=len(payload)
      if len(payload)>64*1024:
       raise RuntimeError("Terminal input frame too large")
+     if total_input>1024*1024:
+      raise RuntimeError("Terminal input limit exceeded")
      if process.stdin is None:
       return
      process.stdin.write(payload)
