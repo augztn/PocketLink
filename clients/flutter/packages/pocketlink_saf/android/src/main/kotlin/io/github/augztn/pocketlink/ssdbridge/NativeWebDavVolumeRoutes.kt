@@ -14,7 +14,8 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Read-only WebDAV adapter for user-granted SAF volumes.
+ * Provider-aware WebDAV adapter for user-granted SAF volumes. Writes are opt-in and staged where
+ * the provider supports same-directory rename.
  *
  * Kept on a separate URL namespace so existing /dav/ internal-storage paths
  * are unchanged and a real internal folder can never be shadowed by a virtual
@@ -53,7 +54,7 @@ internal class NativeWebDavVolumeRoutes(
 
     private fun options() = response(NanoHTTPD.Response.Status.OK, "").apply {
         addHeader("DAV", "1")
-        addHeader("Allow", ALLOW)
+        addHeader("Allow", allowedMethods())
         addHeader("MS-Author-Via", "DAV")
     }
 
@@ -173,12 +174,20 @@ internal class NativeWebDavVolumeRoutes(
         }
         val sinkFactory = openOutputStream ?: return writeForbidden()
         val tempPath = linkedMapOf<String, String>()
-        val tempFile = try {
+        val parsedTempFile = try {
             session.parseBody(tempPath)
-            tempPath["content"]?.let(::File)?.takeIf { it.isFile && it.length() == expectedLength }
+            tempPath["content"]?.let(::File)?.takeIf { it.isFile }
         } catch (_: Exception) {
             null
-        } ?: return badRequest()
+        }
+        val tempFile = parsedTempFile ?: if (expectedLength == 0L) {
+            runCatching { File.createTempFile("pocketlink-webdav-empty", ".tmp") }.getOrNull()
+        } else null
+        if (tempFile == null) return badRequest()
+        if (tempFile.length() != expectedLength) {
+            runCatching { tempFile.delete() }
+            return badRequest()
+        }
         if (tempFile.length() > MAX_UPLOAD_BYTES) {
             runCatching { tempFile.delete() }
             return response(NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE, "SAF upload exceeds the 128 MiB limit")
@@ -186,7 +195,7 @@ internal class NativeWebDavVolumeRoutes(
         val mime = session.headers["content-type"]?.substringBefore(';')?.trim()
             ?.takeIf { it.isNotBlank() && it.length <= 128 } ?: mimeFor(name)
         val stagingName = ".pocketlink-upload-${UUID.randomUUID().toString().replace("-", "")}.tmp"
-        val created = try { parent.createFile("application/octet-stream", stagingName) } catch (_: Exception) { null }
+        val created = try { parent.createFile(mime, stagingName) } catch (_: Exception) { null }
             ?: return writeForbidden()
         return try {
             val output = sinkFactory(created) ?: throw IllegalStateException("SAF provider refused an output stream")
@@ -306,10 +315,13 @@ internal class NativeWebDavVolumeRoutes(
             !name.contains('/') && !name.contains('\\') &&
             name.none { Character.isISOControl(it) }
 
+    private fun allowedMethods(): String =
+        if (isWriteEnabled()) ALLOW_WRITE else ALLOW_READ
+
     private fun writeDisabled() = response(
         NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED,
         "SAF WebDAV writes are disabled in Host settings"
-    ).apply { addHeader("Allow", ALLOW) }
+    ).apply { addHeader("Allow", allowedMethods()) }
 
     private fun writeForbidden() = response(
         NanoHTTPD.Response.Status.FORBIDDEN,
@@ -422,7 +434,8 @@ internal class NativeWebDavVolumeRoutes(
 
     companion object {
         const val DAV_ROOT = "/dav-volumes"
-        private const val ALLOW = "OPTIONS, PROPFIND, GET, HEAD, PUT, DELETE, MOVE, MKCOL"
+        private const val ALLOW_READ = "OPTIONS, PROPFIND, GET, HEAD"
+        private const val ALLOW_WRITE = "$ALLOW_READ, PUT, DELETE, MOVE, MKCOL"
         private const val MAX_UPLOAD_BYTES = 128L * 1024L * 1024L
         private const val MAX_DIRECTORY_ENTRIES = 2_000
         private val VOLUME_ID = Regex("(?:usb1|usb2|usb-[a-f0-9]{16}|usb-manual-[a-f0-9]{16})")
