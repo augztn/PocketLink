@@ -161,6 +161,87 @@ class NativeWebDavVolumeRoutesTest {
         }
     }
 
+    @Test
+    fun writableSafSupportsPutMkcolDeleteAndSameDirectoryMove() {
+        val root = Files.createTempDirectory("pocketlink-webdav-saf-write").toFile()
+        try {
+            val routes = writableRoutes(root)
+            val put = routes.serve(session(
+                "/dav-volumes/usb1/new.txt", NanoHTTPD.Method.PUT,
+                mapOf("content-length" to "7", "content-type" to "text/plain"),
+                body = "payload".toByteArray()
+            )) ?: error("SAF WebDAV route did not handle PUT")
+            assertEquals(201, put.status.requestStatus)
+            assertEquals("payload", File(root, "new.txt").readText())
+
+            val overwrite = routes.serve(session(
+                "/dav-volumes/usb1/new.txt", NanoHTTPD.Method.PUT,
+                mapOf("content-length" to "3"), body = "bad".toByteArray()
+            ))
+            assertEquals(412, overwrite?.status?.requestStatus)
+            assertEquals("payload", File(root, "new.txt").readText())
+
+            val collection = routes.serve(session(
+                "/dav-volumes/usb1/folder", NanoHTTPD.Method("MKCOL")
+            ))
+            assertEquals(201, collection?.status?.requestStatus)
+
+            val moved = routes.serve(session(
+                "/dav-volumes/usb1/new.txt", NanoHTTPD.Method.MOVE,
+                mapOf("destination" to "http://localhost:8081/dav-volumes/usb1/renamed.txt")
+            ))
+            assertEquals(201, moved?.status?.requestStatus)
+            assertTrue(!File(root, "new.txt").exists())
+            assertEquals("payload", File(root, "renamed.txt").readText())
+
+            val deleted = routes.serve(session(
+                "/dav-volumes/usb1/renamed.txt", NanoHTTPD.Method.DELETE
+            ))
+            assertEquals(204, deleted?.status?.requestStatus)
+            assertTrue(!File(root, "renamed.txt").exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun writableSafRejectsUnknownLengthAndChunkedStyleUploads() {
+        val root = Files.createTempDirectory("pocketlink-webdav-saf-length").toFile()
+        try {
+            val response = writableRoutes(root).serve(
+                session("/dav-volumes/usb1/new.txt", NanoHTTPD.Method.PUT)
+            )
+            assertEquals(411, response?.status?.requestStatus)
+            assertTrue(root.listFiles().orEmpty().isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun safWritesRemainDisabledUnlessExplicitlyEnabled() {
+        val root = Files.createTempDirectory("pocketlink-webdav-saf-disabled").toFile()
+        try {
+            val response = routes(root).serve(
+                session("/dav-volumes/usb1/new.txt", NanoHTTPD.Method.PUT,
+                    mapOf("content-length" to "1"), body = byteArrayOf(1))
+            )
+            assertEquals(405, response?.status?.requestStatus)
+            assertTrue(root.listFiles().orEmpty().isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private fun writableRoutes(root: File) = NativeWebDavVolumeRoutes(
+        isEnabled = { true },
+        resolveRoot = { id -> if (id == "usb1") DocumentFile.fromFile(root) else null },
+        fileResponse = { _, _, _ -> error("Not used in write tests") },
+        mimeFor = { "application/octet-stream" },
+        isWriteEnabled = { true },
+        openOutputStream = { document -> File(document.uri.path!!).outputStream() }
+    )
+
     private fun routes(root: File, available: Boolean = true) = NativeWebDavVolumeRoutes(
         isEnabled = { true },
         resolveRoot = { id ->
@@ -181,7 +262,8 @@ class NativeWebDavVolumeRoutesTest {
     private fun session(
         uri: String,
         httpMethod: NanoHTTPD.Method,
-        headers: Map<String, String> = emptyMap()
+        headers: Map<String, String> = emptyMap(),
+        body: ByteArray = byteArrayOf()
     ): NanoHTTPD.IHTTPSession =
         Proxy.newProxyInstance(
             NanoHTTPD.IHTTPSession::class.java.classLoader,
@@ -192,6 +274,16 @@ class NativeWebDavVolumeRoutesTest {
                 "getMethod" -> httpMethod
                 "getHeaders" -> headers
                 "getRemoteIpAddress" -> "127.0.0.1"
+                "parseBody" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val target = args?.getOrNull(0) as? MutableMap<String, String>
+                    if (target != null && body.isNotEmpty()) {
+                        val temp = File.createTempFile("pocketlink-webdav-upload", ".tmp")
+                        temp.writeBytes(body)
+                        target["content"] = temp.absolutePath
+                    }
+                    null
+                }
                 "toString" -> "WebDavSafTestSession($uri)"
                 else -> null
             }
