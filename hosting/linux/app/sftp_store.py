@@ -232,7 +232,7 @@ class SFTPStore:
             }:
                 raise ValueError("Unsupported SSH public key algorithm")
             if isinstance(key, rsa.RSAPublicKey) and key.key_size < 2048:
-                raise ValueError("RSA SSH keys must be at least 2048 bits")
+                raise SFTPUserError("RSA SSH keys must be at least 2048 bits")
             blob = base64.b64decode(encoded, validate=True)
             fingerprint = "SHA256:" + base64.b64encode(
                 hashlib.sha256(blob).digest()
