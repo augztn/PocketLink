@@ -224,17 +224,22 @@ Supported operations are `help`, `pwd`, `ls`, `find`, `cat`, `head`, `tail`, `st
 
 A full interactive terminal requires a platform process adapter with argument-vector execution, explicit command policy, per-app identity, process-tree cleanup, bounded output, timeouts, and enforceable resource controls. Android must not advertise Linux/container isolation or unrestricted shell access.
 
-SSH/SFTP is not yet implemented. Do not reserve or expose an SSH port until a real SSH server backend is integrated and tested. Acceptance requirements:
+The Linux Hosting Agent now provides a separate, opt-in SFTP service on TCP 8022. It supports jailed per-account file transfer, read-only-by-default access, server-enforced write permissions, host-key pinning, public-key registration/revocation, and key-only authentication after the first public key is added. Password-only accounts remain supported for migration compatibility. The SFTP service does not provide a shell, command execution, SCP, PTY, or port forwarding. It uses its own container and data volume, separate from the Podman socket and application secrets. See `hosting/linux/README.md` for setup and security constraints.
 
-- SSH listener is separate from HTTP 8000 and WebDAV 8081, disabled by default.
-- Public-key authentication only; private keys never leave the client and key material is stored encrypted at rest.
-- Key add/list/revoke operations, per-app or per-host authorization scopes, and auditable authentication events.
-- SFTP is rooted in an explicitly selected app workspace; no host filesystem traversal or symlink escape.
-- Connection and idle-session limits, clean shutdown, process/session tracking, and bounded transfer concurrency.
+The Android Host does not currently provide an SSH or SFTP server. A full interactive SSH terminal is also not yet implemented on either platform. Do not describe the Linux SFTP file-transfer service as a terminal.
+
+Future SSH terminal acceptance requirements:
+
+- A separate, opt-in listener; never reuse HTTP 8000 or WebDAV 8081.
+- Public-key authentication only for terminal access; private keys never leave the client.
+- Key add/list/revoke operations, per-application authorization scopes, and auditable authentication events.
+- A terminal session must execute inside the selected application's isolated workload, never in the hosting-agent or Android host process.
+- No host shell, Podman socket access, cross-application filesystem access, or port forwarding from a terminal session.
+- Connection and idle-session limits, process-tree cleanup, bounded output, command/session timeouts, and clean shutdown.
 - Optional Tailscale-only binding/policy; no Cloudflare Quick Tunnel exposure.
-- Linux backend first, after a Linux host service and process isolation exist. Android SSH server support is a separate feasibility and lifecycle gate.
+- Linux implementation first. Android terminal execution requires a separately validated Android process/runtime adapter and must not claim Linux/container isolation.
 
-Do not label SSH/SFTP as available in UI, capability manifests, or docs until these acceptance tests pass on the target platform.
+Do not advertise SSH terminal availability until the session isolation and lifecycle tests pass on the target platform.
 
 ## 9. Application gateway, domains and HTTPS
 
