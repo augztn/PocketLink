@@ -960,7 +960,7 @@ def deploy_source_github(aid:str,body:GitHubDeploy):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
  if not row: raise HTTPException(404,"Application not found")
  if row["runtime"] not in {"node","python","go","php","bun","deno"}: raise HTTPException(400,"Source deployment requires Node.js, Python, Go, PHP, Bun or Deno.")
- payload=fetch_github_archive(body.repository_url,body.branch,body.access_token)
+ payload=fetch_github_archive(body.repository_url,body.branch,body.access_token.get_secret_value() if body.access_token else None)
  upload=UploadFile(filename="source.zip",file=io.BytesIO(payload))
  return deploy_source(aid,upload,True)
 
