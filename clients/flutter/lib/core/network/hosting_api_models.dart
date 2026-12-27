@@ -23,6 +23,25 @@ class HostedApplication {
 }
 
 
+class HostingRuntimeAvailability {
+  const HostingRuntimeAvailability({
+    required this.id,
+    required this.available,
+    this.reason,
+  });
+
+  final String id;
+  final bool available;
+  final String? reason;
+
+  factory HostingRuntimeAvailability.fromJson(Map<String, dynamic> json) =>
+      HostingRuntimeAvailability(
+        id: json['id'] as String? ?? '',
+        available: json['available'] == true,
+        reason: json['reason'] as String?,
+      );
+}
+
 class HostingAccessCapabilities {
   const HostingAccessCapabilities({
     required this.platform,

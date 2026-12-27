@@ -19,9 +19,30 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
   String? _deployingAppId;
   String? _error;
   HostingAccessCapabilities? _accessCapabilities;
+  Map<String, HostingRuntimeAvailability> _runtimeAvailability = const {
+    'static': HostingRuntimeAvailability(id: 'static', available: true),
+  };
 
   @override
-  void initState() { super.initState(); _refresh(); _refreshAccessCapabilities(); }
+  void initState() {
+    super.initState();
+    _refresh();
+    _refreshAccessCapabilities();
+    _refreshRuntimeAvailability();
+  }
+
+  Future<void> _refreshRuntimeAvailability() async {
+    try {
+      final runtimes = await widget.api.listHostingRuntimes();
+      if (!mounted) return;
+      setState(() => _runtimeAvailability = {
+        for (final runtime in runtimes) runtime.id: runtime,
+      });
+    } catch (_) {
+      // Older hosts may not expose the catalog. Keep static hosting as the
+      // only safe option rather than assuming dynamic runtimes are runnable.
+    }
+  }
 
   Future<void> _refresh() async {
     setState(() { _loading = true; _error = null; });
@@ -58,7 +79,8 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
 
   Future<void> _create() async {
     final draft = await showDialog<_HostingDraft>(
-      context: context, builder: (_) => const _CreateHostingDraftDialog());
+      context: context,
+      builder: (_) => _CreateHostingDraftDialog(runtimeAvailability: _runtimeAvailability));
     if (draft == null || !mounted) return;
     setState(() => _creating = true);
     try {
@@ -712,7 +734,9 @@ class _HostingDraft {
 }
 
 class _CreateHostingDraftDialog extends StatefulWidget {
-  const _CreateHostingDraftDialog();
+  const _CreateHostingDraftDialog({required this.runtimeAvailability});
+
+  final Map<String, HostingRuntimeAvailability> runtimeAvailability;
   @override
   State<_CreateHostingDraftDialog> createState() => _CreateHostingDraftDialogState();
 }
@@ -757,14 +781,29 @@ class _CreateHostingDraftDialogState extends State<_CreateHostingDraftDialog> {
           ], onChanged: (v) => setState(() => _workloadType = v ?? 'web')),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(value: _runtime,
-          decoration: const InputDecoration(labelText: 'Intended runtime'),
-          items: const [
-            DropdownMenuItem(value: 'static', child: Text('Static site')),
-            DropdownMenuItem(value: 'node', child: Text('Node.js')),
-            DropdownMenuItem(value: 'python', child: Text('Python')),
-            DropdownMenuItem(value: 'go', child: Text('Go')),
-            DropdownMenuItem(value: 'php', child: Text('PHP')),
+          decoration: const InputDecoration(labelText: 'Runtime available on this host'),
+          items: [
+            for (final entry in const [
+              ('static', 'Static site'),
+              ('node', 'Node.js'),
+              ('python', 'Python'),
+              ('go', 'Go'),
+              ('php', 'PHP'),
+            ])
+              DropdownMenuItem(
+                value: entry.$1,
+                enabled: widget.runtimeAvailability[entry.$1]?.available == true,
+                child: Text(widget.runtimeAvailability[entry.$1]?.available == true
+                    ? entry.$2
+                    : entry.$2 + ' · unavailable'),
+              ),
           ], onChanged: (v) => setState(() => _runtime = v ?? 'static')),
+        if (_runtime != 'static') ...[
+          const SizedBox(height: 8),
+          Text(widget.runtimeAvailability[_runtime]?.reason ??
+              'This runtime is not reported as available by the connected host.',
+              style: Theme.of(context).textTheme.bodySmall),
+        ],
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(value: _source,
           decoration: const InputDecoration(labelText: 'Source type'),

@@ -1,6 +1,20 @@
 part of 'server_api.dart';
 
 extension ServerApiHosting on ServerApi {
+  Future<List<HostingRuntimeAvailability>> listHostingRuntimes() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/api/hosting/runtimes',
+      options: Options(extra: {'pocketlink.priority': 'background'}),
+    );
+    final items = response.data?['items'];
+    if (items is! List) {
+      throw const FormatException('Invalid hosting runtime catalog response.');
+    }
+    return items.whereType<Map>()
+        .map((item) => HostingRuntimeAvailability.fromJson(Map<String, dynamic>.from(item)))
+        .toList(growable: false);
+  }
+
   Future<List<HostedApplication>> listHostedApplications({int limit = 50}) async {
     final response = await _dio.get<Map<String, dynamic>>('/api/hosting/apps',
       queryParameters: {'limit': limit.clamp(1, 100)},

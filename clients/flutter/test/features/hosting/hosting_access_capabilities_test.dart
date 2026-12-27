@@ -37,3 +37,32 @@ void main() {
     });
   });
 }
+
+
+  group('HostingRuntimeAvailability', () {
+    test('parses available and unavailable runtimes without assuming support', () {
+      final available = HostingRuntimeAvailability.fromJson({
+        'id': 'static',
+        'available': true,
+      });
+      final unavailable = HostingRuntimeAvailability.fromJson({
+        'id': 'node',
+        'available': false,
+        'reason': 'Android runtime execution is not implemented.',
+      });
+
+      expect(available.id, 'static');
+      expect(available.available, isTrue);
+      expect(available.reason, isNull);
+      expect(unavailable.id, 'node');
+      expect(unavailable.available, isFalse);
+      expect(unavailable.reason, contains('not implemented'));
+    });
+
+    test('unknown or malformed availability defaults to unavailable', () {
+      final runtime = HostingRuntimeAvailability.fromJson(const {});
+      expect(runtime.id, isEmpty);
+      expect(runtime.available, isFalse);
+      expect(runtime.reason, isNull);
+    });
+  });
