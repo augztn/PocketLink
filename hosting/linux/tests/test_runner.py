@@ -228,29 +228,37 @@ def test_http_health_check_retries_server_errors_until_timeout(tmp_path, monkeyp
         runner._wait_for_http(12345, timeout=0.01)
 
 
-def test_http_health_check_does_not_follow_redirects(tmp_path, monkeypatch):
-    import urllib.error
-    import app.runner as runner_module
+def test_http_health_check_does_not_follow_redirects(tmp_path):
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import threading
 
-    runner = WorkloadRunner(tmp_path)
-    observed = {}
+    requests = []
 
-    class FakeOpener:
-        def open(self, request, timeout):
-            observed["url"] = request.full_url
-            raise urllib.error.HTTPError(request.full_url, 302, "Found", {"Location": "http://169.254.169.254/"}, None)
+    class RedirectHandler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            requests.append(self.path)
+            if self.path == "/":
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/redirect-target")
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.end_headers()
 
-    def build_opener(*handlers):
-        redirect_type = next(handler for handler in handlers
-                             if isinstance(handler, type)
-                             and issubclass(handler, runner_module.urllib.request.HTTPRedirectHandler))
-        redirect = redirect_type()
-        assert redirect.redirect_request(None, None, 302, "Found", {}, "http://169.254.169.254/") is None
-        return FakeOpener()
+        def log_message(self, format, *args):
+            pass
 
-    monkeypatch.setattr(runner_module.urllib.request, "build_opener", build_opener)
-    runner._wait_for_http(12345, timeout=0.1)
-    assert observed["url"] == "http://127.0.0.1:12345/"
+    server = HTTPServer(("127.0.0.1", 0), RedirectHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        runner = WorkloadRunner(tmp_path)
+        runner._wait_for_http(server.server_port, timeout=0.5)
+        assert requests == ["/"]
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
 
 
 def test_build_returns_bounded_pipeline_output(tmp_path, monkeypatch):
