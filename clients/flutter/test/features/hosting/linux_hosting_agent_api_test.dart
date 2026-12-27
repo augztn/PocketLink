@@ -158,7 +158,7 @@ void main() {
         api.addSftpUserKey(
           config,
           username: 'alice',
-          publicKey: 'A' * 100 + String.fromCharCode(10),
+          publicKey: 'A' * 50 + String.fromCharCode(10) + 'B' * 50,
         ),
         throwsA(isA<FormatException>()),
       );
