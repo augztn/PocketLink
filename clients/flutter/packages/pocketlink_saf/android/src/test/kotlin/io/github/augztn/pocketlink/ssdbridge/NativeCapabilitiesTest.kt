@@ -54,6 +54,11 @@ class NativeCapabilitiesTest {
         assertTrue(operations.contains("/api/network-sharing/dlna"))
         assertTrue(operations.contains("/api/network-sharing/transcoding"))
         assertTrue(operations.contains("/api/index/settings"))
+        assertTrue(operations.contains("/api/remote/cloudflare"))
+        assertTrue(operations.contains("/api/remote/cloudflare/config"))
+        assertTrue(operations.contains("/api/remote/mcp"))
+        assertTrue(operations.contains("/api/remote/mcp/clients"))
+        assertTrue(operations.contains("/api/remote/mcp/approvals"))
         assertTrue(hostSettings.getString("note").contains("Host-device interaction"))
     }
 
