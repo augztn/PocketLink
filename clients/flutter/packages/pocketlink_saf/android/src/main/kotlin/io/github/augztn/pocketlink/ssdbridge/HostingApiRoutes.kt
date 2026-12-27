@@ -124,6 +124,7 @@ internal class HostingApiRoutes(
             ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A supported runtime is required")
         val sourceType = HostingSourceType.fromWire(body.optString("source_type"))
             ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A supported source_type is required")
+        HostingRuntimeCatalog.requireAvailable(runtime)
         val workloadType = HostingWorkload.fromWire(body.optString("workload_type", "web"))
             ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A supported workload_type is required")
         val sourceLabel = body.optString("source_label").takeIf { body.has("source_label") && it.isNotBlank() }
