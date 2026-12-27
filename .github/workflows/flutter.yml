@@ -1269,7 +1269,7 @@ jobs:
           import struct
           import zipfile
 
-          apk = "clients/flutter/build/app/outputs/flutter-apk/app-release.apk"
+          apk = "build/app/outputs/flutter-apk/app-release.apk"
           expected = {
               "lib/arm64-v8a/libpocketlink_wasm_runtime.so": 183,
               "lib/x86_64/libpocketlink_wasm_runtime.so": 62,
@@ -1295,7 +1295,7 @@ jobs:
         if: ${{ always() && !cancelled() && steps.build_apk.outcome == 'success' }}
         with:
           name: PocketLink-Android-APK
-          path: clients/flutter/build/app/outputs/flutter-apk/app-release.apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
 
