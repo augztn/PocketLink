@@ -343,8 +343,27 @@ function webhook(app){
  showDialog('GitHub push deployment · '+app.name,body,'Configure webhook',function(){return api('/api/apps/'+escapePath(app.id)+'/webhook',{method:'POST',body:{repository_url:repo.input.value.trim(),branch:branch.input.value.trim()||'main'}}).then(function(result){var pre=document.createElement('pre');text(pre,'Webhook URL: '+result.webhook_url+'\nSigning secret (copy now; shown once): '+result.secret);$('dialogBody').append(pre);return false;});});
 }
 function secrets(app){
- api('/api/apps/'+escapePath(app.id)+'/secrets').then(function(data){var wrap=document.createElement('div');var names=document.createElement('p');text(names,'Stored secret names: '+(data.items||[]).map(function(v){return v.name;}).join(', '));var name=field('Secret name (A-Z, 0-9, underscore)',''),value=field('Secret value','','password');wrap.append(names,name.label,value.label);
- showDialog('Environment secrets · '+app.name,wrap,'Store secret',function(){return api('/api/apps/'+escapePath(app.id)+'/secrets',{method:'POST',body:{name:name.input.value.trim(),value:value.input.value}}).then(function(){value.input.value='';text(names,'Secret stored. Values are write-only and cannot be read back.');return false;});});
+ api('/api/apps/'+escapePath(app.id)+'/secrets').then(function(data){
+  var wrap=document.createElement('div'),list=document.createElement('div'),items=data.items||[];
+  if(!items.length){var empty=document.createElement('p');empty.className='muted';empty.textContent='No environment secrets stored.';list.append(empty);}
+  items.forEach(function(item){
+   var row=document.createElement('section');row.className='card';
+   var label=document.createElement('strong');text(label,item.name);
+   var note=document.createElement('p');note.className='muted small';text(note,'Encrypted at rest · value is write-only.');
+   row.append(label,note);
+   row.append(button('Delete secret',function(){
+    if(!confirm('Permanently delete secret '+item.name+'?'))return;
+    api('/api/apps/'+escapePath(app.id)+'/secrets/'+encodeURIComponent(item.name),{method:'DELETE'}).then(function(){closeDialog();secrets(app);}).catch(showError);
+   },'danger'));
+   list.append(row);
+  });
+  var name=field('Secret name (A-Z, 0-9, underscore)',''),value=field('Secret value','','password');
+  wrap.append(list,name.label,value.label);
+  showDialog('Environment secrets · '+app.name,wrap,'Store secret',function(){
+   return api('/api/apps/'+escapePath(app.id)+'/secrets',{method:'POST',body:{name:name.input.value.trim(),value:value.input.value}}).then(function(){
+    value.input.value='';closeDialog();secrets(app);return false;
+   });
+  });
  }).catch(showError);
 }
 function history(app){api('/api/apps/'+escapePath(app.id)+'/deployments').then(function(data){var list=document.createElement('div');(data.items||[]).forEach(function(item){var row=document.createElement('div');row.className='card';var title=document.createElement('strong');text(title,(item.active?'ACTIVE · ':'')+item.id);var detail=document.createElement('p');detail.className='muted small';text(detail,new Date(item.created*1000).toLocaleString()+' · '+(item.state||item.file_count||'release'));row.append(title,detail);if(!item.active){row.append(button('Roll back to this release',function(){if(!confirm('Make this release active? The current deployment will be replaced.'))return;api('/api/apps/'+escapePath(app.id)+'/rollback',{method:'POST',body:{release_id:item.id}}).then(function(){closeDialog();return refresh();}).catch(showError);},'primary'));}list.append(row);});showDialog('Deployment history · '+app.name,list,'Close',null);}).catch(showError);}
