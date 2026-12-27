@@ -42,6 +42,7 @@ def test_hosting_dashboard_is_served_without_exposing_api_credentials():
         assert "'/keys'" in response.text
         assert "function secrets(app)" in response.text
         assert "Delete secret" in response.text
+        assert "status.listening?'listening':'not listening'" in response.text
         assert "'/secrets/'+encodeURIComponent(item.name)" in response.text
 
 
