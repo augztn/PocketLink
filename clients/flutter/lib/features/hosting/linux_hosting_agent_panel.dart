@@ -942,13 +942,13 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     final appId = app['id'] as String;
     WebSocket? socket;
     StreamSubscription<dynamic>? subscription;
+    StateSetter? updateDialog;
+    var closed = false;
+    final terminal = Terminal(maxLines: 10000);
     final outputBytes = StreamController<List<int>>();
     final decodedOutput = outputBytes.stream
         .transform(Utf8Decoder(allowMalformed: true))
         .listen(terminal.write);
-    StateSetter? updateDialog;
-    var closed = false;
-    final terminal = Terminal(maxLines: 10000);
 
     try {
       socket = await _api.connectTerminal(config, appId: appId);
