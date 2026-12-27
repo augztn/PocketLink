@@ -162,9 +162,18 @@ internal object NativeCapabilities {
                 "GET|POST /api/network-sharing/dlna",
                 "GET|POST /api/network-sharing/transcoding",
                 "GET|POST /api/index/settings",
+                "GET /api/remote/cloudflare",
+                "POST /api/remote/cloudflare/config",
+                "POST /api/remote/cloudflare/start",
+                "POST /api/remote/cloudflare/stop",
+                "GET|POST /api/remote/mcp",
+                "DELETE /api/remote/mcp/clients",
+                "DELETE /api/remote/mcp/approvals",
+                "GET|DELETE /api/diagnostics",
+                "POST /api/diagnostics/browser",
                 "GET /api/system/telemetry"
             ),
-            note = "Remote controls are limited to settings explicitly exposed by the Host API. Android runtime permissions, SAF grants, MCP client pairing and sensitive approvals, Android runtime permissions, SAF grants, and OS-level controls require Host-device interaction. Cloudflare tunnel configuration and lifecycle are remotely manageable through authenticated endpoints."
+            note = "Remote controls are limited to settings explicitly exposed by the Host API. Android runtime permissions, SAF grants, MCP client pairing and sensitive approvals, and OS-level controls require Host-device interaction. Cloudflare tunnel configuration and lifecycle are remotely manageable through authenticated endpoints."
         )
         capability(
             capabilities,
