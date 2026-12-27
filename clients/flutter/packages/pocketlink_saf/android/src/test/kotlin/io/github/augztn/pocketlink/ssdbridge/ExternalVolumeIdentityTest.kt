@@ -29,6 +29,12 @@ class ExternalVolumeIdentityTest {
         assertEquals(2, uniqueExternalVolumeKeys(identities).filterNotNull().distinct().size)
     }
 
+    @Test fun detectsAmbiguousPersistedVolumeIdentity() {
+        val identity = externalVolumeIdentity(null, null, "USB Drive")
+        assertEquals(true, isExternalVolumeIdentityAmbiguous(identity, listOf(identity, identity)))
+        assertEquals(false, isExternalVolumeIdentityAmbiguous(identity, listOf(identity, "uuid:other")))
+    }
+
     @Test fun createsStableStorageManagerVolumeKey() {
         assertEquals("usb-ad3ef737f718aec6", externalVolumeKey("uuid:abcd"))
     }
