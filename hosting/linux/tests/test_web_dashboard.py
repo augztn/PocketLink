@@ -21,6 +21,8 @@ def test_hosting_dashboard_is_served_without_exposing_api_credentials():
         assert 'id="endpoint" type="url" required readonly' in response.text
         assert "localStorage" not in response.text
         assert "sessionStorage" not in response.text
+        assert "+'/rollback'" in response.text
+        assert "'/domain',{method:'DELETE'}" in response.text
 
 
 def test_hosting_dashboard_assets_are_packaged_with_agent():
