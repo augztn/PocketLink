@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/network/server_api.dart';
 import '../hosting/application_hosting_screen.dart';
+import '../ai/host_ai_model_manager_screen.dart';
 
 class RemoteHostManagementScreen extends StatefulWidget {
   const RemoteHostManagementScreen({
@@ -25,6 +26,7 @@ class _RemoteHostManagementScreenState
   Map<String, dynamic>? _dlna;
   Map<String, dynamic>? _transcoding;
   Map<String, dynamic>? _index;
+  List<StorageVolume> _volumes = const [];
   final Set<String> _busy = {};
   final Map<String, String> _errors = {};
   bool _loading = true;
@@ -52,6 +54,9 @@ class _RemoteHostManagementScreenState
       }),
       _loadSection('index', () async {
         _index = await widget.api.hostAutomaticIndexSettings();
+      }),
+      _loadSection('storage', () async {
+        _volumes = await widget.api.listStorageVolumes();
       }),
     ]);
     if (mounted) setState(() => _loading = false);
@@ -495,6 +500,31 @@ class _RemoteHostManagementScreenState
     );
   }
 
+
+  Widget _storageSection() => _section(
+        title: 'Host storage',
+        description:
+            'Inspect storage volumes and current access state. Granting or replacing Android folder permissions must be done on the Host.',
+        key: 'storage',
+        icon: Icons.storage_rounded,
+        child: _volumes.isEmpty
+            ? const Text('No removable storage volumes are currently reported.')
+            : Column(
+                children: _volumes
+                    .map((volume) => ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(volume.available
+                              ? Icons.usb_rounded
+                              : Icons.usb_off_rounded),
+                          title: Text(volume.name),
+                          subtitle: Text(
+                              '${volume.available ? 'Available' : 'Unavailable'} · ${volume.writable ? 'Writable' : 'Read-only'}'),
+                          trailing: const Icon(Icons.info_outline_rounded),
+                        ))
+                    .toList(growable: false),
+              ),
+      );
+
   Widget _localOnlySection() => Card(
         margin: const EdgeInsets.only(bottom: 14),
         child: Padding(
@@ -509,6 +539,19 @@ class _RemoteHostManagementScreenState
                 'Android storage/USB permissions, SAF folder grants, background execution exemptions, Cloudflare tunnel credentials and OS-level service permissions require approval or interaction on the Host device. They are not remotely editable through the current Host API.',
               ),
               const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.memory_rounded),
+                title: const Text('Local AI models'),
+                subtitle: const Text(
+                    'Manage Host GGUF models, runtime settings and model downloads.'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => HostAiModelManagerScreen(api: widget.api),
+                  ),
+                ),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.apps_rounded),
@@ -563,6 +606,7 @@ class _RemoteHostManagementScreenState
                   _dlnaSection(),
                   _transcodingSection(),
                   _indexSection(),
+                  _storageSection(),
                   _localOnlySection(),
                 ],
               ),
