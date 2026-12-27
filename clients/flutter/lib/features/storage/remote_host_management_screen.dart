@@ -697,7 +697,7 @@ class _RemoteHostManagementScreenState
                                     ? widget.api.stopRemoteCloudflare
                                     : widget.api.startRemoteCloudflare,
                                 (result) => _cloudflare = {
-                                  ...? _cloudflare,
+                                  ...(_cloudflare ?? const <String, dynamic>{}),
                                   'status': result,
                                 },
                               );
