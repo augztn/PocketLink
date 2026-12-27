@@ -1091,4 +1091,161 @@ extension LinuxHostingAgentAppTerminalSSH on LinuxHostingAgentApi {
       );
     }
   }
+  
+  Future<List<Map<String, dynamic>>> deploymentHistory(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/deployments',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load deployment history.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> rollback(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String releaseId,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(releaseId)) {
+      throw const FormatException('Invalid application or release identifier.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/rollback',
+      data: {'release_id': releaseId},
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Rollback failed.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<List<Map<String, dynamic>>> alerts(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/alerts',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not load workload alerts.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> configureDomain(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String domain,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        domain.trim().isEmpty || domain.length > 253 ||
+        domain.contains(RegExp(r'[^a-zA-Z0-9.-]'))) {
+      throw const FormatException('Enter a valid public domain name.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/domain',
+      data: {'domain': domain.trim()},
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not configure custom domain.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<void> removeDomain(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid application identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/domain',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not remove custom domain.',
+      );
+    }
+  }
+
+  Future<void> deleteApplication(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid application identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not delete application.',
+      );
+    }
+  }
+
+  Future<List<int>> downloadBackup(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid application identifier.');
+    }
+    final response = await _client(config).get<List<int>>(
+      'api/apps/$appId/backup',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    if (response.statusCode != 200 || response.data == null ||
+        response.data!.isEmpty) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: 'Could not download application backup.',
+      );
+    }
+    return response.data!;
+  }
+
 }
