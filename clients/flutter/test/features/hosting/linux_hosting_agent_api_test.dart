@@ -76,6 +76,19 @@ void main() {
       );
     });
 
+    test('connectTerminal rejects invalid application identifiers before network access', () async {
+      const config = LinuxHostingAgentConfig(
+        endpoint: 'https://hosting.example.com',
+        token: '0123456789abcdef0123456789abcdef',
+      );
+      final api = LinuxHostingAgentApi();
+
+      await expectLater(
+        api.connectTerminal(config, appId: '../escape'),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
     test('metrics rejects invalid application identifiers before network access', () async {
       const config = LinuxHostingAgentConfig(
         endpoint: 'https://hosting.example.com',
