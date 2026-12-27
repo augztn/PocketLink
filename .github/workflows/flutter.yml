@@ -754,6 +754,12 @@ jobs:
           CMAKE_INSTALL_PREFIX=.. cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 30 \
             -o ../../pocketlink_saf/android/src/main/jniLibs \
             build --release
+      - name: Run embedded Wasmer Rust unit tests on the Linux host
+        run: |
+          set -euo pipefail
+          cd packages/pocketlink_saf/android/src/main/rust/wasm_runtime
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/clients/flutter/packages/pac_engine/rust/target/wasm-runtime-host"
+          cargo test --lib
       - name: Build embedded Wasmer runtime for Android ARM64 and x86_64
         run: |
           set -euo pipefail
