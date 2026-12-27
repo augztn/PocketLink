@@ -241,8 +241,10 @@ def test_http_health_check_does_not_follow_redirects(tmp_path, monkeypatch):
             raise urllib.error.HTTPError(request.full_url, 302, "Found", {"Location": "http://169.254.169.254/"}, None)
 
     def build_opener(*handlers):
-        redirect = next(handler for handler in handlers
-                        if isinstance(handler, runner_module.urllib.request.HTTPRedirectHandler))
+        redirect_type = next(handler for handler in handlers
+                             if isinstance(handler, type)
+                             and issubclass(handler, runner_module.urllib.request.HTTPRedirectHandler))
+        redirect = redirect_type()
         assert redirect.redirect_request(None, None, 302, "Found", {}, "http://169.254.169.254/") is None
         return FakeOpener()
 
