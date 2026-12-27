@@ -211,11 +211,11 @@ def test_deno_start_uses_image_entrypoint_and_cached_permissions(tmp_path, monke
     monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
     monkeypatch.setattr(runner, "available", lambda: True)
     ready = []
-    monkeypatch.setattr(runner, "_wait_for_http", lambda port: ready.append(port))
+    monkeypatch.setattr(runner, "_wait_for_http", lambda port, health_check=None: ready.append((port, health_check)))
     runner.start("a" * 32, "deno", "website", source, {})
     command = next(args for args in calls if args[0] == "run")
     assert command[-6:] == ["run", "--cached-only", "--allow-net", "--allow-env", "--allow-read=/workspace", "main.ts"]
-    assert ready == [43210]
+    assert ready == [(43210, None)]
 
 
 def test_node_pipeline_manifest_runs_allowlisted_steps_in_order(tmp_path, monkeypatch):
@@ -560,3 +560,50 @@ def test_resource_limit_defaults_reject_non_finite_cpu_values(tmp_path, monkeypa
 
     with pytest.raises(RunnerError, match="must be positive"):
         runner.resource_limit_defaults()
+
+
+def test_http_health_probe_uses_configured_path_and_exact_status(tmp_path, monkeypatch):
+    runner = WorkloadRunner(tmp_path)
+    seen = {}
+
+    class Response:
+        status = 204
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    class Opener:
+        def open(self, request, timeout):
+            seen["url"] = request.full_url
+            seen["timeout"] = timeout
+            return Response()
+
+    monkeypatch.setattr("app.runner.urllib.request.build_opener", lambda *_args: Opener())
+    runner._wait_for_http(43123, {
+        "path": "/health/ready",
+        "expected_status": 204,
+        "request_timeout_seconds": 2.5,
+        "startup_timeout_seconds": 5,
+    })
+    assert seen == {
+        "url": "http://127.0.0.1:43123/health/ready",
+        "timeout": 2.5,
+    }
+
+
+@pytest.mark.parametrize("config", [
+    {"path": "https://example.com/"},
+    {"path": "//example.com/"},
+    {"path": "/health\\\\ready"},
+    {"path": "/health#fragment"},
+    {"path": "/health", "expected_status": 2000},
+    {"path": "/health", "request_timeout_seconds": 0.01},
+    {"path": "/health", "startup_timeout_seconds": 500},
+])
+def test_http_health_probe_rejects_unsafe_or_unbounded_configuration(tmp_path, config):
+    runner = WorkloadRunner(tmp_path)
+    with pytest.raises(RunnerError):
+        runner._wait_for_http(43123, config)
