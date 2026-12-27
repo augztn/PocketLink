@@ -50,7 +50,7 @@ class WorkloadRunner:
             pids = int(self.pids)
         except (TypeError, ValueError) as error:
             raise RunnerError("Configured workload CPU or PID limit is invalid.") from error
-        if memory_mib < 1 or cpu_cores <= 0 or pids < 1:
+        if memory_mib < 1 or not math.isfinite(cpu_cores) or cpu_cores <= 0 or pids < 1:
             raise RunnerError("Configured workload resource limits must be positive.")
         return {"memory_mib": memory_mib, "cpu_cores": cpu_cores, "pids": pids}
 
