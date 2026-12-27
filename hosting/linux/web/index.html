@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>PocketLink Hosting</title>
+<style>
+:root{color-scheme:dark;--bg:#08090c;--panel:#15171d;--panel2:#1c1f27;--line:#2b303b;--text:#f2f4fa;--muted:#9ba4b5;--accent:#7188ff;--good:#56c995;--warn:#f2bd62;--bad:#f17e86;font:15px/1.5 Inter,ui-sans-serif,system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#182044 0,transparent 42%),var(--bg);color:var(--text);min-height:100vh}
+button,input,select{font:inherit}button{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:9px 13px;border-radius:11px;cursor:pointer}button:hover{border-color:var(--accent)}button:disabled{opacity:.45;cursor:not-allowed}.primary{background:var(--accent);border-color:var(--accent);color:white;font-weight:650}.danger{color:var(--bad)}input,select{width:100%;background:#0d0f14;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 11px;min-width:0}label{display:grid;gap:5px;color:var(--muted);font-size:13px}.muted{color:var(--muted)}.small{font-size:12px}.hidden{display:none!important}
+header{position:sticky;top:0;z-index:4;backdrop-filter:blur(18px);background:#08090cdd;border-bottom:1px solid var(--line)}.top{max-width:1240px;margin:auto;padding:15px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:.2px}.mark{width:34px;height:34px;border-radius:12px;background:linear-gradient(145deg,#9aabff,#5268e9);display:grid;place-items:center;color:#090b15;font-weight:900}.top-actions{display:flex;gap:8px;align-items:center}
+main{max-width:1240px;margin:30px auto;padding:0 22px 70px}.intro{display:flex;justify-content:space-between;align-items:end;gap:18px;margin-bottom:22px}.intro h1{font-size:clamp(25px,4vw,36px);line-height:1.15;margin:0 0 7px}.intro p{margin:0;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0}.stat,.card,.login,.section{background:linear-gradient(145deg,#191c24,#111319);border:1px solid var(--line);border-radius:18px}.stat{padding:15px}.stat b{display:block;font-size:24px}.stat span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.8px}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:22px 0 12px}.toolbar h2{font-size:16px;letter-spacing:.7px;text-transform:uppercase;margin:0}.apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.card{padding:17px;min-width:0}.card-head{display:flex;align-items:start;justify-content:space-between;gap:12px}.card h3{font-size:18px;margin:0 0 3px;overflow-wrap:anywhere}.slug{font:12px ui-monospace,monospace;color:var(--muted)}.state{border:1px solid var(--line);border-radius:999px;padding:4px 9px;font-size:11px;font-weight:750;white-space:nowrap}.state.running,.state.deployed{color:var(--good);border-color:#2d7459}.state.failed{color:var(--bad);border-color:#75434a}.meta{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0;color:var(--muted);font-size:12px}.tag{background:#252a35;padding:4px 8px;border-radius:7px}.actions{display:flex;gap:7px;flex-wrap:wrap}.actions button{font-size:13px;padding:7px 10px}.detail{margin-top:13px;padding-top:12px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:8px}.detail div{min-width:0}.detail strong{display:block;font-size:13px}.detail span{font-size:11px;color:var(--muted)}
+.login{max-width:480px;margin:70px auto;padding:24px}.login h2{margin:0 0 5px}.login form{display:grid;gap:14px}.note{border:1px solid #4a422e;background:#211d14;color:#d8c18f;padding:11px 13px;border-radius:12px;font-size:12px;margin:14px 0}
+dialog{border:1px solid var(--line);border-radius:18px;background:#14171e;color:var(--text);width:min(620px,calc(100% - 24px));max-height:85vh;padding:0;box-shadow:0 24px 90px #000b}dialog::backdrop{background:#000a;backdrop-filter:blur(4px)}.dlg-head,.dlg-foot{padding:15px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:12px}.dlg-foot{border-top:1px solid var(--line);border-bottom:0;justify-content:end}.dlg-body{padding:18px;display:grid;gap:13px;overflow:auto;max-height:62vh}.dlg-body pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#090b10;border:1px solid var(--line);padding:12px;border-radius:10px;max-height:45vh;overflow:auto;font:12px/1.5 ui-monospace,monospace}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.error{color:var(--bad);white-space:pre-wrap}.empty{padding:35px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:16px}.footer{margin-top:28px;color:var(--muted);font-size:12px;text-align:center}
+@media(max-width:760px){main{margin-top:22px;padding:0 14px 45px}.top{padding:12px 14px}.intro{align-items:start;flex-direction:column}.stats{grid-template-columns:repeat(2,1fr)}.apps{grid-template-columns:1fr}.detail{grid-template-columns:1fr 1fr}.top-actions button{padding:8px}.top-actions .optional{display:none}}
+@media(prefers-reduced-motion:no-preference){.card{animation:rise .22s ease both}@keyframes rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<header><div class="top"><div class="brand"><div class="mark">P</div><span>PocketLink <span class="muted">/ Hosting</span></span></div><div class="top-actions"><span id="hostLabel" class="muted small optional"></span><button id="refreshBtn" class="hidden">Refresh</button><button id="disconnectBtn" class="hidden">Disconnect</button></div></div></header>
+<main>
+<section id="login" class="login">
+<h2>Connect to your hosting agent</h2><p class="muted">Use the private HTTPS URL and API bearer token configured on your Linux host.</p>
+<div class="note">Keep the management API behind Tailscale or another trusted private ingress. Do not expose port 8090 directly to the public internet. The token stays in this page's memory and is not saved in browser storage.</div>
+<form id="loginForm"><label>Hosting Agent URL<input id="endpoint" type="url" placeholder="https://hosting.example.com" required autocomplete="url"></label><label>API bearer token<input id="token" type="password" required autocomplete="off" spellcheck="false"></label><button class="primary" type="submit">Connect securely</button><div id="loginError" class="error" role="alert"></div></form>
+</section>
+<section id="dashboard" class="hidden">
+<div class="intro"><div><h1>Application hosting</h1><p>Deploy, operate and monitor websites and isolated workloads.</p></div><button id="newAppBtn" class="primary">＋ New application</button></div>
+<div class="stats"><div class="stat"><b id="totalApps">—</b><span>Applications</span></div><div class="stat"><b id="runningApps">—</b><span>Running</span></div><div class="stat"><b id="websites">—</b><span>Websites</span></div><div class="stat"><b id="bots">—</b><span>Bot workloads</span></div></div>
+<div id="capabilityNote" class="note hidden"></div>
+<div class="toolbar"><h2>Your applications</h2><span id="updatedAt" class="muted small"></span></div>
+<div id="apps" class="apps"></div>
+</section>
+<div class="footer">PocketLink Hosting Agent · Management actions require a valid bearer token.</div>
+</main>
+<dialog id="dialog"><div class="dlg-head"><strong id="dialogTitle">Details</strong><button id="dialogClose" aria-label="Close dialog">✕</button></div><div id="dialogBody" class="dlg-body"></div><div class="dlg-foot"><button id="dialogCancel">Close</button><button id="dialogAction" class="primary hidden">Save</button></div></dialog>
+<script>
+(function(){
+'use strict';
+var token='',endpoint='',capabilities={},apps=[];
+var $=function(id){return document.getElementById(id);};
+var dialog=$('dialog'),dialogAction=null;
+function text(el,value){el.textContent=value==null?'':String(value);}
+function escapePath(value){return encodeURIComponent(String(value));}
+function api(path,options){
+ options=options||{};options.headers=options.headers||{};options.headers.Authorization='Bearer '+token;
+ if(options.body&&!(options.body instanceof FormData)&&typeof options.body!=='string'){options.headers['Content-Type']='application/json';options.body=JSON.stringify(options.body);}
+ return fetch(endpoint+path,options).then(function(response){
+  if(!response.ok)return response.json().catch(function(){return {};}).then(function(body){throw new Error(body.detail||('Request failed ('+response.status+')'));});
+  var type=response.headers.get('content-type')||'';return type.indexOf('application/json')>=0?response.json():response;
+ });
+}
+function showDialog(title,body,actionLabel,handler){
+ text($('dialogTitle'),title);$('dialogBody').replaceChildren(body);dialogAction=handler||null;
+ $('dialogAction').classList.toggle('hidden',!handler);text($('dialogAction'),actionLabel||'Save');dialog.showModal();
+}
+function closeDialog(){dialog.close();dialogAction=null;}
+$('dialogClose').onclick=closeDialog;$('dialogCancel').onclick=closeDialog;
+$('dialogAction').onclick=function(){if(dialogAction)Promise.resolve(dialogAction()).then(function(done){if(done!==false)closeDialog();}).catch(showError);};
+function showError(error){var node=document.createElement('div');node.className='error';text(node,error.message||error);$('dialogBody').append(node);}
+function field(labelText,value,type){
+ var label=document.createElement('label');text(label,labelText);var input=document.createElement('input');input.type=type||'text';input.value=value||'';label.append(input);return {label:label,input:input};
+}
+function selectField(labelText,values,selected){
+ var label=document.createElement('label');text(label,labelText);var select=document.createElement('select');
+ values.forEach(function(value){var option=document.createElement('option');option.value=value;option.textContent=value.toUpperCase();select.append(option);});
+ select.value=selected||values[0];label.append(select);return {label:label,input:select};
+}
+function formGrid(){var node=document.createElement('div');node.className='grid2';return node;}
+function button(label,handler,kind){var b=document.createElement('button');b.textContent=label;if(kind)b.classList.add(kind);b.onclick=handler;return b;}
+function connect(url,key){
+ endpoint=url.replace(/\/+$/,'');token=key;
+ return api('/api/capabilities').then(function(data){capabilities=data;return api('/api/apps');}).then(function(data){
+  apps=Array.isArray(data.items)?data.items:[];$('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('refreshBtn').classList.remove('hidden');$('disconnectBtn').classList.remove('hidden');text($('hostLabel'),endpoint);render();
+ }).catch(function(error){token='';endpoint='';throw error;});
+}
+$('loginForm').addEventListener('submit',function(event){
+ event.preventDefault();$('loginError').textContent='';
+ var url=$('endpoint').value.trim(),key=$('token').value.trim();
+ if(!/^https:\/\//i.test(url)&&!/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(url)){text($('loginError'),'Use HTTPS, or HTTP only for localhost.');return;}
+ connect(url,key).then(function(){$('token').value='';}).catch(function(error){text($('loginError'),error.message);});
+});
+$('disconnectBtn').onclick=function(){token='';endpoint='';apps=[];capabilities={};$('dashboard').classList.add('hidden');$('login').classList.remove('hidden');$('refreshBtn').classList.add('hidden');$('disconnectBtn').classList.add('hidden');text($('hostLabel'),'');};
+$('refreshBtn').onclick=refresh;
+function refresh(){return api('/api/capabilities').then(function(data){capabilities=data;return api('/api/apps');}).then(function(data){apps=Array.isArray(data.items)?data.items:[];render();}).catch(showError);}
+function render(){
+ $('totalApps').textContent=apps.length;$('runningApps').textContent=apps.filter(function(a){return a.state==='running';}).length;$('websites').textContent=apps.filter(function(a){return a.kind==='website';}).length;$('bots').textContent=apps.filter(function(a){return a.kind==='telegram_bot';}).length;
+ text($('updatedAt'),'Updated '+new Date().toLocaleTimeString());
+ var note=[];['node','python','go','php','bun','deno'].forEach(function(runtime){if(capabilities[runtime+'_runtime']!==true)note.push(runtime.toUpperCase()+' unavailable');});
+ text($('capabilityNote'),note.length?'Runtime availability: '+note.join(' · ')+'. Static website hosting remains available.':'All advertised runtimes report available.');
+ $('capabilityNote').classList.toggle('hidden',!note.length);
+ var root=$('apps');root.replaceChildren();
+ if(!apps.length){var empty=document.createElement('div');empty.className='empty';empty.textContent='No applications yet. Create an application to begin hosting.';root.append(empty);return;}
+ apps.forEach(function(app){var card=document.createElement('article');card.className='card';
+  var head=document.createElement('div');head.className='card-head';var identity=document.createElement('div');var title=document.createElement('h3');text(title,app.name);var slug=document.createElement('div');slug.className='slug';text(slug,app.slug);identity.append(title,slug);
+  var state=document.createElement('span');state.className='state '+(app.state||'');text(state,(app.state||'unknown').toUpperCase());head.append(identity,state);card.append(head);
+  var meta=document.createElement('div');meta.className='meta';[app.kind==='telegram_bot'?'TELEGRAM BOT':'WEBSITE',(app.runtime||'static').toUpperCase(),(app.state||'DRAFT').toUpperCase()].forEach(function(v){var tag=document.createElement('span');tag.className='tag';text(tag,v);meta.append(tag);});card.append(meta);
+  var actions=document.createElement('div');actions.className='actions';
+  actions.append(button('Deploy ZIP',function(){deploy(app);}));
+  actions.append(button('Deploy GitHub',function(){deployGithub(app);}));
+  if(app.runtime!=='static'){
+   actions.append(button('Start',function(){lifecycle(app,'start');}));
+   actions.append(button('Stop',function(){lifecycle(app,'stop');}));
+   actions.append(button('Restart',function(){lifecycle(app,'restart');}));
+   actions.append(button('Logs',function(){logs(app);}));
+   actions.append(button('Builds',function(){builds(app);}));
+   actions.append(button('Metrics',function(){metrics(app);}));
+  }
+  actions.append(button('Domain',function(){domain(app);}));
+  actions.append(button('Secrets',function(){secrets(app);}));
+  actions.append(button('Webhook',function(){webhook(app);}));
+  actions.append(button('History',function(){history(app);}));
+  actions.append(button('Backup',function(){backup(app);}));
+  actions.append(button('Delete',function(){removeApp(app);},'danger'));
+  card.append(actions);root.append(card);
+ });
+}
+$('newAppBtn').onclick=createApp;
+function createApp(){
+ var name=field('Application name',''),slug=field('URL slug',''),kind=selectField('Application type',['website','telegram_bot'],'website');
+ var runtimes=['static'];['node','python','go','php','bun','deno'].forEach(function(r){if(capabilities[r+'_runtime']===true)runtimes.push(r);});
+ var runtime=selectField('Runtime',runtimes,'static');var grid=formGrid();grid.append(name.label,slug.label,kind.label,runtime.label);
+ kind.input.onchange=function(){if(kind.input.value==='telegram_bot'&&runtime.input.value==='static')runtime.input.value=runtimes.find(function(v){return v!=='static';})||'static';};
+ showDialog('New application',grid,'Create',function(){
+  if(!name.input.value.trim()||!slug.input.value.trim())throw new Error('Name and URL slug are required.');
+  return api('/api/apps',{method:'POST',body:{name:name.input.value.trim(),slug:slug.input.value.trim(),kind:kind.input.value,runtime:runtime.input.value}}).then(refresh);
+ });
+}
+function deploy(app){
+ var file=field('ZIP archive (max 64 MiB)','');file.input.type='file';file.input.accept='.zip,application/zip';
+ var body=document.createElement('div');body.append(file.label);var note=document.createElement('p');note.className='muted small';note.textContent=app.runtime==='static'?'Static websites require a root index.html.':'Dynamic source archives must include the entrypoint required by the selected runtime.';body.append(note);
+ showDialog('Deploy '+app.name,body,'Upload and deploy',function(){
+  var selected=file.input.files[0];if(!selected)throw new Error('Choose a ZIP archive.');
+  var data=new FormData();data.append('file',selected);
+  return api('/api/apps/'+escapePath(app.id)+(app.runtime==='static'?'/deploy':'/deploy/source'),{method:'POST',body:data}).then(refresh);
+ });
+}
+function deployGithub(app){
+ var repo=field('GitHub repository URL','https://github.com/owner/repository','url'),branch=field('Branch','main'),access=field('Fine-grained token (private repo only)','','password');
+ var body=document.createElement('div');body.append(repo.label,branch.label,access.label);var note=document.createElement('p');note.className='muted small';note.textContent='The token is sent once for this deployment and is not stored by PocketLink.';body.append(note);
+ showDialog('Deploy from GitHub',body,'Deploy',function(){
+  var payload={repository_url:repo.input.value.trim(),branch:branch.input.value.trim()||'main'};if(access.input.value.trim())payload.access_token=access.input.value.trim();
+  var path=app.runtime==='static'?'/deploy/github':'/deploy/source/github';
+  return api('/api/apps/'+escapePath(app.id)+path,{method:'POST',body:payload}).then(refresh);
+ });
+}
+function lifecycle(app,action){return api('/api/apps/'+escapePath(app.id)+'/'+action,{method:'POST'}).then(refresh).catch(showError);}
+function openText(title,value){var pre=document.createElement('pre');text(pre,value||'No output available.');showDialog(title,pre,'Close',null);}
+function logs(app){api('/api/apps/'+escapePath(app.id)+'/logs?tail=200').then(function(data){openText('Logs · '+app.name,data.logs);}).catch(showError);}
+function builds(app){api('/api/apps/'+escapePath(app.id)+'/builds').then(function(data){var list=document.createElement('div');(data.items||[]).forEach(function(item){var section=document.createElement('section');var heading=document.createElement('strong');text(heading,(item.status||'unknown').toUpperCase()+' · '+new Date(item.created*1000).toLocaleString());var pre=document.createElement('pre');text(pre,item.log||'');section.append(heading,pre);list.append(section);});showDialog('Build history · '+app.name,list,'Close',null);}).catch(showError);}
+function metrics(app){api('/api/apps/'+escapePath(app.id)+'/metrics').then(function(data){var grid=document.createElement('div');grid.className='grid2';[['CPU',data.cpu_percent==null?'—':data.cpu_percent+'%'],['Memory',data.memory_percent==null?'—':data.memory_percent+'%'],['Processes',data.process_count==null?'—':data.process_count],['Sampled',data.sampled_at?new Date(data.sampled_at*1000).toLocaleString():'—']].forEach(function(pair){var box=document.createElement('div');box.className='stat';var value=document.createElement('b');text(value,pair[1]);var label=document.createElement('span');text(label,pair[0]);box.append(value,label);grid.append(box);});showDialog('Workload metrics · '+app.name,grid,'Close',null);}).catch(showError);}
+function domain(app){
+ var hostname=field('Custom domain (DNS must point to this host)','');var body=document.createElement('div');body.append(hostname.label);api('/api/apps/'+escapePath(app.id)+'/health-check').then(function(){});
+ showDialog('Custom domain · '+app.name,body,'Save domain',function(){if(!hostname.input.value.trim())throw new Error('Enter a domain.');return api('/api/apps/'+escapePath(app.id)+'/domain',{method:'POST',body:{domain:hostname.input.value.trim()}}).then(function(result){var p=document.createElement('p');text(p,'HTTPS: '+result.https_url);$('dialogBody').append(p);return refresh().then(function(){return false;});});});
+}
+function webhook(app){
+ var repo=field('Public GitHub repository URL','https://github.com/owner/repository','url'),branch=field('Branch','main');var body=document.createElement('div');body.append(repo.label,branch.label);
+ showDialog('GitHub push deployment · '+app.name,body,'Configure webhook',function(){return api('/api/apps/'+escapePath(app.id)+'/webhook',{method:'POST',body:{repository_url:repo.input.value.trim(),branch:branch.input.value.trim()||'main'}}).then(function(result){var pre=document.createElement('pre');text(pre,'Webhook URL: '+result.webhook_url+'\nSigning secret (copy now; shown once): '+result.secret);$('dialogBody').append(pre);return false;});});
+}
+function secrets(app){
+ api('/api/apps/'+escapePath(app.id)+'/secrets').then(function(data){var wrap=document.createElement('div');var names=document.createElement('p');text(names,'Stored secret names: '+(data.items||[]).map(function(v){return v.name;}).join(', '));var name=field('Secret name (A-Z, 0-9, underscore)',''),value=field('Secret value','','password');wrap.append(names,name.label,value.label);
+ showDialog('Environment secrets · '+app.name,wrap,'Store secret',function(){return api('/api/apps/'+escapePath(app.id)+'/secrets',{method:'POST',body:{name:name.input.value.trim(),value:value.input.value}}).then(function(){text(value.input,'');return false;});});
+ }).catch(showError);
+}
+function history(app){api('/api/apps/'+escapePath(app.id)+'/deployments').then(function(data){var list=document.createElement('div');(data.items||[]).forEach(function(item){var row=document.createElement('div');row.className='card';var title=document.createElement('strong');text(title,(item.active?'ACTIVE · ':'')+item.id);var detail=document.createElement('p');detail.className='muted small';text(detail,new Date(item.created*1000).toLocaleString()+' · '+(item.state||item.file_count||'release'));row.append(title,detail);list.append(row);});showDialog('Deployment history · '+app.name,list,'Close',null);}).catch(showError);}
+function backup(app){api('/api/apps/'+escapePath(app.id)+'/backup').then(function(response){return response.blob().then(function(blob){var url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='pocketlink-'+app.slug+'-backup.zip';a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);});}).catch(showError);}
+function removeApp(app){if(!confirm('Delete '+app.name+' and its persistent application data? This cannot be undone.'))return;api('/api/apps/'+escapePath(app.id),{method:'DELETE'}).then(refresh).catch(showError);}
+})();
+</script>
+</body>
+</html>
