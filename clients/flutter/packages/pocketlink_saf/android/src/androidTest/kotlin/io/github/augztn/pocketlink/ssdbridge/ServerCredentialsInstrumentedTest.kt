@@ -25,4 +25,18 @@ class ServerCredentialsInstrumentedTest {
         assertFalse(credentials.verify(rejected))
         assertArrayEquals(CharArray(rejected.size), rejected)
     }
+    @Test
+    fun malformedStoredVerifierFailsClosedAndWipesPasswordBuffer() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.getSharedPreferences("pocketlink-auth", 0).edit()
+            .putString("password_salt", "not-base64!")
+            .putString("password_hash", "also-not-base64!")
+            .commit()
+        val credentials = ServerCredentials(context)
+        val candidate = "PocketLink-Test-Password-2026".toCharArray()
+
+        assertFalse(credentials.verify(candidate))
+        assertArrayEquals(CharArray(candidate.size), candidate)
+    }
+
 }
