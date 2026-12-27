@@ -182,8 +182,7 @@ async def workload_terminal(websocket: WebSocket, aid: str):
   return
  session_name=None
  process=None
- connected=True
- try:
+  try:
   application,deployment=workload_row(aid)
   if application["runtime"]=="static":
    await websocket.close(code=4400)
@@ -256,6 +255,11 @@ async def workload_terminal(websocket: WebSocket, aid: str):
   done,pending=await asyncio.wait(
    {output_task,input_task,process_task},return_when=asyncio.FIRST_COMPLETED
   )
+  if input_task not in done:
+   if process_task in done:
+    await output_task
+   elif output_task in done:
+    await asyncio.wait_for(process_task,timeout=3)
   for task in pending:
    task.cancel()
   await asyncio.gather(*pending,return_exceptions=True)
@@ -263,11 +267,11 @@ async def workload_terminal(websocket: WebSocket, aid: str):
    error=task.exception()
    if error is not None:
     raise error
-  if process.returncode is not None and connected:
+  if process.returncode is not None:
    try:
     await websocket.send_json({"type":"exit","code":process.returncode})
    except Exception:
-    connected=False
+    pass
  except HTTPException:
   try: await websocket.close(code=4404)
   except Exception: pass
