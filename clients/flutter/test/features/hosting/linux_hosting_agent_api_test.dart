@@ -135,6 +135,43 @@ void main() {
       );
     });
 
+    test('SFTP public-key methods reject invalid account IDs, key IDs and payloads before network access', () async {
+      const config = LinuxHostingAgentConfig(
+        endpoint: 'https://hosting.example.com',
+        token: '0123456789abcdef0123456789abcdef',
+      );
+      final api = LinuxHostingAgentApi();
+
+      await expectLater(
+        api.sftpUserKeys(config, username: '../escape'),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.addSftpUserKey(
+          config,
+          username: 'alice',
+          publicKey: 'short',
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.addSftpUserKey(
+          config,
+          username: 'alice',
+          publicKey: 'A' * 100 + '\\n',
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.deleteSftpUserKey(
+          config,
+          username: 'alice',
+          keyId: '../escape',
+        ),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
     test('deployGitHub rejects unsafe repository URLs and malformed tokens before network access', () async {
       const config = LinuxHostingAgentConfig(
         endpoint: 'https://hosting.example.com',
