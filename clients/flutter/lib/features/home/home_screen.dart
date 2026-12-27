@@ -22,7 +22,7 @@ import '../media/persistent_audio_player.dart';
 import '../../core/network/server_api.dart';
 import '../files/file_manager_screen.dart';
 import '../files/documents_browser_screen.dart';
-import '../storage/local_storage_setup_screen.dart';
+import '../storage/remote_host_management_screen.dart';
 import '../search/search_screen.dart';
 import '../settings/settings_screen.dart';
 import '../transfers/transfer_manager_screen.dart';
@@ -572,7 +572,7 @@ class _HomeScreenState extends State<HomeScreen> {
       else
         const SizedBox.shrink(),
       if (_hostSetupInitialized)
-        LocalStorageSetupScreen(onHome: _closeHostSetup)
+        RemoteHostManagementScreen(api: widget.api, onHome: _closeHostSetup)
       else
         const SizedBox.shrink(),
     ];
