@@ -286,7 +286,7 @@ def test_github_static_deployment_strips_repository_root(client, monkeypatch):
         ("sample-repo-main/index.html", "<h1>GitHub release</h1>"),
         ("sample-repo-main/assets/app.js", "console.log('ok')"),
     ])
-    monkeypatch.setattr(main, "fetch_github_archive", lambda url, branch: payload)
+    monkeypatch.setattr(main, "fetch_github_archive", lambda url, branch, access_token=None: payload)
     response = client.post(
         f"/api/apps/{app_id}/deploy/github",
         headers=headers(),
