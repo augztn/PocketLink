@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -903,5 +904,30 @@ extension LinuxHostingAgentSftpKeys on LinuxHostingAgentApi {
             'Could not revoke SSH public key.',
       );
     }
+  }
+}
+
+
+extension LinuxHostingAgentTerminal on LinuxHostingAgentApi {
+  Future<WebSocket> connectTerminal(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final endpoint = Uri.parse(config.endpoint);
+    final socketUri = endpoint.replace(
+      scheme: endpoint.scheme.toLowerCase() == 'https' ? 'wss' : 'ws',
+      pathSegments: ['api', 'apps', appId, 'terminal'],
+      query: null,
+      fragment: null,
+    );
+    final socket = await WebSocket.connect(
+      socketUri.toString(),
+      headers: {'Authorization': 'Bearer ${config.token}'},
+    );
+    socket.pingInterval = const Duration(seconds: 20);
+    return socket;
   }
 }
