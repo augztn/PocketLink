@@ -27,6 +27,7 @@ class _RemoteHostManagementScreenState
   Map<String, dynamic>? _transcoding;
   Map<String, dynamic>? _index;
   List<StorageVolume> _volumes = const [];
+  List<MediaIndexSource> _sources = const [];
   final Set<String> _busy = {};
   final Map<String, String> _errors = {};
   bool _loading = true;
@@ -57,6 +58,9 @@ class _RemoteHostManagementScreenState
       }),
       _loadSection('storage', () async {
         _volumes = await widget.api.listStorageVolumes();
+      }),
+      _loadSection('sources', () async {
+        _sources = await widget.api.mediaIndexSources();
       }),
     ]);
     if (mounted) setState(() => _loading = false);
@@ -441,6 +445,50 @@ class _RemoteHostManagementScreenState
                   onChanged: (value) =>
                       _saveIndex(settings, scanOnStorageChange: value),
                 ),
+                if (_sources.isNotEmpty) ...[
+                  const Divider(height: 24),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Indexed storage sources',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                  ..._sources.map((source) => SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(source.volume),
+                        subtitle: Text(source.available
+                            ? 'Available · ${source.state}'
+                            : 'Unavailable · reconnect or grant access on Host'),
+                        value: source.enabled,
+                        onChanged: source.available && _busy.isEmpty
+                            ? (value) => _toggleSource(source, value)
+                            : null,
+                      )),
+                ],
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _busy.isEmpty
+                        ? () async {
+                            try {
+                              await widget.api.startMediaIndexScan();
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Host media scan requested.')),
+                                );
+                              }
+                            } catch (_) {
+                              if (mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Could not start Host media scan.')),
+                                );
+                              }
+                            }
+                          }
+                        : null,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Scan Host library now'),
+                  ),
+                ),
                 DropdownButtonFormField<int>(
                   value: ((settings['interval_minutes'] as num?)?.toInt() ??
                           60)
@@ -469,6 +517,24 @@ class _RemoteHostManagementScreenState
               ],
             ),
     );
+  }
+
+  Future<void> _toggleSource(MediaIndexSource source, bool enabled) async {
+    if (_busy.contains('sources')) return;
+    setState(() => _busy.add('sources'));
+    try {
+      final updated = await widget.api.updateMediaIndexSource(
+        volume: source.volume,
+        enabled: enabled,
+      );
+      if (mounted) setState(() => _sources = updated);
+    } catch (error) {
+      if (mounted) {
+        setState(() => _errors['sources'] = _friendlyError(error));
+      }
+    } finally {
+      if (mounted) setState(() => _busy.remove('sources'));
+    }
   }
 
   Future<void> _saveIndex(
