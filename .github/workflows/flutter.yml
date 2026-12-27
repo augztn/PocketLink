@@ -729,9 +729,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
+          key: ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/src/**') }}
           restore-keys: |
-            ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml') }}-
+            ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock') }}-
       - name: Install cargo-ndk 4.1.2 if missing
         run: |
           if ! command -v cargo-ndk >/dev/null 2>&1; then
@@ -773,7 +773,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
+          key: ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/src/**') }}
       - name: Validate embedded Web UI JavaScript syntax
         run: |
           python3 - <<'PY'
@@ -1377,7 +1377,7 @@ jobs:
             ~/.cargo/bin/cargo-ndk-runner
             ~/.cargo/bin/cargo-ndk-test
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml') }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
+          key: ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml') }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/src/**') }}
           restore-keys: |
             ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml') }}-
       - name: Install cargo-ndk for PAC instrumentation
@@ -1420,7 +1420,7 @@ jobs:
             ~/.cargo/bin/cargo-ndk-runner
             ~/.cargo/bin/cargo-ndk-test
             clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml') }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**') }}
+          key: ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml') }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/src/**') }}
       - name: Report Android instrumentation SDK cache status
         if: always()
         env:
