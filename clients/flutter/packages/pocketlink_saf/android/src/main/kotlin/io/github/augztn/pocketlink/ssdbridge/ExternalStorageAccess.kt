@@ -52,7 +52,7 @@ internal class ExternalStorageAccess(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return emptyList()
         val manager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
             ?: return emptyList()
-        return manager.storageVolumes.mapNotNull { volume ->
+        val mounted = manager.storageVolumes.mapNotNull { volume ->
             if (!volume.isRemovable || volume.state !in setOf(
                     Environment.MEDIA_MOUNTED,
                     Environment.MEDIA_MOUNTED_READ_ONLY
@@ -64,7 +64,11 @@ internal class ExternalStorageAccess(
                 directory?.absolutePath,
                 volume.getDescription(context).toString()
             )
-            externalVolumeKey(identity) to volume
+            identity to volume
+        }
+        val keys = uniqueExternalVolumeKeys(mounted.map { it.first })
+        return mounted.mapIndexedNotNull { index, (identity, volume) ->
+            keys[index]?.let { it to volume }
         }
     }
 
