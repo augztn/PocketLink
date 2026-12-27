@@ -132,7 +132,7 @@ class ResourceLimitsBody(BaseModel):
  cpu_cores:float=Field(ge=0.1,le=8.0)
  pids:int=Field(ge=16,le=1024)
 class HealthCheckBody(BaseModel):
- path:str=Field(default="/",min_length=1,max_length=256,pattern=r"^/(?!/)[A-Za-z0-9._~!class ScheduleDraft(BaseModel):'()*+,;=:@/-]*$")
+ path:str=Field(default="/",min_length=1,max_length=256,pattern=r"^/(?!/)[A-Za-z0-9._~!()*+,;=:@/-]*$")
  expected_status:int|None=Field(default=None,ge=200,le=499)
  request_timeout_seconds:float=Field(default=1.0,ge=0.2,le=5.0)
  startup_timeout_seconds:float=Field(default=20.0,ge=1.0,le=120.0)
