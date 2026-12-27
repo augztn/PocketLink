@@ -441,7 +441,10 @@ class WorkloadRunner:
         try:
             self._call(args, timeout=60)
         except RunnerError:
-            self.remove_terminal_session(session_name)
+            try:
+                self.remove_terminal_session(session_name)
+            except RunnerError:
+                pass
             raise
         return session_name
 
