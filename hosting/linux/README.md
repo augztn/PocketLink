@@ -6,6 +6,7 @@ The Linux agent provides authenticated static hosting and an isolated Node.js, P
 
 - Linux x86_64 or ARM64 with cgroups v2, user namespaces, and rootless Podman.
 - Docker Compose v2 for the control plane and Caddy.
+- `openssh-client` (`ssh`, `ssh-keyscan`, `ssh-keygen`) for host-key verification and the optional SSH PTY smoke test.
 - A dedicated, unprivileged host account for Podman. Do not use root's Podman socket.
 - A stable absolute data directory, shared between this agent and the rootless Podman service.
 - For automatic HTTPS: public DNS A/AAAA records pointing at this host and inbound TCP 80/443 allowed.

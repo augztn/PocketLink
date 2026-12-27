@@ -293,7 +293,7 @@ class Validator:
                 known_hosts.write(known_host_line)
                 known_hosts.flush()
                 command = [
-                    "ssh", "-tt", "-p", str(self.args.ssh_port),
+                    "ssh", "-tt", "-p", str(self.ssh_port),
                     "-i", str(identity),
                     "-o", "BatchMode=yes",
                     "-o", "IdentitiesOnly=yes",
@@ -355,20 +355,14 @@ def main():
                         help="environment file (default: <directory>/.env)")
     parser.add_argument("--host", default="127.0.0.1", help="host address to probe")
     parser.add_argument("--api-port", type=cli_port, default=8090)
-    parser.add_argument("--ssh-port", type=int, default=None,
+    parser.add_argument("--ssh-port", type=cli_port, default=None,
                         help="override SSH host port (default from .env or 8023)")
     parser.add_argument("--app-slug", help="opt in to an authenticated interactive SSH smoke test")
     parser.add_argument("--identity", type=Path, help="private key for the SSH smoke test")
     args = parser.parse_args()
     if args.env_file is None:
         args.env_file = args.directory / ".env"
-    if args.ssh_port is not None:
-        args.env_override_ssh_port = args.ssh_port
-    else:
-        args.env_override_ssh_port = None
     validator = Validator(args)
-    if args.ssh_port is not None:
-        validator.env["POCKETLINK_SSH_TERMINAL_HOST_PORT"] = str(args.ssh_port)
     raise SystemExit(validator.run())
 
 
