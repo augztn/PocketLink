@@ -36,8 +36,8 @@ The Host username is configurable in Modules → Server Setup → Security & Aut
 
 | Method | Path | Inputs | Purpose |
 | --- | --- | --- | --- |
-| GET | `/api/network-sharing/webdav` | — | Read WebDAV enabled state and supported methods |
-| POST | `/api/network-sharing/webdav` | JSON: `{enabled: boolean}` | Enable or disable the read-only WebDAV adapter; disabled by default |
+| GET | `/api/network-sharing/webdav` | — | Read WebDAV enabled state, read/write policy, listener status and supported methods |
+| POST | `/api/network-sharing/webdav` | JSON: `{enabled: boolean, read_enabled?: boolean, write_enabled?: boolean}` | Enable/disable WebDAV and configure read/write policy; disabled by default |
 | OPTIONS | `/dav/` | — | Advertise read-only WebDAV capabilities |
 | PROPFIND | `/dav/{path}` | Header: `Depth: 0\|1` | List internal shared-storage properties and immediate children |
 | GET/HEAD | `/dav/{path}` | — | Read original internal files; GET supports existing byte-range streaming |
@@ -96,6 +96,18 @@ The Host username is configurable in Modules → Server Setup → Security & Aut
 | GET | `/v1/models` | — | List the loaded local Host model using the OpenAI-compatible API |
 | POST | `/v1/chat/completions` | JSON: `{model, messages, max_tokens, stream}` | Generate text with the loaded local Host model |
 | POST | `/api/diagnostics/browser` | JSON: `{event}` | Record allow-listed browser navigation and operation events without storing paths, credentials, or search terms |
+
+## Remote Host service settings
+
+The authenticated Client can manage the Host settings exposed by these endpoints:
+
+- `GET|POST /api/network-sharing/webdav`: listener enabled state and read/write access. Enabling write access is a privileged mutation and should require an explicit confirmation in the Client.
+- `GET|POST /api/network-sharing/dlna`: enable or disable private-LAN DLNA discovery and serving.
+- `GET|POST /api/network-sharing/transcoding`: enable or disable the bounded optional transcoding service.
+- `GET|POST /api/index/settings`: automatic scan enablement, interval, startup scans and storage-change scans.
+- `GET /api/system/telemetry`: read-only device health and resource telemetry.
+
+These endpoints use the same Host authentication and network peer policy as the rest of the native API. They do not grant additional privileges. SAF tree grants, Android runtime/background permissions, Cloudflare tunnel setup, and other OS- or app-process-local settings still require the Host device; they are not represented as remotely editable controls.
 
 ## WebDAV listener mapping
 
