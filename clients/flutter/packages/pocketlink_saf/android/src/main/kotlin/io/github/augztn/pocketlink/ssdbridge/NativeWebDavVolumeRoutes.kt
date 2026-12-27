@@ -399,21 +399,11 @@ internal class NativeWebDavVolumeRoutes(
 
     private fun xmlEscape(value: String): String = webDavXmlEscape(value)
 
-    private fun writeDisabled() = response(
-        NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED,
-        "SAF WebDAV writes are disabled in Host settings"
-    ).apply { addHeader("Allow", ALLOW) }
-
-    private fun writeForbidden() = response(
-        NanoHTTPD.Response.Status.FORBIDDEN,
-        "The selected SAF provider or volume does not permit this write"
-    )
-
     private fun readDisabled() = response(NanoHTTPD.Response.Status.FORBIDDEN, "WebDAV read access is disabled in Host settings")
     private fun badRequest() = response(NanoHTTPD.Response.Status.BAD_REQUEST, "Invalid WebDAV volume path")
     private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "Storage volume or item is unavailable")
     private fun methodNotAllowed() = response(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "WebDAV method is not supported")
-        .apply { addHeader("Allow", ALLOW) }
+        .apply { addHeader("Allow", allowedMethods()) }
 
     private fun response(status: NanoHTTPD.Response.Status, message: String) =
         NanoHTTPD.newFixedLengthResponse(status, "text/plain; charset=utf-8", message).apply {
