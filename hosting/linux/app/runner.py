@@ -409,6 +409,62 @@ class WorkloadRunner:
             f"Website did not become ready on 127.0.0.1:{port} within {timeout:g}s: {last_error}"
         )
 
+    def create_terminal_session(self, app_id: str, runtime: str, source: Path) -> str:
+        """Create a disposable, network-isolated shell container for one workload terminal."""
+        if not re.fullmatch(r"[a-f0-9]{32}", app_id):
+            raise RunnerError("Invalid application identifier for terminal session.")
+        if runtime not in self.RUNTIME_IMAGES:
+            raise RunnerError("This workload runtime does not support a terminal session.")
+        source = Path(source).resolve()
+        if not source.is_dir():
+            raise RunnerError("Workload source directory is missing.")
+        source_mount = self._source_on_host(source)
+        data_dir = self._app_data_path(app_id)
+        data_mount = self._source_on_host(data_dir)
+        session_name = "pocketlink-terminal-" + uuid.uuid4().hex
+        container_user = f"{os.getuid()}:{os.getgid()}"
+        args = [
+            "run", "--detach", "--interactive", "--tty", "--name", session_name,
+            "--pull=never",
+            "--label", "io.pocketlink.terminal=true",
+            "--label", "io.pocketlink.app=" + app_id,
+            "--network=none", "--memory=256m", "--cpus=1", "--pids-limit=64",
+            "--userns=keep-id", "--user=" + container_user,
+            "--read-only", "--cap-drop=all", "--security-opt=no-new-privileges",
+            "--tmpfs", "/tmp:rw,noexec,nosuid,size=32m",
+            "--volume", source_mount + ":/workspace:ro",
+            "--volume", data_mount + ":/data:rw",
+            "--workdir", "/workspace",
+            "--env", "HOME=/tmp", "--env", "TERM=xterm-256color",
+            self.RUNTIME_IMAGES[runtime], "/bin/sh",
+        ]
+        try:
+            self._call(args, timeout=60)
+        except RunnerError:
+            self.remove_terminal_session(session_name)
+            raise
+        return session_name
+
+    def remove_terminal_session(self, session_name: str) -> None:
+        if not re.fullmatch(r"pocketlink-terminal-[a-f0-9]{32}", session_name):
+            raise RunnerError("Invalid terminal session identifier.")
+        self._call(["rm", "-f", session_name], timeout=30, check=False)
+
+    def cleanup_terminal_sessions(self) -> int:
+        """Remove orphaned terminal containers left by an interrupted agent process."""
+        raw = self._call(
+            ["ps", "--quiet", "--filter", "label=io.pocketlink.terminal=true"],
+            timeout=30, check=False,
+        )
+        session_ids = [
+            value.strip() for value in raw.splitlines()
+            if re.fullmatch(r"[a-f0-9]{12,64}", value.strip())
+        ]
+        if not session_ids:
+            return 0
+        self._call(["rm", "-f", *session_ids], timeout=60, check=False)
+        return len(session_ids)
+
     def stop(self, app_id: str) -> None:
         self._call(["stop", "--time", "10", "pocketlink-" + app_id], timeout=30, check=False)
 
