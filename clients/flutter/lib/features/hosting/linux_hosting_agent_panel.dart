@@ -1291,7 +1291,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Paste an OpenSSH public key. The private key stays on your client and must never be uploaded.',
+                            'Generate a key with: ssh-keygen -t ed25519 -C "pocketlink". Paste the resulting .pub file contents here. Ed25519, RSA (2048-bit minimum) and ECDSA are supported. The private key stays on your client and must never be uploaded.',
                           ),
                           const SizedBox(height: 10),
                           TextField(
