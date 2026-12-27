@@ -118,6 +118,7 @@ internal class NativeApiServer(
             isWriteEnabled = { prefs.getBoolean(NativeWebDavRoutes.WRITE_ENABLED_PREFERENCE, false) },
             openOutputStream = { document -> context.contentResolver.openOutputStream(document.uri, "w") },
             markMediaIndexDirty = ::markMediaIndexDirty,
+            mutationLock = StorageMutationCoordinator.lock,
             resolvedFileResponse = fileResponseOperations::serveExternalDocument
         )
     }
