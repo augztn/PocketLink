@@ -59,6 +59,7 @@ class NativeCapabilitiesTest {
         assertTrue(operations.contains("/api/remote/mcp"))
         assertTrue(operations.contains("/api/remote/mcp/clients"))
         assertTrue(operations.contains("/api/remote/mcp/approvals"))
+        assertTrue(operations.contains("/api/diagnostics"))
         assertTrue(hostSettings.getString("note").contains("Host-device interaction"))
     }
 
