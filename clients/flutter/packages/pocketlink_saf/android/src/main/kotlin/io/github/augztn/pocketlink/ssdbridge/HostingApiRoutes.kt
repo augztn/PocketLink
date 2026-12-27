@@ -276,7 +276,7 @@ internal class HostingApiRoutes(
     }
 
     private fun listDeployments(id: String): NanoHTTPD.Response {
-        if (registry.get(id) == null) return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
+        staticAppError(id)?.let { return it }
         val items = JSONArray()
         val activeReleaseId = deploymentManager.activeReleaseId(id)
         deploymentManager.releases(id).forEach { release ->
@@ -293,9 +293,7 @@ internal class HostingApiRoutes(
     }
 
     private fun exportStaticBackup(id: String): NanoHTTPD.Response {
-        if (registry.get(id) == null) {
-            return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
-        }
+        staticAppError(id)?.let { return it }
         val backup = deploymentManager.createBackup(id, temporaryDirectory)
         val input = object : java.io.FilterInputStream(FileInputStream(backup.file)) {
             override fun close() {
@@ -321,6 +319,7 @@ internal class HostingApiRoutes(
     }
 
     private fun restoreStaticBackup(id: String, session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        staticAppError(id)?.let { return it }
         val length = session.headers["content-length"]?.toLongOrNull()
             ?: return error(NanoHTTPD.Response.Status.LENGTH_REQUIRED, "Content-Length is required")
         if (length !in 1..MAX_MULTIPART_BYTES) {
@@ -356,6 +355,7 @@ internal class HostingApiRoutes(
     }
 
     private fun rollbackStaticSite(id: String, session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        staticAppError(id)?.let { return it }
         val body = parseJsonBody(session)
             ?: return error(NanoHTTPD.Response.Status.BAD_REQUEST, "A JSON rollback request is required")
         val releaseId = body.optString("release_id").trim()
@@ -373,6 +373,7 @@ internal class HostingApiRoutes(
     }
 
     private fun serveStaticAsset(id: String, requestPath: String, method: NanoHTTPD.Method): NanoHTTPD.Response {
+        staticAppError(id)?.let { return it }
         val directory = deploymentManager.activeDirectory(id)
             ?: return error(NanoHTTPD.Response.Status.NOT_FOUND, "No active static release exists")
         val file = StaticSiteFileResolver().resolve(directory, requestPath)
@@ -387,6 +388,19 @@ internal class HostingApiRoutes(
         response.addHeader("X-Content-Type-Options", "nosniff")
         if (method == NanoHTTPD.Method.HEAD) response.setRequestMethod(NanoHTTPD.Method.HEAD)
         return response
+    }
+
+    private fun staticAppError(id: String): NanoHTTPD.Response? {
+        val app = registry.get(id)
+            ?: return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
+        if (app.runtime != HostingRuntime.STATIC) {
+            return error(
+                NanoHTTPD.Response.Status.CONFLICT,
+                HostingRuntimeCatalog.get(app.runtime).reason
+                    ?: "Static site operations are not supported by this application runtime"
+            )
+        }
+        return null
     }
 
     private fun HostingAppRecord.toJson() = JSONObject()
