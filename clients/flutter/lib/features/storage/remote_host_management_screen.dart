@@ -28,6 +28,12 @@ class _RemoteHostManagementScreenState
   Map<String, dynamic>? _index;
   List<StorageVolume> _volumes = const [];
   List<MediaIndexSource> _sources = const [];
+  Map<String, dynamic>? _cloudflare;
+  Map<String, dynamic>? _mcp;
+  final TextEditingController _workerUrlController = TextEditingController();
+  final TextEditingController _tunnelSecretController = TextEditingController();
+  String _tunnelMode = 'permanent';
+  bool _tunnelAutoStart = false;
   final Set<String> _busy = {};
   final Map<String, String> _errors = {};
   bool _loading = true;
@@ -36,6 +42,13 @@ class _RemoteHostManagementScreenState
   void initState() {
     super.initState();
     _refresh();
+  }
+
+  @override
+  void dispose() {
+    _workerUrlController.dispose();
+    _tunnelSecretController.dispose();
+    super.dispose();
   }
 
   Future<void> _refresh() async {
@@ -61,6 +74,15 @@ class _RemoteHostManagementScreenState
       }),
       _loadSection('sources', () async {
         _sources = await widget.api.mediaIndexSources();
+      }),
+      _loadSection('cloudflare', () async {
+        _cloudflare = await widget.api.remoteCloudflareSettings();
+        _workerUrlController.text = _cloudflare?['worker_url']?.toString() ?? '';
+        _tunnelMode = _cloudflare?['mode']?.toString() == 'quick' ? 'quick' : 'permanent';
+        _tunnelAutoStart = _cloudflare?['auto_start'] == true;
+      }),
+      _loadSection('mcp', () async {
+        _mcp = await widget.api.remoteMcpManagement();
       }),
     ]);
     if (mounted) setState(() => _loading = false);
@@ -567,6 +589,270 @@ class _RemoteHostManagementScreenState
   }
 
 
+  Future<void> _saveCloudflare() async {
+    await _mutate(
+      'cloudflare',
+      () => widget.api.saveRemoteCloudflareSettings(
+        mode: _tunnelMode,
+        workerUrl: _workerUrlController.text.trim(),
+        secret: _tunnelSecretController.text,
+        autoStart: _tunnelAutoStart,
+      ),
+      (result) {
+        _cloudflare = result;
+        _tunnelSecretController.clear();
+      },
+    );
+  }
+
+  Future<void> _refreshMcp() async {
+    final result = await widget.api.remoteMcpManagement();
+    if (mounted) setState(() => _mcp = result);
+  }
+
+  Widget _cloudflareSection() {
+    final config = _cloudflare;
+    final status = config?['status'] is Map
+        ? Map<String, dynamic>.from(config!['status'] as Map)
+        : const <String, dynamic>{};
+    return _section(
+      title: 'Cloudflare remote access',
+      description:
+          'Configure Quick Connect or your permanent Cloudflare Worker tunnel. Tunnel secrets are write-only and are never returned to the Client.',
+      key: 'cloudflare',
+      icon: Icons.public_rounded,
+      child: config == null
+          ? const Text('Cloudflare controls are unavailable on this Host build.')
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: _tunnelMode,
+                  decoration: const InputDecoration(labelText: 'Connection mode'),
+                  items: const [
+                    DropdownMenuItem(value: 'permanent', child: Text('Permanent Connect')),
+                    DropdownMenuItem(value: 'quick', child: Text('Quick Connect')),
+                  ],
+                  onChanged: _busy.isEmpty
+                      ? (value) => setState(() => _tunnelMode = value ?? 'permanent')
+                      : null,
+                ),
+                if (_tunnelMode == 'permanent') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _workerUrlController,
+                    decoration: const InputDecoration(
+                      labelText: 'Cloudflare Worker URL',
+                      hintText: 'https://your-worker.example.workers.dev',
+                    ),
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _tunnelSecretController,
+                    obscureText: true,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: config['has_secret'] == true
+                          ? 'Replace tunnel secret (optional)'
+                          : 'Tunnel secret',
+                      helperText: config['has_secret'] == true
+                          ? 'Leave blank to keep the currently saved secret.'
+                          : 'Generate and enter the same secret configured in your Worker.',
+                    ),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Start tunnel automatically'),
+                    value: _tunnelAutoStart,
+                    onChanged: _busy.isEmpty
+                        ? (value) => setState(() => _tunnelAutoStart = value)
+                        : null,
+                  ),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: _busy.isEmpty ? _saveCloudflare : null,
+                        child: const Text('Save configuration'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      onPressed: _busy.isEmpty
+                          ? () async {
+                              final connected = status['connected'] == true;
+                              if (connected &&
+                                  !await _confirm(
+                                    'Stop Cloudflare access?',
+                                    'Remote access through this tunnel will be interrupted.',
+                                    'Stop tunnel',
+                                  )) return;
+                              if (!mounted) return;
+                              await _mutate(
+                                'cloudflare',
+                                connected
+                                    ? widget.api.stopRemoteCloudflare
+                                    : widget.api.startRemoteCloudflare,
+                                (result) => _cloudflare = {
+                                  ...? _cloudflare,
+                                  'status': result,
+                                },
+                              );
+                              await _refreshMcp();
+                            }
+                          : null,
+                      child: Text(status['connected'] == true ? 'Stop' : 'Start'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                _metric('State', status['state']?.toString() ?? 'Unknown'),
+                if (status['publicUrl'] != null)
+                  SelectableText('Public URL: ${status['publicUrl']}'),
+                if (status['lastError'] != null)
+                  Text(status['lastError'].toString(),
+                      style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                if (config['has_secret'] == true)
+                  const Text('A tunnel secret is saved on Host. Its value cannot be read remotely.'),
+              ],
+            ),
+    );
+  }
+
+  Widget _mcpSection() {
+    final data = _mcp;
+    final status = data?['status'] is Map
+        ? Map<String, dynamic>.from(data!['status'] as Map)
+        : const <String, dynamic>{};
+    final clients = (data?['clients'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+    final pending = (data?['pending_approvals'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+    return _section(
+      title: 'MCP integration',
+      description:
+          'Manage the Host MCP endpoint, paired client access and pending approval requests.',
+      key: 'mcp',
+      icon: Icons.hub_outlined,
+      child: data == null
+          ? const Text('MCP administration is unavailable on this Host build.')
+          : Column(
+              children: [
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Enable MCP server'),
+                  subtitle: Text('${status['endpointPath'] ?? '/mcp'} · port ${status['port'] ?? 8000}'),
+                  value: status['enabled'] == true,
+                  onChanged: _busy.isEmpty
+                      ? (value) async {
+                          if (value &&
+                              !await _confirm(
+                                'Enable MCP server?',
+                                'Paired MCP clients will be able to connect using their existing credentials and granted scopes.',
+                                'Enable MCP',
+                              )) return;
+                          if (!mounted) return;
+                          await _mutate(
+                            'mcp',
+                            () => widget.api.setRemoteMcpEnabled(value),
+                            (_) async {},
+                          );
+                          await _refreshMcp();
+                        }
+                      : null,
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Paired clients (${clients.length})',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+                if (clients.isEmpty)
+                  const ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('No paired MCP clients'),
+                    subtitle: Text('Pair new clients from the Host device.'),
+                  ),
+                ...clients.map((client) {
+                  final id = client['id']?.toString() ?? '';
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(client['label']?.toString() ?? 'MCP client'),
+                    subtitle: Text((client['scopes'] as List<dynamic>? ?? const []).join(', ')),
+                    trailing: IconButton(
+                      tooltip: 'Revoke client',
+                      icon: const Icon(Icons.person_remove_alt_1_outlined),
+                      onPressed: _busy.isEmpty
+                          ? () async {
+                              if (!await _confirm(
+                                'Revoke MCP client?',
+                                'This immediately invalidates its bearer token and removes its pending approvals.',
+                                'Revoke',
+                              )) return;
+                              if (!mounted) return;
+                              await _mutate(
+                                'mcp',
+                                () async => {
+                                  'revoked': await widget.api.revokeRemoteMcpClient(id),
+                                },
+                                (_) async {},
+                              );
+                              await _refreshMcp();
+                            }
+                          : null,
+                    ),
+                  );
+                }),
+                const Divider(),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Pending approvals (${pending.length})',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+                if (pending.isEmpty)
+                  const ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('No pending requests'),
+                  ),
+                ...pending.map((request) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(request['tool_name']?.toString() ?? 'MCP request'),
+                      subtitle: Text('Client: ${request['client_id'] ?? 'unknown'}'),
+                      trailing: IconButton(
+                        tooltip: 'Reject request',
+                        icon: const Icon(Icons.block_rounded),
+                        onPressed: _busy.isEmpty
+                            ? () async {
+                                final id = request['id']?.toString() ?? '';
+                                await _mutate(
+                                  'mcp',
+                                  () async => {
+                                    'rejected': await widget.api.rejectRemoteMcpApproval(id),
+                                  },
+                                  (_) async {},
+                                );
+                                await _refreshMcp();
+                              }
+                            : null,
+                      ),
+                    )),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'New client pairing and approval of sensitive operations remain Host-device actions.',
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+
   Widget _storageSection() => _section(
         title: 'Host storage',
         description:
@@ -672,6 +958,8 @@ class _RemoteHostManagementScreenState
                   _dlnaSection(),
                   _transcodingSection(),
                   _indexSection(),
+                  _cloudflareSection(),
+                  _mcpSection(),
                   _storageSection(),
                   _localOnlySection(),
                 ],
