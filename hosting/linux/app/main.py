@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File, Request
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 from cryptography.fernet import Fernet, InvalidToken
 from app.runner import WorkloadRunner, RunnerError, RunnerCancelled
 from app.sftp_store import SFTPStore, SFTPUserError
@@ -121,7 +121,7 @@ class AppDraft(BaseModel):
 class GitHubDeploy(BaseModel):
  repository_url:str=Field(min_length=1,max_length=300)
  branch:str=Field(default="main",min_length=1,max_length=128)
- access_token:str|None=Field(default=None,min_length=20,max_length=512,repr=False)
+ access_token:SecretStr|None=Field(default=None,min_length=20,max_length=512)
 class RollbackRequest(BaseModel):
  release_id:str=Field(min_length=32,max_length=32,pattern=r"^[a-f0-9]{32}$")
 class ResourceLimitsBody(BaseModel):
@@ -540,7 +540,7 @@ def deploy_github(aid:str,body:GitHubDeploy):
  with database() as c: row=c.execute("SELECT * FROM apps WHERE id=?",(aid,)).fetchone()
  if not row: raise HTTPException(404,"Application not found")
  if row["kind"]!="website" or row["runtime"]!="static": raise HTTPException(400,"GitHub deploy only supports static websites")
- payload=fetch_github_archive(body.repository_url,body.branch,body.access_token)
+ payload=fetch_github_archive(body.repository_url,body.branch,body.access_token.get_secret_value() if body.access_token else None)
  upload=UploadFile(filename="github.zip",file=io.BytesIO(payload))
  root=ROOT/"sites"/aid; root.mkdir(parents=True,exist_ok=True); rid=uuid.uuid4().hex
  count,size=extract(upload,root/rid,strip_github_root=True)
