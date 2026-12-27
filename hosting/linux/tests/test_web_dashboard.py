@@ -33,6 +33,13 @@ def test_hosting_dashboard_is_served_without_exposing_api_credentials():
         assert "'/resource-limits'" in response.text
         assert "function schedules(app)" in response.text
         assert "'/schedules'" in response.text
+        assert "function alerts(app)" in response.text
+        assert "'/alerts?limit=50'" in response.text
+        assert "function metricsHistory(app)" in response.text
+        assert "'/metrics/history?limit=100'" in response.text
+        assert "function sshKeys(app)" in response.text
+        assert "'/terminal/ssh-keys'" in response.text
+        assert "'/keys'" in response.text
 
 
 def test_hosting_dashboard_assets_are_packaged_with_agent():
