@@ -238,6 +238,8 @@ class SFTPStore:
                 hashlib.sha256(blob).digest()
             ).rstrip(b"=").decode("ascii")
             return canonical, key_type, fingerprint
+        except SFTPUserError:
+            raise
         except (ValueError, TypeError, UnicodeEncodeError, UnsupportedAlgorithm) as error:
             raise SFTPUserError("Provide a valid OpenSSH public key (Ed25519, RSA or ECDSA)") from error
 
