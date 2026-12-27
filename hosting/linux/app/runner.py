@@ -10,6 +10,10 @@ class RunnerError(RuntimeError):
 class RunnerCancelled(RunnerError):
     pass
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        return None
+
 class WorkloadRunner:
     """Rootless Podman runner; the socket must belong to a dedicated unprivileged host user."""
     IMAGES = {"node": "docker.io/library/node:22-alpine", "python": "docker.io/library/python:3.12-alpine", "go": "docker.io/library/golang:1.24-alpine", "php": "docker.io/library/php:8.3-cli-alpine", "bun": "docker.io/oven/bun:1.2.5-alpine", "deno": "docker.io/denoland/deno:2.1.4"}
@@ -390,7 +394,7 @@ class WorkloadRunner:
         )
         while time.monotonic() < deadline:
             try:
-                with urllib.request.urlopen(request, timeout=1.0) as response:
+                with urllib.request.build_opener(_NoRedirect).open(request, timeout=1.0) as response:
                     if response.status < 500:
                         return
                     last_error = "HTTP " + str(response.status)
