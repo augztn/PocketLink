@@ -88,6 +88,30 @@ class DeploymentBodyLimit:
    await send({"type":"http.response.body","body":body})
 
 app.add_middleware(DeploymentBodyLimit,limit=65*1024*1024)
+
+WEB_UI_FILE = Path(__file__).resolve().parent.parent / "web" / "index.html"
+
+
+def _web_dashboard_response():
+ if not WEB_UI_FILE.is_file():
+  raise HTTPException(503, "PocketLink Hosting web dashboard is not installed.")
+ return FileResponse(
+  WEB_UI_FILE,
+  media_type="text/html; charset=utf-8",
+  headers={
+   "Cache-Control": "no-store",
+   "X-Content-Type-Options": "nosniff",
+   "Referrer-Policy": "no-referrer",
+   "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+  },
+ )
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/dashboard", include_in_schema=False)
+def web_dashboard():
+ return _web_dashboard_response()
+
 @contextmanager
 def database():
  ROOT.mkdir(parents=True,exist_ok=True); DB.parent.mkdir(parents=True,exist_ok=True)
