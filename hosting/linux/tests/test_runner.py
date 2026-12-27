@@ -76,6 +76,19 @@ def test_terminal_session_cleanup_removes_only_valid_container_ids(tmp_path, mon
     assert calls[1] == ["rm", "-f", "0123456789ab", "abcdef0123456789"]
 
 
+def test_terminal_session_resize_validates_dimensions_and_uses_podman(tmp_path, monkeypatch):
+    runner = WorkloadRunner(tmp_path)
+    calls = []
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or "")
+    session = "pocketlink-terminal-" + "a" * 32
+    runner.resize_terminal_session(session, 40, 120)
+    assert calls == [[
+        "resize", "--height", "40", "--width", "120", session,
+    ]]
+    with pytest.raises(RunnerError, match="dimensions"):
+        runner.resize_terminal_session(session, 1, 120)
+
+
 def test_terminal_session_cleanup_handles_empty_list(tmp_path, monkeypatch):
     runner = WorkloadRunner(tmp_path)
     calls = []
