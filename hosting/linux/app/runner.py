@@ -466,8 +466,8 @@ class WorkloadRunner:
     def cleanup_terminal_sessions(self) -> int:
         """Remove orphaned terminal containers left by an interrupted agent process."""
         raw = self._call(
-            ["ps", "--quiet", "--filter", "label=io.pocketlink.terminal=true"],
-            timeout=30, check=False,
+            ["ps", "--all", "--quiet", "--filter", "label=io.pocketlink.terminal=true"],
+            timeout=30,
         )
         session_ids = [
             value.strip() for value in raw.splitlines()
@@ -475,7 +475,7 @@ class WorkloadRunner:
         ]
         if not session_ids:
             return 0
-        self._call(["rm", "-f", *session_ids], timeout=60, check=False)
+        self._call(["rm", "-f", *session_ids], timeout=60)
         return len(session_ids)
 
     def stop(self, app_id: str) -> None:
