@@ -20,6 +20,20 @@ This document describes the native Android implementation in `clients/flutter/pa
 - Error responses use JSON: `{"detail":"..."}`. Invalid Discover `video_id` values return HTTP 400. Unexpected server-side failures return a generic HTTP 500 detail; diagnostic records retain only the exception type or controlled failure code, not the exception message.
 - Native API JSON mutation bodies are limited to 1 MiB. The server validates a positive, numeric `Content-Length` against that limit before invoking NanoHTTPD body parsing; missing, invalid, empty, or oversized lengths are rejected. This preflight avoids parsing/staging an oversized JSON body before the application-level limit can run. Multipart file uploads use a separate path because model and media files may be large. At most two multipart uploads (internal files, removable storage, and GGUF imports combined) may parse or stage concurrently; additional uploads receive HTTP `429 Too Many Requests` with `Retry-After: 2`. This bounds simultaneous temporary-file and staging pressure without imposing an application-level file-size cap. If NanoHTTPD extracts an upload but the request omits the required filename field, or multipart parsing aborts after extracting a part, the parser deletes the unclaimed temporary file(s).
 
+## Remote Host administration
+
+These endpoints are authenticated with the same Host credential policy as the other native API routes. They are intended for the connected Client's Remote Host Management screen.
+
+- `GET /api/remote/cloudflare`: returns the connection mode, Worker URL, whether a secret is configured, auto-start policy, and redacted tunnel status. The secret value is never returned.
+- `POST /api/remote/cloudflare/config`: accepts `{mode: "quick"|"permanent", worker_url?: string, secret?: string, auto_start: boolean}`. An omitted/blank secret retains the saved secret. Permanent mode validates the HTTPS Worker origin and secret length. Quick Connect uses the Host's packaged cloudflared runtime.
+- `POST /api/remote/cloudflare/start` and `POST /api/remote/cloudflare/stop`: start or stop the configured tunnel. Start reports service/runtime errors rather than reporting a false successful connection.
+- `GET /api/remote/mcp`: returns MCP server status, paired-client labels/scopes and pending requests. Bearer tokens are never returned.
+- `POST /api/remote/mcp`: accepts `{enabled: boolean}` to enable/disable the MCP endpoint. Enabling requires at least one paired client.
+- `DELETE /api/remote/mcp/clients?id={client_id}`: revoke a paired client and its pending approvals immediately.
+- `DELETE /api/remote/mcp/approvals?id={request_id}`: reject a pending approval request.
+
+MCP pairing is deliberately Host-local. Sensitive MCP requests may be inspected and rejected remotely, but approval grants are issued only after explicit on-device owner approval; remote Client access does not bypass that control. Android SAF grants, runtime permissions and other OS-level actions remain Host-local.
+
 ## Path and volume rules
 
 - Internal paths are relative to Android's shared-storage root.
