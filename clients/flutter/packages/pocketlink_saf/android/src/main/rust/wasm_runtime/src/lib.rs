@@ -1,5 +1,5 @@
 use jni::objects::{JByteArray, JObject};
-use jni::sys::jint;
+use jni::sys::{jint, jsize};
 use jni::JNIEnv;
 use std::error::Error;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -7,10 +7,17 @@ use wasmer::{imports, Instance, Module, Store, TypedFunction};
 
 const MAX_SMOKE_MODULE_BYTES: usize = 4 * 1024 * 1024;
 
-fn execute_add_one(module_bytes: &[u8], value: i32) -> Result<i32, Box<dyn Error>> {
-    if module_bytes.is_empty() || module_bytes.len() > MAX_SMOKE_MODULE_BYTES {
-        return Err("WASM smoke module size is outside the permitted range".into());
+fn validate_module_length(length: jsize) -> Result<usize, &'static str> {
+    let length = usize::try_from(length)
+        .map_err(|_| "WASM smoke module size is outside the permitted range")?;
+    if length == 0 || length > MAX_SMOKE_MODULE_BYTES {
+        return Err("WASM smoke module size is outside the permitted range");
     }
+    Ok(length)
+}
+
+fn execute_add_one(module_bytes: &[u8], value: i32) -> Result<i32, Box<dyn Error>> {
+    validate_module_length(module_bytes.len() as jsize)?;
 
     let mut store = Store::default();
     let module = Module::new(&store, module_bytes)?;
@@ -30,6 +37,10 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_WasmRuntimeNat
     value: jint,
 ) -> jint {
     let result = catch_unwind(AssertUnwindSafe(|| -> Result<i32, String> {
+        let length = env
+            .get_array_length(&module)
+            .map_err(|error| format!("Could not inspect WASM module length: {error}"))?;
+        validate_module_length(length).map_err(str::to_owned)?;
         let bytes = env
             .convert_byte_array(&module)
             .map_err(|error| format!("Could not read WASM module bytes: {error}"))?;
@@ -55,7 +66,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_WasmRuntimeNat
 
 #[cfg(test)]
 mod tests {
-    use super::execute_add_one;
+    use super::{execute_add_one, validate_module_length, MAX_SMOKE_MODULE_BYTES};
 
     const ADD_ONE_WAT: &[u8] = br#"
         (module
@@ -64,6 +75,18 @@ mod tests {
             i32.const 1
             i32.add))
     "#;
+
+    #[test]
+    fn validates_jni_array_lengths_before_copying() {
+        assert!(validate_module_length(0).is_err());
+        assert!(validate_module_length(-1).is_err());
+        assert_eq!(validate_module_length(1).unwrap(), 1);
+        assert_eq!(
+            validate_module_length(MAX_SMOKE_MODULE_BYTES as jsize).unwrap(),
+            MAX_SMOKE_MODULE_BYTES
+        );
+        assert!(validate_module_length((MAX_SMOKE_MODULE_BYTES + 1) as jsize).is_err());
+    }
 
     #[test]
     fn executes_a_bounded_import_free_smoke_module() {
