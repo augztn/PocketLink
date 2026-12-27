@@ -36,8 +36,6 @@ void main() {
       expect(capabilities.sftp, isFalse);
     });
   });
-}
-
 
   group('HostingRuntimeAvailability', () {
     test('parses available and unavailable runtimes without assuming support', () {
@@ -66,3 +64,4 @@ void main() {
       expect(runtime.reason, isNull);
     });
   });
+}
