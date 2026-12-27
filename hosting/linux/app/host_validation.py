@@ -166,14 +166,18 @@ class Validator:
         if not shutil.which("podman"):
             self.report("Podman CLI", False, "podman executable not found")
             return
-        self.report("Podman socket", socket_path.exists() and stat.S_ISSOCK(socket_path.stat().st_mode)
-                    if socket_path.exists() else False,
-                    str(socket_path))
-        if not socket_path.exists():
+        try:
+            socket_stat = socket_path.stat()
+            is_socket = stat.S_ISSOCK(socket_stat.st_mode)
+        except OSError:
+            socket_stat = None
+            is_socket = False
+        self.report("Podman socket", is_socket, str(socket_path))
+        if not is_socket or socket_stat is None:
             return
         try:
             expected_gid = int(self.env.get("PODMAN_SOCKET_GID", "-1"))
-            actual_gid = socket_path.stat().st_gid
+            actual_gid = socket_stat.st_gid
             self.report("Podman socket group", actual_gid == expected_gid,
                         f"socket GID {actual_gid}; configured GID {expected_gid}")
         except (OSError, ValueError):
@@ -212,6 +216,8 @@ class Validator:
     def check_api(self):
         try:
             health = self.request_json("/health")
+            if not isinstance(health, dict):
+                raise RuntimeError("health endpoint returned a non-object response")
             self.report("Hosting API health", health.get("status") == "ok",
                         str(health.get("status", "unexpected response")))
         except (OSError, urllib.error.URLError, RuntimeError, ValueError) as exc:
@@ -219,8 +225,9 @@ class Validator:
             return
         try:
             self.capabilities = self.request_json("/api/capabilities", authenticated=True)
-            self.report("Authenticated capabilities API", isinstance(self.capabilities, dict),
-                        "authenticated response received")
+            if not isinstance(self.capabilities, dict):
+                raise RuntimeError("capabilities endpoint returned a non-object response")
+            self.report("Authenticated capabilities API", True, "authenticated response received")
             enabled = self.capabilities.get("ssh_terminal") is True
             reason = self.capabilities.get("ssh_terminal_reason")
             self.fingerprint = self.capabilities.get("ssh_terminal_host_key_fingerprint")

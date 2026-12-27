@@ -41,3 +41,16 @@ def test_port_parser_rejects_invalid_values_without_crashing():
     assert Validator._port("0", 8023) == (0, False)
     assert Validator._port("65536", 8023) == (8023, False)
     assert Validator._port("not-a-port", 8023) == (8023, False)
+
+def test_host_validator_rejects_non_object_api_payloads_without_attribute_errors():
+    from types import SimpleNamespace
+    from app.host_validation import Validator
+
+    validator = Validator(SimpleNamespace(
+        directory=Path("."), env_file=Path("missing.env"), ssh_port=None,
+        host="127.0.0.1", api_port=8090, app_slug=None, identity=None,
+    ))
+    responses = iter([[], []])
+    validator.request_json = lambda *_args, **_kwargs: next(responses)
+    validator.check_api()
+    assert validator.failed == 1
