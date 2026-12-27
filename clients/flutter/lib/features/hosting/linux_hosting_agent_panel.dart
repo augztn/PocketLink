@@ -179,12 +179,18 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
   Future<void> _openWebDashboard() async {
     final endpoint = _config?.endpoint;
     if (endpoint == null) return;
-    final opened = await launchUrl(
-      Uri.parse('$endpoint/dashboard'),
-      mode: LaunchMode.externalApplication,
-    );
-    if (!opened && mounted) {
-      _notify('Could not open the Linux Hosting web dashboard.');
+    try {
+      final opened = await launchUrl(
+        Uri.parse('$endpoint/dashboard'),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && mounted) {
+        _notify('Could not open the Linux Hosting web dashboard.');
+      }
+    } catch (error) {
+      if (mounted) {
+        _notify('Could not open the Linux Hosting web dashboard: $error');
+      }
     }
   }
 
