@@ -1,3 +1,8 @@
+import re
+import shutil
+import subprocess
+
+import pytest
 from fastapi.testclient import TestClient
 
 import app.main as hosting
@@ -13,6 +18,7 @@ def test_hosting_dashboard_is_served_without_exposing_api_credentials():
         assert response.headers["cache-control"] == "no-store"
         assert response.headers["x-content-type-options"] == "nosniff"
         assert "PocketLink Hosting" in response.text
+        assert 'id="endpoint" type="url" required readonly' in response.text
         assert "localStorage" not in response.text
         assert "sessionStorage" not in response.text
 
@@ -20,3 +26,23 @@ def test_hosting_dashboard_is_served_without_exposing_api_credentials():
 def test_hosting_dashboard_assets_are_packaged_with_agent():
     assert hosting.WEB_UI_FILE.is_file()
     assert hosting.WEB_UI_FILE.name == "index.html"
+
+
+def test_hosting_dashboard_inline_javascript_is_valid():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is not installed; browser JavaScript syntax check skipped.")
+
+    html = hosting.WEB_UI_FILE.read_text(encoding="utf-8")
+    scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.DOTALL)
+    assert scripts, "Dashboard must include its application script."
+
+    for script in scripts:
+        result = subprocess.run(
+            [node, "--check", "-"],
+            input=script,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr
