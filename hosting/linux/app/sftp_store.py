@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import base64
 import hashlib
 import hmac
+import uuid
 import os
 import re
 import shutil
@@ -11,6 +13,8 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
+
+from cryptography.hazmat.primitives import serialization
 
 USERNAME = re.compile(r"^[a-z][a-z0-9_-]{2,31}$")
 PASSWORD_MIN_LENGTH = 16
@@ -76,6 +80,12 @@ class SFTPStore:
                             "password_hash BLOB NOT NULL, writable INTEGER NOT NULL DEFAULT 0, "
                             "enabled INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, "
                             "updated INTEGER NOT NULL)"
+                        )
+                        connection.execute(
+                            "CREATE TABLE IF NOT EXISTS sftp_public_keys ("
+                            "id TEXT PRIMARY KEY, username TEXT NOT NULL REFERENCES sftp_users(username) ON DELETE CASCADE, "
+                            "key_type TEXT NOT NULL, fingerprint TEXT NOT NULL, public_key TEXT NOT NULL, created INTEGER NOT NULL, "
+                            "UNIQUE(username,fingerprint))"
                         )
                         connection.execute(
                             "CREATE TABLE IF NOT EXISTS sftp_settings ("
@@ -187,6 +197,85 @@ class SFTPStore:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    @staticmethod
+    def _parse_public_key(value: str) -> tuple[str, str, str]:
+        if not isinstance(value, str) or not 80 <= len(value) <= 16384:
+            raise SFTPUserError("SSH public key must contain 80–16384 characters")
+        if any(ord(character) < 32 or ord(character) == 127 for character in value):
+            raise SFTPUserError("SSH public key must not contain control characters")
+        try:
+            key = serialization.load_ssh_public_key(value.encode("ascii"))
+            canonical = key.public_bytes(
+                serialization.Encoding.OpenSSH,
+                serialization.PublicFormat.OpenSSH,
+            ).decode("ascii")
+            parts = canonical.split()
+            if len(parts) != 2:
+                raise ValueError("Invalid OpenSSH public key")
+            key_type, encoded = parts
+            if key_type not in {
+                "ssh-ed25519", "ssh-rsa",
+                "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384",
+                "ecdsa-sha2-nistp521",
+            }:
+                raise ValueError("Unsupported SSH public key algorithm")
+            blob = base64.b64decode(encoded, validate=True)
+            fingerprint = "SHA256:" + base64.b64encode(
+                hashlib.sha256(blob).digest()
+            ).rstrip(b"=").decode("ascii")
+            return canonical, key_type, fingerprint
+        except (ValueError, TypeError, UnicodeEncodeError) as error:
+            raise SFTPUserError("Provide a valid OpenSSH public key (Ed25519, RSA or ECDSA)") from error
+
+    def add_public_key(self, username: str, public_key: str) -> dict[str, Any]:
+        self.public_user(username)
+        canonical, key_type, fingerprint = self._parse_public_key(public_key)
+        key_id = uuid.uuid4().hex
+        with self._database() as connection:
+            try:
+                connection.execute(
+                    "INSERT INTO sftp_public_keys(id,username,key_type,fingerprint,public_key,created) "
+                    "VALUES(?,?,?,?,?,?)",
+                    (key_id, username, key_type, fingerprint, canonical, int(time.time())),
+                )
+            except sqlite3.IntegrityError as error:
+                raise SFTPUserError("This SSH public key is already registered for the account", 409) from error
+        return {"id": key_id, "username": username, "key_type": key_type,
+                "fingerprint": fingerprint, "created": int(time.time())}
+
+    def list_public_keys(self, username: str) -> list[dict[str, Any]]:
+        self.public_user(username)
+        with self._database() as connection:
+            rows = connection.execute(
+                "SELECT id,username,key_type,fingerprint,created FROM sftp_public_keys "
+                "WHERE username=? ORDER BY created,id", (username,)
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def remove_public_key(self, username: str, key_id: str) -> None:
+        self.public_user(username)
+        with self._database() as connection:
+            deleted = connection.execute(
+                "DELETE FROM sftp_public_keys WHERE username=? AND id=?",
+                (username, key_id),
+            )
+            if deleted.rowcount != 1:
+                raise SFTPUserError("SSH public key not found", 404)
+
+    def verify_public_key(self, username: str, public_key: str) -> bool:
+        if not isinstance(username, str) or not USERNAME.fullmatch(username):
+            return False
+        user = self.get_user(username)
+        if user is None or not user["enabled"]:
+            return False
+        with self._database() as connection:
+            rows = connection.execute(
+                "SELECT public_key FROM sftp_public_keys WHERE username=?",
+                (username,),
+            ).fetchall()
+        candidate = public_key.strip()
+        return any(hmac.compare_digest(candidate, row["public_key"]) for row in rows)
+
     def verify_password(self, username: str, password: str) -> bool:
         user = self.get_user(username)
         try:
@@ -201,6 +290,10 @@ class SFTPStore:
             hmac.compare_digest(supplied, DUMMY_HASH)
             return False
         with self._database() as connection:
+            if connection.execute(
+                "SELECT 1 FROM sftp_public_keys WHERE username=? LIMIT 1", (username,)
+            ).fetchone():
+                return False
             row = connection.execute(
                 "SELECT password_salt,password_hash,enabled FROM sftp_users WHERE username=?",
                 (username,),
