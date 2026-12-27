@@ -1491,6 +1491,31 @@ internal class NativeApiServer(
                 }
                 session.uri == "/api/diagnostics/browser" && session.method == Method.POST ->
                     recordBrowserEvent(session)
+                session.uri == "/api/diagnostics" && session.method == Method.GET -> {
+                    val events = JSONArray()
+                    NativeDiagnostics.read().lineSequence()
+                        .filter { it.isNotBlank() }
+                        .takeLast(200)
+                        .forEach { line ->
+                            runCatching { JSONObject(line) }.getOrNull()?.let(events::put)
+                        }
+                    json(JSONObject()
+                        .put("items", events)
+                        .put("count", events.length())
+                        .put("limit", 200)
+                    ).apply { addHeader("Cache-Control", "no-store") }
+                }
+                session.uri == "/api/diagnostics" && session.method == Method.DELETE -> {
+                    NativeDiagnostics.clear()
+                    NativeDiagnostics.record(
+                        level = "INFO",
+                        category = "system",
+                        component = "diagnostics",
+                        message = "Diagnostic journal cleared remotely"
+                    )
+                    json(JSONObject().put("cleared", true))
+                        .apply { addHeader("Cache-Control", "no-store") }
+                }
                 session.uri == "/api/system/telemetry" && session.method == Method.GET ->
                     json(systemTelemetry.snapshot())
                 else -> jsonError(Response.Status.NOT_FOUND, "Endpoint not found")
