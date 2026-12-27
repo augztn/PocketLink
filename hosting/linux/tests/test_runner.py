@@ -512,7 +512,7 @@ def test_start_applies_per_application_resource_limits(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "_call", fake_call)
     monkeypatch.setattr(runner, "_source_on_host", lambda path: str(path))
     monkeypatch.setattr(runner, "available", lambda: True)
-    monkeypatch.setattr(runner, "_wait_for_http", lambda port: None)
+    monkeypatch.setattr(runner, "_wait_for_http", lambda port, health_check=None: None)
     runner.start("a" * 32, "node", "website", source, {}, {
         "memory_mib": 256, "cpu_cores": 0.5, "pids": 32,
     })
