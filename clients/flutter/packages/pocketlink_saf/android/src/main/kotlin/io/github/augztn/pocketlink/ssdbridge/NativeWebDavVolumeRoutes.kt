@@ -196,7 +196,7 @@ internal class NativeWebDavVolumeRoutes(
             }
         } catch (_: Exception) {
             runCatching { created.delete() }
-            response(NanoHTTPD.Response.Status.INSUFFICIENT_STORAGE, "SAF provider could not complete the upload")
+            response(NanoHTTPD.Response.Status.lookup(507) ?: NanoHTTPD.Response.Status.INTERNAL_ERROR, "SAF provider could not complete the upload")
         } finally {
             runCatching { tempFile.delete() }
         }
