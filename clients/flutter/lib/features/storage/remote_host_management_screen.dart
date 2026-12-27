@@ -554,7 +554,6 @@ class _RemoteHostManagementScreenState
       'interval_minutes':
           intervalMinutes ?? (current['interval_minutes'] as num?)?.toInt() ?? 60,
     };
-    if (mounted) setState(() => _index = next);
     await _mutate(
       'index',
       () => widget.api.updateHostAutomaticIndexSettings(
