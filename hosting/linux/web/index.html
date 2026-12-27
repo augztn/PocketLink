@@ -39,8 +39,9 @@ dialog{border:1px solid var(--line);border-radius:18px;background:#14171e;color:
 <script>
 (function(){
 'use strict';
-var token='',endpoint=window.location.origin,capabilities={},apps=[];\n$('endpoint').value=endpoint;
+var token='',endpoint=window.location.origin,capabilities={},apps=[];
 var $=function(id){return document.getElementById(id);};
+$('endpoint').value=endpoint;
 var dialog=$('dialog'),dialogAction=null;
 function text(el,value){el.textContent=value==null?'':String(value);}
 function escapePath(value){return encodeURIComponent(String(value));}
