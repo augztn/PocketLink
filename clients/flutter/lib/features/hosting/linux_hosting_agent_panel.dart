@@ -328,6 +328,92 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
   }
 
 
+  Future<void> _deployGitHub(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    final appId = app['id'] as String;
+    final repository = TextEditingController();
+    final branch = TextEditingController(text: 'main');
+    final token = TextEditingController();
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Deploy from GitHub'),
+        content: SizedBox(
+          width: 460,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: repository,
+              keyboardType: TextInputType.url,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: 'Repository URL',
+                hintText: 'https://github.com/owner/repository',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: branch,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Branch'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: token,
+              obscureText: true,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: const InputDecoration(
+                labelText: 'Private repository token (optional)',
+                helperText: 'Fine-grained token: repository Contents read-only. Used once; never saved.',
+              ),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (repository.text.trim().isEmpty || branch.text.trim().isEmpty) return;
+              Navigator.pop(dialogContext, {
+                'repository': repository.text.trim(),
+                'branch': branch.text.trim(),
+                'token': token.text.trim(),
+              });
+            },
+            child: const Text('Deploy'),
+          ),
+        ],
+      ),
+    );
+    repository.dispose();
+    branch.dispose();
+    token.dispose();
+    if (result == null || !mounted) return;
+
+    setState(() { _busyApp = appId; _error = null; });
+    try {
+      await _api.deployGitHub(
+        config,
+        appId: appId,
+        repositoryUrl: result['repository']!,
+        branch: result['branch']!,
+        accessToken: result['token'],
+        isStatic: app['runtime'] == 'static',
+      );
+      await _refresh();
+      if (mounted) _notify('GitHub deployment built and activated.');
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      if (mounted) setState(() => _busyApp = null);
+    }
+  }
+
+
   Future<void> _restoreBackup() async {
     final config = _config;
     if (config == null) return;
@@ -1593,6 +1679,13 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                                     child: CircularProgressIndicator(strokeWidth: 2),
                                   )
                                 : const Icon(Icons.upload_file_rounded),
+                          ),
+                          IconButton(
+                            tooltip: 'Deploy from GitHub',
+                            onPressed: _busyApp == app['id'] || _busy
+                                ? null
+                                : () => _deployGitHub(app),
+                            icon: const Icon(Icons.cloud_upload_outlined),
                           ),
                           IconButton(
                             tooltip: 'Manage environment secrets',
