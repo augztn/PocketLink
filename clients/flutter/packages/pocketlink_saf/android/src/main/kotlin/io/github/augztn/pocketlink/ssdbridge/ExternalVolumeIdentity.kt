@@ -13,3 +13,9 @@ internal fun externalVolumeKey(identity: String): String {
         .take(8).joinToString("") { "%02x".format(it) }
     return "usb-$suffix"
 }
+
+/** Returns null for identities shared by multiple mounted volumes. */
+internal fun uniqueExternalVolumeKeys(identities: List<String>): List<String?> =
+    identities.map { identity ->
+        if (identities.count { it == identity } == 1) externalVolumeKey(identity) else null
+    }
