@@ -124,6 +124,18 @@ any non-deleting state -> deleting -> deleted
 
 All transitions are persisted before externally visible side effects where possible. Startup recovery must reconcile persisted intent with actual processes and release directories. Duplicate requests must be idempotent using deployment IDs/request IDs.
 
+## 6.1 Configurable Linux workload health probes
+
+Dynamic Linux websites support a per-application HTTP readiness probe. The authenticated API exposes:
+
+- `GET /api/apps/{id}/health-check`: read the configured probe or defaults.
+- `PUT /api/apps/{id}/health-check`: configure the path, optional exact expected status, per-request timeout, and startup deadline.
+- `DELETE /api/apps/{id}/health-check`: restore the default probe.
+
+The default remains `GET /`, accepts HTTP 200–499, uses a 1-second request timeout, and allows 20 seconds for startup. A configured exact status must be between 200 and 499. Request timeout is bounded to 0.2–5 seconds and startup timeout to 1–120 seconds. Paths are relative URL paths beginning with one slash; absolute URLs, query/fragment syntax, backslashes, and dot segments are rejected.
+
+Probes are sent only to the workload's loopback-published port, use a no-redirect HTTP opener, and do not accept a redirect as success when an exact status is configured. Settings apply on the next start or restart; changing them does not interrupt an already-running workload. Telegram bot process checks are unchanged. Static sites do not have process health probes.
+
 ## 6. Runtime support contract
 
 The UI must distinguish **available**, **installable**, **unsupported on this device**, and **not installed**. Runtime names alone do not imply executable availability.
