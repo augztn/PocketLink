@@ -51,6 +51,13 @@ internal object HostingRuntimeCatalog {
 
     fun get(runtime: HostingRuntime): HostingRuntimeAvailability =
         all.first { it.runtime == runtime }
+
+    fun requireAvailable(runtime: HostingRuntime) {
+        val availability = get(runtime)
+        require(availability.available) {
+            availability.reason ?: "The selected runtime is unavailable on this Android Host"
+        }
+    }
 }
 
 internal enum class HostingAppState(val wireValue: String) {
