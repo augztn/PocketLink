@@ -7,11 +7,18 @@ use wasmer::{imports, Instance, Module, Store, TypedFunction};
 
 const MAX_SMOKE_MODULE_BYTES: usize = 4 * 1024 * 1024;
 
-fn validate_module_length(length: jsize) -> Result<usize, &'static str> {
-    let length = usize::try_from(length)
-        .map_err(|_| "WASM smoke module size is outside the permitted range")?;
+fn validate_module_length(length: jsize) -> Result<usize, std::io::Error> {
+    let length = usize::try_from(length).map_err(|_| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "WASM smoke module size is outside the permitted range",
+        )
+    })?;
     if length == 0 || length > MAX_SMOKE_MODULE_BYTES {
-        return Err("WASM smoke module size is outside the permitted range");
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "WASM smoke module size is outside the permitted range",
+        ));
     }
     Ok(length)
 }
@@ -40,7 +47,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_WasmRuntimeNat
         let length = env
             .get_array_length(&module)
             .map_err(|error| format!("Could not inspect WASM module length: {error}"))?;
-        validate_module_length(length).map_err(str::to_owned)?;
+        validate_module_length(length).map_err(|error| error.to_string())?;
         let bytes = env
             .convert_byte_array(&module)
             .map_err(|error| format!("Could not read WASM module bytes: {error}"))?;
