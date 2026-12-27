@@ -67,10 +67,13 @@ internal class ServerCredentials(context: Context) {
         return try {
             val saltText = prefs.getString("password_salt", null) ?: return false
             val hashText = prefs.getString("password_hash", null) ?: return false
-            salt = Base64.decode(saltText, Base64.NO_WRAP)
-            expected = Base64.decode(hashText, Base64.NO_WRAP)
-            actual = derive(password, salt)
-            MessageDigest.isEqual(expected, actual)
+            val decodedSalt = Base64.decode(saltText, Base64.NO_WRAP)
+            salt = decodedSalt
+            val decodedExpected = Base64.decode(hashText, Base64.NO_WRAP)
+            expected = decodedExpected
+            val derived = derive(password, decodedSalt)
+            actual = derived
+            MessageDigest.isEqual(decodedExpected, derived)
         } catch (_: IllegalArgumentException) {
             false
         } finally {
