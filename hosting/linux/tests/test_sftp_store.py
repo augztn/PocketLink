@@ -58,6 +58,41 @@ def test_user_update_disable_password_and_delete(tmp_path):
     assert not (tmp_path / "sftp" / "users" / "alice").exists()
 
 
+def test_public_key_registration_enables_key_auth_and_disables_password_fallback(tmp_path):
+    import asyncssh
+
+    store = SFTPStore(tmp_path / "sftp")
+    store.create_user("alice", PASSWORD)
+    private_key = asyncssh.generate_private_key("ssh-ed25519")
+    public_key = private_key.export_public_key().decode("utf-8")
+
+    created = store.add_public_key("alice", public_key)
+    assert created["key_type"] == "ssh-ed25519"
+    assert created["fingerprint"].startswith("SHA256:")
+    assert store.verify_public_key("alice", private_key.export_public_key().decode("utf-8").strip())
+    assert not store.verify_public_key("alice", asyncssh.generate_private_key("ssh-ed25519").export_public_key().decode("utf-8").strip())
+    assert not store.verify_password("alice", PASSWORD)
+    assert store.list_public_keys("alice")[0]["id"] == created["id"]
+
+    with pytest.raises(SFTPUserError) as duplicate:
+        store.add_public_key("alice", public_key)
+    assert duplicate.value.status_code == 409
+
+    store.remove_public_key("alice", created["id"])
+    assert store.list_public_keys("alice") == []
+    assert store.verify_password("alice", PASSWORD)
+
+
+def test_public_key_registration_rejects_invalid_key_and_missing_user(tmp_path):
+    store = SFTPStore(tmp_path / "sftp")
+    with pytest.raises(SFTPUserError) as missing:
+        store.add_public_key("missing", "ssh-ed25519 " + "A" * 100)
+    assert missing.value.status_code == 404
+    store.create_user("alice", PASSWORD)
+    with pytest.raises(SFTPUserError):
+        store.add_public_key("alice", "not-an-ssh-key")
+
+
 def test_service_defaults_disabled_and_reports_heartbeat_and_fingerprint(tmp_path):
     store = SFTPStore(tmp_path / "sftp")
     status = store.status(8022)
