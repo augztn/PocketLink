@@ -769,8 +769,10 @@ class _RemoteHostManagementScreenState
                     OutlinedButton(
                       onPressed: _busy.isEmpty
                           ? () async {
-                              final connected = status['connected'] == true;
-                              if (connected &&
+                              final active = status['running'] == true ||
+                                  status['connected'] == true ||
+                                  status['state'] == 'CONNECTING';
+                              if (active &&
                                   !await _confirm(
                                     'Stop Cloudflare access?',
                                     'Remote access through this tunnel will be interrupted.',
@@ -779,7 +781,7 @@ class _RemoteHostManagementScreenState
                               if (!mounted) return;
                               await _mutate(
                                 'cloudflare',
-                                connected
+                                active
                                     ? widget.api.stopRemoteCloudflare
                                     : widget.api.startRemoteCloudflare,
                                 (result) => _cloudflare = {
@@ -790,7 +792,11 @@ class _RemoteHostManagementScreenState
                               await _refreshMcp();
                             }
                           : null,
-                      child: Text(status['connected'] == true ? 'Stop' : 'Start'),
+                      child: Text(
+                          status['running'] == true || status['connected'] == true ||
+                                  status['state'] == 'CONNECTING'
+                              ? 'Stop'
+                              : 'Start'),
                     ),
                   ],
                 ),
