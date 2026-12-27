@@ -470,7 +470,349 @@ extension LinuxHostingAgentSftp on LinuxHostingAgentApi {
     LinuxHostingAgentConfig config, {
     required String username,
   }) async {
-    if (!RegExp(r'^[a-z][a-z0-9_-]{2,31}$').hasMatch(username)) {
+    if (!RegExp(r'^[a-z][a-z0-9_-]{2,31}}
+
+
+
+extension LinuxHostingAgentResources on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> resourceLimits(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load application resource limits.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> updateResourceLimits(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required int memoryMib,
+    required double cpuCores,
+    required int pids,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        memoryMib < 64 || cpuCores < 0.1 || pids < 16) {
+      throw const FormatException('Invalid application resource limits.');
+    }
+    final response = await _client(config).put<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+      data: {
+        'memory_mib': memoryMib,
+        'cpu_cores': cpuCores,
+        'pids': pids,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not save application resource limits.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> resetResourceLimits(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+    );
+    if (response.statusCode != 200 || response.data == null ||
+        response.data?['configured'] != false) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not restore host resource defaults.',
+      );
+    }
+    return response.data!;
+  }
+}
+
+
+extension LinuxHostingAgentMetrics on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> metrics(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/metrics',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not sample workload metrics.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<List<Map<String, dynamic>>> metricsHistory(
+    LinuxHostingAgentConfig config,
+    String appId, {
+    int limit = 60,
+    int? since,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        limit < 1 || limit > 1000 || (since != null && since < 0)) {
+      throw const FormatException('Invalid workload metrics history request.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/metrics/history',
+      queryParameters: {
+        'limit': limit,
+        if (since != null) 'since': since,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload metrics history.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+  Future<List<Map<String, dynamic>>> metricsAlerts(
+    LinuxHostingAgentConfig config,
+    String appId, {
+    int limit = 50,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        limit < 1 || limit > 100) {
+      throw const FormatException('Invalid workload alerts request.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/alerts',
+      queryParameters: {'limit': limit},
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload alerts.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+}
+
+extension LinuxHostingAgentSchedules on LinuxHostingAgentApi {
+  Future<List<Map<String, dynamic>>> schedules(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/schedules',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload schedules.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createSchedule(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String action,
+    required int intervalSeconds,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !const {'start', 'stop', 'restart'}.contains(action) ||
+        intervalSeconds < 300 || intervalSeconds > 2592000) {
+      throw const FormatException('Invalid workload schedule.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/schedules',
+      data: {'action': action, 'interval_seconds': intervalSeconds},
+    );
+    if (response.statusCode != 200 || response.data?['schedule'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not create workload schedule.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['schedule'] as Map);
+  }
+
+  Future<Map<String, dynamic>> setScheduleEnabled(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String scheduleId,
+    required bool enabled,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(scheduleId)) {
+      throw const FormatException('Invalid workload schedule identifier.');
+    }
+    final response = await _client(config).patch<Map<String, dynamic>>(
+      'api/apps/$appId/schedules/$scheduleId',
+      data: {'enabled': enabled},
+    );
+    if (response.statusCode != 200 || response.data?['schedule'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not update workload schedule.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['schedule'] as Map);
+  }
+
+  Future<void> deleteSchedule(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String scheduleId,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(scheduleId)) {
+      throw const FormatException('Invalid workload schedule identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/schedules/$scheduleId',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not delete workload schedule.',
+      );
+    }
+  }
+}
+
+
+extension LinuxHostingAgentBackups on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> restoreBackup(
+    LinuxHostingAgentConfig config, {
+    required String archivePath,
+  }) async {
+    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
+    if (!fileName.toLowerCase().endsWith('.zip')) {
+      throw const FormatException('Select a PocketLink backup ZIP.');
+    }
+    final form = FormData.fromMap({
+      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
+    });
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/restore',
+      data: form,
+      options: Options(
+        contentType: Headers.multipartFormDataContentType,
+        sendTimeout: const Duration(minutes: 20),
+      ),
+    );
+    if (response.statusCode != 200 || response.data?['application'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not restore the application backup.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['application'] as Map);
+  }
+}
+
+
+extension LinuxHostingAgentGitHubDeploy on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> deployGitHub(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String repositoryUrl,
+    required String branch,
+    String? accessToken,
+    required bool isStatic,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final uri = Uri.tryParse(repositoryUrl.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.toLowerCase() != 'github.com' ||
+        uri.userInfo.isNotEmpty || uri.query.isNotEmpty || uri.fragment.isNotEmpty ||
+        !RegExp(r'^/[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}/?$').hasMatch(uri.path)) {
+      throw const FormatException('Use a GitHub repository URL in the form https://github.com/owner/repository.');
+    }
+    if (branch.trim().isEmpty || branch.trim().length > 128 ||
+        branch.trim().contains(RegExp(r'[\s]'))) {
+      throw const FormatException('Enter a valid Git branch name.');
+    }
+    final token = accessToken?.trim();
+    if (token != null && token.isNotEmpty &&
+        (token.length < 20 || token.length > 512 || token.contains(RegExp(r'\s')))) {
+      throw const FormatException('GitHub access token must be 20–512 characters without spaces.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      isStatic ? 'api/apps/$appId/deploy/github' : 'api/apps/$appId/deploy/source/github',
+      data: {
+        'repository_url': repositoryUrl.trim(),
+        'branch': branch.trim(),
+        if (token != null && token.isNotEmpty) 'access_token': token,
+      },
+    );
+    if (response.statusCode != 200 || response.data?['deployment'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'GitHub deployment failed.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['deployment'] as Map);
+  }
+}
+).hasMatch(username)) {
       throw const FormatException('Invalid SFTP username.');
     }
     final response = await _client(config).delete<Map<String, dynamic>>(
@@ -482,6 +824,1448 @@ extension LinuxHostingAgentSftp on LinuxHostingAgentApi {
         response: response,
         message: response.data?['detail'] as String? ??
             'Could not delete SFTP user.',
+      );
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> sftpUserKeys(
+    LinuxHostingAgentConfig config, {
+    required String username,
+  }) async {
+    if (!RegExp(r'^[a-z][a-z0-9_-]{2,31}}
+
+
+
+extension LinuxHostingAgentResources on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> resourceLimits(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load application resource limits.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> updateResourceLimits(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required int memoryMib,
+    required double cpuCores,
+    required int pids,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        memoryMib < 64 || cpuCores < 0.1 || pids < 16) {
+      throw const FormatException('Invalid application resource limits.');
+    }
+    final response = await _client(config).put<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+      data: {
+        'memory_mib': memoryMib,
+        'cpu_cores': cpuCores,
+        'pids': pids,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not save application resource limits.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> resetResourceLimits(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+    );
+    if (response.statusCode != 200 || response.data == null ||
+        response.data?['configured'] != false) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not restore host resource defaults.',
+      );
+    }
+    return response.data!;
+  }
+}
+
+
+extension LinuxHostingAgentMetrics on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> metrics(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/metrics',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not sample workload metrics.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<List<Map<String, dynamic>>> metricsHistory(
+    LinuxHostingAgentConfig config,
+    String appId, {
+    int limit = 60,
+    int? since,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        limit < 1 || limit > 1000 || (since != null && since < 0)) {
+      throw const FormatException('Invalid workload metrics history request.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/metrics/history',
+      queryParameters: {
+        'limit': limit,
+        if (since != null) 'since': since,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload metrics history.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+  Future<List<Map<String, dynamic>>> metricsAlerts(
+    LinuxHostingAgentConfig config,
+    String appId, {
+    int limit = 50,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        limit < 1 || limit > 100) {
+      throw const FormatException('Invalid workload alerts request.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/alerts',
+      queryParameters: {'limit': limit},
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload alerts.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+}
+
+extension LinuxHostingAgentSchedules on LinuxHostingAgentApi {
+  Future<List<Map<String, dynamic>>> schedules(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/schedules',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload schedules.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createSchedule(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String action,
+    required int intervalSeconds,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !const {'start', 'stop', 'restart'}.contains(action) ||
+        intervalSeconds < 300 || intervalSeconds > 2592000) {
+      throw const FormatException('Invalid workload schedule.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/schedules',
+      data: {'action': action, 'interval_seconds': intervalSeconds},
+    );
+    if (response.statusCode != 200 || response.data?['schedule'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not create workload schedule.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['schedule'] as Map);
+  }
+
+  Future<Map<String, dynamic>> setScheduleEnabled(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String scheduleId,
+    required bool enabled,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(scheduleId)) {
+      throw const FormatException('Invalid workload schedule identifier.');
+    }
+    final response = await _client(config).patch<Map<String, dynamic>>(
+      'api/apps/$appId/schedules/$scheduleId',
+      data: {'enabled': enabled},
+    );
+    if (response.statusCode != 200 || response.data?['schedule'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not update workload schedule.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['schedule'] as Map);
+  }
+
+  Future<void> deleteSchedule(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String scheduleId,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(scheduleId)) {
+      throw const FormatException('Invalid workload schedule identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/schedules/$scheduleId',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not delete workload schedule.',
+      );
+    }
+  }
+}
+
+
+extension LinuxHostingAgentBackups on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> restoreBackup(
+    LinuxHostingAgentConfig config, {
+    required String archivePath,
+  }) async {
+    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
+    if (!fileName.toLowerCase().endsWith('.zip')) {
+      throw const FormatException('Select a PocketLink backup ZIP.');
+    }
+    final form = FormData.fromMap({
+      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
+    });
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/restore',
+      data: form,
+      options: Options(
+        contentType: Headers.multipartFormDataContentType,
+        sendTimeout: const Duration(minutes: 20),
+      ),
+    );
+    if (response.statusCode != 200 || response.data?['application'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not restore the application backup.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['application'] as Map);
+  }
+}
+
+
+extension LinuxHostingAgentGitHubDeploy on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> deployGitHub(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String repositoryUrl,
+    required String branch,
+    String? accessToken,
+    required bool isStatic,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final uri = Uri.tryParse(repositoryUrl.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.toLowerCase() != 'github.com' ||
+        uri.userInfo.isNotEmpty || uri.query.isNotEmpty || uri.fragment.isNotEmpty ||
+        !RegExp(r'^/[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}/?$').hasMatch(uri.path)) {
+      throw const FormatException('Use a GitHub repository URL in the form https://github.com/owner/repository.');
+    }
+    if (branch.trim().isEmpty || branch.trim().length > 128 ||
+        branch.trim().contains(RegExp(r'[\s]'))) {
+      throw const FormatException('Enter a valid Git branch name.');
+    }
+    final token = accessToken?.trim();
+    if (token != null && token.isNotEmpty &&
+        (token.length < 20 || token.length > 512 || token.contains(RegExp(r'\s')))) {
+      throw const FormatException('GitHub access token must be 20–512 characters without spaces.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      isStatic ? 'api/apps/$appId/deploy/github' : 'api/apps/$appId/deploy/source/github',
+      data: {
+        'repository_url': repositoryUrl.trim(),
+        'branch': branch.trim(),
+        if (token != null && token.isNotEmpty) 'access_token': token,
+      },
+    );
+    if (response.statusCode != 200 || response.data?['deployment'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'GitHub deployment failed.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['deployment'] as Map);
+  }
+}
+).hasMatch(username)) {
+      throw const FormatException('Invalid SFTP username.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/sftp/users/$username/keys',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load SSH public keys.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> addSftpUserKey(
+    LinuxHostingAgentConfig config, {
+    required String username,
+    required String publicKey,
+  }) async {
+    if (!RegExp(r'^[a-z][a-z0-9_-]{2,31}}
+
+
+
+extension LinuxHostingAgentResources on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> resourceLimits(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load application resource limits.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> updateResourceLimits(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required int memoryMib,
+    required double cpuCores,
+    required int pids,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        memoryMib < 64 || cpuCores < 0.1 || pids < 16) {
+      throw const FormatException('Invalid application resource limits.');
+    }
+    final response = await _client(config).put<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+      data: {
+        'memory_mib': memoryMib,
+        'cpu_cores': cpuCores,
+        'pids': pids,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not save application resource limits.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> resetResourceLimits(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+    );
+    if (response.statusCode != 200 || response.data == null ||
+        response.data?['configured'] != false) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not restore host resource defaults.',
+      );
+    }
+    return response.data!;
+  }
+}
+
+
+extension LinuxHostingAgentMetrics on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> metrics(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/metrics',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not sample workload metrics.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<List<Map<String, dynamic>>> metricsHistory(
+    LinuxHostingAgentConfig config,
+    String appId, {
+    int limit = 60,
+    int? since,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        limit < 1 || limit > 1000 || (since != null && since < 0)) {
+      throw const FormatException('Invalid workload metrics history request.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/metrics/history',
+      queryParameters: {
+        'limit': limit,
+        if (since != null) 'since': since,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload metrics history.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+  Future<List<Map<String, dynamic>>> metricsAlerts(
+    LinuxHostingAgentConfig config,
+    String appId, {
+    int limit = 50,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        limit < 1 || limit > 100) {
+      throw const FormatException('Invalid workload alerts request.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/alerts',
+      queryParameters: {'limit': limit},
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload alerts.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+}
+
+extension LinuxHostingAgentSchedules on LinuxHostingAgentApi {
+  Future<List<Map<String, dynamic>>> schedules(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/schedules',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload schedules.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createSchedule(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String action,
+    required int intervalSeconds,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !const {'start', 'stop', 'restart'}.contains(action) ||
+        intervalSeconds < 300 || intervalSeconds > 2592000) {
+      throw const FormatException('Invalid workload schedule.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/schedules',
+      data: {'action': action, 'interval_seconds': intervalSeconds},
+    );
+    if (response.statusCode != 200 || response.data?['schedule'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not create workload schedule.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['schedule'] as Map);
+  }
+
+  Future<Map<String, dynamic>> setScheduleEnabled(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String scheduleId,
+    required bool enabled,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(scheduleId)) {
+      throw const FormatException('Invalid workload schedule identifier.');
+    }
+    final response = await _client(config).patch<Map<String, dynamic>>(
+      'api/apps/$appId/schedules/$scheduleId',
+      data: {'enabled': enabled},
+    );
+    if (response.statusCode != 200 || response.data?['schedule'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not update workload schedule.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['schedule'] as Map);
+  }
+
+  Future<void> deleteSchedule(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String scheduleId,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(scheduleId)) {
+      throw const FormatException('Invalid workload schedule identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/schedules/$scheduleId',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not delete workload schedule.',
+      );
+    }
+  }
+}
+
+
+extension LinuxHostingAgentBackups on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> restoreBackup(
+    LinuxHostingAgentConfig config, {
+    required String archivePath,
+  }) async {
+    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
+    if (!fileName.toLowerCase().endsWith('.zip')) {
+      throw const FormatException('Select a PocketLink backup ZIP.');
+    }
+    final form = FormData.fromMap({
+      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
+    });
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/restore',
+      data: form,
+      options: Options(
+        contentType: Headers.multipartFormDataContentType,
+        sendTimeout: const Duration(minutes: 20),
+      ),
+    );
+    if (response.statusCode != 200 || response.data?['application'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not restore the application backup.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['application'] as Map);
+  }
+}
+
+
+extension LinuxHostingAgentGitHubDeploy on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> deployGitHub(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String repositoryUrl,
+    required String branch,
+    String? accessToken,
+    required bool isStatic,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final uri = Uri.tryParse(repositoryUrl.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.toLowerCase() != 'github.com' ||
+        uri.userInfo.isNotEmpty || uri.query.isNotEmpty || uri.fragment.isNotEmpty ||
+        !RegExp(r'^/[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}/?$').hasMatch(uri.path)) {
+      throw const FormatException('Use a GitHub repository URL in the form https://github.com/owner/repository.');
+    }
+    if (branch.trim().isEmpty || branch.trim().length > 128 ||
+        branch.trim().contains(RegExp(r'[\s]'))) {
+      throw const FormatException('Enter a valid Git branch name.');
+    }
+    final token = accessToken?.trim();
+    if (token != null && token.isNotEmpty &&
+        (token.length < 20 || token.length > 512 || token.contains(RegExp(r'\s')))) {
+      throw const FormatException('GitHub access token must be 20–512 characters without spaces.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      isStatic ? 'api/apps/$appId/deploy/github' : 'api/apps/$appId/deploy/source/github',
+      data: {
+        'repository_url': repositoryUrl.trim(),
+        'branch': branch.trim(),
+        if (token != null && token.isNotEmpty) 'access_token': token,
+      },
+    );
+    if (response.statusCode != 200 || response.data?['deployment'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'GitHub deployment failed.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['deployment'] as Map);
+  }
+}
+).hasMatch(username)) {
+      throw const FormatException('Invalid SFTP username.');
+    }
+    if (publicKey.length < 80 || publicKey.length > 16384 ||
+        publicKey.contains(RegExp(r'[\x00-\x1f\x7f]'))) {
+      throw const FormatException('Provide a valid OpenSSH public key.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/sftp/users/$username/keys',
+      data: {'public_key': publicKey},
+    );
+    if (response.statusCode != 200 || response.data?['key'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not add SSH public key.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['key'] as Map);
+  }
+
+  Future<void> deleteSftpUserKey(
+    LinuxHostingAgentConfig config, {
+    required String username,
+    required String keyId,
+  }) async {
+    if (!RegExp(r'^[a-z][a-z0-9_-]{2,31}}
+
+
+
+extension LinuxHostingAgentResources on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> resourceLimits(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load application resource limits.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> updateResourceLimits(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required int memoryMib,
+    required double cpuCores,
+    required int pids,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        memoryMib < 64 || cpuCores < 0.1 || pids < 16) {
+      throw const FormatException('Invalid application resource limits.');
+    }
+    final response = await _client(config).put<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+      data: {
+        'memory_mib': memoryMib,
+        'cpu_cores': cpuCores,
+        'pids': pids,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not save application resource limits.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> resetResourceLimits(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+    );
+    if (response.statusCode != 200 || response.data == null ||
+        response.data?['configured'] != false) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not restore host resource defaults.',
+      );
+    }
+    return response.data!;
+  }
+}
+
+
+extension LinuxHostingAgentMetrics on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> metrics(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/metrics',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not sample workload metrics.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<List<Map<String, dynamic>>> metricsHistory(
+    LinuxHostingAgentConfig config,
+    String appId, {
+    int limit = 60,
+    int? since,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        limit < 1 || limit > 1000 || (since != null && since < 0)) {
+      throw const FormatException('Invalid workload metrics history request.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/metrics/history',
+      queryParameters: {
+        'limit': limit,
+        if (since != null) 'since': since,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload metrics history.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+  Future<List<Map<String, dynamic>>> metricsAlerts(
+    LinuxHostingAgentConfig config,
+    String appId, {
+    int limit = 50,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        limit < 1 || limit > 100) {
+      throw const FormatException('Invalid workload alerts request.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/alerts',
+      queryParameters: {'limit': limit},
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload alerts.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+}
+
+extension LinuxHostingAgentSchedules on LinuxHostingAgentApi {
+  Future<List<Map<String, dynamic>>> schedules(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/schedules',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload schedules.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createSchedule(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String action,
+    required int intervalSeconds,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !const {'start', 'stop', 'restart'}.contains(action) ||
+        intervalSeconds < 300 || intervalSeconds > 2592000) {
+      throw const FormatException('Invalid workload schedule.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/schedules',
+      data: {'action': action, 'interval_seconds': intervalSeconds},
+    );
+    if (response.statusCode != 200 || response.data?['schedule'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not create workload schedule.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['schedule'] as Map);
+  }
+
+  Future<Map<String, dynamic>> setScheduleEnabled(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String scheduleId,
+    required bool enabled,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(scheduleId)) {
+      throw const FormatException('Invalid workload schedule identifier.');
+    }
+    final response = await _client(config).patch<Map<String, dynamic>>(
+      'api/apps/$appId/schedules/$scheduleId',
+      data: {'enabled': enabled},
+    );
+    if (response.statusCode != 200 || response.data?['schedule'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not update workload schedule.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['schedule'] as Map);
+  }
+
+  Future<void> deleteSchedule(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String scheduleId,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(scheduleId)) {
+      throw const FormatException('Invalid workload schedule identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/schedules/$scheduleId',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not delete workload schedule.',
+      );
+    }
+  }
+}
+
+
+extension LinuxHostingAgentBackups on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> restoreBackup(
+    LinuxHostingAgentConfig config, {
+    required String archivePath,
+  }) async {
+    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
+    if (!fileName.toLowerCase().endsWith('.zip')) {
+      throw const FormatException('Select a PocketLink backup ZIP.');
+    }
+    final form = FormData.fromMap({
+      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
+    });
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/restore',
+      data: form,
+      options: Options(
+        contentType: Headers.multipartFormDataContentType,
+        sendTimeout: const Duration(minutes: 20),
+      ),
+    );
+    if (response.statusCode != 200 || response.data?['application'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not restore the application backup.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['application'] as Map);
+  }
+}
+
+
+extension LinuxHostingAgentGitHubDeploy on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> deployGitHub(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String repositoryUrl,
+    required String branch,
+    String? accessToken,
+    required bool isStatic,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final uri = Uri.tryParse(repositoryUrl.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.toLowerCase() != 'github.com' ||
+        uri.userInfo.isNotEmpty || uri.query.isNotEmpty || uri.fragment.isNotEmpty ||
+        !RegExp(r'^/[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}/?$').hasMatch(uri.path)) {
+      throw const FormatException('Use a GitHub repository URL in the form https://github.com/owner/repository.');
+    }
+    if (branch.trim().isEmpty || branch.trim().length > 128 ||
+        branch.trim().contains(RegExp(r'[\s]'))) {
+      throw const FormatException('Enter a valid Git branch name.');
+    }
+    final token = accessToken?.trim();
+    if (token != null && token.isNotEmpty &&
+        (token.length < 20 || token.length > 512 || token.contains(RegExp(r'\s')))) {
+      throw const FormatException('GitHub access token must be 20–512 characters without spaces.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      isStatic ? 'api/apps/$appId/deploy/github' : 'api/apps/$appId/deploy/source/github',
+      data: {
+        'repository_url': repositoryUrl.trim(),
+        'branch': branch.trim(),
+        if (token != null && token.isNotEmpty) 'access_token': token,
+      },
+    );
+    if (response.statusCode != 200 || response.data?['deployment'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'GitHub deployment failed.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['deployment'] as Map);
+  }
+}
+).hasMatch(username) ||
+        !RegExp(r'^[a-f0-9]{32}}
+
+
+
+extension LinuxHostingAgentResources on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> resourceLimits(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load application resource limits.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> updateResourceLimits(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required int memoryMib,
+    required double cpuCores,
+    required int pids,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        memoryMib < 64 || cpuCores < 0.1 || pids < 16) {
+      throw const FormatException('Invalid application resource limits.');
+    }
+    final response = await _client(config).put<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+      data: {
+        'memory_mib': memoryMib,
+        'cpu_cores': cpuCores,
+        'pids': pids,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not save application resource limits.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> resetResourceLimits(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/resource-limits',
+    );
+    if (response.statusCode != 200 || response.data == null ||
+        response.data?['configured'] != false) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not restore host resource defaults.',
+      );
+    }
+    return response.data!;
+  }
+}
+
+
+extension LinuxHostingAgentMetrics on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> metrics(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/metrics',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not sample workload metrics.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<List<Map<String, dynamic>>> metricsHistory(
+    LinuxHostingAgentConfig config,
+    String appId, {
+    int limit = 60,
+    int? since,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        limit < 1 || limit > 1000 || (since != null && since < 0)) {
+      throw const FormatException('Invalid workload metrics history request.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/metrics/history',
+      queryParameters: {
+        'limit': limit,
+        if (since != null) 'since': since,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload metrics history.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+  Future<List<Map<String, dynamic>>> metricsAlerts(
+    LinuxHostingAgentConfig config,
+    String appId, {
+    int limit = 50,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        limit < 1 || limit > 100) {
+      throw const FormatException('Invalid workload alerts request.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/alerts',
+      queryParameters: {'limit': limit},
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload alerts.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+}
+
+extension LinuxHostingAgentSchedules on LinuxHostingAgentApi {
+  Future<List<Map<String, dynamic>>> schedules(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/schedules',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not load workload schedules.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items.whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> createSchedule(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String action,
+    required int intervalSeconds,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !const {'start', 'stop', 'restart'}.contains(action) ||
+        intervalSeconds < 300 || intervalSeconds > 2592000) {
+      throw const FormatException('Invalid workload schedule.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/schedules',
+      data: {'action': action, 'interval_seconds': intervalSeconds},
+    );
+    if (response.statusCode != 200 || response.data?['schedule'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not create workload schedule.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['schedule'] as Map);
+  }
+
+  Future<Map<String, dynamic>> setScheduleEnabled(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String scheduleId,
+    required bool enabled,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(scheduleId)) {
+      throw const FormatException('Invalid workload schedule identifier.');
+    }
+    final response = await _client(config).patch<Map<String, dynamic>>(
+      'api/apps/$appId/schedules/$scheduleId',
+      data: {'enabled': enabled},
+    );
+    if (response.statusCode != 200 || response.data?['schedule'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not update workload schedule.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['schedule'] as Map);
+  }
+
+  Future<void> deleteSchedule(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String scheduleId,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(scheduleId)) {
+      throw const FormatException('Invalid workload schedule identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/schedules/$scheduleId',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not delete workload schedule.',
+      );
+    }
+  }
+}
+
+
+extension LinuxHostingAgentBackups on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> restoreBackup(
+    LinuxHostingAgentConfig config, {
+    required String archivePath,
+  }) async {
+    final fileName = archivePath.split(RegExp(r'[/\\\\]')).last;
+    if (!fileName.toLowerCase().endsWith('.zip')) {
+      throw const FormatException('Select a PocketLink backup ZIP.');
+    }
+    final form = FormData.fromMap({
+      'file': await MultipartFile.fromFile(archivePath, filename: fileName),
+    });
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/restore',
+      data: form,
+      options: Options(
+        contentType: Headers.multipartFormDataContentType,
+        sendTimeout: const Duration(minutes: 20),
+      ),
+    );
+    if (response.statusCode != 200 || response.data?['application'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not restore the application backup.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['application'] as Map);
+  }
+}
+
+
+extension LinuxHostingAgentGitHubDeploy on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> deployGitHub(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String repositoryUrl,
+    required String branch,
+    String? accessToken,
+    required bool isStatic,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final uri = Uri.tryParse(repositoryUrl.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.toLowerCase() != 'github.com' ||
+        uri.userInfo.isNotEmpty || uri.query.isNotEmpty || uri.fragment.isNotEmpty ||
+        !RegExp(r'^/[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}/?$').hasMatch(uri.path)) {
+      throw const FormatException('Use a GitHub repository URL in the form https://github.com/owner/repository.');
+    }
+    if (branch.trim().isEmpty || branch.trim().length > 128 ||
+        branch.trim().contains(RegExp(r'[\s]'))) {
+      throw const FormatException('Enter a valid Git branch name.');
+    }
+    final token = accessToken?.trim();
+    if (token != null && token.isNotEmpty &&
+        (token.length < 20 || token.length > 512 || token.contains(RegExp(r'\s')))) {
+      throw const FormatException('GitHub access token must be 20–512 characters without spaces.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      isStatic ? 'api/apps/$appId/deploy/github' : 'api/apps/$appId/deploy/source/github',
+      data: {
+        'repository_url': repositoryUrl.trim(),
+        'branch': branch.trim(),
+        if (token != null && token.isNotEmpty) 'access_token': token,
+      },
+    );
+    if (response.statusCode != 200 || response.data?['deployment'] is! Map) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'GitHub deployment failed.',
+      );
+    }
+    return Map<String, dynamic>.from(response.data!['deployment'] as Map);
+  }
+}
+).hasMatch(keyId)) {
+      throw const FormatException('Invalid SFTP account or SSH key identifier.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/sftp/users/$username/keys/$keyId',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ??
+            'Could not revoke SSH public key.',
       );
     }
   }
