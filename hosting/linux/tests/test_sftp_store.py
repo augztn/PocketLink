@@ -59,18 +59,26 @@ def test_user_update_disable_password_and_delete(tmp_path):
 
 
 def test_public_key_registration_enables_key_auth_and_disables_password_fallback(tmp_path):
-    import asyncssh
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ed25519
 
     store = SFTPStore(tmp_path / "sftp")
     store.create_user("alice", PASSWORD)
-    private_key = asyncssh.generate_private_key("ssh-ed25519")
-    public_key = private_key.export_public_key().decode("utf-8")
+    private_key = ed25519.Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(
+        serialization.Encoding.OpenSSH,
+        serialization.PublicFormat.OpenSSH,
+    ).decode("utf-8")
 
     created = store.add_public_key("alice", public_key)
     assert created["key_type"] == "ssh-ed25519"
     assert created["fingerprint"].startswith("SHA256:")
-    assert store.verify_public_key("alice", private_key.export_public_key().decode("utf-8").strip())
-    assert not store.verify_public_key("alice", asyncssh.generate_private_key("ssh-ed25519").export_public_key().decode("utf-8").strip())
+    assert store.verify_public_key("alice", public_key.strip())
+    other_key = ed25519.Ed25519PrivateKey.generate().public_key().public_bytes(
+        serialization.Encoding.OpenSSH,
+        serialization.PublicFormat.OpenSSH,
+    ).decode("utf-8")
+    assert not store.verify_public_key("alice", other_key.strip())
     assert not store.verify_password("alice", PASSWORD)
     assert store.list_public_keys("alice")[0]["id"] == created["id"]
 
