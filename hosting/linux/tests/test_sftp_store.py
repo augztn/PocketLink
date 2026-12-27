@@ -95,6 +95,9 @@ def test_public_key_registration_enables_key_auth_and_disables_password_fallback
 
 
 def test_public_key_registration_rejects_invalid_key_and_missing_user(tmp_path):
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
     store = SFTPStore(tmp_path / "sftp")
     with pytest.raises(SFTPUserError) as missing:
         store.add_public_key("missing", "ssh-ed25519 " + "A" * 100)
@@ -102,6 +105,14 @@ def test_public_key_registration_rejects_invalid_key_and_missing_user(tmp_path):
     store.create_user("alice", PASSWORD)
     with pytest.raises(SFTPUserError):
         store.add_public_key("alice", "not-an-ssh-key")
+
+    weak_key = rsa.generate_private_key(public_exponent=65537, key_size=1024)
+    weak_public = weak_key.public_key().public_bytes(
+        serialization.Encoding.OpenSSH,
+        serialization.PublicFormat.OpenSSH,
+    ).decode("utf-8")
+    with pytest.raises(SFTPUserError, match="at least 2048 bits"):
+        store.add_public_key("alice", weak_public)
 
 
 def test_service_defaults_disabled_and_reports_heartbeat_and_fingerprint(tmp_path):
@@ -141,6 +152,12 @@ def test_existing_runtime_database_is_migrated_for_host_key_fingerprint(tmp_path
         "id INTEGER PRIMARY KEY CHECK(id=1), listening INTEGER NOT NULL, "
         "heartbeat INTEGER NOT NULL, error TEXT)"
     )
+    connection.execute(
+        "CREATE TABLE sftp_users ("
+        "username TEXT PRIMARY KEY, password_salt BLOB NOT NULL, "
+        "password_hash BLOB NOT NULL, writable INTEGER NOT NULL DEFAULT 0, "
+        "enabled INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, updated INTEGER NOT NULL)"
+    )
     connection.commit()
     connection.close()
 
@@ -152,6 +169,11 @@ def test_existing_runtime_database_is_migrated_for_host_key_fingerprint(tmp_path
             row["name"] for row in connection.execute("PRAGMA table_info(sftp_runtime)")
         }
     assert "host_key_fingerprint" in columns
+    with store._database() as connection:
+        user_columns = {
+            row["name"] for row in connection.execute("PRAGMA table_info(sftp_users)")
+        }
+    assert "key_auth_required" in user_columns
 
 def test_sftp_storage_root_rejects_a_symbolic_link(tmp_path):
     target = tmp_path / "real-sftp"
