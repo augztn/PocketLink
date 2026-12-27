@@ -78,9 +78,16 @@ class SFTPStore:
                             "CREATE TABLE IF NOT EXISTS sftp_users ("
                             "username TEXT PRIMARY KEY, password_salt BLOB NOT NULL, "
                             "password_hash BLOB NOT NULL, writable INTEGER NOT NULL DEFAULT 0, "
-                            "enabled INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL, "
-                            "updated INTEGER NOT NULL)"
+                            "enabled INTEGER NOT NULL DEFAULT 1, key_auth_required INTEGER NOT NULL DEFAULT 0, "
+                            "created INTEGER NOT NULL, updated INTEGER NOT NULL)"
                         )
+                        user_columns = {
+                            row["name"] for row in connection.execute("PRAGMA table_info(sftp_users)")
+                        }
+                        if "key_auth_required" not in user_columns:
+                            connection.execute(
+                                "ALTER TABLE sftp_users ADD COLUMN key_auth_required INTEGER NOT NULL DEFAULT 0"
+                            )
                         connection.execute(
                             "CREATE TABLE IF NOT EXISTS sftp_public_keys ("
                             "id TEXT PRIMARY KEY, username TEXT NOT NULL REFERENCES sftp_users(username) ON DELETE CASCADE, "
@@ -179,7 +186,7 @@ class SFTPStore:
             return None
         with self._database() as connection:
             row = connection.execute(
-                "SELECT username,writable,enabled,created,updated FROM sftp_users WHERE username=?",
+                "SELECT username,writable,enabled,key_auth_required,created,updated FROM sftp_users WHERE username=?",
                 (username,),
             ).fetchone()
         return dict(row) if row else None
@@ -193,7 +200,7 @@ class SFTPStore:
     def list_users(self) -> list[dict[str, Any]]:
         with self._database() as connection:
             rows = connection.execute(
-                "SELECT username,writable,enabled,created,updated FROM sftp_users ORDER BY username"
+                "SELECT username,writable,enabled,key_auth_required,created,updated FROM sftp_users ORDER BY username"
             ).fetchall()
         return [dict(row) for row in rows]
 
@@ -237,6 +244,10 @@ class SFTPStore:
                     "INSERT INTO sftp_public_keys(id,username,key_type,fingerprint,public_key,created) "
                     "VALUES(?,?,?,?,?,?)",
                     (key_id, username, key_type, fingerprint, canonical, int(time.time())),
+                )
+                connection.execute(
+                    "UPDATE sftp_users SET key_auth_required=1,updated=? WHERE username=?",
+                    (int(time.time()), username),
                 )
             except sqlite3.IntegrityError as error:
                 raise SFTPUserError("This SSH public key is already registered for the account", 409) from error
@@ -290,14 +301,12 @@ class SFTPStore:
             hmac.compare_digest(supplied, DUMMY_HASH)
             return False
         with self._database() as connection:
-            if connection.execute(
-                "SELECT 1 FROM sftp_public_keys WHERE username=? LIMIT 1", (username,)
-            ).fetchone():
-                return False
             row = connection.execute(
-                "SELECT password_salt,password_hash,enabled FROM sftp_users WHERE username=?",
+                "SELECT password_salt,password_hash,enabled,key_auth_required FROM sftp_users WHERE username=?",
                 (username,),
             ).fetchone()
+            if row is not None and row["key_auth_required"]:
+                return False
         if row is None:
             return False
         supplied = hashlib.scrypt(
