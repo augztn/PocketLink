@@ -24,7 +24,7 @@ dialog{border:1px solid var(--line);border-radius:18px;background:#14171e;color:
 <section id="login" class="login">
 <h2>Connect to your hosting agent</h2><p class="muted">Use the private HTTPS URL and API bearer token configured on your Linux host.</p>
 <div class="note">Keep the management API behind Tailscale or another trusted private ingress. Do not expose port 8090 directly to the public internet. The token stays in this page's memory and is not saved in browser storage.</div>
-<form id="loginForm"><label>Hosting Agent URL<input id="endpoint" type="url" placeholder="https://hosting.example.com" required autocomplete="url"></label><label>API bearer token<input id="token" type="password" required autocomplete="off" spellcheck="false"></label><button class="primary" type="submit">Connect securely</button><div id="loginError" class="error" role="alert"></div></form>
+<form id="loginForm"><label>Hosting Agent URL<input id="endpoint" type="url" required readonly aria-readonly="true"></label><label>API bearer token<input id="token" type="password" required autocomplete="off" spellcheck="false"></label><button class="primary" type="submit">Connect securely</button><div id="loginError" class="error" role="alert"></div></form>
 </section>
 <section id="dashboard" class="hidden">
 <div class="intro"><div><h1>Application hosting</h1><p>Deploy, operate and monitor websites and isolated workloads.</p></div><button id="newAppBtn" class="primary">＋ New application</button></div>
@@ -39,7 +39,7 @@ dialog{border:1px solid var(--line);border-radius:18px;background:#14171e;color:
 <script>
 (function(){
 'use strict';
-var token='',endpoint='',capabilities={},apps=[];
+var token='',endpoint=window.location.origin,capabilities={},apps=[];\n$('endpoint').value=endpoint;
 var $=function(id){return document.getElementById(id);};
 var dialog=$('dialog'),dialogAction=null;
 function text(el,value){el.textContent=value==null?'':String(value);}
@@ -79,7 +79,7 @@ function connect(url,key){
 $('loginForm').addEventListener('submit',function(event){
  event.preventDefault();$('loginError').textContent='';
  var url=$('endpoint').value.trim(),key=$('token').value.trim();
- if(!/^https:\/\//i.test(url)&&!/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(url)){text($('loginError'),'Use HTTPS, or HTTP only for localhost.');return;}
+ if(url!==window.location.origin){text($('loginError'),'The dashboard can only authenticate to the same hosting-agent origin.');return;}
  connect(url,key).then(function(){$('token').value='';}).catch(function(error){text($('loginError'),error.message);});
 });
 $('disconnectBtn').onclick=function(){token='';endpoint='';apps=[];capabilities={};$('dashboard').classList.add('hidden');$('login').classList.remove('hidden');$('refreshBtn').classList.add('hidden');$('disconnectBtn').classList.add('hidden');text($('hostLabel'),'');};
