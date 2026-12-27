@@ -49,6 +49,25 @@ curl http://127.0.0.1:8090/health
 
 Caddy uses host networking and listens on TCP 80/443. The hosting API remains bound to loopback on port 8090. Set `POCKETLINK_GITHUB_WEBHOOK_DOMAIN` to a dedicated DNS hostname such as `hooks.example.com`; point its A/AAAA records to this host. Caddy then exposes only `/webhooks/github/*` on that hostname and returns 404 for every other path. This permits signed GitHub deliveries without publishing the management API. The Flutter agent URL must still use a private HTTPS ingress; never expose port 8090 directly.
 
+
+## Validate a deployed Linux host
+
+Run the read-only host checks from the checked-out `hosting/linux` directory after configuring `.env` and starting Compose:
+
+```sh
+python3 -m app.host_validation
+```
+
+The validator checks required configuration without printing secret values, Compose interpolation, the configured rootless Podman socket and cgroups v2, the local agent health/capabilities API, and the SSH/SFTP TCP listeners. It compares the SSH Ed25519 key presented on the network with the fingerprint returned by the authenticated agent API. It does not start, stop, rebuild, or modify containers, workloads, keys, or data.
+
+To additionally test an actual app-scoped interactive SSH session, use an application slug and the private key corresponding to a public key registered for that app:
+
+```sh
+python3 -m app.host_validation --app-slug my-app --identity ~/.ssh/pocketlink_app_ed25519
+```
+
+This optional check requires the host key fingerprint to match first. It requests a PTY and sends only the shell built-in `exit`; it does not issue an SSH exec request. OpenSSH must already trust the key via the validator's fingerprint check. Keep port 8090 private and run the validator on the hosting host or a trusted management machine.
+
 ## API
 
 All `/api` routes require `Authorization: Bearer TOKEN`.
