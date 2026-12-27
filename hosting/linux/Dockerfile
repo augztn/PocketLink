@@ -4,6 +4,7 @@ WORKDIR /srv/hosting
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY web ./web
 RUN mkdir -p /srv/data/sites /srv/data/apps /srv/data/state /srv/data/workloads /srv/data/caddy && useradd --system --uid 10001 hosting && chown -R hosting:hosting /srv/hosting /srv/data
 USER hosting
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["python","-m","app.healthcheck"]
