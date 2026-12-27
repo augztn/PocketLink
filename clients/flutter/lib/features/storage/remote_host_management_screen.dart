@@ -762,7 +762,7 @@ class _RemoteHostManagementScreenState
                           await _mutate(
                             'mcp',
                             () => widget.api.setRemoteMcpEnabled(value),
-                            (_) async {},
+                            (_) {},
                           );
                           await _refreshMcp();
                         }
