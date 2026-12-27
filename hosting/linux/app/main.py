@@ -182,7 +182,7 @@ async def workload_terminal(websocket: WebSocket, aid: str):
   return
  session_name=None
  process=None
-  try:
+ try:
   application,deployment=workload_row(aid)
   if application["runtime"]=="static":
    await websocket.close(code=4400)
