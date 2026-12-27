@@ -80,7 +80,10 @@ def test_public_key_registration_enables_key_auth_and_disables_password_fallback
 
     store.remove_public_key("alice", created["id"])
     assert store.list_public_keys("alice") == []
-    assert store.verify_password("alice", PASSWORD)
+    # Once an account opts into key-only authentication, removing its last key
+    # must not silently re-enable password authentication.
+    assert not store.verify_password("alice", PASSWORD)
+    assert store.get_user("alice")["key_auth_required"] == 1
 
 
 def test_public_key_registration_rejects_invalid_key_and_missing_user(tmp_path):
