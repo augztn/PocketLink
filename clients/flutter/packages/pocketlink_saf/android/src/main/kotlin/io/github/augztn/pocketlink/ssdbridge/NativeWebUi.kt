@@ -817,7 +817,6 @@ function switchView(view){
   }else if(view==='host'){
     setPageHeading('Host status','Read-only device, storage and index information.',false);
     renderHostStatus();
-  }
   }else if(view==='remote'){
     setPageHeading('Remote management','Configure Host network sharing, Cloudflare, MCP and diagnostics.',false);
     renderRemoteManagement();
