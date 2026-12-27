@@ -137,6 +137,155 @@ internal class NativeWebDavVolumeRoutes(
         return response
     }
 
+    private fun put(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val location = parseLocation(session.uri) ?: return badRequest()
+        if (location.relative.isBlank()) return badRequest()
+        val expectedLength = session.headers["content-length"]?.toLongOrNull()
+            ?: return response(NanoHTTPD.Response.Status.lookup(411) ?: NanoHTTPD.Response.Status.BAD_REQUEST,
+                "Content-Length is required for bounded SAF uploads")
+        if (expectedLength < 0L || expectedLength > MAX_UPLOAD_BYTES) {
+            return response(NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE, "SAF upload exceeds the 128 MiB limit")
+        }
+        val root = resolveRoot(location.volume) ?: return notFound()
+        val segments = location.relative.split('/')
+        val name = segments.last()
+        if (!validName(name)) return badRequest()
+        val parent = resolveDocument(root, segments.dropLast(1).joinToString("/")) ?: return notFound()
+        if (!parent.isDirectory || !parent.canWrite()) return writeForbidden()
+        if (resolveDocument(root, location.relative) != null) {
+            return response(NanoHTTPD.Response.Status.lookup(412) ?: NanoHTTPD.Response.Status.BAD_REQUEST,
+                "SAF WebDAV does not overwrite existing files; delete the destination first")
+        }
+        val sinkFactory = openOutputStream ?: return writeForbidden()
+        val tempPath = linkedMapOf<String, String>()
+        val tempFile = try {
+            session.parseBody(tempPath)
+            tempPath["content"]?.let(::File)?.takeIf { it.isFile && it.length() == expectedLength }
+        } catch (_: Exception) {
+            null
+        } ?: return badRequest()
+        if (tempFile.length() > MAX_UPLOAD_BYTES) {
+            runCatching { tempFile.delete() }
+            return response(NanoHTTPD.Response.Status.PAYLOAD_TOO_LARGE, "SAF upload exceeds the 128 MiB limit")
+        }
+        val mime = session.headers["content-type"]?.substringBefore(';')?.trim()
+            ?.takeIf { it.isNotBlank() && it.length <= 128 } ?: mimeFor(name)
+        val created = try { parent.createFile(mime, name) } catch (_: Exception) { null }
+            ?: return writeForbidden()
+        return try {
+            val output = sinkFactory(created) ?: throw IllegalStateException("SAF provider refused an output stream")
+            output.use { sink ->
+                FileInputStream(tempFile).use { source ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > MAX_UPLOAD_BYTES || total > expectedLength) {
+                            throw IllegalStateException("SAF upload size changed while copying")
+                        }
+                        sink.write(buffer, 0, count)
+                    }
+                    if (total != expectedLength) throw IllegalStateException("SAF upload length changed while copying")
+                }
+            }
+            markMediaIndexDirty()
+            response(NanoHTTPD.Response.Status.CREATED, "").apply {
+                addHeader("Location", href(location.volume, location.relative, false))
+            }
+        } catch (_: Exception) {
+            runCatching { created.delete() }
+            response(NanoHTTPD.Response.Status.INSUFFICIENT_STORAGE, "SAF provider could not complete the upload")
+        } finally {
+            runCatching { tempFile.delete() }
+        }
+    }
+
+    private fun makeCollection(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val location = parseLocation(session.uri) ?: return badRequest()
+        if (location.relative.isBlank()) return badRequest()
+        val segments = location.relative.split('/')
+        val name = segments.last()
+        if (!validName(name)) return badRequest()
+        val root = resolveRoot(location.volume) ?: return notFound()
+        val parent = resolveDocument(root, segments.dropLast(1).joinToString("/")) ?: return notFound()
+        if (!parent.isDirectory || !parent.canWrite()) return writeForbidden()
+        if (resolveDocument(root, location.relative) != null) {
+            return response(NanoHTTPD.Response.Status.lookup(405) ?: NanoHTTPD.Response.Status.BAD_REQUEST,
+                "The destination already exists")
+        }
+        val created = try { parent.createDirectory(name) } catch (_: Exception) { null }
+            ?: return writeForbidden()
+        markMediaIndexDirty()
+        return response(NanoHTTPD.Response.Status.CREATED, "").apply {
+            addHeader("Location", href(location.volume, location.relative, true))
+        }
+    }
+
+    private fun delete(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val location = parseLocation(session.uri) ?: return badRequest()
+        if (location.relative.isBlank()) return badRequest()
+        val root = resolveRoot(location.volume) ?: return notFound()
+        val item = resolveDocument(root, location.relative) ?: return notFound()
+        if (!item.canWrite()) return writeForbidden()
+        return if (runCatching { item.delete() }.getOrDefault(false)) {
+            markMediaIndexDirty()
+            response(NanoHTTPD.Response.Status.lookup(204) ?: NanoHTTPD.Response.Status.OK, "")
+        } else writeForbidden()
+    }
+
+    private fun move(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val source = parseLocation(session.uri) ?: return badRequest()
+        if (source.relative.isBlank()) return badRequest()
+        val destinationHeader = session.headers["destination"] ?: return badRequest()
+        val destinationUri = try { java.net.URI(destinationHeader) } catch (_: Exception) { return badRequest() }
+        if (destinationUri.isAbsolute &&
+            (destinationUri.scheme != "http" && destinationUri.scheme != "https")) return badRequest()
+        val destination = parseLocation(destinationUri.rawPath ?: return badRequest()) ?: return badRequest()
+        if (source.volume != destination.volume || destination.relative.isBlank() ||
+            source.relative == destination.relative) return badRequest()
+        val sourceSegments = source.relative.split('/')
+        val destinationSegments = destination.relative.split('/')
+        if (sourceSegments.dropLast(1) != destinationSegments.dropLast(1)) {
+            return response(NanoHTTPD.Response.Status.NOT_IMPLEMENTED,
+                "SAF provider MOVE is limited to renaming within the same directory")
+        }
+        val root = resolveRoot(source.volume) ?: return notFound()
+        val item = resolveDocument(root, source.relative) ?: return notFound()
+        val destinationName = destinationSegments.last()
+        if (!validName(destinationName)) return badRequest()
+        val parent = resolveDocument(root, sourceSegments.dropLast(1).joinToString("/")) ?: return notFound()
+        if (!parent.canWrite() || !item.canWrite()) return writeForbidden()
+        if (resolveDocument(root, destination.relative) != null) {
+            return response(NanoHTTPD.Response.Status.lookup(412) ?: NanoHTTPD.Response.Status.BAD_REQUEST,
+                "SAF WebDAV does not overwrite MOVE destinations")
+        }
+        if (!runCatching { item.renameTo(destinationName) }.getOrDefault(false)) {
+            return response(NanoHTTPD.Response.Status.NOT_IMPLEMENTED,
+                "SAF provider does not support rename operations")
+        }
+        markMediaIndexDirty()
+        return response(NanoHTTPD.Response.Status.CREATED, "").apply {
+            addHeader("Location", href(destination.volume, destination.relative, item.isDirectory))
+        }
+    }
+
+    private fun validName(name: String): Boolean =
+        name.isNotBlank() && name != "." && name != ".." && name.length <= 255 &&
+            !name.contains('/') && !name.contains('\\') &&
+            name.none { Character.isISOControl(it) }
+
+    private fun writeDisabled() = response(
+        NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED,
+        "SAF WebDAV writes are disabled in Host settings"
+    ).apply { addHeader("Allow", ALLOW) }
+
+    private fun writeForbidden() = response(
+        NanoHTTPD.Response.Status.FORBIDDEN,
+        "The selected SAF provider or volume does not permit this write"
+    )
+
     private fun parseLocation(uri: String): Location? {
         if (uri != DAV_ROOT && !uri.startsWith("$DAV_ROOT/")) return null
         val parts = uri.removePrefix("$DAV_ROOT/").trimEnd('/').split('/')
@@ -211,7 +360,7 @@ internal class NativeWebDavVolumeRoutes(
     private fun readDisabled() = response(NanoHTTPD.Response.Status.FORBIDDEN, "WebDAV read access is disabled in Host settings")
     private fun badRequest() = response(NanoHTTPD.Response.Status.BAD_REQUEST, "Invalid WebDAV volume path")
     private fun notFound() = response(NanoHTTPD.Response.Status.NOT_FOUND, "Storage volume or item is unavailable")
-    private fun methodNotAllowed() = response(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "WebDAV is read-only")
+    private fun methodNotAllowed() = response(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "WebDAV method is not supported")
         .apply { addHeader("Allow", ALLOW) }
 
     private fun response(status: NanoHTTPD.Response.Status, message: String) =
@@ -233,7 +382,8 @@ internal class NativeWebDavVolumeRoutes(
 
     companion object {
         const val DAV_ROOT = "/dav-volumes"
-        private const val ALLOW = "OPTIONS, PROPFIND, GET, HEAD"
+        private const val ALLOW = "OPTIONS, PROPFIND, GET, HEAD, PUT, DELETE, MOVE, MKCOL"
+        private const val MAX_UPLOAD_BYTES = 128L * 1024L * 1024L
         private const val MAX_DIRECTORY_ENTRIES = 2_000
         private val VOLUME_ID = Regex("(?:usb1|usb2|usb-[a-f0-9]{16}|usb-manual-[a-f0-9]{16})")
     }
