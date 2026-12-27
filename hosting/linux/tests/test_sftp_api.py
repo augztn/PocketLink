@@ -69,15 +69,19 @@ def test_sftp_user_lifecycle_and_safe_defaults(client, tmp_path):
 
 
 def test_sftp_public_key_management_api(client):
-    import asyncssh
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ed25519
 
     client.post(
         "/api/sftp/users",
         headers=AUTH,
         json={"username": "alice", "password": PASSWORD},
     )
-    private_key = asyncssh.generate_private_key("ssh-ed25519")
-    public_key = private_key.export_public_key().decode("utf-8")
+    private_key = ed25519.Ed25519PrivateKey.generate()
+    public_key = private_key.public_key().public_bytes(
+        serialization.Encoding.OpenSSH,
+        serialization.PublicFormat.OpenSSH,
+    ).decode("utf-8")
 
     created = client.post(
         "/api/sftp/users/alice/keys",
