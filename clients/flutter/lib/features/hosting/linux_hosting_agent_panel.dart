@@ -346,7 +346,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       final bytes = await _api.downloadBackup(config, app['id'] as String);
       if (!mounted) return;
       final name = 'pocketlink-${app['slug'] ?? app['id']}-backup.zip';
-      final saved = await FilePicker.platform.saveFile(
+      final saved = await FilePicker.saveFile(
         dialogTitle: 'Save PocketLink application backup',
         fileName: name,
         type: FileType.custom,
