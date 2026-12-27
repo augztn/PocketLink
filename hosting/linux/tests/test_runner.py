@@ -208,9 +208,10 @@ def test_http_health_check_accepts_application_404(tmp_path, monkeypatch):
     import app.runner as runner_module
 
     runner = WorkloadRunner(tmp_path)
-    def not_found(request, timeout):
-        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
-    monkeypatch.setattr(runner_module.urllib.request, "urlopen", not_found)
+    class FakeOpener:
+        def open(self, request, timeout):
+            raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, None)
+    monkeypatch.setattr(runner_module.urllib.request, "build_opener", lambda *handlers: FakeOpener())
     runner._wait_for_http(12345, timeout=0.1)
 
 
@@ -219,11 +220,35 @@ def test_http_health_check_retries_server_errors_until_timeout(tmp_path, monkeyp
     import app.runner as runner_module
 
     runner = WorkloadRunner(tmp_path)
-    def unavailable(request, timeout):
-        raise urllib.error.HTTPError(request.full_url, 503, "Unavailable", {}, None)
-    monkeypatch.setattr(runner_module.urllib.request, "urlopen", unavailable)
+    class FakeOpener:
+        def open(self, request, timeout):
+            raise urllib.error.HTTPError(request.full_url, 503, "Unavailable", {}, None)
+    monkeypatch.setattr(runner_module.urllib.request, "build_opener", lambda *handlers: FakeOpener())
     with pytest.raises(RunnerError, match="HTTP 503"):
         runner._wait_for_http(12345, timeout=0.01)
+
+
+def test_http_health_check_does_not_follow_redirects(tmp_path, monkeypatch):
+    import urllib.error
+    import app.runner as runner_module
+
+    runner = WorkloadRunner(tmp_path)
+    observed = {}
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            observed["url"] = request.full_url
+            raise urllib.error.HTTPError(request.full_url, 302, "Found", {"Location": "http://169.254.169.254/"}, None)
+
+    def build_opener(*handlers):
+        redirect = next(handler for handler in handlers
+                        if isinstance(handler, runner_module.urllib.request.HTTPRedirectHandler))
+        assert redirect.redirect_request(None, None, 302, "Found", {}, "http://169.254.169.254/") is None
+        return FakeOpener()
+
+    monkeypatch.setattr(runner_module.urllib.request, "build_opener", build_opener)
+    runner._wait_for_http(12345, timeout=0.1)
+    assert observed["url"] == "http://127.0.0.1:12345/"
 
 
 def test_build_returns_bounded_pipeline_output(tmp_path, monkeypatch):
