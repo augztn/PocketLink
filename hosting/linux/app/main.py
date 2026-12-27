@@ -272,7 +272,8 @@ async def workload_terminal(websocket: WebSocket, aid: str):
   except Exception: pass
  finally:
   if process is not None and process.returncode is None:
-   process.terminate()
+   try: process.terminate()
+   except ProcessLookupError: pass
    try: await asyncio.wait_for(process.wait(),timeout=3)
    except asyncio.TimeoutError:
     process.kill()
