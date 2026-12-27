@@ -138,6 +138,7 @@ internal object NativeCapabilities {
             operations = listOf(
                 "GET /api/hosting/terminal/capabilities",
                 "POST /api/hosting/apps/{id}/terminal",
+                "GET /api/hosting/runtimes",
                 "GET /api/hosting/apps",
                 "POST /api/hosting/apps",
                 "GET /api/hosting/apps/{id}",
@@ -151,7 +152,7 @@ internal object NativeCapabilities {
                 "DELETE /api/hosting/apps/{id}/secrets/{key}",
                 "GET|HEAD /api/hosting/apps/{id}/site/{path}"
             ),
-            note = "Supports authenticated ZIP and public GitHub source-archive deployments, encrypted per-app environment secrets, a restricted per-app workspace console, and authenticated static asset serving. The workspace console performs bounded filesystem operations only; it does not execute shell commands or uploaded code. GitHub deployments require a public repository and root index.html. Node.js, Python, Go, PHP runtime execution, build pipelines, custom domains, HTTPS and public ingress are not yet available."
+            note = "GET /api/hosting/runtimes reports platform-specific runtime availability. This Android Host supports authenticated static ZIP and public GitHub source-archive deployments, encrypted per-app environment secrets, a restricted per-app workspace console, and authenticated static asset serving. Dynamic Node.js, Python, Go and PHP runtimes are explicitly unavailable: staged archives are not executable Android runtimes. The workspace console performs bounded filesystem operations only; it does not execute shell commands or uploaded code. Build pipelines, custom domains, HTTPS and public ingress are not available on this Android Host."
         )
         capability(
             capabilities,

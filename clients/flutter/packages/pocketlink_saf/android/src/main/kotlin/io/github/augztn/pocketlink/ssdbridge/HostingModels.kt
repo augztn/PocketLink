@@ -25,6 +25,34 @@ internal enum class HostingRuntime(val wireValue: String) {
     }
 }
 
+
+internal data class HostingRuntimeAvailability(
+    val runtime: HostingRuntime,
+    val available: Boolean,
+    val reason: String?
+)
+
+/**
+ * Runtime support is explicit and conservative. A staged runtime archive is
+ * not executable on Android 10+ app-private storage, so only static hosting
+ * is advertised until an Android-compatible launcher is implemented and
+ * verified on-device.
+ */
+internal object HostingRuntimeCatalog {
+    private const val ANDROID_RUNTIME_UNAVAILABLE =
+        "Execution is not implemented for this Android Host. Runtime pack staging alone does not provide a safe executable runtime."
+
+    val all: List<HostingRuntimeAvailability> = HostingRuntime.entries.map { runtime ->
+        when (runtime) {
+            HostingRuntime.STATIC -> HostingRuntimeAvailability(runtime, true, null)
+            else -> HostingRuntimeAvailability(runtime, false, ANDROID_RUNTIME_UNAVAILABLE)
+        }
+    }
+
+    fun get(runtime: HostingRuntime): HostingRuntimeAvailability =
+        all.first { it.runtime == runtime }
+}
+
 internal enum class HostingAppState(val wireValue: String) {
     DRAFT("draft"),
     DEPLOYED("deployed"),

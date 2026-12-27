@@ -25,6 +25,8 @@ internal class HostingApiRoutes(
 
         return try {
             when {
+                segments.size == 3 && segments[2] == "runtimes" &&
+                    session.method == NanoHTTPD.Method.GET -> listRuntimes()
                 segments.size == 3 && segments[2] == "apps" &&
                     session.method == NanoHTTPD.Method.GET -> listApps(session)
                 segments.size == 3 && segments[2] == "apps" &&
@@ -87,6 +89,22 @@ internal class HostingApiRoutes(
         } catch (_: Exception) {
             error(NanoHTTPD.Response.Status.INTERNAL_ERROR, "The hosting request could not be completed")
         }
+    }
+
+    private fun listRuntimes(): NanoHTTPD.Response {
+        val items = JSONArray()
+        HostingRuntimeCatalog.all.forEach { runtime ->
+            val item = JSONObject()
+                .put("id", runtime.runtime.wireValue)
+                .put("available", runtime.available)
+            runtime.reason?.let { item.put("reason", it) }
+            items.put(item)
+        }
+        return jsonResponse(JSONObject()
+            .put("items", items)
+            .put("count", items.length())
+            .put("host_platform", "android")
+        ).apply { addHeader("Cache-Control", "no-store") }
     }
 
     private fun listApps(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
@@ -207,6 +225,21 @@ internal class HostingApiRoutes(
     }
 
     private fun deployStaticSite(id: String, session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val app = registry.get(id)
+            ?: return error(NanoHTTPD.Response.Status.NOT_FOUND, "Application not found")
+        val availability = HostingRuntimeCatalog.get(app.runtime)
+        if (!availability.available) {
+            return error(
+                NanoHTTPD.Response.Status.CONFLICT,
+                availability.reason ?: "The selected runtime is unavailable on this Host"
+            )
+        }
+        if (app.sourceType == HostingSourceType.GIT) {
+            return error(
+                NanoHTTPD.Response.Status.CONFLICT,
+                "Git applications must use the GitHub deployment endpoint"
+            )
+        }
         val length = session.headers["content-length"]?.toLongOrNull()
             ?: return error(NanoHTTPD.Response.Status.LENGTH_REQUIRED, "Content-Length is required")
         if (length !in 1..MAX_MULTIPART_BYTES) {
