@@ -941,6 +941,68 @@ class ServerApi {
     return request;
   }
 
+  Future<Map<String, dynamic>> remoteCloudflareSettings() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/remote/cloudflare');
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<Map<String, dynamic>> saveRemoteCloudflareSettings({
+    required String mode,
+    required String workerUrl,
+    required String secret,
+    required bool autoStart,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/remote/cloudflare/config',
+      data: {
+        'mode': mode,
+        'worker_url': workerUrl,
+        if (secret.isNotEmpty) 'secret': secret,
+        'auto_start': autoStart,
+      },
+    );
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<Map<String, dynamic>> startRemoteCloudflare() async {
+    final response = await _dio.post<Map<String, dynamic>>('/api/remote/cloudflare/start');
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<Map<String, dynamic>> stopRemoteCloudflare() async {
+    final response = await _dio.post<Map<String, dynamic>>('/api/remote/cloudflare/stop');
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<Map<String, dynamic>> remoteMcpManagement() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/remote/mcp');
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<Map<String, dynamic>> setRemoteMcpEnabled(bool enabled) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/api/remote/mcp',
+      data: {'enabled': enabled},
+    );
+    return Map<String, dynamic>.from(response.data ?? const {});
+  }
+
+  Future<bool> revokeRemoteMcpClient(String id) async {
+    final response = await _dio.delete<Map<String, dynamic>>(
+      '/api/remote/mcp/clients',
+      queryParameters: {'id': id},
+    );
+    return response.data?['revoked'] == true;
+  }
+
+  Future<bool> rejectRemoteMcpApproval(String id) async {
+    final response = await _dio.delete<Map<String, dynamic>>(
+      '/api/remote/mcp/approvals',
+      queryParameters: {'id': id},
+    );
+    return response.data?['rejected'] == true;
+  }
+
   Future<Map<String, dynamic>> hostWebDavSettings() async {
     final response = await _dio.get<Map<String, dynamic>>('/api/network-sharing/webdav');
     return Map<String, dynamic>.from(response.data ?? const {});
