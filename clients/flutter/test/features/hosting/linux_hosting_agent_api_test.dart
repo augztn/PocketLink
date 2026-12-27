@@ -51,6 +51,28 @@ void main() {
       );
     });
 
+    test('remote deployment and host-management methods validate identifiers before network access', () async {
+      const config = LinuxHostingAgentConfig(
+        endpoint: 'https://hosting.example.com',
+        token: '0123456789abcdef0123456789abcdef',
+      );
+      final api = LinuxHostingAgentApi();
+
+      await expectLater(api.deploymentHistory(config, 'invalid'), throwsA(isA<FormatException>()));
+      await expectLater(
+        api.rollback(config, appId: 'a' * 32, releaseId: '../escape'),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(api.alerts(config, 'invalid'), throwsA(isA<FormatException>()));
+      await expectLater(
+        api.configureDomain(config, appId: 'a' * 32, domain: 'bad domain'),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(api.removeDomain(config, 'invalid'), throwsA(isA<FormatException>()));
+      await expectLater(api.deleteApplication(config, 'invalid'), throwsA(isA<FormatException>()));
+      await expectLater(api.downloadBackup(config, 'invalid'), throwsA(isA<FormatException>()));
+    });
+
     test('createSftpUser rejects invalid usernames and weak passwords before network access', () async {
       const config = LinuxHostingAgentConfig(
         endpoint: 'https://hosting.example.com',
