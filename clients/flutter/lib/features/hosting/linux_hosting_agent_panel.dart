@@ -942,6 +942,10 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     final appId = app['id'] as String;
     WebSocket? socket;
     StreamSubscription<dynamic>? subscription;
+    final outputBytes = StreamController<List<int>>();
+    final decodedOutput = outputBytes.stream
+        .transform(Utf8Decoder(allowMalformed: true))
+        .listen(terminal.write);
     StateSetter? updateDialog;
     var closed = false;
     final terminal = Terminal(maxLines: 10000);
@@ -976,7 +980,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       subscription = socket.listen(
         (event) {
           if (event is List<int>) {
-            terminal.write(utf8.decode(event, allowMalformed: true));
+            outputBytes.add(event);
           } else if (event is String) {
             try {
               final message = jsonDecode(event);
@@ -1081,6 +1085,8 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       terminal.onOutput = null;
       terminal.onResize = null;
       await subscription?.cancel();
+      await outputBytes.close();
+      await decodedOutput.asFuture<void>();
       if (socket != null) {
         try {
           await socket.close(WebSocketStatus.normalClosure);

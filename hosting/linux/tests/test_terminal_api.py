@@ -95,6 +95,7 @@ def test_terminal_websocket_streams_input_output_and_removes_session(client, mon
     session_name = "pocketlink-terminal-" + "c" * 32
     created = []
     removed = []
+    resized = []
     monkeypatch.setattr(
         hosting.runner, "create_terminal_session",
         lambda _aid, _runtime, _source: created.append(session_name) or session_name,
@@ -102,6 +103,10 @@ def test_terminal_websocket_streams_input_output_and_removes_session(client, mon
     monkeypatch.setattr(
         hosting.runner, "remove_terminal_session",
         lambda session: removed.append(session),
+    )
+    monkeypatch.setattr(
+        hosting.runner, "resize_terminal_session",
+        lambda session, rows, columns: resized.append((session, rows, columns)),
     )
     command_received = asyncio.Event()
 
@@ -152,6 +157,7 @@ def test_terminal_websocket_streams_input_output_and_removes_session(client, mon
         f"/api/apps/{app_id}/terminal", headers=AUTH,
     ) as websocket:
         assert websocket.receive_json()["type"] == "ready"
+        websocket.send_text('{"type":"resize","rows":40,"columns":120}')
         websocket.send_bytes(b"printf test\\n")
         assert websocket.receive_bytes() == b"terminal-output"
         assert websocket.receive_json() == {"type": "exit", "code": 0}
@@ -159,3 +165,4 @@ def test_terminal_websocket_streams_input_output_and_removes_session(client, mon
     assert process.stdin.payload == b"printf test\\n"
     assert created == [session_name]
     assert removed == [session_name]
+    assert resized == [(session_name, 40, 120)]
