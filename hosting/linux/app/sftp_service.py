@@ -58,25 +58,30 @@ class SFTPAuthServer(asyncssh.SSHServer):
         peer = connection.get_extra_info("peername") if connection else None
         peer_key = str(peer[0] if isinstance(peer, tuple) and peer else peer or "unknown")
         now = time.monotonic()
-        recent = [
-            attempt for attempt in self.auth_failures.get(peer_key, [])
-            if now - attempt < AUTH_FAILURE_WINDOW_SECONDS
-        ]
+        # Expire old entries globally, but never evict a peer with an active
+        # failure window just to admit a new source address.
+        for address, attempts in list(self.auth_failures.items()):
+            recent_attempts = [
+                attempt for attempt in attempts
+                if now - attempt < AUTH_FAILURE_WINDOW_SECONDS
+            ]
+            if recent_attempts:
+                self.auth_failures[address] = recent_attempts
+            else:
+                del self.auth_failures[address]
+
+        recent = self.auth_failures.get(peer_key, [])
         if len(recent) >= MAX_AUTH_FAILURES_PER_PEER:
-            # Keep recently active peers near the end of the insertion-ordered
-            # dictionary so bounded eviction removes the oldest activity first.
-            self.auth_failures.pop(peer_key, None)
-            self.auth_failures[peer_key] = recent
             return False
+        if peer_key not in self.auth_failures and len(self.auth_failures) >= MAX_AUTH_FAILURE_PEERS:
+            # Fail closed under address churn rather than evicting active lockouts.
+            return False
+
         valid = self.store.verify_password(username, password)
         if valid:
             self.auth_failures.pop(peer_key, None)
             return True
-        recent.append(now)
-        self.auth_failures.pop(peer_key, None)
-        self.auth_failures[peer_key] = recent
-        if len(self.auth_failures) > MAX_AUTH_FAILURE_PEERS:
-            self.auth_failures.pop(next(iter(self.auth_failures)))
+        self.auth_failures.setdefault(peer_key, []).append(now)
         return False
 
     def session_requested(self) -> bool:
