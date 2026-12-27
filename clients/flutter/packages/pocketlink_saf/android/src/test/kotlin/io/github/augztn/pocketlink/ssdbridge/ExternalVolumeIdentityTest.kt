@@ -13,6 +13,22 @@ class ExternalVolumeIdentityTest {
     @Test fun fallsBackToDescriptionWithoutEnumerationIndex() {
         assertEquals("description:usb drive", externalVolumeIdentity(null, null, " USB Drive "))
     }
+    @Test fun refusesToReuseKeysForDuplicateDescriptions() {
+        val identities = listOf(
+            externalVolumeIdentity(null, null, "USB Drive"),
+            externalVolumeIdentity(null, null, " usb drive ")
+        )
+        assertEquals(listOf(null, null), uniqueExternalVolumeKeys(identities))
+    }
+
+    @Test fun keepsDistinctUuidAndPathIdentitiesAvailable() {
+        val identities = listOf(
+            externalVolumeIdentity("ABCD", null, "USB Drive"),
+            externalVolumeIdentity(null, "/storage/1234", "USB Drive")
+        )
+        assertEquals(2, uniqueExternalVolumeKeys(identities).filterNotNull().distinct().size)
+    }
+
     @Test fun createsStableStorageManagerVolumeKey() {
         assertEquals("usb-ad3ef737f718aec6", externalVolumeKey("uuid:abcd"))
     }
