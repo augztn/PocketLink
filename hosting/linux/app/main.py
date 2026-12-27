@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, SecretStr
 from cryptography.fernet import Fernet, InvalidToken
 from app.runner import WorkloadRunner, RunnerError, RunnerCancelled
 from app.sftp_store import SFTPStore, SFTPUserError
+from app.ssh_terminal import create_terminal_ssh_listener
 from app.metrics_alerts import ensure_schema as ensure_metrics_alert_schema, evaluate_sample as evaluate_metrics_alerts, list_alerts as list_metrics_alerts
 from app.application_backup import BackupError, create_backup, restore_backup
 ROOT=Path(os.getenv("POCKETLINK_HOSTING_DATA","/srv/data")).resolve()
@@ -27,6 +28,10 @@ SFTP_PORT=int(os.getenv("POCKETLINK_SFTP_HOST_PORT",os.getenv("POCKETLINK_SFTP_L
 if not 1 <= SFTP_PORT <= 65535:
  raise RuntimeError("POCKETLINK_SFTP_HOST_PORT must be between 1 and 65535")
 SFTP_PUBLIC_HOST=os.getenv("POCKETLINK_SFTP_PUBLIC_HOST","").strip()
+SSH_TERMINAL_PORT=int(os.getenv("POCKETLINK_SSH_TERMINAL_PORT","8023"))
+if not 1 <= SSH_TERMINAL_PORT <= 65535:
+ raise RuntimeError("POCKETLINK_SSH_TERMINAL_PORT must be between 1 and 65535")
+SSH_TERMINAL_HOST=os.getenv("POCKETLINK_SSH_TERMINAL_LISTEN_ADDRESS","0.0.0.0")
 CADDY_ENABLED=os.getenv("POCKETLINK_CADDY_ENABLED","0")=="1"
 WEBHOOK_DOMAIN=os.getenv("POCKETLINK_GITHUB_WEBHOOK_DOMAIN","").strip().lower().rstrip(".")
 _build_cancel_lock=threading.Lock()
@@ -35,6 +40,10 @@ _schedule_stop=threading.Event()
 _schedule_thread:threading.Thread|None=None
 _terminal_semaphore=asyncio.Semaphore(4)
 _terminal_recovery_ready=False
+_ssh_terminal_listener=None
+_ssh_terminal_fingerprint=None
+_ssh_terminal_connections:set= set()
+_ssh_terminal_error="SSH terminal listener has not started."
 
 class DeploymentBodyLimit:
  def __init__(self,app,limit:int):
@@ -97,6 +106,8 @@ def database():
   c.execute("CREATE TABLE IF NOT EXISTS app_schedules(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,action TEXT NOT NULL,interval_seconds INTEGER NOT NULL,next_run INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL,last_run INTEGER,last_status TEXT NOT NULL DEFAULT 'pending',last_error TEXT)")
   c.execute("CREATE INDEX IF NOT EXISTS idx_app_schedules_due ON app_schedules(enabled,next_run)")
   c.execute("CREATE TABLE IF NOT EXISTS workload_metric_samples(id INTEGER PRIMARY KEY AUTOINCREMENT,app_id TEXT NOT NULL,sampled_at INTEGER NOT NULL,cpu_percent REAL,memory_usage_bytes INTEGER,memory_limit_bytes INTEGER,memory_percent REAL,network_rx_bytes INTEGER,network_tx_bytes INTEGER,block_read_bytes INTEGER,block_write_bytes INTEGER,process_count INTEGER)")
+  c.execute("CREATE TABLE IF NOT EXISTS app_terminal_ssh_keys(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,key_type TEXT NOT NULL,fingerprint TEXT NOT NULL,public_key TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(app_id,fingerprint))")
+  c.execute("CREATE INDEX IF NOT EXISTS idx_app_terminal_ssh_keys_app ON app_terminal_ssh_keys(app_id,created)")
   c.execute("CREATE INDEX IF NOT EXISTS idx_workload_metric_samples_app_time ON workload_metric_samples(app_id,sampled_at DESC,id DESC)")
   ensure_metrics_alert_schema(c)
   c.commit()
@@ -326,6 +337,10 @@ def capabilities():
   "workload_metrics_history_retention_samples":1440,
   "sftp_service":True,
   "sftp_port":SFTP_PORT,
+  "ssh_terminal":_ssh_terminal_listener is not None,
+  "ssh_terminal_port":SSH_TERMINAL_PORT,
+  "ssh_terminal_host_key_fingerprint":_ssh_terminal_fingerprint,
+  "ssh_terminal_reason":None if _ssh_terminal_listener is not None else _ssh_terminal_error,
   "workload_terminal":runner.available() and _terminal_recovery_ready,
   "workload_terminal_reason":None if runner.available() and _terminal_recovery_ready else (
    "Rootless Podman is unavailable." if not runner.available() else
@@ -337,6 +352,225 @@ def capabilities():
   "github_webhook_reason":None if CADDY_ENABLED and WEBHOOK_DOMAIN else "Set POCKETLINK_GITHUB_WEBHOOK_DOMAIN and point its DNS to this host to receive GitHub pushes.",
   "dynamic_runtime_reason":None if runner.available() else "Configure the dedicated-user rootless Podman socket and shared data path."
  }
+@app.get("/api/apps/{aid}/terminal/ssh-keys",dependencies=[Depends(auth)])
+def list_app_terminal_ssh_keys(aid:str):
+ with database() as c:
+  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
+   raise HTTPException(404,"Application not found")
+  rows=c.execute("SELECT id,key_type,fingerprint,created FROM app_terminal_ssh_keys WHERE app_id=? ORDER BY created,id",(aid,)).fetchall()
+ return {"items":[dict(row) for row in rows],"username":_app_terminal_ssh_username(aid),"port":SSH_TERMINAL_PORT}
+
+
+@app.post("/api/apps/{aid}/terminal/ssh-keys",dependencies=[Depends(auth)])
+def add_app_terminal_ssh_key(aid:str,body:SFTPPublicKeyBody):
+ with database() as c:
+  application=c.execute("SELECT id,slug,runtime FROM apps WHERE id=?",(aid,)).fetchone()
+ if not application:
+  raise HTTPException(404,"Application not found")
+ if application["runtime"]=="static":
+  raise HTTPException(409,"SSH terminal requires a dynamic workload runtime")
+ try:
+  canonical,key_type,fingerprint=sftp_store._parse_public_key(body.public_key)
+ except SFTPUserError as error:
+  raise HTTPException(error.status_code,str(error)) from error
+ key_id=uuid.uuid4().hex
+ now=int(time.time())
+ try:
+  with database() as c:
+   c.execute("INSERT INTO app_terminal_ssh_keys(id,app_id,key_type,fingerprint,public_key,created) VALUES(?,?,?,?,?,?)",
+             (key_id,aid,key_type,fingerprint,canonical,now))
+ except sqlite3.IntegrityError as error:
+  raise HTTPException(409,"This SSH public key is already registered for the application") from error
+ return {"key":{"id":key_id,"key_type":key_type,"fingerprint":fingerprint,"created":now},
+         "username":application["slug"],"port":SSH_TERMINAL_PORT}
+
+
+@app.delete("/api/apps/{aid}/terminal/ssh-keys/{key_id}",dependencies=[Depends(auth)])
+def delete_app_terminal_ssh_key(aid:str,key_id:str):
+ if not re.fullmatch(r"[a-f0-9]{32}",key_id):
+  raise HTTPException(400,"Invalid SSH key identifier")
+ with database() as c:
+  if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
+   raise HTTPException(404,"Application not found")
+  deleted=c.execute("DELETE FROM app_terminal_ssh_keys WHERE app_id=? AND id=?",(aid,key_id))
+  if deleted.rowcount!=1:
+   raise HTTPException(404,"SSH public key not found")
+ return {"deleted":True,"key_id":key_id}
+
+
+def _app_terminal_ssh_username(aid:str)->str|None:
+ with database() as c:
+  row=c.execute("SELECT slug FROM apps WHERE id=?",(aid,)).fetchone()
+ return row["slug"] if row else None
+
+
+def _validate_app_terminal_ssh_key(username:str,public_key:str)->bool:
+ if not isinstance(username,str) or not SLUG.fullmatch(username):
+  return False
+ try:
+  with database() as c:
+   rows=c.execute("SELECT k.public_key FROM app_terminal_ssh_keys k JOIN apps a ON a.id=k.app_id WHERE a.slug=?",
+                  (username,)).fetchall()
+  return any(hmac.compare_digest(public_key.strip(),row["public_key"]) for row in rows)
+ except (OSError,sqlite3.Error):
+  return False
+
+
+async def _run_app_terminal_ssh(process):
+ global _terminal_semaphore
+ session_name=None
+ podman_process=None
+ acquired=False
+ try:
+  # SSH terminal is interactive shell-only. Reject exec, subsystem, and no-PTY sessions.
+  if process.command is not None or process.subsystem is not None or process.term_type is None:
+   process.stderr.write(b"Only an interactive PTY shell is supported; exec and subsystems are disabled.\\r\\n")
+   process.exit(126)
+   return
+  username=process.get_extra_info("username")
+  with database() as c:
+   application=c.execute("SELECT * FROM apps WHERE slug=?",(username,)).fetchone()
+  if not application or application["runtime"]=="static":
+   process.stderr.write(b"Unknown dynamic application.\\r\\n")
+   process.exit(1)
+   return
+  if not _terminal_recovery_ready or not runner.available():
+   process.stderr.write(b"Workload terminal is unavailable.\\r\\n")
+   process.exit(1)
+   return
+  try:
+   await asyncio.wait_for(_terminal_semaphore.acquire(),timeout=5)
+   acquired=True
+  except asyncio.TimeoutError:
+   process.stderr.write(b"Terminal capacity reached.\\r\\n")
+   process.exit(1)
+   return
+  try:
+   app, deployment=workload_row(application["id"])
+   observed=await asyncio.to_thread(runner.status,application["id"])
+   if observed.get("running") is not True:
+    process.stderr.write(b"Application is not running.\\r\\n")
+    process.exit(1)
+    return
+   source=(ROOT/deployment["source_path"]).resolve()
+   if ROOT not in source.parents or not source.is_dir():
+    process.stderr.write(b"Application source is unavailable.\\r\\n")
+    process.exit(1)
+    return
+   session_name=await asyncio.to_thread(runner.create_terminal_session,app["id"],app["runtime"],source)
+   podman_process=await asyncio.create_subprocess_exec(
+    "podman","--remote","--url","unix://"+runner.socket,"attach",session_name,
+    stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.STDOUT,
+   )
+   width,height,_,_=process.term_size
+   await asyncio.to_thread(runner.resize_terminal_session,session_name,
+                           max(2,min(200,height or 24)),max(2,min(400,width or 80)))
+   async def to_ssh():
+    total=0
+    while True:
+     chunk=await podman_process.stdout.read(4096)
+     if not chunk:
+      return
+     total+=len(chunk)
+     if total>4*1024*1024:
+      raise RuntimeError("SSH terminal output limit exceeded")
+     process.stdout.write(chunk)
+     await process.stdout.drain()
+   async def to_container():
+    total=0
+    while True:
+     try:
+      chunk=await asyncio.wait_for(process.stdin.read(32768),timeout=900)
+     except asyncssh.TerminalSizeChanged as changed:
+      await asyncio.to_thread(runner.resize_terminal_session,session_name,
+                              max(2,min(200,changed.height)),max(2,min(400,changed.width)))
+      continue
+     if not chunk:
+      return
+     total+=len(chunk)
+     if total>1024*1024:
+      raise RuntimeError("SSH terminal input limit exceeded")
+     if podman_process.stdin is None:
+      return
+     podman_process.stdin.write(chunk)
+     await podman_process.stdin.drain()
+   output_task=asyncio.create_task(to_ssh())
+   input_task=asyncio.create_task(to_container())
+   exit_task=asyncio.create_task(podman_process.wait())
+   done,pending=await asyncio.wait({output_task,input_task,exit_task},return_when=asyncio.FIRST_COMPLETED)
+   if exit_task in done and output_task not in done:
+    await output_task
+   for task in pending:
+    task.cancel()
+   await asyncio.gather(*pending,return_exceptions=True)
+   for task in done:
+    failure=task.exception()
+    if failure is not None:
+     raise failure
+   process.exit(podman_process.returncode or 0)
+  finally:
+   if podman_process is not None and podman_process.returncode is None:
+    podman_process.terminate()
+    try:
+     await asyncio.wait_for(podman_process.wait(),timeout=3)
+    except asyncio.TimeoutError:
+     podman_process.kill()
+     try: await asyncio.wait_for(podman_process.wait(),timeout=3)
+     except asyncio.TimeoutError: pass
+   if session_name is not None:
+    try: await asyncio.to_thread(runner.remove_terminal_session,session_name)
+    except RunnerError: pass
+ except (asyncssh.Error, OSError, RuntimeError, HTTPException):
+  try:
+   process.stderr.write(b"SSH terminal session ended unexpectedly.\\r\\n")
+   process.exit(1)
+  except Exception:
+   pass
+ finally:
+  if acquired:
+   _terminal_semaphore.release()
+
+
+async def _start_ssh_terminal_listener():
+ global _ssh_terminal_listener,_ssh_terminal_fingerprint,_ssh_terminal_error
+ try:
+  _ssh_terminal_listener,_ssh_terminal_fingerprint=await create_terminal_ssh_listener(
+   key_path=ROOT/"state"/"ssh-terminal-host-ed25519",
+   host=SSH_TERMINAL_HOST,port=SSH_TERMINAL_PORT,
+   key_validator=_validate_app_terminal_ssh_key,
+   process_factory=_run_app_terminal_ssh,
+   connections=_ssh_terminal_connections,
+  )
+  _ssh_terminal_error=""
+ except Exception as error:
+  _ssh_terminal_listener=None
+  _ssh_terminal_fingerprint=None
+  _ssh_terminal_error=str(error)[:500]
+
+
+async def _stop_ssh_terminal_listener():
+ global _ssh_terminal_listener
+ if _ssh_terminal_listener is not None:
+  _ssh_terminal_listener.close()
+  for connection in list(_ssh_terminal_connections):
+   connection.close()
+  if _ssh_terminal_connections:
+   await asyncio.gather(*(connection.wait_closed() for connection in list(_ssh_terminal_connections)),
+                        return_exceptions=True)
+  await _ssh_terminal_listener.wait_closed()
+  _ssh_terminal_listener=None
+
+
+@app.on_event("startup")
+async def start_ssh_terminal_listener():
+ await _start_ssh_terminal_listener()
+
+
+@app.on_event("shutdown")
+async def stop_ssh_terminal_listener():
+ await _stop_ssh_terminal_listener()
+
+
 @app.get("/api/sftp/status",dependencies=[Depends(auth)])
 def sftp_status():
  return {**sftp_store.status(SFTP_PORT),"host":SFTP_PUBLIC_HOST}
@@ -547,6 +781,7 @@ def _delete_app_locked(aid:str):
   with database() as c:
    if not c.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone():
     raise HTTPException(404,"Application not found")
+   c.execute("DELETE FROM app_terminal_ssh_keys WHERE app_id=?",(aid,))
    c.execute("DELETE FROM releases WHERE app_id=?",(aid,))
    c.execute("DELETE FROM app_secrets WHERE app_id=?",(aid,))
    c.execute("DELETE FROM workload_deployments WHERE app_id=?",(aid,))

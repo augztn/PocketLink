@@ -40,6 +40,7 @@ services:
       POCKETLINK_SFTP_LISTEN_PORT: "8022"
       POCKETLINK_SFTP_HOST_PORT: ${POCKETLINK_SFTP_HOST_PORT:-8022}
       POCKETLINK_SFTP_PUBLIC_HOST: ${POCKETLINK_SFTP_PUBLIC_HOST:-}
+      POCKETLINK_SSH_TERMINAL_PORT: "8023"
     volumes:
       - ${POCKETLINK_HOSTING_HOST_DATA:?Set absolute host data path}:/srv/data
       - ${POCKETLINK_PODMAN_SOCKET:?Set rootless Podman socket}:/run/podman/podman.sock
@@ -47,6 +48,7 @@ services:
       - "${PODMAN_SOCKET_GID:?Set Podman socket group id}"
     ports:
       - "127.0.0.1:8090:8090"
+      - "${POCKETLINK_SSH_TERMINAL_PUBLISH_ADDRESS:-127.0.0.1}:${POCKETLINK_SSH_TERMINAL_HOST_PORT:-8023}:8023"
     read_only: true
     tmpfs: [/tmp:size=64m,noexec,nosuid]
     security_opt: [no-new-privileges:true]
