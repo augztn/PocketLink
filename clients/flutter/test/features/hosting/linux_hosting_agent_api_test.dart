@@ -89,6 +89,66 @@ void main() {
       );
     });
 
+    test('healthCheck methods reject invalid paths and bounds before network access', () async {
+      const config = LinuxHostingAgentConfig(
+        endpoint: 'https://hosting.example.com',
+        token: '0123456789abcdef0123456789abcdef',
+      );
+      final api = LinuxHostingAgentApi();
+
+      await expectLater(
+        api.healthCheck(config, 'invalid'),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.updateHealthCheck(
+          config,
+          appId: 'a' * 32,
+          path: 'https://example.com/health',
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.updateHealthCheck(
+          config,
+          appId: 'a' * 32,
+          path: '/health/../admin',
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.updateHealthCheck(
+          config,
+          appId: 'a' * 32,
+          path: '/health',
+          expectedStatus: 500,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.updateHealthCheck(
+          config,
+          appId: 'a' * 32,
+          path: '/health',
+          requestTimeoutSeconds: 0.01,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.updateHealthCheck(
+          config,
+          appId: 'a' * 32,
+          path: '/health',
+          startupTimeoutSeconds: 121,
+        ),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.resetHealthCheck(config, 'invalid'),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
     test('metrics rejects invalid application identifiers before network access', () async {
       const config = LinuxHostingAgentConfig(
         endpoint: 'https://hosting.example.com',
