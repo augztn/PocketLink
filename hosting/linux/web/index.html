@@ -308,7 +308,7 @@ function sftp(){
       var keyRow=document.createElement('section');keyRow.className='card';
       var keyTitle=document.createElement('strong');text(keyTitle,keyItem.key_type+' · '+keyItem.fingerprint);
       var keyDetail=document.createElement('p');keyDetail.className='muted small';text(keyDetail,'Added '+new Date(keyItem.created*1000).toLocaleString());
-      keyRow.append(keyTitle,keyDetail,keyRow);
+      keyRow.append(keyTitle,keyDetail);
       keyRow.append(button('Remove key',function(){if(!confirm('Revoke this SFTP key?'))return;api('/api/sftp/users/'+escapePath(user.username)+'/keys/'+escapePath(keyItem.id),{method:'DELETE'}).then(function(){closeDialog();sftp();}).catch(showError);},'danger'));
       keyList.append(keyRow);
      });
