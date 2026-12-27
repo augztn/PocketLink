@@ -48,7 +48,12 @@ internal class ServerCredentials(context: Context) {
         require(password.length <= 256) { "Password is too long." }
 
         val salt = ByteArray(SALT_BYTES).also { SecureRandom().nextBytes(it) }
-        val hash = derive(password, salt)
+        val passwordChars = password.toCharArray()
+        val hash = try {
+            derive(passwordChars, salt)
+        } finally {
+            passwordChars.fill('\u0000')
+        }
         check(prefs.edit()
             .putString("password_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
             .putString("password_hash", Base64.encodeToString(hash, Base64.NO_WRAP))
@@ -61,7 +66,7 @@ internal class ServerCredentials(context: Context) {
             val hashText = prefs.getString("password_hash", null) ?: return false
             val salt = Base64.decode(saltText, Base64.NO_WRAP)
             val expected = Base64.decode(hashText, Base64.NO_WRAP)
-            MessageDigest.isEqual(expected, derive(String(password), salt))
+            MessageDigest.isEqual(expected, derive(password, salt))
         } catch (_: IllegalArgumentException) {
             false
         } finally {
@@ -69,8 +74,8 @@ internal class ServerCredentials(context: Context) {
         }
     }
 
-    private fun derive(password: String, salt: ByteArray): ByteArray {
-        val spec = PBEKeySpec(password.toCharArray(), salt, ITERATIONS, HASH_BITS)
+    private fun derive(password: CharArray, salt: ByteArray): ByteArray {
+        val spec = PBEKeySpec(password, salt, ITERATIONS, HASH_BITS)
         return try {
             SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
                 .generateSecret(spec).encoded
