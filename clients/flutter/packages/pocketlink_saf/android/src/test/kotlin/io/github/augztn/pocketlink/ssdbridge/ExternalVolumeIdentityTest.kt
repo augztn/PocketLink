@@ -1,6 +1,7 @@
 package io.github.augztn.pocketlink.ssdbridge
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ExternalVolumeIdentityTest {
@@ -19,7 +20,7 @@ class ExternalVolumeIdentityTest {
             externalVolumeIdentity(null, null, " usb drive ")
         )
         assertEquals(listOf(null, null), uniqueExternalVolumeKeys(identities))
-        assertEquals(null, uniqueExternalVolumeKeys(listOf(identities.first())).single())
+        assertNull(uniqueExternalVolumeKeys(listOf(identities.first())).single())
     }
 
     @Test fun keepsDistinctUuidAndPathIdentitiesAvailable() {
