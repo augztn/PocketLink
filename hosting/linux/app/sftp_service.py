@@ -53,6 +53,16 @@ class SFTPAuthServer(asyncssh.SSHServer):
     def password_auth_supported(self) -> bool:
         return True
 
+    def public_key_auth_supported(self) -> bool:
+        return True
+
+    def validate_public_key(self, username: str, key: asyncssh.SSHKey) -> bool:
+        try:
+            public_key = key.export_public_key().decode("utf-8").strip()
+        except (UnicodeDecodeError, AttributeError):
+            return False
+        return self.store.verify_public_key(username, public_key)
+
     def validate_password(self, username: str, password: str) -> bool:
         connection = getattr(self, "connection", None)
         peer = connection.get_extra_info("peername") if connection else None
