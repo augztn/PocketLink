@@ -1,9 +1,9 @@
 from __future__ import annotations
-import hmac, io, json, os, re, secrets, shutil, sqlite3, threading, time, uuid, zipfile, urllib.request
+import asyncio, hmac, io, json, os, re, secrets, shutil, sqlite3, threading, time, uuid, zipfile, urllib.request
 from urllib.parse import quote, urlparse
 from pathlib import Path
 from contextlib import contextmanager
-from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File, Request
+from fastapi import FastAPI, Depends, Header, HTTPException, UploadFile, File, Request, WebSocket
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 from pydantic import BaseModel, Field, SecretStr
@@ -33,6 +33,8 @@ _build_cancel_lock=threading.Lock()
 _build_cancel_events:dict[str,threading.Event]={}
 _schedule_stop=threading.Event()
 _schedule_thread:threading.Thread|None=None
+_terminal_semaphore=asyncio.Semaphore(4)
+_terminal_recovery_ready=False
 
 class DeploymentBodyLimit:
  def __init__(self,app,limit:int):
@@ -161,6 +163,126 @@ def secret_store_ready()->bool:
   return True
  except HTTPException:
   return False
+@app.websocket("/api/apps/{aid}/terminal")
+async def workload_terminal(websocket: WebSocket, aid: str):
+ await websocket.accept()
+ authorization=websocket.headers.get("authorization")
+ try:
+  auth(authorization)
+ except HTTPException:
+  await websocket.close(code=4401)
+  return
+ if not _terminal_recovery_ready or not runner.available():
+  await websocket.close(code=1013)
+  return
+ try:
+  await asyncio.wait_for(_terminal_semaphore.acquire(),timeout=5)
+ except asyncio.TimeoutError:
+  await websocket.close(code=4429)
+  return
+ session_name=None
+ process=None
+ connected=True
+ try:
+  application,deployment=workload_row(aid)
+  if application["runtime"]=="static":
+   await websocket.close(code=4400)
+   return
+  observed=await asyncio.to_thread(runner.status,aid)
+  if observed.get("running") is not True:
+   await websocket.close(code=4409)
+   return
+  source=(ROOT/deployment["source_path"]).resolve()
+  if ROOT not in source.parents or not source.is_dir():
+   await websocket.close(code=4404)
+   return
+  session_name=await asyncio.to_thread(
+   runner.create_terminal_session,aid,application["runtime"],source
+  )
+  process=await asyncio.create_subprocess_exec(
+   "podman","--remote","--url","unix://"+runner.socket,"attach",session_name,
+   stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE,
+   stderr=asyncio.subprocess.STDOUT,
+  )
+  await websocket.send_json({"type":"ready","rows":24,"columns":80})
+
+  async def stream_output():
+   total=0
+   while True:
+    chunk=await process.stdout.read(4096)
+    if not chunk:
+     return
+    total+=len(chunk)
+    if total>4*1024*1024:
+     raise RuntimeError("Terminal output limit exceeded")
+    await websocket.send_bytes(chunk)
+
+  async def stream_input():
+   while True:
+    message=await asyncio.wait_for(websocket.receive(),timeout=900)
+    if message["type"]=="websocket.disconnect":
+     return
+    payload=message.get("bytes")
+    if payload is not None:
+     if len(payload)>64*1024:
+      raise RuntimeError("Terminal input frame too large")
+     if process.stdin is None:
+      return
+     process.stdin.write(payload)
+     await process.stdin.drain()
+     continue
+    text=message.get("text")
+    if text is None or len(text)>1024:
+     raise RuntimeError("Invalid terminal control message")
+    try:
+     control=json.loads(text)
+    except ValueError as error:
+     raise RuntimeError("Invalid terminal control message") from error
+    if not isinstance(control,dict) or control.get("type")!="resize":
+     raise RuntimeError("Unsupported terminal control message")
+    rows=control.get("rows")
+    columns=control.get("columns")
+    if type(rows) is not int or type(columns) is not int:
+     raise RuntimeError("Invalid terminal dimensions")
+    await asyncio.to_thread(runner.resize_terminal_session,session_name,rows,columns)
+
+  output_task=asyncio.create_task(stream_output())
+  input_task=asyncio.create_task(stream_input())
+  process_task=asyncio.create_task(process.wait())
+  done,pending=await asyncio.wait(
+   {output_task,input_task,process_task},return_when=asyncio.FIRST_COMPLETED
+  )
+  for task in pending:
+   task.cancel()
+  await asyncio.gather(*pending,return_exceptions=True)
+  for task in done:
+   error=task.exception()
+   if error is not None:
+    raise error
+  if process.returncode is not None and connected:
+   try:
+    await websocket.send_json({"type":"exit","code":process.returncode})
+   except Exception:
+    connected=False
+ except HTTPException:
+  try: await websocket.close(code=4404)
+  except Exception: pass
+ except Exception:
+  try: await websocket.close(code=1011)
+  except Exception: pass
+ finally:
+  if process is not None and process.returncode is None:
+   process.terminate()
+   try: await asyncio.wait_for(process.wait(),timeout=3)
+   except asyncio.TimeoutError:
+    process.kill()
+    try: await asyncio.wait_for(process.wait(),timeout=3)
+    except asyncio.TimeoutError: pass
+  if session_name is not None:
+   try: await asyncio.to_thread(runner.remove_terminal_session,session_name)
+   except RunnerError: pass
+  _terminal_semaphore.release()
+
 @app.get("/health")
 def health(): return {"status":"ok","service":"pocketlink-hosting-agent"}
 @app.get("/api/capabilities",dependencies=[Depends(auth)])
@@ -1440,6 +1562,19 @@ def stop_schedule_worker()->None:
  _schedule_stop.set()
  if _schedule_thread is not None:
   _schedule_thread.join(timeout=5)
+
+
+@app.on_event("startup")
+def recover_terminal_sessions() -> None:
+ global _terminal_recovery_ready
+ _terminal_recovery_ready=False
+ if not runner.available():
+  return
+ try:
+  runner.cleanup_terminal_sessions()
+  _terminal_recovery_ready=True
+ except RunnerError:
+  _terminal_recovery_ready=False
 
 
 @app.on_event("startup")
