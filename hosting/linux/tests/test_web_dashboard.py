@@ -27,6 +27,12 @@ def test_hosting_dashboard_is_served_without_exposing_api_credentials():
         assert "'/api/sftp/users'" in response.text
         assert "function restoreBackup()" in response.text
         assert "'/api/apps/restore'" in response.text
+        assert "function healthCheck(app)" in response.text
+        assert "'/health-check'" in response.text
+        assert "function resourceLimits(app)" in response.text
+        assert "'/resource-limits'" in response.text
+        assert "function schedules(app)" in response.text
+        assert "'/schedules'" in response.text
 
 
 def test_hosting_dashboard_assets_are_packaged_with_agent():
