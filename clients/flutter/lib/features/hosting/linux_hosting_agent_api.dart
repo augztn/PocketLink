@@ -566,6 +566,7 @@ extension LinuxHostingAgentResources on LinuxHostingAgentApi {
 }
 
 
+/// Reads and updates bounded per-workload HTTP readiness probe settings.
 extension LinuxHostingAgentHealthChecks on LinuxHostingAgentApi {
   Future<Map<String, dynamic>> healthCheck(
     LinuxHostingAgentConfig config,
