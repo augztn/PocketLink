@@ -61,16 +61,23 @@ internal class ServerCredentials(context: Context) {
     }
 
     fun verify(password: CharArray): Boolean {
+        var salt: ByteArray? = null
+        var expected: ByteArray? = null
+        var actual: ByteArray? = null
         return try {
             val saltText = prefs.getString("password_salt", null) ?: return false
             val hashText = prefs.getString("password_hash", null) ?: return false
-            val salt = Base64.decode(saltText, Base64.NO_WRAP)
-            val expected = Base64.decode(hashText, Base64.NO_WRAP)
-            MessageDigest.isEqual(expected, derive(password, salt))
+            salt = Base64.decode(saltText, Base64.NO_WRAP)
+            expected = Base64.decode(hashText, Base64.NO_WRAP)
+            actual = derive(password, salt)
+            MessageDigest.isEqual(expected, actual)
         } catch (_: IllegalArgumentException) {
             false
         } finally {
             password.fill('\u0000')
+            salt?.fill(0)
+            expected?.fill(0)
+            actual?.fill(0)
         }
     }
 
