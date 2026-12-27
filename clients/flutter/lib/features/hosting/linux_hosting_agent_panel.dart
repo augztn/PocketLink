@@ -7,6 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:xterm2/xterm.dart';
 import 'package:xterm2/flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'linux_hosting_agent_api.dart';
 
@@ -172,6 +173,18 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       if (mounted) setState(() => _error = _errorText(error));
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openWebDashboard() async {
+    final endpoint = _config?.endpoint;
+    if (endpoint == null) return;
+    final opened = await launchUrl(
+      Uri.parse('$endpoint/dashboard'),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened && mounted) {
+      _notify('Could not open the Linux Hosting web dashboard.');
     }
   }
 
@@ -2164,6 +2177,12 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
+                if (config != null)
+                  IconButton(
+                    tooltip: 'Open web dashboard',
+                    onPressed: _busy ? null : _openWebDashboard,
+                    icon: const Icon(Icons.open_in_browser_rounded),
+                  ),
                 if (config != null)
                   IconButton(
                     tooltip: 'Refresh Linux apps',
