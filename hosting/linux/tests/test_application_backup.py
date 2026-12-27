@@ -18,6 +18,7 @@ def _database():
     CREATE TABLE webhook_deliveries(delivery_id TEXT PRIMARY KEY,app_id TEXT NOT NULL,repository TEXT NOT NULL,branch TEXT NOT NULL,status TEXT NOT NULL,created INTEGER NOT NULL,updated INTEGER NOT NULL,error TEXT);
     CREATE TABLE build_runs(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,created INTEGER NOT NULL,runtime TEXT NOT NULL,status TEXT NOT NULL,log TEXT NOT NULL DEFAULT '');
     CREATE TABLE workload_resource_limits(app_id TEXT PRIMARY KEY,memory_mib INTEGER NOT NULL,cpu_cores REAL NOT NULL,pids INTEGER NOT NULL,updated INTEGER NOT NULL);
+    CREATE TABLE workload_health_checks(app_id TEXT PRIMARY KEY,path TEXT NOT NULL,expected_status INTEGER,request_timeout_seconds REAL NOT NULL,startup_timeout_seconds REAL NOT NULL,updated INTEGER NOT NULL);
     CREATE TABLE workload_metric_samples(id INTEGER PRIMARY KEY AUTOINCREMENT,app_id TEXT NOT NULL,sampled_at INTEGER NOT NULL,cpu_percent REAL,memory_usage_bytes INTEGER,memory_limit_bytes INTEGER,memory_percent REAL,network_rx_bytes INTEGER,network_tx_bytes INTEGER,block_read_bytes INTEGER,block_write_bytes INTEGER,process_count INTEGER);
     CREATE TABLE app_schedules(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,action TEXT NOT NULL,interval_seconds INTEGER NOT NULL,next_run INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL,last_run INTEGER,last_status TEXT NOT NULL DEFAULT 'pending',last_error TEXT);
     """)
@@ -31,6 +32,7 @@ def _seed(root,db):
         db.execute("INSERT INTO app_secrets VALUES(?,?,?,?)",(APP_ID,"TOKEN",encrypted,10))
         db.execute("INSERT INTO app_webhooks VALUES(?,?,?,?,?,?,1)",(APP_ID,"owner/repo","https://github.com/owner/repo","main",encrypted,10))
         db.execute("INSERT INTO workload_resource_limits VALUES(?,?,?,?,?)",(APP_ID,512,1.0,128,10))
+        db.execute("INSERT INTO workload_health_checks VALUES(?,?,?,?,?,?)",(APP_ID,"/health/ready",204,2.5,45.0,10))
         db.execute("INSERT INTO workload_metric_samples(app_id,sampled_at,cpu_percent) VALUES(?,?,?)",(APP_ID,10,95.0))
         db.execute("INSERT INTO workload_metric_alerts(app_id,metric,threshold_percent,observed_value,status,started_at) VALUES(?,?,?,?,?,?)",(APP_ID,"cpu_percent",90.0,95.0,"active",10))
         db.execute("INSERT INTO app_schedules(id,app_id,action,interval_seconds,next_run,enabled,created,updated,last_status) VALUES(?,?,?,?,?,1,?,?,?)",("e"*32,APP_ID,"restart",3600,3610,10,10,"pending"))
@@ -49,6 +51,8 @@ def test_backup_restore_round_trip_preserves_data_and_encrypted_credentials(tmp_
     assert (dst/"app-data"/APP_ID/"db.sqlite").read_bytes()==b"persistent-data"
     assert restored_db.execute("SELECT COUNT(*) FROM app_secrets").fetchone()[0]==1
     assert restored_db.execute("SELECT COUNT(*) FROM workload_metric_samples").fetchone()[0]==1
+    health=restored_db.execute("SELECT path,expected_status,request_timeout_seconds,startup_timeout_seconds FROM workload_health_checks").fetchone()
+    assert tuple(health)==("/health/ready",204,2.5,45.0)
     assert restored_db.execute("SELECT COUNT(*) FROM workload_metric_alerts").fetchone()[0]==1
     schedule=restored_db.execute("SELECT action,interval_seconds,enabled FROM app_schedules").fetchone()
     assert tuple(schedule)==("restart",3600,0)
@@ -56,7 +60,7 @@ def test_backup_restore_round_trip_preserves_data_and_encrypted_credentials(tmp_
     assert tuple(restored_db.execute("SELECT state,container_name,port FROM workload_deployments").fetchone())==("stopped",None,None)
     backup.unlink()
 
-def test_restore_accepts_older_version_one_backup_without_schedule_records(tmp_path):
+def test_restore_accepts_older_version_one_backup_without_schedule_or_health_probe_records(tmp_path):
     src=tmp_path/"legacy-src"; db=_database(); _seed(src,db)
     backup=create_backup(src,db,APP_ID,KEY)
     legacy=io.BytesIO()
@@ -66,12 +70,14 @@ def test_restore_accepts_older_version_one_backup_without_schedule_records(tmp_p
             if item.filename=="database.json":
                 rows=json.loads(payload)
                 rows.pop("app_schedules",None)
+                rows.pop("workload_health_checks",None)
                 payload=json.dumps(rows).encode("utf-8")
             output.writestr(item.filename,payload)
     restored=_database()
     result=restore_backup(tmp_path/"legacy-dst",restored,io.BytesIO(legacy.getvalue()),KEY)
     assert result["restored"] is True
     assert restored.execute("SELECT COUNT(*) FROM app_schedules").fetchone()[0]==0
+    assert restored.execute("SELECT COUNT(*) FROM workload_health_checks").fetchone()[0]==0
     backup.unlink()
 
 
