@@ -1131,6 +1131,100 @@ internal class NativeApiServer(
                     else -> jsonError(Response.Status.METHOD_NOT_ALLOWED, "Unsupported device credential operation")
                 }
             }
+            if (session.uri == "/api/remote/cloudflare" && session.method == Method.GET) {
+                val tunnel = CloudflareEdgeTunnel.getInstance(context)
+                val config = tunnel.configSnapshot()
+                val status = tunnel.statusSnapshot()
+                return json(JSONObject()
+                    .put("worker_url", config["workerUrl"])
+                    .put("has_secret", config["hasSecret"])
+                    .put("auto_start", config["autoStart"])
+                    .put("mode", config["mode"])
+                    .put("status", JSONObject(status))
+                ).apply { addHeader("Cache-Control", "no-store") }
+            }
+            if (session.uri == "/api/remote/cloudflare/config" && session.method == Method.POST) {
+                val body = requestBodyParser.jsonBody(session)
+                    ?: return bad("A JSON Cloudflare settings body is required")
+                val mode = body.optString("mode", "permanent")
+                val workerUrl = body.optString("worker_url")
+                val secret = body.optString("secret")
+                val autoStart = body.opt("auto_start")
+                if (autoStart !is Boolean) return bad("auto_start must be a boolean")
+                return try {
+                    val config = CloudflareEdgeTunnel.getInstance(context)
+                        .saveConfig(workerUrl, secret, autoStart, mode)
+                    json(JSONObject()
+                        .put("worker_url", config["workerUrl"])
+                        .put("has_secret", config["hasSecret"])
+                        .put("auto_start", config["autoStart"])
+                        .put("mode", config["mode"])
+                        .put("status", JSONObject(CloudflareEdgeTunnel.getInstance(context).statusSnapshot()))
+                    ).apply { addHeader("Cache-Control", "no-store") }
+                } catch (error: Exception) {
+                    bad(error.message ?: "Could not save Cloudflare settings")
+                }
+            }
+            if (session.uri == "/api/remote/cloudflare/start" && session.method == Method.POST) {
+                return try {
+                    CloudflareEdgeTunnel.getInstance(context).start().getOrThrow()
+                    json(JSONObject(CloudflareEdgeTunnel.getInstance(context).statusSnapshot()))
+                } catch (error: Exception) {
+                    jsonError(Response.Status.SERVICE_UNAVAILABLE, error.message ?: "Cloudflare connection could not start")
+                }
+            }
+            if (session.uri == "/api/remote/cloudflare/stop" && session.method == Method.POST) {
+                CloudflareEdgeTunnel.getInstance(context).stop()
+                return json(JSONObject(CloudflareEdgeTunnel.getInstance(context).statusSnapshot()))
+            }
+            if (session.uri == "/api/remote/mcp" && session.method == Method.GET) {
+                val clients = JSONArray()
+                mcpClientIdentityStore.listClients().forEach { client ->
+                    clients.put(JSONObject()
+                        .put("id", client.id)
+                        .put("label", client.label)
+                        .put("scopes", JSONArray(client.scopes.sorted()))
+                        .put("created_at", client.createdAtMillis))
+                }
+                val pending = JSONArray()
+                mcpApprovalCoordinator.listPendingApprovals().forEach { request ->
+                    pending.put(JSONObject()
+                        .put("id", request.id)
+                        .put("client_id", request.clientId)
+                        .put("tool_name", request.toolName)
+                        .put("arguments", request.arguments)
+                        .put("created_at", request.createdAtElapsedMillis)
+                        .put("expires_at", request.expiresAtElapsedMillis)
+                        .put("approved", request.approvalGrantId != null))
+                }
+                return json(JSONObject()
+                    .put("status", JSONObject(mcpServerStatus()))
+                    .put("clients", clients)
+                    .put("pending_approvals", pending)
+                ).apply { addHeader("Cache-Control", "no-store") }
+            }
+            if (session.uri == "/api/remote/mcp" && session.method == Method.POST) {
+                val body = requestBodyParser.jsonBody(session)
+                    ?: return bad("A JSON MCP settings body is required")
+                if (body.opt("enabled") !is Boolean) return bad("enabled must be a boolean")
+                return try {
+                    json(JSONObject(setMcpServerEnabled(body.getBoolean("enabled"))))
+                } catch (error: Exception) {
+                    bad(error.message ?: "Could not update MCP server state")
+                }
+            }
+            if (session.uri == "/api/remote/mcp/clients" && session.method == Method.DELETE) {
+                val id = query["id"].orEmpty()
+                if (id.isBlank()) return bad("A paired MCP client id is required")
+                return json(JSONObject().put("revoked", revokeMcpClient(id)))
+                    .apply { addHeader("Cache-Control", "no-store") }
+            }
+            if (session.uri == "/api/remote/mcp/approvals" && session.method == Method.DELETE) {
+                val id = query["id"].orEmpty()
+                if (id.isBlank()) return bad("An MCP approval request id is required")
+                return json(JSONObject().put("rejected", rejectMcpApproval(id)))
+                    .apply { addHeader("Cache-Control", "no-store") }
+            }
             if (session.uri == "/api/media/shares" && session.method == Method.GET) {
                 return listMediaShares()
             }
