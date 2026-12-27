@@ -129,8 +129,9 @@ class PocketLinkSafPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCa
         } catch (_: RuntimeException) {
             volumeReceiverRegistered = false
         }
-        // StorageVolumeCallback is API 30+. Media storage broadcasts provide
-        // mount/eject refreshes on Android 7–10 without requesting storage access.
+        // StorageVolumeCallback is available from API 30. Dynamic media
+        // broadcasts complement it for mount/eject refreshes without requesting
+        // additional storage permissions. PocketLink's host minSdk is API 30.
         try {
             val storageFilter = IntentFilter().apply {
                 addAction(Intent.ACTION_MEDIA_MOUNTED)
