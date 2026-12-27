@@ -7,6 +7,7 @@ import java.net.URLDecoder
 import java.io.File
 import java.io.FileInputStream
 import java.io.OutputStream
+import java.util.UUID
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -31,6 +32,7 @@ internal class NativeWebDavVolumeRoutes(
     private val isWriteEnabled: () -> Boolean = { false },
     private val openOutputStream: ((DocumentFile) -> OutputStream?)? = null,
     private val markMediaIndexDirty: () -> Unit = {},
+    private val mutationLock: Any = Any(),
     private val resolvedFileResponse: ((DocumentFile, NanoHTTPD.IHTTPSession) -> NanoHTTPD.Response)? = null
 ) {
     fun serve(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response? {
@@ -147,7 +149,10 @@ internal class NativeWebDavVolumeRoutes(
         return response
     }
 
-    private fun put(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+    private fun put(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response =
+        synchronized(mutationLock) { putLocked(session) }
+
+    private fun putLocked(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
         val location = parseLocation(session.uri) ?: return badRequest()
         if (location.relative.isBlank()) return badRequest()
         val expectedLength = session.headers["content-length"]?.toLongOrNull()
@@ -180,7 +185,8 @@ internal class NativeWebDavVolumeRoutes(
         }
         val mime = session.headers["content-type"]?.substringBefore(';')?.trim()
             ?.takeIf { it.isNotBlank() && it.length <= 128 } ?: mimeFor(name)
-        val created = try { parent.createFile(mime, name) } catch (_: Exception) { null }
+        val stagingName = ".pocketlink-upload-${UUID.randomUUID().toString().replace("-", "")}.tmp"
+        val created = try { parent.createFile("application/octet-stream", stagingName) } catch (_: Exception) { null }
             ?: return writeForbidden()
         return try {
             val output = sinkFactory(created) ?: throw IllegalStateException("SAF provider refused an output stream")
@@ -200,6 +206,11 @@ internal class NativeWebDavVolumeRoutes(
                     if (total != expectedLength) throw IllegalStateException("SAF upload length changed while copying")
                 }
             }
+            if (!runCatching { created.renameTo(name) }.getOrDefault(false)) {
+                runCatching { created.delete() }
+                return response(NanoHTTPD.Response.Status.NOT_IMPLEMENTED,
+                    "SAF provider does not support safe staged uploads")
+            }
             markMediaIndexDirty()
             response(NanoHTTPD.Response.Status.CREATED, "").apply {
                 addHeader("Location", href(location.volume, location.relative, false))
@@ -212,7 +223,10 @@ internal class NativeWebDavVolumeRoutes(
         }
     }
 
-    private fun makeCollection(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+    private fun makeCollection(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response =
+        synchronized(mutationLock) { makeCollectionLocked(session) }
+
+    private fun makeCollectionLocked(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
         val location = parseLocation(session.uri) ?: return badRequest()
         if (location.relative.isBlank()) return badRequest()
         val segments = location.relative.split('/')
@@ -233,7 +247,10 @@ internal class NativeWebDavVolumeRoutes(
         }
     }
 
-    private fun delete(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+    private fun delete(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response =
+        synchronized(mutationLock) { deleteLocked(session) }
+
+    private fun deleteLocked(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
         val location = parseLocation(session.uri) ?: return badRequest()
         if (location.relative.isBlank()) return badRequest()
         val root = resolveRoot(location.volume) ?: return notFound()
@@ -245,7 +262,10 @@ internal class NativeWebDavVolumeRoutes(
         } else writeForbidden()
     }
 
-    private fun move(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+    private fun move(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response =
+        synchronized(mutationLock) { moveLocked(session) }
+
+    private fun moveLocked(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
         val source = parseLocation(session.uri) ?: return badRequest()
         if (source.relative.isBlank()) return badRequest()
         val destinationHeader = session.headers["destination"] ?: return badRequest()
