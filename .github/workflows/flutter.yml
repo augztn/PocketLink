@@ -1280,7 +1280,7 @@ jobs:
                       data = archive.read(path)
                   except KeyError as error:
                       raise SystemExit(f"Missing required Wasmer ABI library: {path}") from error
-                  if len(data) < 20 or data[:4] != b"\\x7fELF":
+                  if len(data) < 20 or data[:4] != b"\x7fELF":
                       raise SystemExit(f"Invalid ELF shared library: {path}")
                   elf_class, endian = data[4], data[5]
                   actual_machine = struct.unpack("<H" if endian == 1 else ">H", data[18:20])[0]
