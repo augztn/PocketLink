@@ -287,7 +287,7 @@ class WorkloadRunner:
         return output[-65536:]
 
     def start(self, app_id: str, runtime: str, kind: str, source: Path, secrets: dict[str, str],
-              resource_limits: dict | None = None) -> dict:
+              resource_limits: dict | None = None, health_check: dict | None = None) -> dict:
         if runtime not in self.IMAGES:
             raise RunnerError("Unsupported runtime.")
         limits = self.validate_resource_limits(resource_limits)
@@ -356,7 +356,7 @@ class WorkloadRunner:
                 raise RunnerError("Podman did not publish the website port on loopback.")
             port = int(match.group(1))
             try:
-                self._wait_for_http(port)
+                self._wait_for_http(port, health_check)
             except RunnerError:
                 self._call(["rm", "-f", name], check=False)
                 raise
@@ -385,28 +385,43 @@ class WorkloadRunner:
             f"(container state: {last_state}); inspect workload logs for details."
         )
 
-    def _wait_for_http(self, port: int, timeout: float = 20.0) -> None:
+    def _wait_for_http(self, port: int, health_check: dict | None = None) -> None:
+        config = health_check or {}
+        path = config.get("path", "/")
+        expected_status = config.get("expected_status")
+        timeout = float(config.get("startup_timeout_seconds", 20.0))
+        request_timeout = min(float(config.get("request_timeout_seconds", 1.0)), 5.0)
+        if (not isinstance(path, str) or not path.startswith("/") or path.startswith("//")
+                or any(ch in path for ch in "\\r\\n\\\\#")):
+            raise RunnerError("Invalid workload health-check path.")
+        if expected_status is not None and (
+                isinstance(expected_status, bool) or not isinstance(expected_status, int)
+                or not 200 <= expected_status <= 499):
+            raise RunnerError("Health-check expected status must be between 200 and 499.")
+        if not 1.0 <= timeout <= 120.0 or not 0.2 <= request_timeout <= 5.0:
+            raise RunnerError("Workload health-check timeouts are outside supported bounds.")
         deadline = time.monotonic() + timeout
         last_error = "no response"
         request = urllib.request.Request(
-            f"http://127.0.0.1:{port}/",
+            f"http://127.0.0.1:{port}{path}",
             headers={"User-Agent": "PocketLink-Hosting-Health/1"},
         )
         while time.monotonic() < deadline:
             try:
-                with urllib.request.build_opener(_NoRedirect).open(request, timeout=1.0) as response:
-                    if response.status < 500:
+                with urllib.request.build_opener(_NoRedirect).open(request, timeout=request_timeout) as response:
+                    status = response.status
+                    if expected_status == status if expected_status is not None else 200 <= status <= 499:
                         return
-                    last_error = "HTTP " + str(response.status)
+                    last_error = "HTTP " + str(status)
             except urllib.error.HTTPError as error:
-                if error.code < 500:
+                if expected_status == error.code if expected_status is not None else 200 <= error.code <= 499:
                     return
                 last_error = "HTTP " + str(error.code)
             except (urllib.error.URLError, TimeoutError, OSError) as error:
                 last_error = str(error)
             time.sleep(0.25)
         raise RunnerError(
-            f"Website did not become ready on 127.0.0.1:{port} within {timeout:g}s: {last_error}"
+            f"Website health check {path} on 127.0.0.1:{port} failed within {timeout:g}s: {last_error}"
         )
 
     def create_terminal_session(self, app_id: str, runtime: str, source: Path) -> str:
@@ -484,14 +499,14 @@ class WorkloadRunner:
     def remove(self, app_id: str) -> None:
         self._call(["rm", "-f", "pocketlink-" + app_id], timeout=30, check=False)
 
-    def restart(self, app_id: str) -> None:
+    def restart(self, app_id: str, health_check: dict | None = None) -> None:
         name = "pocketlink-" + app_id
         self._call(["restart", "--time", "10", name], timeout=30)
         mapping = self._call(["port", name, "8080/tcp"], check=False)
-        match = re.search(r"127\.0\.0\.1:(\d+)", mapping)
+        match = re.search(r"127\\.0\\.0\\.1:(\\d+)", mapping)
         if match:
             try:
-                self._wait_for_http(int(match.group(1)))
+                self._wait_for_http(int(match.group(1)), health_check)
             except RunnerError:
                 self.stop(app_id)
                 raise
