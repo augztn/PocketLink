@@ -68,6 +68,68 @@ def test_sftp_user_lifecycle_and_safe_defaults(client, tmp_path):
     assert disabled.json()["enabled"] is False
 
 
+def test_sftp_public_key_management_api(client):
+    import asyncssh
+
+    client.post(
+        "/api/sftp/users",
+        headers=AUTH,
+        json={"username": "alice", "password": PASSWORD},
+    )
+    private_key = asyncssh.generate_private_key("ssh-ed25519")
+    public_key = private_key.export_public_key().decode("utf-8")
+
+    created = client.post(
+        "/api/sftp/users/alice/keys",
+        headers=AUTH,
+        json={"public_key": public_key},
+    )
+    assert created.status_code == 200
+    assert created.json()["key"]["key_type"] == "ssh-ed25519"
+    assert created.json()["password_authentication"] == "disabled_for_account"
+
+    listed = client.get("/api/sftp/users/alice/keys", headers=AUTH)
+    assert listed.status_code == 200
+    assert len(listed.json()["items"]) == 1
+    assert public_key not in listed.text
+
+    duplicate = client.post(
+        "/api/sftp/users/alice/keys",
+        headers=AUTH,
+        json={"public_key": public_key},
+    )
+    assert duplicate.status_code == 409
+
+    key_id = created.json()["key"]["id"]
+    deleted = client.delete(
+        f"/api/sftp/users/alice/keys/{key_id}",
+        headers=AUTH,
+    )
+    assert deleted.status_code == 200
+    assert client.get("/api/sftp/users/alice/keys", headers=AUTH).json()["items"] == []
+
+
+def test_sftp_public_key_api_rejects_invalid_keys_and_unknown_users(client):
+    missing = client.post(
+        "/api/sftp/users/missing/keys",
+        headers=AUTH,
+        json={"public_key": "ssh-ed25519 " + "A" * 100},
+    )
+    assert missing.status_code == 404
+
+    client.post(
+        "/api/sftp/users",
+        headers=AUTH,
+        json={"username": "alice", "password": PASSWORD},
+    )
+    invalid = client.post(
+        "/api/sftp/users/alice/keys",
+        headers=AUTH,
+        json={"public_key": "not-a-valid-ssh-key " + "A" * 100},
+    )
+    assert invalid.status_code == 400
+
+
 def test_sftp_api_rejects_weak_passwords_and_invalid_usernames(client):
     weak = client.post(
         "/api/sftp/users",
