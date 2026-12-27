@@ -108,6 +108,9 @@ function render(){
    actions.append(button('Logs',function(){logs(app);}));
    actions.append(button('Builds',function(){builds(app);}));
    actions.append(button('Metrics',function(){metrics(app);}));
+   actions.append(button('Health check',function(){healthCheck(app);}));
+   actions.append(button('Resource limits',function(){resourceLimits(app);}));
+   actions.append(button('Schedules',function(){schedules(app);}));
   }
   actions.append(button('Domain',function(){domain(app);}));
   actions.append(button('Secrets',function(){secrets(app);}));
@@ -153,6 +156,60 @@ function lifecycle(app,action){return api('/api/apps/'+escapePath(app.id)+'/'+ac
 function openText(title,value){var pre=document.createElement('pre');text(pre,value||'No output available.');showDialog(title,pre,'Close',null);}
 function logs(app){api('/api/apps/'+escapePath(app.id)+'/logs?tail=200').then(function(data){openText('Logs · '+app.name,data.logs);}).catch(showError);}
 function builds(app){api('/api/apps/'+escapePath(app.id)+'/builds').then(function(data){var list=document.createElement('div');(data.items||[]).forEach(function(item){var section=document.createElement('section');var heading=document.createElement('strong');text(heading,(item.status||'unknown').toUpperCase()+' · '+new Date(item.created*1000).toLocaleString());var pre=document.createElement('pre');text(pre,item.log||'');section.append(heading,pre);list.append(section);});showDialog('Build history · '+app.name,list,'Close',null);}).catch(showError);}
+function healthCheck(app){
+ api('/api/apps/'+escapePath(app.id)+'/health-check').then(function(data){
+  var current=data.health_check||{},configured=data.configured===true;
+  var path=field('HTTP path',''+(current.path||'/'));
+  var expected=field('Expected status (blank accepts any 2xx–4xx)',''+(current.expected_status==null?'':current.expected_status));
+  var requestTimeout=field('Request timeout seconds',''+(current.request_timeout_seconds||1),'number');
+  var startupTimeout=field('Startup timeout seconds',''+(current.startup_timeout_seconds||20),'number');
+  var body=document.createElement('div');body.append(path.label,expected.label,requestTimeout.label,startupTimeout.label);
+  var state=document.createElement('p');state.className='muted small';text(state,configured?'Configured; changes apply on the next start or restart.':'No custom health check; default behavior applies.');body.append(state);
+  if(configured)body.append(button('Remove health check',function(){if(!confirm('Remove this health check?'))return;api('/api/apps/'+escapePath(app.id)+'/health-check',{method:'DELETE'}).then(function(){closeDialog();refresh();}).catch(showError);},'danger'));
+  showDialog('Health check · '+app.name,body,'Save health check',function(){
+   var expectedValue=expected.input.value.trim();
+   var payload={path:path.input.value.trim(),expected_status:expectedValue===''?null:Number(expectedValue),request_timeout_seconds:Number(requestTimeout.input.value),startup_timeout_seconds:Number(startupTimeout.input.value)};
+   if(!payload.path||!Number.isFinite(payload.request_timeout_seconds)||!Number.isFinite(payload.startup_timeout_seconds)||(expectedValue!==''&&!Number.isInteger(payload.expected_status)))throw new Error('Enter valid health-check values.');
+   return api('/api/apps/'+escapePath(app.id)+'/health-check',{method:'PUT',body:payload}).then(function(result){text(state,'Saved. Applies on the next start or restart.');return false;});
+  });
+ }).catch(showError);
+}
+function resourceLimits(app){
+ api('/api/apps/'+escapePath(app.id)+'/resource-limits').then(function(data){
+  var current=data.limits||{},configured=data.configured===true,ceilings=data.host_ceilings||{};
+  var memory=field('Memory limit (MiB)',''+current.memory_mib,'number');
+  var cpu=field('CPU cores',''+current.cpu_cores,'number');
+  var pids=field('Maximum processes',''+current.pids,'number');
+  var body=formGrid();body.append(memory.label,cpu.label,pids.label);
+  var info=document.createElement('p');info.className='muted small';text(info,'Host ceilings: '+(ceilings.memory_mib||'—')+' MiB · '+(ceilings.cpu_cores||'—')+' CPU cores · '+(ceilings.pids||'—')+' processes. Changes apply on the next start or restart.');body.append(info);
+  if(configured)body.append(button('Reset to host defaults',function(){if(!confirm('Remove the custom limits and restore host defaults?'))return;api('/api/apps/'+escapePath(app.id)+'/resource-limits',{method:'DELETE'}).then(function(){closeDialog();refresh();}).catch(showError);},'danger'));
+  showDialog('Resource limits · '+app.name,body,'Save limits',function(){
+   var payload={memory_mib:Number(memory.input.value),cpu_cores:Number(cpu.input.value),pids:Number(pids.input.value)};
+   if(!Number.isInteger(payload.memory_mib)||!Number.isFinite(payload.cpu_cores)||!Number.isInteger(payload.pids))throw new Error('Enter valid numeric resource limits.');
+   return api('/api/apps/'+escapePath(app.id)+'/resource-limits',{method:'PUT',body:payload}).then(function(){text(info,'Saved. Applies on the next start or restart.');return false;});
+  });
+ }).catch(showError);
+}
+function schedules(app){
+ api('/api/apps/'+escapePath(app.id)+'/schedules').then(function(data){
+  var body=document.createElement('div'),list=document.createElement('div');
+  (data.items||[]).forEach(function(item){
+   var row=document.createElement('section');row.className='card';
+   var title=document.createElement('strong');text(title,item.action.toUpperCase()+' · every '+Math.round(item.interval_seconds/60)+' minutes');
+   var detail=document.createElement('p');detail.className='muted small';text(detail,(item.enabled?'enabled':'disabled')+' · next '+(item.next_run?new Date(item.next_run*1000).toLocaleString():'not scheduled')+' · last '+(item.last_status||'—')+(item.last_error?' · '+item.last_error:''));
+   row.append(title,detail);
+   row.append(button(item.enabled?'Disable':'Enable',function(){api('/api/apps/'+escapePath(app.id)+'/schedules/'+escapePath(item.id),{method:'PATCH',body:{enabled:!item.enabled}}).then(function(){closeDialog();schedules(app);}).catch(showError);}));
+   row.append(button('Delete',function(){if(!confirm('Delete this schedule?'))return;api('/api/apps/'+escapePath(app.id)+'/schedules/'+escapePath(item.id),{method:'DELETE'}).then(function(){closeDialog();schedules(app);}).catch(showError);},'danger'));
+   list.append(row);
+  });
+  if(!(data.items||[]).length){var empty=document.createElement('p');empty.className='muted';empty.textContent='No schedules configured.';list.append(empty);}
+  var action=selectField('Action',['start','stop','restart'],'restart');
+  var interval=field('Interval in seconds (300–2592000)','3600','number');
+  var create=document.createElement('section');create.className='card';create.append(action.label,interval.label);
+  create.append(button('Add schedule',function(){var seconds=Number(interval.input.value);if(!Number.isInteger(seconds)||seconds<300||seconds>2592000){showError(new Error('Interval must be between 300 and 2592000 seconds.'));return;}api('/api/apps/'+escapePath(app.id)+'/schedules',{method:'POST',body:{action:action.input.value,interval_seconds:seconds}}).then(function(){closeDialog();schedules(app);}).catch(showError);},'primary'));
+  body.append(create,list);showDialog('Schedules · '+app.name,body,'Close',null);
+ }).catch(showError);
+}
 function metrics(app){api('/api/apps/'+escapePath(app.id)+'/metrics').then(function(data){var grid=document.createElement('div');grid.className='grid2';[['CPU',data.cpu_percent==null?'—':data.cpu_percent+'%'],['Memory',data.memory_percent==null?'—':data.memory_percent+'%'],['Processes',data.process_count==null?'—':data.process_count],['Sampled',data.sampled_at?new Date(data.sampled_at*1000).toLocaleString():'—']].forEach(function(pair){var box=document.createElement('div');box.className='stat';var value=document.createElement('b');text(value,pair[1]);var label=document.createElement('span');text(label,pair[0]);box.append(value,label);grid.append(box);});showDialog('Workload metrics · '+app.name,grid,'Close',null);}).catch(showError);}
 function restoreBackup(){
  var file=field('PocketLink backup ZIP','');file.input.type='file';file.input.accept='.zip,application/zip';
