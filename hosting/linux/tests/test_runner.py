@@ -67,12 +67,13 @@ def test_terminal_session_cleanup_removes_only_valid_container_ids(tmp_path, mon
 
     def fake_call(args, **kwargs):
         calls.append(args)
-        if args[:2] == ["ps", "--quiet"]:
+        if args[:3] == ["ps", "--all", "--quiet"]:
             return "0123456789ab\nnot-a-container\nabcdef0123456789"
         return ""
 
     monkeypatch.setattr(runner, "_call", fake_call)
     assert runner.cleanup_terminal_sessions() == 2
+    assert calls[0] == ["ps", "--all", "--quiet", "--filter", "label=io.pocketlink.terminal=true"]
     assert calls[1] == ["rm", "-f", "0123456789ab", "abcdef0123456789"]
 
 
@@ -95,6 +96,7 @@ def test_terminal_session_cleanup_handles_empty_list(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or "")
     assert runner.cleanup_terminal_sessions() == 0
     assert len(calls) == 1
+    assert calls[0] == ["ps", "--all", "--quiet", "--filter", "label=io.pocketlink.terminal=true"]
 
 
 def test_node_build_requires_start_script(tmp_path):
