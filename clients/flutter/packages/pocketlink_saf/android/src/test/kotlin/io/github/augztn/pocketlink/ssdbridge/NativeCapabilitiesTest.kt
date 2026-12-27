@@ -29,6 +29,7 @@ class NativeCapabilitiesTest {
                 "mcp.gateway",
                 "discover.music",
                 "hosting.apps",
+                "host.settings",
                 "system.telemetry",
                 "diagnostics.browser"
             ),
@@ -39,6 +40,21 @@ class NativeCapabilitiesTest {
             capability.getBoolean("available") &&
                 capability.getJSONArray("operations").length() > 0
         })
+    }
+
+    @Test
+    fun manifestAdvertisesRemoteHostSettingsAndLocalOnlyBoundaries() {
+        val capabilities = NativeCapabilities.manifest().getJSONArray("capabilities")
+        val hostSettings = (0 until capabilities.length())
+            .map { capabilities.getJSONObject(it) }
+            .single { it.getString("id") == "host.settings" }
+        val operations = hostSettings.getJSONArray("operations").toString()
+
+        assertTrue(operations.contains("/api/network-sharing/webdav"))
+        assertTrue(operations.contains("/api/network-sharing/dlna"))
+        assertTrue(operations.contains("/api/network-sharing/transcoding"))
+        assertTrue(operations.contains("/api/index/settings"))
+        assertTrue(hostSettings.getString("note").contains("Host-device interaction"))
     }
 
     @Test
