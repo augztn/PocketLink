@@ -40,6 +40,9 @@ def test_hosting_dashboard_is_served_without_exposing_api_credentials():
         assert "function sshKeys(app)" in response.text
         assert "'/terminal/ssh-keys'" in response.text
         assert "'/keys'" in response.text
+        assert "function secrets(app)" in response.text
+        assert "Delete secret" in response.text
+        assert "'/secrets/'+encodeURIComponent(item.name)" in response.text
 
 
 def test_hosting_dashboard_assets_are_packaged_with_agent():
