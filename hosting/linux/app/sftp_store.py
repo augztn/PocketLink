@@ -16,6 +16,7 @@ from typing import Any
 
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 USERNAME = re.compile(r"^[a-z][a-z0-9_-]{2,31}$")
 PASSWORD_MIN_LENGTH = 16
@@ -230,6 +231,8 @@ class SFTPStore:
                 "ecdsa-sha2-nistp521",
             }:
                 raise ValueError("Unsupported SSH public key algorithm")
+            if isinstance(key, rsa.RSAPublicKey) and key.key_size < 2048:
+                raise ValueError("RSA SSH keys must be at least 2048 bits")
             blob = base64.b64decode(encoded, validate=True)
             fingerprint = "SHA256:" + base64.b64encode(
                 hashlib.sha256(blob).digest()
