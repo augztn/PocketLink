@@ -311,6 +311,11 @@ def capabilities():
   "workload_metrics_history_retention_samples":1440,
   "sftp_service":True,
   "sftp_port":SFTP_PORT,
+  "workload_terminal":runner.available() and _terminal_recovery_ready,
+  "workload_terminal_reason":None if runner.available() and _terminal_recovery_ready else (
+   "Rootless Podman is unavailable." if not runner.available() else
+   "Terminal recovery did not complete; restart the hosting agent after fixing Podman."
+  ),
   "custom_domains":CADDY_ENABLED,
   "automatic_https":CADDY_ENABLED,
   "github_webhooks":CADDY_ENABLED and bool(WEBHOOK_DOMAIN),
