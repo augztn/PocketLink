@@ -385,20 +385,20 @@ class WorkloadRunner:
             f"(container state: {last_state}); inspect workload logs for details."
         )
 
-    def _wait_for_http(self, port: int, health_check: dict | None = None) -> None:
+    def _wait_for_http(self, port: int, health_check: dict | None = None, timeout: float | None = None) -> None:
         config = health_check or {}
         path = config.get("path", "/")
         expected_status = config.get("expected_status")
-        timeout = float(config.get("startup_timeout_seconds", 20.0))
+        timeout = float(timeout if timeout is not None else config.get("startup_timeout_seconds", 20.0))
         request_timeout = min(float(config.get("request_timeout_seconds", 1.0)), 5.0)
         if (not isinstance(path, str) or not path.startswith("/") or path.startswith("//")
-                or any(ch in path for ch in "\\r\\n\\\\#")):
+                or any(ch in path for ch in ("\r", "\n", "\\", "#", "?", "\x00"))):
             raise RunnerError("Invalid workload health-check path.")
         if expected_status is not None and (
                 isinstance(expected_status, bool) or not isinstance(expected_status, int)
                 or not 200 <= expected_status <= 499):
             raise RunnerError("Health-check expected status must be between 200 and 499.")
-        if not 1.0 <= timeout <= 120.0 or not 0.2 <= request_timeout <= 5.0:
+        if not 0.01 <= timeout <= 120.0 or not 0.2 <= request_timeout <= 5.0:
             raise RunnerError("Workload health-check timeouts are outside supported bounds.")
         deadline = time.monotonic() + timeout
         last_error = "no response"
