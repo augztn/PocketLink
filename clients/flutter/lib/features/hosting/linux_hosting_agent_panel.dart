@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -798,6 +802,145 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       );
     } catch (error) {
       if (mounted) setState(() => _error = _errorText(error));
+    }
+  }
+
+  Future<void> _terminal(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null) return;
+    final appId = app['id'] as String;
+    WebSocket? socket;
+    StreamSubscription<dynamic>? subscription;
+    final command = TextEditingController();
+    final output = StringBuffer();
+    StateSetter? updateDialog;
+    var closed = false;
+
+    try {
+      socket = await _api.connectTerminal(config, appId: appId);
+      subscription = socket.listen(
+        (event) {
+          if (event is List<int>) {
+            output.write(utf8.decode(event, allowMalformed: true));
+          } else if (event is String) {
+            try {
+              final message = jsonDecode(event);
+              if (message is Map && message['type'] == 'ready') {
+                output.writeln('[Connected to isolated workload terminal]');
+                socket?.add(jsonEncode({
+                  'type': 'resize',
+                  'rows': 28,
+                  'columns': 100,
+                }));
+              } else if (message is Map && message['type'] == 'exit') {
+                output.writeln('[Shell exited: ${message['code']}]');
+              }
+            } catch (_) {
+              output.writeln(event);
+            }
+          }
+          updateDialog?.call(() {});
+        },
+        onError: (Object error) {
+          output.writeln('[Terminal error: ${_errorText(error)}]');
+          updateDialog?.call(() {});
+        },
+        onDone: () {
+          closed = true;
+          output.writeln('[Terminal connection closed]');
+          updateDialog?.call(() {});
+        },
+      );
+
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            updateDialog = setDialogState;
+            void sendCommand() {
+              final line = command.text;
+              if (line.trim().isEmpty || closed || socket?.readyState != WebSocket.open) {
+                return;
+              }
+              output.writeln('$ $line');
+              socket!.add(utf8.encode('$line\n'));
+              command.clear();
+              setDialogState(() {});
+            }
+
+            return AlertDialog(
+              title: Text('${app['name']} · Workload Terminal'),
+              content: SizedBox(
+                width: 760,
+                height: 480,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Isolated container · /workspace read-only · /data writable · no network access. '
+                      'Line-based input; full-screen terminal applications are not supported.',
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: Container(
+                        color: const Color(0xFF101114),
+                        padding: const EdgeInsets.all(12),
+                        child: SingleChildScrollView(
+                          child: SelectableText(
+                            output.toString(),
+                            style: const TextStyle(
+                              color: Color(0xFFE3E5EA),
+                              fontFamily: 'monospace',
+                              fontSize: 12,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: command,
+                      autofocus: true,
+                      enabled: !closed,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => sendCommand(),
+                      decoration: InputDecoration(
+                        prefixText: '$ ',
+                        hintText: closed ? 'Connection closed' : 'Enter a command',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          tooltip: 'Send command',
+                          onPressed: closed ? null : sendCommand,
+                          icon: const Icon(Icons.send_rounded),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Close terminal'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+    } catch (error) {
+      if (mounted) _notify('Terminal unavailable: ${_errorText(error)}');
+    } finally {
+      updateDialog = null;
+      await subscription?.cancel();
+      if (socket != null) {
+        try {
+          await socket.close(WebSocketStatus.normalClosure);
+        } catch (_) {}
+      }
+      command.dispose();
     }
   }
 
@@ -1849,6 +1992,13 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                             onPressed: _busy ? null : () => _configureWebhook(app),
                             icon: const Icon(Icons.webhook_rounded),
                           ),
+                          if (_capabilities['workload_terminal'] == true &&
+                              app['runtime'] != 'static')
+                            IconButton(
+                              tooltip: 'Workload terminal',
+                              onPressed: _busy ? null : () => _terminal(app),
+                              icon: const Icon(Icons.terminal_rounded),
+                            ),
                           if (app['runtime'] != 'static') ...[
                             IconButton(
                               tooltip: 'Start',
