@@ -32,6 +32,9 @@ These endpoints are authenticated with the same Host credential policy as the ot
 - `DELETE /api/remote/mcp/clients?id={client_id}`: revoke a paired client and its pending approvals immediately.
 - `DELETE /api/remote/mcp/approvals?id={request_id}`: reject a pending approval request.
 
+- `GET /api/diagnostics`: return up to the latest 200 redacted operational events.
+- `DELETE /api/diagnostics`: clear the retained diagnostic journal. The Host immediately records a new audit event for the clear operation.
+
 MCP pairing is deliberately Host-local. Sensitive MCP requests may be inspected and rejected remotely, but approval grants are issued only after explicit on-device owner approval; remote Client access does not bypass that control. Android SAF grants, runtime permissions and other OS-level actions remain Host-local.
 
 ## Path and volume rules
