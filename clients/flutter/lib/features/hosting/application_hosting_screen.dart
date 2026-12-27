@@ -364,8 +364,8 @@ class _ApplicationHostingScreenState extends State<ApplicationHostingScreen> {
               border: Border.all(color: colors.outlineVariant)),
             child: Text(
               _accessCapabilities == null
-                  ? 'Static ZIP website hosting is available. The workspace console is restricted to workspace file operations. Full shell execution, SSH/SFTP, runtime execution, Git builds and custom domains are not available on this host.'
-                  : 'Static ZIP website hosting is available. Workspace console: ${_accessCapabilities!.workspaceConsole ? 'restricted file operations only' : 'unavailable'}. Encrypted environment secrets: ${_accessCapabilities!.environmentSecrets ? 'available' : 'unavailable'}. Interactive shell: ${_accessCapabilities!.interactiveShell ? 'available' : 'unavailable'}. SSH/SFTP: ${_accessCapabilities!.ssh && _accessCapabilities!.sftp ? 'available' : 'unavailable'}.${_accessCapabilities!.sshReason == null ? '' : ' ${_accessCapabilities!.sshReason}'} Runtime execution, Git builds and custom domains are not available on this host.',
+                  ? 'Static website hosting is available through ZIP uploads and public GitHub repositories. Git deployments currently support static sites only. Dynamic runtime execution, SSH/SFTP and custom-domain routing are not available on this Android host.'
+                  : 'Static website hosting is available through ZIP uploads and public GitHub repositories (static sites only). Workspace console: ${_accessCapabilities!.workspaceConsole ? 'restricted file operations only' : 'unavailable'}. Encrypted environment secrets: ${_accessCapabilities!.environmentSecrets ? 'available' : 'unavailable'}. Interactive shell: ${_accessCapabilities!.interactiveShell ? 'available' : 'unavailable'}. SSH/SFTP: ${_accessCapabilities!.ssh && _accessCapabilities!.sftp ? 'available' : 'unavailable'}.${_accessCapabilities!.sshReason == null ? '' : ' ${_accessCapabilities!.sshReason}'} Dynamic runtime execution and custom-domain routing are not available on this Android host.',
             ),
           ),
           const SizedBox(height: 16),
@@ -809,7 +809,7 @@ class _CreateHostingDraftDialogState extends State<_CreateHostingDraftDialog> {
           decoration: const InputDecoration(labelText: 'Source type'),
           items: const [
             DropdownMenuItem(value: 'local', child: Text('Local project (planned)')),
-            DropdownMenuItem(value: 'git', child: Text('Git repository (planned)')),
+            DropdownMenuItem(value: 'git', child: Text('Public GitHub repository (static site)')),
             DropdownMenuItem(value: 'zip', child: Text('ZIP archive')),
           ], onChanged: (v) => setState(() => _source = v ?? 'local')),
         const SizedBox(height: 12),
