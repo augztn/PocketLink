@@ -926,7 +926,7 @@ extension LinuxHostingAgentTerminal on LinuxHostingAgentApi {
     final socket = await WebSocket.connect(
       socketUri.toString(),
       headers: {'Authorization': 'Bearer ${config.token}'},
-    );
+    ).timeout(const Duration(seconds: 15));
     socket.pingInterval = const Duration(seconds: 20);
     return socket;
   }
