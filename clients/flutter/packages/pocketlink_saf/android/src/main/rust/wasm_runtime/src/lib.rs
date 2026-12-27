@@ -7,24 +7,27 @@ use wasmer::{imports, Instance, Module, Store, TypedFunction};
 
 const MAX_SMOKE_MODULE_BYTES: usize = 4 * 1024 * 1024;
 
-fn validate_module_length(length: jsize) -> Result<usize, std::io::Error> {
-    let length = usize::try_from(length).map_err(|_| {
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "WASM smoke module size is outside the permitted range",
-        )
-    })?;
+fn invalid_module_length() -> std::io::Error {
+    std::io::Error::new(
+        std::io::ErrorKind::InvalidInput,
+        "WASM smoke module size is outside the permitted range",
+    )
+}
+
+fn validate_module_length(length: usize) -> Result<usize, std::io::Error> {
     if length == 0 || length > MAX_SMOKE_MODULE_BYTES {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "WASM smoke module size is outside the permitted range",
-        ));
+        return Err(invalid_module_length());
     }
     Ok(length)
 }
 
+fn validate_jni_module_length(length: jsize) -> Result<usize, std::io::Error> {
+    let length = usize::try_from(length).map_err(|_| invalid_module_length())?;
+    validate_module_length(length)
+}
+
 fn execute_add_one(module_bytes: &[u8], value: i32) -> Result<i32, Box<dyn Error>> {
-    validate_module_length(module_bytes.len() as jsize)?;
+    validate_module_length(module_bytes.len())?;
 
     let mut store = Store::default();
     let module = Module::new(&store, module_bytes)?;
@@ -47,7 +50,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_WasmRuntimeNat
         let length = env
             .get_array_length(&module)
             .map_err(|error| format!("Could not inspect WASM module length: {error}"))?;
-        validate_module_length(length).map_err(|error| error.to_string())?;
+        validate_jni_module_length(length).map_err(|error| error.to_string())?;
         let bytes = env
             .convert_byte_array(&module)
             .map_err(|error| format!("Could not read WASM module bytes: {error}"))?;
@@ -73,7 +76,10 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_WasmRuntimeNat
 
 #[cfg(test)]
 mod tests {
-    use super::{execute_add_one, validate_module_length, MAX_SMOKE_MODULE_BYTES};
+    use super::{
+        execute_add_one, validate_jni_module_length, validate_module_length,
+        MAX_SMOKE_MODULE_BYTES,
+    };
     use jni::sys::jsize;
 
     const ADD_ONE_WAT: &[u8] = br#"
@@ -85,15 +91,26 @@ mod tests {
     "#;
 
     #[test]
-    fn validates_jni_array_lengths_before_copying() {
+    fn validates_native_module_lengths_without_narrowing() {
         assert!(validate_module_length(0).is_err());
-        assert!(validate_module_length(-1).is_err());
         assert_eq!(validate_module_length(1).unwrap(), 1);
         assert_eq!(
-            validate_module_length(MAX_SMOKE_MODULE_BYTES as jsize).unwrap(),
+            validate_module_length(MAX_SMOKE_MODULE_BYTES).unwrap(),
             MAX_SMOKE_MODULE_BYTES
         );
-        assert!(validate_module_length((MAX_SMOKE_MODULE_BYTES + 1) as jsize).is_err());
+        assert!(validate_module_length(MAX_SMOKE_MODULE_BYTES + 1).is_err());
+    }
+
+    #[test]
+    fn validates_jni_array_lengths_before_copying() {
+        assert!(validate_jni_module_length(0).is_err());
+        assert!(validate_jni_module_length(-1).is_err());
+        assert_eq!(validate_jni_module_length(1).unwrap(), 1);
+        assert_eq!(
+            validate_jni_module_length(MAX_SMOKE_MODULE_BYTES as jsize).unwrap(),
+            MAX_SMOKE_MODULE_BYTES
+        );
+        assert!(validate_jni_module_length((MAX_SMOKE_MODULE_BYTES + 1) as jsize).is_err());
     }
 
     #[test]
@@ -104,7 +121,7 @@ mod tests {
     #[test]
     fn rejects_empty_and_oversized_modules_before_compilation() {
         assert!(execute_add_one(&[], 1).is_err());
-        let oversized = vec![0; super::MAX_SMOKE_MODULE_BYTES + 1];
+        let oversized = vec![0; MAX_SMOKE_MODULE_BYTES + 1];
         assert!(execute_add_one(&oversized, 1).is_err());
     }
 }
