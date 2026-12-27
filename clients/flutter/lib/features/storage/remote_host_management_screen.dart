@@ -974,7 +974,7 @@ class _RemoteHostManagementScreenState
                   style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 6),
               const Text(
-                'Android storage/USB permissions, SAF folder grants, background execution exemptions, Cloudflare tunnel credentials and OS-level service permissions require approval or interaction on the Host device. They are not remotely editable through the current Host API.',
+                'Android storage/USB permissions, SAF folder grants, background execution exemptions and OS-level service permissions require interaction on the Host device. Host login credential rotation and stopping the core Host service remain in the local Server Setup flow because a remote change can invalidate the Client's active connection. Cloudflare tunnel configuration is now remotely manageable above.',
               ),
               const SizedBox(height: 12),
               ListTile(
