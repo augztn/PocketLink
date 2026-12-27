@@ -941,6 +941,18 @@ class ServerApi {
     return request;
   }
 
+  Future<List<Map<String, dynamic>>> remoteHostDiagnostics() async {
+    final response = await _dio.get<Map<String, dynamic>>('/api/diagnostics');
+    return (response.data?['items'] as List<dynamic>? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<void> clearRemoteHostDiagnostics() async {
+    await _dio.delete<Map<String, dynamic>>('/api/diagnostics');
+  }
+
   Future<Map<String, dynamic>> remoteCloudflareSettings() async {
     final response = await _dio.get<Map<String, dynamic>>('/api/remote/cloudflare');
     return Map<String, dynamic>.from(response.data ?? const {});
