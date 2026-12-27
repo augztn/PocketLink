@@ -25,6 +25,65 @@ def test_runner_requires_dedicated_podman_socket(tmp_path, monkeypatch):
         runner._call(["ps"])
 
 
+def test_terminal_session_is_network_isolated_and_mounts_only_app_workspace(tmp_path, monkeypatch):
+    root = tmp_path / "hosting"
+    root.mkdir()
+    source = root / "apps" / ("a" * 32) / "releases" / ("b" * 32)
+    source.mkdir(parents=True)
+    runner = WorkloadRunner(root)
+    runner.host_root = root
+    calls = []
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or "")
+
+    session = runner.create_terminal_session("a" * 32, "node", source)
+
+    assert session.startswith("pocketlink-terminal-")
+    args = calls[0]
+    assert "--network=none" in args
+    assert "--read-only" in args
+    assert "--cap-drop=all" in args
+    assert "--security-opt=no-new-privileges" in args
+    assert any(value.endswith(":/workspace:ro") for value in args)
+    assert any(value.endswith(":/data:rw") for value in args)
+    assert "io.pocketlink.terminal=true" in args
+    assert not any("env-file" in value for value in args)
+    assert "node" not in args[args.index("--label") + 2:]
+
+
+def test_terminal_session_rejects_invalid_app_and_runtime(tmp_path, monkeypatch):
+    root = tmp_path / "hosting"
+    root.mkdir()
+    runner = WorkloadRunner(root)
+    runner.host_root = root
+    with pytest.raises(RunnerError, match="application identifier"):
+        runner.create_terminal_session("../escape", "node", root)
+    with pytest.raises(RunnerError, match="runtime"):
+        runner.create_terminal_session("a" * 32, "static", root)
+
+
+def test_terminal_session_cleanup_removes_only_valid_container_ids(tmp_path, monkeypatch):
+    runner = WorkloadRunner(tmp_path)
+    calls = []
+
+    def fake_call(args, **kwargs):
+        calls.append(args)
+        if args[:2] == ["ps", "--quiet"]:
+            return "0123456789ab\\nnot-a-container\\nabcdef0123456789"
+        return ""
+
+    monkeypatch.setattr(runner, "_call", fake_call)
+    assert runner.cleanup_terminal_sessions() == 2
+    assert calls[1] == ["rm", "-f", "0123456789ab", "abcdef0123456789"]
+
+
+def test_terminal_session_cleanup_handles_empty_list(tmp_path, monkeypatch):
+    runner = WorkloadRunner(tmp_path)
+    calls = []
+    monkeypatch.setattr(runner, "_call", lambda args, **kwargs: calls.append(args) or "")
+    assert runner.cleanup_terminal_sessions() == 0
+    assert len(calls) == 1
+
+
 def test_node_build_requires_start_script(tmp_path):
     source = tmp_path / "source"
     source.mkdir()
