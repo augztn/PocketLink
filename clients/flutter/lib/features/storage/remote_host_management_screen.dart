@@ -30,6 +30,7 @@ class _RemoteHostManagementScreenState
   List<MediaIndexSource> _sources = const [];
   Map<String, dynamic>? _cloudflare;
   Map<String, dynamic>? _mcp;
+  List<Map<String, dynamic>> _diagnostics = const [];
   final TextEditingController _workerUrlController = TextEditingController();
   final TextEditingController _tunnelSecretController = TextEditingController();
   String _tunnelMode = 'permanent';
@@ -83,6 +84,9 @@ class _RemoteHostManagementScreenState
       }),
       _loadSection('mcp', () async {
         _mcp = await widget.api.remoteMcpManagement();
+      }),
+      _loadSection('diagnostics', () async {
+        _diagnostics = await widget.api.remoteHostDiagnostics();
       }),
     ]);
     if (mounted) setState(() => _loading = false);
@@ -589,6 +593,88 @@ class _RemoteHostManagementScreenState
   }
 
 
+  Widget _diagnosticsSection() => _section(
+        title: 'Host diagnostics',
+        description:
+            'Latest redacted operational events from the Host. The journal is bounded and sensitive values and private paths are filtered before storage.',
+        key: 'diagnostics',
+        icon: Icons.receipt_long_outlined,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text('${_diagnostics.length} recent events'),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: _busy.isEmpty
+                      ? () async {
+                          try {
+                            final items = await widget.api.remoteHostDiagnostics();
+                            if (mounted) setState(() => _diagnostics = items);
+                          } catch (error) {
+                            if (mounted) setState(() => _errors['diagnostics'] = _friendlyError(error));
+                          }
+                        }
+                      : null,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Refresh'),
+                ),
+                IconButton(
+                  tooltip: 'Clear diagnostic journal',
+                  onPressed: _busy.isEmpty && _diagnostics.isNotEmpty
+                      ? () async {
+                          if (!await _confirm(
+                            'Clear Host diagnostics?',
+                            'This deletes the retained diagnostic journal on the Host.',
+                            'Clear logs',
+                          )) return;
+                          if (!mounted) return;
+                          await _mutate(
+                            'diagnostics',
+                            () async {
+                              await widget.api.clearRemoteHostDiagnostics();
+                              return {'cleared': true};
+                            },
+                            (_) => _diagnostics = const [],
+                          );
+                        }
+                      : null,
+                  icon: const Icon(Icons.delete_outline_rounded),
+                ),
+              ],
+            ),
+            if (_diagnostics.isEmpty)
+              const Text('No retained diagnostic events.')
+            else
+              ..._diagnostics.reversed.take(20).map((event) {
+                final level = event['level']?.toString() ?? 'INFO';
+                final time = event['timestamp'] is num
+                    ? DateTime.fromMillisecondsSinceEpoch(
+                        (event['timestamp'] as num).toInt())
+                    : null;
+                return ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    level == 'ERROR' ? Icons.error_outline_rounded :
+                    level == 'WARN' ? Icons.warning_amber_rounded :
+                    Icons.info_outline_rounded,
+                    color: level == 'ERROR'
+                        ? Theme.of(context).colorScheme.error
+                        : null,
+                  ),
+                  title: Text(event['message']?.toString() ?? 'Host event'),
+                  subtitle: Text(
+                    '${time?.toLocal().toString().substring(0, 19) ?? 'Unknown time'} · ${event['component'] ?? event['category'] ?? 'system'}',
+                  ),
+                  trailing: Text(level, style: Theme.of(context).textTheme.labelSmall),
+                );
+              }),
+          ],
+        ),
+      );
+
   Future<void> _saveCloudflare() async {
     await _mutate(
       'cloudflare',
@@ -960,6 +1046,7 @@ class _RemoteHostManagementScreenState
                   _indexSection(),
                   _cloudflareSection(),
                   _mcpSection(),
+                  _diagnosticsSection(),
                   _storageSection(),
                   _localOnlySection(),
                 ],
