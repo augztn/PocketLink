@@ -1261,6 +1261,36 @@ jobs:
             echo "::error::Android APK build failed; no retry condition matched."
             exit "$build_status"
           done
+      - name: Verify embedded Wasmer Android ABI libraries
+        if: ${{ success() && steps.build_apk.outcome == 'success' }}
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import struct
+          import zipfile
+
+          apk = "clients/flutter/build/app/outputs/flutter-apk/app-release.apk"
+          expected = {
+              "lib/arm64-v8a/libpocketlink_wasm_runtime.so": 183,
+              "lib/x86_64/libpocketlink_wasm_runtime.so": 62,
+          }
+          with zipfile.ZipFile(apk) as archive:
+              for path, machine in expected.items():
+                  try:
+                      data = archive.read(path)
+                  except KeyError as error:
+                      raise SystemExit(f"Missing required Wasmer ABI library: {path}") from error
+                  if len(data) < 20 or data[:4] != b"\\x7fELF":
+                      raise SystemExit(f"Invalid ELF shared library: {path}")
+                  elf_class, endian = data[4], data[5]
+                  actual_machine = struct.unpack("<H" if endian == 1 else ">H", data[18:20])[0]
+                  if elf_class != 2 or endian not in (1, 2) or actual_machine != machine:
+                      raise SystemExit(
+                          f"Wrong ELF ABI for {path}: class={elf_class}, endian={endian}, "
+                          f"machine={actual_machine}, expected={machine}"
+                      )
+                  print(f"Verified {path}: {len(data)} bytes, SHA-256 {hashlib.sha256(data).hexdigest()}")
+          PY
       - uses: actions/upload-artifact@v7.0.2
         if: ${{ always() && !cancelled() && steps.build_apk.outcome == 'success' }}
         with:
