@@ -164,7 +164,7 @@ internal object NativeCapabilities {
                 "GET|POST /api/index/settings",
                 "GET /api/system/telemetry"
             ),
-            note = "Remote controls are limited to settings explicitly exposed by the Host API. Android runtime permissions, SAF grants, Cloudflare tunnel setup, and other device-local controls require Host-device interaction."
+            note = "Remote controls are limited to settings explicitly exposed by the Host API. Android runtime permissions, SAF grants, MCP client pairing and sensitive approvals, Android runtime permissions, SAF grants, and OS-level controls require Host-device interaction. Cloudflare tunnel configuration and lifecycle are remotely manageable through authenticated endpoints."
         )
         capability(
             capabilities,
