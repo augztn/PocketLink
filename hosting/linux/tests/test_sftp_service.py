@@ -193,8 +193,15 @@ def test_password_authentication_is_rate_limited_per_peer(tmp_path):
         assert not server.validate_password("alice", "wrong-password")
     assert not server.validate_password("alice", PASSWORD)
 
-def test_password_rate_limit_cache_is_bounded_and_evicts_oldest_peer():
-    from app.sftp_service import MAX_AUTH_FAILURE_PEERS
+def test_password_rate_limit_cache_fails_closed_without_evicting_active_lockouts(monkeypatch):
+    from app.sftp_service import (
+        AUTH_FAILURE_WINDOW_SECONDS,
+        MAX_AUTH_FAILURE_PEERS,
+    )
+    import app.sftp_service as sftp_service
+
+    now = [100.0]
+    monkeypatch.setattr(sftp_service.time, "monotonic", lambda: now[0])
 
     class RejectingStore:
         @staticmethod
@@ -210,11 +217,25 @@ def test_password_rate_limit_cache_is_bounded_and_evicts_oldest_peer():
         def get_extra_info(self, name):
             return (self.address, 2200)
 
-    for index in range(MAX_AUTH_FAILURE_PEERS + 1):
+    for index in range(MAX_AUTH_FAILURE_PEERS):
         address = f"192.0.{index // 256}.{index % 256}"
         server.connection = Connection(address)
         assert not server.validate_password("alice", "incorrect-password")
 
+    first_peer = "192.0.0.0"
     assert len(server.auth_failures) == MAX_AUTH_FAILURE_PEERS
-    assert "192.0.0.0" not in server.auth_failures
-    assert f"192.0.{MAX_AUTH_FAILURE_PEERS // 256}.{MAX_AUTH_FAILURE_PEERS % 256}" in server.auth_failures
+    assert len(server.auth_failures[first_peer]) == 1
+
+    # A new source cannot evict an active peer or grow the bounded cache.
+    server.connection = Connection("192.0.16.0")
+    assert not server.validate_password("alice", "incorrect-password")
+    assert len(server.auth_failures) == MAX_AUTH_FAILURE_PEERS
+    assert first_peer in server.auth_failures
+    assert "192.0.16.0" not in server.auth_failures
+
+    # Once the window expires, stale entries are pruned and a new peer can try.
+    now[0] += AUTH_FAILURE_WINDOW_SECONDS + 1
+    server.connection = Connection("192.0.16.0")
+    assert not server.validate_password("alice", "incorrect-password")
+    assert len(server.auth_failures) == 1
+    assert "192.0.16.0" in server.auth_failures
