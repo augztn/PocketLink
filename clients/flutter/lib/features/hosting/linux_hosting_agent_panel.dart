@@ -359,37 +359,6 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     }
   }
 
-  Future<void> _deleteHostedApp(Map<String, dynamic> app) async {
-    final config = _config;
-    if (config == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text('Delete ${app['name'] ?? 'application'}?'),
-        content: const Text('This permanently deletes the hosted application, deployments, secrets and its persistent application data from the remote host. This cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Delete permanently'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    setState(() => _busyApp = app['id'] as String);
-    try {
-      await _api.deleteApplication(config, app['id'] as String);
-      await _refresh();
-      if (mounted) _notify('Remote application and its data were deleted.');
-    } catch (error) {
-      if (mounted) setState(() => _error = _errorText(error));
-    } finally {
-      if (mounted) setState(() => _busyApp = null);
-    }
-  }
-
   Future<void> _openWebDashboard() async {
     final endpoint = _config?.endpoint;
     if (endpoint == null) return;
@@ -2503,8 +2472,6 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                                   _showAlerts(app);
                                 case 'backup':
                                   _downloadAppBackup(app);
-                                case 'delete':
-                                  _deleteHostedApp(app);
                               }
                             },
                             itemBuilder: (context) => [
@@ -2514,8 +2481,6 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                               if (app['runtime'] != 'static')
                                 const PopupMenuItem(value: 'alerts', child: ListTile(leading: Icon(Icons.notifications_active_outlined), title: Text('Workload alerts'))),
                               const PopupMenuItem(value: 'backup', child: ListTile(leading: Icon(Icons.archive_outlined), title: Text('Download backup'))),
-                              const PopupMenuDivider(),
-                              const PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.delete_outline, color: Colors.red), title: Text('Delete application and data'))),
                             ],
                           ),
                           IconButton(
