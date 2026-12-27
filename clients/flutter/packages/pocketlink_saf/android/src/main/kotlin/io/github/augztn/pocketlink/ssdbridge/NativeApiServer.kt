@@ -1495,6 +1495,7 @@ internal class NativeApiServer(
                     val events = JSONArray()
                     NativeDiagnostics.read().lineSequence()
                         .filter { it.isNotBlank() }
+                        .toList()
                         .takeLast(200)
                         .forEach { line ->
                             runCatching { JSONObject(line) }.getOrNull()?.let(events::put)
