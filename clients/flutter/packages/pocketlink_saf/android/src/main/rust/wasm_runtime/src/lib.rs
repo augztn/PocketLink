@@ -74,6 +74,7 @@ pub extern "system" fn Java_io_github_augztn_pocketlink_ssdbridge_WasmRuntimeNat
 #[cfg(test)]
 mod tests {
     use super::{execute_add_one, validate_module_length, MAX_SMOKE_MODULE_BYTES};
+    use jni::sys::jsize;
 
     const ADD_ONE_WAT: &[u8] = br#"
         (module
