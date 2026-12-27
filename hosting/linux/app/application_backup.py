@@ -9,7 +9,7 @@ MAX_ARCHIVE_BYTES=1024*1024*1024
 MAX_EXPANDED_BYTES=512*1024*1024
 MAX_ARCHIVE_FILES=10000
 MAX_METADATA_BYTES=4*1024*1024
-TABLES=("apps","releases","app_secrets","workload_deployments","app_domains","app_webhooks","webhook_deliveries","build_runs","workload_resource_limits","workload_health_checks","workload_metric_samples","workload_metric_alerts","app_schedules")
+TABLES=("apps","releases","app_secrets","workload_deployments","app_domains","app_webhooks","webhook_deliveries","build_runs","workload_resource_limits","workload_health_checks","workload_metric_samples","workload_metric_alerts","app_schedules","app_terminal_ssh_keys")
 CATEGORIES=("apps","sites","workloads","app-data")
 class BackupError(ValueError): pass
 
@@ -115,13 +115,13 @@ def restore_backup(root:Path,connection:sqlite3.Connection,upload:BinaryIO,key:s
         aid=manifest.get("application_id")
         if not isinstance(aid,str) or not re.fullmatch(r"[a-f0-9]{32}",aid): raise BackupError("Invalid application identifier in backup.")
         if manifest.get("secret_key_sha256")!=fingerprint: raise BackupError("Backup uses a different hosting secret key; configure the original key before restoring.")
-        if isinstance(rows,dict) and set(rows)==set(TABLES)-{"app_schedules","workload_health_checks"}:
-            # Version 1 backups created before scheduling and HTTP probes omitted these tables.
-            rows["app_schedules"]=[]
-            rows["workload_health_checks"]=[]
-        elif isinstance(rows,dict) and set(rows)==set(TABLES)-{"workload_health_checks"}:
-            # Version 1 backups created before configurable HTTP probes omitted this table.
-            rows["workload_health_checks"]=[]
+        if isinstance(rows,dict) and set(rows).issubset(set(TABLES)):
+            # Version 1 backups may predate schedules, HTTP probes, or app-scoped SSH keys.
+            optional_legacy_tables={"app_schedules","workload_health_checks","app_terminal_ssh_keys"}
+            missing=set(TABLES)-set(rows)
+            if missing.issubset(optional_legacy_tables):
+                for table in missing:
+                    rows[table]=[]
         if not isinstance(rows,dict) or set(rows)!=set(TABLES) or not isinstance(rows["apps"],list) or len(rows["apps"])!=1:
             raise BackupError("Backup database records are incomplete.")
         app=rows["apps"][0]

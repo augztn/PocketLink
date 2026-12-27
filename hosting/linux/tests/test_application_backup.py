@@ -21,6 +21,7 @@ def _database():
     CREATE TABLE workload_health_checks(app_id TEXT PRIMARY KEY,path TEXT NOT NULL,expected_status INTEGER,request_timeout_seconds REAL NOT NULL,startup_timeout_seconds REAL NOT NULL,updated INTEGER NOT NULL);
     CREATE TABLE workload_metric_samples(id INTEGER PRIMARY KEY AUTOINCREMENT,app_id TEXT NOT NULL,sampled_at INTEGER NOT NULL,cpu_percent REAL,memory_usage_bytes INTEGER,memory_limit_bytes INTEGER,memory_percent REAL,network_rx_bytes INTEGER,network_tx_bytes INTEGER,block_read_bytes INTEGER,block_write_bytes INTEGER,process_count INTEGER);
     CREATE TABLE app_schedules(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,action TEXT NOT NULL,interval_seconds INTEGER NOT NULL,next_run INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL,last_run INTEGER,last_status TEXT NOT NULL DEFAULT 'pending',last_error TEXT);
+    CREATE TABLE app_terminal_ssh_keys(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,key_type TEXT NOT NULL,fingerprint TEXT NOT NULL,public_key TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(app_id,fingerprint));
     """)
     ensure_alert_schema(db); return db
 
@@ -36,6 +37,7 @@ def _seed(root,db):
         db.execute("INSERT INTO workload_metric_samples(app_id,sampled_at,cpu_percent) VALUES(?,?,?)",(APP_ID,10,95.0))
         db.execute("INSERT INTO workload_metric_alerts(app_id,metric,threshold_percent,observed_value,status,started_at) VALUES(?,?,?,?,?,?)",(APP_ID,"cpu_percent",90.0,95.0,"active",10))
         db.execute("INSERT INTO app_schedules(id,app_id,action,interval_seconds,next_run,enabled,created,updated,last_status) VALUES(?,?,?,?,?,1,?,?,?)",("e"*32,APP_ID,"restart",3600,3610,10,10,"pending"))
+        db.execute("INSERT INTO app_terminal_ssh_keys VALUES(?,?,?,?,?,?)",("f"*32,APP_ID,"ssh-ed25519","SHA256:test","ssh-ed25519 AAAA-test-key",10))
     (root/"apps"/APP_ID).mkdir(parents=True)
     source=root/"workloads"/APP_ID/("d"*32); source.mkdir(parents=True); (source/"main.py").write_text("print('ok')"); os.chmod(source/"main.py",0o755)
     data=root/"app-data"/APP_ID; data.mkdir(parents=True); (data/"db.sqlite").write_bytes(b"persistent-data")
@@ -50,6 +52,7 @@ def test_backup_restore_round_trip_preserves_data_and_encrypted_credentials(tmp_
     assert stat.S_IMODE((dst/"workloads"/APP_ID/("d"*32)/"main.py").stat().st_mode)==0o755
     assert (dst/"app-data"/APP_ID/"db.sqlite").read_bytes()==b"persistent-data"
     assert restored_db.execute("SELECT COUNT(*) FROM app_secrets").fetchone()[0]==1
+    assert tuple(restored_db.execute("SELECT key_type,fingerprint FROM app_terminal_ssh_keys").fetchone())==("ssh-ed25519","SHA256:test")
     assert restored_db.execute("SELECT COUNT(*) FROM workload_metric_samples").fetchone()[0]==1
     health=restored_db.execute("SELECT path,expected_status,request_timeout_seconds,startup_timeout_seconds FROM workload_health_checks").fetchone()
     assert tuple(health)==("/health/ready",204,2.5,45.0)
@@ -71,6 +74,7 @@ def test_restore_accepts_older_version_one_backup_without_schedule_or_health_pro
                 rows=json.loads(payload)
                 rows.pop("app_schedules",None)
                 rows.pop("workload_health_checks",None)
+                rows.pop("app_terminal_ssh_keys",None)
                 payload=json.dumps(rows).encode("utf-8")
             output.writestr(item.filename,payload)
     restored=_database()
@@ -78,6 +82,7 @@ def test_restore_accepts_older_version_one_backup_without_schedule_or_health_pro
     assert result["restored"] is True
     assert restored.execute("SELECT COUNT(*) FROM app_schedules").fetchone()[0]==0
     assert restored.execute("SELECT COUNT(*) FROM workload_health_checks").fetchone()[0]==0
+    assert restored.execute("SELECT COUNT(*) FROM app_terminal_ssh_keys").fetchone()[0]==0
     backup.unlink()
 
 
@@ -97,7 +102,7 @@ def test_restore_never_overwrites_existing_app_or_data(tmp_path):
 
 def test_restore_rejects_path_traversal(tmp_path):
     archive=io.BytesIO()
-    rows={table:[] for table in ("apps","releases","app_secrets","workload_deployments","app_domains","app_webhooks","webhook_deliveries","build_runs","workload_resource_limits","workload_metric_samples","workload_metric_alerts","app_schedules")}
+    rows={table:[] for table in ("apps","releases","app_secrets","workload_deployments","app_domains","app_webhooks","webhook_deliveries","build_runs","workload_resource_limits","workload_metric_samples","workload_metric_alerts","app_schedules","workload_health_checks","app_terminal_ssh_keys")}
     rows["apps"]=[{"id":APP_ID,"name":"Demo","slug":"demo","kind":"website","runtime":"static","state":"draft","created":1,"release":None}]
     manifest={"format":"pocketlink-application-backup","format_version":FORMAT_VERSION,"application_id":APP_ID,"secret_key_sha256":hashlib.sha256(KEY.encode()).hexdigest()}
     with zipfile.ZipFile(archive,"w") as output:

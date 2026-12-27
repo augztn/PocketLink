@@ -32,6 +32,7 @@ SSH_TERMINAL_PORT=int(os.getenv("POCKETLINK_SSH_TERMINAL_PORT","8023"))
 if not 1 <= SSH_TERMINAL_PORT <= 65535:
  raise RuntimeError("POCKETLINK_SSH_TERMINAL_PORT must be between 1 and 65535")
 SSH_TERMINAL_HOST=os.getenv("POCKETLINK_SSH_TERMINAL_LISTEN_ADDRESS","0.0.0.0")
+MAX_APP_TERMINAL_SSH_KEYS=50
 CADDY_ENABLED=os.getenv("POCKETLINK_CADDY_ENABLED","0")=="1"
 WEBHOOK_DOMAIN=os.getenv("POCKETLINK_GITHUB_WEBHOOK_DOMAIN","").strip().lower().rstrip(".")
 _build_cancel_lock=threading.Lock()
@@ -381,6 +382,9 @@ def add_app_terminal_ssh_key(aid:str,body:SFTPPublicKeyBody):
  now=int(time.time())
  try:
   with database() as c:
+   count=c.execute("SELECT COUNT(*) FROM app_terminal_ssh_keys WHERE app_id=?",(aid,)).fetchone()[0]
+   if count>=MAX_APP_TERMINAL_SSH_KEYS:
+    raise HTTPException(409,f"An application can have at most {MAX_APP_TERMINAL_SSH_KEYS} SSH keys")
    c.execute("INSERT INTO app_terminal_ssh_keys(id,app_id,key_type,fingerprint,public_key,created) VALUES(?,?,?,?,?,?)",
              (key_id,aid,key_type,fingerprint,canonical,now))
  except sqlite3.IntegrityError as error:
