@@ -61,7 +61,7 @@ The browser visual system uses shared dark/light theme tokens for surfaces, bord
 
 The browser is not yet a complete replacement for every Flutter screen. In particular:
 
-- Host service start/stop, password changes, boot-start settings, Android permissions, SAF tree grants and Cloudflare tunnel configuration remain Android-host controls.
+- Host service start/stop, password changes, boot-start settings, Android permissions and SAF tree grants remain Android-host controls. The Remote management browser view exposes authenticated WebDAV, DLNA and transcoding controls, Cloudflare tunnel configuration/start/stop, MCP enablement/client revocation/pending-approval rejection, and bounded diagnostics viewing/clearing. New MCP pairing and sensitive approvals remain Host-local.
 - The browser Transfer Manager tracks uploads initiated in the current browser tab and host-side URL download jobs. It does not expose the Flutter app's separate local-device transfer history or downloads initiated outside this browser session.
 - Browser media favourites are stored in that browser's local storage, separately for the current host and media category. They do not synchronize with Flutter favourites or another browser/device.
 - Imported playlists are stored by the Flutter client as `PocketLink/Discover/Playlists/playlists.json`; the browser does not yet expose playlist management or imported playlist playback.
