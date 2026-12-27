@@ -24,6 +24,22 @@ class HostingRuntimeCatalogTest {
     }
 
     @Test
+    fun rejectsCreationRequestsForRuntimesThatAreNotExecutable() {
+        HostingRuntimeCatalog.requireAvailable(HostingRuntime.STATIC)
+
+        listOf(HostingRuntime.NODE, HostingRuntime.PYTHON, HostingRuntime.GO, HostingRuntime.PHP)
+            .forEach { runtime ->
+                val failure = runCatching {
+                    HostingRuntimeCatalog.requireAvailable(runtime)
+                }.exceptionOrNull()
+                assertTrue("$runtime should be rejected", failure is IllegalArgumentException)
+                assertTrue(
+                    failure?.message.orEmpty().contains("not implemented")
+                )
+            }
+    }
+
+    @Test
     fun catalogDoesNotTreatStagedRuntimePacksAsRunnable() {
         val dynamic = HostingRuntimeCatalog.all.filter { it.runtime != HostingRuntime.STATIC }
         assertEquals(4, dynamic.size)
