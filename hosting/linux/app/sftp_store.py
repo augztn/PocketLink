@@ -207,7 +207,10 @@ class SFTPStore:
 
     @staticmethod
     def _parse_public_key(value: str) -> tuple[str, str, str]:
-        if not isinstance(value, str) or not 80 <= len(value) <= 16384:
+        if not isinstance(value, str):
+            raise SFTPUserError("Provide a valid OpenSSH public key")
+        value = value.strip()
+        if not 80 <= len(value) <= 16384:
             raise SFTPUserError("SSH public key must contain 80–16384 characters")
         if any(ord(character) < 32 or ord(character) == 127 for character in value):
             raise SFTPUserError("SSH public key must not contain control characters")
