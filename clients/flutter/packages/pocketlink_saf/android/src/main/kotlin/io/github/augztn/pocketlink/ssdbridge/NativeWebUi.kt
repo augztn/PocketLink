@@ -1196,10 +1196,11 @@ function renderLinuxAgentManagement(root){
                       var releaseId=String(release.id||'');
                       var row=node('div','card host-panel');
                       row.appendChild(node('strong','',releaseId||'Unknown release'));
+                      var isActive=release.active===true||Number(release.active)===1;
                       row.appendChild(node('p','muted-copy',
                         'Created: '+String(release.created||'unknown')+' · '+String(release.runtime||app.runtime||'unknown')+
-                        (release.active===true?' · ACTIVE':' · inactive')));
-                      if(/^[a-f0-9]{32}$/.test(releaseId)&&release.active!==true){
+                        (isActive?' · ACTIVE':' · inactive')));
+                      if(/^[a-f0-9]{32}$/.test(releaseId)&&!isActive){
                         var restore=node('button','btn quiet','Restore this deployment');
                         restore.type='button';
                         restore.onclick=function(){
