@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/server_api.dart';
-import '../downloads/downloads_screen.dart';
 import '../files/file_manager_screen.dart';
 import '../files/documents_browser_screen.dart';
 import '../library/photo_gallery_screen.dart';
