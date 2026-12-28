@@ -84,8 +84,6 @@ class RemoteHostManagementScreen extends StatelessWidget {
               Icons.folder_rounded, () => _open(context, FileManagerScreen(api: api))),
           _entry(context, 'Search', 'Search content on the Host',
               Icons.search_rounded, () => _open(context, SearchScreen(api: api))),
-          _entry(context, 'Downloads', 'View Host-related downloads',
-              Icons.download_rounded, () => _open(context, DownloadsScreen(api: api))),
           _entry(context, 'Storage', 'Browse Host storage',
               Icons.storage_rounded, () => _open(context, StorageBrowserScreen(api: api))),
           _entry(context, 'WebDAV', 'Configure Host WebDAV sharing',
@@ -1127,7 +1125,7 @@ class _RemoteHostManagementScreenState
         leading: IconButton(
           tooltip: 'Back',
           icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: widget.onHome ?? () => Navigator.maybePop(context),
+          onPressed: () => Navigator.maybePop(context),
         ),
         title: Text(_sectionTitle(widget.section)),
         actions: [
