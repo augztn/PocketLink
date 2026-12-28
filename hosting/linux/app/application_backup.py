@@ -11,6 +11,29 @@ MAX_ARCHIVE_FILES=10000
 MAX_METADATA_BYTES=4*1024*1024
 TABLES=("apps","releases","app_secrets","workload_deployments","app_domains","app_webhooks","webhook_deliveries","build_runs","workload_resource_limits","workload_health_checks","workload_metric_samples","workload_metric_alerts","app_schedules","app_terminal_ssh_keys")
 CATEGORIES=("apps","sites","workloads","app-data")
+
+def _safe_directory(root:Path,name:str,create:bool=False)->Path:
+    base=Path(root).resolve()
+    path=base/name
+    if path.is_symlink(): raise BackupError("Application storage contains a symbolic-link directory.")
+    if create: path.mkdir(parents=True,exist_ok=True)
+    if path.exists():
+        resolved=path.resolve(strict=True)
+        if resolved.parent!=base or not resolved.is_dir():
+            raise BackupError("Application storage directory is outside the hosting data root.")
+        return resolved
+    return path
+
+def _safe_application_path(root:Path,category:str,aid:str,create_parent:bool=False)->Path:
+    parent=_safe_directory(root,category,create_parent)
+    target=parent/aid
+    if target.is_symlink(): raise BackupError("Application storage contains a symbolic link.")
+    if target.exists():
+        resolved=target.resolve(strict=True)
+        if resolved.parent!=parent or not resolved.is_dir():
+            raise BackupError("Application storage path is outside its category directory.")
+        return resolved
+    return target
 class BackupError(ValueError): pass
 
 def _key_fingerprint(key:str)->str:
@@ -64,7 +87,7 @@ def create_backup(root:Path,connection:sqlite3.Connection,aid:str,key:str)->Path
     fingerprint=_key_fingerprint(key); rows=_rows(connection,aid)
     _verify_secrets(rows["app_secrets"],key,"ciphertext")
     _verify_secrets(rows["app_webhooks"],key,"secret_ciphertext")
-    app=rows["apps"][0]; state=root/"state"; state.mkdir(parents=True,exist_ok=True)
+    app=rows["apps"][0]; state=_safe_directory(root,"state",True)
     fd,name=tempfile.mkstemp(prefix=f"pocketlink-{aid}-",suffix=".zip",dir=state); os.close(fd); output=Path(name)
     manifest={"format":"pocketlink-application-backup","format_version":FORMAT_VERSION,"application_id":aid,
               "created_at":int(time.time()),"secret_key_sha256":fingerprint,
@@ -79,7 +102,7 @@ def create_backup(root:Path,connection:sqlite3.Connection,aid:str,key:str)->Path
             archive.writestr("database.json",rows_data)
             count=size=0
             for category in CATEGORIES:
-                files,bytes_used=_write_tree(root/category/aid,archive,f"payload/{category}/{aid}")
+                files,bytes_used=_write_tree(_safe_application_path(root,category,aid),archive,f"payload/{category}/{aid}")
                 count+=files; size+=bytes_used
                 if count>MAX_ARCHIVE_FILES or size>MAX_EXPANDED_BYTES: raise BackupError("Application storage exceeds backup safety limits.")
         if output.stat().st_size>MAX_ARCHIVE_BYTES: raise BackupError("Backup exceeds the 1 GiB archive limit.")
@@ -137,7 +160,8 @@ def restore_backup(root:Path,connection:sqlite3.Connection,upload:BinaryIO,key:s
         if connection.execute("SELECT 1 FROM apps WHERE id=?",(aid,)).fetchone(): raise BackupError("An application with this ID already exists; restore never overwrites an existing app.")
         if connection.execute("SELECT 1 FROM apps WHERE slug=?",(app["slug"],)).fetchone(): raise BackupError("An application already uses this slug.")
         expected={f"payload/{category}/{aid}" for category in CATEGORIES}
-        stage=root/"state"/("restore-"+uuid.uuid4().hex); moved=[]
+        state=_safe_directory(root,"state",True)
+        stage=state/("restore-"+uuid.uuid4().hex); moved=[]
         try:
             stage.mkdir(parents=True,exist_ok=False); total=0
             for info in infos:
@@ -168,7 +192,7 @@ def restore_backup(root:Path,connection:sqlite3.Connection,upload:BinaryIO,key:s
                 os.chmod(target,file_mode or 0o644)
             for category in CATEGORIES:
                 staged=stage/"payload"/category/aid; staged.mkdir(parents=True,exist_ok=True)
-                target=root/category/aid; target.parent.mkdir(parents=True,exist_ok=True)
+                target=_safe_application_path(root,category,aid,create_parent=True)
                 if target.exists(): raise BackupError("Application storage already exists; restore will not overwrite files.")
                 os.replace(staged,target); moved.append(target)
             for schedule in rows["app_schedules"]:
