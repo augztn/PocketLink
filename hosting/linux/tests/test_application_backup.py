@@ -111,3 +111,24 @@ def test_restore_rejects_path_traversal(tmp_path):
         output.writestr("payload/apps/"+APP_ID+"/../../escape",b"bad")
     with pytest.raises(BackupError): restore_backup(tmp_path/"dst",_database(),io.BytesIO(archive.getvalue()),KEY)
     assert not (tmp_path/"escape").exists()
+
+def test_backup_rejects_symlinked_category_root(tmp_path):
+    root=tmp_path/"src"; root.mkdir()
+    outside=tmp_path/"outside"; outside.mkdir()
+    (root/"apps").symlink_to(outside,target_is_directory=True)
+    db=_database()
+    db.execute("INSERT INTO apps VALUES(?,?,?,?,?,?,?,?)",(APP_ID,"Demo","demo","website","static","draft",1,None))
+    with pytest.raises(BackupError,match="symbolic-link directory"):
+        create_backup(root,db,APP_ID,KEY)
+    assert list(outside.iterdir())==[]
+
+def test_restore_rejects_symlinked_category_root_without_writing_outside(tmp_path):
+    src=tmp_path/"src"; db=_database(); _seed(src,db); backup=create_backup(src,db,APP_ID,KEY)
+    dst=tmp_path/"dst"; dst.mkdir()
+    outside=tmp_path/"outside"; outside.mkdir()
+    (dst/"apps").symlink_to(outside,target_is_directory=True)
+    with backup.open("rb") as stream,pytest.raises(BackupError,match="symbolic-link directory"):
+        restore_backup(dst,_database(),stream,KEY)
+    assert list(outside.iterdir())==[]
+    assert not (dst/"state").glob("restore-*").__iter__().__next__() if list((dst/"state").glob("restore-*")) else True
+    backup.unlink()
