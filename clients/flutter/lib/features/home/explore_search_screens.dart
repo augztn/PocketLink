@@ -458,6 +458,136 @@ class _ExploreGridState extends State<_ExploreGrid>
             badge: 'HOST',
             onTap: () => onOpen(RemoteHostManagementScreen(api: api)),
           ),
+          card(
+            index: 10,
+            title: 'WebDAV Hosting',
+            subtitle: 'Shared folders and access permissions',
+            icon: Icons.folder_shared_rounded,
+            tint: const Color(0xFF4C9DCE),
+            badge: 'HOST',
+            onTap: () => _open(HostingFeatureInfoScreen(
+              title: 'WebDAV Hosting',
+              description: 'Expose selected PocketLink storage through WebDAV. The Android Host currently supports read access and optional write access for internal shared storage; multiple independently permissioned shares are not yet available.',
+              availability: 'Android Host · available capabilities',
+            )),
+          ),
+          card(
+            index: 11,
+            title: 'Application Deployment',
+            subtitle: 'Publish websites and applications',
+            icon: Icons.rocket_launch_rounded,
+            tint: const Color(0xFF7C83E8),
+            badge: 'HOST',
+            onTap: () => _open(HostingFeatureInfoScreen(
+              title: 'Application Deployment',
+              description: 'Deploy static websites on Android Host. The Linux Hosting Agent additionally supports dynamic application workloads and Git-based deployments.',
+              availability: 'Android: static sites · Linux: dynamic apps',
+            )),
+          ),
+          card(
+            index: 12,
+            title: 'Runtime Manager',
+            subtitle: 'Node.js, Python, Go, PHP, Bun and Deno',
+            icon: Icons.memory_rounded,
+            tint: const Color(0xFF4EAD91),
+            badge: 'LINUX',
+            onTap: () => _open(HostingFeatureInfoScreen(
+              title: 'Runtime Manager',
+              description: 'Manage supported application runtimes and their lifecycle. Dynamic runtimes are provided by the Linux Hosting Agent, not the Android Host.',
+              availability: 'Linux Hosting Agent required',
+            )),
+          ),
+          card(
+            index: 13,
+            title: 'Build Pipelines',
+            subtitle: 'Builds, dependencies, logs and history',
+            icon: Icons.account_tree_rounded,
+            tint: const Color(0xFFCB9653),
+            badge: 'LINUX',
+            onTap: () => _open(HostingFeatureInfoScreen(
+              title: 'Build Pipelines',
+              description: 'Run deployment builds, install dependencies, inspect build logs and review deployment history through the Linux Hosting Agent.',
+              availability: 'Linux Hosting Agent required',
+            )),
+          ),
+          card(
+            index: 14,
+            title: 'Domain & HTTPS',
+            subtitle: 'Custom domains and TLS certificates',
+            icon: Icons.language_rounded,
+            tint: const Color(0xFF5D9CD8),
+            badge: 'LINUX',
+            onTap: () => _open(HostingFeatureInfoScreen(
+              title: 'Domain & HTTPS Manager',
+              description: 'Configure custom domains, reverse proxy routing and TLS certificate lifecycle for hosted applications.',
+              availability: 'Linux Hosting Agent required',
+            )),
+          ),
+          card(
+            index: 15,
+            title: 'SSH / SFTP',
+            subtitle: 'Isolated access and file transfers',
+            icon: Icons.terminal_rounded,
+            tint: const Color(0xFF8C8FA5),
+            badge: 'LINUX',
+            onTap: () => _open(HostingFeatureInfoScreen(
+              title: 'SSH / SFTP Hosting',
+              description: 'Manage isolated application access, SSH keys and SFTP transfers. This does not grant unrestricted host shell access.',
+              availability: 'Linux Hosting Agent required',
+            )),
+          ),
+          card(
+            index: 16,
+            title: 'Database Manager',
+            subtitle: 'SQLite and application data',
+            icon: Icons.storage_rounded,
+            tint: const Color(0xFF4CA9A2),
+            badge: 'HOST',
+            onTap: () => _open(HostingFeatureInfoScreen(
+              title: 'Database Manager',
+              description: 'SQLite is available for local application data. Managed PostgreSQL and MySQL hosting are not currently provided.',
+              availability: 'SQLite · PostgreSQL/MySQL not yet available',
+            )),
+          ),
+          card(
+            index: 17,
+            title: 'Automation Manager',
+            subtitle: 'Scheduled jobs, webhooks and workers',
+            icon: Icons.schedule_rounded,
+            tint: const Color(0xFFB47BCB),
+            badge: 'LINUX',
+            onTap: () => _open(HostingFeatureInfoScreen(
+              title: 'Automation Manager',
+              description: 'Manage scheduled jobs, deployment webhooks and background automation for hosted applications.',
+              availability: 'Linux Hosting Agent required',
+            )),
+          ),
+          card(
+            index: 18,
+            title: 'Monitoring & Recovery',
+            subtitle: 'Health, limits, metrics and alerts',
+            icon: Icons.monitor_heart_rounded,
+            tint: const Color(0xFFCE7C75),
+            badge: 'LINUX',
+            onTap: () => _open(HostingFeatureInfoScreen(
+              title: 'Monitoring & Recovery',
+              description: 'Inspect workload health, resource limits, metrics and alerts, and recover failed application workloads.',
+              availability: 'Linux Hosting Agent required',
+            )),
+          ),
+          card(
+            index: 19,
+            title: 'Backup & Restore',
+            subtitle: 'Backups and deployment recovery',
+            icon: Icons.backup_rounded,
+            tint: const Color(0xFF6D9D79),
+            badge: 'HOST',
+            onTap: () => _open(HostingFeatureInfoScreen(
+              title: 'Backup & Restore',
+              description: 'Android Host supports backup and restore for deployed static sites. The Linux Hosting Agent provides application backup and restoration workflows.',
+              availability: 'Android: static-site backups · Linux: application backups',
+            )),
+          ),
           AnimatedBuilder(
             animation: DownloadManagerService.instance,
             builder: (context, _) {
@@ -481,6 +611,46 @@ class _ExploreGridState extends State<_ExploreGrid>
                 ),
               );
             },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+class HostingFeatureInfoScreen extends StatelessWidget {
+  const HostingFeatureInfoScreen({
+    required this.title,
+    required this.description,
+    required this.availability,
+    super.key,
+  });
+
+  final String title;
+  final String description;
+  final String availability;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Icon(Icons.cloud_rounded, size: 42, color: colors.primary),
+          const SizedBox(height: 18),
+          Text(title, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 10),
+          Text(description, style: Theme.of(context).textTheme.bodyLarge),
+          const SizedBox(height: 20),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.info_outline_rounded, color: colors.primary),
+              title: const Text('Availability'),
+              subtitle: Text(availability),
+            ),
           ),
         ],
       ),
