@@ -1304,6 +1304,8 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/start" && session.method == Method.POST -> """{"state":"starting"}"""
                     session.uri == "/api/apps" && session.method == Method.POST -> """{"app":{"id":"fedcba9876543210fedcba9876543210","name":"new-app","slug":"new-app","runtime":"static","kind":"website"}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/deploy/github" && session.method == Method.POST -> """{"deployment":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","active":true}}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/domain" && session.method == Method.POST -> """{"domain":"demo.example.com","https_url":"https://demo.example.com","tls":"automatic"}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/domain" && session.method == Method.DELETE -> """{"deleted":true}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/logs" -> """{"logs":"demo started"}"""
                     else -> return newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", """{"detail":"Not found"}""")
                 }
@@ -1372,6 +1374,22 @@ class NativeApiServerIntegrationTest {
             )
             assertEquals(200, start.first)
             assertTrue(start.second.contains("\"state\":\"starting\""))
+
+            val setDomain = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/domain",
+                authorization, method = "POST",
+                body = """{"domain":"demo.example.com"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, setDomain.first)
+            assertTrue(setDomain.second.contains("https://demo.example.com"))
+
+            val removeDomain = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/domain",
+                authorization, method = "DELETE"
+            )
+            assertEquals(200, removeDomain.first)
+            assertTrue(removeDomain.second.contains("\"deleted\":true"))
 
             val logs = request(
                 port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/logs", authorization
