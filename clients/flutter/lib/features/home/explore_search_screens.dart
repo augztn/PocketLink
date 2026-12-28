@@ -503,11 +503,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.language_rounded,
             tint: const Color(0xFF5D9CD8),
             badge: 'LINUX',
-            onTap: () => onOpen(HostingFeatureInfoScreen(
-              title: 'Domain & HTTPS Manager',
-              description: 'Configure custom domains, reverse proxy routing and TLS certificate lifecycle for hosted applications.',
-              availability: 'Linux Hosting Agent required',
-            )),
+            onTap: () => onOpen(const LinuxHostingAgentPanel()),
           ),
           card(
             index: 15,
@@ -516,11 +512,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.terminal_rounded,
             tint: const Color(0xFF8C8FA5),
             badge: 'LINUX',
-            onTap: () => onOpen(HostingFeatureInfoScreen(
-              title: 'SSH / SFTP Hosting',
-              description: 'Manage isolated application access, SSH keys and SFTP transfers. This does not grant unrestricted host shell access.',
-              availability: 'Linux Hosting Agent required',
-            )),
+            onTap: () => onOpen(const LinuxHostingAgentPanel()),
           ),
           card(
             index: 16,
@@ -542,11 +534,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.schedule_rounded,
             tint: const Color(0xFFB47BCB),
             badge: 'LINUX',
-            onTap: () => onOpen(HostingFeatureInfoScreen(
-              title: 'Automation Manager',
-              description: 'Manage scheduled jobs, deployment webhooks and background automation for hosted applications.',
-              availability: 'Linux Hosting Agent required',
-            )),
+            onTap: () => onOpen(const LinuxHostingAgentPanel()),
           ),
           card(
             index: 18,
@@ -555,11 +543,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.monitor_heart_rounded,
             tint: const Color(0xFFCE7C75),
             badge: 'LINUX',
-            onTap: () => onOpen(HostingFeatureInfoScreen(
-              title: 'Monitoring & Recovery',
-              description: 'Inspect workload health, resource limits, metrics and alerts, and recover failed application workloads.',
-              availability: 'Linux Hosting Agent required',
-            )),
+            onTap: () => onOpen(const LinuxHostingAgentPanel()),
           ),
           card(
             index: 19,
