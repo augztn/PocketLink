@@ -1286,7 +1286,7 @@ class NativeApiServerIntegrationTest {
     }
 
     @Test
-    fun linuxHostingAgentPairingAndReadOnlyProxyRequireHostAuthentication() {
+    fun linuxHostingAgentPairingAndAllowlistedProxyRequireHostAuthentication() {
         val appContext = ApplicationProvider.getApplicationContext<Context>()
         val context = object : ContextWrapper(appContext) {
             override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
@@ -1459,7 +1459,7 @@ class NativeApiServerIntegrationTest {
 
             val blockedMutation = request(
                 port, "/api/hosting-agent/proxy/apps", authorization,
-                method = "POST", body = "{}".toByteArray(), contentType = "application/json"
+                method = "PATCH", body = "{}".toByteArray(), contentType = "application/json"
             )
             assertEquals(405, blockedMutation.first)
 
