@@ -1454,6 +1454,11 @@ class NativeApiServerIntegrationTest {
             )
             assertEquals(200, removeAppSshKey.first)
             assertTrue(removeAppSshKey.second.contains("deleted"))
+            val invalidSshKeyId = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys/invalid",
+                authorization, method = "DELETE"
+            )
+            assertEquals(405, invalidSshKeyId.first)
             val sftpStatus = request(port, "/api/hosting-agent/proxy/sftp/status", authorization)
             assertEquals(200, sftpStatus.first)
             assertTrue(sftpStatus.second.contains("8022"))
