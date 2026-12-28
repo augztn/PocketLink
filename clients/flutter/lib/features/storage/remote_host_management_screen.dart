@@ -123,6 +123,16 @@ class _RemoteHostServicesScreen extends StatefulWidget {
 
 class _RemoteHostManagementScreenState
     extends State<_RemoteHostServicesScreen> {
+  String _sectionTitle(String section) => switch (section) {
+        'overview' => 'Host Overview',
+        'webdav' => 'WebDAV',
+        'media' => 'Media Server',
+        'cloudflare' => 'Remote Access',
+        'mcp' => 'MCP Integration',
+        'diagnostics' => 'Diagnostics',
+        'storage' => 'Host Storage',
+        _ => 'Host Services',
+      };
   HostSystemTelemetry? _telemetry;
   Map<String, dynamic>? _webDav;
   Map<String, dynamic>? _dlna;
