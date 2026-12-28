@@ -1184,8 +1184,40 @@ function renderLinuxAgentManagement(root){
                 inspect.disabled=true;
                 api('/api/hosting-agent/proxy/apps/'+appId+'/'+item[0]).then(function(r){return r.json()})
                   .then(function(data){
-                    var output=node('pre','code-block',JSON.stringify(data,null,2));
-                    card.appendChild(output);
+                    if(item[0]!=='deployments'){
+                      var output=node('pre','code-block',JSON.stringify(data,null,2));
+                      card.appendChild(output);
+                      return;
+                    }
+                    var releases=Array.isArray(data.items)?data.items:[];
+                    var history=node('div','ai-manager-actions');
+                    if(!releases.length)history.appendChild(node('p','muted-copy','No deployments are available to restore.'));
+                    releases.forEach(function(release){
+                      var releaseId=String(release.id||'');
+                      var row=node('div','card host-panel');
+                      row.appendChild(node('strong','',releaseId||'Unknown release'));
+                      row.appendChild(node('p','muted-copy',
+                        'Created: '+String(release.created||'unknown')+' · '+String(release.runtime||app.runtime||'unknown')+
+                        (release.active===true?' · ACTIVE':' · inactive')));
+                      if(/^[a-f0-9]{32}$/.test(releaseId)&&release.active!==true){
+                        var restore=node('button','btn quiet','Restore this deployment');
+                        restore.type='button';
+                        restore.onclick=function(){
+                          if(!confirm('Restore deployment '+releaseId+' for '+(app.name||app.slug)+'?'))return;
+                          restore.disabled=true;status.textContent='Restoring selected deployment…';
+                          api('/api/hosting-agent/proxy/apps/'+appId+'/rollback',{
+                            method:'POST',headers:{'Content-Type':'application/json'},
+                            body:JSON.stringify({release_id:releaseId})
+                          }).then(function(r){return r.json()})
+                            .then(function(){status.textContent='Deployment restored.';return load()})
+                            .catch(function(error){status.textContent=error.message||'Could not restore deployment'})
+                            .finally(function(){restore.disabled=false});
+                        };
+                        row.appendChild(restore);
+                      }
+                      history.appendChild(row);
+                    });
+                    card.appendChild(history);
                   })
                   .catch(function(error){status.textContent=error.message||('Could not load '+item[1].toLowerCase())})
                   .finally(function(){inspect.disabled=false});
