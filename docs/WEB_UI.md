@@ -21,10 +21,13 @@ The authenticated `.shell` uses CSS Grid, so it explicitly defines `.shell[hidde
 
 ## 2. Feature map
 
+The Explore → WebDAV Hosting view reads and updates the authenticated Host WebDAV settings endpoint. It can enable or disable the listener and independently configure read and write access. The Explore → Application Deployment view manages Android static-site applications, including ZIP uploads, public GitHub deployments, deployment history and application deletion. Dynamic runtimes and Linux-only workload management remain in the separate Linux Hosting Agent panel; the Android Web UI does not advertise those runtimes as executable.
+
+
 | Browser view | What it does | Native API used |
 | --- | --- | --- |
 | Overview | Shows device, internal-storage, battery, index and removable-volume summaries; links to common views | `GET /api/system/telemetry`, `GET /api/storage/volumes`, `GET /api/index/status` |
-| Explore | Responsive library/tool grid for Photos, Music, Discover, Videos, Documents, Files, Search, Local AI and Downloads; includes a hosting capability catalogue for WebDAV, application deployment, runtimes, builds, domains/HTTPS, SSH/SFTP, databases, automation, monitoring/recovery and backup/restore | Existing media, index, download, telemetry, AI and Discover APIs; hosting catalogue entries link to capability and platform-availability details |
+| Explore | Responsive library/tool grid for Photos, Music, Discover, Videos, Documents, Files, Search, Local AI and Downloads; includes hosting management for WebDAV and Android static-site deployment plus platform-aware capability entries for Linux-only services | Existing media, index, download, telemetry, AI, Discover, `/api/network-sharing/webdav` and `/api/hosting/*` APIs |
 | Web settings | Stores browser-local theme, Discover region, music volume, autoplay-next and default video speed preferences; clears browser-local media favourites | Browser `localStorage`; no Host configuration API |
 | Files | Lists internal and available SAF volumes; folder navigation, breadcrumbs, local folder filtering, sequential uploads with byte progress, download, preview, create folder, rename and delete | `/api/files/*`, `/api/storage/*`, `GET /api/storage/volumes` |
 | Photos | Browses indexed photo items in 40-item pages, supports browser-local favourites, and loads the first 12 supported image previews directly from the host | `GET /api/index/media?category=photo`, file stream routes |
