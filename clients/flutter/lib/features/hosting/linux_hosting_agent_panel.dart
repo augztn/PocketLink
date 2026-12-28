@@ -2560,14 +2560,14 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                               }
                             },
                             itemBuilder: (context) {
-                              final dynamic = app['runtime'] != 'static';
+                              final isDynamicRuntime = app['runtime'] != 'static';
                               return [
                                 if (app['kind'] != 'telegram_bot')
                                   const PopupMenuItem(value: 'domain', child: ListTile(leading: Icon(Icons.language_rounded), title: Text('Custom domain / HTTPS'))),
                                 const PopupMenuItem(value: 'history', child: ListTile(leading: Icon(Icons.history_rounded), title: Text('Deployment history / rollback'))),
                                 const PopupMenuItem(value: 'webhook', child: ListTile(leading: Icon(Icons.webhook_rounded), title: Text('GitHub push deployment'))),
                                 const PopupMenuItem(value: 'backup', child: ListTile(leading: Icon(Icons.archive_outlined), title: Text('Download backup'))),
-                                if (dynamic) ...[
+                                if (isDynamicRuntime) ...[
                                   const PopupMenuDivider(),
                                   const PopupMenuItem(value: 'start', child: ListTile(leading: Icon(Icons.play_arrow_rounded), title: Text('Start workload'))),
                                   const PopupMenuItem(value: 'stop', child: ListTile(leading: Icon(Icons.stop_rounded), title: Text('Stop workload'))),
