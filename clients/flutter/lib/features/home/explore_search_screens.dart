@@ -20,6 +20,7 @@ import '../downloads/download_manager_service.dart';
 import '../downloads/downloads_screen.dart';
 import '../storage/storage_browser_screen.dart';
 import '../storage/remote_host_management_screen.dart';
+import '../hosting/application_hosting_screen.dart';
 import '../transfers/transfer_manager_screen.dart';
 import '../settings/settings_screen.dart';
 
@@ -474,11 +475,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.rocket_launch_rounded,
             tint: const Color(0xFF7C83E8),
             badge: 'HOST',
-            onTap: () => onOpen(HostingFeatureInfoScreen(
-              title: 'Application Deployment',
-              description: 'Deploy static websites on Android Host. The Linux Hosting Agent additionally supports dynamic application workloads and Git-based deployments.',
-              availability: 'Android: static sites · Linux: dynamic apps',
-            )),
+            onTap: () => onOpen(ApplicationHostingScreen(api: api)),
           ),
           card(
             index: 12,
