@@ -19,6 +19,7 @@ import '../ai/local_ai_chat_screen.dart';
 import '../downloads/download_manager_service.dart';
 import '../downloads/downloads_screen.dart';
 import '../storage/storage_browser_screen.dart';
+import '../storage/remote_host_management_screen.dart';
 import '../transfers/transfer_manager_screen.dart';
 import '../settings/settings_screen.dart';
 
@@ -447,6 +448,15 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.auto_awesome_rounded, tint: const Color(0xFF9B8CFF),
             badge: 'LOCAL',
             onTap: () => onOpen(LocalAiChatScreen(hostApi: api)),
+          ),
+          card(
+            index: 9,
+            title: 'Remote Host',
+            subtitle: 'Manage your connected Host',
+            icon: Icons.devices_rounded,
+            tint: const Color(0xFF536DFE),
+            badge: 'HOST',
+            onTap: () => onOpen(RemoteHostManagementScreen(api: api)),
           ),
           AnimatedBuilder(
             animation: DownloadManagerService.instance,
