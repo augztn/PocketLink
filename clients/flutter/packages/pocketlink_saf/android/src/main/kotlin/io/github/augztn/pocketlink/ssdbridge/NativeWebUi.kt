@@ -1056,6 +1056,7 @@ function renderExplore(){
 }
 function renderHostingFeature(featureId){
   var root=$('dynamicView');
+  if(featureId==='webdav'){renderWebDavManagement(root);return}
   var catalog={
     webdav:{title:'WebDAV Hosting',description:'Expose PocketLink storage through WebDAV. Android Host supports read access and optional write access for internal shared storage. Multiple independently permissioned shares are not currently available.',availability:'Android Host · current WebDAV controls are in Host Modules'},
     deployment:{title:'Application Deployment',description:'Android Host supports static website deployment from ZIP and public Git sources. The Linux Hosting Agent additionally supports dynamic application workloads and Git-based deployments.',availability:'Android: static sites · Linux: dynamic apps'},
@@ -1082,6 +1083,51 @@ function renderHostingFeature(featureId){
   availability.style.marginTop='10px';
   panel.appendChild(availability);
   root.appendChild(panel);
+}
+function renderWebDavManagement(root){
+  root.textContent='';
+  var panel=node('section','card host-panel'),head=node('div','ai-manager-head');
+  var title=node('h2','','WebDAV service controls'),refresh=node('button','btn quiet','Refresh');
+  refresh.type='button';head.appendChild(title);head.appendChild(refresh);panel.appendChild(head);
+  var status=node('p','muted-copy','Loading WebDAV status…');
+  var endpoint=node('div','pill','Endpoint unavailable');
+  var enabled=node('input'),read=node('input'),write=node('input');
+  enabled.type='checkbox';read.type='checkbox';write.type='checkbox';
+  enabled.setAttribute('aria-label','Enable WebDAV server');
+  read.setAttribute('aria-label','Allow WebDAV read access');
+  write.setAttribute('aria-label','Allow WebDAV write access');
+  function setting(label,control,detail){
+    var row=node('label','hosting-setting-row'),copy=node('span','');
+    copy.appendChild(node('strong','',label));copy.appendChild(node('small','muted-copy',detail));
+    row.appendChild(copy);row.appendChild(control);return row;
+  }
+  panel.appendChild(setting('WebDAV server',enabled,'Start or stop the Host WebDAV listener.'));
+  panel.appendChild(setting('Read access',read,'Allow compatible clients to list and download files.'));
+  panel.appendChild(setting('Write access',write,'Allow uploads and supported mutations in internal shared storage.'));
+  panel.appendChild(endpoint);panel.appendChild(status);
+  panel.appendChild(node('p','muted-copy','Host credentials and the private-network peer policy protect this endpoint. Removable SAF volumes remain read-only. Multiple independently permissioned shares are not supported.'));
+  root.appendChild(panel);
+  var busy=false;
+  function apply(data){
+    enabled.checked=data.enabled===true;read.checked=data.read_enabled!==false;write.checked=data.write_enabled===true;
+    read.disabled=!enabled.checked;write.disabled=!enabled.checked;
+    endpoint.textContent='Port '+(data.port||8081)+' · '+(data.path||'/dav/')+' · '+(data.running?'Running':'Stopped');
+    status.textContent=data.running?'WebDAV is running.':'WebDAV is stopped.';
+  }
+  function load(){
+    refresh.disabled=true;
+    api('/api/network-sharing/webdav').then(apply).catch(function(error){status.textContent=error.message||'Could not load WebDAV settings.'}).finally(function(){refresh.disabled=false});
+  }
+  function save(){
+    if(busy)return;
+    busy=true;[enabled,read,write,refresh].forEach(function(control){control.disabled=true});
+    status.textContent='Saving WebDAV settings…';
+    api('/api/network-sharing/webdav',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:enabled.checked,read_enabled:read.checked,write_enabled:write.checked})})
+      .then(apply).catch(function(error){status.textContent=error.message||'Could not update WebDAV settings.';load()})
+      .finally(function(){busy=false;refresh.disabled=false;read.disabled=!enabled.checked;write.disabled=!enabled.checked;enabled.disabled=false});
+  }
+  enabled.onchange=save;read.onchange=save;write.onchange=save;refresh.onclick=load;
+  load();
 }
 function renderAiModelManager(root){
   var panel=node('section','card ai-manager'),head=node('div','ai-manager-head'),title=node('h2','','Host model management'),actions=node('div','ai-manager-actions'),refresh=node('button','btn quiet','Refresh');
