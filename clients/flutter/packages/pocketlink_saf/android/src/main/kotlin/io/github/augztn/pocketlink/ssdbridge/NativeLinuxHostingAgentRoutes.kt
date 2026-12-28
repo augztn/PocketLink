@@ -71,6 +71,8 @@ internal class NativeLinuxHostingAgentRoutes(
         val appId = app.groupValues[1]
         val action = app.groupValues[2]
         return when {
+            action.isEmpty() && session.method == NanoHTTPD.Method.DELETE ->
+                ProxyTarget("/api/apps/$appId", "DELETE")
             action == "deploy/github" && session.method == NanoHTTPD.Method.POST ->
                 ProxyTarget("/api/apps/$appId/deploy/github", "POST", requiresBody = true)
             action == "deploy/source/github" && session.method == NanoHTTPD.Method.POST ->
