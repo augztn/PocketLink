@@ -1058,7 +1058,7 @@ function renderHostingFeature(featureId){
   var root=$('dynamicView');
   if(featureId==='webdav'){renderWebDavManagement(root);return}
   if(featureId==='deployment'){renderApplicationDeployment(root);return}
-  if(['runtimes','builds','domains','ssh','automation','monitoring'].includes(featureId)){renderLinuxAgentManagement(root);return}
+  if(['runtimes','builds','domains','ssh','automation','monitoring'].includes(featureId)){renderLinuxAgentManagement(root,featureId);return}
   var catalog={
     webdav:{title:'WebDAV Hosting',description:'Expose PocketLink storage through WebDAV. Android Host supports read access and optional write access for internal shared storage. Multiple independently permissioned shares are not currently available.',availability:'Android Host · current WebDAV controls are in Host Modules'},
     deployment:{title:'Application Deployment',description:'Android Host supports static website deployment from ZIP and public Git sources. The Linux Hosting Agent additionally supports dynamic application workloads and Git-based deployments.',availability:'Android: static sites · Linux: dynamic apps'},
@@ -1086,7 +1086,83 @@ function renderHostingFeature(featureId){
   panel.appendChild(availability);
   root.appendChild(panel);
 }
-function renderLinuxAgentManagement(root){
+function renderLinuxSftpManagement(root){
+  root.textContent='';
+  var panel=node('section','card host-panel'),head=node('div','ai-manager-head');
+  head.appendChild(node('h2','','Linux SFTP hosting'));
+  var refresh=node('button','btn quiet','Refresh');refresh.type='button';head.appendChild(refresh);panel.appendChild(head);
+  var status=node('p','muted-copy','Loading SFTP service…'),connection=node('div','pill','Checking service');
+  panel.appendChild(status);panel.appendChild(connection);
+  var serviceAction=node('button','btn primary','Enable SFTP');serviceAction.type='button';serviceAction.disabled=true;
+  panel.appendChild(serviceAction);
+  panel.appendChild(node('p','muted-copy','SFTP accounts use isolated home directories. Read-only access is the default; writable access is granted per account. Passwords are shown only at creation and are not retrievable later.'));
+  panel.appendChild(sectionTitle('Create SFTP account'));
+  var form=node('form','web-settings-grid'),username=node('input'),password=node('input'),writableLabel=node('label','web-setting'),writable=node('input'),create=node('button','btn primary','Create account');
+  username.required=true;username.minLength=3;username.maxLength=32;username.pattern='[a-z][a-z0-9_-]{2,31}';username.placeholder='Username';username.setAttribute('aria-label','SFTP username');
+  password.type='password';password.required=true;password.minLength=16;password.maxLength=128;password.autocomplete='new-password';password.placeholder='Password (16–128 characters)';password.setAttribute('aria-label','SFTP password');
+  writable.type='checkbox';writableLabel.appendChild(writable);writableLabel.appendChild(document.createTextNode(' Allow uploads and writes'));
+  create.type='submit';form.appendChild(username);form.appendChild(password);form.appendChild(writableLabel);form.appendChild(create);panel.appendChild(form);
+  panel.appendChild(sectionTitle('SFTP accounts'));
+  var usersRoot=node('div','ai-model-list');panel.appendChild(usersRoot);root.appendChild(panel);
+  var busy=false,currentEnabled=false;
+  function load(){
+    refresh.disabled=true;status.textContent='Loading SFTP service and accounts…';
+    return Promise.all([
+      api('/api/hosting-agent/proxy/sftp/status').then(function(r){return r.json()}),
+      api('/api/hosting-agent/proxy/sftp/users').then(function(r){return r.json()})
+    ]).then(function(values){
+      var service=values[0]||{},users=values[1]&&values[1].items||[];
+      currentEnabled=service.enabled===true||Number(service.enabled)===1;
+      var listening=service.listening===true||Number(service.listening)===1;
+      connection.textContent=(currentEnabled?'Enabled':'Disabled')+' · '+(listening?'Listening':'Not listening')+' · '+String(service.host||'Agent host')+':'+String(service.port||8022);
+      serviceAction.textContent=currentEnabled?'Disable SFTP':'Enable SFTP';serviceAction.disabled=false;
+      status.textContent='SFTP service status refreshed.';
+      usersRoot.textContent='';
+      if(!users.length)usersRoot.appendChild(node('p','muted-copy','No SFTP accounts have been created.'));
+      users.forEach(function(user){
+        var name=String(user.username||'');
+        if(!/^[a-z][a-z0-9_-]{2,31}$/.test(name))return;
+        var card=node('article','card host-panel');
+        card.appendChild(node('strong','',name));
+        card.appendChild(node('p','muted-copy',
+          (user.enabled?'Enabled':'Disabled')+' · '+(user.writable?'Writable':'Read-only')+
+          (user.key_auth_required?' · SSH key required':' · Password authentication')));
+        var actions=node('div','ai-manager-actions');
+        var access=node('button','btn quiet',user.enabled?'Disable account':'Enable account');access.type='button';
+        access.onclick=function(){access.disabled=true;api('/api/hosting-agent/proxy/sftp/users/'+encodeURIComponent(name),{
+          method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!user.enabled})
+        }).then(function(){return load()}).catch(function(e){status.textContent=e.message||'Could not update account'}).finally(function(){access.disabled=false})};
+        var write=node('button','btn quiet',user.writable?'Make read-only':'Allow writes');write.type='button';
+        write.onclick=function(){write.disabled=true;api('/api/hosting-agent/proxy/sftp/users/'+encodeURIComponent(name),{
+          method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({writable:!user.writable})
+        }).then(function(){return load()}).catch(function(e){status.textContent=e.message||'Could not update write access'}).finally(function(){write.disabled=false})};
+        var remove=node('button','btn quiet','Delete');remove.type='button';
+        remove.onclick=function(){if(!confirm('Delete SFTP account '+name+' and permanently remove its home directory and files?'))return;
+          remove.disabled=true;api('/api/hosting-agent/proxy/sftp/users/'+encodeURIComponent(name),{method:'DELETE'})
+            .then(function(){return load()}).catch(function(e){status.textContent=e.message||'Could not delete account'}).finally(function(){remove.disabled=false})};
+        actions.appendChild(access);actions.appendChild(write);actions.appendChild(remove);card.appendChild(actions);usersRoot.appendChild(card);
+      });
+    }).catch(function(e){status.textContent=e.message||'Could not load SFTP service';connection.textContent='Agent unavailable'})
+      .finally(function(){refresh.disabled=false});
+  }
+  refresh.onclick=load;
+  serviceAction.onclick=function(){
+    serviceAction.disabled=true;
+    api('/api/hosting-agent/proxy/sftp/'+(currentEnabled?'disable':'enable'),{method:'POST'})
+      .then(function(){return load()}).catch(function(e){status.textContent=e.message||'Could not change SFTP service state'}).finally(function(){serviceAction.disabled=false});
+  };
+  form.onsubmit=function(event){
+    event.preventDefault();if(busy)return;busy=true;create.disabled=true;
+    api('/api/hosting-agent/proxy/sftp/users',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({username:username.value.trim(),password:password.value,writable:writable.checked})})
+      .then(function(){username.value='';password.value='';writable.checked=false;status.textContent='SFTP account created.';return load()})
+      .catch(function(e){status.textContent=e.message||'Could not create SFTP account'})
+      .finally(function(){busy=false;create.disabled=false});
+  };
+  load();
+}
+function renderLinuxAgentManagement(root,featureId){
+  if(featureId==='ssh'){renderLinuxSftpManagement(root);return}
   root.textContent='';
   var panel=node('section','card host-panel'),head=node('div','ai-manager-head');
   head.appendChild(node('h2','','Linux Hosting Agent connection'));
