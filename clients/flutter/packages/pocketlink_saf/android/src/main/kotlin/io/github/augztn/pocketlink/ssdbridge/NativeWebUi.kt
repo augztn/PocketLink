@@ -1057,6 +1057,7 @@ function renderExplore(){
 function renderHostingFeature(featureId){
   var root=$('dynamicView');
   if(featureId==='webdav'){renderWebDavManagement(root);return}
+  if(featureId==='deployment'){renderApplicationDeployment(root);return}
   var catalog={
     webdav:{title:'WebDAV Hosting',description:'Expose PocketLink storage through WebDAV. Android Host supports read access and optional write access for internal shared storage. Multiple independently permissioned shares are not currently available.',availability:'Android Host · current WebDAV controls are in Host Modules'},
     deployment:{title:'Application Deployment',description:'Android Host supports static website deployment from ZIP and public Git sources. The Linux Hosting Agent additionally supports dynamic application workloads and Git-based deployments.',availability:'Android: static sites · Linux: dynamic apps'},
@@ -1083,6 +1084,76 @@ function renderHostingFeature(featureId){
   availability.style.marginTop='10px';
   panel.appendChild(availability);
   root.appendChild(panel);
+}
+function renderApplicationDeployment(root){
+  root.textContent='';
+  var panel=node('section','card host-panel'),head=node('div','ai-manager-head');
+  head.appendChild(node('h2','','Static application deployments'));
+  var refresh=node('button','btn quiet','Refresh');refresh.type='button';head.appendChild(refresh);panel.appendChild(head);
+  var status=node('p','muted-copy','Loading hosted applications…');panel.appendChild(status);
+  var form=node('form','web-settings-grid'),name=node('input'),slug=node('input'),source=node('select'),label=node('input'),create=node('button','btn primary','Create application');
+  name.placeholder='Application name';name.required=true;name.maxLength=64;name.setAttribute('aria-label','Application name');
+  slug.placeholder='application-slug';slug.required=true;slug.maxLength=48;slug.pattern='[a-z0-9]+(?:-[a-z0-9]+)*';slug.setAttribute('aria-label','Application slug');
+  source.setAttribute('aria-label','Deployment source');
+  [['zip','ZIP upload'],['git','Public GitHub repository']].forEach(function(entry){var option=node('option','',entry[1]);option.value=entry[0];source.appendChild(option)});
+  label.placeholder='Optional source label';label.setAttribute('aria-label','Optional source label');
+  create.type='submit';form.appendChild(name);form.appendChild(slug);form.appendChild(source);form.appendChild(label);form.appendChild(create);panel.appendChild(form);
+  var list=node('div','');panel.appendChild(list);root.appendChild(panel);
+  name.oninput=function(){if(!slug.dataset.edited)slug.value=name.value.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48)};
+  slug.oninput=function(){slug.dataset.edited='1'};
+  function actionButton(text,handler){var button=node('button','small-btn',text);button.type='button';button.onclick=handler;return button}
+  function load(){
+    refresh.disabled=true;status.textContent='Loading hosted applications…';
+    api('/api/hosting/apps?limit=50').then(function(r){return r.json()}).then(function(data){
+      list.textContent='';var apps=data.items||[];
+      status.textContent=apps.length+' application(s) · Android Host supports static sites only.';
+      if(!apps.length){list.appendChild(node('p','muted-copy','No hosted applications yet. Create a static site above.'))}
+      apps.forEach(function(app){
+        var card=node('article','card host-panel'),title=node('h3','',app.name||app.slug),meta=node('p','muted-copy',(app.slug||'')+' · '+String(app.state||'unknown').toUpperCase()+' · '+String(app.source_type||'').toUpperCase());
+        card.appendChild(title);card.appendChild(meta);
+        var actions=node('div','ai-manager-actions');
+        if(app.source_type==='git'){
+          actions.appendChild(actionButton('Deploy GitHub',function(){
+            var repository=prompt('Public GitHub repository URL');if(!repository)return;
+            var branch=prompt('Branch or tag','main');if(!branch)return;
+            status.textContent='Deploying '+app.name+'…';
+            api('/api/hosting/apps/'+encodeURIComponent(app.id)+'/deployments/github',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({repository_url:repository.trim(),branch:branch.trim()})})
+              .then(function(r){return r.json()}).then(function(){status.textContent='GitHub deployment activated.';load()}).catch(function(error){status.textContent=error.message||'GitHub deployment failed.'});
+          }));
+        }else if(app.source_type==='zip'){
+          var file=node('input','');file.type='file';file.accept='.zip,application/zip';file.setAttribute('aria-label','Choose ZIP deployment archive');actions.appendChild(file);
+          actions.appendChild(actionButton('Upload ZIP',function(){
+            if(!file.files||!file.files[0]){status.textContent='Choose a ZIP archive first.';return}
+            var data=new FormData();data.append('file',file.files[0],file.files[0].name);
+            status.textContent='Uploading and deploying '+app.name+'…';
+            api('/api/hosting/apps/'+encodeURIComponent(app.id)+'/deployments',{method:'POST',body:data})
+              .then(function(r){return r.json()}).then(function(){status.textContent='Static site deployed and activated.';load()}).catch(function(error){status.textContent=error.message||'ZIP deployment failed.'});
+          }));
+        }
+        actions.appendChild(actionButton('History',function(){
+          api('/api/hosting/apps/'+encodeURIComponent(app.id)+'/deployments').then(function(r){return r.json()}).then(function(data){
+            var releases=data.items||[];
+            status.textContent=releases.length?releases.map(function(item){return (item.active?'ACTIVE · ':'')+item.id+' · '+item.file_count+' files'}).join(' | '):'No deployments recorded.';
+          }).catch(function(error){status.textContent=error.message||'Could not load deployment history.'});
+        }));
+        actions.appendChild(actionButton('Delete',function(){
+          if(!confirm('Delete application '+app.name+' and its deployment data?'))return;
+          api('/api/hosting/apps/'+encodeURIComponent(app.id),{method:'DELETE'}).then(function(){status.textContent='Application deleted.';load()}).catch(function(error){status.textContent=error.message||'Delete failed.'});
+        }));
+        card.appendChild(actions);list.appendChild(card);
+      });
+    }).catch(function(error){status.textContent=error.message||'Could not load hosted applications.'}).finally(function(){refresh.disabled=false});
+  }
+  form.onsubmit=function(event){
+    event.preventDefault();var appName=name.value.trim(),appSlug=slug.value.trim().toLowerCase();
+    if(!appName||!appSlug)return;
+    create.disabled=true;status.textContent='Creating application…';
+    api('/api/hosting/apps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:appName,slug:appSlug,runtime:'static',source_type:source.value,source_label:label.value.trim(),workload_type:'web'})})
+      .then(function(){name.value='';slug.value='';label.value='';delete slug.dataset.edited;status.textContent='Application created.';load()})
+      .catch(function(error){status.textContent=error.message||'Could not create application.'})
+      .finally(function(){create.disabled=false});
+  };
+  refresh.onclick=load;load();
 }
 function renderWebDavManagement(root){
   root.textContent='';
