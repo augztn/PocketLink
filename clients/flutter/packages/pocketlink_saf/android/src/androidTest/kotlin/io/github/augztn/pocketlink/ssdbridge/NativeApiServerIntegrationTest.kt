@@ -1306,6 +1306,7 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/deploy/github" && session.method == Method.POST -> """{"deployment":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","active":true}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/domain" && session.method == Method.POST -> """{"domain":"demo.example.com","https_url":"https://demo.example.com","tls":"automatic"}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/domain" && session.method == Method.DELETE -> """{"deleted":true}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef" && session.method == Method.DELETE -> """{"deleted":true,"app_id":"0123456789abcdef0123456789abcdef"}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/logs" -> """{"logs":"demo started"}"""
                     else -> return newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", """{"detail":"Not found"}""")
                 }
@@ -1390,6 +1391,13 @@ class NativeApiServerIntegrationTest {
             )
             assertEquals(200, removeDomain.first)
             assertTrue(removeDomain.second.contains("\"deleted\":true"))
+
+            val deleteApp = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef",
+                authorization, method = "DELETE"
+            )
+            assertEquals(200, deleteApp.first)
+            assertTrue(deleteApp.second.contains("\"deleted\":true"))
 
             val logs = request(
                 port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/logs", authorization
