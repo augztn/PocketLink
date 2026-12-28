@@ -1304,6 +1304,8 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/start" && session.method == Method.POST -> """{"state":"starting"}"""
                     session.uri == "/api/apps" && session.method == Method.POST -> """{"app":{"id":"fedcba9876543210fedcba9876543210","name":"new-app","slug":"new-app","runtime":"static","kind":"website"}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/deploy/github" && session.method == Method.POST -> """{"deployment":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","active":true}}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/deployments" -> """{"items":[{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","active":true},{"id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","active":false}]}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/rollback" && session.method == Method.POST -> """{"deployment":{"id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","active":true}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/domain" && session.method == Method.POST -> """{"domain":"demo.example.com","https_url":"https://demo.example.com","tls":"automatic"}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/domain" && session.method == Method.DELETE -> """{"deleted":true}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef" && session.method == Method.DELETE -> """{"deleted":true,"app_id":"0123456789abcdef0123456789abcdef"}"""
@@ -1368,6 +1370,22 @@ class NativeApiServerIntegrationTest {
             )
             assertEquals(200, githubDeploy.first)
             assertTrue(githubDeploy.second.contains("\"active\":true"))
+
+            val deploymentHistory = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/deployments",
+                authorization
+            )
+            assertEquals(200, deploymentHistory.first)
+            assertTrue(deploymentHistory.second.contains("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"))
+
+            val rollback = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/rollback",
+                authorization, method = "POST",
+                body = """{"release_id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, rollback.first)
+            assertTrue(rollback.second.contains("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"))
 
             val start = request(
                 port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/start",
