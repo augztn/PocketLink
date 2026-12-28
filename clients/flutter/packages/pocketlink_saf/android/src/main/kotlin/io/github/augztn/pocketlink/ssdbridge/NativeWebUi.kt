@@ -1168,7 +1168,7 @@ function renderWebDavManagement(root){
   read.setAttribute('aria-label','Allow WebDAV read access');
   write.setAttribute('aria-label','Allow WebDAV write access');
   function setting(label,control,detail){
-    var row=node('label','hosting-setting-row'),copy=node('span','');
+    var row=node('label','web-setting'),copy=node('span','');
     copy.appendChild(node('strong','',label));copy.appendChild(node('small','muted-copy',detail));
     row.appendChild(copy);row.appendChild(control);return row;
   }
