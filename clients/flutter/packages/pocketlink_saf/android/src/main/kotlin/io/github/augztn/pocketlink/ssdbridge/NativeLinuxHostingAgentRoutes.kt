@@ -97,6 +97,8 @@ internal class NativeLinuxHostingAgentRoutes(
                 ProxyTarget("/api/apps/$appId/domain", "POST", requiresBody = true)
             action == "domain" && session.method == NanoHTTPD.Method.DELETE ->
                 ProxyTarget("/api/apps/$appId/domain", "DELETE")
+            action == "rollback" && session.method == NanoHTTPD.Method.POST ->
+                ProxyTarget("/api/apps/$appId/rollback", "POST", requiresBody = true)
             else -> null
         }
     }
