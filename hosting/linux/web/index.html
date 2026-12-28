@@ -70,7 +70,7 @@ function selectField(labelText,values,selected){
  select.value=selected||values[0];label.append(select);return {label:label,input:select};
 }
 function formGrid(){var node=document.createElement('div');node.className='grid2';return node;}
-function button(label,handler,kind){var b=document.createElement('button');b.textContent=label;if(kind)b.classList.add(kind);b.onclick=handler;return b;}
+function button(label,handler,kind,disabled){var b=document.createElement('button');b.textContent=label;if(kind)b.classList.add(kind);if(disabled){b.disabled=true;b.title='Available for dynamic workloads only';}b.onclick=handler;return b;}
 function connect(url,key){
  endpoint=url.replace(/\/+$/,'');token=key;
  return api('/api/capabilities').then(function(data){capabilities=data;return api('/api/apps');}).then(function(data){
@@ -101,20 +101,20 @@ function render(){
   var actions=document.createElement('div');actions.className='actions';
   actions.append(button('Deploy ZIP',function(){deploy(app);}));
   actions.append(button('Deploy GitHub',function(){deployGithub(app);}));
-  if(app.runtime!=='static'){
-   actions.append(button('Start',function(){lifecycle(app,'start');}));
-   actions.append(button('Stop',function(){lifecycle(app,'stop');}));
-   actions.append(button('Restart',function(){lifecycle(app,'restart');}));
-   actions.append(button('Logs',function(){logs(app);}));
-   actions.append(button('Builds',function(){builds(app);}));
-   actions.append(button('Metrics',function(){metrics(app);}));
-   actions.append(button('Health check',function(){healthCheck(app);}));
-   actions.append(button('Resource limits',function(){resourceLimits(app);}));
-   actions.append(button('Schedules',function(){schedules(app);}));
-   actions.append(button('Alerts',function(){alerts(app);}));
-   actions.append(button('Metrics history',function(){metricsHistory(app);}));
-   actions.append(button('SSH keys',function(){sshKeys(app);}));
-  }
+  var dynamicRuntime=app.runtime!=='static';
+  actions.append(button('Start',function(){lifecycle(app,'start');},null,!dynamicRuntime));
+  actions.append(button('Stop',function(){lifecycle(app,'stop');},null,!dynamicRuntime));
+  actions.append(button('Restart',function(){lifecycle(app,'restart');},null,!dynamicRuntime));
+  actions.append(button('Logs',function(){logs(app);},null,!dynamicRuntime));
+  actions.append(button('Builds',function(){builds(app);},null,!dynamicRuntime));
+  actions.append(button('Metrics',function(){metrics(app);},null,!dynamicRuntime));
+  actions.append(button('Health check',function(){healthCheck(app);},null,!dynamicRuntime));
+  actions.append(button('Resource limits',function(){resourceLimits(app);},null,!dynamicRuntime));
+  actions.append(button('Schedules',function(){schedules(app);},null,!dynamicRuntime));
+  actions.append(button('Alerts',function(){alerts(app);},null,!dynamicRuntime));
+  actions.append(button('Metrics history',function(){metricsHistory(app);},null,!dynamicRuntime));
+  actions.append(button('SSH keys',function(){sshKeys(app);},null,!dynamicRuntime));
+  if(!dynamicRuntime){var availability=document.createElement('p');availability.className='muted small';availability.textContent='Runtime controls are shown but disabled for static websites. Select a supported dynamic runtime to enable workload operations.';card.append(availability);}
   actions.append(button('Domain',function(){domain(app);}));
   actions.append(button('Secrets',function(){secrets(app);}));
   actions.append(button('Webhook',function(){webhook(app);}));
