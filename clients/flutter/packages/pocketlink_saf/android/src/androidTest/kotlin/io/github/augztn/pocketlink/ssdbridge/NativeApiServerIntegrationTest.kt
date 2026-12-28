@@ -1310,6 +1310,13 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/domain" && session.method == Method.DELETE -> """{"deleted":true}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef" && session.method == Method.DELETE -> """{"deleted":true,"app_id":"0123456789abcdef0123456789abcdef"}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/logs" -> """{"logs":"demo started"}"""
+                    session.uri == "/api/sftp/status" -> """{"enabled":true,"listening":true,"port":8022,"host":"agent.example.ts.net"}"""
+                    session.uri == "/api/sftp/users" && session.method == Method.GET -> """{"items":[{"username":"demo","writable":false,"enabled":true,"key_auth_required":false}]}"""
+                    session.uri == "/api/sftp/users" && session.method == Method.POST -> """{"username":"newuser","writable":false,"enabled":true}"""
+                    session.uri == "/api/sftp/users/newuser" && session.method == Method.PATCH -> """{"username":"newuser","writable":true,"enabled":true}"""
+                    session.uri == "/api/sftp/users/newuser" && session.method == Method.DELETE -> """{"deleted":true}"""
+                    session.uri == "/api/sftp/enable" && session.method == Method.POST -> """{"enabled":true}"""
+                    session.uri == "/api/sftp/disable" && session.method == Method.POST -> """{"enabled":false}"""
                     else -> return newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", """{"detail":"Not found"}""")
                 }
                 return newFixedLengthResponse(Response.Status.OK, "application/json", payload)
@@ -1422,6 +1429,33 @@ class NativeApiServerIntegrationTest {
             )
             assertEquals(200, logs.first)
             assertTrue(logs.second.contains("demo started"))
+
+            val sftpStatus = request(port, "/api/hosting-agent/proxy/sftp/status", authorization)
+            assertEquals(200, sftpStatus.first)
+            assertTrue(sftpStatus.second.contains("8022"))
+            val sftpUsers = request(port, "/api/hosting-agent/proxy/sftp/users", authorization)
+            assertEquals(200, sftpUsers.first)
+            assertTrue(sftpUsers.second.contains("demo"))
+            val createSftpUser = request(
+                port, "/api/hosting-agent/proxy/sftp/users", authorization, method = "POST",
+                body = """{"username":"newuser","password":"sixteen-character-pass","writable":false}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, createSftpUser.first)
+            val updateSftpUser = request(
+                port, "/api/hosting-agent/proxy/sftp/users/newuser", authorization, method = "PATCH",
+                body = """{"writable":true}""".toByteArray(), contentType = "application/json"
+            )
+            assertEquals(200, updateSftpUser.first)
+            assertTrue(updateSftpUser.second.contains("\"writable\":true"))
+            val deleteSftpUser = request(
+                port, "/api/hosting-agent/proxy/sftp/users/newuser", authorization, method = "DELETE"
+            )
+            assertEquals(200, deleteSftpUser.first)
+            val enableSftp = request(port, "/api/hosting-agent/proxy/sftp/enable", authorization, method = "POST")
+            assertEquals(200, enableSftp.first)
+            val disableSftp = request(port, "/api/hosting-agent/proxy/sftp/disable", authorization, method = "POST")
+            assertEquals(200, disableSftp.first)
 
             val blockedMutation = request(
                 port, "/api/hosting-agent/proxy/apps", authorization,
