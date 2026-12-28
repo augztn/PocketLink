@@ -37,8 +37,8 @@ internal class NativeLinuxHostingAgentRoutes(
                 NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED,
                 "This Agent route or HTTP method is not available through the Host proxy."
             )
-            val body = if (target.method == "POST") {
-                val parsed = if (session.method == NanoHTTPD.Method.POST) parseJsonBody(session) else null
+            val body = if (target.method == "POST" || target.method == "PATCH") {
+                val parsed = parseJsonBody(session)
                 if (target.requiresBody && parsed == null) return bad("A JSON request body is required.")
                 parsed
             } else null
@@ -66,6 +66,27 @@ internal class NativeLinuxHostingAgentRoutes(
         }
         if (path == "/apps" && session.method == NanoHTTPD.Method.POST) {
             return ProxyTarget("/api/apps", "POST", requiresBody = true)
+        }
+        when {
+            path == "/sftp/status" && session.method == NanoHTTPD.Method.GET ->
+                return ProxyTarget("/api/sftp/status", "GET")
+            path == "/sftp/users" && session.method == NanoHTTPD.Method.GET ->
+                return ProxyTarget("/api/sftp/users", "GET")
+            path == "/sftp/users" && session.method == NanoHTTPD.Method.POST ->
+                return ProxyTarget("/api/sftp/users", "POST", requiresBody = true)
+            path == "/sftp/enable" && session.method == NanoHTTPD.Method.POST ->
+                return ProxyTarget("/api/sftp/enable", "POST")
+            path == "/sftp/disable" && session.method == NanoHTTPD.Method.POST ->
+                return ProxyTarget("/api/sftp/disable", "POST")
+        }
+        val sftpUser = Regex("^/sftp/users/([a-z][a-z0-9_-]{2,31})$").matchEntire(path)
+        if (sftpUser != null) {
+            val username = sftpUser.groupValues[1]
+            return when (session.method) {
+                NanoHTTPD.Method.PATCH -> ProxyTarget("/api/sftp/users/$username", "PATCH", requiresBody = true)
+                NanoHTTPD.Method.DELETE -> ProxyTarget("/api/sftp/users/$username", "DELETE")
+                else -> null
+            }
         }
         val app = Regex("^/apps/([a-f0-9]{32})(?:/(.*))?$").matchEntire(path) ?: return null
         val appId = app.groupValues[1]
@@ -187,6 +208,10 @@ internal class NativeLinuxHostingAgentRoutes(
             "POST" -> {
                 val bytes = body?.toString()?.toByteArray(StandardCharsets.UTF_8) ?: ByteArray(0)
                 builder.post(bytes.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+            }
+            "PATCH" -> {
+                val bytes = body?.toString()?.toByteArray(StandardCharsets.UTF_8) ?: ByteArray(0)
+                builder.patch(bytes.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
             }
             else -> null
         }
