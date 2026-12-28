@@ -1128,8 +1128,41 @@ function renderLinuxAgentManagement(root){
         if(!items.length)apps.appendChild(node('p','muted-copy','No Linux-hosted applications are registered.'));
         items.forEach(function(app){
           var card=node('article','card host-panel');
+          var appId=String(app.id||'');
           card.appendChild(node('strong','',app.name||app.slug||'Unnamed application'));
-          card.appendChild(node('p','muted-copy',(app.slug||'')+' · '+String(app.runtime||'unknown')+' · '+String(app.state||'unknown').toUpperCase()));
+          var state=node('p','muted-copy',(app.slug||'')+' · '+String(app.runtime||'unknown')+' · '+String(app.state||'unknown').toUpperCase());
+          card.appendChild(state);
+          if(/^[a-f0-9]{32}$/.test(appId)){
+            var controls=node('div','ai-manager-actions');
+            ['start','stop','restart'].forEach(function(action){
+              var control=node('button','btn quiet',action.charAt(0).toUpperCase()+action.slice(1));
+              control.type='button';
+              control.onclick=function(){
+                control.disabled=true;
+                api('/api/hosting-agent/proxy/apps/'+appId+'/'+action,{method:'POST'})
+                  .then(function(r){return r.json()})
+                  .then(function(){status.textContent='Application '+action+' request accepted: '+(app.name||app.slug);return load()})
+                  .catch(function(error){status.textContent=error.message||('Could not '+action+' application')})
+                  .finally(function(){control.disabled=false});
+              };
+              controls.appendChild(control);
+            });
+            var logsButton=node('button','btn quiet','View logs');
+            logsButton.type='button';
+            logsButton.onclick=function(){
+              logsButton.disabled=true;
+              api('/api/hosting-agent/proxy/apps/'+appId+'/logs').then(function(r){return r.json()})
+                .then(function(data){
+                  var output=node('pre','code-block',String(data.logs||'No logs returned.'));
+                  card.appendChild(output);
+                })
+                .catch(function(error){status.textContent=error.message||'Could not load application logs'})
+                .finally(function(){logsButton.disabled=false});
+            };
+            controls.appendChild(logsButton);card.appendChild(controls);
+          } else {
+            card.appendChild(node('p','muted-copy','Lifecycle controls unavailable: Agent returned no valid application identifier.'));
+          }
           apps.appendChild(card);
         });
         status.textContent='Agent connected. Inventory is read-only in Web UI Explore.';
