@@ -2536,37 +2536,58 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                         spacing: 0,
                         children: [
                           PopupMenuButton<String>(
-                            tooltip: 'More remote management',
+                            tooltip: 'All application operations',
                             enabled: !_busy && _busyApp != app['id'],
                             onSelected: (action) {
                               switch (action) {
-                                case 'domain':
-                                  _manageDomain(app);
-                                  break;
-                                case 'history':
-                                  _deploymentHistory(app);
-                                  break;
-                                case 'alerts':
-                                  _showAlerts(app);
-                                  break;
-                                case 'backup':
-                                  _downloadAppBackup(app);
-                                  break;
-                                case 'delete':
-                                  _deleteHostedApp(app);
-                                  break;
+                                case 'domain': _manageDomain(app); break;
+                                case 'history': _deploymentHistory(app); break;
+                                case 'alerts': _showAlerts(app); break;
+                                case 'backup': _downloadAppBackup(app); break;
+                                case 'delete': _deleteHostedApp(app); break;
+                                case 'schedules': _manageSchedules(app); break;
+                                case 'metrics_history': _metricsHistory(app); break;
+                                case 'health': _manageHealthCheck(app); break;
+                                case 'limits': _manageResourceLimits(app); break;
+                                case 'webhook': _configureWebhook(app); break;
+                                case 'terminal': _terminal(app); break;
+                                case 'ssh_keys': _manageSshTerminalKeys(app); break;
+                                case 'start': _action(app, 'start'); break;
+                                case 'stop': _action(app, 'stop'); break;
+                                case 'restart': _action(app, 'restart'); break;
+                                case 'builds': _buildLogs(app); break;
+                                case 'logs': _logs(app); break;
                               }
                             },
-                            itemBuilder: (context) => [
-                              if (app['kind'] != 'telegram_bot')
-                                const PopupMenuItem(value: 'domain', child: ListTile(leading: Icon(Icons.language_rounded), title: Text('Custom domain / HTTPS'))),
-                              const PopupMenuItem(value: 'history', child: ListTile(leading: Icon(Icons.history_rounded), title: Text('Deployment history / rollback'))),
-                              if (app['runtime'] != 'static')
-                                const PopupMenuItem(value: 'alerts', child: ListTile(leading: Icon(Icons.notifications_active_outlined), title: Text('Workload alerts'))),
-                              const PopupMenuItem(value: 'backup', child: ListTile(leading: Icon(Icons.archive_outlined), title: Text('Download backup'))),
-                              const PopupMenuDivider(),
-                              const PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.delete_forever_outlined), title: Text('Delete application'))),
-                            ],
+                            itemBuilder: (context) {
+                              final dynamic = app['runtime'] != 'static';
+                              return [
+                                if (app['kind'] != 'telegram_bot')
+                                  const PopupMenuItem(value: 'domain', child: ListTile(leading: Icon(Icons.language_rounded), title: Text('Custom domain / HTTPS'))),
+                                const PopupMenuItem(value: 'history', child: ListTile(leading: Icon(Icons.history_rounded), title: Text('Deployment history / rollback'))),
+                                const PopupMenuItem(value: 'webhook', child: ListTile(leading: Icon(Icons.webhook_rounded), title: Text('GitHub push deployment'))),
+                                const PopupMenuItem(value: 'backup', child: ListTile(leading: Icon(Icons.archive_outlined), title: Text('Download backup'))),
+                                if (dynamic) ...[
+                                  const PopupMenuDivider(),
+                                  const PopupMenuItem(value: 'start', child: ListTile(leading: Icon(Icons.play_arrow_rounded), title: Text('Start workload'))),
+                                  const PopupMenuItem(value: 'stop', child: ListTile(leading: Icon(Icons.stop_rounded), title: Text('Stop workload'))),
+                                  const PopupMenuItem(value: 'restart', child: ListTile(leading: Icon(Icons.restart_alt_rounded), title: Text('Restart workload'))),
+                                  const PopupMenuItem(value: 'logs', child: ListTile(leading: Icon(Icons.article_outlined), title: Text('Runtime logs'))),
+                                  const PopupMenuItem(value: 'builds', child: ListTile(leading: Icon(Icons.build_circle_outlined), title: Text('Build history'))),
+                                  const PopupMenuItem(value: 'health', child: ListTile(leading: Icon(Icons.health_and_safety_outlined), title: Text('HTTP health check'))),
+                                  const PopupMenuItem(value: 'limits', child: ListTile(leading: Icon(Icons.tune_rounded), title: Text('Resource limits'))),
+                                  const PopupMenuItem(value: 'schedules', child: ListTile(leading: Icon(Icons.schedule_rounded), title: Text('Automation schedules'))),
+                                  const PopupMenuItem(value: 'alerts', child: ListTile(leading: Icon(Icons.notifications_active_outlined), title: Text('Workload alerts'))),
+                                  const PopupMenuItem(value: 'metrics_history', child: ListTile(leading: Icon(Icons.monitor_heart_outlined), title: Text('Metrics history'))),
+                                  if (_capabilities['workload_terminal'] == true)
+                                    const PopupMenuItem(value: 'terminal', child: ListTile(leading: Icon(Icons.terminal_rounded), title: Text('Restricted terminal'))),
+                                  if (_capabilities['ssh_terminal'] == true)
+                                    const PopupMenuItem(value: 'ssh_keys', child: ListTile(leading: Icon(Icons.key_outlined), title: Text('Terminal SSH keys'))),
+                                ],
+                                const PopupMenuDivider(),
+                                const PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.delete_forever_outlined), title: Text('Delete application'))),
+                              ];
+                            },
                           ),
                           IconButton(
                             tooltip: 'Deploy ZIP',
@@ -2593,76 +2614,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                             onPressed: _busy ? null : () => _manageSecrets(app),
                             icon: const Icon(Icons.key_rounded),
                           ),
-                          if (app['runtime'] != 'static')
-                            IconButton(
-                              tooltip: 'Manage automation schedules',
-                              onPressed: _busy ? null : () => _manageSchedules(app),
-                              icon: const Icon(Icons.schedule_rounded),
-                            ),
-                          if (app['runtime'] != 'static')
-                            IconButton(
-                              tooltip: 'Metrics history',
-                              onPressed: _busy ? null : () => _metricsHistory(app),
-                              icon: const Icon(Icons.monitor_heart_outlined),
-                            ),
-                          if (app['runtime'] != 'static')
-                            IconButton(
-                              tooltip: 'Configure HTTP health check',
-                              onPressed: _busy ? null : () => _manageHealthCheck(app),
-                              icon: const Icon(Icons.monitor_heart_outlined),
-                            ),
-                          if (app['runtime'] != 'static')
-                            IconButton(
-                              tooltip: 'Configure resource limits',
-                              onPressed: _busy ? null : () => _manageResourceLimits(app),
-                              icon: const Icon(Icons.tune_rounded),
-                            ),
-                          IconButton(
-                            tooltip: 'Configure GitHub push deployment',
-                            onPressed: _busy ? null : () => _configureWebhook(app),
-                            icon: const Icon(Icons.webhook_rounded),
-                          ),
-                          if (_capabilities['workload_terminal'] == true &&
-                              app['runtime'] != 'static')
-                            IconButton(
-                              tooltip: 'Workload terminal',
-                              onPressed: _busy ? null : () => _terminal(app),
-                              icon: const Icon(Icons.terminal_rounded),
-                            ),
-                          if (_capabilities['ssh_terminal'] == true &&
-                              app['runtime'] != 'static')
-                            IconButton(
-                              tooltip: 'Manage SSH terminal keys',
-                              onPressed: _busy ? null : () => _manageSshTerminalKeys(app),
-                              icon: const Icon(Icons.key_outlined),
-                            ),
-                          if (app['runtime'] != 'static') ...[
-                            IconButton(
-                              tooltip: 'Start',
-                              onPressed: _busy ? null : () => _action(app, 'start'),
-                              icon: const Icon(Icons.play_arrow_rounded),
-                            ),
-                            IconButton(
-                              tooltip: 'Stop',
-                              onPressed: _busy ? null : () => _action(app, 'stop'),
-                              icon: const Icon(Icons.stop_rounded),
-                            ),
-                            IconButton(
-                              tooltip: 'Restart',
-                              onPressed: _busy ? null : () => _action(app, 'restart'),
-                              icon: const Icon(Icons.restart_alt_rounded),
-                            ),
-                            IconButton(
-                            tooltip: 'Build history',
-                            onPressed: _busy ? null : () => _buildLogs(app),
-                            icon: const Icon(Icons.build_circle_outlined),
-                          ),
-                          IconButton(
-                              tooltip: 'Logs',
-                              onPressed: _busy ? null : () => _logs(app),
-                              icon: const Icon(Icons.article_outlined),
-                            ),
-                          ],
+
                         ],
                       ),
                     ),
