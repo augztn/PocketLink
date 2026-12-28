@@ -1298,9 +1298,11 @@ class NativeApiServerIntegrationTest {
                 if (session.headers["authorization"] != "Bearer $agentToken") {
                     return newFixedLengthResponse(Response.Status.UNAUTHORIZED, "application/json", """{"detail":"Unauthorized"}""")
                 }
-                val payload = when (session.uri) {
-                    "/api/capabilities" -> """{"schema_version":"1","capabilities":[{"name":"apps"}]}"""
-                    "/api/apps" -> """{"items":[{"name":"demo","runtime":"python","state":"running"}]}"""
+                val payload = when {
+                    session.uri == "/api/capabilities" -> """{"schema_version":"1","capabilities":[{"name":"apps"}]}"""
+                    session.uri == "/api/apps" -> """{"items":[{"id":"0123456789abcdef0123456789abcdef","name":"demo","runtime":"python","state":"running"}]}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/start" && session.method == Method.POST -> """{"state":"starting"}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/logs" -> """{"logs":"demo started"}"""
                     else -> return newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", """{"detail":"Not found"}""")
                 }
                 return newFixedLengthResponse(Response.Status.OK, "application/json", payload)
@@ -1343,6 +1345,19 @@ class NativeApiServerIntegrationTest {
             val apps = request(port, "/api/hosting-agent/proxy/apps", authorization)
             assertEquals(200, apps.first)
             assertTrue(apps.second.contains("\"name\":\"demo\""))
+
+            val start = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/start",
+                authorization, method = "POST", body = "{}".toByteArray(), contentType = "application/json"
+            )
+            assertEquals(200, start.first)
+            assertTrue(start.second.contains("\"state\":\"starting\""))
+
+            val logs = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/logs", authorization
+            )
+            assertEquals(200, logs.first)
+            assertTrue(logs.second.contains("demo started"))
 
             val blockedMutation = request(
                 port, "/api/hosting-agent/proxy/apps", authorization,
