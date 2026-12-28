@@ -24,7 +24,7 @@ The authenticated `.shell` uses CSS Grid, so it explicitly defines `.shell[hidde
 | Browser view | What it does | Native API used |
 | --- | --- | --- |
 | Overview | Shows device, internal-storage, battery, index and removable-volume summaries; links to common views | `GET /api/system/telemetry`, `GET /api/storage/volumes`, `GET /api/index/status` |
-| Explore | Responsive library/tool grid for Photos, Music, Discover, Videos, Documents, Files, Search, Local AI and Downloads; includes Download manager, Transfers, scan and storage shortcuts | Existing media, index, download, telemetry, AI and Discover APIs |
+| Explore | Responsive library/tool grid for Photos, Music, Discover, Videos, Documents, Files, Search, Local AI and Downloads; includes a hosting capability catalogue for WebDAV, application deployment, runtimes, builds, domains/HTTPS, SSH/SFTP, databases, automation, monitoring/recovery and backup/restore | Existing media, index, download, telemetry, AI and Discover APIs; hosting catalogue entries link to capability and platform-availability details |
 | Web settings | Stores browser-local theme, Discover region, music volume, autoplay-next and default video speed preferences; clears browser-local media favourites | Browser `localStorage`; no Host configuration API |
 | Files | Lists internal and available SAF volumes; folder navigation, breadcrumbs, local folder filtering, sequential uploads with byte progress, download, preview, create folder, rename and delete | `/api/files/*`, `/api/storage/*`, `GET /api/storage/volumes` |
 | Photos | Browses indexed photo items in 40-item pages, supports browser-local favourites, and loads the first 12 supported image previews directly from the host | `GET /api/index/media?category=photo`, file stream routes |
@@ -41,6 +41,10 @@ The authenticated `.shell` uses CSS Grid, so it explicitly defines `.shell[hidde
 Host Status refresh and scan responses replace the existing view content before rendering the latest telemetry. A scan must never append another copy of the dashboard.
 
 The Files view retains the native storage contract: internal paths are relative to Android shared storage; external paths use the exact volume IDs returned by `/api/storage/volumes`. A volume can be unavailable or read-only. The browser disables write actions when the selected external volume is not writable.
+
+### Hosting catalogue
+
+Explore includes individual hosting capability entries so the browser user can inspect the available hosting surface without mistaking an informational entry for a live control. WebDAV and static-site deployment are available on Android Host within their documented limits. Dynamic runtimes, build pipelines, custom domains and HTTPS, isolated SSH/SFTP, automation, workload monitoring/recovery and application-level backup workflows require the Linux Hosting Agent. SQLite is available for local application data; managed PostgreSQL/MySQL hosting is not currently provided. The catalogue does not create new backend capabilities or expose unsupported API operations.
 
 ### Navigation and visual system
 
