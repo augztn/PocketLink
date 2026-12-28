@@ -1970,6 +1970,40 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
     );
   }
 
+  void _showHostingModuleInfo(
+    String title,
+    String description,
+    String availability,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(description),
+            const SizedBox(height: 16),
+            Text(
+              availability,
+              style: TextStyle(
+                color: Theme.of(dialogContext).colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _handleHostBack() {
     // Host owns its internal navigation before yielding to its parent route.
     if (_handleHostBackStep()) return;
@@ -2246,8 +2280,8 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
               ),
               _serviceDestinationCard(
                 icon: Icons.folder_shared_outlined,
-                title: 'WebDAV',
-                subtitle: 'Read-only file access for compatible apps',
+                title: 'WebDAV Hosting',
+                subtitle: 'Read access and optional write access for compatible apps',
                 status: 'Configure access',
                 onTap: () => _selectService(8),
               ),
@@ -2271,6 +2305,105 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 subtitle: 'Pair compatible clients and manage scopes',
                 status: _mcpServerEnabled ? 'Enabled' : 'Optional integration',
                 onTap: () => _selectService(6),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.rocket_launch_rounded,
+                title: 'Application Deployment',
+                subtitle: 'Deploy static sites on Android; dynamic apps on Linux',
+                status: 'Static hosting available',
+                onTap: () => _showHostingModuleInfo(
+                  'Application Deployment',
+                  'Android Host supports static website deployment, including ZIP and public Git-based sources. Dynamic application workloads are managed by the Linux Hosting Agent.',
+                  'Android: static sites · Linux: dynamic apps',
+                ),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.memory_rounded,
+                title: 'Runtime Manager',
+                subtitle: 'Node.js, Python, Go, PHP, Bun and Deno',
+                status: 'Linux Hosting Agent required',
+                onTap: () => _showHostingModuleInfo(
+                  'Runtime Manager',
+                  'Manage supported runtime versions and application lifecycle. Dynamic runtimes are not available in the Android Host.',
+                  'Linux Hosting Agent required',
+                ),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.account_tree_rounded,
+                title: 'Build Pipelines',
+                subtitle: 'Dependency installs, build logs and history',
+                status: 'Linux Hosting Agent required',
+                onTap: () => _showHostingModuleInfo(
+                  'Build Pipelines',
+                  'Run deployment builds, install dependencies, inspect build logs and review deployment history.',
+                  'Linux Hosting Agent required',
+                ),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.language_rounded,
+                title: 'Domain & HTTPS',
+                subtitle: 'Custom domains, reverse proxy and certificates',
+                status: 'Linux Hosting Agent required',
+                onTap: () => _showHostingModuleInfo(
+                  'Domain & HTTPS Manager',
+                  'Configure custom domains, reverse proxy routing and TLS certificate lifecycle for hosted applications.',
+                  'Linux Hosting Agent required',
+                ),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.terminal_rounded,
+                title: 'SSH / SFTP',
+                subtitle: 'Isolated app access, keys and file transfers',
+                status: 'Linux Hosting Agent required',
+                onTap: () => _showHostingModuleInfo(
+                  'SSH / SFTP Hosting',
+                  'Manage isolated application access, SSH keys and SFTP file transfers. This is not unrestricted host shell access.',
+                  'Linux Hosting Agent required',
+                ),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.storage_rounded,
+                title: 'Database Manager',
+                subtitle: 'SQLite and application data',
+                status: 'SQLite · SQL servers unavailable',
+                onTap: () => _showHostingModuleInfo(
+                  'Database Manager',
+                  'SQLite is available for local application data. Managed PostgreSQL and MySQL hosting are not currently provided.',
+                  'SQLite available · PostgreSQL/MySQL not yet available',
+                ),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.schedule_rounded,
+                title: 'Automation Manager',
+                subtitle: 'Scheduled jobs, webhooks and workers',
+                status: 'Linux Hosting Agent required',
+                onTap: () => _showHostingModuleInfo(
+                  'Automation Manager',
+                  'Manage scheduled jobs, deployment webhooks and background automation for hosted applications.',
+                  'Linux Hosting Agent required',
+                ),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.monitor_heart_rounded,
+                title: 'Monitoring & Recovery',
+                subtitle: 'Health checks, limits, metrics and alerts',
+                status: 'Linux Hosting Agent required',
+                onTap: () => _showHostingModuleInfo(
+                  'Monitoring & Recovery',
+                  'Inspect workload health, resource limits, metrics and alerts, and recover failed application workloads.',
+                  'Linux Hosting Agent required',
+                ),
+              ),
+              _serviceDestinationCard(
+                icon: Icons.backup_rounded,
+                title: 'Backup & Restore',
+                subtitle: 'Application backups and deployment recovery',
+                status: 'Static-site backup on Android',
+                onTap: () => _showHostingModuleInfo(
+                  'Backup & Restore',
+                  'Android Host supports backup and restore for deployed static sites. The Linux Hosting Agent provides application backup and restoration workflows.',
+                  'Android: static-site backups · Linux: application backups',
+                ),
               ),
             ],
           ),
