@@ -465,11 +465,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.folder_shared_rounded,
             tint: const Color(0xFF4C9DCE),
             badge: 'HOST',
-            onTap: () => onOpen(HostingFeatureInfoScreen(
-              title: 'WebDAV Hosting',
-              description: 'Expose selected PocketLink storage through WebDAV. The Android Host currently supports read access and optional write access for internal shared storage; multiple independently permissioned shares are not yet available.',
-              availability: 'Android Host · available capabilities',
-            )),
+            onTap: () => onOpen(WebDavHostingManagementScreen(api: api)),
           ),
           card(
             index: 11,
@@ -652,6 +648,173 @@ class HostingFeatureInfoScreen extends StatelessWidget {
               subtitle: Text(availability),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Remote WebDAV controls backed by the authenticated Host API.
+class WebDavHostingManagementScreen extends StatefulWidget {
+  const WebDavHostingManagementScreen({required this.api, super.key});
+
+  final ServerApi api;
+
+  @override
+  State<WebDavHostingManagementScreen> createState() =>
+      _WebDavHostingManagementScreenState();
+}
+
+class _WebDavHostingManagementScreenState
+    extends State<WebDavHostingManagementScreen> {
+  bool _enabled = false;
+  bool _readEnabled = true;
+  bool _writeEnabled = false;
+  bool _running = false;
+  int _port = 8081;
+  String _path = '/dav/';
+  bool _loading = true;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    if (_saving) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final status = await widget.api.hostWebDavSettings();
+      if (!mounted) return;
+      setState(() {
+        _enabled = status['enabled'] == true;
+        _running = status['running'] == true;
+        _readEnabled = status['read_enabled'] != false;
+        _writeEnabled = status['write_enabled'] == true;
+        _port = status['port'] is int ? status['port'] as int : 8081;
+        _path = status['path'] is String ? status['path'] as String : '/dav/';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _update({
+    bool? enabled,
+    bool? readEnabled,
+    bool? writeEnabled,
+  }) async {
+    if (_saving) return;
+    final nextEnabled = enabled ?? _enabled;
+    final nextRead = readEnabled ?? _readEnabled;
+    final nextWrite = writeEnabled ?? _writeEnabled;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final status = await widget.api.updateHostWebDavSettings(
+        enabled: nextEnabled,
+        readEnabled: nextRead,
+        writeEnabled: nextWrite,
+      );
+      if (!mounted) return;
+      setState(() {
+        _enabled = status['enabled'] == true;
+        _running = status['running'] == true;
+        _readEnabled = status['read_enabled'] != false;
+        _writeEnabled = status['write_enabled'] == true;
+        _port = status['port'] is int ? status['port'] as int : _port;
+        _path = status['path'] is String ? status['path'] as String : _path;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('WebDAV Hosting'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh WebDAV status',
+            onPressed: _loading || _saving ? null : _refresh,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: SwitchListTile.adaptive(
+              secondary: const Icon(Icons.folder_shared_rounded),
+              title: const Text('WebDAV server'),
+              subtitle: Text(_running ? 'Running on port $_port' : 'Server stopped'),
+              value: _enabled,
+              onChanged: _loading || _saving ? null : (value) => _update(enabled: value),
+            ),
+          ),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile.adaptive(
+                  title: const Text('Read access'),
+                  subtitle: const Text('Allow compatible clients to list and download files.'),
+                  value: _readEnabled,
+                  onChanged: !_enabled || _loading || _saving
+                      ? null
+                      : (value) => _update(readEnabled: value),
+                ),
+                const Divider(height: 1),
+                SwitchListTile.adaptive(
+                  title: const Text('Write access'),
+                  subtitle: const Text('Allow uploads and supported file changes in internal shared storage.'),
+                  value: _writeEnabled,
+                  onChanged: !_enabled || _loading || _saving
+                      ? null
+                      : (value) => _update(writeEnabled: value),
+                ),
+              ],
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.link_rounded, color: colors.primary),
+              title: const Text('WebDAV endpoint'),
+              subtitle: Text('Port $_port · $_path'),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 12, 4, 4),
+            child: Text(
+              'Access is protected by the Host credentials and private-network peer policy. Write access currently applies to internal shared storage; removable SAF volumes remain read-only. Multiple independently permissioned shares are not yet supported.',
+            ),
+          ),
+          if (_loading) const LinearProgressIndicator(),
+          if (_saving) const LinearProgressIndicator(),
+          if (_error != null)
+            Card(
+              color: colors.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Text(_error!, style: TextStyle(color: colors.onErrorContainer)),
+              ),
+            ),
         ],
       ),
     );
