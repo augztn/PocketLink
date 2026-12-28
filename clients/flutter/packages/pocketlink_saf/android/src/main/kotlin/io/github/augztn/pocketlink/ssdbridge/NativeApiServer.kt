@@ -44,7 +44,7 @@ internal class NativeApiServer(
         NativeLinuxHostingAgentRoutes(
             store = LinuxHostingAgentCredentialStore(context),
             parseJsonBody = requestBodyParser::jsonBody,
-            json = ::json,
+            json = { value -> json(value) },
             bad = ::bad,
             error = ::jsonError
         )
