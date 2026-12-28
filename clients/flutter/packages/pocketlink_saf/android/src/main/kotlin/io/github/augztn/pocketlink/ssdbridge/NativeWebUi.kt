@@ -1103,10 +1103,28 @@ function renderLinuxAgentManagement(root){
   disconnect.type='button';disconnect.disabled=true;actions.appendChild(disconnect);panel.appendChild(actions);
   panel.appendChild(node('p','muted-copy','The bearer token is sent once to this authenticated Host and encrypted with Android Keystore. It is never stored in browser storage or returned by the Host API. The browser interface currently provides read-only Agent capabilities and application inventory; workload changes remain in the Linux Hosting Agent manager.'));
   var capabilities=node('div','ai-runtime-grid'),apps=node('div','ai-model-list');
+  var createTitle=sectionTitle('Create a Linux-hosted application');
+  var createForm=node('form','web-settings-grid');
+  var appName=node('input'),appSlug=node('input'),runtime=node('select'),createButton=node('button','btn primary','Create application');
+  appName.placeholder='Application name';appName.required=true;appName.maxLength=100;appName.setAttribute('aria-label','Application name');
+  appSlug.placeholder='URL slug';appSlug.required=true;appSlug.maxLength=63;appSlug.pattern='[a-z0-9]+(-[a-z0-9]+)*';appSlug.setAttribute('aria-label','Application URL slug');
+  [['static','Static website'],['node','Node.js'],['python','Python'],['go','Go'],['php','PHP'],['bun','Bun'],['deno','Deno']].forEach(function(option){
+    var item=document.createElement('option');item.value=option[0];item.textContent=option[1];runtime.appendChild(item);
+  });
+  runtime.setAttribute('aria-label','Application runtime');createButton.type='submit';
+  createForm.appendChild(appName);createForm.appendChild(appSlug);createForm.appendChild(runtime);createForm.appendChild(createButton);
+  panel.appendChild(createTitle);panel.appendChild(createForm);
   panel.appendChild(sectionTitle('Agent capabilities'));panel.appendChild(capabilities);
   panel.appendChild(sectionTitle('Linux-hosted applications'));panel.appendChild(apps);
   root.appendChild(panel);
   var busy=false;
+  createForm.onsubmit=function(event){
+    event.preventDefault();if(busy)return;busy=true;createButton.disabled=true;status.textContent='Creating application…';
+    api('/api/hosting-agent/proxy/apps',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:appName.value.trim(),slug:appSlug.value.trim(),runtime:runtime.value,kind:'website'})})
+      .then(function(r){return r.json()}).then(function(data){appName.value='';appSlug.value='';status.textContent='Application created: '+((data.app&&data.app.name)||'new application');return load()})
+      .catch(function(error){status.textContent=error.message||'Could not create application'})
+      .finally(function(){busy=false;createButton.disabled=false});
+  };
   function stat(label,value){var item=node('div','ai-runtime-stat');item.appendChild(node('small','',label));item.appendChild(node('strong','',value==null||value===''?'Unavailable':String(value)));capabilities.appendChild(item)}
   function load(){
     refresh.disabled=true;status.textContent='Checking Agent connection…';
@@ -1160,6 +1178,22 @@ function renderLinuxAgentManagement(root){
                 .finally(function(){logsButton.disabled=false});
             };
             controls.appendChild(logsButton);card.appendChild(controls);
+            if(app.kind==='website'){
+              var deployForm=node('form','web-settings-grid');
+              var repository=node('input'),branch=node('input'),deploy=node('button','btn quiet','Deploy GitHub');
+              repository.type='url';repository.placeholder='https://github.com/owner/repository';repository.required=true;repository.setAttribute('aria-label','GitHub repository URL');
+              branch.value='main';branch.placeholder='Branch';branch.required=true;branch.setAttribute('aria-label','GitHub branch');
+              deploy.type='submit';deployForm.appendChild(repository);deployForm.appendChild(branch);deployForm.appendChild(deploy);
+              deployForm.onsubmit=function(event){
+                event.preventDefault();deploy.disabled=true;status.textContent='Starting GitHub deployment…';
+                var route=app.runtime==='static'?'deploy/github':'deploy/source/github';
+                api('/api/hosting-agent/proxy/apps/'+appId+'/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({repository_url:repository.value.trim(),branch:branch.value.trim()})})
+                  .then(function(r){return r.json()}).then(function(){status.textContent='GitHub deployment accepted for '+(app.name||app.slug);return load()})
+                  .catch(function(error){status.textContent=error.message||'GitHub deployment failed'})
+                  .finally(function(){deploy.disabled=false});
+              };
+              card.appendChild(deployForm);
+            }
           } else {
             card.appendChild(node('p','muted-copy','Lifecycle controls unavailable: Agent returned no valid application identifier.'));
           }
