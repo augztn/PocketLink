@@ -21,6 +21,7 @@ import '../downloads/downloads_screen.dart';
 import '../storage/storage_browser_screen.dart';
 import '../storage/remote_host_management_screen.dart';
 import '../hosting/application_hosting_screen.dart';
+import '../hosting/linux_hosting_agent_panel.dart';
 import '../transfers/transfer_manager_screen.dart';
 import '../settings/settings_screen.dart';
 
@@ -484,11 +485,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.memory_rounded,
             tint: const Color(0xFF4EAD91),
             badge: 'LINUX',
-            onTap: () => onOpen(HostingFeatureInfoScreen(
-              title: 'Runtime Manager',
-              description: 'Manage supported application runtimes and their lifecycle. Dynamic runtimes are provided by the Linux Hosting Agent, not the Android Host.',
-              availability: 'Linux Hosting Agent required',
-            )),
+            onTap: () => onOpen(const LinuxHostingAgentPanel()),
           ),
           card(
             index: 13,
@@ -497,11 +494,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.account_tree_rounded,
             tint: const Color(0xFFCB9653),
             badge: 'LINUX',
-            onTap: () => onOpen(HostingFeatureInfoScreen(
-              title: 'Build Pipelines',
-              description: 'Run deployment builds, install dependencies, inspect build logs and review deployment history through the Linux Hosting Agent.',
-              availability: 'Linux Hosting Agent required',
-            )),
+            onTap: () => onOpen(const LinuxHostingAgentPanel()),
           ),
           card(
             index: 14,
