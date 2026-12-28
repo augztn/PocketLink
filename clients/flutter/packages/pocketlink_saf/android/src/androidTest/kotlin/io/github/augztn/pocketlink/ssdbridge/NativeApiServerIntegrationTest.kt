@@ -1310,6 +1310,9 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/domain" && session.method == Method.DELETE -> """{"deleted":true}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef" && session.method == Method.DELETE -> """{"deleted":true,"app_id":"0123456789abcdef0123456789abcdef"}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/logs" -> """{"logs":"demo started"}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys" && session.method == Method.GET -> """{"items":[{"id":"cccccccccccccccccccccccccccccccc","key_type":"ssh-ed25519","fingerprint":"SHA256:example","created":1700000000}],"username":"demo","port":8023}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys" && session.method == Method.POST -> """{"key":{"id":"dddddddddddddddddddddddddddddddd","key_type":"ssh-ed25519","fingerprint":"SHA256:new","created":1700000001},"username":"demo","port":8023}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys/cccccccccccccccccccccccccccccccc" && session.method == Method.DELETE -> """{"deleted":true}"""
                     session.uri == "/api/sftp/status" -> """{"enabled":true,"listening":true,"port":8022,"host":"agent.example.ts.net"}"""
                     session.uri == "/api/sftp/users" && session.method == Method.GET -> """{"items":[{"username":"demo","writable":false,"enabled":true,"key_auth_required":false}]}"""
                     session.uri == "/api/sftp/users" && session.method == Method.POST -> """{"username":"newuser","writable":false,"enabled":true}"""
@@ -1430,6 +1433,27 @@ class NativeApiServerIntegrationTest {
             assertEquals(200, logs.first)
             assertTrue(logs.second.contains("demo started"))
 
+            val appSshKeys = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys",
+                authorization
+            )
+            assertEquals(200, appSshKeys.first)
+            assertTrue(appSshKeys.second.contains("SHA256:example"))
+            assertTrue(appSshKeys.second.contains("\\"username\\":\\"demo\\""))
+            val addAppSshKey = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys",
+                authorization, method = "POST",
+                body = """{"public_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEexamplekeymaterial user@device"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, addAppSshKey.first)
+            assertTrue(addAppSshKey.second.contains("SHA256:new"))
+            val removeAppSshKey = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys/cccccccccccccccccccccccccccccccc",
+                authorization, method = "DELETE"
+            )
+            assertEquals(200, removeAppSshKey.first)
+            assertTrue(removeAppSshKey.second.contains("\\"deleted\\":true"))
             val sftpStatus = request(port, "/api/hosting-agent/proxy/sftp/status", authorization)
             assertEquals(200, sftpStatus.first)
             assertTrue(sftpStatus.second.contains("8022"))
