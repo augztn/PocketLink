@@ -11,7 +11,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 
-/** Authenticated Host-side pairing and read-only browser proxy for a Linux Agent. */
+/** Authenticated Host-side pairing and narrowly allowlisted browser proxy for a Linux Agent. */
 internal class NativeLinuxHostingAgentRoutes(
     private val store: LinuxHostingAgentCredentialStore,
     private val parseJsonBody: (NanoHTTPD.IHTTPSession) -> JSONObject?,
