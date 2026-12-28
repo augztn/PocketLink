@@ -2345,10 +2345,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 title: 'Domain & HTTPS',
                 subtitle: 'Custom domains, reverse proxy and certificates',
                 status: 'Linux Hosting Agent required',
-                onTap: () => _showHostingModuleInfo(
-                  'Domain & HTTPS Manager',
-                  'Configure custom domains, reverse proxy routing and TLS certificate lifecycle for hosted applications.',
-                  'Linux Hosting Agent required',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LinuxHostingAgentPanel(),
+                  ),
                 ),
               ),
               _serviceDestinationCard(
@@ -2356,10 +2356,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 title: 'SSH / SFTP',
                 subtitle: 'Isolated app access, keys and file transfers',
                 status: 'Linux Hosting Agent required',
-                onTap: () => _showHostingModuleInfo(
-                  'SSH / SFTP Hosting',
-                  'Manage isolated application access, SSH keys and SFTP file transfers. This is not unrestricted host shell access.',
-                  'Linux Hosting Agent required',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LinuxHostingAgentPanel(),
+                  ),
                 ),
               ),
               _serviceDestinationCard(
@@ -2378,10 +2378,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 title: 'Automation Manager',
                 subtitle: 'Scheduled jobs, webhooks and workers',
                 status: 'Linux Hosting Agent required',
-                onTap: () => _showHostingModuleInfo(
-                  'Automation Manager',
-                  'Manage scheduled jobs, deployment webhooks and background automation for hosted applications.',
-                  'Linux Hosting Agent required',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LinuxHostingAgentPanel(),
+                  ),
                 ),
               ),
               _serviceDestinationCard(
@@ -2389,10 +2389,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 title: 'Monitoring & Recovery',
                 subtitle: 'Health checks, limits, metrics and alerts',
                 status: 'Linux Hosting Agent required',
-                onTap: () => _showHostingModuleInfo(
-                  'Monitoring & Recovery',
-                  'Inspect workload health, resource limits, metrics and alerts, and recover failed application workloads.',
-                  'Linux Hosting Agent required',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LinuxHostingAgentPanel(),
+                  ),
                 ),
               ),
               _serviceDestinationCard(
