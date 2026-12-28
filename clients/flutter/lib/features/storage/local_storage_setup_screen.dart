@@ -34,6 +34,7 @@ import '../../core/widgets/liquid_glass_pill.dart';
 import '../../core/widgets/feathered_glass_header.dart';
 
 import '../diagnostics/diagnostics_screen.dart';
+import '../hosting/linux_hosting_agent_panel.dart';
 import '../about/about_screen.dart';
 
 class LocalStorageSetupScreen extends StatefulWidget {
@@ -2322,10 +2323,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 title: 'Runtime Manager',
                 subtitle: 'Node.js, Python, Go, PHP, Bun and Deno',
                 status: 'Linux Hosting Agent required',
-                onTap: () => _showHostingModuleInfo(
-                  'Runtime Manager',
-                  'Manage supported runtime versions and application lifecycle. Dynamic runtimes are not available in the Android Host.',
-                  'Linux Hosting Agent required',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LinuxHostingAgentPanel(),
+                  ),
                 ),
               ),
               _serviceDestinationCard(
@@ -2333,10 +2334,10 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 title: 'Build Pipelines',
                 subtitle: 'Dependency installs, build logs and history',
                 status: 'Linux Hosting Agent required',
-                onTap: () => _showHostingModuleInfo(
-                  'Build Pipelines',
-                  'Run deployment builds, install dependencies, inspect build logs and review deployment history.',
-                  'Linux Hosting Agent required',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LinuxHostingAgentPanel(),
+                  ),
                 ),
               ),
               _serviceDestinationCard(
