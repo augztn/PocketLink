@@ -1093,6 +1093,7 @@ function renderLinuxAgentManagement(root){
   var refresh=node('button','btn quiet','Refresh');refresh.type='button';head.appendChild(refresh);panel.appendChild(head);
   var status=node('p','muted-copy','Checking Agent connection…');
   var endpointLabel=node('div','pill','Not connected');
+  panel.appendChild(status);panel.appendChild(endpointLabel);
   var form=node('form','web-settings-grid'),endpoint=node('input'),token=node('input'),connect=node('button','btn primary','Connect Agent');
   endpoint.type='url';endpoint.required=true;endpoint.placeholder='https://your-agent.example.ts.net';endpoint.setAttribute('aria-label','Linux Hosting Agent HTTPS endpoint');
   token.type='password';token.required=true;token.autocomplete='new-password';token.placeholder='Agent bearer token';token.setAttribute('aria-label','Linux Hosting Agent bearer token');
@@ -1151,7 +1152,7 @@ function renderLinuxAgentManagement(root){
     api('/api/hosting-agent/connection',{method:'DELETE'}).then(function(){endpoint.value='';token.value='';return load()})
       .catch(function(error){status.textContent=error.message||'Could not disconnect Agent.';disconnect.disabled=false});
   };
-  refresh.onclick=load;panel.insertBefore(endpointLabel,status);load();
+  refresh.onclick=load;load();
 }
 function renderApplicationDeployment(root){
   root.textContent='';
