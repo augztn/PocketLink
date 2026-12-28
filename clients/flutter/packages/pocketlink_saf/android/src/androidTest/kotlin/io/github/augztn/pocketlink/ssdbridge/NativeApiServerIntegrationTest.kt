@@ -1285,6 +1285,84 @@ class NativeApiServerIntegrationTest {
         }
     }
 
+    @Test
+    fun linuxHostingAgentPairingAndReadOnlyProxyRequireHostAuthentication() {
+        val appContext = ApplicationProvider.getApplicationContext<Context>()
+        val context = object : ContextWrapper(appContext) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+                appContext.getSharedPreferences("agent-pairing-test-$name", mode)
+        }
+        val agentToken = "agent-token-0123456789-abcdefghijklmnopqrstuvwxyz"
+        val agent = object : NanoHTTPD("127.0.0.1", 0) {
+            override fun serve(session: IHTTPSession): Response {
+                if (session.headers["authorization"] != "Bearer $agentToken") {
+                    return newFixedLengthResponse(Response.Status.UNAUTHORIZED, "application/json", """{"detail":"Unauthorized"}""")
+                }
+                val payload = when (session.uri) {
+                    "/api/capabilities" -> """{"schema_version":"1","capabilities":[{"name":"apps"}]}"""
+                    "/api/apps" -> """{"items":[{"name":"demo","runtime":"python","state":"running"}]}"""
+                    else -> return newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", """{"detail":"Not found"}""")
+                }
+                return newFixedLengthResponse(Response.Status.OK, "application/json", payload)
+            }
+        }
+        val credentials = ServerCredentials(context)
+        val password = "agent-pairing-host-password"
+        credentials.setPassword(password)
+        val authorization = "Basic " + Base64.encodeToString(
+            "${credentials.username()}:$password".toByteArray(Charsets.UTF_8),
+            Base64.NO_WRAP
+        )
+        val server = NativeApiServer(context, credentials, 0, "0.0.0.0")
+        agent.start(30_000, false)
+        server.start(30_000, false)
+        try {
+            val port = server.listeningPort
+            assertEquals(401, request(port, "/api/hosting-agent/connection").first)
+            assertEquals(401, request(port, "/api/hosting-agent/proxy/apps").first)
+
+            val connectBody = """{"endpoint":"http://127.0.0.1:${agent.listeningPort}","token":"$agentToken"}"""
+                .toByteArray(Charsets.UTF_8)
+            val connected = request(
+                port, "/api/hosting-agent/connection", authorization,
+                method = "POST", body = connectBody, contentType = "application/json"
+            )
+            assertEquals(200, connected.first)
+            assertTrue(connected.second.contains("\"connected\":true"))
+            assertTrue(!connected.second.contains(agentToken))
+
+            val status = request(port, "/api/hosting-agent/connection", authorization)
+            assertEquals(200, status.first)
+            assertTrue(status.second.contains("\"connected\":true"))
+            assertTrue(!status.second.contains(agentToken))
+
+            val capabilities = request(port, "/api/hosting-agent/proxy/capabilities", authorization)
+            assertEquals(200, capabilities.first)
+            assertTrue(capabilities.second.contains("\"schema_version\":\"1\""))
+
+            val apps = request(port, "/api/hosting-agent/proxy/apps", authorization)
+            assertEquals(200, apps.first)
+            assertTrue(apps.second.contains("\"name\":\"demo\""))
+
+            val blockedMutation = request(
+                port, "/api/hosting-agent/proxy/apps", authorization,
+                method = "POST", body = "{}".toByteArray(), contentType = "application/json"
+            )
+            assertEquals(405, blockedMutation.first)
+
+            val disconnected = request(port, "/api/hosting-agent/connection", authorization, method = "DELETE")
+            assertEquals(200, disconnected.first)
+            assertEquals(409, request(port, "/api/hosting-agent/proxy/apps", authorization).first)
+        } finally {
+            server.stop()
+            agent.stop()
+            context.getSharedPreferences("agent-pairing-test-linux-hosting-agent", Context.MODE_PRIVATE)
+                .edit().clear().commit()
+            context.getSharedPreferences("agent-pairing-test-ssd-bridge", Context.MODE_PRIVATE)
+                .edit().clear().commit()
+        }
+    }
+
     private fun multipartBody(name: String, content: ByteArray): ByteArray {
         val prefix = (
             "--pocketlink-test-boundary\r\n" +
