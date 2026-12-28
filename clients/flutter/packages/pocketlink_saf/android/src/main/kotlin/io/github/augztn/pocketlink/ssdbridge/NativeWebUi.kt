@@ -1104,6 +1104,62 @@ function renderLinuxSftpManagement(root){
   create.type='submit';form.appendChild(username);form.appendChild(password);form.appendChild(writableLabel);form.appendChild(create);panel.appendChild(form);
   panel.appendChild(sectionTitle('SFTP accounts'));
   var usersRoot=node('div','ai-model-list');panel.appendChild(usersRoot);root.appendChild(panel);
+  var keyPanel=node('section','card host-panel');
+  keyPanel.style.marginTop='14px';
+  keyPanel.appendChild(sectionTitle('Application SSH terminal keys'));
+  keyPanel.appendChild(node('p','muted-copy','Register public keys for isolated SSH terminal access to dynamic Linux-hosted applications. Private keys stay on your device. Static websites do not support SSH terminals.'));
+  var keyStatus=node('p','muted-copy','Loading Linux applications…'),keyApps=node('div','ai-model-list');
+  keyPanel.appendChild(keyStatus);keyPanel.appendChild(keyApps);root.appendChild(keyPanel);
+  function loadApplicationKeys(){
+    keyStatus.textContent='Loading Linux applications…';
+    return api('/api/hosting-agent/proxy/apps').then(function(r){return r.json()}).then(function(data){
+      var apps=data.items||[];keyApps.textContent='';
+      var eligible=apps.filter(function(app){return app.runtime!=='static'&&/^[a-f0-9]{32}$/.test(String(app.id||''))});
+      if(!eligible.length)keyApps.appendChild(node('p','muted-copy','No dynamic Linux applications are available for SSH terminal access.'));
+      eligible.forEach(function(app){
+        var appId=String(app.id),card=node('article','card host-panel');
+        card.appendChild(node('strong','',app.name||app.slug||appId));
+        var connection=node('p','muted-copy','Loading SSH connection details…');
+        card.appendChild(connection);
+        var list=node('div','ai-model-list');card.appendChild(list);
+        var form=node('form','web-settings-grid'),publicKey=node('textarea'),add=node('button','btn primary','Add public key');
+        publicKey.required=true;publicKey.maxLength=16384;publicKey.rows=3;
+        publicKey.placeholder='ssh-ed25519 AAAA… comment';publicKey.setAttribute('aria-label','SSH public key');
+        add.type='submit';form.appendChild(publicKey);form.appendChild(add);card.appendChild(form);
+        function loadKeys(){
+          return api('/api/hosting-agent/proxy/apps/'+appId+'/terminal/ssh-keys').then(function(r){return r.json()}).then(function(result){
+            connection.textContent='SSH user: '+String(result.username||app.slug||'')+' · Port: '+String(result.port||8023);
+            list.textContent='';var items=result.items||[];
+            if(!items.length)list.appendChild(node('p','muted-copy','No SSH public keys registered.'));
+            items.forEach(function(item){
+              var row=node('div','card host-panel'),fingerprint=String(item.fingerprint||'');
+              row.appendChild(node('strong','',String(item.key_type||'SSH key')));
+              row.appendChild(node('p','muted-copy',fingerprint+' · Added '+String(item.created||'unknown')));
+              var remove=node('button','btn quiet','Remove key');remove.type='button';
+              remove.onclick=function(){
+                if(!confirm('Remove this SSH public key from '+(app.name||app.slug)+'?'))return;
+                remove.disabled=true;
+                api('/api/hosting-agent/proxy/apps/'+appId+'/terminal/ssh-keys/'+String(item.id||''),{method:'DELETE'})
+                  .then(loadKeys).catch(function(e){keyStatus.textContent=e.message||'Could not remove SSH key'}).finally(function(){remove.disabled=false});
+              };
+              row.appendChild(remove);list.appendChild(row);
+            });
+          });
+        }
+        form.onsubmit=function(event){
+          event.preventDefault();if(!publicKey.value.trim())return;add.disabled=true;
+          api('/api/hosting-agent/proxy/apps/'+appId+'/terminal/ssh-keys',{method:'POST',
+            headers:{'Content-Type':'application/json'},body:JSON.stringify({public_key:publicKey.value.trim()})})
+            .then(function(){publicKey.value='';keyStatus.textContent='SSH public key registered.';return loadKeys()})
+            .catch(function(e){keyStatus.textContent=e.message||'Could not register SSH public key'})
+            .finally(function(){add.disabled=false});
+        };
+        keyApps.appendChild(card);
+        loadKeys().catch(function(e){connection.textContent=e.message||'SSH key management unavailable'});
+      });
+      keyStatus.textContent='SSH key management loaded.';
+    }).catch(function(e){keyStatus.textContent=e.message||'Could not load Linux applications'});
+  }
   var busy=false,currentEnabled=false;
   function load(){
     refresh.disabled=true;status.textContent='Loading SFTP service and accounts…';
