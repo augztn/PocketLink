@@ -1302,6 +1302,8 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/capabilities" -> """{"schema_version":"1","capabilities":[{"name":"apps"}]}"""
                     session.uri == "/api/apps" -> """{"items":[{"id":"0123456789abcdef0123456789abcdef","name":"demo","runtime":"python","state":"running"}]}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/start" && session.method == Method.POST -> """{"state":"starting"}"""
+                    session.uri == "/api/apps" && session.method == Method.POST -> """{"app":{"id":"fedcba9876543210fedcba9876543210","name":"new-app","slug":"new-app","runtime":"static","kind":"website"}}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/deploy/github" && session.method == Method.POST -> """{"deployment":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","active":true}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/logs" -> """{"logs":"demo started"}"""
                     else -> return newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", """{"detail":"Not found"}""")
                 }
@@ -1345,6 +1347,24 @@ class NativeApiServerIntegrationTest {
             val apps = request(port, "/api/hosting-agent/proxy/apps", authorization)
             assertEquals(200, apps.first)
             assertTrue(apps.second.contains("\"name\":\"demo\""))
+
+            val createdApp = request(
+                port, "/api/hosting-agent/proxy/apps", authorization,
+                method = "POST",
+                body = """{"name":"new-app","slug":"new-app","runtime":"static","kind":"website"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, createdApp.first)
+            assertTrue(createdApp.second.contains("\"new-app\""))
+
+            val githubDeploy = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/deploy/github",
+                authorization, method = "POST",
+                body = """{"repository_url":"https://github.com/example/site","branch":"main"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, githubDeploy.first)
+            assertTrue(githubDeploy.second.contains("\"active\":true"))
 
             val start = request(
                 port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/start",
