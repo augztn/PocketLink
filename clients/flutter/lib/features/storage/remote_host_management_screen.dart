@@ -1147,6 +1147,7 @@ class _RemoteHostManagementScreenState
                   ),
                   const SizedBox(height: 14),
                   if (widget.section == 'overview') _overview(),
+                  if (widget.section == 'overview') _localOnlySection(),
                   if (widget.section == 'webdav') _webDavSection(),
                   if (widget.section == 'media') ...[
                     _dlnaSection(),
