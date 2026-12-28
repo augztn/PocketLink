@@ -5,6 +5,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
 import java.net.URI
+import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 
@@ -14,7 +15,7 @@ internal class NativeLinuxHostingAgentRoutes(
     private val parseJsonBody: (NanoHTTPD.IHTTPSession) -> JSONObject?,
     private val json: (JSONObject) -> NanoHTTPD.Response,
     private val bad: (String) -> NanoHTTPD.Response,
-    private val error: (NanoHTTPD.Response.IStatus, String) -> NanoHTTPD.Response
+    private val error: (NanoHTTPD.Response.Status, String) -> NanoHTTPD.Response
 ) {
     private val client by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
@@ -57,10 +58,10 @@ internal class NativeLinuxHostingAgentRoutes(
         }
         response.use {
             if (!it.isSuccessful || it.code != 200) {
-                return error(NanoHTTPD.Response.Status.BAD_GATEWAY, "Agent authentication or capability check failed (HTTP ${it.code}).")
+                return error(BAD_GATEWAY, "Agent authentication or capability check failed (HTTP ${it.code}).")
             }
-            val bytes = it.body?.bytes() ?: ByteArray(0)
-            if (bytes.isEmpty() || bytes.size > MAX_RESPONSE_BYTES) {
+            val bytes = readBody(it)
+            if (bytes == null || bytes.isEmpty()) {
                 return error(NanoHTTPD.Response.Status.BAD_GATEWAY, "Agent returned an invalid capability response.")
             }
             val capabilities = try { JSONObject(String(bytes, StandardCharsets.UTF_8)) } catch (_: Exception) {
@@ -97,8 +98,8 @@ internal class NativeLinuxHostingAgentRoutes(
             if (it.code != 200) {
                 return error(NanoHTTPD.Response.Status.BAD_GATEWAY, "Linux Hosting Agent request failed (HTTP ${it.code}).")
             }
-            val bytes = it.body?.bytes() ?: ByteArray(0)
-            if (bytes.isEmpty() || bytes.size > MAX_RESPONSE_BYTES) {
+            val bytes = readBody(it)
+            if (bytes == null || bytes.isEmpty()) {
                 return error(NanoHTTPD.Response.Status.BAD_GATEWAY, "Linux Hosting Agent returned an invalid or oversized response.")
             }
             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK,
@@ -109,11 +110,30 @@ internal class NativeLinuxHostingAgentRoutes(
     private fun request(endpoint: String, path: String, token: String): Request? {
         val uri = runCatching { URI(endpoint) }.getOrNull() ?: return null
         val url = runCatching {
-            okhttp3.HttpUrl.get(uri.toURL()).newBuilder()
-                .addPathSegments(path.removePrefix("/")).build()
+            endpoint + path
         }.getOrNull() ?: return null
         return Request.Builder().url(url).header("Authorization", "Bearer $token")
             .header("Accept", "application/json").get().build()
+    }
+
+    private fun readBody(response: okhttp3.Response): ByteArray? {
+        val body = response.body ?: return null
+        if (body.contentLength() > MAX_RESPONSE_BYTES) return null
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        return try {
+            body.byteStream().use { input ->
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    if (output.size() + count > MAX_RESPONSE_BYTES) return null
+                    output.write(buffer, 0, count)
+                }
+            }
+            output.toByteArray()
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun isValidEndpoint(value: String): Boolean {
@@ -139,6 +159,7 @@ internal class NativeLinuxHostingAgentRoutes(
         private const val CONNECTION_PATH = "/api/hosting-agent/connection"
         private const val PROXY_PATH = "/api/hosting-agent/proxy"
         private const val MAX_RESPONSE_BYTES = 1024 * 1024
+        private val BAD_GATEWAY = NanoHTTPD.Response.Status.lookup(502) ?: NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE
         private val LOCAL_HTTP_HOSTS = setOf("localhost", "127.0.0.1", "::1")
     }
 }
