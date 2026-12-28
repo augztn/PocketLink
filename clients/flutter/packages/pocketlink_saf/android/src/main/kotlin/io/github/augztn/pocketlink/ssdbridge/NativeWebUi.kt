@@ -1177,7 +1177,22 @@ function renderLinuxAgentManagement(root){
                 .catch(function(error){status.textContent=error.message||'Could not load application logs'})
                 .finally(function(){logsButton.disabled=false});
             };
-            controls.appendChild(logsButton);card.appendChild(controls);
+            controls.appendChild(logsButton);
+            [['deployments','Deployment history'],['builds','Build history'],['metrics','Metrics']].forEach(function(item){
+              var inspect=node('button','btn quiet',item[1]);inspect.type='button';
+              inspect.onclick=function(){
+                inspect.disabled=true;
+                api('/api/hosting-agent/proxy/apps/'+appId+'/'+item[0]).then(function(r){return r.json()})
+                  .then(function(data){
+                    var output=node('pre','code-block',JSON.stringify(data,null,2));
+                    card.appendChild(output);
+                  })
+                  .catch(function(error){status.textContent=error.message||('Could not load '+item[1].toLowerCase())})
+                  .finally(function(){inspect.disabled=false});
+              };
+              controls.appendChild(inspect);
+            });
+            card.appendChild(controls);
             if(app.kind==='website'){
               var domainForm=node('form','web-settings-grid');
               var domainInput=node('input'),domainSave=node('button','btn quiet','Add domain'),domainRemove=node('button','btn quiet','Remove domain');
