@@ -1101,7 +1101,7 @@ function renderLinuxAgentManagement(root){
   panel.appendChild(form);
   var actions=node('div','ai-manager-actions'),disconnect=node('button','btn quiet','Disconnect Agent');
   disconnect.type='button';disconnect.disabled=true;actions.appendChild(disconnect);panel.appendChild(actions);
-  panel.appendChild(node('p','muted-copy','The bearer token is sent once to this authenticated Host and encrypted with Android Keystore. It is never stored in browser storage or returned by the Host API. The browser interface currently provides read-only Agent capabilities and application inventory; workload changes remain in the Linux Hosting Agent manager.'));
+  panel.appendChild(node('p','muted-copy','The bearer token is sent once to this authenticated Host and encrypted with Android Keystore. It is never stored in browser storage or returned by the Host API. The browser interface supports application creation, GitHub deployments, workload lifecycle actions, logs, and selected hosting operations through an authenticated, allowlisted Host proxy.'));
   var capabilities=node('div','ai-runtime-grid'),apps=node('div','ai-model-list');
   var createTitle=sectionTitle('Create a Linux-hosted application');
   var createForm=node('form','web-settings-grid');
@@ -1179,6 +1179,27 @@ function renderLinuxAgentManagement(root){
             };
             controls.appendChild(logsButton);card.appendChild(controls);
             if(app.kind==='website'){
+              var domainForm=node('form','web-settings-grid');
+              var domainInput=node('input'),domainSave=node('button','btn quiet','Add domain'),domainRemove=node('button','btn quiet','Remove domain');
+              domainInput.type='text';domainInput.placeholder='app.example.com';domainInput.required=true;domainInput.maxLength=253;domainInput.setAttribute('aria-label','Custom domain name');
+              domainSave.type='submit';domainRemove.type='button';
+              domainForm.appendChild(domainInput);domainForm.appendChild(domainSave);domainForm.appendChild(domainRemove);
+              domainForm.onsubmit=function(event){
+                event.preventDefault();domainSave.disabled=true;status.textContent='Configuring domain and HTTPS…';
+                api('/api/hosting-agent/proxy/apps/'+appId+'/domain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({domain:domainInput.value.trim()})})
+                  .then(function(r){return r.json()}).then(function(data){status.textContent='Domain configured: '+(data.https_url||domainInput.value.trim())+' · TLS '+(data.tls||'status reported by Agent')})
+                  .catch(function(error){status.textContent=error.message||'Could not configure custom domain'})
+                  .finally(function(){domainSave.disabled=false});
+              };
+              domainRemove.onclick=function(){
+                if(!confirm('Remove the custom domain from '+(app.name||app.slug)+'?'))return;
+                domainRemove.disabled=true;status.textContent='Removing custom domain…';
+                api('/api/hosting-agent/proxy/apps/'+appId+'/domain',{method:'DELETE'})
+                  .then(function(r){return r.json()}).then(function(){status.textContent='Custom domain removed.'})
+                  .catch(function(error){status.textContent=error.message||'Could not remove custom domain'})
+                  .finally(function(){domainRemove.disabled=false});
+              };
+              card.appendChild(domainForm);
               var deployForm=node('form','web-settings-grid');
               var repository=node('input'),branch=node('input'),deploy=node('button','btn quiet','Deploy GitHub');
               repository.type='url';repository.placeholder='https://github.com/owner/repository';repository.required=true;repository.setAttribute('aria-label','GitHub repository URL');
@@ -1199,7 +1220,7 @@ function renderLinuxAgentManagement(root){
           }
           apps.appendChild(card);
         });
-        status.textContent='Agent connected. Inventory is read-only in Web UI Explore.';
+        status.textContent='Agent connected. Linux workload controls are available in Web UI Explore.';
       });
     }).catch(function(error){status.textContent=error.message||'Could not load Agent connection.'})
       .finally(function(){refresh.disabled=false});
