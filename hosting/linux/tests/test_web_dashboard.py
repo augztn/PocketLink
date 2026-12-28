@@ -43,6 +43,10 @@ def test_hosting_dashboard_is_served_without_exposing_api_credentials():
         assert "function secrets(app)" in response.text
         assert "Delete secret" in response.text
         assert "status.listening?'listening':'not listening'" in response.text
+        for label in ("Start", "Stop", "Restart", "Logs", "Builds", "Metrics", "Health check", "Resource limits", "Schedules", "Alerts", "Metrics history", "SSH keys"):
+            assert "button('" + label + "'" in response.text
+        assert "Available for dynamic workloads only" in response.text
+        assert "Runtime controls are shown but disabled for static websites." in response.text
         assert "'/secrets/'+encodeURIComponent(item.name)" in response.text
 
 
