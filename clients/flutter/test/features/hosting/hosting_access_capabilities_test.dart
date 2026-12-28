@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pocketlink_client/core/network/hosting_api_models.dart';
+import 'package:pocketlink_client/features/home/explore_search_screens.dart';
 
 void main() {
   group('HostingAccessCapabilities', () {
@@ -64,4 +65,21 @@ void main() {
       expect(runtime.reason, isNull);
     });
   });
+
+  testWidgets('hosting feature details expose platform availability', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: HostingFeatureInfoScreen(
+          title: 'Runtime Manager',
+          description: 'Manage supported application runtimes.',
+          availability: 'Linux Hosting Agent required',
+        ),
+      ),
+    );
+
+    expect(find.text('Runtime Manager'), findsOneWidget);
+    expect(find.text('Manage supported application runtimes.'), findsOneWidget);
+    expect(find.text('Linux Hosting Agent required'), findsOneWidget);
+  });
+
 }
