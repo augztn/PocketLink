@@ -40,6 +40,15 @@ internal class NativeApiServer(
         MediaShareTokenStore(MediaSharePreferencesPersistence(prefs))
     }
     private val requestBodyParser = NativeApiRequestBodyParser()
+    private val linuxHostingAgentRoutes by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        NativeLinuxHostingAgentRoutes(
+            store = LinuxHostingAgentCredentialStore(context),
+            parseJsonBody = requestBodyParser::jsonBody,
+            json = ::json,
+            bad = ::bad,
+            error = ::jsonError
+        )
+    }
     private val uploadAdmissionGate = UploadAdmissionGate(maxConcurrentUploads = 2)
     private val apiDeviceTokens by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         NativeApiDeviceTokens(prefs)
@@ -1431,6 +1440,7 @@ internal class NativeApiServer(
                 return json(job).apply { addHeader("Cache-Control", "no-store") }
             }
             hostingTerminalRoutes.serveCapabilities(session)?.let { return it }
+            linuxHostingAgentRoutes.serve(session)?.let { return it }
             if (session.uri.matches(Regex("^/api/hosting/apps/[^/]+/terminal$"))) {
                 hostingTerminalRoutes.serve(session)?.let { return it }
             }
