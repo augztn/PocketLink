@@ -64,10 +64,17 @@ internal class NativeLinuxHostingAgentRoutes(
         if (path == "/apps" && session.method == NanoHTTPD.Method.GET) {
             return ProxyTarget("/api/apps", "GET")
         }
+        if (path == "/apps" && session.method == NanoHTTPD.Method.POST) {
+            return ProxyTarget("/api/apps", "POST", requiresBody = true)
+        }
         val app = Regex("^/apps/([a-f0-9]{32})(?:/(.*))?$").matchEntire(path) ?: return null
         val appId = app.groupValues[1]
         val action = app.groupValues[2]
         return when {
+            action == "deploy/github" && session.method == NanoHTTPD.Method.POST ->
+                ProxyTarget("/api/apps/$appId/deploy/github", "POST", requiresBody = true)
+            action == "deploy/source/github" && session.method == NanoHTTPD.Method.POST ->
+                ProxyTarget("/api/apps/$appId/deploy/source/github", "POST", requiresBody = true)
             action == "status" && session.method == NanoHTTPD.Method.GET ->
                 ProxyTarget("/api/apps/$appId/status", "GET")
             action == "logs" && session.method == NanoHTTPD.Method.GET ->
