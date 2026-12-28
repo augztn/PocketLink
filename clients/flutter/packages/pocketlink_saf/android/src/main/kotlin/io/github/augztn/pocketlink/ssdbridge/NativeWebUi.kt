@@ -1198,6 +1198,7 @@ function renderLinuxSftpManagement(root){
             .then(function(){return load()}).catch(function(e){status.textContent=e.message||'Could not delete account'}).finally(function(){remove.disabled=false})};
         actions.appendChild(access);actions.appendChild(write);actions.appendChild(remove);card.appendChild(actions);usersRoot.appendChild(card);
       });
+      loadApplicationKeys();
     }).catch(function(e){status.textContent=e.message||'Could not load SFTP service';connection.textContent='Agent unavailable'})
       .finally(function(){refresh.disabled=false});
   }
