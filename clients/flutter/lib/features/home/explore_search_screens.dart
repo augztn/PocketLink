@@ -465,7 +465,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.folder_shared_rounded,
             tint: const Color(0xFF4C9DCE),
             badge: 'HOST',
-            onTap: () => _open(HostingFeatureInfoScreen(
+            onTap: () => onOpen(HostingFeatureInfoScreen(
               title: 'WebDAV Hosting',
               description: 'Expose selected PocketLink storage through WebDAV. The Android Host currently supports read access and optional write access for internal shared storage; multiple independently permissioned shares are not yet available.',
               availability: 'Android Host · available capabilities',
@@ -478,7 +478,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.rocket_launch_rounded,
             tint: const Color(0xFF7C83E8),
             badge: 'HOST',
-            onTap: () => _open(HostingFeatureInfoScreen(
+            onTap: () => onOpen(HostingFeatureInfoScreen(
               title: 'Application Deployment',
               description: 'Deploy static websites on Android Host. The Linux Hosting Agent additionally supports dynamic application workloads and Git-based deployments.',
               availability: 'Android: static sites · Linux: dynamic apps',
@@ -491,7 +491,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.memory_rounded,
             tint: const Color(0xFF4EAD91),
             badge: 'LINUX',
-            onTap: () => _open(HostingFeatureInfoScreen(
+            onTap: () => onOpen(HostingFeatureInfoScreen(
               title: 'Runtime Manager',
               description: 'Manage supported application runtimes and their lifecycle. Dynamic runtimes are provided by the Linux Hosting Agent, not the Android Host.',
               availability: 'Linux Hosting Agent required',
@@ -504,7 +504,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.account_tree_rounded,
             tint: const Color(0xFFCB9653),
             badge: 'LINUX',
-            onTap: () => _open(HostingFeatureInfoScreen(
+            onTap: () => onOpen(HostingFeatureInfoScreen(
               title: 'Build Pipelines',
               description: 'Run deployment builds, install dependencies, inspect build logs and review deployment history through the Linux Hosting Agent.',
               availability: 'Linux Hosting Agent required',
@@ -517,7 +517,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.language_rounded,
             tint: const Color(0xFF5D9CD8),
             badge: 'LINUX',
-            onTap: () => _open(HostingFeatureInfoScreen(
+            onTap: () => onOpen(HostingFeatureInfoScreen(
               title: 'Domain & HTTPS Manager',
               description: 'Configure custom domains, reverse proxy routing and TLS certificate lifecycle for hosted applications.',
               availability: 'Linux Hosting Agent required',
@@ -530,7 +530,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.terminal_rounded,
             tint: const Color(0xFF8C8FA5),
             badge: 'LINUX',
-            onTap: () => _open(HostingFeatureInfoScreen(
+            onTap: () => onOpen(HostingFeatureInfoScreen(
               title: 'SSH / SFTP Hosting',
               description: 'Manage isolated application access, SSH keys and SFTP transfers. This does not grant unrestricted host shell access.',
               availability: 'Linux Hosting Agent required',
@@ -543,7 +543,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.storage_rounded,
             tint: const Color(0xFF4CA9A2),
             badge: 'HOST',
-            onTap: () => _open(HostingFeatureInfoScreen(
+            onTap: () => onOpen(HostingFeatureInfoScreen(
               title: 'Database Manager',
               description: 'SQLite is available for local application data. Managed PostgreSQL and MySQL hosting are not currently provided.',
               availability: 'SQLite · PostgreSQL/MySQL not yet available',
@@ -556,7 +556,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.schedule_rounded,
             tint: const Color(0xFFB47BCB),
             badge: 'LINUX',
-            onTap: () => _open(HostingFeatureInfoScreen(
+            onTap: () => onOpen(HostingFeatureInfoScreen(
               title: 'Automation Manager',
               description: 'Manage scheduled jobs, deployment webhooks and background automation for hosted applications.',
               availability: 'Linux Hosting Agent required',
@@ -569,7 +569,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.monitor_heart_rounded,
             tint: const Color(0xFFCE7C75),
             badge: 'LINUX',
-            onTap: () => _open(HostingFeatureInfoScreen(
+            onTap: () => onOpen(HostingFeatureInfoScreen(
               title: 'Monitoring & Recovery',
               description: 'Inspect workload health, resource limits, metrics and alerts, and recover failed application workloads.',
               availability: 'Linux Hosting Agent required',
@@ -582,7 +582,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.backup_rounded,
             tint: const Color(0xFF6D9D79),
             badge: 'HOST',
-            onTap: () => _open(HostingFeatureInfoScreen(
+            onTap: () => onOpen(HostingFeatureInfoScreen(
               title: 'Backup & Restore',
               description: 'Android Host supports backup and restore for deployed static sites. The Linux Hosting Agent provides application backup and restoration workflows.',
               availability: 'Android: static-site backups · Linux: application backups',
