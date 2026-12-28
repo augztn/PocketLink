@@ -91,6 +91,17 @@ internal class NativeLinuxHostingAgentRoutes(
         val app = Regex("^/apps/([a-f0-9]{32})(?:/(.*))?$").matchEntire(path) ?: return null
         val appId = app.groupValues[1]
         val action = app.groupValues[2]
+        if (action == "terminal/ssh-keys") {
+            return when (session.method) {
+                NanoHTTPD.Method.GET -> ProxyTarget("/api/apps/$appId/terminal/ssh-keys", "GET")
+                NanoHTTPD.Method.POST -> ProxyTarget("/api/apps/$appId/terminal/ssh-keys", "POST", requiresBody = true)
+                else -> null
+            }
+        }
+        val sshKey = Regex("^terminal/ssh-keys/([a-f0-9]{32})$").matchEntire(action)
+        if (sshKey != null && session.method == NanoHTTPD.Method.DELETE) {
+            return ProxyTarget("/api/apps/$appId/terminal/ssh-keys/${sshKey.groupValues[1]}", "DELETE")
+        }
         return when {
             action.isEmpty() && session.method == NanoHTTPD.Method.DELETE ->
                 ProxyTarget("/api/apps/$appId", "DELETE")
