@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../../core/network/server_api.dart';
+import '../downloads/downloads_screen.dart';
+import '../files/file_manager_screen.dart';
+import '../files/documents_browser_screen.dart';
+import '../library/photo_gallery_screen.dart';
+import '../media/media_browser_screen.dart';
+import '../media/discover/discover_screen.dart';
+import '../media/media_library_catalog.dart';
+import '../search/search_screen.dart';
+import '../storage/storage_browser_screen.dart';
 import '../hosting/application_hosting_screen.dart';
 import '../ai/host_ai_model_manager_screen.dart';
 
-class RemoteHostManagementScreen extends StatefulWidget {
+class RemoteHostManagementScreen extends StatelessWidget {
   const RemoteHostManagementScreen({
     required this.api,
     this.onHome,
@@ -14,13 +23,109 @@ class RemoteHostManagementScreen extends StatefulWidget {
   final ServerApi api;
   final VoidCallback? onHome;
 
+  void _open(BuildContext context, Widget screen) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+  }
+
+  Widget _entry(BuildContext context, String title, String subtitle,
+      IconData icon, VoidCallback onTap) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+        leading: Icon(icon),
+        title: Text(title),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: onTap,
+      ),
+    );
+  }
+
+  String _sectionTitle(String section) => switch (section) {
+        'overview' => 'Host Overview',
+        'webdav' => 'WebDAV',
+        'media' => 'Media Server',
+        'cloudflare' => 'Remote Access',
+        'mcp' => 'MCP Integration',
+        'diagnostics' => 'Diagnostics',
+        'storage' => 'Host Storage',
+        _ => 'Host Services',
+      };
+
   @override
-  State<RemoteHostManagementScreen> createState() =>
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: onHome ?? () => Navigator.maybePop(context),
+        ),
+        title: const Text('Remote Host'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          Text('Browse and manage features provided by the connected Host.',
+              style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 14),
+          _entry(context, 'Discover', 'Explore available media and sources',
+              Icons.explore_rounded, () => _open(context, DiscoverScreen(api: api))),
+          _entry(context, 'Photos', 'Browse photos stored on the Host',
+              Icons.photo_library_rounded, () => _open(context, PhotoGalleryScreen(api: api))),
+          _entry(context, 'Videos', 'Browse Host videos',
+              Icons.play_circle_fill_rounded, () => _open(context, MediaBrowserScreen(api: api, type: MediaLibraryType.video))),
+          _entry(context, 'Music', 'Browse Host music and albums',
+              Icons.headphones_rounded, () => _open(context, MediaBrowserScreen(api: api, type: MediaLibraryType.music))),
+          _entry(context, 'Documents', 'Browse Host documents',
+              Icons.description_rounded, () => _open(context, DocumentsBrowserScreen(api: api))),
+          _entry(context, 'Files', 'Browse Host folders and files',
+              Icons.folder_rounded, () => _open(context, FileManagerScreen(api: api))),
+          _entry(context, 'Search', 'Search content on the Host',
+              Icons.search_rounded, () => _open(context, SearchScreen(api: api))),
+          _entry(context, 'Downloads', 'View Host-related downloads',
+              Icons.download_rounded, () => _open(context, DownloadsScreen(api: api))),
+          _entry(context, 'Storage', 'Browse Host storage',
+              Icons.storage_rounded, () => _open(context, StorageBrowserScreen(api: api))),
+          _entry(context, 'WebDAV', 'Configure Host WebDAV sharing',
+              Icons.folder_shared_outlined, () => _open(context, _RemoteHostServicesScreen(api: api, section: 'webdav'))),
+          _entry(context, 'Media Server', 'Manage DLNA, transcoding and indexing',
+              Icons.cast_connected_rounded, () => _open(context, _RemoteHostServicesScreen(api: api, section: 'media'))),
+          _entry(context, 'Remote Access', 'Manage Cloudflare connectivity',
+              Icons.public_rounded, () => _open(context, _RemoteHostServicesScreen(api: api, section: 'cloudflare'))),
+          _entry(context, 'MCP Integration', 'Manage paired MCP clients and approvals',
+              Icons.hub_outlined, () => _open(context, _RemoteHostServicesScreen(api: api, section: 'mcp'))),
+          _entry(context, 'Diagnostics', 'View Host operational events',
+              Icons.receipt_long_outlined, () => _open(context, _RemoteHostServicesScreen(api: api, section: 'diagnostics'))),
+          _entry(context, 'Host Overview', 'View connected Host health and storage status',
+              Icons.monitor_heart_outlined, () => _open(context, _RemoteHostServicesScreen(api: api, section: 'overview'))),
+          _entry(context, 'Local AI', 'Manage Host AI models',
+              Icons.memory_rounded, () => _open(context, HostAiModelManagerScreen(api: api))),
+          _entry(context, 'Application Hosting', 'Manage hosted apps and deployments',
+              Icons.apps_rounded, () => _open(context, ApplicationHostingScreen(api: api))),
+        ],
+      ),
+    );
+  }
+}
+
+class _RemoteHostServicesScreen extends StatefulWidget {
+  const _RemoteHostServicesScreen({
+    required this.api,
+    required this.section,
+  });
+
+  final ServerApi api;
+  final String section;
+
+  @override
+  State<_RemoteHostServicesScreen> createState() =>
       _RemoteHostManagementScreenState();
 }
 
 class _RemoteHostManagementScreenState
-    extends State<RemoteHostManagementScreen> {
+    extends State<_RemoteHostServicesScreen> {
   HostSystemTelemetry? _telemetry;
   Map<String, dynamic>? _webDav;
   Map<String, dynamic>? _dlna;
@@ -1024,7 +1129,7 @@ class _RemoteHostManagementScreenState
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: widget.onHome ?? () => Navigator.maybePop(context),
         ),
-        title: const Text('Remote Host Management'),
+        title: Text(_sectionTitle(widget.section)),
         actions: [
           IconButton(
             tooltip: 'Refresh Host settings',
@@ -1041,20 +1146,21 @@ class _RemoteHostManagementScreenState
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                 children: [
                   Text(
-                    'Manage supported services on the connected Host. Changes are sent to the Host and saved there.',
+                    'Changes are sent to the connected Host and saved there.',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 14),
-                  _overview(),
-                  _webDavSection(),
-                  _dlnaSection(),
-                  _transcodingSection(),
-                  _indexSection(),
-                  _cloudflareSection(),
-                  _mcpSection(),
-                  _diagnosticsSection(),
-                  _storageSection(),
-                  _localOnlySection(),
+                  if (widget.section == 'overview') _overview(),
+                  if (widget.section == 'webdav') _webDavSection(),
+                  if (widget.section == 'media') ...[
+                    _dlnaSection(),
+                    _transcodingSection(),
+                    _indexSection(),
+                  ],
+                  if (widget.section == 'cloudflare') _cloudflareSection(),
+                  if (widget.section == 'mcp') _mcpSection(),
+                  if (widget.section == 'diagnostics') _diagnosticsSection(),
+                  if (widget.section == 'storage') _storageSection(),
                 ],
               ),
             ),
