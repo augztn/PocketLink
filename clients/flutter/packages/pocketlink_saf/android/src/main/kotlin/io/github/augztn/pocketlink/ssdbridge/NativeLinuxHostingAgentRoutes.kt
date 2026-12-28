@@ -3,6 +3,8 @@ package io.github.augztn.pocketlink.ssdbridge
 import fi.iki.elonen.NanoHTTPD
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
 import org.json.JSONObject
 import java.net.URI
 import java.io.ByteArrayOutputStream
@@ -30,14 +32,64 @@ internal class NativeLinuxHostingAgentRoutes(
             NanoHTTPD.Method.DELETE -> disconnect()
             else -> error(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "Unsupported Agent connection operation")
         }
-        val upstreamPath = when {
-            session.uri == "$PROXY_PATH/capabilities" && session.method == NanoHTTPD.Method.GET -> "/api/capabilities"
-            session.uri == "$PROXY_PATH/apps" && session.method == NanoHTTPD.Method.GET -> "/api/apps"
-            session.uri.startsWith("$PROXY_PATH/") ->
-                return error(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "Only Agent capabilities and application listing are available through this proxy")
-            else -> return null
+        if (session.uri.startsWith("$PROXY_PATH/")) {
+            val target = resolveProxyTarget(session) ?: return error(
+                NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED,
+                "This Agent route or HTTP method is not available through the Host proxy."
+            )
+            val body = if (target.method == "POST") {
+                val parsed = if (session.method == NanoHTTPD.Method.POST) parseJsonBody(session) else null
+                if (target.requiresBody && parsed == null) return bad("A JSON request body is required.")
+                parsed
+            } else null
+            if (body != null && body.toString().toByteArray(StandardCharsets.UTF_8).size > MAX_REQUEST_BYTES) {
+                return bad("Agent request body is too large.")
+            }
+            return proxy(target.path, target.method, body)
         }
-        return proxy(upstreamPath)
+        return null
+    }
+
+    private data class ProxyTarget(
+        val path: String,
+        val method: String,
+        val requiresBody: Boolean = false
+    )
+
+    private fun resolveProxyTarget(session: NanoHTTPD.IHTTPSession): ProxyTarget? {
+        val path = session.uri.removePrefix(PROXY_PATH)
+        if (path == "/capabilities" && session.method == NanoHTTPD.Method.GET) {
+            return ProxyTarget("/api/capabilities", "GET")
+        }
+        if (path == "/apps" && session.method == NanoHTTPD.Method.GET) {
+            return ProxyTarget("/api/apps", "GET")
+        }
+        val app = Regex("^/apps/([a-f0-9]{32})(?:/(.*))?$").matchEntire(path) ?: return null
+        val appId = app.groupValues[1]
+        val action = app.groupValues[2]
+        return when {
+            action == "status" && session.method == NanoHTTPD.Method.GET ->
+                ProxyTarget("/api/apps/$appId/status", "GET")
+            action == "logs" && session.method == NanoHTTPD.Method.GET ->
+                ProxyTarget("/api/apps/$appId/logs", "GET")
+            action == "deployments" && session.method == NanoHTTPD.Method.GET ->
+                ProxyTarget("/api/apps/$appId/deployments", "GET")
+            action == "builds" && session.method == NanoHTTPD.Method.GET ->
+                ProxyTarget("/api/apps/$appId/builds", "GET")
+            action == "resource-limits" && session.method == NanoHTTPD.Method.GET ->
+                ProxyTarget("/api/apps/$appId/resource-limits", "GET")
+            action == "metrics" && session.method == NanoHTTPD.Method.GET ->
+                ProxyTarget("/api/apps/$appId/metrics", "GET")
+            action == "alerts" && session.method == NanoHTTPD.Method.GET ->
+                ProxyTarget("/api/apps/$appId/alerts", "GET")
+            action in setOf("start", "stop", "restart") && session.method == NanoHTTPD.Method.POST ->
+                ProxyTarget("/api/apps/$appId/$action", "POST")
+            action == "domain" && session.method == NanoHTTPD.Method.POST ->
+                ProxyTarget("/api/apps/$appId/domain", "POST", requiresBody = true)
+            action == "domain" && session.method == NanoHTTPD.Method.DELETE ->
+                ProxyTarget("/api/apps/$appId/domain", "DELETE")
+            else -> null
+        }
     }
 
     private fun connectionStatus(): NanoHTTPD.Response {
@@ -65,7 +117,7 @@ internal class NativeLinuxHostingAgentRoutes(
                 return error(BAD_GATEWAY, "Agent returned an invalid capability response.")
             }
             val capabilities = try { JSONObject(String(bytes, StandardCharsets.UTF_8)) } catch (_: Exception) {
-                return error(NanoHTTPD.Response.Status.BAD_GATEWAY, "Agent returned malformed capability data.")
+                return error(BAD_GATEWAY, "Agent returned malformed capability data.")
             }
             return try {
                 store.save(endpoint, token)
@@ -84,33 +136,49 @@ internal class NativeLinuxHostingAgentRoutes(
         error(NanoHTTPD.Response.Status.INTERNAL_ERROR, "Could not clear Agent credentials.")
     }
 
-    private fun proxy(path: String): NanoHTTPD.Response {
+    private fun proxy(path: String, method: String, body: JSONObject?): NanoHTTPD.Response {
         val config = store.read() ?: return error(NanoHTTPD.Response.Status.CONFLICT, "Connect a Linux Hosting Agent first.")
-        val request = request(config.endpoint, path, config.token)
-            ?: return error(NanoHTTPD.Response.Status.BAD_GATEWAY, "Stored Agent endpoint is invalid.")
+        val request = request(config.endpoint, path, config.token, method, body)
+            ?: return error(BAD_GATEWAY, "Stored Agent endpoint is invalid.")
         val upstream = try { client.newCall(request).execute() } catch (_: Exception) {
             return error(NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE, "Linux Hosting Agent is unreachable.")
         }
         upstream.use {
             if (it.code == 401 || it.code == 403) {
-                return error(NanoHTTPD.Response.Status.BAD_GATEWAY, "Linux Hosting Agent rejected the stored credential.")
+                return error(BAD_GATEWAY, "Linux Hosting Agent rejected the stored credential.")
             }
-            if (it.code != 200) {
-                return error(NanoHTTPD.Response.Status.BAD_GATEWAY, "Linux Hosting Agent request failed (HTTP ${it.code}).")
+            if (it.code !in 200..299) {
+                return error(BAD_GATEWAY, "Linux Hosting Agent request failed (HTTP ${it.code}).")
             }
             val bytes = readBody(it)
-            if (bytes == null || bytes.isEmpty()) {
-                return error(NanoHTTPD.Response.Status.BAD_GATEWAY, "Linux Hosting Agent returned an invalid or oversized response.")
+            if (bytes == null) {
+                return error(BAD_GATEWAY, "Linux Hosting Agent returned an oversized response.")
             }
             return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK,
                 "application/json; charset=utf-8", String(bytes, StandardCharsets.UTF_8)).noStore()
         }
     }
 
-    private fun request(endpoint: String, path: String, token: String): Request? {
+    private fun request(
+        endpoint: String,
+        path: String,
+        token: String,
+        method: String = "GET",
+        body: JSONObject? = null
+    ): Request? {
         val url = endpoint + path
-        return Request.Builder().url(url).header("Authorization", "Bearer $token")
-            .header("Accept", "application/json").get().build()
+        val builder = Request.Builder().url(url)
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
+        return when (method) {
+            "GET" -> builder.get().build()
+            "DELETE" -> builder.delete().build()
+            "POST" -> {
+                val bytes = body?.toString()?.toByteArray(StandardCharsets.UTF_8) ?: ByteArray(0)
+                builder.post(bytes.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+            }
+            else -> null
+        }
     }
 
     private fun readBody(response: okhttp3.Response): ByteArray? {
@@ -156,6 +224,7 @@ internal class NativeLinuxHostingAgentRoutes(
         private const val CONNECTION_PATH = "/api/hosting-agent/connection"
         private const val PROXY_PATH = "/api/hosting-agent/proxy"
         private const val MAX_RESPONSE_BYTES = 1024 * 1024
+        private const val MAX_REQUEST_BYTES = 32 * 1024
         private val BAD_GATEWAY = NanoHTTPD.Response.Status.lookup(502) ?: NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE
         private val LOCAL_HTTP_HOSTS = setOf("localhost", "127.0.0.1", "::1")
     }
