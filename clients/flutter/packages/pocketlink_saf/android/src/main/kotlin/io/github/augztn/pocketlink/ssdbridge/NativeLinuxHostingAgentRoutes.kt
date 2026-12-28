@@ -62,7 +62,7 @@ internal class NativeLinuxHostingAgentRoutes(
             }
             val bytes = readBody(it)
             if (bytes == null || bytes.isEmpty()) {
-                return error(NanoHTTPD.Response.Status.BAD_GATEWAY, "Agent returned an invalid capability response.")
+                return error(BAD_GATEWAY, "Agent returned an invalid capability response.")
             }
             val capabilities = try { JSONObject(String(bytes, StandardCharsets.UTF_8)) } catch (_: Exception) {
                 return error(NanoHTTPD.Response.Status.BAD_GATEWAY, "Agent returned malformed capability data.")
@@ -108,10 +108,7 @@ internal class NativeLinuxHostingAgentRoutes(
     }
 
     private fun request(endpoint: String, path: String, token: String): Request? {
-        val uri = runCatching { URI(endpoint) }.getOrNull() ?: return null
-        val url = runCatching {
-            endpoint + path
-        }.getOrNull() ?: return null
+        val url = endpoint + path
         return Request.Builder().url(url).header("Authorization", "Bearer $token")
             .header("Accept", "application/json").get().build()
     }
