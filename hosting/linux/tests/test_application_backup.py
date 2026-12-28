@@ -130,5 +130,5 @@ def test_restore_rejects_symlinked_category_root_without_writing_outside(tmp_pat
     with backup.open("rb") as stream,pytest.raises(BackupError,match="symbolic-link directory"):
         restore_backup(dst,_database(),stream,KEY)
     assert list(outside.iterdir())==[]
-    assert not (dst/"state").glob("restore-*").__iter__().__next__() if list((dst/"state").glob("restore-*")) else True
+    assert not list((dst/"state").glob("restore-*"))
     backup.unlink()
