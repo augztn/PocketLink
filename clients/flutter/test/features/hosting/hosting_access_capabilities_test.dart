@@ -78,7 +78,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Runtime Manager'), findsOneWidget);
+    expect(find.text('Runtime Manager'), findsNWidgets(2));
     expect(find.text('Manage supported application runtimes.'), findsOneWidget);
     expect(find.text('Linux Hosting Agent required'), findsOneWidget);
   });
