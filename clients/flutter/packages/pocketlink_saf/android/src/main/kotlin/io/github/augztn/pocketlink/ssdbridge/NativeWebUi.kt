@@ -788,6 +788,9 @@ function switchView(view){
   }else if(view==='discover'){
     setPageHeading('Discover','Explore music, moods and recommendations.',false);
     renderDiscover();
+  }else if(view.indexOf('hosting-')===0){
+    setPageHeading('Hosting','Hosting capability details and platform availability.',false);
+    renderHostingFeature(view.slice('hosting-'.length));
   }else if(view==='ai'){
     setPageHeading('Local AI','Chat with a model running on your PocketLink Host.',false);
     renderLocalAi();
@@ -1028,7 +1031,17 @@ function renderExplore(){
     ['▦','Files','Browse and manage server folders','files'],
     ['⌕','Search','Search across indexed storage','search'],
     ['✧','Local AI','Chat with a model on this Host','ai'],
-    ['↓','Downloads','Manage host-side URL downloads','downloads']
+    ['↓','Downloads','Manage host-side URL downloads','downloads'],
+    ['▣','WebDAV Hosting','Shared folders and access permissions','hosting-webdav'],
+    ['↗','Application Deployment','Publish websites and applications','hosting-deployment'],
+    ['⌘','Runtime Manager','Node.js, Python, Go, PHP, Bun and Deno','hosting-runtimes'],
+    ['⚙','Build Pipelines','Builds, dependencies, logs and history','hosting-builds'],
+    ['◎','Domain & HTTPS','Custom domains and TLS certificates','hosting-domains'],
+    ['›_','SSH / SFTP','Isolated access and file transfers','hosting-ssh'],
+    ['▤','Database Manager','SQLite and application data','hosting-database'],
+    ['◷','Automation Manager','Scheduled jobs, webhooks and workers','hosting-automation'],
+    ['⌁','Monitoring & Recovery','Health, limits, metrics and alerts','hosting-monitoring'],
+    ['↻','Backup & Restore','Backups and deployment recovery','hosting-backups']
   ];
   cards.forEach(function(entry){
     var card=node('button','explore-card'),icon=node('span','explore-icon',entry[0]),body=node('span','');
@@ -1040,6 +1053,35 @@ function renderExplore(){
     grid.appendChild(card);
   });
   root.appendChild(grid);
+}
+function renderHostingFeature(featureId){
+  var root=$('dynamicView');
+  var catalog={
+    webdav:{title:'WebDAV Hosting',description:'Expose PocketLink storage through WebDAV. Android Host supports read access and optional write access for internal shared storage. Multiple independently permissioned shares are not currently available.',availability:'Android Host · current WebDAV controls are in Host Modules'},
+    deployment:{title:'Application Deployment',description:'Android Host supports static website deployment from ZIP and public Git sources. The Linux Hosting Agent additionally supports dynamic application workloads and Git-based deployments.',availability:'Android: static sites · Linux: dynamic apps'},
+    runtimes:{title:'Runtime Manager',description:'Manage supported runtime versions and application lifecycle for Node.js, Python, Go, PHP, Bun and Deno workloads.',availability:'Linux Hosting Agent required'},
+    builds:{title:'Build Pipelines',description:'Run deployment builds, install dependencies, inspect build logs and review deployment history.',availability:'Linux Hosting Agent required'},
+    domains:{title:'Domain & HTTPS Manager',description:'Configure custom domains, reverse proxy routing and TLS certificate lifecycle for hosted applications.',availability:'Linux Hosting Agent required'},
+    ssh:{title:'SSH / SFTP Hosting',description:'Manage isolated application access, SSH keys and SFTP transfers. This is not unrestricted host shell access.',availability:'Linux Hosting Agent required'},
+    database:{title:'Database Manager',description:'SQLite is available for local application data. Managed PostgreSQL and MySQL hosting are not currently provided.',availability:'SQLite available · PostgreSQL/MySQL not yet available'},
+    automation:{title:'Automation Manager',description:'Manage scheduled jobs, deployment webhooks and background automation for hosted applications.',availability:'Linux Hosting Agent required'},
+    monitoring:{title:'Monitoring & Recovery',description:'Inspect workload health, resource limits, metrics and alerts, and recover failed application workloads.',availability:'Linux Hosting Agent required'},
+    backups:{title:'Backup & Restore',description:'Android Host supports backup and restore for deployed static sites. The Linux Hosting Agent provides application backup and restoration workflows.',availability:'Android: static-site backups · Linux: application backups'}
+  };
+  var item=catalog[featureId];
+  if(!item){showError(new Error('This hosting feature is not available.'));return}
+  root.textContent='';
+  var back=node('button','btn quiet','← Back to Explore');
+  back.type='button';back.onclick=function(){switchView('explore')};
+  root.appendChild(back);
+  var panel=node('section','card host-panel');
+  panel.style.marginTop='14px';
+  panel.appendChild(node('h2','',item.title));
+  panel.appendChild(node('p','muted-copy',item.description));
+  var availability=node('div','pill',item.availability);
+  availability.style.marginTop='10px';
+  panel.appendChild(availability);
+  root.appendChild(panel);
 }
 function renderAiModelManager(root){
   var panel=node('section','card ai-manager'),head=node('div','ai-manager-head'),title=node('h2','','Host model management'),actions=node('div','ai-manager-actions'),refresh=node('button','btn quiet','Refresh');
