@@ -1192,6 +1192,16 @@ function renderLinuxAgentManagement(root){
               };
               controls.appendChild(inspect);
             });
+            var deleteApp=node('button','btn quiet','Delete application');deleteApp.type='button';
+            deleteApp.onclick=function(){
+              if(!confirm('Permanently delete '+(app.name||app.slug)+' and its hosted workloads and deployment data?'))return;
+              deleteApp.disabled=true;status.textContent='Deleting application…';
+              api('/api/hosting-agent/proxy/apps/'+appId,{method:'DELETE'})
+                .then(function(r){return r.json()}).then(function(){status.textContent='Application deleted.';return load()})
+                .catch(function(error){status.textContent=error.message||'Could not delete application'})
+                .finally(function(){deleteApp.disabled=false});
+            };
+            controls.appendChild(deleteApp);
             card.appendChild(controls);
             if(app.kind==='website'){
               var domainForm=node('form','web-settings-grid');
