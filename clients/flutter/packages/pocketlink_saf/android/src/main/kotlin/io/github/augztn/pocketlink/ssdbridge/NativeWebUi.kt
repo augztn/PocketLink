@@ -1058,6 +1058,7 @@ function renderHostingFeature(featureId){
   var root=$('dynamicView');
   if(featureId==='webdav'){renderWebDavManagement(root);return}
   if(featureId==='deployment'){renderApplicationDeployment(root);return}
+  if(['runtimes','builds','domains','ssh','automation','monitoring'].includes(featureId)){renderLinuxAgentManagement(root);return}
   var catalog={
     webdav:{title:'WebDAV Hosting',description:'Expose PocketLink storage through WebDAV. Android Host supports read access and optional write access for internal shared storage. Multiple independently permissioned shares are not currently available.',availability:'Android Host · current WebDAV controls are in Host Modules'},
     deployment:{title:'Application Deployment',description:'Android Host supports static website deployment from ZIP and public Git sources. The Linux Hosting Agent additionally supports dynamic application workloads and Git-based deployments.',availability:'Android: static sites · Linux: dynamic apps'},
@@ -1084,6 +1085,73 @@ function renderHostingFeature(featureId){
   availability.style.marginTop='10px';
   panel.appendChild(availability);
   root.appendChild(panel);
+}
+function renderLinuxAgentManagement(root){
+  root.textContent='';
+  var panel=node('section','card host-panel'),head=node('div','ai-manager-head');
+  head.appendChild(node('h2','','Linux Hosting Agent connection'));
+  var refresh=node('button','btn quiet','Refresh');refresh.type='button';head.appendChild(refresh);panel.appendChild(head);
+  var status=node('p','muted-copy','Checking Agent connection…');
+  var endpointLabel=node('div','pill','Not connected');
+  var form=node('form','web-settings-grid'),endpoint=node('input'),token=node('input'),connect=node('button','btn primary','Connect Agent');
+  endpoint.type='url';endpoint.required=true;endpoint.placeholder='https://your-agent.example.ts.net';endpoint.setAttribute('aria-label','Linux Hosting Agent HTTPS endpoint');
+  token.type='password';token.required=true;token.autocomplete='new-password';token.placeholder='Agent bearer token';token.setAttribute('aria-label','Linux Hosting Agent bearer token');
+  connect.type='submit';form.appendChild(endpoint);form.appendChild(token);form.appendChild(connect);
+  panel.appendChild(form);
+  var actions=node('div','ai-manager-actions'),disconnect=node('button','btn quiet','Disconnect Agent');
+  disconnect.type='button';disconnect.disabled=true;actions.appendChild(disconnect);panel.appendChild(actions);
+  panel.appendChild(node('p','muted-copy','The bearer token is sent once to this authenticated Host and encrypted with Android Keystore. It is never stored in browser storage or returned by the Host API. The browser interface currently provides read-only Agent capabilities and application inventory; workload changes remain in the Linux Hosting Agent manager.'));
+  var capabilities=node('div','ai-runtime-grid'),apps=node('div','ai-model-list');
+  panel.appendChild(sectionTitle('Agent capabilities'));panel.appendChild(capabilities);
+  panel.appendChild(sectionTitle('Linux-hosted applications'));panel.appendChild(apps);
+  root.appendChild(panel);
+  var busy=false;
+  function stat(label,value){var item=node('div','ai-runtime-stat');item.appendChild(node('small','',label));item.appendChild(node('strong','',value==null||value===''?'Unavailable':String(value)));capabilities.appendChild(item)}
+  function load(){
+    refresh.disabled=true;status.textContent='Checking Agent connection…';
+    return api('/api/hosting-agent/connection').then(function(r){return r.json()}).then(function(connection){
+      endpointLabel.textContent=connection.connected?'Connected · '+connection.endpoint:'Not connected';
+      disconnect.disabled=!connection.connected;
+      if(!connection.connected){status.textContent='Connect a Linux Hosting Agent to view its capabilities and applications.';capabilities.textContent='';apps.textContent='';return}
+      status.textContent='Loading Agent inventory…';
+      return Promise.all([
+        api('/api/hosting-agent/proxy/capabilities').then(function(r){return r.json()}),
+        api('/api/hosting-agent/proxy/apps').then(function(r){return r.json()})
+      ]).then(function(values){
+        var manifest=values[0]||{},inventory=values[1]||{},items=inventory.items||[];
+        capabilities.textContent='';
+        stat('Agent','Online');stat('Schema',manifest.schema_version||'Available');
+        stat('Capabilities',Array.isArray(manifest.capabilities)?manifest.capabilities.length:'Reported');
+        stat('Applications',items.length);
+        apps.textContent='';
+        if(!items.length)apps.appendChild(node('p','muted-copy','No Linux-hosted applications are registered.'));
+        items.forEach(function(app){
+          var card=node('article','card host-panel');
+          card.appendChild(node('strong','',app.name||app.slug||'Unnamed application'));
+          card.appendChild(node('p','muted-copy',(app.slug||'')+' · '+String(app.runtime||'unknown')+' · '+String(app.state||'unknown').toUpperCase()));
+          apps.appendChild(card);
+        });
+        status.textContent='Agent connected. Inventory is read-only in Web UI Explore.';
+      });
+    }).catch(function(error){status.textContent=error.message||'Could not load Agent connection.'})
+      .finally(function(){refresh.disabled=false});
+  }
+  form.onsubmit=function(event){
+    event.preventDefault();if(busy)return;
+    busy=true;connect.disabled=true;status.textContent='Verifying Agent credentials…';
+    api('/api/hosting-agent/connection',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({endpoint:endpoint.value.trim(),token:token.value})})
+      .then(function(r){return r.json()}).then(function(){
+        token.value='';status.textContent='Agent verified and securely paired.';return load();
+      }).catch(function(error){status.textContent=error.message||'Agent pairing failed.'})
+      .finally(function(){busy=false;connect.disabled=false});
+  };
+  disconnect.onclick=function(){
+    if(!confirm('Disconnect this Linux Hosting Agent from the PocketLink Host?'))return;
+    disconnect.disabled=true;
+    api('/api/hosting-agent/connection',{method:'DELETE'}).then(function(){endpoint.value='';token.value='';return load()})
+      .catch(function(error){status.textContent=error.message||'Could not disconnect Agent.';disconnect.disabled=false});
+  };
+  refresh.onclick=load;panel.insertBefore(endpointLabel,status);load();
 }
 function renderApplicationDeployment(root){
   root.textContent='';
