@@ -1218,8 +1218,75 @@ function renderLinuxSftpManagement(root){
   };
   load();
 }
+function renderLinuxBackupManagement(root){
+  root.textContent='';
+  var panel=node('section','card host-panel'),head=node('div','ai-manager-head');
+  head.appendChild(node('h2','','Application backup and restore'));
+  var refresh=node('button','btn quiet','Refresh');refresh.type='button';head.appendChild(refresh);panel.appendChild(head);
+  var status=node('p','muted-copy','Checking Linux Hosting Agent connection…');
+  panel.appendChild(status);
+  panel.appendChild(node('p','muted-copy','Backups include application metadata, deployment history, workload data and encrypted application secrets. Stop dynamic workloads before creating a backup. Restores never overwrite an existing app; restored dynamic workloads remain stopped and scheduled jobs are disabled.'));
+  panel.appendChild(sectionTitle('Restore a PocketLink backup'));
+  var restoreForm=node('form','web-settings-grid'),fileInput=node('input'),restoreButton=node('button','btn primary','Restore backup');
+  fileInput.type='file';fileInput.accept='.zip,application/zip';fileInput.required=true;fileInput.setAttribute('aria-label','PocketLink application backup ZIP');
+  restoreButton.type='submit';restoreForm.appendChild(fileInput);restoreForm.appendChild(restoreButton);panel.appendChild(restoreForm);
+  panel.appendChild(sectionTitle('Linux-hosted applications'));
+  var appsRoot=node('div','ai-model-list');panel.appendChild(appsRoot);root.appendChild(panel);
+  var busy=false;
+  function load(){
+    refresh.disabled=true;status.textContent='Loading Agent connection…';appsRoot.textContent='';
+    return api('/api/hosting-agent/connection').then(function(r){return r.json()}).then(function(connection){
+      if(!connection.connected){
+        status.textContent='Connect a Linux Hosting Agent before creating or restoring application backups.';
+        var connect=node('button','btn primary','Open Runtime Manager to connect');connect.type='button';
+        connect.onclick=function(){switchView('runtimes')};appsRoot.appendChild(connect);return;
+      }
+      status.textContent='Loading applications…';
+      return api('/api/hosting-agent/proxy/apps').then(function(r){return r.json()}).then(function(data){
+        var items=data.items||[];
+        if(!items.length)appsRoot.appendChild(node('p','muted-copy','No Linux-hosted applications are registered yet.'));
+        items.forEach(function(app){
+          var appId=String(app.id||'');
+          if(!/^[a-f0-9]{32}$/.test(appId))return;
+          var card=node('article','card host-panel');
+          card.appendChild(node('strong','',app.name||app.slug||'Unnamed application'));
+          card.appendChild(node('p','muted-copy',String(app.runtime||'unknown')+' · '+String(app.state||'unknown')));
+          var download=node('button','btn quiet','Download backup');download.type='button';
+          download.onclick=function(){
+            download.disabled=true;status.textContent='Preparing backup…';
+            api('/api/hosting-agent/proxy/apps/'+appId+'/backup').then(function(r){return r.blob()}).then(function(blob){
+              var url=URL.createObjectURL(blob),link=document.createElement('a');
+              link.href=url;link.download='pocketlink-'+appId+'-backup.zip';document.body.appendChild(link);link.click();link.remove();
+              setTimeout(function(){URL.revokeObjectURL(url)},60000);status.textContent='Backup download started.';
+            }).catch(function(e){status.textContent=e.message||'Could not download application backup'})
+              .finally(function(){download.disabled=false});
+          };
+          card.appendChild(download);appsRoot.appendChild(card);
+        });
+        status.textContent='Backup manager ready · '+items.length+' application(s).';
+      });
+    }).catch(function(e){status.textContent=e.message||'Could not load backup manager'});
+  }
+  refresh.onclick=load;
+  restoreForm.onsubmit=function(event){
+    event.preventDefault();if(busy)return;
+    var file=fileInput.files&&fileInput.files[0];if(!file)return;
+    if(file.size<=0||file.size>1024*1024*1024){status.textContent='Choose a non-empty ZIP backup no larger than 1 GiB.';return}
+    if(!/\\.zip$/i.test(file.name)){status.textContent='Choose a PocketLink .zip backup.';return}
+    if(!confirm('Restore this backup as a new application? Existing applications and files will not be overwritten. Dynamic workloads remain stopped after restore.'))return;
+    busy=true;restoreButton.disabled=true;status.textContent='Uploading and validating backup…';
+    var data=new FormData();data.append('file',file,file.name);
+    api('/api/hosting-agent/proxy/apps/restore',{method:'POST',body:data})
+      .then(function(r){return r.json()})
+      .then(function(result){fileInput.value='';var app=result.application||{};status.textContent='Restored '+(app.name||app.slug||'application')+'.';return load()})
+      .catch(function(e){status.textContent=e.message||'Could not restore application backup'})
+      .finally(function(){busy=false;restoreButton.disabled=false});
+  };
+  load();
+}
 function renderLinuxAgentManagement(root,featureId){
   if(featureId==='ssh'){renderLinuxSftpManagement(root);return}
+  if(featureId==='backups'){renderLinuxBackupManagement(root);return}
   root.textContent='';
   var panel=node('section','card host-panel'),head=node('div','ai-manager-head');
   head.appendChild(node('h2','','Linux Hosting Agent connection'));
