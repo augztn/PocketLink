@@ -163,7 +163,7 @@ internal class NativeLinuxHostingAgentRoutes(
         }
         if (upstream.code !in 200..299) {
             upstream.close()
-            return error(BAD_GATEWAY, "Linux Hosting Agent backup failed (HTTP \${upstream.code}).")
+            return error(BAD_GATEWAY, "Linux Hosting Agent backup failed (HTTP ${upstream.code}).")
         }
         val body = upstream.body
         if (body == null || body.contentLength() > MAX_BACKUP_BYTES) {
@@ -222,7 +222,7 @@ internal class NativeLinuxHostingAgentRoutes(
                     file.asRequestBody("application/zip".toMediaType()))
                 .build()
             val request = Request.Builder().url(config.endpoint + "/api/apps/restore")
-                .header("Authorization", "Bearer \${config.token}")
+                .header("Authorization", "Bearer ${config.token}")
                 .header("Accept", "application/json")
                 .post(multipart).build()
             val upstream = try { backupClient.newCall(request).execute() } catch (_: Exception) {
@@ -233,7 +233,7 @@ internal class NativeLinuxHostingAgentRoutes(
                     return error(BAD_GATEWAY, "Linux Hosting Agent rejected the stored credential.")
                 }
                 if (it.code !in 200..299) {
-                    return error(BAD_GATEWAY, "Linux Hosting Agent restore failed (HTTP \${it.code}).")
+                    return error(BAD_GATEWAY, "Linux Hosting Agent restore failed (HTTP ${it.code}).")
                 }
                 val bytes = readBody(it)
                     ?: return error(BAD_GATEWAY, "Linux Hosting Agent returned an oversized restore response.")
