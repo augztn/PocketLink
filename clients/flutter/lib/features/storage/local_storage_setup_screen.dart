@@ -2366,11 +2366,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 icon: Icons.storage_rounded,
                 title: 'Database Manager',
                 subtitle: 'SQLite and application data',
-                status: 'SQLite · SQL servers unavailable',
-                onTap: () => _showHostingModuleInfo(
-                  'Database Manager',
-                  'SQLite is available for local application data. Managed PostgreSQL and MySQL hosting are not currently provided.',
-                  'SQLite available · PostgreSQL/MySQL not yet available',
+                status: 'Linux Hosting Agent required',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LinuxHostingAgentPanel(),
+                  ),
                 ),
               ),
               _serviceDestinationCard(
