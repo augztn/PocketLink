@@ -1441,6 +1441,12 @@ internal class NativeApiServer(
                 return json(job).apply { addHeader("Cache-Control", "no-store") }
             }
             hostingTerminalRoutes.serveCapabilities(session)?.let { return it }
+            if (session.uri == "/api/hosting-agent/proxy/apps/restore" && session.method == Method.POST) {
+                return withUploadAdmission {
+                    linuxHostingAgentRoutes.serve(session)
+                        ?: jsonError(Response.Status.NOT_FOUND, "Agent backup restore route not found")
+                }
+            }
             linuxHostingAgentRoutes.serve(session)?.let { return it }
             if (session.uri.matches(Regex("^/api/hosting/apps/[^/]+/terminal$"))) {
                 hostingTerminalRoutes.serve(session)?.let { return it }
