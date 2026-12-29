@@ -1,0 +1,3 @@
+[submodule "clients/flutter/packages/pac_engine/upstream"]
+	path = clients/flutter/packages/pac_engine/upstream
+	url = https://github.com/augztn/Pocket-Audio-Core.git

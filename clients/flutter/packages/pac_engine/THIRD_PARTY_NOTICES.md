@@ -9,7 +9,7 @@ PocketLink Audio Core is developed by Augztn. The following third-party dependen
 - Package: https://crates.io/crates/rtrb
 - SPDX license expression: MIT OR Apache-2.0
 - Scope: linked as a Cargo dependency; PAC does not copy or modify rtrb source.
-- License texts: included at `rust/licenses/rtrb-MIT.txt` and `rust/licenses/rtrb-APACHE-2.0.txt`.
+- License texts: included at `upstream/engine/pac/rust/licenses/rtrb-MIT.txt` and `upstream/engine/pac/rust/licenses/rtrb-APACHE-2.0.txt`.
 
 The dependency is deliberately limited to the SPSC queue primitive. PAC owns its PCM format model, session coordination, output contracts, platform integration and tests.
 
@@ -50,7 +50,7 @@ Symphonia 0.6.1 requires Rust 1.85; the PAC crate's declared minimum Rust versio
 
 ### APE decoder test fixtures
 
-The small synthetic APE/WAV comparison fixtures in `rust/tests/fixtures/ape/` and `rust/tests/fixtures/ref/` are from OMBS-IO/ape-decoder (MIT OR Apache-2.0), specifically `short_16s_c2000.ape` and `short_16s_c2000.wav`. They are used only for bit-exact decoder regression tests.
+The small synthetic APE/WAV comparison fixtures in `upstream/engine/pac/rust/tests/fixtures/ape/` and `upstream/engine/pac/rust/tests/fixtures/ref/` are from OMBS-IO/ape-decoder (MIT OR Apache-2.0), specifically `short_16s_c2000.ape` and `short_16s_c2000.wav`. They are used only for bit-exact decoder regression tests.
 
 
 ## dst-decoder 0.1.2
@@ -60,16 +60,16 @@ The small synthetic APE/WAV comparison fixtures in `rust/tests/fixtures/ape/` an
 - Package: https://crates.io/crates/dst-decoder/0.1.2
 - SPDX license: Apache-2.0.
 - Scope: consumed as an unmodified Cargo dependency; PAC owns its DSDIFF frame indexing, streaming, CRC verification and PCM conversion.
-- License text: included at `rust/licenses/dst-decoder-APACHE-2.0.txt`.
+- License text: included at `upstream/engine/pac/rust/licenses/dst-decoder-APACHE-2.0.txt`.
 
-## jni 0.21.1
+## jni 0.22.5
 
 - Purpose: Rust JNI bindings used by PAC's Android native decoder bridge.
 - Source: https://github.com/jni-rs/jni-rs
-- Package: https://crates.io/crates/jni/0.21.1
+- Package: https://crates.io/crates/jni/0.22.5
 - SPDX license expression: MIT OR Apache-2.0.
 - Scope: consumed as an unmodified Cargo dependency; PAC's JNI entry points are first-party code.
-- License texts: included at `rust/licenses/jni-MIT.txt` and `rust/licenses/jni-APACHE-2.0.txt`.
+- License texts: included at `upstream/engine/pac/rust/licenses/jni-MIT.txt` and `upstream/engine/pac/rust/licenses/jni-APACHE-2.0.txt`.
 
 ## wavpack-rs 0.4.0
 
@@ -77,9 +77,9 @@ The small synthetic APE/WAV comparison fixtures in `rust/tests/fixtures/ape/` an
 - Source: https://github.com/irh/wavpack-rs
 - Package: https://crates.io/crates/wavpack/0.4.0
 - SPDX license: BSD-3-Clause.
-- Scope: the upstream `wavpack` wrapper crate is vendored under `rust/vendor/wavpack` with a minimal Android FFI pointer-type compatibility patch. The `wavpack-sys` 0.4.0 dependency remains an unmodified Cargo dependency and builds the BSD-licensed WavPack 5.6.0 C library.
+- Scope: the upstream `wavpack` wrapper crate is vendored under `upstream/engine/pac/rust/vendor/wavpack` with a minimal Android FFI pointer-type compatibility patch. The `wavpack-sys` 0.4.0 dependency remains an unmodified Cargo dependency and builds the BSD-licensed WavPack 5.6.0 C library.
 - Patch: binary tag callbacks use bindgen's `std::os::raw::c_char` ABI; the C-string bridge casts only the raw pointer type required by `std::ffi::CStr`, without changing the underlying bytes. No decoder behavior or C library source is changed.
-- License text: included at `rust/vendor/wavpack/LICENSE`; the bundled WavPack C library notice remains at `rust/licenses/wavpack-BSD-3-Clause.txt`.
+- License text: included at `upstream/engine/pac/rust/vendor/wavpack/LICENSE`; the bundled WavPack C library notice remains at `upstream/engine/pac/rust/licenses/wavpack-BSD-3-Clause.txt`.
 
 ## Project licence boundary
 

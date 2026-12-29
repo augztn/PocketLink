@@ -56,8 +56,8 @@ PCM remains in native memory. Flutter/Dart should carry playback commands, contr
 Run from the Rust crate directory or with these commands:
 
 ```sh
-cargo test --manifest-path rust/Cargo.toml
-cargo clippy --all-targets --manifest-path rust/Cargo.toml -- -D warnings
+cargo test --manifest-path upstream/engine/pac/rust/Cargo.toml
+cargo clippy --all-targets --manifest-path upstream/engine/pac/rust/Cargo.toml -- -D warnings
 ```
 
 CI also builds the PAC native Android library, checks the Android ARM64 target, runs Kotlin native unit tests and runs Android instrumentation tests. A successful cross-target build or emulator test does not establish physical-device output quality or USB DAC signal-path verification.
@@ -69,3 +69,8 @@ PAC uses independent implementation work. Reference-project study is documented 
 Symphonia 0.6.1 is pinned and MPL-2.0; the project notice and license copy are maintained with the crate. rtrb is MIT OR Apache-2.0.
 
 **Developed by Augztn.**
+
+
+## Canonical PAC source
+
+The Rust engine is maintained in [Pocket Audio Core](https://github.com/augztn/Pocket-Audio-Core) and pinned here as the `upstream` Git submodule at `upstream/engine/pac/rust`. The submodule pointer is an explicit engine revision; update it only after the corresponding PAC revision has passed its own checks and the PocketLink JNI contract has been verified. Kotlin, Android output lifecycle, Flutter integration and app policy remain owned by PocketLink.

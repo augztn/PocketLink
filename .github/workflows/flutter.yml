@@ -109,7 +109,7 @@ jobs:
 
           paths = [line.strip() for line in os.environ["CHANGED_PATHS"].splitlines() if line.strip()]
           pac = any(
-              path.startswith("clients/flutter/packages/pac_engine/rust/")
+              (path == "clients/flutter/packages/pac_engine/upstream" or path.startswith("clients/flutter/packages/pac_engine/upstream/") or path == ".gitmodules")
               for path in paths
           )
           flutter = any(
@@ -140,7 +140,7 @@ jobs:
               "README.md",
               "THIRD_PARTY_NOTICES.md",
               "docs/LICENSING.md",
-              "clients/flutter/packages/pac_engine/rust/Cargo.toml",
+              "clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.toml",
               "cloudflare/worker/package.json",
               "cloudflare/worker/src/index.js",
               "clients/flutter/lib/features/about/about_screen.dart",
@@ -240,13 +240,6 @@ jobs:
         run: |
           flutter analyze --no-pub --no-fatal-infos
           flutter test --no-pub
-      - name: Resolve and validate latest compatible Rust dependencies
-        working-directory: clients/flutter/packages/pac_engine/rust
-        run: |
-          cargo update
-          cargo fmt
-          cargo check --all-targets
-          cargo clippy --all-targets -- -D warnings
       - name: Resolve and validate Cloudflare Worker dependencies
         working-directory: cloudflare/worker
         run: |
@@ -257,13 +250,13 @@ jobs:
       - name: Commit refreshed Pub manifest and lockfile to the existing working branch
         if: github.ref == 'refs/heads/testing-ground' && ((github.event_name == 'workflow_dispatch' && inputs.refresh_dependencies == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[refresh-upstream-dependencies]')))
         run: |
-          if git diff --quiet -- pubspec.yaml pubspec.lock packages/pac_engine/rust/Cargo.lock packages/pac_engine/rust/src/jni_bridge.rs ../../cloudflare/worker/package-lock.json; then
+          if git diff --quiet -- pubspec.yaml pubspec.lock ../../cloudflare/worker/package-lock.json; then
             echo "Flutter dependencies are already current."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add pubspec.yaml pubspec.lock packages/pac_engine/rust/Cargo.lock packages/pac_engine/rust/src/jni_bridge.rs ../../cloudflare/worker/package-lock.json
+          git add pubspec.yaml pubspec.lock ../../cloudflare/worker/package-lock.json
           git commit -m "chore(deps): refresh upstream dependencies"
           git push origin HEAD:testing-ground
 
@@ -336,11 +329,12 @@ jobs:
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
     defaults:
       run:
-        working-directory: clients/flutter/packages/pac_engine/rust
+        working-directory: clients/flutter/packages/pac_engine/upstream/engine/pac/rust
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.sha }}
+          submodules: recursive
       - name: Install stable Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -388,8 +382,8 @@ jobs:
             ~/.cargo/bin/cargo-ndk
             ~/.cargo/registry
             ~/.cargo/git
-            clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-tests-cmake-policy-3.5-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock') }}
+            clients/flutter/packages/pac_engine/upstream/engine/pac/rust/target
+          key: ${{ runner.os }}-pac-tests-cmake-policy-3.5-${{ hashFiles('clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-pac-tests-
       - name: Install cargo-ndk if missing
@@ -634,6 +628,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.sha }}
+          submodules: recursive
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
@@ -728,10 +723,10 @@ jobs:
             ~/.cargo/bin/cargo-ndk
             ~/.cargo/registry
             ~/.cargo/git
-            clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/src/**') }}
+            clients/flutter/packages/pac_engine/upstream/engine/pac/rust/target
+          key: ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/build.rs', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/.cargo/config.toml', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/src/**', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/tests/**', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/vendor/**', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/src/**') }}
           restore-keys: |
-            ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock') }}-
+            ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/build.rs', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/.cargo/config.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock') }}-
       - name: Install cargo-ndk 4.1.2 if missing
         run: |
           if ! command -v cargo-ndk >/dev/null 2>&1; then
@@ -748,23 +743,23 @@ jobs:
           export BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android="--target=aarch64-linux-android30 --sysroot=$NDK_SYSROOT -D__ANDROID_API__=30"
           export BINDGEN_EXTRA_CLANG_ARGS_armv7_linux_androideabi="--target=armv7a-linux-androideabi30 --sysroot=$NDK_SYSROOT -D__ANDROID_API__=30"
           export BINDGEN_EXTRA_CLANG_ARGS_x86_64_linux_android="--target=x86_64-linux-android30 --sysroot=$NDK_SYSROOT -D__ANDROID_API__=30"
-          cd packages/pac_engine/rust
+          cd packages/pac_engine/upstream/engine/pac/rust
           # cmake-rs builds in OUT_DIR/build. If CMake clears its cache during
           # compiler re-detection, '..' keeps installation inside Cargo's OUT_DIR.
           CMAKE_INSTALL_PREFIX=.. cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 30 \
-            -o ../../pocketlink_saf/android/src/main/jniLibs \
+            -o ../../../../../pocketlink_saf/android/src/main/jniLibs \
             build --release
       - name: Run embedded Wasmer Rust unit tests on the Linux host
         run: |
           set -euo pipefail
           cd packages/pocketlink_saf/android/src/main/rust/wasm_runtime
-          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/clients/flutter/packages/pac_engine/rust/target/wasm-runtime-host"
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/clients/flutter/packages/pac_engine/upstream/engine/pac/rust/target/wasm-runtime-host"
           cargo test --lib
       - name: Build embedded Wasmer runtime for Android ARM64 and x86_64
         run: |
           set -euo pipefail
           cd packages/pocketlink_saf/android/src/main/rust/wasm_runtime
-          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/clients/flutter/packages/pac_engine/rust/target/wasm-runtime"
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/clients/flutter/packages/pac_engine/upstream/engine/pac/rust/target/wasm-runtime"
           cargo ndk -t arm64-v8a -t x86_64 -P 30 \
             -o "$GITHUB_WORKSPACE/clients/flutter/packages/pocketlink_saf/android/src/main/jniLibs" \
             build --release
@@ -778,8 +773,8 @@ jobs:
             ~/.cargo/bin/cargo-ndk
             ~/.cargo/registry
             ~/.cargo/git
-            clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml', 'clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/src/**') }}
+            clients/flutter/packages/pac_engine/upstream/engine/pac/rust/target
+          key: ${{ runner.os }}-pac-rust-cargo-ndk-v2-4.1.2-ndk27.3.13750724-rust${{ steps.rust-toolchain-version.outputs.version }}-${{ hashFiles('clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/build.rs', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/.cargo/config.toml', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/src/**', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/tests/**', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/vendor/**', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/src/**') }}
       - name: Validate embedded Web UI JavaScript syntax
         run: |
           python3 - <<'PY'
@@ -1321,6 +1316,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.sha }}
+          submodules: recursive
       - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
@@ -1412,10 +1408,10 @@ jobs:
             ~/.cargo/bin/cargo-ndk-env
             ~/.cargo/bin/cargo-ndk-runner
             ~/.cargo/bin/cargo-ndk-test
-            clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml') }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/src/**') }}
+            clients/flutter/packages/pac_engine/upstream/engine/pac/rust/target
+          key: ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/build.rs', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/.cargo/config.toml') }}-${{ hashFiles('clients/flutter/packages/pac_engine/upstream/engine/pac/rust/src/**', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/tests/**', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/vendor/**', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/src/**') }}
           restore-keys: |
-            ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml') }}-
+            ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/build.rs', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/.cargo/config.toml') }}-
       - name: Install cargo-ndk for PAC instrumentation
         run: |
           if ! command -v cargo-ndk >/dev/null 2>&1; then
@@ -1432,14 +1428,14 @@ jobs:
           export ANDROID_NDK_HOME
           export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
           export BINDGEN_EXTRA_CLANG_ARGS_x86_64_linux_android="--target=x86_64-linux-android30 --sysroot=$NDK_SYSROOT -D__ANDROID_API__=30"
-          cd packages/pac_engine/rust
+          cd packages/pac_engine/upstream/engine/pac/rust
           # cmake-rs builds in OUT_DIR/build; '..' survives CMake cache resets.
-          CMAKE_INSTALL_PREFIX=.. cargo ndk -t x86_64 -P 30 -o ../../pocketlink_saf/android/src/main/jniLibs build --release
+          CMAKE_INSTALL_PREFIX=.. cargo ndk -t x86_64 -P 30 -o ../../../../../pocketlink_saf/android/src/main/jniLibs build --release
       - name: Build embedded Wasmer runtime for Android 11 x86_64 instrumentation
         run: |
           set -euo pipefail
           cd packages/pocketlink_saf/android/src/main/rust/wasm_runtime
-          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/clients/flutter/packages/pac_engine/rust/target/wasm-runtime"
+          export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/clients/flutter/packages/pac_engine/upstream/engine/pac/rust/target/wasm-runtime"
           cargo ndk -t x86_64 -P 30 \
             -o "$GITHUB_WORKSPACE/clients/flutter/packages/pocketlink_saf/android/src/main/jniLibs" \
             build --release
@@ -1455,8 +1451,8 @@ jobs:
             ~/.cargo/bin/cargo-ndk-env
             ~/.cargo/bin/cargo-ndk-runner
             ~/.cargo/bin/cargo-ndk-test
-            clients/flutter/packages/pac_engine/rust/target
-          key: ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/rust/build.rs', 'clients/flutter/packages/pac_engine/rust/.cargo/config.toml') }}-${{ hashFiles('clients/flutter/packages/pac_engine/rust/src/**', 'clients/flutter/packages/pac_engine/rust/tests/**', 'clients/flutter/packages/pac_engine/rust/vendor/**', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/src/**') }}
+            clients/flutter/packages/pac_engine/upstream/engine/pac/rust/target
+          key: ${{ runner.os }}-pac-instrumentation-v2-cargo-ndk-4.1.2-x86_64-${{ hashFiles('clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.toml', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.lock', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/build.rs', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/.cargo/config.toml') }}-${{ hashFiles('clients/flutter/packages/pac_engine/upstream/engine/pac/rust/src/**', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/tests/**', 'clients/flutter/packages/pac_engine/upstream/engine/pac/rust/vendor/**', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.toml', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/Cargo.lock', 'clients/flutter/packages/pocketlink_saf/android/src/main/rust/wasm_runtime/src/**') }}
       - name: Report Android instrumentation SDK cache status
         if: always()
         env:
