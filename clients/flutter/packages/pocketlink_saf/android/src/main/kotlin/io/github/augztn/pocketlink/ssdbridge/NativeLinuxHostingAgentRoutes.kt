@@ -201,6 +201,8 @@ internal class NativeLinuxHostingAgentRoutes(
     }
 
     private fun restoreApplication(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val config = store.read()
+            ?: return error(NanoHTTPD.Response.Status.CONFLICT, "Connect a Linux Hosting Agent first.")
         val contentLength = session.headers["content-length"]?.toLongOrNull()
             ?: return bad("A bounded multipart ZIP upload is required.")
         if (contentLength <= 0 || contentLength > MAX_BACKUP_BYTES + MAX_MULTIPART_OVERHEAD) {
@@ -215,8 +217,6 @@ internal class NativeLinuxHostingAgentRoutes(
                 file.length() > MAX_BACKUP_BYTES) {
                 return bad("Upload a valid PocketLink ZIP backup no larger than 1 GiB.")
             }
-            val config = store.read()
-                ?: return error(NanoHTTPD.Response.Status.CONFLICT, "Connect a Linux Hosting Agent first.")
             val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("file", "pocketlink-application-backup.zip",
                     file.asRequestBody("application/zip".toMediaType()))
