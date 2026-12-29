@@ -2399,11 +2399,11 @@ class _LocalStorageSetupScreenState extends State<LocalStorageSetupScreen> with 
                 icon: Icons.backup_rounded,
                 title: 'Backup & Restore',
                 subtitle: 'Application backups and deployment recovery',
-                status: 'Static-site backup on Android',
-                onTap: () => _showHostingModuleInfo(
-                  'Backup & Restore',
-                  'Android Host supports backup and restore for deployed static sites. The Linux Hosting Agent provides application backup and restoration workflows.',
-                  'Android: static-site backups · Linux: application backups',
+                status: 'Linux Hosting Agent required',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const LinuxHostingAgentPanel(),
+                  ),
                 ),
               ),
             ],
