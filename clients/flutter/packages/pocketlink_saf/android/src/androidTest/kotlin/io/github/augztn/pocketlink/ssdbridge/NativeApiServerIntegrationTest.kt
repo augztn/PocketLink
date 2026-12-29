@@ -315,6 +315,7 @@ class NativeApiServerIntegrationTest {
             )
             assertTrue("Browser must expose an embedded PDF preview path", browserPage.second.contains("'pdf':'pdf'"))
             assertTrue("Browser must expose the Explore destination", browserPage.second.contains("data-view=\"explore\""))
+            assertTrue("Browser must explain the Linux workload restart policy and startup-only probes", browserPage.second.contains("Podman restarts an exited workload automatically") && browserPage.second.contains("continuous health-based restarts are not currently provided"))
             assertTrue("Browser must expose a persistent music mini-player", browserPage.second.contains("id=\"playerDock\""))
             assertTrue("Browser must expose a dedicated Now Playing screen", browserPage.second.contains("id=\"nowPlayingOverlay\""))
             assertTrue("Now Playing must expose Discover lyrics", browserPage.second.contains("id=\"loadPlayerLyrics\""))
