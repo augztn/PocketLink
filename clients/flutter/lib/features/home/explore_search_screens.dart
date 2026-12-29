@@ -551,12 +551,8 @@ class _ExploreGridState extends State<_ExploreGrid>
             subtitle: 'Backups and deployment recovery',
             icon: Icons.backup_rounded,
             tint: const Color(0xFF6D9D79),
-            badge: 'HOST',
-            onTap: () => onOpen(HostingFeatureInfoScreen(
-              title: 'Backup & Restore',
-              description: 'Android Host supports backup and restore for deployed static sites. The Linux Hosting Agent provides application backup and restoration workflows.',
-              availability: 'Android: static-site backups · Linux: application backups',
-            )),
+            badge: 'LINUX',
+            onTap: () => onOpen(const LinuxHostingAgentPanel()),
           ),
           AnimatedBuilder(
             animation: DownloadManagerService.instance,
