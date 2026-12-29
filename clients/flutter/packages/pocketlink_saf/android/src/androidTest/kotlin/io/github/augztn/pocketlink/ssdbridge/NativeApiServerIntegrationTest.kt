@@ -1339,6 +1339,9 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/sftp/users" && session.method == Method.GET -> """{"items":[{"username":"demo","writable":false,"enabled":true,"key_auth_required":false}]}"""
                     session.uri == "/api/sftp/users" && session.method == Method.POST -> """{"username":"newuser","writable":false,"enabled":true}"""
                     session.uri == "/api/sftp/users/newuser" && session.method == Method.PATCH -> """{"username":"newuser","writable":true,"enabled":true}"""
+                    session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.POST -> """{"configured":true,"repository":"example/site","branch":"main","webhook_url":"https://agent.example/webhook","secret":"one-time-secret"}"""
+                    session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.GET -> """{"configured":true,"repository":"example/site","branch":"main","deliveries":[]}"""
+                    session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.DELETE -> """{"deleted":true}"""
                     session.uri == "/api/sftp/users/newuser" && session.method == Method.DELETE -> """{"deleted":true}"""
                     session.uri == "/api/sftp/users/demo/keys" && session.method == Method.GET -> """{"items":[{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","key_type":"ssh-ed25519","fingerprint":"SHA256:sftp-demo","created":1700000000}]}"""
                     session.uri == "/api/sftp/users/demo/keys" && session.method == Method.POST -> """{"key":{"id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","key_type":"ssh-ed25519","fingerprint":"SHA256:sftp-new","created":1700000001},"created":true,"password_authentication":"disabled_for_account"}"""
@@ -1574,6 +1577,17 @@ class NativeApiServerIntegrationTest {
             val sftpUsers = request(port, "/api/hosting-agent/proxy/sftp/users", authorization)
             assertEquals(200, sftpUsers.first)
             assertTrue(sftpUsers.second.contains("demo"))
+            val webhookConfig = request(
+                port, "/api/hosting-agent/proxy/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook", authorization, method = "POST",
+                body = """{"repository_url":"https://github.com/example/site","branch":"main"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, webhookConfig.first)
+            assertTrue(webhookConfig.second.contains("webhook_url"))
+            val webhookRead = request(port, "/api/hosting-agent/proxy/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook", authorization)
+            assertEquals(200, webhookRead.first)
+            val webhookDelete = request(port, "/api/hosting-agent/proxy/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook", authorization, method = "DELETE")
+            assertEquals(200, webhookDelete.first)
             val createSftpUser = request(
                 port, "/api/hosting-agent/proxy/sftp/users", authorization, method = "POST",
                 body = """{"username":"newuser","password":"sixteen-character-pass","writable":false}""".toByteArray(),
