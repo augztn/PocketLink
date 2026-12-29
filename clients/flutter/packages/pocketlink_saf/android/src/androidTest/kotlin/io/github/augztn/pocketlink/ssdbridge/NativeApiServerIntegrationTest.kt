@@ -1298,6 +1298,21 @@ class NativeApiServerIntegrationTest {
                 if (session.headers["authorization"] != "Bearer $agentToken") {
                     return newFixedLengthResponse(Response.Status.UNAUTHORIZED, "application/json", """{"detail":"Unauthorized"}""")
                 }
+                if (session.uri == "/api/apps/0123456789abcdef0123456789abcdef/backup" && session.method == Method.GET) {
+                    val archive = byteArrayOf(0x50, 0x4b, 0x03, 0x04, 0x01)
+                    return newFixedLengthResponse(Response.Status.OK, "application/zip",
+                        java.io.ByteArrayInputStream(archive), archive.size.toLong())
+                }
+                if (session.uri == "/api/apps/restore" && session.method == Method.POST) {
+                    val files = HashMap<String, String>()
+                    session.parseBody(files)
+                    val upload = files["file"]?.let(::java.io.File)
+                        ?: return newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", """{"detail":"file missing"}""")
+                    val size = upload.length()
+                    upload.delete()
+                    return newFixedLengthResponse(Response.Status.OK, "application/json",
+                        """{"application":{"app_id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","name":"restored-app","restored":true,"upload_bytes":$size}}""")
+                }
                 val payload = when {
                     session.uri == "/api/capabilities" -> """{"schema_version":"1","capabilities":[{"name":"apps"}]}"""
                     session.uri == "/api/apps" && session.method == Method.GET -> """{"items":[{"id":"0123456789abcdef0123456789abcdef","name":"demo","runtime":"python","state":"running"}]}"""
@@ -1459,6 +1474,31 @@ class NativeApiServerIntegrationTest {
                 authorization, method = "DELETE"
             )
             assertEquals(405, invalidSshKeyId.first)
+
+            val applicationBackup = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/backup",
+                authorization
+            )
+            assertEquals(200, applicationBackup.first)
+            assertTrue(applicationBackup.second.startsWith("PK"))
+
+            val boundary = "PocketLinkBackupBoundary"
+            val archiveBytes = byteArrayOf(0x50, 0x4b, 0x03, 0x04, 0x09)
+            val multipartBackup = buildString {
+                append("--$boundary\r\n")
+                append("Content-Disposition: form-data; name=\"file\"; filename=\"pocketlink-backup.zip\"\r\n")
+                append("Content-Type: application/zip\r\n\r\n")
+                append(archiveBytes.toString(Charsets.ISO_8859_1))
+                append("\r\n--$boundary--\r\n")
+            }.toByteArray(Charsets.ISO_8859_1)
+            val restoredBackup = request(
+                port, "/api/hosting-agent/proxy/apps/restore", authorization,
+                method = "POST", body = multipartBackup,
+                contentType = "multipart/form-data; boundary=$boundary"
+            )
+            assertEquals(200, restoredBackup.first)
+            assertTrue(restoredBackup.second.contains("restored-app"))
+            assertTrue(restoredBackup.second.contains("\"upload_bytes\":5"))
             val sftpStatus = request(port, "/api/hosting-agent/proxy/sftp/status", authorization)
             assertEquals(200, sftpStatus.first)
             assertTrue(sftpStatus.second.contains("8022"))
