@@ -1352,7 +1352,7 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases" && session.method == Method.POST -> """{"created":true,"database":{"name":"appdata","size_bytes":4096}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases/appdata" && session.method == Method.DELETE -> """{"deleted":true,"name":"appdata"}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases/invalid.name" -> """{"detail":"Not found"}"""
-                                        session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.POST -> """{"configured":true,"repository":"example/site","branch":"main","webhook_url":"https://agent.example/webhook","secret":"one-time-secret"}"""
+                    session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.POST -> """{"configured":true,"repository":"example/site","branch":"main","webhook_url":"https://agent.example/webhook","secret":"one-time-secret"}"""
                     session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.GET -> """{"configured":true,"repository":"example/site","branch":"main","deliveries":[]}"""
                     session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.DELETE -> """{"deleted":true}"""
                     session.uri == "/api/sftp/users/newuser" && session.method == Method.DELETE -> """{"deleted":true}"""
