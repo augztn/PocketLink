@@ -1272,7 +1272,7 @@ function renderLinuxBackupManagement(root){
     event.preventDefault();if(busy)return;
     var file=fileInput.files&&fileInput.files[0];if(!file)return;
     if(file.size<=0||file.size>1024*1024*1024){status.textContent='Choose a non-empty ZIP backup no larger than 1 GiB.';return}
-    if(!/\\.zip$/i.test(file.name)){status.textContent='Choose a PocketLink .zip backup.';return}
+    if(!/\.zip$/i.test(file.name)){status.textContent='Choose a PocketLink .zip backup.';return}
     if(!confirm('Restore this backup as a new application? Existing applications and files will not be overwritten. Dynamic workloads remain stopped after restore.'))return;
     busy=true;restoreButton.disabled=true;status.textContent='Uploading and validating backup…';
     var data=new FormData();data.append('file',file,file.name);
