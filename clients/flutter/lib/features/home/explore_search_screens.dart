@@ -517,10 +517,10 @@ class _ExploreGridState extends State<_ExploreGrid>
           card(
             index: 16,
             title: 'Database Manager',
-            subtitle: 'SQLite and application data',
+            subtitle: 'Per-app SQLite database files',
             icon: Icons.storage_rounded,
             tint: const Color(0xFF4CA9A2),
-            badge: 'HOST',
+            badge: 'LINUX',
             onTap: () => onOpen(const LinuxHostingAgentPanel()),
           ),
           card(
