@@ -395,6 +395,10 @@ internal class NativeLinuxHostingAgentRoutes(
                 val bytes = body?.toString()?.toByteArray(StandardCharsets.UTF_8) ?: ByteArray(0)
                 builder.post(bytes.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
             }
+            "PUT" -> {
+                val bytes = body?.toString()?.toByteArray(StandardCharsets.UTF_8) ?: ByteArray(0)
+                builder.put(bytes.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+            }
             "PATCH" -> {
                 val bytes = body?.toString()?.toByteArray(StandardCharsets.UTF_8) ?: ByteArray(0)
                 builder.patch(bytes.toRequestBody("application/json; charset=utf-8".toMediaType())).build()
