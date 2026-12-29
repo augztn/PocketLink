@@ -1183,6 +1183,49 @@ function renderLinuxSftpManagement(root){
         card.appendChild(node('p','muted-copy',
           (user.enabled?'Enabled':'Disabled')+' · '+(user.writable?'Writable':'Read-only')+
           (user.key_auth_required?' · SSH key required':' · Password authentication')));
+        var keyArea=node('div','ai-model-list'),keyTitle=node('strong','','SSH public keys');
+        keyArea.appendChild(keyTitle);
+        var keyList=node('div','ai-model-list'),keyMessage=node('p','muted-copy','Loading account keys…');
+        keyArea.appendChild(keyMessage);keyArea.appendChild(keyList);
+        var keyForm=node('form','web-settings-grid'),keyInput=node('textarea'),keyAdd=node('button','btn quiet','Add SSH key');
+        keyInput.required=true;keyInput.maxLength=16384;keyInput.rows=2;
+        keyInput.placeholder='ssh-ed25519 AAAA… comment';keyInput.setAttribute('aria-label','SFTP account SSH public key');
+        keyAdd.type='submit';keyForm.appendChild(keyInput);keyForm.appendChild(keyAdd);keyArea.appendChild(keyForm);
+        function loadUserKeys(){
+          keyMessage.textContent='Loading account keys…';
+          return api('/api/hosting-agent/proxy/sftp/users/'+encodeURIComponent(name)+'/keys')
+            .then(function(r){return r.json()}).then(function(result){
+              keyList.textContent='';var keys=result.items||[];
+              if(!keys.length)keyList.appendChild(node('p','muted-copy','No SSH keys registered. Password authentication remains available.'));
+              keys.forEach(function(key){
+                var keyId=String(key.id||'');
+                if(!/^[a-f0-9]{32}$/.test(keyId))return;
+                var keyRow=node('div','card host-panel');
+                keyRow.appendChild(node('strong','',String(key.key_type||'SSH key')));
+                keyRow.appendChild(node('p','muted-copy',String(key.fingerprint||'')+' · Added '+String(key.created||'unknown')));
+                var keyRemove=node('button','btn quiet','Remove key');keyRemove.type='button';
+                keyRemove.onclick=function(){
+                  if(!confirm('Remove this public key from SFTP account '+name+'?'))return;
+                  keyRemove.disabled=true;
+                  api('/api/hosting-agent/proxy/sftp/users/'+encodeURIComponent(name)+'/keys/'+keyId,{method:'DELETE'})
+                    .then(loadUserKeys).catch(function(e){keyMessage.textContent=e.message||'Could not remove SSH key'})
+                    .finally(function(){keyRemove.disabled=false});
+                };
+                keyRow.appendChild(keyRemove);keyList.appendChild(keyRow);
+              });
+              keyMessage.textContent=keys.length+' SSH key(s) registered.';
+            }).catch(function(e){keyMessage.textContent=e.message||'Could not load account SSH keys'});
+        }
+        keyForm.onsubmit=function(event){
+          event.preventDefault();var publicKey=keyInput.value.trim();if(!publicKey)return;
+          keyAdd.disabled=true;
+          api('/api/hosting-agent/proxy/sftp/users/'+encodeURIComponent(name)+'/keys',{method:'POST',
+            headers:{'Content-Type':'application/json'},body:JSON.stringify({public_key:publicKey})})
+            .then(function(){keyInput.value='';keyMessage.textContent='SSH public key added. Password authentication is disabled for this account.';return loadUserKeys()})
+            .catch(function(e){keyMessage.textContent=e.message||'Could not add SSH public key'})
+            .finally(function(){keyAdd.disabled=false});
+        };
+        card.appendChild(keyArea);loadUserKeys();
         var actions=node('div','ai-manager-actions');
         var access=node('button','btn quiet',user.enabled?'Disable account':'Enable account');access.type='button';
         access.onclick=function(){access.disabled=true;api('/api/hosting-agent/proxy/sftp/users/'+encodeURIComponent(name),{
