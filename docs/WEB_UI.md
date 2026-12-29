@@ -364,3 +364,11 @@ CI validates embedded JavaScript syntax, Android integration assertions, Flutter
 Web UI → Explore → SSH / SFTP also lists dynamic Linux-hosted applications and lets the user register or remove per-application SSH public keys for the isolated workload terminal. The interface displays the Agent-reported SSH username and port, key type, fingerprint, and creation time. Private keys remain on the client device and are never uploaded. Static websites are excluded because they do not provide a workload terminal.
 
 These operations are forwarded only through the authenticated Host proxy to the Agent's existing `/api/apps/{app_id}/terminal/ssh-keys` endpoints. The proxy accepts only a validated 32-character application ID, the exact key-management methods, and a validated 32-character key ID for deletion. It does not expose the Agent bearer token to browser code.
+
+## Linux application backup and restore
+
+Web UI → Explore → Backup & Restore connects to the paired Linux Hosting Agent. It lists Linux-hosted applications and downloads each application backup as a ZIP through a bounded binary stream; restores upload a ZIP using multipart form data. The Host proxy keeps the Agent bearer token server-side, disables redirects, and limits archive transfers to 1 GiB.
+
+The Agent refuses to back up a running dynamic workload so persistent data is consistent. Restore never overwrites an existing application or its files. Restored dynamic workloads remain stopped, and restored scheduled jobs are disabled. The Agent also verifies encrypted application secrets against the original hosting secret key; backups cannot be restored onto a host with a different key.
+
+This browser manager covers Linux Hosting Agent application backups. It does not create backups of the Android Host's own internal storage or Android static-site deployment records.
