@@ -372,3 +372,9 @@ Web UI → Explore → Backup & Restore connects to the paired Linux Hosting Age
 The Agent refuses to back up a running dynamic workload so persistent data is consistent. Restore never overwrites an existing application or its files. Restored dynamic workloads remain stopped, and restored scheduled jobs are disabled. The Agent also verifies encrypted application secrets against the original hosting secret key; backups cannot be restored onto a host with a different key.
 
 This browser manager covers Linux Hosting Agent application backups. It does not create backups of the Android Host's own internal storage or Android static-site deployment records.
+
+## Linux application secrets and scheduled actions
+
+In Web UI → Explore → Runtime Manager, each Linux application card includes collapsible Environment secrets and Scheduled workload actions sections. Secret names follow the Agent's uppercase environment-variable format. Values are sent only over the authenticated Host proxy, encrypted by the Agent, cleared from the form after storage, and never listed or displayed again. Removing a secret requires confirmation.
+
+Dynamic applications can create recurring start, stop, or restart actions at intervals from 300 seconds to 2,592,000 seconds. Existing schedules can be enabled, disabled, or deleted. Static websites do not expose process schedules. These controls use the Agent's existing per-application APIs; no new scheduler or secret store is introduced in the browser.
