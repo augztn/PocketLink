@@ -1249,3 +1249,74 @@ extension LinuxHostingAgentAppTerminalSSH on LinuxHostingAgentApi {
   }
 
 }
+
+
+extension LinuxHostingAgentDatabases on LinuxHostingAgentApi {
+  Future<List<Map<String, dynamic>>> databases(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid Linux-hosted application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/databases',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not list application databases.',
+      );
+    }
+    final items = response.data?['items'];
+    if (items is! List) return const [];
+    return items
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  Future<void> createDatabase(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,47}$').hasMatch(name)) {
+      throw const FormatException('Database names must start with a lowercase letter and contain only lowercase letters, digits, underscores or hyphens.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/databases',
+      data: {'name': name},
+    );
+    if (response.statusCode != 200 || response.data?['created'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not create application database.',
+      );
+    }
+  }
+
+  Future<void> deleteDatabase(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,47}$').hasMatch(name)) {
+      throw const FormatException('Invalid application or database name.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/databases/$name',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not delete application database.',
+      );
+    }
+  }
+}
