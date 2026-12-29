@@ -1702,7 +1702,7 @@ function renderLinuxAgentManagement(root,featureId){
                   var alerts=values[3]||{};
                   monitoringOutput.textContent=JSON.stringify({metrics:values[2]||{},alerts:alerts.items||alerts},null,2);
                   monitoringLoaded=true;
-                  monitoringStatus.textContent='Health check '+(health.configured?'customized':'using defaults')+' · Resource limits '+(limits.configured?'customized':'using host defaults')+'. Changes apply on the next start or restart.';
+                  var ceilings=limits.host_ceilings||{};monitoringStatus.textContent='Health check '+(health.configured?'customized':'using defaults')+' · Resource limits '+(limits.configured?'customized':'using host defaults')+'. Host ceilings: '+JSON.stringify(ceilings)+'. Changes apply on the next start or restart.';
                 }).catch(function(e){monitoringStatus.textContent=e.message||'Could not load monitoring configuration'});
               }
               monitoringDetails.addEventListener('toggle',function(){if(monitoringDetails.open&&!monitoringLoaded)loadMonitoring()});
