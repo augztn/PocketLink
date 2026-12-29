@@ -205,6 +205,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ github.sha }}
+          submodules: recursive
       - name: Check first-party licence declarations and UI notices
         run: python3 .github/scripts/check-license-policy.py
 
