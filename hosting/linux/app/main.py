@@ -1120,7 +1120,7 @@ def require_dynamic_database_app(aid:str):
 @app.get("/api/apps/{aid}/databases",dependencies=[Depends(auth)])
 def list_app_databases(aid:str):
  require_dynamic_database_app(aid)
- directory=app_database_directory(aid)
+ directory=app_database_directory(aid,create=True)
  items=[]
  if directory.is_dir():
   for path in sorted(directory.iterdir()):
@@ -1142,8 +1142,12 @@ def create_app_database(aid:str,body:DatabaseCreateBody):
  try:
   descriptor=os.open(path,flags,0o600)
   os.close(descriptor)
-  with sqlite3.connect(path,timeout=5) as connection:
+  connection=sqlite3.connect(path,timeout=5)
+  try:
    connection.execute("PRAGMA user_version=1")
+   connection.commit()
+  finally:
+   connection.close()
   os.chmod(path,0o600)
  except FileExistsError as error:
   raise HTTPException(409,"A database with this name already exists.") from error
@@ -1160,15 +1164,12 @@ def delete_app_database(aid:str,name:str):
  if not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}",name):
   raise HTTPException(400,"Invalid database name.")
  require_dynamic_database_app(aid)
- with database() as c:
-  deployment=c.execute("SELECT state FROM workload_deployments WHERE app_id=? AND active=1 ORDER BY created DESC LIMIT 1",(aid,)).fetchone()
- if deployment and deployment["state"]=="running":
-  try:
-   observed=runner.status(aid)
-  except RunnerError as error:
-   raise HTTPException(503,"Cannot safely delete a database while workload state is unavailable.") from error
-  if observed.get("running") is True:
-   raise HTTPException(409,"Stop the application before deleting its database.")
+ try:
+  observed=runner.status(aid)
+ except RunnerError as error:
+  raise HTTPException(503,"Cannot safely delete a database while workload state is unavailable.") from error
+ if observed.get("running") is True:
+  raise HTTPException(409,"Stop the application before deleting its database.")
  directory=app_database_directory(aid)
  path=directory/(name+".sqlite3")
  if path.is_symlink() or not path.is_file():
