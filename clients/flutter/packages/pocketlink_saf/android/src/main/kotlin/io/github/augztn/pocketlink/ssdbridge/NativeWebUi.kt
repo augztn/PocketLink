@@ -1378,6 +1378,105 @@ function renderLinuxAgentManagement(root,featureId){
                 .finally(function(){logsButton.disabled=false});
             };
             controls.appendChild(logsButton);
+            var secretsDetails=node('details','card host-panel'),secretsSummary=node('summary','','Environment secrets');
+            secretsDetails.appendChild(secretsSummary);
+            var secretStatus=node('p','muted-copy','Secrets are encrypted by the Linux Hosting Agent. Values are never returned after storage.');
+            var secretList=node('div','ai-model-list'),secretForm=node('form','web-settings-grid');
+            var secretName=node('input'),secretValue=node('input'),saveSecret=node('button','btn quiet','Save secret');
+            secretName.required=true;secretName.maxLength=128;secretName.pattern='[A-Z_][A-Z0-9_]{0,127}';secretName.placeholder='SECRET_NAME';secretName.setAttribute('aria-label','Environment secret name');
+            secretValue.type='password';secretValue.required=true;secretValue.maxLength=16384;secretValue.autocomplete='new-password';secretValue.placeholder='Secret value';secretValue.setAttribute('aria-label','Environment secret value');
+            saveSecret.type='submit';secretForm.appendChild(secretName);secretForm.appendChild(secretValue);secretForm.appendChild(saveSecret);
+            secretsDetails.appendChild(secretStatus);secretsDetails.appendChild(secretForm);secretsDetails.appendChild(secretList);
+            var secretsLoaded=false;
+            function loadSecrets(){
+              secretStatus.textContent='Loading secret names…';
+              return api('/api/hosting-agent/proxy/apps/'+appId+'/secrets').then(function(r){return r.json()}).then(function(data){
+                secretList.textContent='';var items=data.items||[];
+                if(!items.length)secretList.appendChild(node('p','muted-copy','No environment secrets stored.'));
+                items.forEach(function(item){
+                  var name=String(item.name||'');
+                  if(!/^[A-Z_][A-Z0-9_]{0,127}$/.test(name))return;
+                  var row=node('div','card host-panel'),remove=node('button','btn quiet','Remove');
+                  row.appendChild(node('strong','',name));remove.type='button';
+                  remove.onclick=function(){
+                    if(!confirm('Remove environment secret '+name+'?'))return;
+                    remove.disabled=true;
+                    api('/api/hosting-agent/proxy/apps/'+appId+'/secrets/'+encodeURIComponent(name),{method:'DELETE'})
+                      .then(loadSecrets).catch(function(e){secretStatus.textContent=e.message||'Could not remove secret'}).finally(function(){remove.disabled=false});
+                  };
+                  row.appendChild(remove);secretList.appendChild(row);
+                });
+                secretsLoaded=true;secretStatus.textContent='Secret names loaded. Stored values are never displayed.';
+              }).catch(function(e){secretStatus.textContent=e.message||'Could not load environment secrets'});
+            }
+            secretsDetails.addEventListener('toggle',function(){if(secretsDetails.open&&!secretsLoaded)loadSecrets()});
+            secretForm.onsubmit=function(event){
+              event.preventDefault();var name=secretName.value.trim(),value=secretValue.value;
+              if(!/^[A-Z_][A-Z0-9_]{0,127}$/.test(name)||!value||value.length>16384||/[\r\n\0]/.test(value)){
+                secretStatus.textContent='Use an uppercase environment name and a non-empty value without newlines or NUL characters.';return;
+              }
+              saveSecret.disabled=true;
+              api('/api/hosting-agent/proxy/apps/'+appId+'/secrets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,value:value})})
+                .then(function(){secretName.value='';secretValue.value='';secretStatus.textContent='Secret stored securely.';secretsLoaded=false;return loadSecrets()})
+                .catch(function(e){secretStatus.textContent=e.message||'Could not store secret'})
+                .finally(function(){saveSecret.disabled=false});
+            };
+            card.appendChild(secretsDetails);
+            if(app.runtime!=='static'){
+              var schedulesDetails=node('details','card host-panel'),schedulesSummary=node('summary','','Scheduled workload actions');
+              schedulesDetails.appendChild(schedulesSummary);
+              var scheduleStatus=node('p','muted-copy','Schedules run at the configured interval. Minimum interval: 5 minutes.');
+              var scheduleList=node('div','ai-model-list'),scheduleForm=node('form','web-settings-grid');
+              var scheduleAction=node('select'),scheduleInterval=node('input'),createSchedule=node('button','btn quiet','Add schedule');
+              [['start','Start'],['stop','Stop'],['restart','Restart']].forEach(function(option){
+                var entry=document.createElement('option');entry.value=option[0];entry.textContent=option[1];scheduleAction.appendChild(entry);
+              });
+              scheduleAction.setAttribute('aria-label','Scheduled workload action');
+              scheduleInterval.type='number';scheduleInterval.min=300;scheduleInterval.max=2592000;scheduleInterval.step=60;scheduleInterval.value=3600;scheduleInterval.setAttribute('aria-label','Schedule interval in seconds');
+              createSchedule.type='submit';scheduleForm.appendChild(scheduleAction);scheduleForm.appendChild(scheduleInterval);scheduleForm.appendChild(createSchedule);
+              schedulesDetails.appendChild(scheduleStatus);schedulesDetails.appendChild(scheduleForm);schedulesDetails.appendChild(scheduleList);
+              var schedulesLoaded=false;
+              function loadSchedules(){
+                scheduleStatus.textContent='Loading schedules…';
+                return api('/api/hosting-agent/proxy/apps/'+appId+'/schedules').then(function(r){return r.json()}).then(function(data){
+                  scheduleList.textContent='';var items=data.items||[];
+                  if(!items.length)scheduleList.appendChild(node('p','muted-copy','No scheduled actions configured.'));
+                  items.forEach(function(item){
+                    var id=String(item.id||'');
+                    if(!/^[a-f0-9]{32}$/.test(id))return;
+                    var row=node('div','card host-panel'),enabled=item.enabled===true;
+                    row.appendChild(node('strong','',String(item.action||'action').toUpperCase()+' · every '+String(item.interval_seconds||'—')+' seconds'));
+                    row.appendChild(node('p','muted-copy',(enabled?'Enabled':'Disabled')+' · Next run: '+String(item.next_run||'not scheduled')+' · Last result: '+String(item.last_status||'—')));
+                    var toggle=node('button','btn quiet',enabled?'Disable':'Enable'),remove=node('button','btn quiet','Delete');
+                    toggle.type='button';remove.type='button';
+                    toggle.onclick=function(){
+                      toggle.disabled=true;
+                      api('/api/hosting-agent/proxy/apps/'+appId+'/schedules/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!enabled})})
+                        .then(loadSchedules).catch(function(e){scheduleStatus.textContent=e.message||'Could not update schedule'}).finally(function(){toggle.disabled=false});
+                    };
+                    remove.onclick=function(){
+                      if(!confirm('Delete this scheduled '+String(item.action||'')+' action?'))return;
+                      remove.disabled=true;
+                      api('/api/hosting-agent/proxy/apps/'+appId+'/schedules/'+id,{method:'DELETE'})
+                        .then(loadSchedules).catch(function(e){scheduleStatus.textContent=e.message||'Could not delete schedule'}).finally(function(){remove.disabled=false});
+                    };
+                    row.appendChild(toggle);row.appendChild(remove);scheduleList.appendChild(row);
+                  });
+                  schedulesLoaded=true;scheduleStatus.textContent='Scheduled actions loaded.';
+                }).catch(function(e){scheduleStatus.textContent=e.message||'Could not load schedules'});
+              }
+              schedulesDetails.addEventListener('toggle',function(){if(schedulesDetails.open&&!schedulesLoaded)loadSchedules()});
+              scheduleForm.onsubmit=function(event){
+                event.preventDefault();var interval=Number(scheduleInterval.value);
+                if(!Number.isInteger(interval)||interval<300||interval>2592000){scheduleStatus.textContent='Choose an interval from 300 to 2,592,000 seconds.';return}
+                createSchedule.disabled=true;
+                api('/api/hosting-agent/proxy/apps/'+appId+'/schedules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:scheduleAction.value,interval_seconds:interval})})
+                  .then(function(){schedulesLoaded=false;return loadSchedules()})
+                  .catch(function(e){scheduleStatus.textContent=e.message||'Could not create schedule'})
+                  .finally(function(){createSchedule.disabled=false});
+              };
+              card.appendChild(schedulesDetails);
+            }
             [['deployments','Deployment history'],['builds','Build history'],['metrics','Metrics']].forEach(function(item){
               var inspect=node('button','btn quiet',item[1]);inspect.type='button';
               inspect.onclick=function(){
