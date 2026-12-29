@@ -124,6 +124,17 @@ internal class NativeLinuxHostingAgentRoutes(
         val app = Regex("^/apps/([a-f0-9]{32})(?:/(.*))?$").matchEntire(path) ?: return null
         val appId = app.groupValues[1]
         val action = app.groupValues[2]
+        if (action == "databases") {
+            return when (session.method) {
+                NanoHTTPD.Method.GET -> ProxyTarget("/api/apps/" + appId + "/databases", "GET")
+                NanoHTTPD.Method.POST -> ProxyTarget("/api/apps/" + appId + "/databases", "POST", requiresBody = true)
+                else -> null
+            }
+        }
+        val databaseName = Regex("^databases/([a-z][a-z0-9_-]{0,47})$").matchEntire(action)
+        if (databaseName != null && session.method == NanoHTTPD.Method.DELETE) {
+            return ProxyTarget("/api/apps/" + appId + "/databases/" + databaseName.groupValues[1], "DELETE")
+        }
         if (action == "webhook") {
             return when (session.method) {
                 NanoHTTPD.Method.GET -> ProxyTarget("/api/apps/$appId/webhook", "GET")
