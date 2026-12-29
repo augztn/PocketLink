@@ -1424,6 +1424,7 @@ function renderLinuxAutomationManagement(root){
   };
   var selected=null,apps=[],selectedRuntime='';
   function updateScheduleAvailability(){var isStatic=selectedRuntime==='static';scheduleCreate.disabled=isStatic;scheduleStatus.textContent=isStatic?'Scheduled process actions are unavailable for static websites.':'Create recurring start, stop or restart actions for this workload.'}
+  function updateSecretAvailability(){var isStatic=selectedRuntime==='static';secretSave.disabled=isStatic;secretStatus.textContent=isStatic?'Static websites do not receive process environment variables.':'Environment secrets are encrypted and write-only.'}
   function apiUrl(suffix){return '/api/hosting-agent/proxy/apps/'+selected+'/webhook'+(suffix||'')}
   function loadWebhook(){
     if(!selected)return;
@@ -1443,7 +1444,7 @@ function renderLinuxAutomationManagement(root){
       status.textContent=data.configured?'Webhook configured for '+data.repository+' ('+data.branch+').':'No webhook configured for this application.';
     }).catch(function(e){status.textContent=e.message||'Could not load webhook configuration'});
   }
-  appSelect.onchange=function(){selected=appSelect.value;var app=apps.find(function(item){return String(item.id||'')===selected});selectedRuntime=app?String(app.runtime||''):'';secretBox.hidden=true;secretLabel.hidden=true;copy.hidden=true;updateScheduleAvailability();loadWebhook();loadSchedules();loadSecrets()};
+  appSelect.onchange=function(){selected=appSelect.value;var app=apps.find(function(item){return String(item.id||'')===selected});selectedRuntime=app?String(app.runtime||''):'';secretBox.hidden=true;secretLabel.hidden=true;copy.hidden=true;updateScheduleAvailability();updateSecretAvailability();loadWebhook();loadSchedules();loadSecrets()};
   save.onclick=function(){
     if(!selected){status.textContent='Select an application first.';return}
     save.disabled=true;status.textContent='Configuring GitHub webhook…';
@@ -1468,7 +1469,7 @@ function renderLinuxAutomationManagement(root){
     apps.forEach(function(app){var o=document.createElement('option');o.value=String(app.id||'');o.textContent=app.name||app.slug||app.id;appSelect.appendChild(o)});
     selected=appSelect.value;
     if(!selected){status.textContent='No Linux-hosted applications are available.';scheduleCreate.disabled=true;return}
-    var app=apps.find(function(item){return String(item.id||'')===selected});selectedRuntime=app?String(app.runtime||''):'';updateScheduleAvailability();
+    var app=apps.find(function(item){return String(item.id||'')===selected});selectedRuntime=app?String(app.runtime||''):'';updateScheduleAvailability();updateSecretAvailability();
     loadWebhook();loadSchedules();loadSecrets();
   }).catch(function(e){status.textContent=e.message||'Could not load Linux applications'});
 }
