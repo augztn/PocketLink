@@ -1196,7 +1196,7 @@ function renderLinuxSftpManagement(root){
           return api('/api/hosting-agent/proxy/sftp/users/'+encodeURIComponent(name)+'/keys')
             .then(function(r){return r.json()}).then(function(result){
               keyList.textContent='';var keys=result.items||[];
-              if(!keys.length)keyList.appendChild(node('p','muted-copy','No SSH keys registered. Password authentication remains available.'));
+              if(!keys.length)keyList.appendChild(node('p','muted-copy',user.key_auth_required?'No SSH keys remain. Password authentication is still disabled; add a new key before disconnecting this account.':'No SSH keys registered. Password authentication is available.'));
               keys.forEach(function(key){
                 var keyId=String(key.id||'');
                 if(!/^[a-f0-9]{32}$/.test(keyId))return;
@@ -1205,7 +1205,7 @@ function renderLinuxSftpManagement(root){
                 keyRow.appendChild(node('p','muted-copy',String(key.fingerprint||'')+' · Added '+String(key.created||'unknown')));
                 var keyRemove=node('button','btn quiet','Remove key');keyRemove.type='button';
                 keyRemove.onclick=function(){
-                  if(!confirm('Remove this public key from SFTP account '+name+'?'))return;
+                  if(!confirm(keys.length===1&&user.key_auth_required?'This is the last SSH key. Removing it leaves password authentication disabled and the account unable to authenticate until a new key is added. Continue?':'Remove this public key from SFTP account '+name+'?'))return;
                   keyRemove.disabled=true;
                   api('/api/hosting-agent/proxy/sftp/users/'+encodeURIComponent(name)+'/keys/'+keyId,{method:'DELETE'})
                     .then(loadUserKeys).catch(function(e){keyMessage.textContent=e.message||'Could not remove SSH key'})
