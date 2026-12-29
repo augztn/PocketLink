@@ -1340,6 +1340,9 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/sftp/users" && session.method == Method.POST -> """{"username":"newuser","writable":false,"enabled":true}"""
                     session.uri == "/api/sftp/users/newuser" && session.method == Method.PATCH -> """{"username":"newuser","writable":true,"enabled":true}"""
                     session.uri == "/api/sftp/users/newuser" && session.method == Method.DELETE -> """{"deleted":true}"""
+                    session.uri == "/api/sftp/users/demo/keys" && session.method == Method.GET -> """{"items":[{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","key_type":"ssh-ed25519","fingerprint":"SHA256:sftp-demo","created":1700000000}]}"""
+                    session.uri == "/api/sftp/users/demo/keys" && session.method == Method.POST -> """{"key":{"id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","key_type":"ssh-ed25519","fingerprint":"SHA256:sftp-new","created":1700000001},"created":true,"password_authentication":"disabled_for_account"}"""
+                    session.uri == "/api/sftp/users/demo/keys/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" && session.method == Method.DELETE -> """{"deleted":true,"key_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"""
                     session.uri == "/api/sftp/enable" && session.method == Method.POST -> """{"enabled":true}"""
                     session.uri == "/api/sftp/disable" && session.method == Method.POST -> """{"enabled":false}"""
                     else -> return newFixedLengthResponse(Response.Status.NOT_FOUND, "application/json", """{"detail":"Not found"}""")
@@ -1577,6 +1580,26 @@ class NativeApiServerIntegrationTest {
                 contentType = "application/json"
             )
             assertEquals(200, createSftpUser.first)
+            val sftpKeys = request(port, "/api/hosting-agent/proxy/sftp/users/demo/keys", authorization)
+            assertEquals(200, sftpKeys.first)
+            assertTrue(sftpKeys.second.contains("SHA256:sftp-demo"))
+            val addSftpKey = request(
+                port, "/api/hosting-agent/proxy/sftp/users/demo/keys", authorization, method = "POST",
+                body = """{"public_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEexamplekeymaterial user@device"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, addSftpKey.first)
+            assertTrue(addSftpKey.second.contains("disabled_for_account"))
+            val deleteSftpKey = request(
+                port, "/api/hosting-agent/proxy/sftp/users/demo/keys/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                authorization, method = "DELETE"
+            )
+            assertEquals(200, deleteSftpKey.first)
+            val invalidSftpKeyId = request(
+                port, "/api/hosting-agent/proxy/sftp/users/demo/keys/invalid",
+                authorization, method = "DELETE"
+            )
+            assertEquals(405, invalidSftpKeyId.first)
             val updateSftpUser = request(
                 port, "/api/hosting-agent/proxy/sftp/users/newuser", authorization, method = "PATCH",
                 body = """{"writable":true}""".toByteArray(), contentType = "application/json"
