@@ -1058,7 +1058,7 @@ function renderHostingFeature(featureId){
   var root=$('dynamicView');
   if(featureId==='webdav'){renderWebDavManagement(root);return}
   if(featureId==='deployment'){renderApplicationDeployment(root);return}
-  if(['runtimes','builds','domains','ssh','automation','monitoring'].includes(featureId)){renderLinuxAgentManagement(root,featureId);return}
+  if(['runtimes','builds','domains','ssh','automation','monitoring','backups'].includes(featureId)){renderLinuxAgentManagement(root,featureId);return}
   var catalog={
     webdav:{title:'WebDAV Hosting',description:'Expose PocketLink storage through WebDAV. Android Host supports read access and optional write access for internal shared storage. Multiple independently permissioned shares are not currently available.',availability:'Android Host · current WebDAV controls are in Host Modules'},
     deployment:{title:'Application Deployment',description:'Android Host supports static website deployment from ZIP and public Git sources. The Linux Hosting Agent additionally supports dynamic application workloads and Git-based deployments.',availability:'Android: static sites · Linux: dynamic apps'},
