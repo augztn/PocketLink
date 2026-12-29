@@ -1327,9 +1327,75 @@ function renderLinuxBackupManagement(root){
   };
   load();
 }
+function renderLinuxAutomationManagement(root){
+  root.textContent='';
+  var panel=node('section','card host-panel');
+  panel.appendChild(node('h2','','GitHub deployment webhooks'));
+  panel.appendChild(node('p','muted-copy','Configure a GitHub push webhook for a Linux-hosted application. The signing secret is shown only once after configuration. Copy it into the GitHub repository webhook settings and select the push event.'));
+  var status=node('p','muted-copy','Loading Linux applications…'),appSelect=node('select','field-input');
+  appSelect.setAttribute('aria-label','Linux-hosted application');
+  var repo=node('input','field-input'),branch=node('input','field-input'),save=node('button','btn primary','Configure webhook');
+  repo.type='url';repo.required=true;repo.placeholder='https://github.com/owner/repository';repo.maxLength=300;
+  branch.required=true;branch.value='main';branch.placeholder='Branch (main)';branch.maxLength=128;
+  save.type='button';
+  var form=node('div','web-settings-grid');form.appendChild(appSelect);form.appendChild(repo);form.appendChild(branch);form.appendChild(save);
+  var details=node('div','ai-model-list'),secretBox=node('textarea','field-input'),secretLabel=node('label','','Webhook signing secret — copy now');
+  secretBox.readOnly=true;secretBox.rows=2;secretBox.hidden=true;secretLabel.hidden=true;
+  var copy=node('button','btn quiet','Copy secret');copy.type='button';copy.hidden=true;
+  var remove=node('button','btn quiet','Remove webhook');remove.type='button';remove.hidden=true;
+  panel.appendChild(status);panel.appendChild(form);panel.appendChild(secretLabel);panel.appendChild(secretBox);panel.appendChild(copy);panel.appendChild(remove);
+  panel.appendChild(node('h3','','Recent deliveries'));
+  var deliveries=node('div','ai-model-list');panel.appendChild(deliveries);root.appendChild(panel);
+  var selected=null,apps=[];
+  function apiUrl(suffix){return '/api/hosting-agent/proxy/apps/'+selected+'/webhook'+(suffix||'')}
+  function loadWebhook(){
+    if(!selected)return;
+    status.textContent='Loading webhook configuration…';details.textContent='';
+    api(apiUrl()).then(function(r){return r.json()}).then(function(data){
+      repo.value=data.repository?'https://github.com/'+data.repository:'';branch.value=data.branch||'main';
+      remove.hidden=!data.configured;
+      deliveries.textContent='';
+      (data.deliveries||[]).forEach(function(item){
+        var row=node('article','card host-panel');
+        row.appendChild(node('strong','',String(item.status||'unknown').toUpperCase()));
+        row.appendChild(node('p','muted-copy',String(item.repository||'')+' · '+String(item.branch||'')+' · '+String(item.error||'')));
+        deliveries.appendChild(row);
+      });
+      if(!(data.deliveries||[]).length)deliveries.appendChild(node('p','muted-copy','No webhook deliveries recorded.'));
+      status.textContent=data.configured?'Webhook configured for '+data.repository+' ('+data.branch+').':'No webhook configured for this application.';
+    }).catch(function(e){status.textContent=e.message||'Could not load webhook configuration'});
+  }
+  appSelect.onchange=function(){selected=appSelect.value;secretBox.hidden=true;secretLabel.hidden=true;copy.hidden=true;loadWebhook()};
+  save.onclick=function(){
+    if(!selected){status.textContent='Select an application first.';return}
+    save.disabled=true;status.textContent='Configuring GitHub webhook…';
+    api(apiUrl()).then(function(){return api(apiUrl(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({repository_url:repo.value.trim(),branch:branch.value.trim()})})})
+      .then(function(r){return r.json()}).then(function(data){
+        secretBox.value=data.secret||'';secretBox.hidden=false;secretLabel.hidden=false;copy.hidden=false;
+        status.textContent='Webhook configured. Copy the secret now; it cannot be retrieved again.';
+        return loadWebhook();
+      }).catch(function(e){status.textContent=e.message||'Could not configure webhook'})
+      .finally(function(){save.disabled=false});
+  };
+  copy.onclick=function(){secretBox.focus();secretBox.select();try{document.execCommand('copy');status.textContent='Webhook secret copied.'}catch(e){status.textContent='Select and copy the secret manually.'}};
+  remove.onclick=function(){
+    if(!selected||!confirm('Remove the GitHub webhook and its delivery history for this application?'))return;
+    remove.disabled=true;
+    api(apiUrl(),{method:'DELETE'}).then(function(){status.textContent='Webhook removed.';secretBox.value='';secretBox.hidden=true;secretLabel.hidden=true;copy.hidden=true;return loadWebhook()})
+      .catch(function(e){status.textContent=e.message||'Could not remove webhook'}).finally(function(){remove.disabled=false});
+  };
+  api('/api/hosting-agent/proxy/apps').then(function(r){return r.json()}).then(function(data){
+    apps=data.items||[];appSelect.textContent='';
+    apps.forEach(function(app){var o=document.createElement('option');o.value=String(app.id||'');o.textContent=app.name||app.slug||app.id;appSelect.appendChild(o)});
+    selected=appSelect.value;
+    if(!selected){status.textContent='No Linux-hosted applications are available.';return}
+    loadWebhook();
+  }).catch(function(e){status.textContent=e.message||'Could not load Linux applications'});
+}
 function renderLinuxAgentManagement(root,featureId){
   if(featureId==='ssh'){renderLinuxSftpManagement(root);return}
   if(featureId==='backups'){renderLinuxBackupManagement(root);return}
+  if(featureId==='automation'){renderLinuxAutomationManagement(root);return}
   root.textContent='';
   var panel=node('section','card host-panel'),head=node('div','ai-manager-head');
   head.appendChild(node('h2','','Linux Hosting Agent connection'));
