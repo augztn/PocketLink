@@ -187,8 +187,20 @@ internal class NativeLinuxHostingAgentRoutes(
                 ProxyTarget("/api/apps/$appId/builds", "GET")
             action == "resource-limits" && session.method == NanoHTTPD.Method.GET ->
                 ProxyTarget("/api/apps/$appId/resource-limits", "GET")
+            action == "resource-limits" && session.method == NanoHTTPD.Method.PUT ->
+                ProxyTarget("/api/apps/$appId/resource-limits", "PUT", requiresBody = true)
+            action == "resource-limits" && session.method == NanoHTTPD.Method.DELETE ->
+                ProxyTarget("/api/apps/$appId/resource-limits", "DELETE")
+            action == "health-check" && session.method == NanoHTTPD.Method.GET ->
+                ProxyTarget("/api/apps/$appId/health-check", "GET")
+            action == "health-check" && session.method == NanoHTTPD.Method.PUT ->
+                ProxyTarget("/api/apps/$appId/health-check", "PUT", requiresBody = true)
+            action == "health-check" && session.method == NanoHTTPD.Method.DELETE ->
+                ProxyTarget("/api/apps/$appId/health-check", "DELETE")
             action == "metrics" && session.method == NanoHTTPD.Method.GET ->
                 ProxyTarget("/api/apps/$appId/metrics", "GET")
+            action == "metrics/history" && session.method == NanoHTTPD.Method.GET ->
+                ProxyTarget("/api/apps/$appId/metrics/history", "GET")
             action == "alerts" && session.method == NanoHTTPD.Method.GET ->
                 ProxyTarget("/api/apps/$appId/alerts", "GET")
             action in setOf("start", "stop", "restart") && session.method == NanoHTTPD.Method.POST ->
