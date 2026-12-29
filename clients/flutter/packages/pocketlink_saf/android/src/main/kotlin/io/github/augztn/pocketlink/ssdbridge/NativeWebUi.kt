@@ -1348,6 +1348,46 @@ function renderLinuxAutomationManagement(root){
   panel.appendChild(status);panel.appendChild(form);panel.appendChild(webhookUrl);panel.appendChild(copyUrl);panel.appendChild(secretLabel);panel.appendChild(secretBox);panel.appendChild(copy);panel.appendChild(remove);
   panel.appendChild(node('h3','','Recent deliveries'));
   var deliveries=node('div','ai-model-list');panel.appendChild(deliveries);root.appendChild(panel);
+  var schedulesPanel=node('section','card host-panel');
+  schedulesPanel.appendChild(node('h2','','Scheduled application actions'));
+  schedulesPanel.appendChild(node('p','muted-copy','Create recurring start, stop or restart actions for dynamic Linux workloads. Intervals must be between 5 minutes and 30 days. Static websites do not support process schedules.'));
+  var scheduleAction=node('select','field-input'),scheduleInterval=node('input','field-input'),scheduleCreate=node('button','btn primary','Add schedule'),scheduleStatus=node('p','muted-copy','Select an application to manage its schedules.'),scheduleList=node('div','ai-model-list');
+  [['restart','Restart'],['start','Start'],['stop','Stop']].forEach(function(item){var option=document.createElement('option');option.value=item[0];option.textContent=item[1];scheduleAction.appendChild(option)});
+  scheduleInterval.type='number';scheduleInterval.min='5';scheduleInterval.max='43200';scheduleInterval.step='1';scheduleInterval.value='60';scheduleInterval.setAttribute('aria-label','Interval in minutes');
+  scheduleCreate.type='button';
+  var scheduleForm=node('div','web-settings-grid');scheduleForm.appendChild(scheduleAction);scheduleForm.appendChild(scheduleInterval);scheduleForm.appendChild(scheduleCreate);
+  schedulesPanel.appendChild(scheduleForm);schedulesPanel.appendChild(scheduleStatus);schedulesPanel.appendChild(scheduleList);root.appendChild(schedulesPanel);
+  function loadSchedules(){
+    if(!selected)return;
+    scheduleStatus.textContent='Loading scheduled actions…';scheduleList.textContent='';
+    api('/api/hosting-agent/proxy/apps/'+selected+'/schedules').then(function(r){return r.json()}).then(function(data){
+      var items=data.items||[];
+      items.forEach(function(item){
+        var row=node('article','card host-panel'),heading=node('strong','',String(item.action||'').toUpperCase()+' · every '+Math.round(Number(item.interval_seconds||0)/60)+' min');
+        row.appendChild(heading);
+        row.appendChild(node('p','muted-copy','Status: '+String(item.last_status||'pending')+' · Next run: '+(item.next_run?new Date(Number(item.next_run)*1000).toLocaleString():'Not scheduled')));
+        if(item.last_run)row.appendChild(node('p','muted-copy','Last run: '+new Date(Number(item.last_run)*1000).toLocaleString()));
+        if(item.last_error)row.appendChild(node('p','status error',String(item.last_error)));
+        var toggle=node('button','btn quiet',item.enabled?'Disable':'Enable'),removeSchedule=node('button','btn danger','Delete');
+        toggle.type='button';removeSchedule.type='button';
+        toggle.onclick=function(){toggle.disabled=true;api('/api/hosting-agent/proxy/apps/'+selected+'/schedules/'+item.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:!item.enabled})}).then(function(){loadSchedules()}).catch(function(e){scheduleStatus.textContent=e.message||'Could not update schedule'}).finally(function(){toggle.disabled=false})};
+        removeSchedule.onclick=function(){if(!confirm('Delete this recurring application action?'))return;removeSchedule.disabled=true;api('/api/hosting-agent/proxy/apps/'+selected+'/schedules/'+item.id,{method:'DELETE'}).then(function(){loadSchedules()}).catch(function(e){scheduleStatus.textContent=e.message||'Could not delete schedule'}).finally(function(){removeSchedule.disabled=false})};
+        row.appendChild(toggle);row.appendChild(removeSchedule);scheduleList.appendChild(row);
+      });
+      if(!items.length)scheduleList.appendChild(node('p','muted-copy','No scheduled actions for this application.'));
+      scheduleStatus.textContent=items.length+' scheduled action(s).';
+    }).catch(function(e){scheduleStatus.textContent=e.message||'Could not load scheduled actions'});
+  }
+  scheduleCreate.onclick=function(){
+    var minutes=Number(scheduleInterval.value);
+    if(!selected){scheduleStatus.textContent='Select an application first.';return}
+    if(!Number.isInteger(minutes)||minutes<5||minutes>43200){scheduleStatus.textContent='Choose an interval from 5 to 43200 minutes.';return}
+    scheduleCreate.disabled=true;scheduleStatus.textContent='Creating scheduled action…';
+    api('/api/hosting-agent/proxy/apps/'+selected+'/schedules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:scheduleAction.value,interval_seconds:minutes*60})})
+      .then(function(){scheduleStatus.textContent='Scheduled action created.';loadSchedules()})
+      .catch(function(e){scheduleStatus.textContent=e.message||'Could not create schedule'})
+      .finally(function(){scheduleCreate.disabled=false});
+  };
   var selected=null,apps=[];
   function apiUrl(suffix){return '/api/hosting-agent/proxy/apps/'+selected+'/webhook'+(suffix||'')}
   function loadWebhook(){
@@ -1368,7 +1408,7 @@ function renderLinuxAutomationManagement(root){
       status.textContent=data.configured?'Webhook configured for '+data.repository+' ('+data.branch+').':'No webhook configured for this application.';
     }).catch(function(e){status.textContent=e.message||'Could not load webhook configuration'});
   }
-  appSelect.onchange=function(){selected=appSelect.value;secretBox.hidden=true;secretLabel.hidden=true;copy.hidden=true;loadWebhook()};
+  appSelect.onchange=function(){selected=appSelect.value;secretBox.hidden=true;secretLabel.hidden=true;copy.hidden=true;loadWebhook();loadSchedules()};
   save.onclick=function(){
     if(!selected){status.textContent='Select an application first.';return}
     save.disabled=true;status.textContent='Configuring GitHub webhook…';
@@ -1393,7 +1433,7 @@ function renderLinuxAutomationManagement(root){
     apps.forEach(function(app){var o=document.createElement('option');o.value=String(app.id||'');o.textContent=app.name||app.slug||app.id;appSelect.appendChild(o)});
     selected=appSelect.value;
     if(!selected){status.textContent='No Linux-hosted applications are available.';return}
-    loadWebhook();
+    loadWebhook();loadSchedules();
   }).catch(function(e){status.textContent=e.message||'Could not load Linux applications'});
 }
 function renderLinuxAgentManagement(root,featureId){
