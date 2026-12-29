@@ -3,11 +3,16 @@ package io.github.augztn.pocketlink.ssdbridge
 import fi.iki.elonen.NanoHTTPD
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.MediaType.Companion.toMediaType
 import org.json.JSONObject
 import java.net.URI
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FilterInputStream
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
 
@@ -15,6 +20,7 @@ import java.util.concurrent.TimeUnit
 internal class NativeLinuxHostingAgentRoutes(
     private val store: LinuxHostingAgentCredentialStore,
     private val parseJsonBody: (NanoHTTPD.IHTTPSession) -> JSONObject?,
+    private val parseMultipartFile: (NanoHTTPD.IHTTPSession) -> Pair<String, File>?,
     private val json: (JSONObject) -> NanoHTTPD.Response,
     private val bad: (String) -> NanoHTTPD.Response,
     private val error: (NanoHTTPD.Response.Status, String) -> NanoHTTPD.Response
@@ -24,6 +30,11 @@ internal class NativeLinuxHostingAgentRoutes(
             .connectTimeout(10, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS)
             .callTimeout(20, TimeUnit.SECONDS).build()
     }
+    private val backupClient by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+            .connectTimeout(10, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.MINUTES).build()
+    }
 
     fun serve(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response? {
         if (session.uri == CONNECTION_PATH) return when (session.method) {
@@ -31,6 +42,13 @@ internal class NativeLinuxHostingAgentRoutes(
             NanoHTTPD.Method.POST -> connect(session)
             NanoHTTPD.Method.DELETE -> disconnect()
             else -> error(NanoHTTPD.Response.Status.METHOD_NOT_ALLOWED, "Unsupported Agent connection operation")
+        }
+        if (session.uri == "$PROXY_PATH/apps/restore" && session.method == NanoHTTPD.Method.POST) {
+            return restoreApplication(session)
+        }
+        val backupDownload = Regex("^$PROXY_PATH/apps/([a-f0-9]{32})/backup$").matchEntire(session.uri)
+        if (backupDownload != null && session.method == NanoHTTPD.Method.GET) {
+            return downloadApplicationBackup(backupDownload.groupValues[1])
         }
         if (session.uri.startsWith("$PROXY_PATH/")) {
             val target = resolveProxyTarget(session) ?: return error(
@@ -132,6 +150,98 @@ internal class NativeLinuxHostingAgentRoutes(
             action == "rollback" && session.method == NanoHTTPD.Method.POST ->
                 ProxyTarget("/api/apps/$appId/rollback", "POST", requiresBody = true)
             else -> null
+        }
+    }
+
+    private fun downloadApplicationBackup(appId: String): NanoHTTPD.Response {
+        val config = store.read()
+            ?: return error(NanoHTTPD.Response.Status.CONFLICT, "Connect a Linux Hosting Agent first.")
+        val request = request(config.endpoint, "/api/apps/$appId/backup", config.token)
+            ?: return error(BAD_GATEWAY, "Stored Agent endpoint is invalid.")
+        val upstream = try { backupClient.newCall(request).execute() } catch (_: Exception) {
+            return error(NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE, "Linux Hosting Agent is unreachable.")
+        }
+        if (upstream.code !in 200..299) {
+            upstream.close()
+            return error(BAD_GATEWAY, "Linux Hosting Agent backup failed (HTTP \${upstream.code}).")
+        }
+        val body = upstream.body
+        if (body == null || body.contentLength() > MAX_BACKUP_BYTES) {
+            upstream.close()
+            return error(BAD_GATEWAY, "Linux Hosting Agent returned an invalid or oversized backup.")
+        }
+        val length = body.contentLength()
+        val stream = object : FilterInputStream(body.byteStream()) {
+            private var transferred = 0L
+            override fun read(): Int {
+                val value = super.read()
+                if (value >= 0 && ++transferred > MAX_BACKUP_BYTES) throw IOException("Backup exceeds the 1 GiB transfer limit.")
+                return value
+            }
+            override fun read(buffer: ByteArray, offset: Int, count: Int): Int {
+                val read = super.read(buffer, offset, count)
+                if (read > 0) {
+                    transferred += read
+                    if (transferred > MAX_BACKUP_BYTES) throw IOException("Backup exceeds the 1 GiB transfer limit.")
+                }
+                return read
+            }
+            override fun close() {
+                try { super.close() } finally { upstream.close() }
+            }
+        }
+        val response = if (length >= 0) {
+            NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "application/zip", stream, length)
+        } else {
+            NanoHTTPD.newChunkedResponse(NanoHTTPD.Response.Status.OK, "application/zip", stream)
+        }
+        response.addHeader("Content-Disposition", "attachment; filename=\"pocketlink-$appId-backup.zip\"")
+        response.addHeader("X-Content-Type-Options", "nosniff")
+        return response.noStore()
+    }
+
+    private fun restoreApplication(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+        val contentLength = session.headers["content-length"]?.toLongOrNull()
+            ?: return bad("A bounded multipart ZIP upload is required.")
+        if (contentLength <= 0 || contentLength > MAX_BACKUP_BYTES + MAX_MULTIPART_OVERHEAD) {
+            return bad("Backup upload must not exceed 1 GiB.")
+        }
+        val upload = try { parseMultipartFile(session) } catch (_: Exception) {
+            return bad("Could not parse the multipart backup upload.")
+        } ?: return bad("A multipart ZIP file field is required.")
+        val (filename, file) = upload
+        try {
+            if (!filename.lowercase().endsWith(".zip") || !file.isFile || file.length() <= 0L ||
+                file.length() > MAX_BACKUP_BYTES) {
+                return bad("Upload a valid PocketLink ZIP backup no larger than 1 GiB.")
+            }
+            val config = store.read()
+                ?: return error(NanoHTTPD.Response.Status.CONFLICT, "Connect a Linux Hosting Agent first.")
+            val multipart = MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("file", "pocketlink-application-backup.zip",
+                    file.asRequestBody("application/zip".toMediaType()))
+                .build()
+            val request = Request.Builder().url(config.endpoint + "/api/apps/restore")
+                .header("Authorization", "Bearer \${config.token}")
+                .header("Accept", "application/json")
+                .post(multipart).build()
+            val upstream = try { backupClient.newCall(request).execute() } catch (_: Exception) {
+                return error(NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE, "Linux Hosting Agent is unreachable.")
+            }
+            upstream.use {
+                if (it.code == 401 || it.code == 403) {
+                    return error(BAD_GATEWAY, "Linux Hosting Agent rejected the stored credential.")
+                }
+                if (it.code !in 200..299) {
+                    return error(BAD_GATEWAY, "Linux Hosting Agent restore failed (HTTP \${it.code}).")
+                }
+                val bytes = readBody(it)
+                    ?: return error(BAD_GATEWAY, "Linux Hosting Agent returned an oversized restore response.")
+                return NanoHTTPD.newFixedLengthResponse(NanoHTTPD.Response.Status.OK,
+                    "application/json; charset=utf-8", String(bytes, StandardCharsets.UTF_8)).noStore()
+            }
+        } finally {
+            runCatching { file.delete() }
         }
     }
 
@@ -272,6 +382,8 @@ internal class NativeLinuxHostingAgentRoutes(
         private const val PROXY_PATH = "/api/hosting-agent/proxy"
         private const val MAX_RESPONSE_BYTES = 1024 * 1024
         private const val MAX_REQUEST_BYTES = 32 * 1024
+        private const val MAX_BACKUP_BYTES = 1024L * 1024L * 1024L
+        private const val MAX_MULTIPART_OVERHEAD = 1024L * 1024L
         private val BAD_GATEWAY = NanoHTTPD.Response.Status.lookup(502) ?: NanoHTTPD.Response.Status.SERVICE_UNAVAILABLE
         private val LOCAL_HTTP_HOSTS = setOf("localhost", "127.0.0.1", "::1")
     }
