@@ -1306,7 +1306,7 @@ class NativeApiServerIntegrationTest {
                 if (session.uri == "/api/apps/restore" && session.method == Method.POST) {
                     val files = HashMap<String, String>()
                     session.parseBody(files)
-                    val upload = files["file"]?.let(::java.io.File)
+                    val upload = files["file"]?.let { java.io.File(it) }
                         ?: return newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", """{"detail":"file missing"}""")
                     val size = upload.length()
                     upload.delete()
