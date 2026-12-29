@@ -761,7 +761,6 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
     final config = _config;
     if (config == null) return;
     final appId = app['id'] as String;
-    final name = TextEditingController();
     List<Map<String, dynamic>> databases;
     try {
       databases = await _api.databases(config, appId);
@@ -770,6 +769,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       return;
     }
     if (!mounted) return;
+    final name = TextEditingController();
     var busy = false;
     String? failure;
     try {
@@ -871,6 +871,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       name.dispose();
     }
   }
+
   Future<void> _manageSecrets(Map<String, dynamic> app) async {
     final config = _config;
     if (config == null) return;
