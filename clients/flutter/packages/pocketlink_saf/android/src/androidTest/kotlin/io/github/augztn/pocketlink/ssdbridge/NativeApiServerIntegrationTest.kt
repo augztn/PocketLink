@@ -1300,7 +1300,7 @@ class NativeApiServerIntegrationTest {
                 }
                 val payload = when {
                     session.uri == "/api/capabilities" -> """{"schema_version":"1","capabilities":[{"name":"apps"}]}"""
-                    session.uri == "/api/apps" -> """{"items":[{"id":"0123456789abcdef0123456789abcdef","name":"demo","runtime":"python","state":"running"}]}"""
+                    session.uri == "/api/apps" && session.method == Method.GET -> """{"items":[{"id":"0123456789abcdef0123456789abcdef","name":"demo","runtime":"python","state":"running"}]}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/start" && session.method == Method.POST -> """{"state":"starting"}"""
                     session.uri == "/api/apps" && session.method == Method.POST -> """{"app":{"id":"fedcba9876543210fedcba9876543210","name":"new-app","slug":"new-app","runtime":"static","kind":"website"}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/deploy/github" && session.method == Method.POST -> """{"deployment":{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","active":true}}"""
