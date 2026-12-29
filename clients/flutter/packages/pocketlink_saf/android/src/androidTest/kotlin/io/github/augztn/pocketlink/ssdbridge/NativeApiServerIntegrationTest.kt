@@ -1325,6 +1325,13 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/domain" && session.method == Method.DELETE -> """{"deleted":true}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef" && session.method == Method.DELETE -> """{"deleted":true,"app_id":"0123456789abcdef0123456789abcdef"}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/logs" -> """{"logs":"demo started"}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/secrets" && session.method == Method.GET -> """{"items":[{"name":"API_TOKEN"}]}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/secrets" && session.method == Method.POST -> """{"stored":true,"name":"API_TOKEN"}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/secrets/API_TOKEN" && session.method == Method.DELETE -> """{"deleted":true,"name":"API_TOKEN"}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/schedules" && session.method == Method.GET -> """{"items":[{"id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","action":"restart","interval_seconds":3600,"enabled":true}]}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/schedules" && session.method == Method.POST -> """{"schedule":{"id":"ffffffffffffffffffffffffffffffff","action":"stop","interval_seconds":1800,"enabled":true}}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/schedules/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" && session.method == Method.PATCH -> """{"schedule":{"id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","enabled":false}}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/schedules/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" && session.method == Method.DELETE -> """{"deleted":true}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys" && session.method == Method.GET -> """{"items":[{"id":"cccccccccccccccccccccccccccccccc","key_type":"ssh-ed25519","fingerprint":"SHA256:example","created":1700000000}],"username":"demo","port":8023}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys" && session.method == Method.POST -> """{"key":{"id":"dddddddddddddddddddddddddddddddd","key_type":"ssh-ed25519","fingerprint":"SHA256:new","created":1700000001},"username":"demo","port":8023}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys/cccccccccccccccccccccccccccccccc" && session.method == Method.DELETE -> """{"deleted":true}"""
@@ -1447,6 +1454,64 @@ class NativeApiServerIntegrationTest {
             )
             assertEquals(200, logs.first)
             assertTrue(logs.second.contains("demo started"))
+
+            val appSecrets = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/secrets",
+                authorization
+            )
+            assertEquals(200, appSecrets.first)
+            assertTrue(appSecrets.second.contains("API_TOKEN"))
+            val putSecret = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/secrets",
+                authorization, method = "POST",
+                body = """{"name":"API_TOKEN","value":"secret-value"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, putSecret.first)
+            assertTrue(putSecret.second.contains("stored"))
+            val deleteSecret = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/secrets/API_TOKEN",
+                authorization, method = "DELETE"
+            )
+            assertEquals(200, deleteSecret.first)
+            val invalidSecretName = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/secrets/invalid-name",
+                authorization, method = "DELETE"
+            )
+            assertEquals(405, invalidSecretName.first)
+
+            val appSchedules = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/schedules",
+                authorization
+            )
+            assertEquals(200, appSchedules.first)
+            assertTrue(appSchedules.second.contains("restart"))
+            val createSchedule = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/schedules",
+                authorization, method = "POST",
+                body = """{"action":"stop","interval_seconds":1800}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, createSchedule.first)
+            assertTrue(createSchedule.second.contains("ffffffffffffffffffffffffffffffff"))
+            val updateSchedule = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/schedules/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                authorization, method = "PATCH",
+                body = """{"enabled":false}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, updateSchedule.first)
+            assertTrue(updateSchedule.second.contains("false"))
+            val deleteSchedule = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/schedules/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+                authorization, method = "DELETE"
+            )
+            assertEquals(200, deleteSchedule.first)
+            val invalidScheduleId = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/schedules/invalid",
+                authorization, method = "DELETE"
+            )
+            assertEquals(405, invalidScheduleId.first)
 
             val appSshKeys = request(
                 port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys",
