@@ -106,6 +106,21 @@ internal class NativeLinuxHostingAgentRoutes(
                 else -> null
             }
         }
+        val sftpUserKeys = Regex("^/sftp/users/([a-z][a-z0-9_-]{2,31})/keys$").matchEntire(path)
+        if (sftpUserKeys != null) {
+            val username = sftpUserKeys.groupValues[1]
+            return when (session.method) {
+                NanoHTTPD.Method.GET -> ProxyTarget("/api/sftp/users/$username/keys", "GET")
+                NanoHTTPD.Method.POST -> ProxyTarget("/api/sftp/users/$username/keys", "POST", requiresBody = true)
+                else -> null
+            }
+        }
+        val sftpUserKey = Regex("^/sftp/users/([a-z][a-z0-9_-]{2,31})/keys/([a-f0-9]{32})$").matchEntire(path)
+        if (sftpUserKey != null && session.method == NanoHTTPD.Method.DELETE) {
+            val username = sftpUserKey.groupValues[1]
+            val keyId = sftpUserKey.groupValues[2]
+            return ProxyTarget("/api/sftp/users/$username/keys/$keyId", "DELETE")
+        }
         val app = Regex("^/apps/([a-f0-9]{32})(?:/(.*))?$").matchEntire(path) ?: return null
         val appId = app.groupValues[1]
         val action = app.groupValues[2]
