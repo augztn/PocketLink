@@ -208,6 +208,9 @@ internal class NativeLinuxHostingAgentRoutes(
         if (contentLength <= 0 || contentLength > MAX_BACKUP_BYTES + MAX_MULTIPART_OVERHEAD) {
             return bad("Backup upload must not exceed 1 GiB.")
         }
+        if (session.headers["content-type"]?.startsWith("multipart/form-data", ignoreCase = true) != true) {
+            return bad("Backup restore requires a multipart/form-data ZIP upload.")
+        }
         val upload = try { parseMultipartFile(session) } catch (_: Exception) {
             return bad("Could not parse the multipart backup upload.")
         } ?: return bad("A multipart ZIP file field is required.")
