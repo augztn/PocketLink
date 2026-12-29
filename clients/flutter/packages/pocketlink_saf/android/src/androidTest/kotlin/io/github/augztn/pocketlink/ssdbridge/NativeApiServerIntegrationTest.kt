@@ -1313,6 +1313,9 @@ class NativeApiServerIntegrationTest {
                     return newFixedLengthResponse(Response.Status.OK, "application/json",
                         """{"application":{"app_id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","name":"restored-app","restored":true,"upload_bytes":$size}}""")
                 }
+                if (session.method == Method.POST || session.method == Method.PATCH || session.method == Method.PUT) {
+                    session.parseBody(HashMap())
+                }
                 val payload = when {
                     session.uri == "/api/capabilities" -> """{"schema_version":"1","capabilities":[{"name":"apps"}]}"""
                     session.uri == "/api/apps" && session.method == Method.GET -> """{"items":[{"id":"0123456789abcdef0123456789abcdef","name":"demo","runtime":"python","state":"running"}]}"""
