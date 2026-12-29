@@ -171,7 +171,7 @@ Implemented Linux capabilities include:
 
 The Linux agent is **not** equivalent to a fully hardened multi-tenant PaaS. It assumes a dedicated unprivileged Podman account and protected Podman socket; build containers require network access for dependency acquisition. PHP's built-in server is for low-concurrency personal hosting. Public exposure requires correct DNS, firewall, Caddy, and host hardening. See the Linux agent security section for explicit limits.
 
-The Flutter Linux application currently acts as a client for the separate agent; it is not itself a Linux host daemon. Do not describe the Linux AppImage as hosting workloads locally unless a local service lifecycle and packaging path is separately implemented and verified.
+The Flutter Client Explore and Android Host Modules Database Manager entries open the paired Linux Hosting Agent panel; each deployed dynamic application's operations menu includes its SQLite database manager. The browser Explore entry provides the same create/list/delete workflow through the authenticated Host proxy. The Flutter Linux application currently acts as a client for the separate agent; it is not itself a Linux host daemon. Do not describe the Linux AppImage as hosting workloads locally unless a local service lifecycle and packaging path is separately implemented and verified.
 
 ### Android hosting remains a separate implementation track
 
