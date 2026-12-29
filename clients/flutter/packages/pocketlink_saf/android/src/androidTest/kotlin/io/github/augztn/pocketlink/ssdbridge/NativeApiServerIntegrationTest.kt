@@ -1332,6 +1332,15 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/schedules" && session.method == Method.POST -> """{"schedule":{"id":"ffffffffffffffffffffffffffffffff","action":"stop","interval_seconds":1800,"enabled":true}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/schedules/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" && session.method == Method.PATCH -> """{"schedule":{"id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","enabled":false}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/schedules/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" && session.method == Method.DELETE -> """{"deleted":true}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/health-check" && session.method == Method.GET -> """{"configured":true,"health_check":{"path":"/health","expected_status":200,"request_timeout_seconds":1.0,"startup_timeout_seconds":30.0}}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/health-check" && session.method == Method.PUT -> """{"configured":true,"applies":"next_start_or_restart"}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/health-check" && session.method == Method.DELETE -> """{"configured":false}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/resource-limits" && session.method == Method.GET -> """{"configured":true,"limits":{"memory_mib":512,"cpu_cores":1.0,"pids":128},"host_ceilings":{"memory_mib":2048}}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/resource-limits" && session.method == Method.PUT -> """{"configured":true,"limits":{"memory_mib":1024,"cpu_cores":2.0,"pids":256}}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/resource-limits" && session.method == Method.DELETE -> """{"configured":false}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/metrics" -> """{"cpu_percent":12.5,"memory_percent":32.0}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/metrics/history" -> """{"items":[]}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/alerts" -> """{"items":[]}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys" && session.method == Method.GET -> """{"items":[{"id":"cccccccccccccccccccccccccccccccc","key_type":"ssh-ed25519","fingerprint":"SHA256:example","created":1700000000}],"username":"demo","port":8023}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys" && session.method == Method.POST -> """{"key":{"id":"dddddddddddddddddddddddddddddddd","key_type":"ssh-ed25519","fingerprint":"SHA256:new","created":1700000001},"username":"demo","port":8023}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys/cccccccccccccccccccccccccccccccc" && session.method == Method.DELETE -> """{"deleted":true}"""
@@ -1519,6 +1528,55 @@ class NativeApiServerIntegrationTest {
                 authorization, method = "DELETE"
             )
             assertEquals(405, invalidScheduleId.first)
+
+
+            val healthCheck = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/health-check",
+                authorization
+            )
+            assertEquals(200, healthCheck.first)
+            assertTrue(healthCheck.second.contains("/health"))
+            val saveHealthCheck = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/health-check",
+                authorization, method = "PUT",
+                body = """{"path":"/health","expected_status":200,"request_timeout_seconds":1.0,"startup_timeout_seconds":30.0}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, saveHealthCheck.first)
+            val resetHealthCheck = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/health-check",
+                authorization, method = "DELETE"
+            )
+            assertEquals(200, resetHealthCheck.first)
+
+            val resourceLimits = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/resource-limits",
+                authorization
+            )
+            assertEquals(200, resourceLimits.first)
+            assertTrue(resourceLimits.second.contains("memory_mib"))
+            val saveResourceLimits = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/resource-limits",
+                authorization, method = "PUT",
+                body = """{"memory_mib":1024,"cpu_cores":2.0,"pids":256}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, saveResourceLimits.first)
+            val resetResourceLimits = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/resource-limits",
+                authorization, method = "DELETE"
+            )
+            assertEquals(200, resetResourceLimits.first)
+            val metricsHistory = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/metrics/history",
+                authorization
+            )
+            assertEquals(200, metricsHistory.first)
+            val alerts = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/alerts",
+                authorization
+            )
+            assertEquals(200, alerts.first)
 
             val appSshKeys = request(
                 port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys",
