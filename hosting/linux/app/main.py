@@ -167,6 +167,10 @@ class ResourceLimitsBody(BaseModel):
  memory_mib:int=Field(ge=64,le=8192)
  cpu_cores:float=Field(ge=0.1,le=8.0)
  pids:int=Field(ge=16,le=1024)
+class DatabaseCreateBody(BaseModel):
+ name:str=Field(min_length=1,max_length=48,pattern=r"^[a-z][a-z0-9_-]{0,47}$")
+
+
 class HealthCheckBody(BaseModel):
  path:str=Field(default="/",min_length=1,max_length=256,pattern=r"^/[A-Za-z0-9._~!()*+,;=:@/-]*$")
  expected_status:int|None=Field(default=None,ge=200,le=499)
@@ -1059,6 +1063,128 @@ def app_secrets(aid:str)->dict[str,str]:
  with database() as c: rows=c.execute("SELECT name,ciphertext FROM app_secrets WHERE app_id=?",(aid,)).fetchall()
  try: return {row["name"]:cipher.decrypt(row["ciphertext"].encode("ascii")).decode("utf-8") for row in rows}
  except (InvalidToken,ValueError,UnicodeEncodeError) as error: raise HTTPException(503,"Stored secret could not be decrypted") from error
+
+def app_database_directory(aid:str,create:bool=False)->Path:
+ if not re.fullmatch(r"[a-f0-9]{32}",aid):
+  raise HTTPException(400,"Invalid application identifier.")
+ base=ROOT/"app-data"
+ try:
+  base.mkdir(parents=True,exist_ok=True,mode=0o700)
+  if base.is_symlink():
+   raise HTTPException(503,"Application data root must not be a symbolic link.")
+  resolved_base=base.resolve(strict=True)
+  if ROOT not in resolved_base.parents:
+   raise HTTPException(503,"Application data root is outside hosting storage.")
+  app_dir=base/aid
+  if app_dir.is_symlink():
+   raise HTTPException(503,"Application data directory must not be a symbolic link.")
+  if create:
+   app_dir.mkdir(mode=0o700,exist_ok=True)
+  if not app_dir.is_dir():
+   raise HTTPException(404,"Application data directory does not exist.")
+  resolved_app=app_dir.resolve(strict=True)
+  if resolved_app.parent!=resolved_base:
+   raise HTTPException(503,"Application data directory is invalid.")
+  database_dir=resolved_app/"databases"
+  if database_dir.is_symlink():
+   raise HTTPException(503,"Application database directory must not be a symbolic link.")
+  if create:
+   database_dir.mkdir(mode=0o700,exist_ok=True)
+  if not database_dir.is_dir():
+   if create:
+    raise HTTPException(503,"Could not prepare application database storage.")
+   return database_dir
+  resolved_dir=database_dir.resolve(strict=True)
+  if resolved_dir.parent!=resolved_app:
+   raise HTTPException(503,"Application database directory is invalid.")
+  os.chmod(resolved_dir,0o700)
+  return resolved_dir
+ except HTTPException:
+  raise
+ except OSError as error:
+  raise HTTPException(503,"Could not prepare application database storage.") from error
+
+
+def require_dynamic_database_app(aid:str):
+ with database() as c:
+  application=c.execute("SELECT id,runtime FROM apps WHERE id=?",(aid,)).fetchone()
+  deployment=c.execute("SELECT id FROM workload_deployments WHERE app_id=? AND active=1 ORDER BY created DESC LIMIT 1",(aid,)).fetchone()
+ if not application:
+  raise HTTPException(404,"Application not found.")
+ if application["runtime"]=="static":
+  raise HTTPException(400,"Static applications do not have managed SQLite databases.")
+ if not deployment:
+  raise HTTPException(409,"Deploy the application before managing its databases.")
+
+
+@app.get("/api/apps/{aid}/databases",dependencies=[Depends(auth)])
+def list_app_databases(aid:str):
+ require_dynamic_database_app(aid)
+ directory=app_database_directory(aid)
+ items=[]
+ if directory.is_dir():
+  for path in sorted(directory.iterdir()):
+   if not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}\\.sqlite3",path.name) or path.is_symlink() or not path.is_file():
+    continue
+   stat=path.stat()
+   items.append({"name":path.name[:-8],"size_bytes":stat.st_size,"updated_at":int(stat.st_mtime)})
+ return {"app_id":aid,"items":items,"storage":"persistent_app_data"}
+
+
+@app.post("/api/apps/{aid}/databases",dependencies=[Depends(auth)])
+def create_app_database(aid:str,body:DatabaseCreateBody):
+ require_dynamic_database_app(aid)
+ directory=app_database_directory(aid,create=True)
+ path=directory/(body.name+".sqlite3")
+ flags=os.O_CREAT|os.O_EXCL|os.O_WRONLY
+ if hasattr(os,"O_NOFOLLOW"):
+  flags|=os.O_NOFOLLOW
+ try:
+  descriptor=os.open(path,flags,0o600)
+  os.close(descriptor)
+  with sqlite3.connect(path,timeout=5) as connection:
+   connection.execute("PRAGMA user_version=1")
+  os.chmod(path,0o600)
+ except FileExistsError as error:
+  raise HTTPException(409,"A database with this name already exists.") from error
+ except (OSError,sqlite3.Error) as error:
+  try: path.unlink(missing_ok=True)
+  except OSError: pass
+  raise HTTPException(503,"Could not create the application database.") from error
+ stat=path.stat()
+ return {"app_id":aid,"database":{"name":body.name,"size_bytes":stat.st_size,"updated_at":int(stat.st_mtime)},"created":True}
+
+
+@app.delete("/api/apps/{aid}/databases/{name}",dependencies=[Depends(auth)])
+def delete_app_database(aid:str,name:str):
+ if not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}",name):
+  raise HTTPException(400,"Invalid database name.")
+ require_dynamic_database_app(aid)
+ with database() as c:
+  deployment=c.execute("SELECT state FROM workload_deployments WHERE app_id=? AND active=1 ORDER BY created DESC LIMIT 1",(aid,)).fetchone()
+ if deployment and deployment["state"]=="running":
+  try:
+   observed=runner.status(aid)
+  except RunnerError as error:
+   raise HTTPException(503,"Cannot safely delete a database while workload state is unavailable.") from error
+  if observed.get("running") is True:
+   raise HTTPException(409,"Stop the application before deleting its database.")
+ directory=app_database_directory(aid)
+ path=directory/(name+".sqlite3")
+ if path.is_symlink() or not path.is_file():
+  raise HTTPException(404,"Database not found.")
+ for suffix in ("","-journal","-wal","-shm"):
+  target=Path(str(path)+suffix)
+  if target.is_symlink():
+   raise HTTPException(409,"Database sidecar is a symbolic link; refusing deletion.")
+ try:
+  for suffix in ("-journal","-wal","-shm"):
+   Path(str(path)+suffix).unlink(missing_ok=True)
+  path.unlink()
+ except OSError as error:
+  raise HTTPException(503,"Could not delete the application database.") from error
+ return {"app_id":aid,"name":name,"deleted":True}
+
 
 def workload_row(aid:str):
  with database() as c:
