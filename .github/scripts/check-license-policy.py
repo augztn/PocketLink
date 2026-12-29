@@ -14,7 +14,7 @@ checks = {
         lambda s: "GNU General Public License, version 3 only" in s and "GPL-3.0-only" in s,
     ),
     "PAC crate SPDX declaration": (
-        ROOT / "clients/flutter/packages/pac_engine/rust/Cargo.toml",
+        ROOT / "clients/flutter/packages/pac_engine/upstream/engine/pac/rust/Cargo.toml",
         lambda s: 'license = "GPL-3.0-only"' in s,
     ),
     "Cloudflare Worker package GPL declaration": (
