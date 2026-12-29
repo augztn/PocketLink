@@ -521,11 +521,7 @@ class _ExploreGridState extends State<_ExploreGrid>
             icon: Icons.storage_rounded,
             tint: const Color(0xFF4CA9A2),
             badge: 'HOST',
-            onTap: () => onOpen(HostingFeatureInfoScreen(
-              title: 'Database Manager',
-              description: 'SQLite is available for local application data. Managed PostgreSQL and MySQL hosting are not currently provided.',
-              availability: 'SQLite · PostgreSQL/MySQL not yet available',
-            )),
+            onTap: () => onOpen(const LinuxHostingAgentPanel()),
           ),
           card(
             index: 17,
