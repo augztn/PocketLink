@@ -1348,7 +1348,11 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/sftp/users" && session.method == Method.GET -> """{"items":[{"username":"demo","writable":false,"enabled":true,"key_auth_required":false}]}"""
                     session.uri == "/api/sftp/users" && session.method == Method.POST -> """{"username":"newuser","writable":false,"enabled":true}"""
                     session.uri == "/api/sftp/users/newuser" && session.method == Method.PATCH -> """{"username":"newuser","writable":true,"enabled":true}"""
-                    session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.POST -> """{"configured":true,"repository":"example/site","branch":"main","webhook_url":"https://agent.example/webhook","secret":"one-time-secret"}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases" && session.method == Method.GET -> """{"items":[{"name":"appdata","size_bytes":4096}]}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases" && session.method == Method.POST -> """{"created":true,"database":{"name":"appdata","size_bytes":4096}}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases/appdata" && session.method == Method.DELETE -> """{"deleted":true,"name":"appdata"}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases/invalid.name" -> """{"detail":"Not found"}"""
+                                        session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.POST -> """{"configured":true,"repository":"example/site","branch":"main","webhook_url":"https://agent.example/webhook","secret":"one-time-secret"}"""
                     session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.GET -> """{"configured":true,"repository":"example/site","branch":"main","deliveries":[]}"""
                     session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.DELETE -> """{"deleted":true}"""
                     session.uri == "/api/sftp/users/newuser" && session.method == Method.DELETE -> """{"deleted":true}"""
@@ -1577,6 +1581,28 @@ class NativeApiServerIntegrationTest {
                 authorization
             )
             assertEquals(200, alerts.first)
+            val databases = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/databases",
+                authorization
+            )
+            assertEquals(200, databases.first)
+            assertTrue(databases.second.contains("appdata"))
+            val createDatabase = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/databases",
+                authorization, method = "POST", body = """{"name":"appdata"}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, createDatabase.first)
+            val deleteDatabase = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/databases/appdata",
+                authorization, method = "DELETE"
+            )
+            assertEquals(200, deleteDatabase.first)
+            val invalidDatabaseName = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/databases/invalid.name",
+                authorization, method = "DELETE"
+            )
+            assertEquals(405, invalidDatabaseName.first)
 
             val appSshKeys = request(
                 port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/terminal/ssh-keys",
