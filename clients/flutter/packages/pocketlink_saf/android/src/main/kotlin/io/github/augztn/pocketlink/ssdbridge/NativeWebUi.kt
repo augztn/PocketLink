@@ -1339,11 +1339,13 @@ function renderLinuxAutomationManagement(root){
   branch.required=true;branch.value='main';branch.placeholder='Branch (main)';branch.maxLength=128;
   save.type='button';
   var form=node('div','web-settings-grid');form.appendChild(appSelect);form.appendChild(repo);form.appendChild(branch);form.appendChild(save);
-  var details=node('div','ai-model-list'),secretBox=node('textarea','field-input'),secretLabel=node('label','','Webhook signing secret — copy now');
+  var details=node('div','ai-model-list'),webhookUrl=node('input','field-input'),copyUrl=node('button','btn quiet','Copy webhook URL');
+  webhookUrl.readOnly=true;webhookUrl.hidden=true;copyUrl.type='button';copyUrl.hidden=true;
+  var secretBox=node('textarea','field-input'),secretLabel=node('label','','Webhook signing secret — copy now');
   secretBox.readOnly=true;secretBox.rows=2;secretBox.hidden=true;secretLabel.hidden=true;
   var copy=node('button','btn quiet','Copy secret');copy.type='button';copy.hidden=true;
   var remove=node('button','btn quiet','Remove webhook');remove.type='button';remove.hidden=true;
-  panel.appendChild(status);panel.appendChild(form);panel.appendChild(secretLabel);panel.appendChild(secretBox);panel.appendChild(copy);panel.appendChild(remove);
+  panel.appendChild(status);panel.appendChild(form);panel.appendChild(webhookUrl);panel.appendChild(copyUrl);panel.appendChild(secretLabel);panel.appendChild(secretBox);panel.appendChild(copy);panel.appendChild(remove);
   panel.appendChild(node('h3','','Recent deliveries'));
   var deliveries=node('div','ai-model-list');panel.appendChild(deliveries);root.appendChild(panel);
   var selected=null,apps=[];
@@ -1353,6 +1355,7 @@ function renderLinuxAutomationManagement(root){
     status.textContent='Loading webhook configuration…';details.textContent='';
     api(apiUrl()).then(function(r){return r.json()}).then(function(data){
       repo.value=data.repository?'https://github.com/'+data.repository:'';branch.value=data.branch||'main';
+      webhookUrl.value=data.webhook_url||'';webhookUrl.hidden=!data.configured;copyUrl.hidden=!data.configured;
       remove.hidden=!data.configured;
       deliveries.textContent='';
       (data.deliveries||[]).forEach(function(item){
@@ -1378,6 +1381,7 @@ function renderLinuxAutomationManagement(root){
       .finally(function(){save.disabled=false});
   };
   copy.onclick=function(){secretBox.focus();secretBox.select();try{document.execCommand('copy');status.textContent='Webhook secret copied.'}catch(e){status.textContent='Select and copy the secret manually.'}};
+  copyUrl.onclick=function(){webhookUrl.focus();webhookUrl.select();try{document.execCommand('copy');status.textContent='Webhook URL copied.'}catch(e){status.textContent='Select and copy the webhook URL manually.'}};
   remove.onclick=function(){
     if(!selected||!confirm('Remove the GitHub webhook and its delivery history for this application?'))return;
     remove.disabled=true;
