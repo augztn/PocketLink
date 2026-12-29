@@ -1058,6 +1058,7 @@ function renderHostingFeature(featureId){
   var root=$('dynamicView');
   if(featureId==='webdav'){renderWebDavManagement(root);return}
   if(featureId==='deployment'){renderApplicationDeployment(root);return}
+  if(featureId==='database'){renderLinuxDatabaseManagement(root);return}
   if(['runtimes','builds','domains','ssh','automation','monitoring','backups'].includes(featureId)){renderLinuxAgentManagement(root,featureId);return}
   var catalog={
     webdav:{title:'WebDAV Hosting',description:'Expose PocketLink storage through WebDAV. Android Host supports read access and optional write access for internal shared storage. Multiple independently permissioned shares are not currently available.',availability:'Android Host · current WebDAV controls are in Host Modules'},
@@ -1472,6 +1473,50 @@ function renderLinuxAutomationManagement(root){
     var app=apps.find(function(item){return String(item.id||'')===selected});selectedRuntime=app?String(app.runtime||''):'';updateScheduleAvailability();updateSecretAvailability();
     loadWebhook();loadSchedules();loadSecrets();
   }).catch(function(e){status.textContent=e.message||'Could not load Linux applications'});
+}
+function renderLinuxDatabaseManagement(root){
+  root.textContent='';
+  var panel=node('section','card host-panel'),head=node('div','ai-manager-head');
+  head.appendChild(node('h2','','Application SQLite databases'));
+  var refresh=node('button','btn quiet','Refresh');refresh.type='button';head.appendChild(refresh);panel.appendChild(head);
+  panel.appendChild(node('p','muted-copy','Each dynamic Linux-hosted application has an isolated persistent database directory. Create or remove SQLite files here; connect to them from the application using its persistent data directory. Stop the application before deleting a database.'));
+  var appSelect=node('select'),status=node('p','muted-copy','Loading Linux applications…'),form=node('form','web-settings-grid'),name=node('input'),create=node('button','btn primary','Create SQLite database'),list=node('div','ai-model-list');
+  appSelect.setAttribute('aria-label','Application');
+  name.placeholder='Database name (for example appdata)';name.required=true;name.maxLength=48;name.pattern='[a-z][a-z0-9_-]{0,47}';name.setAttribute('aria-label','Database name');
+  create.type='submit';form.appendChild(name);form.appendChild(create);
+  panel.appendChild(appSelect);panel.appendChild(form);panel.appendChild(status);panel.appendChild(list);root.appendChild(panel);
+  var apps=[];
+  function selected(){return apps.find(function(item){return String(item.id||'')===appSelect.value})}
+  function loadDatabases(){
+    var app=selected();list.textContent='';if(!app){status.textContent='No dynamic Linux-hosted applications are available.';form.hidden=true;return}
+    form.hidden=false;status.textContent='Loading databases…';
+    api('/api/hosting-agent/proxy/apps/'+encodeURIComponent(app.id)+'/databases').then(function(r){return r.json()}).then(function(data){
+      status.textContent=(data.items||[]).length+' SQLite database(s).';
+      (data.items||[]).forEach(function(db){
+        var row=node('div','ai-model-row'),meta=node('div','ai-model-meta'),title=node('strong','',db.name+'.sqlite3'),detail=node('small','muted-copy',String(db.size_bytes||0)+' bytes · updated '+new Date((db.updated_at||0)*1000).toLocaleString()),remove=node('button','btn quiet','Delete');
+        meta.appendChild(title);meta.appendChild(detail);row.appendChild(meta);remove.type='button';remove.onclick=function(){
+          if(!confirm('Delete '+db.name+'.sqlite3? Stop the application first. This permanently removes the database file.'))return;
+          remove.disabled=true;api('/api/hosting-agent/proxy/apps/'+encodeURIComponent(app.id)+'/databases/'+encodeURIComponent(db.name),{method:'DELETE'}).then(function(){status.textContent='Database deleted.';loadDatabases()}).catch(function(e){status.textContent=e.message||'Could not delete database'}).finally(function(){remove.disabled=false});
+        };row.appendChild(remove);list.appendChild(row);
+      });
+      if(!(data.items||[]).length)list.appendChild(node('p','muted-copy','No databases created yet.'));
+    }).catch(function(e){status.textContent=e.message||'Could not load application databases'});
+  }
+  function loadApps(){
+    api('/api/hosting-agent/proxy/apps').then(function(r){return r.json()}).then(function(data){
+      apps=(data.items||[]).filter(function(app){return app.runtime&&app.runtime!=='static'});appSelect.textContent='';
+      apps.forEach(function(app){var option=document.createElement('option');option.value=String(app.id);option.textContent=app.name||app.slug||app.id;appSelect.appendChild(option)});
+      loadDatabases();
+    }).catch(function(e){status.textContent=e.message||'Could not load Linux applications'});
+  }
+  appSelect.onchange=loadDatabases;refresh.onclick=loadApps;
+  form.onsubmit=function(event){
+    event.preventDefault();var app=selected();if(!app||!name.reportValidity())return;
+    create.disabled=true;api('/api/hosting-agent/proxy/apps/'+encodeURIComponent(app.id)+'/databases',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name.value.trim()})})
+      .then(function(){name.value='';status.textContent='SQLite database created.';loadDatabases()})
+      .catch(function(e){status.textContent=e.message||'Could not create database'}).finally(function(){create.disabled=false});
+  };
+  loadApps();
 }
 function renderLinuxAgentManagement(root,featureId){
   if(featureId==='ssh'){renderLinuxSftpManagement(root);return}
