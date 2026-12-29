@@ -45,7 +45,7 @@ Symphonia 0.6.1 requires Rust 1.85; the PAC crate's declared minimum Rust versio
 - Package: https://crates.io/crates/ape-decoder/0.3.2
 - SPDX license expression: MIT OR Apache-2.0.
 - Scope: consumed as an unmodified Cargo dependency; PAC does not copy decoder implementation source.
-- License texts: included at `licenses/ape-decoder-MIT.txt` and `licenses/ape-decoder-APACHE-2.0.txt`.
+- License texts: included at `upstream/engine/pac/rust/licenses/ape-decoder-MIT.txt` and `upstream/engine/pac/rust/licenses/ape-decoder-APACHE-2.0.txt`.
 - Compatibility: upstream declares Rust 1.70; PAC keeps its Rust 1.85 minimum.
 
 ### APE decoder test fixtures
