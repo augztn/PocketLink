@@ -1714,6 +1714,7 @@ function renderLinuxAgentManagement(root,featureId){
               var monitoringDetails=node('details','card host-panel'),monitoringSummary=node('summary','','Monitoring, health checks & resource limits');
               monitoringDetails.appendChild(monitoringSummary);
               var monitoringStatus=node('p','muted-copy','Configure process health checks and resource ceilings. Changes apply on the next start or restart.');
+               monitoringDetails.appendChild(node('p','muted-copy','Recovery: Podman restarts an exited workload automatically unless it was manually stopped. HTTP probes validate startup readiness; continuous health-based restarts are not currently provided.'));
               var healthForm=node('form','web-settings-grid'),healthPath=node('input'),healthExpected=node('input'),healthRequestTimeout=node('input'),healthStartupTimeout=node('input'),saveHealth=node('button','btn quiet','Save health check'),resetHealth=node('button','btn quiet','Reset health check');
               healthPath.placeholder='/health';healthPath.maxLength=256;healthPath.required=true;healthPath.setAttribute('aria-label','Health check HTTP path');
               healthExpected.type='number';healthExpected.min=200;healthExpected.max=499;healthExpected.placeholder='Expected HTTP status (optional)';healthExpected.setAttribute('aria-label','Expected HTTP status');
