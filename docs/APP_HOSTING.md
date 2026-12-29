@@ -548,6 +548,10 @@ This is static-release backup/restore, not a complete application backup system.
 See [Reference Adaptation Backlog](REFERENCE_ADAPTATION_BACKLOG.md) for the tracked PlinkNext/HomeDroid feature matrix, implementation priorities, acceptance gates, compatibility invariants and licensing constraints.
 
 
+## Per-application SQLite databases
+
+The Linux Hosting Agent provides authenticated `GET /api/apps/{id}/databases`, `POST /api/apps/{id}/databases`, and `DELETE /api/apps/{id}/databases/{name}` operations for deployed dynamic workloads. Database names must start with a lowercase letter and contain only lowercase letters, digits, underscores, or hyphens (up to 48 characters); each database is stored as `/data/databases/{name}.sqlite3` inside that application's persistent data directory. Files are created with owner-only permissions, and the manager rejects symbolic-link storage paths. Listing reports names, file sizes, and modification times without exposing filesystem paths or database contents. Deletion is refused while the workload is running and requires the workload runner to confirm its stopped state. Static websites are not eligible. These are app-owned SQLite files, not access to PocketLink's internal hosting registry. The browser Explore → Database Manager uses the authenticated Host proxy; PostgreSQL and MySQL services are not provided.
+
 ## Linux workload resource monitoring
 
 The Linux Hosting Agent exposes an authenticated point-in-time sample at `GET /api/apps/{app_id}/metrics`. It reads the active workload's rootless Podman statistics without starting, stopping, or mutating the workload. The response includes CPU percentage, memory usage/limit/percentage, network receive/transmit bytes, block read/write bytes, process count, and a Unix sample timestamp. Fields unavailable from the installed Podman version are returned as `null`; a stopped workload returns `available: false`. A Podman/agent failure returns HTTP 503 rather than fabricated zero values.
