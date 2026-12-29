@@ -1666,6 +1666,86 @@ function renderLinuxAgentManagement(root,featureId){
                   .finally(function(){createSchedule.disabled=false});
               };
               card.appendChild(schedulesDetails);
+              var monitoringDetails=node('details','card host-panel'),monitoringSummary=node('summary','','Monitoring, health checks & resource limits');
+              monitoringDetails.appendChild(monitoringSummary);
+              var monitoringStatus=node('p','muted-copy','Configure process health checks and resource ceilings. Changes apply on the next start or restart.');
+              var healthForm=node('form','web-settings-grid'),healthPath=node('input'),healthExpected=node('input'),healthRequestTimeout=node('input'),healthStartupTimeout=node('input'),saveHealth=node('button','btn quiet','Save health check'),resetHealth=node('button','btn quiet','Reset health check');
+              healthPath.placeholder='/health';healthPath.maxLength=256;healthPath.required=true;healthPath.setAttribute('aria-label','Health check HTTP path');
+              healthExpected.type='number';healthExpected.min=200;healthExpected.max=499;healthExpected.placeholder='Expected HTTP status (optional)';healthExpected.setAttribute('aria-label','Expected HTTP status');
+              healthRequestTimeout.type='number';healthRequestTimeout.min=0.2;healthRequestTimeout.max=5;healthRequestTimeout.step=0.1;healthRequestTimeout.setAttribute('aria-label','Health check request timeout in seconds');
+              healthStartupTimeout.type='number';healthStartupTimeout.min=1;healthStartupTimeout.max=120;healthStartupTimeout.step=1;healthStartupTimeout.setAttribute('aria-label','Health check startup timeout in seconds');
+              saveHealth.type='submit';resetHealth.type='button';
+              healthForm.appendChild(healthPath);healthForm.appendChild(healthExpected);healthForm.appendChild(healthRequestTimeout);healthForm.appendChild(healthStartupTimeout);healthForm.appendChild(saveHealth);healthForm.appendChild(resetHealth);
+              monitoringDetails.appendChild(node('h4','','HTTP health check'));monitoringDetails.appendChild(healthForm);
+              var resourceForm=node('form','web-settings-grid'),memoryLimit=node('input'),cpuLimit=node('input'),pidsLimit=node('input'),saveLimits=node('button','btn quiet','Save resource limits'),resetLimits=node('button','btn quiet','Use host defaults');
+              memoryLimit.type='number';memoryLimit.min=64;memoryLimit.max=8192;memoryLimit.step=1;memoryLimit.setAttribute('aria-label','Memory limit in MiB');
+              cpuLimit.type='number';cpuLimit.min=0.1;cpuLimit.max=8;cpuLimit.step=0.1;cpuLimit.setAttribute('aria-label','CPU limit in cores');
+              pidsLimit.type='number';pidsLimit.min=16;pidsLimit.max=1024;pidsLimit.step=1;pidsLimit.setAttribute('aria-label','Process limit');
+              saveLimits.type='submit';resetLimits.type='button';
+              resourceForm.appendChild(memoryLimit);resourceForm.appendChild(cpuLimit);resourceForm.appendChild(pidsLimit);resourceForm.appendChild(saveLimits);resourceForm.appendChild(resetLimits);
+              monitoringDetails.appendChild(node('h4','','Resource ceilings'));monitoringDetails.appendChild(resourceForm);
+              var monitoringOutput=node('pre','code-block','Open this section to load metrics and alerts.');monitoringDetails.appendChild(node('h4','','Recent metrics & alerts'));monitoringDetails.appendChild(monitoringOutput);
+              monitoringDetails.appendChild(monitoringStatus);var monitoringLoaded=false;
+              function loadMonitoring(){
+                monitoringStatus.textContent='Loading health checks, limits, metrics and alerts…';
+                return Promise.all([
+                  api('/api/hosting-agent/proxy/apps/'+appId+'/health-check').then(function(r){return r.json()}),
+                  api('/api/hosting-agent/proxy/apps/'+appId+'/resource-limits').then(function(r){return r.json()}),
+                  api('/api/hosting-agent/proxy/apps/'+appId+'/metrics').then(function(r){return r.json()}),
+                  api('/api/hosting-agent/proxy/apps/'+appId+'/alerts').then(function(r){return r.json()})
+                ]).then(function(values){
+                  var health=values[0]||{},check=health.health_check||{},limits=values[1]||{},limit=limits.limits||{};
+                  healthPath.value=check.path||'/';healthExpected.value=check.expected_status==null?'':String(check.expected_status);
+                  healthRequestTimeout.value=check.request_timeout_seconds==null?'1':String(check.request_timeout_seconds);
+                  healthStartupTimeout.value=check.startup_timeout_seconds==null?'20':String(check.startup_timeout_seconds);
+                  memoryLimit.value=limit.memory_mib==null?'':String(limit.memory_mib);cpuLimit.value=limit.cpu_cores==null?'':String(limit.cpu_cores);pidsLimit.value=limit.pids==null?'':String(limit.pids);
+                  var alerts=values[3]||{};
+                  monitoringOutput.textContent=JSON.stringify({metrics:values[2]||{},alerts:alerts.items||alerts},null,2);
+                  monitoringLoaded=true;
+                  monitoringStatus.textContent='Health check '+(health.configured?'customized':'using defaults')+' · Resource limits '+(limits.configured?'customized':'using host defaults')+'. Changes apply on the next start or restart.';
+                }).catch(function(e){monitoringStatus.textContent=e.message||'Could not load monitoring configuration'});
+              }
+              monitoringDetails.addEventListener('toggle',function(){if(monitoringDetails.open&&!monitoringLoaded)loadMonitoring()});
+              healthForm.onsubmit=function(event){
+                event.preventDefault();var expected=healthExpected.value.trim();
+                var requestTimeout=Number(healthRequestTimeout.value),startupTimeout=Number(healthStartupTimeout.value);
+                if(!healthPath.value.startsWith('/')||healthPath.value.startsWith('//')||!Number.isFinite(requestTimeout)||requestTimeout<0.2||requestTimeout>5||!Number.isFinite(startupTimeout)||startupTimeout<1||startupTimeout>120||(expected&&(!Number.isInteger(Number(expected))||Number(expected)<200||Number(expected)>499))){
+                  monitoringStatus.textContent='Check the health path, optional HTTP status (200–499), request timeout (0.2–5 s) and startup timeout (1–120 s).';return;
+                }
+                saveHealth.disabled=true;
+                api('/api/hosting-agent/proxy/apps/'+appId+'/health-check',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:healthPath.value.trim(),expected_status:expected?Number(expected):null,request_timeout_seconds:requestTimeout,startup_timeout_seconds:startupTimeout})})
+                  .then(function(){monitoringLoaded=false;return loadMonitoring()})
+                  .catch(function(e){monitoringStatus.textContent=e.message||'Could not save health check'})
+                  .finally(function(){saveHealth.disabled=false});
+              };
+              resetHealth.onclick=function(){
+                if(!confirm('Reset this application health check to Agent defaults?'))return;
+                resetHealth.disabled=true;
+                api('/api/hosting-agent/proxy/apps/'+appId+'/health-check',{method:'DELETE'})
+                  .then(function(){monitoringLoaded=false;return loadMonitoring()})
+                  .catch(function(e){monitoringStatus.textContent=e.message||'Could not reset health check'})
+                  .finally(function(){resetHealth.disabled=false});
+              };
+              resourceForm.onsubmit=function(event){
+                event.preventDefault();var memory=Number(memoryLimit.value),cpu=Number(cpuLimit.value),pids=Number(pidsLimit.value);
+                if(!Number.isInteger(memory)||memory<64||memory>8192||!Number.isFinite(cpu)||cpu<0.1||cpu>8||!Number.isInteger(pids)||pids<16||pids>1024){
+                  monitoringStatus.textContent='Memory must be 64–8192 MiB, CPU 0.1–8 cores and process count 16–1024. Host ceilings may be lower.';return;
+                }
+                saveLimits.disabled=true;
+                api('/api/hosting-agent/proxy/apps/'+appId+'/resource-limits',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({memory_mib:memory,cpu_cores:cpu,pids:pids})})
+                  .then(function(){monitoringLoaded=false;return loadMonitoring()})
+                  .catch(function(e){monitoringStatus.textContent=e.message||'Could not save resource limits'})
+                  .finally(function(){saveLimits.disabled=false});
+              };
+              resetLimits.onclick=function(){
+                if(!confirm('Remove custom resource limits and use host defaults?'))return;
+                resetLimits.disabled=true;
+                api('/api/hosting-agent/proxy/apps/'+appId+'/resource-limits',{method:'DELETE'})
+                  .then(function(){monitoringLoaded=false;return loadMonitoring()})
+                  .catch(function(e){monitoringStatus.textContent=e.message||'Could not reset resource limits'})
+                  .finally(function(){resetLimits.disabled=false});
+              };
+              card.appendChild(monitoringDetails);
             }
             [['deployments','Deployment history'],['builds','Build history'],['metrics','Metrics']].forEach(function(item){
               var inspect=node('button','btn quiet',item[1]);inspect.type='button';
