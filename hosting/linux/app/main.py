@@ -1124,7 +1124,7 @@ def list_app_databases(aid:str):
  items=[]
  if directory.is_dir():
   for path in sorted(directory.iterdir()):
-   if not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}\\.sqlite3",path.name) or path.is_symlink() or not path.is_file():
+   if not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}\.sqlite3",path.name) or path.is_symlink() or not path.is_file():
     continue
    stat=path.stat()
    items.append({"name":path.name[:-8],"size_bytes":stat.st_size,"updated_at":int(stat.st_mtime)})
