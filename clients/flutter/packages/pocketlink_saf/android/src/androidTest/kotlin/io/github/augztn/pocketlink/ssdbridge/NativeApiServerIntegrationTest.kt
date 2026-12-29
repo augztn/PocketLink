@@ -1469,6 +1469,7 @@ class NativeApiServerIntegrationTest {
             )
             assertEquals(200, putSecret.first)
             assertTrue(putSecret.second.contains("stored"))
+            assertTrue(!putSecret.second.contains("secret-value"))
             val deleteSecret = request(
                 port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/secrets/API_TOKEN",
                 authorization, method = "DELETE"
