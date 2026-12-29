@@ -1013,7 +1013,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('The agent probes this path on the private workload port before marking a website ready. Settings apply on the next start or restart. Redirects are not followed.'),
+                  const Text('The agent probes this path on the private workload port before marking a website ready. Settings apply on the next start or restart. Redirects are not followed. Podman also restarts an exited workload automatically unless it was manually stopped; this probe is startup readiness, not continuous health-based recovery.'),
                   const SizedBox(height: 12),
                   TextField(
                     controller: path,
