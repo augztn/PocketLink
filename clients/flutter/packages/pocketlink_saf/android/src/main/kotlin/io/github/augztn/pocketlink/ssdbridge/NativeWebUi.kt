@@ -1357,6 +1357,40 @@ function renderLinuxAutomationManagement(root){
   scheduleCreate.type='button';
   var scheduleForm=node('div','web-settings-grid');scheduleForm.appendChild(scheduleAction);scheduleForm.appendChild(scheduleInterval);scheduleForm.appendChild(scheduleCreate);
   schedulesPanel.appendChild(scheduleForm);schedulesPanel.appendChild(scheduleStatus);schedulesPanel.appendChild(scheduleList);root.appendChild(schedulesPanel);
+  var secretsPanel=node('section','card host-panel');
+  secretsPanel.appendChild(node('h2','','Application environment secrets'));
+  secretsPanel.appendChild(node('p','muted-copy','Store encrypted environment values for Linux workloads. Secret values are write-only: existing values cannot be viewed or retrieved. Updating a name replaces its value.'));
+  var secretName=node('input','field-input'),secretValue=node('input','field-input'),secretSave=node('button','btn primary','Save secret'),secretStatus=node('p','muted-copy','Select an application to manage its secrets.'),secretList=node('div','ai-model-list');
+  secretName.placeholder='ENVIRONMENT_VARIABLE';secretName.maxLength=128;secretName.autocomplete='off';secretName.setAttribute('aria-label','Environment variable name');
+  secretValue.type='password';secretValue.placeholder='Secret value';secretValue.maxLength=16384;secretValue.autocomplete='new-password';secretValue.setAttribute('aria-label','Secret value');
+  secretSave.type='button';
+  var secretForm=node('div','web-settings-grid');secretForm.appendChild(secretName);secretForm.appendChild(secretValue);secretForm.appendChild(secretSave);
+  secretsPanel.appendChild(secretForm);secretsPanel.appendChild(secretStatus);secretsPanel.appendChild(secretList);root.appendChild(secretsPanel);
+  function loadSecrets(){
+    if(!selected)return;
+    secretStatus.textContent='Loading secret names…';secretList.textContent='';
+    api('/api/hosting-agent/proxy/apps/'+selected+'/secrets').then(function(r){return r.json()}).then(function(data){
+      var items=data.items||[];
+      items.forEach(function(item){
+        var row=node('div','kv'),name=node('strong','',String(item.name||'')),removeSecret=node('button','btn danger','Delete');
+        removeSecret.type='button';row.appendChild(name);row.appendChild(removeSecret);secretList.appendChild(row);
+        removeSecret.onclick=function(){if(!confirm('Delete environment secret '+item.name+'? The running workload may need a restart to apply the change.'))return;removeSecret.disabled=true;api('/api/hosting-agent/proxy/apps/'+selected+'/secrets/'+encodeURIComponent(item.name),{method:'DELETE'}).then(function(){loadSecrets()}).catch(function(e){secretStatus.textContent=e.message||'Could not delete secret'}).finally(function(){removeSecret.disabled=false})};
+      });
+      if(!items.length)secretList.appendChild(node('p','muted-copy','No environment secrets stored.'));
+      secretStatus.textContent=items.length+' secret name(s) stored. Values are never returned by the Agent.';
+    }).catch(function(e){secretStatus.textContent=e.message||'Could not load environment secrets'});
+  }
+  secretSave.onclick=function(){
+    var name=secretName.value.trim(),value=secretValue.value;
+    if(!selected){secretStatus.textContent='Select an application first.';return}
+    if(!/^[A-Z_][A-Z0-9_]{0,127}$/.test(name)){secretStatus.textContent='Use an uppercase environment name: A–Z, 0–9 and underscore; it must start with a letter or underscore.';return}
+    if(!value||value.length>16384||/[\\r\\n\\0]/.test(value)){secretStatus.textContent='Enter a secret of at most 16 KiB without newline or NUL characters.';return}
+    secretSave.disabled=true;secretStatus.textContent='Encrypting and storing secret…';
+    api('/api/hosting-agent/proxy/apps/'+selected+'/secrets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,value:value})})
+      .then(function(){secretValue.value='';secretName.value='';secretStatus.textContent='Secret stored. Its value will not be shown again.';loadSecrets()})
+      .catch(function(e){secretStatus.textContent=e.message||'Could not store secret'})
+      .finally(function(){secretSave.disabled=false});
+  };
   function loadSchedules(){
     if(!selected)return;
     scheduleStatus.textContent='Loading scheduled actions…';scheduleList.textContent='';
@@ -1409,7 +1443,7 @@ function renderLinuxAutomationManagement(root){
       status.textContent=data.configured?'Webhook configured for '+data.repository+' ('+data.branch+').':'No webhook configured for this application.';
     }).catch(function(e){status.textContent=e.message||'Could not load webhook configuration'});
   }
-  appSelect.onchange=function(){selected=appSelect.value;var app=apps.find(function(item){return String(item.id||'')===selected});selectedRuntime=app?String(app.runtime||''):'';secretBox.hidden=true;secretLabel.hidden=true;copy.hidden=true;updateScheduleAvailability();loadWebhook();loadSchedules()};
+  appSelect.onchange=function(){selected=appSelect.value;var app=apps.find(function(item){return String(item.id||'')===selected});selectedRuntime=app?String(app.runtime||''):'';secretBox.hidden=true;secretLabel.hidden=true;copy.hidden=true;updateScheduleAvailability();loadWebhook();loadSchedules();loadSecrets()};
   save.onclick=function(){
     if(!selected){status.textContent='Select an application first.';return}
     save.disabled=true;status.textContent='Configuring GitHub webhook…';
@@ -1435,7 +1469,7 @@ function renderLinuxAutomationManagement(root){
     selected=appSelect.value;
     if(!selected){status.textContent='No Linux-hosted applications are available.';scheduleCreate.disabled=true;return}
     var app=apps.find(function(item){return String(item.id||'')===selected});selectedRuntime=app?String(app.runtime||''):'';updateScheduleAvailability();
-    loadWebhook();loadSchedules();
+    loadWebhook();loadSchedules();loadSecrets();
   }).catch(function(e){status.textContent=e.message||'Could not load Linux applications'});
 }
 function renderLinuxAgentManagement(root,featureId){
