@@ -1384,7 +1384,7 @@ function renderLinuxAutomationManagement(root){
     var name=secretName.value.trim(),value=secretValue.value;
     if(!selected){secretStatus.textContent='Select an application first.';return}
     if(!/^[A-Z_][A-Z0-9_]{0,127}$/.test(name)){secretStatus.textContent='Use an uppercase environment name: A–Z, 0–9 and underscore; it must start with a letter or underscore.';return}
-    if(!value||value.length>16384||/[\\r\\n\\0]/.test(value)){secretStatus.textContent='Enter a secret of at most 16 KiB without newline or NUL characters.';return}
+    if(!value||value.length>16384||/[\r\n\0]/.test(value)){secretStatus.textContent='Enter a secret of at most 16 KiB without newline or NUL characters.';return}
     secretSave.disabled=true;secretStatus.textContent='Encrypting and storing secret…';
     api('/api/hosting-agent/proxy/apps/'+selected+'/secrets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:name,value:value})})
       .then(function(){secretValue.value='';secretName.value='';secretStatus.textContent='Secret stored. Its value will not be shown again.';loadSecrets()})
