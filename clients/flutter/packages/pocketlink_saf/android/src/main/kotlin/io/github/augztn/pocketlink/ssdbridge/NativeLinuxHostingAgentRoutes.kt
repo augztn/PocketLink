@@ -109,6 +109,33 @@ internal class NativeLinuxHostingAgentRoutes(
         val app = Regex("^/apps/([a-f0-9]{32})(?:/(.*))?$").matchEntire(path) ?: return null
         val appId = app.groupValues[1]
         val action = app.groupValues[2]
+        if (action == "secrets") {
+            return when (session.method) {
+                NanoHTTPD.Method.GET -> ProxyTarget("/api/apps/$appId/secrets", "GET")
+                NanoHTTPD.Method.POST -> ProxyTarget("/api/apps/$appId/secrets", "POST", requiresBody = true)
+                else -> null
+            }
+        }
+        val secretName = Regex("^secrets/([A-Z_][A-Z0-9_]{0,127})$").matchEntire(action)
+        if (secretName != null && session.method == NanoHTTPD.Method.DELETE) {
+            return ProxyTarget("/api/apps/$appId/secrets/${secretName.groupValues[1]}", "DELETE")
+        }
+        if (action == "schedules") {
+            return when (session.method) {
+                NanoHTTPD.Method.GET -> ProxyTarget("/api/apps/$appId/schedules", "GET")
+                NanoHTTPD.Method.POST -> ProxyTarget("/api/apps/$appId/schedules", "POST", requiresBody = true)
+                else -> null
+            }
+        }
+        val scheduleId = Regex("^schedules/([a-f0-9]{32})$").matchEntire(action)
+        if (scheduleId != null) {
+            val id = scheduleId.groupValues[1]
+            return when (session.method) {
+                NanoHTTPD.Method.PATCH -> ProxyTarget("/api/apps/$appId/schedules/$id", "PATCH", requiresBody = true)
+                NanoHTTPD.Method.DELETE -> ProxyTarget("/api/apps/$appId/schedules/$id", "DELETE")
+                else -> null
+            }
+        }
         if (action == "terminal/ssh-keys") {
             return when (session.method) {
                 NanoHTTPD.Method.GET -> ProxyTarget("/api/apps/$appId/terminal/ssh-keys", "GET")
