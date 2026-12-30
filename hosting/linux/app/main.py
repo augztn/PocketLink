@@ -172,6 +172,11 @@ class DatabaseCreateBody(BaseModel):
  name:str=Field(min_length=1,max_length=48,pattern=r"^[a-z][a-z0-9_-]{0,47}$")
 
 
+class DatabaseQueryBody(BaseModel):
+ query:str=Field(min_length=1,max_length=4096)
+ max_rows:int=Field(default=100,ge=1,le=100)
+
+
 class HealthCheckBody(BaseModel):
  path:str=Field(default="/",min_length=1,max_length=256,pattern=r"^/[A-Za-z0-9._~!()*+,;=:@/-]*$")
  expected_status:int|None=Field(default=None,ge=200,le=499)
@@ -1166,6 +1171,64 @@ def create_app_database(aid:str,body:DatabaseCreateBody):
   raise HTTPException(503,"Could not create the application database.") from error
  stat=path.stat()
  return {"app_id":aid,"database":{"name":body.name,"size_bytes":stat.st_size,"updated_at":int(stat.st_mtime)},"created":True}
+
+
+@app.post("/api/apps/{aid}/databases/{name}/query",dependencies=[Depends(auth)])
+def query_app_database(aid:str,name:str,body:DatabaseQueryBody):
+ if not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}",name):
+  raise HTTPException(400,"Invalid database name.")
+ require_dynamic_database_app(aid)
+ directory=app_database_directory(aid)
+ path=directory/(name+".sqlite3")
+ if path.is_symlink() or not path.is_file():
+  raise HTTPException(404,"Database not found.")
+ query=body.query.strip()
+ if not re.match(r"^(SELECT|WITH)\\b",query,re.IGNORECASE):
+  raise HTTPException(400,"Only read-only SELECT queries are supported.")
+ try:
+  connection=sqlite3.connect("file:"+quote(str(path))+"?mode=ro",uri=True,timeout=1.0)
+  connection.row_factory=sqlite3.Row
+  connection.execute("PRAGMA query_only=ON")
+  allowed={sqlite3.SQLITE_SELECT,sqlite3.SQLITE_READ,sqlite3.SQLITE_FUNCTION}
+  if hasattr(sqlite3,"SQLITE_RECURSIVE"):
+   allowed.add(sqlite3.SQLITE_RECURSIVE)
+  connection.set_authorizer(lambda action,*_args: sqlite3.SQLITE_OK if action in allowed else sqlite3.SQLITE_DENY)
+  deadline=time.monotonic()+2.0
+  connection.set_progress_handler(lambda: 1 if time.monotonic()>deadline else 0,1000)
+  cursor=connection.execute(query)
+  columns=[item[0] for item in (cursor.description or [])]
+  if not columns:
+   raise HTTPException(400,"The query did not return a result set.")
+  rows=[]
+  size=0
+  for row in cursor:
+   values=[]
+   for value in row:
+    if isinstance(value,bytes):
+     value={"blob_hex":value[:4096].hex(),"truncated":len(value)>4096}
+    values.append(value)
+   encoded=json.dumps(values,ensure_ascii=False,default=str)
+   size+=len(encoded.encode("utf-8"))
+   if size>256*1024:
+    raise HTTPException(413,"Query results exceed the 256 KiB response limit.")
+   rows.append(values)
+   if len(rows)>body.max_rows:
+    rows.pop()
+    break
+  return {"app_id":aid,"database":name,"columns":columns,"rows":rows,
+          "row_count":len(rows),"truncated":len(rows)==body.max_rows}
+ except HTTPException:
+  raise
+ except sqlite3.OperationalError as error:
+  message=str(error)
+  if "interrupted" in message.lower():
+   raise HTTPException(408,"Query exceeded the 2-second execution limit.") from error
+  raise HTTPException(400,"SQLite query failed: "+message[:300]) from error
+ except sqlite3.Error as error:
+  raise HTTPException(400,"SQLite query failed: "+str(error)[:300]) from error
+ finally:
+  if "connection" in locals():
+   connection.close()
 
 
 @app.delete("/api/apps/{aid}/databases/{name}",dependencies=[Depends(auth)])
