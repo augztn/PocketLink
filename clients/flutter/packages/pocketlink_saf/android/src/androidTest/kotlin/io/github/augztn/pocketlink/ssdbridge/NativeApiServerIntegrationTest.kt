@@ -1632,7 +1632,7 @@ class NativeApiServerIntegrationTest {
                 authorization
             )
             assertEquals(200, databaseSchema.first)
-            assertTrue(databaseSchema.second.contains("\\\"name\\\":\\\"records\\\""))
+            assertTrue(databaseSchema.second.contains("\"name\":\"records\""))
             val invalidDatabaseName = request(
                 port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/databases/invalid.name",
                 authorization, method = "DELETE"
