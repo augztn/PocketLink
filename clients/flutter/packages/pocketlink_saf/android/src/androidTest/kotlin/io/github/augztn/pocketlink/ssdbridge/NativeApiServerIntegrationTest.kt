@@ -1359,6 +1359,7 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases" && session.method == Method.POST -> """{"created":true,"database":{"name":"appdata","size_bytes":4096}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases/appdata" && session.method == Method.DELETE -> """{"deleted":true,"name":"appdata"}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases/appdata/query" && session.method == Method.POST -> """{"columns":["id"],"rows":[[1]],"row_count":1,"truncated":false}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases/appdata/schema" && session.method == Method.GET -> """{"tables":[{"name":"records","columns":[{"name":"id","type":"INTEGER","primary_key":true}]}],"table_count":1,"truncated":false}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases/invalid.name" -> """{"detail":"Not found"}"""
                     session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.POST -> """{"configured":true,"repository":"example/site","branch":"main","webhook_url":"https://agent.example/webhook","secret":"one-time-secret"}"""
                     session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.GET -> """{"configured":true,"repository":"example/site","branch":"main","deliveries":[]}"""
@@ -1626,6 +1627,12 @@ class NativeApiServerIntegrationTest {
             )
             assertEquals(200, queryDatabase.first)
             assertTrue(queryDatabase.second.contains("\"columns\":[\"id\"]"))
+            val databaseSchema = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/databases/appdata/schema",
+                authorization
+            )
+            assertEquals(200, databaseSchema.first)
+            assertTrue(databaseSchema.second.contains("\\\"name\\\":\\\"records\\\""))
             val invalidDatabaseName = request(
                 port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/databases/invalid.name",
                 authorization, method = "DELETE"
