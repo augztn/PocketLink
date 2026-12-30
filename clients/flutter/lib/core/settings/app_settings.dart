@@ -84,6 +84,7 @@ class AppSettings extends ChangeNotifier {
   static const _liquidGlassKey = 'settings_use_liquid_glass';
   static const _progressiveBlurKey = 'settings_progressive_blur_enabled';
   static const _animationsEnabledKey = 'settings_animations_enabled';
+  static const _batterySaverEnabledKey = 'settings_battery_saver_enabled';
   static const _pageTransitionsEnabledKey = 'settings_page_transitions_enabled';
   static const _lyricsAnimationsEnabledKey = 'settings_lyrics_animations_enabled';
   static const _animationSpeedKey = 'settings_animation_speed';
@@ -219,6 +220,7 @@ class AppSettings extends ChangeNotifier {
   bool _useLiquidGlass = true;
   bool _progressiveBlurEnabled = true;
   bool _animationsEnabled = true;
+  bool _batterySaverEnabled = false;
   bool _pageTransitionsEnabled = true;
   bool _lyricsAnimationsEnabled = true;
   double _animationSpeed = 1.0;
@@ -313,6 +315,7 @@ class AppSettings extends ChangeNotifier {
   bool get useLiquidGlass => _useLiquidGlass;
   bool get progressiveBlurEnabled => _progressiveBlurEnabled;
   bool get animationsEnabled => _animationsEnabled;
+  bool get batterySaverEnabled => _batterySaverEnabled;
   bool get pageTransitionsEnabled => _pageTransitionsEnabled;
   bool get lyricsAnimationsEnabled => _lyricsAnimationsEnabled;
   double get animationSpeed => _animationSpeed;
@@ -423,6 +426,7 @@ class AppSettings extends ChangeNotifier {
       _useLiquidGlass = preferences.getBool(_liquidGlassKey) ?? true;
       _progressiveBlurEnabled = preferences.getBool(_progressiveBlurKey) ?? true;
       _animationsEnabled = preferences.getBool(_animationsEnabledKey) ?? true;
+      _batterySaverEnabled = preferences.getBool(_batterySaverEnabledKey) ?? false;
       _pageTransitionsEnabled = preferences.getBool(_pageTransitionsEnabledKey) ?? true;
       _lyricsAnimationsEnabled = preferences.getBool(_lyricsAnimationsEnabledKey) ?? true;
       final storedAnimationSpeed = preferences.getDouble(_animationSpeedKey) ?? 1.0;
