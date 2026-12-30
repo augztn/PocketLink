@@ -140,6 +140,52 @@ def test_database_query_is_read_only_and_returns_bounded_rows(client):
     assert exact.json()["truncated"] is False
 
 
+
+def test_database_schema_inspection_returns_bounded_table_columns(client):
+    seed_app()
+    url = f"/api/apps/{APP_ID}/databases"
+    assert client.post(url, headers=AUTH, json={"name": "schema"}).status_code == 200
+    path = hosting.ROOT / "app-data" / APP_ID / "databases" / "schema.sqlite3"
+    import sqlite3
+    connection = sqlite3.connect(path)
+    connection.execute(
+        'CREATE TABLE "records" (id INTEGER PRIMARY KEY, title TEXT NOT NULL, note TEXT DEFAULT \'n/a\')'
+    )
+    connection.execute("CREATE INDEX idx_records_title ON records(title)")
+    connection.commit()
+    connection.close()
+
+    schema_url = url + "/schema/schema"
+    assert client.get(schema_url).status_code == 401
+    response = client.get(schema_url, headers=AUTH)
+    assert response.status_code == 200
+    result = response.json()
+    assert result["table_count"] == 1
+    assert result["truncated"] is False
+    assert result["tables"][0]["name"] == "records"
+    assert result["tables"][0]["columns"] == [
+        {"name": "id", "type": "INTEGER", "not_null": False, "primary_key": True, "default": None},
+        {"name": "title", "type": "TEXT", "not_null": True, "primary_key": False, "default": None},
+        {"name": "note", "type": "TEXT", "not_null": False, "primary_key": False, "default": "'n/a'"},
+    ]
+
+
+def test_database_schema_inspection_rejects_invalid_names_and_static_apps(client):
+    seed_app()
+    assert client.get(f"/api/apps/{APP_ID}/databases/invalid.name/schema", headers=AUTH).status_code == 400
+    static_id = "e" * 32
+    with hosting.database() as connection:
+        connection.execute(
+            "INSERT INTO apps(id,name,slug,kind,runtime,state,created,release) VALUES(?,?,?,?,?,?,?,?)",
+            (static_id, "Static", "static-schema", "website", "static", "ready", 1, None),
+        )
+        connection.execute(
+            "INSERT INTO workload_deployments(id,app_id,created,runtime,source_path,state,container_name,port,active) "
+            "VALUES(?,?,?,?,?,?,?,?,1)",
+            ("f" * 32, static_id, 1, "static", "sites/" + static_id, "ready", None, None),
+        )
+    assert client.get(f"/api/apps/{static_id}/databases/demo/schema", headers=AUTH).status_code == 400
+
 def test_database_query_rejects_mutations_and_multiple_statements(client):
     seed_app()
     url = f"/api/apps/{APP_ID}/databases"
