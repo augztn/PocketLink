@@ -1320,3 +1320,59 @@ extension LinuxHostingAgentDatabases on LinuxHostingAgentApi {
     }
   }
 }
+
+
+extension LinuxHostingAgentHealthRecovery on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> healthRecovery(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/health-recovery',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not load health recovery settings.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> updateHealthRecovery(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required bool enabled,
+    required int failureThreshold,
+    required int checkIntervalSeconds,
+    required int cooldownSeconds,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        failureThreshold < 2 || failureThreshold > 10 ||
+        checkIntervalSeconds < 15 || checkIntervalSeconds > 300 ||
+        cooldownSeconds < 60 || cooldownSeconds > 3600) {
+      throw const FormatException('Health recovery settings are outside supported limits.');
+    }
+    final response = await _client(config).put<Map<String, dynamic>>(
+      'api/apps/$appId/health-recovery',
+      data: {
+        'enabled': enabled,
+        'failure_threshold': failureThreshold,
+        'check_interval_seconds': checkIntervalSeconds,
+        'cooldown_seconds': cooldownSeconds,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not update health recovery settings.',
+      );
+    }
+    return response.data!;
+  }
+}
