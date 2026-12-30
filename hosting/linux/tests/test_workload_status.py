@@ -598,3 +598,139 @@ def test_stop_rejects_static_website_without_calling_runner(client, monkeypatch)
         ).fetchone()["state"]
     assert app_state == "deployed"
     assert deployment_state == "running"
+
+
+
+def test_health_recovery_is_opt_in_and_configuration_is_bounded(client):
+    app_id = _create_active_workload()
+    url = f"/api/apps/{app_id}/health-recovery"
+
+    default = client.get(url, headers=AUTH)
+    assert default.status_code == 200
+    assert default.json()["recovery"]["enabled"] is False
+    assert default.json()["recovery"]["failure_threshold"] == 3
+    assert default.json()["max_attempts_per_hour"] == 3
+
+    configured = client.put(url, headers=AUTH, json={
+        "enabled": True,
+        "failure_threshold": 4,
+        "check_interval_seconds": 45,
+        "cooldown_seconds": 600,
+    })
+    assert configured.status_code == 200
+    assert configured.json()["recovery"]["enabled"] is True
+    assert configured.json()["recovery"]["failure_threshold"] == 4
+    assert configured.json()["recovery"]["check_interval_seconds"] == 45
+
+    invalid = client.put(url, headers=AUTH, json={
+        "enabled": True,
+        "failure_threshold": 1,
+        "check_interval_seconds": 2,
+        "cooldown_seconds": 10,
+    })
+    assert invalid.status_code == 422
+    assert client.get(url).status_code == 401
+
+
+def test_health_recovery_restarts_only_after_consecutive_failed_probes(client, monkeypatch):
+    app_id = _create_active_workload()
+    url = f"/api/apps/{app_id}/health-recovery"
+    assert client.put(url, headers=AUTH, json={
+        "enabled": True,
+        "failure_threshold": 3,
+        "check_interval_seconds": 30,
+        "cooldown_seconds": 300,
+    }).status_code == 200
+
+    calls = []
+    monkeypatch.setattr(hosting.runner, "status", lambda _aid: {
+        "running": True, "state": "running",
+    })
+
+    def unhealthy(_port, _config, timeout=None):
+        raise hosting.RunnerError("HTTP health probe failed")
+
+    monkeypatch.setattr(hosting.runner, "_wait_for_http", unhealthy)
+    monkeypatch.setattr(hosting, "start", lambda aid: calls.append(aid))
+
+    assert hosting.health_recovery_cycle(now=100) == 0
+    assert hosting.health_recovery_cycle(now=131) == 0
+    assert calls == []
+    assert hosting.health_recovery_cycle(now=162) == 1
+    assert calls == [app_id]
+
+    state = client.get(url, headers=AUTH).json()["recovery"]
+    assert state["consecutive_failures"] == 0
+    assert state["last_status"] == "recovered"
+
+
+def test_health_recovery_never_starts_a_manually_stopped_workload(client, monkeypatch):
+    app_id = _create_active_workload()
+    url = f"/api/apps/{app_id}/health-recovery"
+    assert client.put(url, headers=AUTH, json={"enabled": True}).status_code == 200
+
+    calls = []
+    monkeypatch.setattr(hosting.runner, "status", lambda _aid: {
+        "running": False, "state": "stopped",
+    })
+    monkeypatch.setattr(hosting.runner, "_wait_for_http", lambda *_args, **_kwargs: (
+        _ for _ in ()
+    ).throw(AssertionError("must not probe a stopped workload")))
+    monkeypatch.setattr(hosting, "start", lambda aid: calls.append(aid))
+
+    assert hosting.health_recovery_cycle(now=100) == 0
+    assert calls == []
+    state = client.get(url, headers=AUTH).json()["recovery"]
+    assert state["last_status"] == "not_running"
+    assert state["consecutive_failures"] == 0
+
+
+def test_health_recovery_stops_after_three_attempts_per_hour(client, monkeypatch):
+    app_id = _create_active_workload()
+    url = f"/api/apps/{app_id}/health-recovery"
+    assert client.put(url, headers=AUTH, json={
+        "enabled": True,
+        "failure_threshold": 2,
+        "check_interval_seconds": 15,
+        "cooldown_seconds": 60,
+    }).status_code == 200
+
+    attempts = []
+    monkeypatch.setattr(hosting.runner, "status", lambda _aid: {
+        "running": True, "state": "running",
+    })
+    monkeypatch.setattr(hosting.runner, "_wait_for_http", lambda *_args, **_kwargs: (
+        _ for _ in ()
+    ).throw(hosting.RunnerError("unhealthy")))
+
+    def failed_start(aid):
+        attempts.append(aid)
+        raise hosting.HTTPException(503, "restart failed")
+
+    monkeypatch.setattr(hosting, "start", failed_start)
+    for instant in (100, 115, 175, 190, 250, 265, 325, 340):
+        hosting.health_recovery_cycle(now=instant)
+
+    assert attempts == [app_id, app_id, app_id]
+    state = client.get(url, headers=AUTH).json()["recovery"]
+    assert state["last_status"] == "attempt_limit"
+
+
+def test_health_recovery_is_not_available_for_static_or_bot_workloads(client):
+    static_id = "c" * 32
+    bot_id = "f" * 32
+    with hosting.database() as connection:
+        connection.execute(
+            "INSERT INTO apps(id,name,slug,kind,runtime,state,created,release) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (static_id, "Static", "static-recovery", "website", "static", "deployed", 1, "d" * 32),
+        )
+        connection.execute(
+            "INSERT INTO apps(id,name,slug,kind,runtime,state,created,release) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (bot_id, "Bot", "bot-recovery", "telegram_bot", "node", "running", 1, "e" * 32),
+        )
+    assert client.get(f"/api/apps/{static_id}/health-recovery", headers=AUTH).status_code == 400
+    assert client.put(f"/api/apps/{bot_id}/health-recovery", headers=AUTH, json={
+        "enabled": True,
+    }).status_code == 400
