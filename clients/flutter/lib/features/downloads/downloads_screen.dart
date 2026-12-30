@@ -82,6 +82,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> with WidgetsBindingOb
     if (!_downloadsInitialized || !mounted || !_routeIsCurrent || !appResumed) {
       _serverRefreshTimer?.cancel();
       _serverRefreshTimer = null;
+      _serverPollingInterval = null;
       final token = _serverRefreshCancelToken;
       _serverRefreshCancelToken = null;
       if (token != null && !token.isCancelled) {
