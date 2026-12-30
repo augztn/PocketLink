@@ -1336,6 +1336,8 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/schedules" && session.method == Method.POST -> """{"schedule":{"id":"ffffffffffffffffffffffffffffffff","action":"stop","interval_seconds":1800,"enabled":true}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/schedules/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" && session.method == Method.PATCH -> """{"schedule":{"id":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","enabled":false}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/schedules/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" && session.method == Method.DELETE -> """{"deleted":true}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/health-recovery" && session.method == Method.GET -> """{"recovery":{"enabled":false,"failure_threshold":3,"check_interval_seconds":30,"cooldown_seconds":300,"last_status":"disabled"}}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/health-recovery" && session.method == Method.PUT -> """{"recovery":{"enabled":true,"failure_threshold":3,"check_interval_seconds":30,"cooldown_seconds":300,"last_status":"waiting"}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/health-check" && session.method == Method.GET -> """{"configured":true,"health_check":{"path":"/health","expected_status":200,"request_timeout_seconds":1.0,"startup_timeout_seconds":30.0}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/health-check" && session.method == Method.PUT -> """{"configured":true,"applies":"next_start_or_restart"}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/health-check" && session.method == Method.DELETE -> """{"configured":false}"""
@@ -1538,6 +1540,19 @@ class NativeApiServerIntegrationTest {
             assertEquals(405, invalidScheduleId.first)
 
 
+            val healthRecovery = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/health-recovery",
+                authorization
+            )
+            assertEquals(200, healthRecovery.first)
+            assertTrue(healthRecovery.second.contains("failure_threshold"))
+            val saveHealthRecovery = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/health-recovery",
+                authorization, method = "PUT",
+                body = """{"enabled":true,"failure_threshold":3,"check_interval_seconds":30,"cooldown_seconds":300}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, saveHealthRecovery.first)
             val healthCheck = request(
                 port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/health-check",
                 authorization
