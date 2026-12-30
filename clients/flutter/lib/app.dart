@@ -234,8 +234,8 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
       extensions: [
         GlassTheme.fromSettings(
           cornerRadiusScale: _settings.glassCornerRadiusScale,
-          blurSigma: _settings.glassBlurStrength,
-          blurEnabled: _settings.useLiquidGlass,
+          blurSigma: _settings.batterySaverEnabled ? 0 : _settings.glassBlurStrength,
+          blurEnabled: _settings.useLiquidGlass && !_settings.batterySaverEnabled,
         ),
       ],
     );
@@ -265,7 +265,8 @@ class _PocketLinkAppState extends State<PocketLinkApp> {
       home: const ConnectionScreen(),
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        final reduceMotion = media.disableAnimations || !_settings.animationsEnabled;
+        final reduceMotion = media.disableAnimations ||
+            !_settings.animationsEnabled || _settings.batterySaverEnabled;
         // Scheduler time dilation affects every Flutter ticker in PocketLink,
         // not only Discover or route transitions. Playback itself is untouched.
         timeDilation = reduceMotion ? 0.01 : _settings.animationTimeDilation;
