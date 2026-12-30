@@ -836,7 +836,6 @@ def _delete_app_locked(aid:str):
    c.execute("DELETE FROM workload_resource_limits WHERE app_id=?",(aid,))
    c.execute("DELETE FROM workload_health_checks WHERE app_id=?",(aid,))
    c.execute("DELETE FROM workload_health_recovery WHERE app_id=?",(aid,))
-   c.execute("DELETE FROM workload_health_recovery WHERE app_id=?",(aid,))
    c.execute("DELETE FROM app_schedules WHERE app_id=?",(aid,))
    c.execute("DELETE FROM workload_metric_samples WHERE app_id=?",(aid,))
    c.execute("DELETE FROM apps WHERE id=?",(aid,))
