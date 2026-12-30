@@ -997,15 +997,15 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       final initial = await _api.healthRecovery(config, appId);
       final recovery = Map<String, dynamic>.from(initial['recovery'] as Map);
       var enabled = recovery['enabled'] == true;
-      threshold.text = '\${recovery['failure_threshold'] ?? 3}';
-      interval.text = '\${recovery['check_interval_seconds'] ?? 30}';
-      cooldown.text = '\${recovery['cooldown_seconds'] ?? 300}';
+      threshold.text = '${recovery['failure_threshold'] ?? 3}';
+      interval.text = '${recovery['check_interval_seconds'] ?? 30}';
+      cooldown.text = '${recovery['cooldown_seconds'] ?? 300}';
       if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (dialogContext) => StatefulBuilder(
           builder: (context, setDialogState) => AlertDialog(
-            title: Text('\${app['name']} · Automatic recovery'),
+            title: Text('${app['name']} · Automatic recovery'),
             content: SizedBox(
               width: 440,
               child: SingleChildScrollView(
@@ -1030,7 +1030,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                     TextField(controller: cooldown, keyboardType: TextInputType.number,
                       decoration: const InputDecoration(labelText: 'Recovery cooldown (seconds)', helperText: '60–3600 seconds')),
                     const SizedBox(height: 12),
-                    Text('Status: \${recovery['last_status'] ?? 'disabled'} · Maximum 3 recovery attempts per hour.'),
+                    Text('Status: ${recovery['last_status'] ?? 'disabled'} · Maximum 3 recovery attempts per hour.'),
                     if ((recovery['last_error'] as String?)?.isNotEmpty == true)
                       Text(recovery['last_error'] as String,
                         style: TextStyle(color: Theme.of(context).colorScheme.error)),
