@@ -267,6 +267,31 @@ void main() {
       );
     });
 
+    test('database schema and query methods reject invalid inputs before network access', () async {
+      const config = LinuxHostingAgentConfig(
+        endpoint: 'https://hosting.example.com',
+        token: '0123456789abcdef0123456789abcdef',
+      );
+      final api = LinuxHostingAgentApi();
+
+      await expectLater(
+        api.inspectDatabaseSchema(config, appId: 'invalid', name: 'records'),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.inspectDatabaseSchema(config, appId: 'a' * 32, name: '../escape'),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.queryDatabase(config, appId: 'a' * 32, name: 'records', query: 'DELETE FROM records'),
+        throwsA(isA<FormatException>()),
+      );
+      await expectLater(
+        api.queryDatabase(config, appId: 'a' * 32, name: 'records', query: 'SELECT 1', maxRows: 101),
+        throwsA(isA<FormatException>()),
+      );
+    });
+
     test('deployGitHub rejects unsafe repository URLs and malformed tokens before network access', () async {
       const config = LinuxHostingAgentConfig(
         endpoint: 'https://hosting.example.com',

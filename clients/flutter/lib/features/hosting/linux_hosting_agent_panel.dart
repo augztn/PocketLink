@@ -794,8 +794,18 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                         leading: const Icon(Icons.storage_rounded),
                         title: Text('${database['name']}.sqlite3'),
                         subtitle: Text('${database['size_bytes'] ?? 0} bytes'),
-                        trailing: IconButton(
-                          tooltip: 'Delete database',
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton.icon(
+                              onPressed: busy ? null : () => _browseDatabase(
+                                appId, database['name'] as String,
+                              ),
+                              icon: const Icon(Icons.table_view_rounded, size: 18),
+                              label: const Text('Browse'),
+                            ),
+                            IconButton(
+                              tooltip: 'Delete database',
                           onPressed: busy ? null : () async {
                             final confirmed = await showDialog<bool>(
                               context: dialogContext,
@@ -819,7 +829,9 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                               updateDialog(() => busy = false);
                             }
                           },
-                          icon: const Icon(Icons.delete_outline_rounded),
+                              icon: const Icon(Icons.delete_outline_rounded),
+                            ),
+                          ],
                         ),
                       ),
                     if (failure != null)
@@ -869,6 +881,148 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
       );
     } finally {
       name.dispose();
+    }
+  }
+
+  Future<void> _browseDatabase(String appId, String databaseName) async {
+    final config = _config;
+    if (config == null) return;
+    try {
+      final schema = await _api.inspectDatabaseSchema(
+        config, appId: appId, name: databaseName,
+      );
+      if (!mounted) return;
+      final tables = (schema['tables'] as List? ?? const [])
+          .whereType<Map>()
+          .map((table) => Map<String, dynamic>.from(table))
+          .toList(growable: false);
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('$databaseName.sqlite3 · Tables'),
+          content: SizedBox(
+            width: 560,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Read-only table browser. Each table view is limited to the first 100 rows.'),
+                  if (schema['truncated'] == true)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Text('Only the first 100 tables are shown.'),
+                    ),
+                  if (tables.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: Text('This database has no user tables.'),
+                    ),
+                  for (final table in tables)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.table_chart_outlined),
+                      title: Text(table['name'] as String? ?? 'Unnamed table'),
+                      subtitle: Text(
+                        (table['columns'] as List? ?? const []).length.toString() + ' columns',
+                      ),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () async {
+                        final tableName = table['name'] as String?;
+                        if (tableName == null || tableName.isEmpty) return;
+                        Navigator.of(dialogContext).pop();
+                        await _showDatabaseRows(appId, databaseName, tableName);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) _notify(_errorText(error));
+    }
+  }
+
+  Future<void> _showDatabaseRows(
+    String appId,
+    String databaseName,
+    String tableName,
+  ) async {
+    final config = _config;
+    if (config == null) return;
+    try {
+      final quotedTable = tableName.replaceAll('"', '""');
+      final result = await _api.queryDatabase(
+        config,
+        appId: appId,
+        name: databaseName,
+        query: 'SELECT * FROM "$quotedTable" LIMIT 100',
+        maxRows: 100,
+      );
+      if (!mounted) return;
+      final columns = (result['columns'] as List? ?? const [])
+          .map((value) => value.toString())
+          .toList(growable: false);
+      final rows = (result['rows'] as List? ?? const [])
+          .whereType<List>()
+          .toList(growable: false);
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('$tableName · ${rows.length} rows'),
+          content: SizedBox(
+            width: MediaQuery.of(dialogContext).size.width * 0.88,
+            height: MediaQuery.of(dialogContext).size.height * 0.62,
+            child: columns.isEmpty
+                ? const Center(child: Text('No columns returned.'))
+                : SingleChildScrollView(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: DataTable(
+                        columns: [
+                          for (final column in columns)
+                            DataColumn(label: Text(column)),
+                        ],
+                        rows: [
+                          for (final row in rows)
+                            DataRow(cells: [
+                              for (var index = 0; index < columns.length; index++)
+                                DataCell(Text(
+                                  index < row.length && row[index] != null
+                                      ? row[index].toString()
+                                      : 'NULL',
+                                  maxLines: 4,
+                                  overflow: TextOverflow.ellipsis,
+                                )),
+                            ]),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
+          actions: [
+            if (result['truncated'] == true)
+              const Padding(
+                padding: EdgeInsets.only(right: 8),
+                child: Text('First 100 rows only'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) _notify(_errorText(error));
     }
   }
 

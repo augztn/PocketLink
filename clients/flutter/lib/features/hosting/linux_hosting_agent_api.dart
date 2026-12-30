@@ -1277,6 +1277,447 @@ extension LinuxHostingAgentDatabases on LinuxHostingAgentApi {
         .toList(growable: false);
   }
 
+  Future<Map<String, dynamic>> inspectDatabaseSchema(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,47}$').hasMatch(name)) {
+      throw const FormatException('Database names must start with a lowercase letter and contain only lowercase letters, digits, underscores or hyphens.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/databases',
+      data: {'name': name},
+    );
+    if (response.statusCode != 200 || response.data?['created'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not create application database.',
+      );
+    }
+  }
+
+  Future<void> deleteDatabase(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,47}$').hasMatch(name)) {
+      throw const FormatException('Invalid application or database name.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/databases/$name',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not delete application database.',
+      );
+    }
+  }
+}
+
+
+extension LinuxHostingAgentHealthRecovery on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> healthRecovery(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/health-recovery',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not load health recovery settings.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> updateHealthRecovery(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required bool enabled,
+    required int failureThreshold,
+    required int checkIntervalSeconds,
+    required int cooldownSeconds,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        failureThreshold < 2 || failureThreshold > 10 ||
+        checkIntervalSeconds < 15 || checkIntervalSeconds > 300 ||
+        cooldownSeconds < 60 || cooldownSeconds > 3600) {
+      throw const FormatException('Health recovery settings are outside supported limits.');
+    }
+    final response = await _client(config).put<Map<String, dynamic>>(
+      'api/apps/$appId/health-recovery',
+      data: {
+        'enabled': enabled,
+        'failure_threshold': failureThreshold,
+        'check_interval_seconds': checkIntervalSeconds,
+        'cooldown_seconds': cooldownSeconds,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not update health recovery settings.',
+      );
+    }
+    return response.data!;
+  }
+}
+).hasMatch(appId) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,47}    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,47}$').hasMatch(name)) {
+      throw const FormatException('Database names must start with a lowercase letter and contain only lowercase letters, digits, underscores or hyphens.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/databases',
+      data: {'name': name},
+    );
+    if (response.statusCode != 200 || response.data?['created'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not create application database.',
+      );
+    }
+  }
+
+  Future<void> deleteDatabase(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,47}$').hasMatch(name)) {
+      throw const FormatException('Invalid application or database name.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/databases/$name',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not delete application database.',
+      );
+    }
+  }
+}
+
+
+extension LinuxHostingAgentHealthRecovery on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> healthRecovery(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/health-recovery',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not load health recovery settings.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> updateHealthRecovery(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required bool enabled,
+    required int failureThreshold,
+    required int checkIntervalSeconds,
+    required int cooldownSeconds,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        failureThreshold < 2 || failureThreshold > 10 ||
+        checkIntervalSeconds < 15 || checkIntervalSeconds > 300 ||
+        cooldownSeconds < 60 || cooldownSeconds > 3600) {
+      throw const FormatException('Health recovery settings are outside supported limits.');
+    }
+    final response = await _client(config).put<Map<String, dynamic>>(
+      'api/apps/$appId/health-recovery',
+      data: {
+        'enabled': enabled,
+        'failure_threshold': failureThreshold,
+        'check_interval_seconds': checkIntervalSeconds,
+        'cooldown_seconds': cooldownSeconds,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not update health recovery settings.',
+      );
+    }
+    return response.data!;
+  }
+}
+).hasMatch(name)) {
+      throw const FormatException('Invalid application or database name.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/databases/$name/schema',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not inspect database schema.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> queryDatabase(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+    required String query,
+    int maxRows = 100,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,47}$').hasMatch(name)) {
+      throw const FormatException('Database names must start with a lowercase letter and contain only lowercase letters, digits, underscores or hyphens.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/databases',
+      data: {'name': name},
+    );
+    if (response.statusCode != 200 || response.data?['created'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not create application database.',
+      );
+    }
+  }
+
+  Future<void> deleteDatabase(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,47}$').hasMatch(name)) {
+      throw const FormatException('Invalid application or database name.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/databases/$name',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not delete application database.',
+      );
+    }
+  }
+}
+
+
+extension LinuxHostingAgentHealthRecovery on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> healthRecovery(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/health-recovery',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not load health recovery settings.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> updateHealthRecovery(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required bool enabled,
+    required int failureThreshold,
+    required int checkIntervalSeconds,
+    required int cooldownSeconds,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        failureThreshold < 2 || failureThreshold > 10 ||
+        checkIntervalSeconds < 15 || checkIntervalSeconds > 300 ||
+        cooldownSeconds < 60 || cooldownSeconds > 3600) {
+      throw const FormatException('Health recovery settings are outside supported limits.');
+    }
+    final response = await _client(config).put<Map<String, dynamic>>(
+      'api/apps/$appId/health-recovery',
+      data: {
+        'enabled': enabled,
+        'failure_threshold': failureThreshold,
+        'check_interval_seconds': checkIntervalSeconds,
+        'cooldown_seconds': cooldownSeconds,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not update health recovery settings.',
+      );
+    }
+    return response.data!;
+  }
+}
+).hasMatch(appId) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,47}    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,47}$').hasMatch(name)) {
+      throw const FormatException('Database names must start with a lowercase letter and contain only lowercase letters, digits, underscores or hyphens.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/databases',
+      data: {'name': name},
+    );
+    if (response.statusCode != 200 || response.data?['created'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not create application database.',
+      );
+    }
+  }
+
+  Future<void> deleteDatabase(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required String name,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        !RegExp(r'^[a-z][a-z0-9_-]{0,47}$').hasMatch(name)) {
+      throw const FormatException('Invalid application or database name.');
+    }
+    final response = await _client(config).delete<Map<String, dynamic>>(
+      'api/apps/$appId/databases/$name',
+    );
+    if (response.statusCode != 200 || response.data?['deleted'] != true) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not delete application database.',
+      );
+    }
+  }
+}
+
+
+extension LinuxHostingAgentHealthRecovery on LinuxHostingAgentApi {
+  Future<Map<String, dynamic>> healthRecovery(
+    LinuxHostingAgentConfig config,
+    String appId,
+  ) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId)) {
+      throw const FormatException('Invalid application identifier.');
+    }
+    final response = await _client(config).get<Map<String, dynamic>>(
+      'api/apps/$appId/health-recovery',
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not load health recovery settings.',
+      );
+    }
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> updateHealthRecovery(
+    LinuxHostingAgentConfig config, {
+    required String appId,
+    required bool enabled,
+    required int failureThreshold,
+    required int checkIntervalSeconds,
+    required int cooldownSeconds,
+  }) async {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(appId) ||
+        failureThreshold < 2 || failureThreshold > 10 ||
+        checkIntervalSeconds < 15 || checkIntervalSeconds > 300 ||
+        cooldownSeconds < 60 || cooldownSeconds > 3600) {
+      throw const FormatException('Health recovery settings are outside supported limits.');
+    }
+    final response = await _client(config).put<Map<String, dynamic>>(
+      'api/apps/$appId/health-recovery',
+      data: {
+        'enabled': enabled,
+        'failure_threshold': failureThreshold,
+        'check_interval_seconds': checkIntervalSeconds,
+        'cooldown_seconds': cooldownSeconds,
+      },
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not update health recovery settings.',
+      );
+    }
+    return response.data!;
+  }
+}
+).hasMatch(name) ||
+        query.trim().isEmpty || query.length > 4096 ||
+        maxRows < 1 || maxRows > 100) {
+      throw const FormatException('Invalid database query or result limit.');
+    }
+    final response = await _client(config).post<Map<String, dynamic>>(
+      'api/apps/$appId/databases/$name/query',
+      data: {'query': query, 'max_rows': maxRows},
+    );
+    if (response.statusCode != 200 || response.data == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        message: response.data?['detail'] as String? ?? 'Could not read database rows.',
+      );
+    }
+    return response.data!;
+  }
+
   Future<void> createDatabase(
     LinuxHostingAgentConfig config, {
     required String appId,
