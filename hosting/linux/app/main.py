@@ -363,6 +363,8 @@ def capabilities():
   "telegram_bots":runner.available(),
   "persistent_app_data":True,
   "workload_metrics_history":True,
+  "workload_health_recovery":True,
+  "workload_health_recovery_opt_in":True,
   "workload_metrics_alerts":True,
   "workload_scheduling":True,
   "workload_scheduling_min_interval_seconds":300,
@@ -833,6 +835,7 @@ def _delete_app_locked(aid:str):
    c.execute("DELETE FROM build_runs WHERE app_id=?",(aid,))
    c.execute("DELETE FROM workload_resource_limits WHERE app_id=?",(aid,))
    c.execute("DELETE FROM workload_health_checks WHERE app_id=?",(aid,))
+   c.execute("DELETE FROM workload_health_recovery WHERE app_id=?",(aid,))
    c.execute("DELETE FROM app_schedules WHERE app_id=?",(aid,))
    c.execute("DELETE FROM workload_metric_samples WHERE app_id=?",(aid,))
    c.execute("DELETE FROM apps WHERE id=?",(aid,))
