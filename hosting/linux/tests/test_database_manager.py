@@ -109,3 +109,60 @@ def test_database_manager_rejects_symlinked_storage(client, tmp_path):
     response = client.post(f"/api/apps/{APP_ID}/databases", headers=AUTH, json={"name": "escape"})
     assert response.status_code == 503
     assert list(outside.iterdir()) == []
+
+
+def test_database_query_is_read_only_and_returns_bounded_rows(client):
+    seed_app()
+    url = f"/api/apps/{APP_ID}/databases"
+    assert client.post(url, headers=AUTH, json={"name": "querydb"}).status_code == 200
+    path = hosting.ROOT / "app-data" / APP_ID / "databases" / "querydb.sqlite3"
+    import sqlite3
+    connection = sqlite3.connect(path)
+    connection.execute("CREATE TABLE records(id INTEGER PRIMARY KEY, value TEXT)")
+    connection.executemany("INSERT INTO records(value) VALUES(?)", [(f"row-{i}",) for i in range(5)])
+    connection.commit()
+    connection.close()
+
+    query_url = url + "/querydb/query"
+    assert client.post(query_url, json={"query": "SELECT * FROM records"}).status_code == 401
+    response = client.post(query_url, headers=AUTH, json={
+        "query": "SELECT id, value FROM records ORDER BY id",
+        "max_rows": 2,
+    })
+    assert response.status_code == 200
+    assert response.json()["columns"] == ["id", "value"]
+    assert response.json()["rows"] == [[1, "row-0"], [2, "row-1"]]
+    assert response.json()["truncated"] is True
+    exact = client.post(query_url, headers=AUTH, json={
+        "query": "SELECT * FROM records LIMIT 2",
+        "max_rows": 2,
+    })
+    assert exact.json()["truncated"] is False
+
+
+def test_database_query_rejects_mutations_and_multiple_statements(client):
+    seed_app()
+    url = f"/api/apps/{APP_ID}/databases"
+    assert client.post(url, headers=AUTH, json={"name": "safe"}).status_code == 200
+    path = hosting.ROOT / "app-data" / APP_ID / "databases" / "safe.sqlite3"
+    import sqlite3
+    connection = sqlite3.connect(path)
+    connection.execute("CREATE TABLE records(value TEXT)")
+    connection.execute("INSERT INTO records VALUES('preserve')")
+    connection.commit()
+    connection.close()
+
+    query_url = url + "/safe/query"
+    denied = client.post(query_url, headers=AUTH, json={
+        "query": "DELETE FROM records",
+    })
+    assert denied.status_code == 400
+    multiple = client.post(query_url, headers=AUTH, json={
+        "query": "SELECT * FROM records; DELETE FROM records",
+    })
+    assert multiple.status_code == 400
+    read = client.post(query_url, headers=AUTH, json={
+        "query": "SELECT value FROM records",
+    })
+    assert read.status_code == 200
+    assert read.json()["rows"] == [["preserve"]]
