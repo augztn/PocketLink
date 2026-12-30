@@ -1374,6 +1374,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _categoryTile(id: 'navigation', icon: Icons.tune_rounded, tint: const Color(0xFF60A5FA), title: 'Navigation'),
     ]),
     _section('System', [
+      if (Platform.isAndroid)
+        SwitchListTile(
+          secondary: const SettingsIcon(Icons.battery_saver_rounded),
+          title: const Text('Battery Saver'),
+          subtitle: const Text('Reduce interface motion and blur, and slow background refresh while PocketLink is open.'),
+          value: _settings.batterySaverEnabled,
+          onChanged: _settings.setBatterySaverEnabled,
+        ),
       if (_categoryMatches('storage'))
         _categoryTile(id: 'storage', icon: Icons.sd_storage_rounded, tint: const Color(0xFFFBBF24), title: 'Storage'),
       if (_categoryMatches('network'))
