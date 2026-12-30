@@ -985,6 +985,95 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
   }
 
 
+  Future<void> _manageHealthRecovery(Map<String, dynamic> app) async {
+    final config = _config;
+    if (config == null || app['runtime'] == 'static' ||
+        app['kind'] == 'telegram_bot') return;
+    final appId = app['id'] as String;
+    final threshold = TextEditingController(text: '3');
+    final interval = TextEditingController(text: '30');
+    final cooldown = TextEditingController(text: '300');
+    try {
+      final initial = await _api.healthRecovery(config, appId);
+      final recovery = Map<String, dynamic>.from(initial['recovery'] as Map);
+      var enabled = recovery['enabled'] == true;
+      threshold.text = '\${recovery['failure_threshold'] ?? 3}';
+      interval.text = '\${recovery['check_interval_seconds'] ?? 30}';
+      cooldown.text = '\${recovery['cooldown_seconds'] ?? 300}';
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text('\${app['name']} · Automatic recovery'),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Opt in to continuous HTTP checks for this website. A running workload is restarted only after consecutive failed probes. Manually stopped workloads are never started by this recovery worker.'),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Enable automatic recovery'),
+                      value: enabled,
+                      onChanged: (value) => setDialogState(() => enabled = value),
+                    ),
+                    TextField(controller: threshold, keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Consecutive failures', helperText: '2–10 failures before recovery')),
+                    const SizedBox(height: 8),
+                    TextField(controller: interval, keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Check interval (seconds)', helperText: '15–300 seconds')),
+                    const SizedBox(height: 8),
+                    TextField(controller: cooldown, keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Recovery cooldown (seconds)', helperText: '60–3600 seconds')),
+                    const SizedBox(height: 12),
+                    Text('Status: \${recovery['last_status'] ?? 'disabled'} · Maximum 3 recovery attempts per hour.'),
+                    if ((recovery['last_error'] as String?)?.isNotEmpty == true)
+                      Text(recovery['last_error'] as String,
+                        style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: () async {
+                  final failures = int.tryParse(threshold.text.trim());
+                  final seconds = int.tryParse(interval.text.trim());
+                  final cooldownSeconds = int.tryParse(cooldown.text.trim());
+                  if (failures == null || seconds == null || cooldownSeconds == null) {
+                    _notify('Enter valid recovery limits.');
+                    return;
+                  }
+                  try {
+                    await _api.updateHealthRecovery(config, appId: appId, enabled: enabled,
+                      failureThreshold: failures, checkIntervalSeconds: seconds,
+                      cooldownSeconds: cooldownSeconds);
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                    if (mounted) _notify(enabled ? 'Automatic health recovery enabled.' : 'Automatic health recovery disabled.');
+                  } catch (error) {
+                    if (mounted) _notify(_errorText(error));
+                  }
+                },
+                child: const Text('Save recovery settings'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) setState(() => _error = _errorText(error));
+    } finally {
+      threshold.dispose();
+      interval.dispose();
+      cooldown.dispose();
+    }
+  }
+
   Future<void> _manageHealthCheck(Map<String, dynamic> app) async {
     final config = _config;
     if (config == null || app['runtime'] == 'static') return;
@@ -2664,6 +2753,7 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                                 case 'schedules': _manageSchedules(app); break;
                                 case 'metrics_history': _metricsHistory(app); break;
                                 case 'health': _manageHealthCheck(app); break;
+                                case 'health_recovery': _manageHealthRecovery(app); break;
                                 case 'limits': _manageResourceLimits(app); break;
                                 case 'webhook': _configureWebhook(app); break;
                                 case 'terminal': _terminal(app); break;
@@ -2691,6 +2781,8 @@ class _LinuxHostingAgentPanelState extends State<LinuxHostingAgentPanel> {
                                   const PopupMenuItem(value: 'logs', child: ListTile(leading: Icon(Icons.article_outlined), title: Text('Runtime logs'))),
                                   const PopupMenuItem(value: 'builds', child: ListTile(leading: Icon(Icons.build_circle_outlined), title: Text('Build history'))),
                                   const PopupMenuItem(value: 'health', child: ListTile(leading: Icon(Icons.health_and_safety_outlined), title: Text('HTTP health check'))),
+                                  if (app['kind'] != 'telegram_bot')
+                                    const PopupMenuItem(value: 'health_recovery', child: ListTile(leading: Icon(Icons.restart_alt_rounded), title: Text('Automatic health recovery'))),
                                   const PopupMenuItem(value: 'limits', child: ListTile(leading: Icon(Icons.tune_rounded), title: Text('Resource limits'))),
                                   const PopupMenuItem(value: 'databases', child: ListTile(leading: Icon(Icons.storage_rounded), title: Text('SQLite databases'))),
                                   const PopupMenuItem(value: 'schedules', child: ListTile(leading: Icon(Icons.schedule_rounded), title: Text('Automation schedules'))),
