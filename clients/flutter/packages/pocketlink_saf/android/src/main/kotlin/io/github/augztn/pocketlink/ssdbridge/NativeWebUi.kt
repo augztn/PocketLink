@@ -1497,7 +1497,36 @@ function renderLinuxDatabaseManagement(root){
         meta.appendChild(title);meta.appendChild(detail);row.appendChild(meta);remove.type='button';remove.onclick=function(){
           if(!confirm('Delete '+db.name+'.sqlite3? Stop the application first. This permanently removes the database file.'))return;
           remove.disabled=true;api('/api/hosting-agent/proxy/apps/'+encodeURIComponent(app.id)+'/databases/'+encodeURIComponent(db.name),{method:'DELETE'}).then(function(){status.textContent='Database deleted.';loadDatabases()}).catch(function(e){status.textContent=e.message||'Could not delete database'}).finally(function(){remove.disabled=false});
-        };row.appendChild(remove);list.appendChild(row);
+        };
+        row.appendChild(remove);
+        var queryButton=node('button','btn quiet','Query');queryButton.type='button';
+        var queryPanel=node('div','web-settings-grid');queryPanel.hidden=true;
+        var sql=node('textarea'),runQuery=node('button','btn primary','Run read-only query'),queryResult=node('div','ai-model-list');
+        sql.rows=4;sql.maxLength=4096;sql.value='SELECT name FROM sqlite_master WHERE type = \'table\' ORDER BY name';sql.setAttribute('aria-label','Read-only SQL query');
+        runQuery.type='button';queryPanel.appendChild(sql);queryPanel.appendChild(runQuery);queryPanel.appendChild(queryResult);
+        queryButton.onclick=function(){queryPanel.hidden=!queryPanel.hidden};
+        runQuery.onclick=function(){
+          if(!sql.value.trim())return;
+          runQuery.disabled=true;queryResult.textContent='Running read-only query…';
+          api('/api/hosting-agent/proxy/apps/'+encodeURIComponent(app.id)+'/databases/'+encodeURIComponent(db.name)+'/query',{
+            method:'POST',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({query:sql.value,max_rows:100})
+          }).then(function(r){return r.json()}).then(function(result){
+            queryResult.textContent='';
+            var table=document.createElement('table');table.className='data-table';
+            var header=document.createElement('tr');
+            (result.columns||[]).forEach(function(column){var cell=document.createElement('th');cell.textContent=String(column);header.appendChild(cell)});
+            table.appendChild(header);
+            (result.rows||[]).forEach(function(values){
+              var tr=document.createElement('tr');
+              values.forEach(function(value){var td=document.createElement('td');td.textContent=value===null?'NULL':typeof value==='object'?JSON.stringify(value):String(value);tr.appendChild(td)});
+              table.appendChild(tr);
+            });
+            queryResult.appendChild(table);
+            queryResult.appendChild(node('small','muted-copy',String(result.row_count||0)+' row(s)'+(result.truncated?' · showing first 100':'')+'.'));
+          }).catch(function(e){queryResult.textContent=e.message||'Read-only query failed'}).finally(function(){runQuery.disabled=false});
+        };
+        row.appendChild(queryButton);row.appendChild(queryPanel);list.appendChild(row);
       });
       if(!(data.items||[]).length)list.appendChild(node('p','muted-copy','No databases created yet.'));
     }).catch(function(e){status.textContent=e.message||'Could not load application databases'});
