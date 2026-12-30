@@ -37,6 +37,14 @@ extension AppSettingsAppearance on AppSettings {
     await preferences.setString(AppSettings._nowPlayingPlayerStyleKey, value);
   }
 
+  Future<void> setBatterySaverEnabled(bool value) async {
+    if (_batterySaverEnabled == value) return;
+    _batterySaverEnabled = value;
+    _notifySettingsChanged();
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(AppSettings._batterySaverEnabledKey, value);
+  }
+
   Future<void> setAnimationsEnabled(bool value) async {
     if (_animationsEnabled == value) return;
     _animationsEnabled = value;
