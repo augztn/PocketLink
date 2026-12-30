@@ -1500,11 +1500,11 @@ function renderLinuxDatabaseManagement(root){
         };
         row.appendChild(remove);
         var queryButton=node('button','btn quiet','Query');queryButton.type='button';
-        var queryPanel=node('div','web-settings-grid');queryPanel.hidden=true;
+        var queryPanel=node('div','web-settings-grid');queryPanel.style.display='none';
         var sql=node('textarea'),runQuery=node('button','btn primary','Run read-only query'),queryResult=node('div','ai-model-list');
         sql.rows=4;sql.maxLength=4096;sql.value='SELECT name FROM sqlite_master WHERE type = \'table\' ORDER BY name';sql.setAttribute('aria-label','Read-only SQL query');
         runQuery.type='button';queryPanel.appendChild(sql);queryPanel.appendChild(runQuery);queryPanel.appendChild(queryResult);
-        queryButton.onclick=function(){queryPanel.hidden=!queryPanel.hidden};
+        queryButton.onclick=function(){queryPanel.style.display=queryPanel.style.display==='none'?'grid':'none'};
         runQuery.onclick=function(){
           if(!sql.value.trim())return;
           runQuery.disabled=true;queryResult.textContent='Running read-only query…';
