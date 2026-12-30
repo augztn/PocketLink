@@ -9,6 +9,7 @@ import '../../core/widgets/pocketlink_content_reveal.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/network/server_api.dart';
+import '../../core/settings/app_settings.dart';
 import '../../core/widgets/liquid_glass_pill.dart';
 import '../../core/widgets/pocketlink_app_bar.dart';
 import '../../core/widgets/pocketlink_scaffold.dart';
@@ -30,7 +31,7 @@ class DownloadsScreen extends StatefulWidget {
   State<DownloadsScreen> createState() => _DownloadsScreenState();
 }
 
-class _DownloadsScreenState extends State<DownloadsScreen> {
+class _DownloadsScreenState extends State<DownloadsScreen> with WidgetsBindingObserver {
   final _manager = DownloadManagerService.instance;
   _DownloadFilter _filter = _DownloadFilter.all;
   _DownloadScope _scope = _DownloadScope.server;
@@ -40,10 +41,13 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   bool _routeIsCurrent = true;
   bool _downloadsInitialized = false;
   CancelToken? _serverRefreshCancelToken;
+  Duration? _serverPollingInterval;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AppSettings.instance.addListener(_onBatterySettingsChanged);
     unawaited(_initialize());
   }
 
@@ -63,8 +67,19 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     if (mounted) _syncServerPolling();
   }
 
+  void _onBatterySettingsChanged() => _syncServerPolling();
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _syncServerPolling();
+    if (state == AppLifecycleState.resumed && _routeIsCurrent) {
+      unawaited(_refreshServerJobs());
+    }
+  }
+
   void _syncServerPolling() {
-    if (!_downloadsInitialized || !mounted || !_routeIsCurrent) {
+    final appResumed = WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    if (!_downloadsInitialized || !mounted || !_routeIsCurrent || !appResumed) {
       _serverRefreshTimer?.cancel();
       _serverRefreshTimer = null;
       final token = _serverRefreshCancelToken;
@@ -74,14 +89,19 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
       }
       return;
     }
-    _serverRefreshTimer ??= Timer.periodic(
-      const Duration(seconds: 2),
-      (_) => _refreshServerJobs(),
-    );
+    final interval = AppSettings.instance.batterySaverEnabled
+        ? const Duration(seconds: 30)
+        : const Duration(seconds: 10);
+    if (_serverPollingInterval != interval) {
+      _serverRefreshTimer?.cancel();
+      _serverPollingInterval = interval;
+      _serverRefreshTimer = Timer.periodic(interval, (_) => _refreshServerJobs());
+    }
   }
 
   Future<void> _refreshServerJobs() async {
-    if (_refreshingServerJobs || !mounted || !_routeIsCurrent) return;
+    if (_refreshingServerJobs || !mounted || !_routeIsCurrent ||
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) return;
     _refreshingServerJobs = true;
     final token = CancelToken();
     _serverRefreshCancelToken = token;
@@ -220,6 +240,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    AppSettings.instance.removeListener(_onBatterySettingsChanged);
     _serverRefreshTimer?.cancel();
     final token = _serverRefreshCancelToken;
     if (token != null && !token.isCancelled) {
