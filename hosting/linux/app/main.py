@@ -1183,7 +1183,7 @@ def query_app_database(aid:str,name:str,body:DatabaseQueryBody):
  if path.is_symlink() or not path.is_file():
   raise HTTPException(404,"Database not found.")
  query=body.query.strip()
- if not re.match(r"^(SELECT|WITH)\\b",query,re.IGNORECASE):
+ if not re.match(r"^(SELECT|WITH)\b",query,re.IGNORECASE):
   raise HTTPException(400,"Only read-only SELECT queries are supported.")
  try:
   connection=sqlite3.connect("file:"+quote(str(path))+"?mode=ro",uri=True,timeout=1.0)
