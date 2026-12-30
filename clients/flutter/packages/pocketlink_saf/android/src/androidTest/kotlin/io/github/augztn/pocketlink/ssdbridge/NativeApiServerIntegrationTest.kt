@@ -1358,6 +1358,7 @@ class NativeApiServerIntegrationTest {
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases" && session.method == Method.GET -> """{"items":[{"name":"appdata","size_bytes":4096}]}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases" && session.method == Method.POST -> """{"created":true,"database":{"name":"appdata","size_bytes":4096}}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases/appdata" && session.method == Method.DELETE -> """{"deleted":true,"name":"appdata"}"""
+                    session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases/appdata/query" && session.method == Method.POST -> """{"columns":["id"],"rows":[[1]],"row_count":1,"truncated":false}"""
                     session.uri == "/api/apps/0123456789abcdef0123456789abcdef/databases/invalid.name" -> """{"detail":"Not found"}"""
                     session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.POST -> """{"configured":true,"repository":"example/site","branch":"main","webhook_url":"https://agent.example/webhook","secret":"one-time-secret"}"""
                     session.uri == "/api/apps/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/webhook" && session.method == Method.GET -> """{"configured":true,"repository":"example/site","branch":"main","deliveries":[]}"""
@@ -1618,6 +1619,13 @@ class NativeApiServerIntegrationTest {
                 authorization, method = "DELETE"
             )
             assertEquals(200, deleteDatabase.first)
+            val queryDatabase = request(
+                port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/databases/appdata/query",
+                authorization, method = "POST", body = """{"query":"SELECT id FROM records","max_rows":10}""".toByteArray(),
+                contentType = "application/json"
+            )
+            assertEquals(200, queryDatabase.first)
+            assertTrue(queryDatabase.second.contains("\"columns\":[\"id\"]"))
             val invalidDatabaseName = request(
                 port, "/api/hosting-agent/proxy/apps/0123456789abcdef0123456789abcdef/databases/invalid.name",
                 authorization, method = "DELETE"
