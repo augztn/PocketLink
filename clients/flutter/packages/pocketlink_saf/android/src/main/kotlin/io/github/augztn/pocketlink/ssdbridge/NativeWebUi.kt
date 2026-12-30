@@ -1526,7 +1526,40 @@ function renderLinuxDatabaseManagement(root){
             queryResult.appendChild(node('small','muted-copy',String(result.row_count||0)+' row(s)'+(result.truncated?' · showing first 100':'')+'.'));
           }).catch(function(e){queryResult.textContent=e.message||'Read-only query failed'}).finally(function(){runQuery.disabled=false});
         };
-        row.appendChild(queryButton);row.appendChild(queryPanel);list.appendChild(row);
+        var schemaButton=node('button','btn quiet','Schema');schemaButton.type='button';
+        var schemaPanel=node('div','ai-model-list');schemaPanel.style.display='none';
+        schemaButton.onclick=function(){
+          if(schemaPanel.style.display!=='none'){schemaPanel.style.display='none';return}
+          schemaPanel.style.display='grid';schemaPanel.textContent='Loading table schema…';
+          api('/api/hosting-agent/proxy/apps/'+encodeURIComponent(app.id)+'/databases/'+encodeURIComponent(db.name)+'/schema')
+            .then(function(r){return r.json()}).then(function(result){
+              schemaPanel.textContent='';
+              (result.tables||[]).forEach(function(tableInfo){
+                var section=document.createElement('details');section.className='ai-model-row';
+                var summary=document.createElement('summary');summary.textContent=tableInfo.name+' · '+(tableInfo.columns||[]).length+' column(s)';
+                section.appendChild(summary);
+                var table=document.createElement('table');table.className='data-table';
+                var header=document.createElement('tr');
+                ['Column','Type','Constraints','Default'].forEach(function(label){var th=document.createElement('th');th.textContent=label;header.appendChild(th)});
+                table.appendChild(header);
+                (tableInfo.columns||[]).forEach(function(column){
+                  var tr=document.createElement('tr');
+                  var nameCell=document.createElement('td');nameCell.textContent=String(column.name||'');tr.appendChild(nameCell);
+                  var typeCell=document.createElement('td');typeCell.textContent=String(column.type||'');tr.appendChild(typeCell);
+                  var constraints=[];if(column.primary_key)constraints.push('Primary key');if(column.not_null)constraints.push('Not null');
+                  var constraintsCell=document.createElement('td');constraintsCell.textContent=constraints.join(', ')||'—';tr.appendChild(constraintsCell);
+                  var defaultCell=document.createElement('td');defaultCell.textContent=column.default===null?'—':String(column.default);tr.appendChild(defaultCell);
+                  table.appendChild(tr);
+                });
+                section.appendChild(table);
+                if(tableInfo.columns_truncated)section.appendChild(node('small','muted-copy','Column list capped at 200.'));
+                schemaPanel.appendChild(section);
+              });
+              if(!(result.tables||[]).length)schemaPanel.appendChild(node('p','muted-copy','No user tables found.'));
+              if(result.truncated)schemaPanel.appendChild(node('small','muted-copy','Table list capped at 100.'));
+            }).catch(function(e){schemaPanel.textContent=e.message||'Could not inspect database schema'});
+        };
+        row.appendChild(queryButton);row.appendChild(queryPanel);row.appendChild(schemaButton);row.appendChild(schemaPanel);list.appendChild(row);
       });
       if(!(data.items||[]).length)list.appendChild(node('p','muted-copy','No databases created yet.'));
     }).catch(function(e){status.textContent=e.message||'Could not load application databases'});
