@@ -19,6 +19,7 @@ def _database():
     CREATE TABLE build_runs(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,created INTEGER NOT NULL,runtime TEXT NOT NULL,status TEXT NOT NULL,log TEXT NOT NULL DEFAULT '');
     CREATE TABLE workload_resource_limits(app_id TEXT PRIMARY KEY,memory_mib INTEGER NOT NULL,cpu_cores REAL NOT NULL,pids INTEGER NOT NULL,updated INTEGER NOT NULL);
     CREATE TABLE workload_health_checks(app_id TEXT PRIMARY KEY,path TEXT NOT NULL,expected_status INTEGER,request_timeout_seconds REAL NOT NULL,startup_timeout_seconds REAL NOT NULL,updated INTEGER NOT NULL);
+    CREATE TABLE workload_health_recovery(app_id TEXT PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 0,failure_threshold INTEGER NOT NULL DEFAULT 3,check_interval_seconds INTEGER NOT NULL DEFAULT 30,cooldown_seconds INTEGER NOT NULL DEFAULT 300,consecutive_failures INTEGER NOT NULL DEFAULT 0,last_check INTEGER,last_recovery INTEGER,recovery_window_started INTEGER,recovery_attempts INTEGER NOT NULL DEFAULT 0,last_status TEXT NOT NULL DEFAULT 'disabled',last_error TEXT);
     CREATE TABLE workload_metric_samples(id INTEGER PRIMARY KEY AUTOINCREMENT,app_id TEXT NOT NULL,sampled_at INTEGER NOT NULL,cpu_percent REAL,memory_usage_bytes INTEGER,memory_limit_bytes INTEGER,memory_percent REAL,network_rx_bytes INTEGER,network_tx_bytes INTEGER,block_read_bytes INTEGER,block_write_bytes INTEGER,process_count INTEGER);
     CREATE TABLE app_schedules(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,action TEXT NOT NULL,interval_seconds INTEGER NOT NULL,next_run INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL,last_run INTEGER,last_status TEXT NOT NULL DEFAULT 'pending',last_error TEXT);
     CREATE TABLE app_terminal_ssh_keys(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,key_type TEXT NOT NULL,fingerprint TEXT NOT NULL,public_key TEXT NOT NULL,created INTEGER NOT NULL,UNIQUE(app_id,fingerprint));
@@ -34,6 +35,7 @@ def _seed(root,db):
         db.execute("INSERT INTO app_webhooks VALUES(?,?,?,?,?,?,1)",(APP_ID,"owner/repo","https://github.com/owner/repo","main",encrypted,10))
         db.execute("INSERT INTO workload_resource_limits VALUES(?,?,?,?,?)",(APP_ID,512,1.0,128,10))
         db.execute("INSERT INTO workload_health_checks VALUES(?,?,?,?,?,?)",(APP_ID,"/health/ready",204,2.5,45.0,10))
+         db.execute("INSERT INTO workload_health_recovery(app_id,enabled,failure_threshold,check_interval_seconds,cooldown_seconds,last_status) VALUES(?,?,?,?,?,?)",(APP_ID,1,4,45,600,"healthy"))
         db.execute("INSERT INTO workload_metric_samples(app_id,sampled_at,cpu_percent) VALUES(?,?,?)",(APP_ID,10,95.0))
         db.execute("INSERT INTO workload_metric_alerts(app_id,metric,threshold_percent,observed_value,status,started_at) VALUES(?,?,?,?,?,?)",(APP_ID,"cpu_percent",90.0,95.0,"active",10))
         db.execute("INSERT INTO app_schedules(id,app_id,action,interval_seconds,next_run,enabled,created,updated,last_status) VALUES(?,?,?,?,?,1,?,?,?)",("e"*32,APP_ID,"restart",3600,3610,10,10,"pending"))
@@ -56,6 +58,8 @@ def test_backup_restore_round_trip_preserves_data_and_encrypted_credentials(tmp_
     assert restored_db.execute("SELECT COUNT(*) FROM workload_metric_samples").fetchone()[0]==1
     health=restored_db.execute("SELECT path,expected_status,request_timeout_seconds,startup_timeout_seconds FROM workload_health_checks").fetchone()
     assert tuple(health)==("/health/ready",204,2.5,45.0)
+    recovery=restored_db.execute("SELECT enabled,failure_threshold,check_interval_seconds,cooldown_seconds,last_status FROM workload_health_recovery").fetchone()
+    assert tuple(recovery)==(1,4,45,600,"healthy")
     assert restored_db.execute("SELECT COUNT(*) FROM workload_metric_alerts").fetchone()[0]==1
     schedule=restored_db.execute("SELECT action,interval_seconds,enabled FROM app_schedules").fetchone()
     assert tuple(schedule)==("restart",3600,0)
@@ -74,6 +78,7 @@ def test_restore_accepts_older_version_one_backup_without_schedule_or_health_pro
                 rows=json.loads(payload)
                 rows.pop("app_schedules",None)
                 rows.pop("workload_health_checks",None)
+                rows.pop("workload_health_recovery",None)
                 rows.pop("app_terminal_ssh_keys",None)
                 payload=json.dumps(rows).encode("utf-8")
             output.writestr(item.filename,payload)
@@ -82,6 +87,7 @@ def test_restore_accepts_older_version_one_backup_without_schedule_or_health_pro
     assert result["restored"] is True
     assert restored.execute("SELECT COUNT(*) FROM app_schedules").fetchone()[0]==0
     assert restored.execute("SELECT COUNT(*) FROM workload_health_checks").fetchone()[0]==0
+    assert restored.execute("SELECT COUNT(*) FROM workload_health_recovery").fetchone()[0]==0
     assert restored.execute("SELECT COUNT(*) FROM app_terminal_ssh_keys").fetchone()[0]==0
     backup.unlink()
 
@@ -102,7 +108,7 @@ def test_restore_never_overwrites_existing_app_or_data(tmp_path):
 
 def test_restore_rejects_path_traversal(tmp_path):
     archive=io.BytesIO()
-    rows={table:[] for table in ("apps","releases","app_secrets","workload_deployments","app_domains","app_webhooks","webhook_deliveries","build_runs","workload_resource_limits","workload_metric_samples","workload_metric_alerts","app_schedules","workload_health_checks","app_terminal_ssh_keys")}
+    rows={table:[] for table in ("apps","releases","app_secrets","workload_deployments","app_domains","app_webhooks","webhook_deliveries","build_runs","workload_resource_limits","workload_metric_samples","workload_metric_alerts","app_schedules","workload_health_checks","workload_health_recovery","app_terminal_ssh_keys")}
     rows["apps"]=[{"id":APP_ID,"name":"Demo","slug":"demo","kind":"website","runtime":"static","state":"draft","created":1,"release":None}]
     manifest={"format":"pocketlink-application-backup","format_version":FORMAT_VERSION,"application_id":APP_ID,"secret_key_sha256":hashlib.sha256(KEY.encode()).hexdigest()}
     with zipfile.ZipFile(archive,"w") as output:
