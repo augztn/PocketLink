@@ -1742,7 +1742,11 @@ function renderLinuxAgentManagement(root,featureId){
                recoveryInterval.type='number';recoveryInterval.min=15;recoveryInterval.max=300;recoveryInterval.value='30';recoveryInterval.setAttribute('aria-label','Health check interval in seconds');
                recoveryCooldown.type='number';recoveryCooldown.min=60;recoveryCooldown.max=3600;recoveryCooldown.value='300';recoveryCooldown.setAttribute('aria-label','Recovery cooldown in seconds');
                var recoveryForm=node('form','web-settings-grid');
-               recoveryForm.appendChild(recoveryEnabled);recoveryForm.appendChild(recoveryThreshold);recoveryForm.appendChild(recoveryInterval);recoveryForm.appendChild(recoveryCooldown);recoveryForm.appendChild(saveRecovery);
+               recoveryForm.appendChild(node('label','field-label','Enable automatic health recovery'));recoveryForm.appendChild(recoveryEnabled);
+               recoveryForm.appendChild(node('label','field-label','Consecutive failures (2–10)'));recoveryForm.appendChild(recoveryThreshold);
+               recoveryForm.appendChild(node('label','field-label','Check interval in seconds (15–300)'));recoveryForm.appendChild(recoveryInterval);
+               recoveryForm.appendChild(node('label','field-label','Recovery cooldown in seconds (60–3600)'));recoveryForm.appendChild(recoveryCooldown);
+               recoveryForm.appendChild(saveRecovery);
                recoveryDetails.appendChild(recoveryForm);recoveryDetails.appendChild(recoveryStatus);
                var recoveryLoaded=false;
                function loadRecovery(){
