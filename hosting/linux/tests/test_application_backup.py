@@ -35,7 +35,7 @@ def _seed(root,db):
         db.execute("INSERT INTO app_webhooks VALUES(?,?,?,?,?,?,1)",(APP_ID,"owner/repo","https://github.com/owner/repo","main",encrypted,10))
         db.execute("INSERT INTO workload_resource_limits VALUES(?,?,?,?,?)",(APP_ID,512,1.0,128,10))
         db.execute("INSERT INTO workload_health_checks VALUES(?,?,?,?,?,?)",(APP_ID,"/health/ready",204,2.5,45.0,10))
-         db.execute("INSERT INTO workload_health_recovery(app_id,enabled,failure_threshold,check_interval_seconds,cooldown_seconds,last_status) VALUES(?,?,?,?,?,?)",(APP_ID,1,4,45,600,"healthy"))
+        db.execute("INSERT INTO workload_health_recovery(app_id,enabled,failure_threshold,check_interval_seconds,cooldown_seconds,last_status) VALUES(?,?,?,?,?,?)",(APP_ID,1,4,45,600,"healthy"))
         db.execute("INSERT INTO workload_metric_samples(app_id,sampled_at,cpu_percent) VALUES(?,?,?)",(APP_ID,10,95.0))
         db.execute("INSERT INTO workload_metric_alerts(app_id,metric,threshold_percent,observed_value,status,started_at) VALUES(?,?,?,?,?,?)",(APP_ID,"cpu_percent",90.0,95.0,"active",10))
         db.execute("INSERT INTO app_schedules(id,app_id,action,interval_seconds,next_run,enabled,created,updated,last_status) VALUES(?,?,?,?,?,1,?,?,?)",("e"*32,APP_ID,"restart",3600,3610,10,10,"pending"))
