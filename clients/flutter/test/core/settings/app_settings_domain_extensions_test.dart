@@ -87,6 +87,21 @@ void main() {
     );
   });
 
+  test('battery saver preference defaults off and persists', () async {
+    final settings = AppSettings.instance;
+    expect(settings.batterySaverEnabled, isFalse);
+
+    await settings.setBatterySaverEnabled(true);
+    expect(settings.batterySaverEnabled, isTrue);
+    final preferences = await SharedPreferences.getInstance();
+    expect(preferences.getBool('settings_battery_saver_enabled'), isTrue);
+
+    await settings.reloadPreferences();
+    expect(settings.batterySaverEnabled, isTrue);
+    await settings.setBatterySaverEnabled(false);
+    expect(settings.batterySaverEnabled, isFalse);
+  });
+
   test('Liquid Glass defaults on and explicit preference persists', () async {
     final settings = AppSettings.instance;
     expect(settings.useLiquidGlass, isTrue);
