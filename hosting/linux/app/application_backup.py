@@ -9,7 +9,7 @@ MAX_ARCHIVE_BYTES=1024*1024*1024
 MAX_EXPANDED_BYTES=512*1024*1024
 MAX_ARCHIVE_FILES=10000
 MAX_METADATA_BYTES=4*1024*1024
-TABLES=("apps","releases","app_secrets","workload_deployments","app_domains","app_webhooks","webhook_deliveries","build_runs","workload_resource_limits","workload_health_checks","workload_metric_samples","workload_metric_alerts","app_schedules","app_terminal_ssh_keys")
+TABLES=("apps","releases","app_secrets","workload_deployments","app_domains","app_webhooks","webhook_deliveries","build_runs","workload_resource_limits","workload_health_checks","workload_health_recovery","workload_metric_samples","workload_metric_alerts","app_schedules","app_terminal_ssh_keys")
 CATEGORIES=("apps","sites","workloads","app-data")
 
 def _safe_directory(root:Path,name:str,create:bool=False)->Path:
@@ -140,7 +140,7 @@ def restore_backup(root:Path,connection:sqlite3.Connection,upload:BinaryIO,key:s
         if manifest.get("secret_key_sha256")!=fingerprint: raise BackupError("Backup uses a different hosting secret key; configure the original key before restoring.")
         if isinstance(rows,dict) and set(rows).issubset(set(TABLES)):
             # Version 1 backups may predate schedules, HTTP probes, or app-scoped SSH keys.
-            optional_legacy_tables={"app_schedules","workload_health_checks","app_terminal_ssh_keys"}
+            optional_legacy_tables={"app_schedules","workload_health_checks","workload_health_recovery","app_terminal_ssh_keys"}
             missing=set(TABLES)-set(rows)
             if missing.issubset(optional_legacy_tables):
                 for table in missing:
