@@ -1775,7 +1775,7 @@ function renderLinuxAgentManagement(root,featureId){
                    .catch(function(e){recoveryStatus.textContent=e.message||'Could not save recovery settings'})
                    .finally(function(){saveRecovery.disabled=false});
                });
-               monitoringDetails.appendChild(recoveryDetails);
+               if(app.kind!=='telegram_bot')monitoringDetails.appendChild(recoveryDetails);
 
 monitoringDetails.appendChild(monitoringStatus);var monitoringLoaded=false;
               function loadMonitoring(){
