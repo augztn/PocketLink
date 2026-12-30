@@ -1731,7 +1731,49 @@ function renderLinuxAgentManagement(root,featureId){
               resourceForm.appendChild(memoryLimit);resourceForm.appendChild(cpuLimit);resourceForm.appendChild(pidsLimit);resourceForm.appendChild(saveLimits);resourceForm.appendChild(resetLimits);
               monitoringDetails.appendChild(node('h4','','Resource ceilings'));monitoringDetails.appendChild(resourceForm);
               var monitoringOutput=node('pre','code-block','Open this section to load metrics and alerts.');monitoringDetails.appendChild(node('h4','','Recent metrics & alerts'));monitoringDetails.appendChild(monitoringOutput);
-              monitoringDetails.appendChild(monitoringStatus);var monitoringLoaded=false;
+              
+               var recoveryDetails=node('details','card host-panel'),recoverySummary=node('summary','','Automatic health recovery (opt-in)');
+               recoveryDetails.appendChild(recoverySummary);
+               recoveryDetails.appendChild(node('p','muted-copy','Continuously probes running websites and restarts only after repeated failures. Manually stopped workloads are never started. Recovery is limited to three attempts per hour.'));
+               var recoveryStatus=node('p','muted-copy','Open this section to load recovery settings.');
+               var recoveryEnabled=node('input'),recoveryThreshold=node('input'),recoveryInterval=node('input'),recoveryCooldown=node('input'),saveRecovery=node('button','btn quiet','Save recovery settings');
+               recoveryEnabled.type='checkbox';recoveryEnabled.setAttribute('aria-label','Enable automatic health recovery');
+               recoveryThreshold.type='number';recoveryThreshold.min=2;recoveryThreshold.max=10;recoveryThreshold.value='3';recoveryThreshold.setAttribute('aria-label','Consecutive failed health checks');
+               recoveryInterval.type='number';recoveryInterval.min=15;recoveryInterval.max=300;recoveryInterval.value='30';recoveryInterval.setAttribute('aria-label','Health check interval in seconds');
+               recoveryCooldown.type='number';recoveryCooldown.min=60;recoveryCooldown.max=3600;recoveryCooldown.value='300';recoveryCooldown.setAttribute('aria-label','Recovery cooldown in seconds');
+               var recoveryForm=node('form','web-settings-grid');
+               recoveryForm.appendChild(recoveryEnabled);recoveryForm.appendChild(recoveryThreshold);recoveryForm.appendChild(recoveryInterval);recoveryForm.appendChild(recoveryCooldown);recoveryForm.appendChild(saveRecovery);
+               recoveryDetails.appendChild(recoveryForm);recoveryDetails.appendChild(recoveryStatus);
+               var recoveryLoaded=false;
+               function loadRecovery(){
+                 recoveryStatus.textContent='Loading recovery settings…';
+                 return api('/api/hosting-agent/proxy/apps/'+appId+'/health-recovery').then(function(r){return r.json()}).then(function(payload){
+                   var recovery=payload.recovery||{};
+                   recoveryEnabled.checked=recovery.enabled===true;
+                   recoveryThreshold.value=String(recovery.failure_threshold||3);
+                   recoveryInterval.value=String(recovery.check_interval_seconds||30);
+                   recoveryCooldown.value=String(recovery.cooldown_seconds||300);
+                   recoveryStatus.textContent='Status: '+(recovery.last_status||'disabled')+' · Consecutive failures: '+(recovery.consecutive_failures||0)+(recovery.last_error?' · '+recovery.last_error:'');
+                   recoveryLoaded=true;
+                 }).catch(function(e){recoveryStatus.textContent=e.message||'Could not load recovery settings'});
+               }
+               recoveryDetails.addEventListener('toggle',function(){if(recoveryDetails.open&&!recoveryLoaded)loadRecovery()});
+               recoveryForm.addEventListener('submit',function(event){
+                 event.preventDefault();
+                 var failures=Number(recoveryThreshold.value),seconds=Number(recoveryInterval.value),cooldown=Number(recoveryCooldown.value);
+                 if(!Number.isInteger(failures)||failures<2||failures>10||!Number.isInteger(seconds)||seconds<15||seconds>300||!Number.isInteger(cooldown)||cooldown<60||cooldown>3600){
+                   recoveryStatus.textContent='Use 2–10 failures, 15–300 second checks and a 60–3600 second cooldown.';return;
+                 }
+                 saveRecovery.disabled=true;recoveryStatus.textContent='Saving recovery settings…';
+                 api('/api/hosting-agent/proxy/apps/'+appId+'/health-recovery',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:recoveryEnabled.checked,failure_threshold:failures,check_interval_seconds:seconds,cooldown_seconds:cooldown})})
+                   .then(function(r){if(!r.ok)throw new Error('Could not save recovery settings');return r.json()})
+                   .then(function(payload){var recovery=payload.recovery||{};recoveryStatus.textContent='Saved · '+(recovery.enabled?'automatic recovery enabled':'automatic recovery disabled');recoveryLoaded=false;})
+                   .catch(function(e){recoveryStatus.textContent=e.message||'Could not save recovery settings'})
+                   .finally(function(){saveRecovery.disabled=false});
+               });
+               monitoringDetails.appendChild(recoveryDetails);
+
+monitoringDetails.appendChild(monitoringStatus);var monitoringLoaded=false;
               function loadMonitoring(){
                 monitoringStatus.textContent='Loading health checks, limits, metrics and alerts…';
                 return Promise.all([
