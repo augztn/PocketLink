@@ -1232,6 +1232,63 @@ def query_app_database(aid:str,name:str,body:DatabaseQueryBody):
    connection.close()
 
 
+@app.get("/api/apps/{aid}/databases/{name}/schema",dependencies=[Depends(auth)])
+def inspect_app_database_schema(aid:str,name:str):
+ if not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}",name):
+  raise HTTPException(400,"Invalid database name.")
+ require_dynamic_database_app(aid)
+ directory=app_database_directory(aid)
+ path=directory/(name+".sqlite3")
+ if path.is_symlink() or not path.is_file():
+  raise HTTPException(404,"Database not found.")
+ connection=None
+ try:
+  connection=sqlite3.connect("file:"+quote(str(path))+"?mode=ro",uri=True,timeout=1.0)
+  connection.row_factory=sqlite3.Row
+  connection.execute("PRAGMA query_only=ON")
+  deadline=time.monotonic()+2.0
+  connection.set_progress_handler(lambda: 1 if time.monotonic()>deadline else 0,1000)
+  found=connection.execute(
+   "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name LIMIT 101"
+  ).fetchall()
+  table_names=[row["name"] for row in found[:100]]
+  allowed={sqlite3.SQLITE_SELECT,sqlite3.SQLITE_READ,sqlite3.SQLITE_FUNCTION}
+  if hasattr(sqlite3,"SQLITE_RECURSIVE"):
+   allowed.add(sqlite3.SQLITE_RECURSIVE)
+  def authorize(action,arg1,arg2,_database,_source):
+   if action in allowed:
+    return sqlite3.SQLITE_OK
+   if action==sqlite3.SQLITE_PRAGMA and str(arg1).lower()=="table_info" and arg2 in table_names:
+    return sqlite3.SQLITE_OK
+   return sqlite3.SQLITE_DENY
+  connection.set_authorizer(authorize)
+  tables=[]
+  for table_name in table_names:
+   quoted='"'+table_name.replace('"','""')+'"'
+   columns=connection.execute("PRAGMA table_info("+quoted+")").fetchall()
+   tables.append({
+    "name":table_name,
+    "columns":[{
+     "name":column["name"],"type":column["type"] or "",
+     "not_null":bool(column["notnull"]),"primary_key":bool(column["pk"]),
+     "default":column["dflt_value"]
+    } for column in columns[:200]],
+    "columns_truncated":len(columns)>200
+   })
+  return {"app_id":aid,"database":name,"tables":tables,
+          "table_count":len(tables),"truncated":len(found)>100}
+ except sqlite3.OperationalError as error:
+  message=str(error)
+  if "interrupted" in message.lower():
+   raise HTTPException(408,"Schema inspection exceeded the 2-second execution limit.") from error
+  raise HTTPException(400,"SQLite schema inspection failed: "+message[:300]) from error
+ except sqlite3.Error as error:
+  raise HTTPException(400,"SQLite schema inspection failed: "+str(error)[:300]) from error
+ finally:
+  if connection is not None:
+   connection.close()
+
+
 @app.delete("/api/apps/{aid}/databases/{name}",dependencies=[Depends(auth)])
 def delete_app_database(aid:str,name:str):
  if not re.fullmatch(r"[a-z][a-z0-9_-]{0,47}",name):
