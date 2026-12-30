@@ -1201,7 +1201,11 @@ def query_app_database(aid:str,name:str,body:DatabaseQueryBody):
    raise HTTPException(400,"The query did not return a result set.")
   rows=[]
   size=0
+  truncated=False
   for row in cursor:
+   if len(rows)>=body.max_rows:
+    truncated=True
+    break
    values=[]
    for value in row:
     if isinstance(value,bytes):
@@ -1212,11 +1216,8 @@ def query_app_database(aid:str,name:str,body:DatabaseQueryBody):
    if size>256*1024:
     raise HTTPException(413,"Query results exceed the 256 KiB response limit.")
    rows.append(values)
-   if len(rows)>body.max_rows:
-    rows.pop()
-    break
   return {"app_id":aid,"database":name,"columns":columns,"rows":rows,
-          "row_count":len(rows),"truncated":len(rows)==body.max_rows}
+          "row_count":len(rows),"truncated":truncated}
  except HTTPException:
   raise
  except sqlite3.OperationalError as error:
