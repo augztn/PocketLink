@@ -128,6 +128,7 @@ def database():
   c.execute("CREATE TABLE IF NOT EXISTS build_runs(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,created INTEGER NOT NULL,runtime TEXT NOT NULL,status TEXT NOT NULL,log TEXT NOT NULL DEFAULT '')")
   c.execute("CREATE TABLE IF NOT EXISTS workload_resource_limits(app_id TEXT PRIMARY KEY,memory_mib INTEGER NOT NULL,cpu_cores REAL NOT NULL,pids INTEGER NOT NULL,updated INTEGER NOT NULL)")
   c.execute("CREATE TABLE IF NOT EXISTS workload_health_checks(app_id TEXT PRIMARY KEY,path TEXT NOT NULL,expected_status INTEGER,request_timeout_seconds REAL NOT NULL,startup_timeout_seconds REAL NOT NULL,updated INTEGER NOT NULL)")
+  c.execute("CREATE TABLE IF NOT EXISTS workload_health_recovery(app_id TEXT PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 0,failure_threshold INTEGER NOT NULL DEFAULT 3,check_interval_seconds INTEGER NOT NULL DEFAULT 30,cooldown_seconds INTEGER NOT NULL DEFAULT 300,consecutive_failures INTEGER NOT NULL DEFAULT 0,last_check INTEGER,last_recovery INTEGER,recovery_window_started INTEGER,recovery_attempts INTEGER NOT NULL DEFAULT 0,last_status TEXT NOT NULL DEFAULT 'disabled',last_error TEXT)")
   c.execute("CREATE TABLE IF NOT EXISTS app_schedules(id TEXT PRIMARY KEY,app_id TEXT NOT NULL,action TEXT NOT NULL,interval_seconds INTEGER NOT NULL,next_run INTEGER NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created INTEGER NOT NULL,updated INTEGER NOT NULL,last_run INTEGER,last_status TEXT NOT NULL DEFAULT 'pending',last_error TEXT)")
   c.execute("CREATE INDEX IF NOT EXISTS idx_app_schedules_due ON app_schedules(enabled,next_run)")
   c.execute("CREATE TABLE IF NOT EXISTS workload_metric_samples(id INTEGER PRIMARY KEY AUTOINCREMENT,app_id TEXT NOT NULL,sampled_at INTEGER NOT NULL,cpu_percent REAL,memory_usage_bytes INTEGER,memory_limit_bytes INTEGER,memory_percent REAL,network_rx_bytes INTEGER,network_tx_bytes INTEGER,block_read_bytes INTEGER,block_write_bytes INTEGER,process_count INTEGER)")
@@ -176,6 +177,11 @@ class HealthCheckBody(BaseModel):
  expected_status:int|None=Field(default=None,ge=200,le=499)
  request_timeout_seconds:float=Field(default=1.0,ge=0.2,le=5.0)
  startup_timeout_seconds:float=Field(default=20.0,ge=1.0,le=120.0)
+class HealthRecoveryBody(BaseModel):
+ enabled:bool=False
+ failure_threshold:int=Field(default=3,ge=2,le=10)
+ check_interval_seconds:int=Field(default=30,ge=15,le=300)
+ cooldown_seconds:int=Field(default=300,ge=60,le=3600)
 class ScheduleDraft(BaseModel):
  action:str=Field(pattern=r"^(start|stop|restart)$")
  interval_seconds:int=Field(ge=300,le=2592000)
@@ -1229,6 +1235,119 @@ def has_workload_health_check(aid:str)->bool:
   return c.execute("SELECT 1 FROM workload_health_checks WHERE app_id=?",(aid,)).fetchone() is not None
 
 
+def workload_health_recovery(aid:str)->dict:
+ with database() as c:
+  row=c.execute("SELECT enabled,failure_threshold,check_interval_seconds,cooldown_seconds,"
+                "consecutive_failures,last_check,last_recovery,last_status,last_error "
+                "FROM workload_health_recovery WHERE app_id=?",(aid,)).fetchone()
+ if not row:
+  return {"enabled":False,"failure_threshold":3,"check_interval_seconds":30,
+          "cooldown_seconds":300,"consecutive_failures":0,"last_check":None,
+          "last_recovery":None,"last_status":"disabled","last_error":None}
+ result=dict(row); result["enabled"]=bool(result["enabled"])
+ return result
+
+
+@app.get("/api/apps/{aid}/health-recovery",dependencies=[Depends(auth)])
+def get_workload_health_recovery(aid:str):
+ with database() as c:
+  application=c.execute("SELECT runtime,kind FROM apps WHERE id=?",(aid,)).fetchone()
+ if not application: raise HTTPException(404,"Application not found")
+ if application["runtime"]=="static" or application["kind"]!="website":
+  raise HTTPException(400,"Continuous HTTP recovery is available only for dynamic websites.")
+ return {"app_id":aid,"recovery":workload_health_recovery(aid),
+         "max_attempts_per_hour":3,"requires_running_workload":True}
+
+
+@app.put("/api/apps/{aid}/health-recovery",dependencies=[Depends(auth)])
+def put_workload_health_recovery(aid:str,body:HealthRecoveryBody):
+ with database() as c:
+  application=c.execute("SELECT runtime,kind FROM apps WHERE id=?",(aid,)).fetchone()
+ if not application: raise HTTPException(404,"Application not found")
+ if application["runtime"]=="static" or application["kind"]!="website":
+  raise HTTPException(400,"Continuous HTTP recovery is available only for dynamic websites.")
+ with database() as c:
+  c.execute("INSERT INTO workload_health_recovery(app_id,enabled,failure_threshold,check_interval_seconds,cooldown_seconds,"
+            "consecutive_failures,last_status,last_error) VALUES(?,?,?,?,?,0,?,NULL) "
+            "ON CONFLICT(app_id) DO UPDATE SET enabled=excluded.enabled,"
+            "failure_threshold=excluded.failure_threshold,check_interval_seconds=excluded.check_interval_seconds,"
+            "cooldown_seconds=excluded.cooldown_seconds,consecutive_failures=0,last_status=excluded.last_status,last_error=NULL",
+            (aid,int(body.enabled),body.failure_threshold,body.check_interval_seconds,body.cooldown_seconds,
+             "waiting" if body.enabled else "disabled"))
+ return {"app_id":aid,"recovery":workload_health_recovery(aid),
+         "max_attempts_per_hour":3,"requires_running_workload":True}
+
+
+def health_recovery_cycle(now:int|None=None)->int:
+ """Probe opted-in running websites and perform bounded recovery after consecutive failures."""
+ current=int(time.time()) if now is None else now
+ with database() as c:
+  policies=c.execute(
+   "SELECT r.*,a.runtime,a.kind,d.port FROM workload_health_recovery r "
+   "JOIN apps a ON a.id=r.app_id JOIN workload_deployments d ON d.app_id=r.app_id AND d.active=1 "
+   "WHERE r.enabled=1 AND a.runtime!='static' AND a.kind='website' ORDER BY r.app_id"
+  ).fetchall()
+ recovered=0
+ for policy_row in policies:
+  policy=dict(policy_row); aid=policy["app_id"]
+  if policy["last_check"] is not None and current-policy["last_check"]<policy["check_interval_seconds"]:
+   continue
+  try:
+   observed=runner.status(aid)
+   if observed.get("running") is not True or not isinstance(policy.get("port"),int):
+    with database() as c:
+     c.execute("UPDATE workload_health_recovery SET consecutive_failures=0,last_check=?,last_status='not_running',last_error=NULL WHERE app_id=?",
+               (current,aid))
+    continue
+   config=workload_health_check(aid)
+   try:
+    runner._wait_for_http(policy["port"],config,timeout=min(float(config["request_timeout_seconds"]),2.0))
+   except RunnerError as probe_error:
+    with database() as c:
+     c.execute("UPDATE workload_health_recovery SET consecutive_failures=consecutive_failures+1,last_check=?,last_status='unhealthy',last_error=? WHERE app_id=?",
+               (current,str(probe_error)[:500],aid))
+     state=c.execute("SELECT * FROM workload_health_recovery WHERE app_id=?",(aid,)).fetchone()
+    if state["consecutive_failures"]<policy["failure_threshold"]:
+     continue
+    window=state["recovery_window_started"]; attempts=state["recovery_attempts"]
+    if window is None or current-window>=3600:
+     window=current; attempts=0
+    if attempts>=3:
+     with database() as c:
+      c.execute("UPDATE workload_health_recovery SET last_status='attempt_limit',last_error=? WHERE app_id=?",
+                ("Automatic recovery paused after three attempts in one hour.",aid))
+     continue
+    if state["last_recovery"] is not None and current-state["last_recovery"]<policy["cooldown_seconds"]:
+     continue
+    with database() as c:
+     claimed=c.execute("UPDATE workload_health_recovery SET last_recovery=?,recovery_window_started=?,"
+                       "recovery_attempts=?,last_status='recovering',last_error=NULL "
+                       "WHERE app_id=? AND enabled=1 AND last_status!='recovering'",
+                       (current,window,attempts+1,aid)).rowcount
+    if not claimed: continue
+    try:
+     start(aid)
+     with database() as c:
+      c.execute("UPDATE workload_health_recovery SET consecutive_failures=0,last_status='recovered',last_error=NULL WHERE app_id=?",(aid,))
+     recovered+=1
+    except Exception as recovery_error:
+     detail=getattr(recovery_error,"detail",None) or str(recovery_error) or "Automatic recovery failed."
+     with database() as c:
+      c.execute("UPDATE workload_health_recovery SET last_status='recovery_failed',last_error=? WHERE app_id=?",
+                (str(detail)[:500],aid))
+   else:
+    with database() as c:
+     c.execute("UPDATE workload_health_recovery SET consecutive_failures=0,last_check=?,last_status='healthy',last_error=NULL WHERE app_id=?",
+               (current,aid))
+  except RunnerError as runner_error:
+   with database() as c:
+    c.execute("UPDATE workload_health_recovery SET last_check=?,last_status='probe_error',last_error=? WHERE app_id=?",
+              (current,str(runner_error)[:500],aid))
+ return recovered
+
+
+
+
 @app.get("/api/apps/{aid}/health-check",dependencies=[Depends(auth)])
 def get_workload_health_check(aid:str):
  with database() as c:
@@ -2028,6 +2147,35 @@ def stop_schedule_worker()->None:
  _schedule_stop.set()
  if _schedule_thread is not None:
   _schedule_thread.join(timeout=5)
+
+
+_health_recovery_stop=threading.Event()
+_health_recovery_thread:threading.Thread|None=None
+
+
+def _health_recovery_worker()->None:
+ while not _health_recovery_stop.wait(5):
+  try:
+   health_recovery_cycle()
+  except Exception:
+   continue
+
+
+@app.on_event("startup")
+def start_health_recovery_worker()->None:
+ global _health_recovery_thread
+ _health_recovery_stop.clear()
+ if _health_recovery_thread is None or not _health_recovery_thread.is_alive():
+  _health_recovery_thread=threading.Thread(target=_health_recovery_worker,
+      name="pocketlink-health-recovery",daemon=True)
+  _health_recovery_thread.start()
+
+
+@app.on_event("shutdown")
+def stop_health_recovery_worker()->None:
+ _health_recovery_stop.set()
+ if _health_recovery_thread is not None:
+  _health_recovery_thread.join(timeout=5)
 
 
 @app.on_event("startup")
