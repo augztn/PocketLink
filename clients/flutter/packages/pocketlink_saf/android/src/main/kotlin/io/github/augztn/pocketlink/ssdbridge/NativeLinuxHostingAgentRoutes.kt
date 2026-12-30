@@ -202,6 +202,10 @@ internal class NativeLinuxHostingAgentRoutes(
                 ProxyTarget("/api/apps/$appId/resource-limits", "PUT", requiresBody = true)
             action == "resource-limits" && session.method == NanoHTTPD.Method.DELETE ->
                 ProxyTarget("/api/apps/$appId/resource-limits", "DELETE")
+            action == "health-recovery" && session.method == NanoHTTPD.Method.GET ->
+                ProxyTarget("/api/apps/$appId/health-recovery", "GET")
+            action == "health-recovery" && session.method == NanoHTTPD.Method.PUT ->
+                ProxyTarget("/api/apps/$appId/health-recovery", "PUT", requiresBody = true)
             action == "health-check" && session.method == NanoHTTPD.Method.GET ->
                 ProxyTarget("/api/apps/$appId/health-check", "GET")
             action == "health-check" && session.method == NanoHTTPD.Method.PUT ->
