@@ -190,11 +190,18 @@ def test_delete_application_removes_its_schedules(client, monkeypatch):
         json={"action": "restart", "interval_seconds": 300},
     )
     assert created.status_code == 200
+    assert client.put(
+        f"/api/apps/{app_id}/health-recovery", headers=AUTH,
+        json={"enabled": True},
+    ).status_code == 200
     response = client.delete(f"/api/apps/{app_id}", headers=AUTH)
     assert response.status_code == 200
     with hosting.database() as connection:
         assert connection.execute(
             "SELECT COUNT(*) FROM app_schedules WHERE app_id=?", (app_id,)
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT COUNT(*) FROM workload_health_recovery WHERE app_id=?", (app_id,)
         ).fetchone()[0] == 0
 
 
