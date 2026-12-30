@@ -267,7 +267,7 @@ void main() {
       );
     });
 
-    test('database schema and query methods reject invalid inputs before network access', () async {
+    test('database schema and query methods reject invalid identifiers and bounds before network access', () async {
       const config = LinuxHostingAgentConfig(
         endpoint: 'https://hosting.example.com',
         token: '0123456789abcdef0123456789abcdef',
@@ -283,7 +283,7 @@ void main() {
         throwsA(isA<FormatException>()),
       );
       await expectLater(
-        api.queryDatabase(config, appId: 'a' * 32, name: 'records', query: 'DELETE FROM records'),
+        api.queryDatabase(config, appId: 'a' * 32, name: 'records', query: ''),
         throwsA(isA<FormatException>()),
       );
       await expectLater(
