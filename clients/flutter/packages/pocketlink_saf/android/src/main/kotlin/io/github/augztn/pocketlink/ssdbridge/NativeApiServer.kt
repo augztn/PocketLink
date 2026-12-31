@@ -2250,7 +2250,7 @@ internal class NativeApiServer(
             val item = externalStorage.resolveDocument(root, grant.relativePath)
                 ?: return notFound("Shared file is unavailable")
             if (!item.isFile || !item.canRead()) return notFound("Shared file is unavailable")
-            fileResponseOperations.serveExternalDocument(item, session)
+            fileResponseOperations.serveExternalDocument(item, session, forceAttachmentForActiveContent = true)
         }
         if (session.method == Method.HEAD) response.setRequestMethod(Method.HEAD)
         response.addHeader("Cache-Control", "private, no-store")
