@@ -96,8 +96,12 @@ class NativeApiServerIntegrationTest {
                 extraHeaders = mapOf("Origin" to "null")
             )
             assertEquals("Opaque-origin content must not call authenticated Host APIs", 403, sandboxedApiRequest.first)
-            assertTrue("HTML and SVG media shares must be downloaded, not rendered inline",
-                activeShareMimeTypesRequireAttachment())
+            assertTrue("HTML media shares must be downloaded, not rendered inline",
+                isActiveDocumentMime("text/html"))
+            assertTrue("SVG media shares must be downloaded, not rendered inline",
+                isActiveDocumentMime("image/svg+xml"))
+            assertTrue("Ordinary audio shares must remain playable inline",
+                !isActiveDocumentMime("audio/mpeg"))
 
             val deniedExport = request(port, "/api/hosting/apps/$appId/backup")
             assertEquals("Backup export must require Host authentication", 401, deniedExport.first)
