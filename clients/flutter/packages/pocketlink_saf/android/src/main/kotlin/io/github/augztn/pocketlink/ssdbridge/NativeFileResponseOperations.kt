@@ -99,7 +99,8 @@ internal class NativeFileResponseOperations(
      */
     fun serveExternalDocument(
         item: androidx.documentfile.provider.DocumentFile,
-        session: NanoHTTPD.IHTTPSession
+        session: NanoHTTPD.IHTTPSession,
+        forceAttachmentForActiveContent: Boolean = false
     ): NanoHTTPD.Response {
         if (!item.isFile || !item.canRead()) return notFound("File not found")
         val length = item.length()
@@ -124,6 +125,9 @@ internal class NativeFileResponseOperations(
             }
             if (length > 0L) response.addHeader("Accept-Ranges", "bytes")
             response.addHeader("Cache-Control", "no-transform")
+            if (forceAttachmentForActiveContent && isActiveDocumentMime(mime)) {
+                response.addHeader("Content-Disposition", "attachment")
+            }
             return response
         }
         val response = if (range.isNullOrBlank()) {
@@ -160,6 +164,9 @@ internal class NativeFileResponseOperations(
         }
         if (length > 0L) response.addHeader("Accept-Ranges", "bytes")
         response.addHeader("Cache-Control", "no-transform")
+        if (forceAttachmentForActiveContent && isActiveDocumentMime(mime)) {
+            response.addHeader("Content-Disposition", "attachment")
+        }
         return response
     }
 
@@ -216,6 +223,18 @@ internal class NativeFileResponseOperations(
             skipped += count
         }
         return BufferedInputStream(input, STREAM_BUFFER_SIZE)
+    }
+
+    private fun isActiveDocumentMime(mime: String): Boolean {
+        val normalized = mime.substringBefore(';').trim().lowercase(java.util.Locale.ROOT)
+        return normalized.startsWith("text/") ||
+            normalized in setOf(
+                "application/xhtml+xml",
+                "application/javascript",
+                "text/javascript",
+                "application/xml",
+                "image/svg+xml"
+            )
     }
 
     fun mimeFor(name: String): String =
