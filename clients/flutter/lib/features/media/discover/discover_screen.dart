@@ -882,8 +882,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           if (!mounted ||
               !_showSkeletonOverlay ||
               !AppSettings.instance.discoverMotion ||
-            AppSettings.instance.batterySaverEnabled ||
-        AppSettings.instance.batterySaverEnabled) {
+              AppSettings.instance.batterySaverEnabled) {
             return;
           }
           setState(() => _skeletonOverlayFading = true);
