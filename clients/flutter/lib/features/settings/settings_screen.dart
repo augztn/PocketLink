@@ -1378,7 +1378,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SwitchListTile(
           secondary: const SettingsIcon(Icons.battery_saver_rounded),
           title: const Text('Battery Saver'),
-          subtitle: const Text('Reduce interface motion and blur, and slow background refresh while PocketLink is open.'),
+          subtitle: const Text('Reduce interface motion and blur, slow telemetry and download refresh, and reduce Host background checks. Active playback and sharing remain available.'),
           value: _settings.batterySaverEnabled,
           onChanged: _settings.setBatterySaverEnabled,
         ),
