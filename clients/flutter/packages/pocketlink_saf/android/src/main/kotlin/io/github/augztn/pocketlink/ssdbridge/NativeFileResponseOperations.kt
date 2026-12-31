@@ -225,18 +225,6 @@ internal class NativeFileResponseOperations(
         return BufferedInputStream(input, STREAM_BUFFER_SIZE)
     }
 
-    private fun isActiveDocumentMime(mime: String): Boolean {
-        val normalized = mime.substringBefore(';').trim().lowercase(java.util.Locale.ROOT)
-        return normalized.startsWith("text/") ||
-            normalized in setOf(
-                "application/xhtml+xml",
-                "application/javascript",
-                "text/javascript",
-                "application/xml",
-                "image/svg+xml"
-            )
-    }
-
     fun mimeFor(name: String): String =
         when (name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)) {
             "jpg", "jpeg" -> "image/jpeg"; "png" -> "image/png"; "gif" -> "image/gif"; "webp" -> "image/webp"
@@ -253,6 +241,18 @@ internal class NativeFileResponseOperations(
     companion object {
         private const val STREAM_BUFFER_SIZE = 64 * 1024
     }
+}
+
+internal fun isActiveDocumentMime(mime: String): Boolean {
+    val normalized = mime.substringBefore(';').trim().lowercase(java.util.Locale.ROOT)
+    return normalized.startsWith("text/") ||
+        normalized in setOf(
+            "application/xhtml+xml",
+            "application/javascript",
+            "text/javascript",
+            "application/xml",
+            "image/svg+xml"
+        )
 }
 
 internal fun parseByteRange(value: String, length: Long): Pair<Long, Long>? {
