@@ -198,7 +198,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   void _syncShimmerMotion() {
     final shouldAnimate = _appResumed &&
-        PocketLinkMotion.enabled(context) && AppSettings.instance.discoverMotion;
+        PocketLinkMotion.enabled(context) &&
+        AppSettings.instance.discoverMotion &&
+        !AppSettings.instance.batterySaverEnabled;
     if (shouldAnimate && !_shimmerController.isAnimating) {
       _shimmerController.repeat();
     } else if (!shouldAnimate && _shimmerController.isAnimating) {
@@ -879,7 +881,9 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted ||
               !_showSkeletonOverlay ||
-              !AppSettings.instance.discoverMotion) {
+              !AppSettings.instance.discoverMotion ||
+            AppSettings.instance.batterySaverEnabled ||
+        AppSettings.instance.batterySaverEnabled) {
             return;
           }
           setState(() => _skeletonOverlayFading = true);
