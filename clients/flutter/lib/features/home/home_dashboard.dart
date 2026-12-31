@@ -79,6 +79,7 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
   int _refreshGeneration = 0;
   CancelToken? _recentFilesToken;
   Timer? _telemetryTimer;
+  Duration? _telemetryPollingInterval;
   Future<void>? _telemetryRequest;
   DateTime? _lastTelemetryRequestAt;
   Animation<double>? _observedNowPlayingProgress;
@@ -109,7 +110,9 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
   }
 
   void _homeSettingsChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _startTelemetryPolling();
   }
 
   @override
@@ -145,21 +148,29 @@ class HomeDashboardState extends State<HomeDashboard> with WidgetsBindingObserve
   bool get _telemetryCooldownElapsed =>
       _lastTelemetryRequestAt == null ||
       DateTime.now().difference(_lastTelemetryRequestAt!) >=
-          const Duration(seconds: 20);
+          Duration(seconds: AppSettings.instance.batterySaverEnabled ? 60 : 20);
 
   void _startTelemetryPolling({bool refreshIfDue = false}) {
     if (!_shouldPollTelemetry) {
       _telemetryTimer?.cancel();
       _telemetryTimer = null;
+      _telemetryPollingInterval = null;
       return;
     }
 
-    _telemetryTimer ??= Timer.periodic(const Duration(seconds: 20), (_) {
-      if (!mounted || !_shouldPollTelemetry || _serverOnline != true || _checking) {
-        return;
-      }
-      unawaited(_refreshHostTelemetry());
-    });
+    final interval = Duration(
+      seconds: AppSettings.instance.batterySaverEnabled ? 60 : 20,
+    );
+    if (_telemetryPollingInterval != interval) {
+      _telemetryTimer?.cancel();
+      _telemetryPollingInterval = interval;
+      _telemetryTimer = Timer.periodic(interval, (_) {
+        if (!mounted || !_shouldPollTelemetry || _serverOnline != true || _checking) {
+          return;
+        }
+        unawaited(_refreshHostTelemetry());
+      });
+    }
 
     // Notification-shade pulls and brief lifecycle resumes must not trigger
     // another telemetry request inside the existing 20-second cooldown.
