@@ -387,6 +387,12 @@ internal class HostingApiRoutes(
         )
         response.addHeader("Cache-Control", "private, no-store")
         response.addHeader("X-Content-Type-Options", "nosniff")
+        // Static deployments are untrusted active content. A sandboxed opaque
+        // origin keeps their JavaScript from sharing the authenticated Host origin.
+        response.addHeader(
+            "Content-Security-Policy",
+            "sandbox allow-scripts allow-forms allow-popups allow-downloads"
+        )
         if (method == NanoHTTPD.Method.HEAD) response.setRequestMethod(NanoHTTPD.Method.HEAD)
         return response
     }
