@@ -566,6 +566,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         .where((token) => token.isNotEmpty)
         .toList(growable: false);
     const entries = <String, Map<String, String>>{
+      'system': {
+        'Battery Saver': 'battery power energy reduce background polling refresh host checks motion blur',
+      },
       'appearance': {
         'Accent colour': 'accent color theme palette blue purple pink red orange green teal cyan',
         'Theme mode': 'theme light dark system brightness',
@@ -674,6 +677,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'network': 'network connectivity connection server',
       'diagnostics': 'diagnostics maintenance backup restore logs troubleshooting',
       'about': 'about pocketlink',
+      'system': 'system battery power energy',
     };
     return options.entries
         .where((entry) {
@@ -699,6 +703,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'network': 'Network',
       'diagnostics': 'Diagnostics',
       'about': 'About',
+      'system': 'System',
     };
     final results = <Widget>[];
     for (final entry in categories.entries) {
@@ -1374,7 +1379,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _categoryTile(id: 'navigation', icon: Icons.tune_rounded, tint: const Color(0xFF60A5FA), title: 'Navigation'),
     ]),
     _section('System', [
-      if (Platform.isAndroid)
+      if (Platform.isAndroid &&
+          (_settingsSearchQuery.isEmpty || _matchingSettingLabels('system').contains('Battery Saver')))
         SwitchListTile(
           secondary: const SettingsIcon(Icons.battery_saver_rounded),
           title: const Text('Battery Saver'),
@@ -1399,7 +1405,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         !_categoryMatches('video') &&
         !_categoryMatches('network') &&
         !_categoryMatches('diagnostics') &&
-        !_categoryMatches('about'))
+        !_categoryMatches('about') &&
+        !_categoryMatches('system'))
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 36),
         child: Center(
