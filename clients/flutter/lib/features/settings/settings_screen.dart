@@ -703,7 +703,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'network': 'Network',
       'diagnostics': 'Diagnostics',
       'about': 'About',
-      'system': 'System',
     };
     final results = <Widget>[];
     for (final entry in categories.entries) {
