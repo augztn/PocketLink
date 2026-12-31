@@ -1967,7 +1967,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         !_appResumed ||
         _spotlightPausedForNowPlaying ||
         (_observedNowPlayingProgress?.value ?? 0.0) > 0.05 ||
-        !AppSettings.instance.discoverMotion) {
+        !AppSettings.instance.discoverMotion ||
+        AppSettings.instance.batterySaverEnabled) {
       return;
     }
     _spotlightAutoAdvanceTimer = Timer.periodic(
@@ -1976,6 +1977,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         if (!mounted ||
             !_appResumed ||
             !AppSettings.instance.discoverMotion ||
+            AppSettings.instance.batterySaverEnabled ||
             ModalRoute.of(context)?.isCurrent == false ||
             _spotlightUserDragging ||
             _spotlightPageCount < 2 ||
