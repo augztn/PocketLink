@@ -73,13 +73,13 @@ class BridgeService : Service() {
                     return
                 }
             }
-            scanHandler.postDelayed(this, LISTENER_MONITOR_INTERVAL_MS)
+            scanHandler.postDelayed(this, listenerMonitorIntervalMs())
         }
     }
     private val scanCheck = object : Runnable {
         override fun run() {
             apiServer?.runScheduledMediaScanCheck()
-            scanHandler.postDelayed(this, SCAN_CHECK_INTERVAL_MS)
+            scanHandler.postDelayed(this, scanCheckIntervalMs())
         }
     }
     private val storageReceiver = object : BroadcastReceiver() {
@@ -237,7 +237,7 @@ class BridgeService : Service() {
                     storageReceiverRegistered = true
                 }
                 scanHandler.removeCallbacks(scanCheck)
-                scanHandler.postDelayed(scanCheck, SCAN_CHECK_INTERVAL_MS)
+                scanHandler.postDelayed(scanCheck, scanCheckIntervalMs())
             } catch (error: Exception) {
                 stopApiServer()
                 recordListenerFailure("native_api_server", error, ++apiRetryAttempt)
@@ -293,7 +293,7 @@ class BridgeService : Service() {
             return
         }
         scanHandler.removeCallbacks(listenerMonitor)
-        scanHandler.postDelayed(listenerMonitor, LISTENER_MONITOR_INTERVAL_MS)
+        scanHandler.postDelayed(listenerMonitor, listenerMonitorIntervalMs())
     }
 
     private fun recordListenerFailure(component: String, error: Exception, attempt: Int) {
@@ -360,6 +360,18 @@ class BridgeService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun batterySaverEnabled(): Boolean =
+        getSharedPreferences("FlutterSharedPreferences", MODE_PRIVATE)
+            .getBoolean("flutter.settings_battery_saver_enabled", false)
+
+    private fun listenerMonitorIntervalMs(): Long =
+        if (batterySaverEnabled()) BATTERY_SAVER_LISTENER_MONITOR_INTERVAL_MS
+        else LISTENER_MONITOR_INTERVAL_MS
+
+    private fun scanCheckIntervalMs(): Long =
+        if (batterySaverEnabled()) BATTERY_SAVER_SCAN_CHECK_INTERVAL_MS
+        else SCAN_CHECK_INTERVAL_MS
+
     companion object {
         @Volatile var isRunning: Boolean = false
         @Volatile var apiRunning: Boolean = false
@@ -368,6 +380,8 @@ class BridgeService : Service() {
         @Volatile private var activeApiServer: NativeApiServer? = null
         private const val SCAN_CHECK_INTERVAL_MS = 60_000L
         private const val LISTENER_MONITOR_INTERVAL_MS = 15_000L
+        private const val BATTERY_SAVER_SCAN_CHECK_INTERVAL_MS = 300_000L
+        private const val BATTERY_SAVER_LISTENER_MONITOR_INTERVAL_MS = 60_000L
         private val STORAGE_ACTIONS = setOf(
             Intent.ACTION_MEDIA_MOUNTED,
             Intent.ACTION_MEDIA_UNMOUNTED,
