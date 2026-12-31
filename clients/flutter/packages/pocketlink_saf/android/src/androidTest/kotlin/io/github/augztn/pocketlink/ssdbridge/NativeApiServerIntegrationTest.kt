@@ -83,6 +83,20 @@ class NativeApiServerIntegrationTest {
             )
             assertEquals("Initial static deployment must succeed", 200, deployment.first)
 
+            val staticHeaders = requestStatusAndHeaders(
+                port, "/api/hosting/apps/$appId/site/index.html", authorization
+            ).second
+            val staticCsp = staticHeaders["content-security-policy"].orEmpty()
+            assertTrue(
+                "Deployed HTML must run in a sandboxed opaque origin",
+                staticCsp.contains("sandbox") && !staticCsp.contains("allow-same-origin")
+            )
+            val sandboxedApiRequest = request(
+                port, "/api/auth/check", authorization,
+                extraHeaders = mapOf("Origin" to "null")
+            )
+            assertEquals("Opaque-origin content must not call authenticated Host APIs", 403, sandboxedApiRequest.first)
+
             val deniedExport = request(port, "/api/hosting/apps/$appId/backup")
             assertEquals("Backup export must require Host authentication", 401, deniedExport.first)
 
