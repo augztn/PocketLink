@@ -82,7 +82,12 @@ internal class NativeBrowserSessions(
  * Native PocketLink clients do not send Sec-Fetch-Site and remain unaffected.
  */
 internal object NativeBrowserRequestPolicy {
-    fun isUntrustedBrowserRequest(headers: Map<String, String>): Boolean =
-        headers.entries.firstOrNull { it.key.equals("sec-fetch-site", ignoreCase = true) }
+    fun isUntrustedBrowserRequest(headers: Map<String, String>): Boolean {
+        val origin = headers.entries.firstOrNull { it.key.equals("origin", ignoreCase = true) }
+            ?.value?.trim()
+        if (origin.equals("null", ignoreCase = true)) return true
+
+        return headers.entries.firstOrNull { it.key.equals("sec-fetch-site", ignoreCase = true) }
             ?.value?.trim()?.lowercase()?.let { it == "cross-site" || it == "same-site" } == true
+    }
 }
